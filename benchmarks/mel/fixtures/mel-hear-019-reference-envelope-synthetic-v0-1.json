@@ -1,0 +1,184 @@
+{
+  "schema_version": "mel-hear-019-reference-envelope-v0.1",
+  "case": {
+    "case_id": "reference-envelope-synthetic-001",
+    "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "source_master_lineage_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "sample_rate_hz": 48000,
+    "channel_count": 2,
+    "sample_count": 96000,
+    "rights_manifest_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "split": "development"
+  },
+  "protocol": {
+    "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+    "protocol_version": "0.1.0",
+    "ontology_manifest_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "instruction_manifest_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "toolchain_manifest_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+    "task_id": "source-event-graph-reference",
+    "blinding": {
+      "model_predictions_visible": false,
+      "other_annotations_visible": false,
+      "synthetic_truth_visible": false,
+      "system_identity_hidden": true
+    }
+  },
+  "annotations": [
+    {
+      "annotation_id": "ann-onset-01",
+      "annotator_id": "annotator_01",
+      "qualification_manifest_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+      "protocol_version": "0.1.0",
+      "case_id": "reference-envelope-synthetic-001",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "target_id": "event-attack-01",
+      "target_kind": "event",
+      "disposition": "resolved",
+      "interpretation_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_manifest_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "support": [
+        {
+          "start_sample": 4800,
+          "end_sample": 6000
+        }
+      ]
+    },
+    {
+      "annotation_id": "ann-onset-02",
+      "annotator_id": "annotator_02",
+      "qualification_manifest_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+      "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+      "protocol_version": "0.1.0",
+      "case_id": "reference-envelope-synthetic-001",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "target_id": "event-attack-01",
+      "target_kind": "event",
+      "disposition": "resolved",
+      "interpretation_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "evidence_manifest_sha256": "abababababababababababababababababababababababababababababababab",
+      "support": [
+        {
+          "start_sample": 4820,
+          "end_sample": 6020
+        }
+      ]
+    },
+    {
+      "annotation_id": "ann-source-a",
+      "annotator_id": "annotator_01",
+      "qualification_manifest_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+      "protocol_version": "0.1.0",
+      "case_id": "reference-envelope-synthetic-001",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "target_id": "source-association-01",
+      "target_kind": "source_relation",
+      "disposition": "ambiguous",
+      "interpretation_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "evidence_manifest_sha256": "acacacacacacacacacacacacacacacacacacacacacacacacacacacacacacacac",
+      "relation_assertion": {
+        "relation_kind": "source_contributes_to_component",
+        "subject_id": "source-A",
+        "object_id": "component-01"
+      }
+    },
+    {
+      "annotation_id": "ann-source-b",
+      "annotator_id": "annotator_02",
+      "qualification_manifest_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+      "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+      "protocol_version": "0.1.0",
+      "case_id": "reference-envelope-synthetic-001",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "target_id": "source-association-01",
+      "target_kind": "source_relation",
+      "disposition": "ambiguous",
+      "interpretation_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "evidence_manifest_sha256": "adadadadadadadadadadadadadadadadadadadadadadadadadadadadadadadad",
+      "relation_assertion": {
+        "relation_kind": "source_contributes_to_component",
+        "subject_id": "source-B",
+        "object_id": "component-01"
+      }
+    },
+    {
+      "annotation_id": "ann-root-ne",
+      "annotator_id": "annotator_03",
+      "qualification_manifest_sha256": "aeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeaeae",
+      "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+      "protocol_version": "0.1.0",
+      "case_id": "reference-envelope-synthetic-001",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "target_id": "root-identity-01",
+      "target_kind": "musical_property",
+      "disposition": "not_estimable",
+      "evidence_manifest_sha256": "afafafafafafafafafafafafafafafafafafafafafafafafafafafafafafafaf"
+    }
+  ],
+  "reference_envelope": {
+    "envelope_id": "reference-envelope-synthetic-001-v1",
+    "envelope_version": 1,
+    "case_id": "reference-envelope-synthetic-001",
+    "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "protocol_id": "MEL-HEAR-019-ANNOTATION-PROTOCOL",
+    "protocol_version": "0.1.0",
+    "predecessor_envelope_sha256": null,
+    "entries": [
+      {
+        "target_id": "event-attack-01",
+        "target_kind": "event",
+        "disposition": "resolved",
+        "annotation_ids": [
+          "ann-onset-01",
+          "ann-onset-02"
+        ],
+        "admissible_interpretation_sha256": [
+          "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        ],
+        "support_envelope": [
+          {
+            "start_sample": 4800,
+            "end_sample": 6020
+          }
+        ],
+        "revision": 1
+      },
+      {
+        "target_id": "source-association-01",
+        "target_kind": "source_relation",
+        "disposition": "ambiguous",
+        "annotation_ids": [
+          "ann-source-a",
+          "ann-source-b"
+        ],
+        "admissible_interpretation_sha256": [
+          "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+        ],
+        "revision": 1
+      },
+      {
+        "target_id": "root-identity-01",
+        "target_kind": "musical_property",
+        "disposition": "not_estimable",
+        "annotation_ids": [
+          "ann-root-ne"
+        ],
+        "admissible_interpretation_sha256": [],
+        "revision": 1
+      },
+      {
+        "target_id": "missing-percussion-entry",
+        "target_kind": "event",
+        "disposition": "missing",
+        "annotation_ids": [],
+        "admissible_interpretation_sha256": [],
+        "revision": 1
+      }
+    ],
+    "envelope_manifest_sha256": "b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0"
+  },
+  "adjudications": []
+}
