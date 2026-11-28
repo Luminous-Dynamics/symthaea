@@ -16,19 +16,24 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 10,
+      "source_test_count": 14,
       "test_execution_status": "not_executed",
       "metric_families": [
         "multiclass_brier",
         "ordinal_log_loss",
         "modal_accuracy_secondary",
-        "per_item_earth_mover_distance"
+        "per_item_earth_mover_distance",
+        "participant_held_out_splits",
+        "stimulus_group_held_out_splits",
+        "crossed_group_held_out_splits"
       ],
       "dataset_adapters": [],
       "pending": [
         "participant/item-clustered uncertainty",
         "continuous-score adapter",
-        "MSC/PAMELA/poetry dataset adapters",
+        "registry-driven runner integration",
+        "MSC/PAMELA/poetry dataset-specific adapters and pinned splits",
+        "two-way clustered uncertainty",
         "registry-driven runner integration"
       ],
       "claim_eligibility": {
