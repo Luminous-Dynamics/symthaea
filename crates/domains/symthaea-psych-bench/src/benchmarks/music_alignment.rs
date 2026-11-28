@@ -381,6 +381,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     let mut seen_pairs = HashSet::new();
     let mut item_metadata: BTreeMap<String, (String, String, String)> = BTreeMap::new();
     let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
+    let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
         let record =
@@ -427,6 +428,16 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
                 item_id,
                 rater_id,
             });
+        }
+
+        if let Some(known_name) = generator_names.get(&generator_id) {
+            if known_name != &generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: item_id.clone(),
+                });
+            }
+        } else {
+            generator_names.insert(generator_id.clone(), generator_name.clone());
         }
 
         if let Some(known_name) = generator_names.get(&generator_id) {
@@ -773,6 +784,139 @@ pub fn render_xacle_prediction_csv(
         .into_inner()
         .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
     String::from_utf8(bytes).map_err(|error| MusicAlignmentError::Csv(error.to_string()))
+}
+
+/// Build leave-one-model_id-out folds directly from the XACLE development
+/// listener references, before any model predictions exist. All listener rows
+/// for one audio item share the same fold because the split key is the
+/// provenance-verified `model_id`.
+///
+/// Returned indices refer to the original `references` slice. This avoids
+/// requiring a prediction vector merely to freeze the generalization split.
+pub fn leave_one_generator_out_xacle_folds(
+    references: &[Xacle2027DevelopmentReference],
+) -> Result<Vec<MusicAlignmentGeneratorFold>, MusicAlignmentError> {
+    if references.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut generators = BTreeSet::new();
+    let mut seen_pairs = HashSet::new();
+    let mut item_generators: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
+
+    for (index, row) in references.iter().enumerate() {
+        if row.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index });
+        }
+        if row.rater_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyRaterId { index });
+        }
+        if row.generator_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyGeneratorId { index });
+        }
+        if row.text.trim().is_empty() || row.generator_name.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyCsvField {
+                row: index + 1,
+                column: if row.text.trim().is_empty() {
+                    "text".to_owned()
+                } else {
+                    "model_name".to_owned()
+                },
+            });
+        }
+        if !row.human_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteHumanScore {
+                item_id: row.item_id.clone(),
+            });
+        }
+        if !(0.0..=10.0).contains(&row.human_score) {
+            return Err(MusicAlignmentError::HumanScoreOutOfRange {
+                item_id: row.item_id.clone(),
+                value: row.human_score,
+            });
+        }
+        if !seen_pairs.insert((row.item_id.clone(), row.rater_id.clone())) {
+            return Err(MusicAlignmentError::DuplicateRaterItem {
+                item_id: row.item_id.clone(),
+                rater_id: row.rater_id.clone(),
+            });
+        }
+
+        if let Some((text, generator_id, generator_name)) = item_generators.get(&row.item_id) {
+            if text != &row.text {
+                return Err(MusicAlignmentError::InconsistentItemText {
+                    item_id: row.item_id.clone(),
+                });
+            }
+            if generator_id != &row.generator_id {
+                return Err(MusicAlignmentError::InconsistentItemGenerator {
+                    item_id: row.item_id.clone(),
+                });
+            }
+            if generator_name != &row.generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: row.item_id.clone(),
+                });
+            }
+        } else {
+            item_generators.insert(
+                row.item_id.clone(),
+                (
+                    row.text.clone(),
+                    row.generator_id.clone(),
+                    row.generator_name.clone(),
+                ),
+            );
+        }
+
+        if let Some(known_name) = generator_names.get(&row.generator_id) {
+            if known_name != &row.generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: row.item_id.clone(),
+                });
+            }
+        } else {
+            generator_names.insert(row.generator_id.clone(), row.generator_name.clone());
+        }
+        generators.insert(row.generator_id.clone());
+    }
+
+    if generators.len() < 2 {
+        return Err(MusicAlignmentError::TooFewGenerators {
+            count: generators.len(),
+        });
+    }
+
+    let mut folds = Vec::with_capacity(generators.len());
+    for held_out_generator_id in &generators {
+        let mut train_indices = Vec::new();
+        let mut test_indices = Vec::new();
+        let mut train_generator_ids = BTreeSet::new();
+
+        for (index, row) in references.iter().enumerate() {
+            if &row.generator_id == held_out_generator_id {
+                test_indices.push(index);
+            } else {
+                train_indices.push(index);
+                train_generator_ids.insert(row.generator_id.clone());
+            }
+        }
+
+        if train_indices.is_empty() || test_indices.is_empty() {
+            return Err(MusicAlignmentError::TooFewGenerators {
+                count: generators.len(),
+            });
+        }
+        folds.push(MusicAlignmentGeneratorFold {
+            held_out_generator_id: held_out_generator_id.clone(),
+            train_indices,
+            test_indices,
+            train_generator_ids: train_generator_ids.into_iter().collect(),
+            test_generator_ids: vec![held_out_generator_id.clone()],
+        });
+    }
+    Ok(folds)
 }
 
 /// Parse long-form human listener ratings and item-level predictions from CSV.
@@ -1506,6 +1650,63 @@ mod tests {
         assert_eq!(joined.consensus_targets.len(), 1);
         assert_eq!(joined.consensus_targets[0].mean_human_score, 5.5);
         assert_eq!(joined.consensus_targets[0].listener_count, 2);
+    }
+
+    #[test]
+    fn xacle_generator_folds_are_frozen_from_metadata_before_prediction() {
+        let references = vec![
+            Xacle2027DevelopmentReference {
+                item_id: "a.wav".to_owned(),
+                text: "A song".to_owned(),
+                rater_id: "l1".to_owned(),
+                generator_id: "model-a".to_owned(),
+                generator_name: "Generator A".to_owned(),
+                human_score: 2.0,
+            },
+            Xacle2027DevelopmentReference {
+                item_id: "a.wav".to_owned(),
+                text: "A song".to_owned(),
+                rater_id: "l2".to_owned(),
+                generator_id: "model-a".to_owned(),
+                generator_name: "Generator A".to_owned(),
+                human_score: 8.0,
+            },
+            Xacle2027DevelopmentReference {
+                item_id: "b.wav".to_owned(),
+                text: "Another song".to_owned(),
+                rater_id: "l1".to_owned(),
+                generator_id: "model-b".to_owned(),
+                generator_name: "Generator B".to_owned(),
+                human_score: 3.0,
+            },
+            Xacle2027DevelopmentReference {
+                item_id: "b.wav".to_owned(),
+                text: "Another song".to_owned(),
+                rater_id: "l2".to_owned(),
+                generator_id: "model-b".to_owned(),
+                generator_name: "Generator B".to_owned(),
+                human_score: 7.0,
+            },
+        ];
+        let folds = leave_one_generator_out_xacle_folds(&references).unwrap();
+        assert_eq!(folds.len(), 2);
+        for fold in folds {
+            let held_out_ids: BTreeSet<_> = fold
+                .test_indices
+                .iter()
+                .map(|index| references[*index].item_id.as_str())
+                .collect();
+            for item_id in held_out_ids {
+                assert!(fold.test_indices.iter().all(|index| {
+                    references[*index].item_id != item_id
+                        || references[*index].generator_id == fold.held_out_generator_id
+                }));
+                assert!(!fold.train_indices.iter().any(|index| {
+                    references[*index].item_id == item_id
+                }));
+            }
+            assert!(fold.test_generator_ids == vec![fold.held_out_generator_id.clone()]);
+        }
     }
 
     #[test]
