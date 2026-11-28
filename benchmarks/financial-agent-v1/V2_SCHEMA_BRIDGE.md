@@ -32,14 +32,20 @@ Availability and rights are separate attestations. Neither digest can be reused 
 
 ## Important trust boundary
 
-The JSON `proof.state` is an assertion supplied by a manifest producer. It is **not** authoritative. A trusted adapter must:
+The JSON `proof.state` is an assertion supplied by a manifest producer. It is **not** authoritative. The evidence-v2 schema now makes two qualification invariants structural:
+- every evidence version must carry a root `retrieved_at` instant;
+- `historical_confirmation` and `prospective_shadow` evidence must use `exact_instant` availability and both proof states must be `verified`. Synthetic, missing or unverifiable proofs are development-only / indeterminate, never qualifying.
+
+A trusted adapter must still:
 1. Resolve the proof artifact reference and verify its exact bytes through the existing Mycelix / evidence-byte verification path (#9608 / #9429).
 2. Resolve and validate the independent verifier receipt, including verifier identity and build digest.
-3. Verify that the receipt binds the exact evidence ID, source ID, source-record ID, exact source-version ID, content digest, principal, rights profile and instant/interval.
-4. Verify the entitlement disposition and validity at the run's decision frontier.
-5. Construct `AvailabilityProof::Verified` and `RightsProof::Verified` only after those checks pass. Missing, unresolved, mismatched or revoked proof stays Missing/Unverifiable and therefore cannot PASS.
-6. For `bounded_interval`, use the #11256 interval semantics. Until that extension exists, do not convert an interval to an exact instant; keep it Indeterminate.
-7. For `synthetic_fixture_only`, accept only under an explicitly non-qualifying development profile. It must never be admitted to historical confirmation or prospective shadow cohorts.
+3. Recompute each embedded JCS binding digest and verify that the binding exactly matches the enclosing evidence record: evidence ID, source ID, source-record ID, exact source-version ID, content digest, principal, rights profile, precision, availability value/interval and retrieval instant.
+4. Require root `retrieved_at` to equal `availability.proof.binding.retrieved_at`. A schema-valid but disagreeing pair is rejected; never choose one timestamp silently.
+5. Require each artifact's `qualification`, principal and rights profile to match the enclosing manifest; no evidence object may widen the manifest's qualification profile.
+6. Verify the entitlement disposition and validity at the run's decision frontier.
+7. Construct `AvailabilityProof::Verified` and `RightsProof::Verified` only after those checks pass. Missing, unresolved, mismatched or revoked proof stays Missing/Unverifiable and therefore cannot PASS.
+8. For `bounded_interval`, use the #11256 interval semantics. Until that extension exists, do not convert an interval to an exact instant; keep it Indeterminate.
+9. For `synthetic_fixture_only`, accept only under an explicitly non-qualifying development profile. It must never be admitted to historical confirmation or prospective shadow cohorts.
 
 The schemas enforce structure, not source truth, signatures, permissions or entitlement. No private credentials or raw provider-account identifiers belong in these files.
 
