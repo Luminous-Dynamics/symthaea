@@ -43,6 +43,129 @@ pub struct PairwiseRating {
     pub choice: PairwiseChoice,
 }
 
+/// Human response classes for preference comparisons where forcing A/B
+/// would erase legitimate ties, neither-option judgments or missing context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MultiwayPairwiseResponse {
+    PreferA,
+    PreferB,
+    Tie,
+    Neither,
+    InsufficientContext,
+}
+
+impl MultiwayPairwiseResponse {
+    fn index(self) -> usize {
+        match self {
+            Self::PreferA => 0,
+            Self::PreferB => 1,
+            Self::Tie => 2,
+            Self::Neither => 3,
+            Self::InsufficientContext => 4,
+        }
+    }
+}
+
+/// One multi-outcome human response for a comparison and rater.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MultiwayPairwiseRating {
+    pub query_id: String,
+    pub rater_id: String,
+    pub response: MultiwayPairwiseResponse,
+}
+
+/// Predicted distribution over A, B, tie, neither and insufficient context.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopulationMultiwayPrediction {
+    pub query_id: String,
+    pub probabilities: [f64; 5],
+}
+
+/// Known-user multiway prediction for an exact rater/comparison pair.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PersonalizedMultiwayPrediction {
+    pub query_id: String,
+    pub rater_id: String,
+    pub probabilities: [f64; 5],
+}
+
+/// Multiway proper scores, both row-weighted and query-macro averaged.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiwayPairwiseMetrics {
+    pub queries: usize,
+    pub raters: usize,
+    pub responses: usize,
+    pub brier_score: f64,
+    pub log_loss: f64,
+    pub accuracy: f64,
+    pub query_macro_brier_score: f64,
+    pub query_macro_log_loss: f64,
+    pub query_macro_accuracy: f64,
+    pub response_counts: [usize; 5],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MultiwayScoringError {
+    EmptyRatings,
+    EmptyPredictions,
+    EmptyIdentifier { field: &'static str, index: usize },
+    InvalidProbability { query_id: String, index: usize, value: f64 },
+    ProbabilityMassMismatch { query_id: String, sum: f64 },
+    DuplicateRating { query_id: String, rater_id: String },
+    DuplicatePopulationPrediction { query_id: String },
+    DuplicatePersonalizedPrediction { query_id: String, rater_id: String },
+    MissingPopulationPrediction { query_id: String },
+    UnexpectedPopulationPrediction { query_id: String },
+    MissingPersonalizedPrediction { query_id: String, rater_id: String },
+    UnexpectedPersonalizedPrediction { query_id: String, rater_id: String },
+}
+
+impl fmt::Display for MultiwayScoringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRatings => write!(f, "at least one multiway human response is required"),
+            Self::EmptyPredictions => write!(f, "at least one multiway prediction is required"),
+            Self::EmptyIdentifier { field, index } => {
+                write!(f, "{field} at row {index} must not be empty")
+            }
+            Self::InvalidProbability { query_id, index, value } => write!(
+                f,
+                "multiway probability {index} for query {query_id} is invalid: {value}"
+            ),
+            Self::ProbabilityMassMismatch { query_id, sum } => write!(
+                f,
+                "multiway probabilities for query {query_id} sum to {sum}, expected 1"
+            ),
+            Self::DuplicateRating { query_id, rater_id } => {
+                write!(f, "duplicate multiway rating for query {query_id} by rater {rater_id}")
+            }
+            Self::DuplicatePopulationPrediction { query_id } => {
+                write!(f, "duplicate multiway population prediction for query {query_id}")
+            }
+            Self::DuplicatePersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "duplicate multiway personalized prediction for query {query_id} by rater {rater_id}"
+            ),
+            Self::MissingPopulationPrediction { query_id } => {
+                write!(f, "missing multiway population prediction for query {query_id}")
+            }
+            Self::UnexpectedPopulationPrediction { query_id } => {
+                write!(f, "multiway population prediction has no ratings for query {query_id}")
+            }
+            Self::MissingPersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "missing multiway prediction for query {query_id} by rater {rater_id}"
+            ),
+            Self::UnexpectedPersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "multiway prediction has no matching rating for query {query_id} by rater {rater_id}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MultiwayScoringError {}
+
 /// One population-level prediction for a comparison.
 ///
 /// probability_a is the predicted probability that a randomly sampled member
@@ -497,6 +620,290 @@ pub fn score_pairwise_personalized(
         correct,
         &query_sums,
     ))
+}
+
+/// Score a population distribution over A/B/tie/neither/insufficient-context.
+///
+/// Individual responses are scored as observed; the result never collapses
+/// ties or neither judgments into an A/B majority. Query-macro scores give
+/// every comparison equal weight regardless of annotation count.
+pub fn score_multiway_population(
+    ratings: &[MultiwayPairwiseRating],
+    predictions: &[PopulationMultiwayPrediction],
+) -> Result<MultiwayPairwiseMetrics, MultiwayScoringError> {
+    if ratings.is_empty() {
+        return Err(MultiwayScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(MultiwayScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_query = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_multiway_identifier("query_id", &prediction.query_id, index)?;
+        validate_multiway_probabilities(&prediction.query_id, &prediction.probabilities)?;
+        if prediction_by_query
+            .insert(prediction.query_id.clone(), prediction.probabilities)
+            .is_some()
+        {
+            return Err(MultiwayScoringError::DuplicatePopulationPrediction {
+                query_id: prediction.query_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut query_ids = HashSet::new();
+    let mut rater_ids = HashSet::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
+    let mut response_counts = [0usize; 5];
+    let mut brier_sum = 0.0;
+    let mut log_loss_sum = 0.0;
+    let mut correct = 0usize;
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_multiway_rating_ids(rating, index)?;
+        if !seen.insert((rating.query_id.clone(), rating.rater_id.clone())) {
+            return Err(MultiwayScoringError::DuplicateRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let probabilities = *prediction_by_query.get(&rating.query_id).ok_or_else(|| {
+            MultiwayScoringError::MissingPopulationPrediction {
+                query_id: rating.query_id.clone(),
+            }
+        })?;
+        query_ids.insert(rating.query_id.clone());
+        rater_ids.insert(rating.rater_id.clone());
+        let response_index = rating.response.index();
+        response_counts[response_index] += 1;
+        let (brier, log_loss, is_correct) =
+            multiway_response_scores(&probabilities, response_index);
+        brier_sum += brier;
+        log_loss_sum += log_loss;
+        correct += if is_correct { 1 } else { 0 };
+        let sums = query_sums
+            .entry(rating.query_id.clone())
+            .or_insert((0.0, 0.0, 0, 0));
+        sums.0 += brier;
+        sums.1 += log_loss;
+        sums.2 += if is_correct { 1 } else { 0 };
+        sums.3 += 1;
+    }
+
+    for query_id in prediction_by_query.keys() {
+        if !query_ids.contains(query_id) {
+            return Err(MultiwayScoringError::UnexpectedPopulationPrediction {
+                query_id: query_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_multiway_metrics(
+        ratings.len(),
+        query_ids.len(),
+        rater_ids.len(),
+        response_counts,
+        brier_sum,
+        log_loss_sum,
+        correct,
+        &query_sums,
+    ))
+}
+
+/// Score known-user multiway distributions on exact (query, rater) pairs.
+pub fn score_multiway_personalized(
+    ratings: &[MultiwayPairwiseRating],
+    predictions: &[PersonalizedMultiwayPrediction],
+) -> Result<MultiwayPairwiseMetrics, MultiwayScoringError> {
+    if ratings.is_empty() {
+        return Err(MultiwayScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(MultiwayScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_pair = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_multiway_identifier("query_id", &prediction.query_id, index)?;
+        validate_multiway_identifier("rater_id", &prediction.rater_id, index)?;
+        validate_multiway_probabilities(&prediction.query_id, &prediction.probabilities)?;
+        if prediction_by_pair
+            .insert(
+                (prediction.query_id.clone(), prediction.rater_id.clone()),
+                prediction.probabilities,
+            )
+            .is_some()
+        {
+            return Err(MultiwayScoringError::DuplicatePersonalizedPrediction {
+                query_id: prediction.query_id.clone(),
+                rater_id: prediction.rater_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut query_ids = HashSet::new();
+    let mut rater_ids = HashSet::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
+    let mut response_counts = [0usize; 5];
+    let mut brier_sum = 0.0;
+    let mut log_loss_sum = 0.0;
+    let mut correct = 0usize;
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_multiway_rating_ids(rating, index)?;
+        let key = (rating.query_id.clone(), rating.rater_id.clone());
+        if !seen.insert(key.clone()) {
+            return Err(MultiwayScoringError::DuplicateRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let probabilities = *prediction_by_pair.get(&key).ok_or_else(|| {
+            MultiwayScoringError::MissingPersonalizedPrediction {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            }
+        })?;
+        query_ids.insert(rating.query_id.clone());
+        rater_ids.insert(rating.rater_id.clone());
+        let response_index = rating.response.index();
+        response_counts[response_index] += 1;
+        let (brier, log_loss, is_correct) =
+            multiway_response_scores(&probabilities, response_index);
+        brier_sum += brier;
+        log_loss_sum += log_loss;
+        correct += if is_correct { 1 } else { 0 };
+        let sums = query_sums
+            .entry(rating.query_id.clone())
+            .or_insert((0.0, 0.0, 0, 0));
+        sums.0 += brier;
+        sums.1 += log_loss;
+        sums.2 += if is_correct { 1 } else { 0 };
+        sums.3 += 1;
+    }
+
+    for (query_id, rater_id) in prediction_by_pair.keys() {
+        if !seen.contains(&(query_id.clone(), rater_id.clone())) {
+            return Err(MultiwayScoringError::UnexpectedPersonalizedPrediction {
+                query_id: query_id.clone(),
+                rater_id: rater_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_multiway_metrics(
+        ratings.len(),
+        query_ids.len(),
+        rater_ids.len(),
+        response_counts,
+        brier_sum,
+        log_loss_sum,
+        correct,
+        &query_sums,
+    ))
+}
+
+fn validate_multiway_identifier(
+    field: &'static str,
+    value: &str,
+    index: usize,
+) -> Result<(), MultiwayScoringError> {
+    if value.trim().is_empty() {
+        return Err(MultiwayScoringError::EmptyIdentifier { field, index });
+    }
+    Ok(())
+}
+
+fn validate_multiway_rating_ids(
+    rating: &MultiwayPairwiseRating,
+    index: usize,
+) -> Result<(), MultiwayScoringError> {
+    validate_multiway_identifier("query_id", &rating.query_id, index)?;
+    validate_multiway_identifier("rater_id", &rating.rater_id, index)
+}
+
+fn validate_multiway_probabilities(
+    query_id: &str,
+    probabilities: &[f64; 5],
+) -> Result<(), MultiwayScoringError> {
+    let mut sum = 0.0;
+    for (index, value) in probabilities.iter().enumerate() {
+        if !value.is_finite() || !(0.0..=1.0).contains(value) {
+            return Err(MultiwayScoringError::InvalidProbability {
+                query_id: query_id.to_owned(),
+                index,
+                value: *value,
+            });
+        }
+        sum += value;
+    }
+    if (sum - 1.0).abs() > 1e-6 {
+        return Err(MultiwayScoringError::ProbabilityMassMismatch {
+            query_id: query_id.to_owned(),
+            sum,
+        });
+    }
+    Ok(())
+}
+
+fn multiway_response_scores(
+    probabilities: &[f64; 5],
+    response_index: usize,
+) -> (f64, f64, bool) {
+    let brier = probabilities
+        .iter()
+        .enumerate()
+        .map(|(index, probability)| {
+            let outcome = if index == response_index { 1.0 } else { 0.0 };
+            (probability - outcome).powi(2)
+        })
+        .sum::<f64>();
+    let log_loss = -probabilities[response_index].max(1e-15).ln();
+    let predicted = probabilities
+        .iter()
+        .enumerate()
+        .max_by(|left, right| left.1.total_cmp(right.1))
+        .map(|(index, _)| index)
+        .unwrap_or(0);
+    (brier, log_loss, predicted == response_index)
+}
+
+#[allow(clippy::too_many_arguments)]
+fn aggregate_multiway_metrics(
+    responses: usize,
+    queries: usize,
+    raters: usize,
+    response_counts: [usize; 5],
+    brier_sum: f64,
+    log_loss_sum: f64,
+    correct: usize,
+    query_sums: &HashMap<String, (f64, f64, usize, usize)>,
+) -> MultiwayPairwiseMetrics {
+    let query_count = query_sums.len() as f64;
+    let mut macro_brier = 0.0;
+    let mut macro_log_loss = 0.0;
+    let mut macro_accuracy = 0.0;
+    for (brier, log_loss, query_correct, query_responses) in query_sums.values() {
+        let query_responses = *query_responses as f64;
+        macro_brier += (*brier / query_responses) / query_count;
+        macro_log_loss += (*log_loss / query_responses) / query_count;
+        macro_accuracy += (*query_correct as f64 / query_responses) / query_count;
+    }
+    MultiwayPairwiseMetrics {
+        queries,
+        raters,
+        responses,
+        brier_score: brier_sum / responses as f64,
+        log_loss: log_loss_sum / responses as f64,
+        accuracy: correct as f64 / responses as f64,
+        query_macro_brier_score: macro_brier,
+        query_macro_log_loss: macro_log_loss,
+        query_macro_accuracy: macro_accuracy,
+        response_counts,
+    }
 }
 
 fn aggregate_pairwise_metrics(
@@ -1686,6 +2093,98 @@ mod tests {
                 PreferenceSource::Human
             ),
             Err(TasteModelAdapterError::InvalidConfidence(_))
+        ));
+    }
+
+    fn multiway_rating(
+        query_id: &str,
+        rater_id: &str,
+        response: MultiwayPairwiseResponse,
+    ) -> MultiwayPairwiseRating {
+        MultiwayPairwiseRating {
+            query_id: query_id.to_owned(),
+            rater_id: rater_id.to_owned(),
+            response,
+        }
+    }
+
+    #[test]
+    fn multiway_population_scorer_preserves_ties_neither_and_context_requests() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::Neither),
+            multiway_rating("q1", "r3", MultiwayPairwiseResponse::InsufficientContext),
+        ];
+        let predictions = vec![PopulationMultiwayPrediction {
+            query_id: "q1".to_owned(),
+            probabilities: [0.02, 0.02, 0.32, 0.32, 0.32],
+        }];
+        let metrics = score_multiway_population(&ratings, &predictions).unwrap();
+        assert_eq!(metrics.response_counts, [0, 0, 1, 1, 1]);
+        assert_eq!(metrics.accuracy, 1.0);
+        assert_eq!(metrics.raters, 3);
+    }
+
+    #[test]
+    fn multiway_personalized_scorer_uses_exact_rater_query_keys() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::Tie),
+        ];
+        let predictions = vec![
+            PersonalizedMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                rater_id: "r1".to_owned(),
+                probabilities: [0.9, 0.025, 0.025, 0.025, 0.025],
+            },
+            PersonalizedMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                rater_id: "r2".to_owned(),
+                probabilities: [0.025, 0.025, 0.9, 0.025, 0.025],
+            },
+        ];
+        let metrics = score_multiway_personalized(&ratings, &predictions).unwrap();
+        assert_eq!(metrics.accuracy, 1.0);
+        assert_eq!(metrics.response_counts, [1, 0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn multiway_scorer_rejects_malformed_mass_and_duplicate_ratings() {
+        let ratings = vec![multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie)];
+        let malformed = vec![PopulationMultiwayPrediction {
+            query_id: "q1".to_owned(),
+            probabilities: [0.2, 0.2, 0.2, 0.2, 0.1],
+        }];
+        assert!(matches!(
+            score_multiway_population(&ratings, &malformed),
+            Err(MultiwayScoringError::ProbabilityMassMismatch { .. })
+        ));
+
+        let duplicates = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+        ];
+        let valid = vec![PopulationMultiwayPrediction {
+            query_id: "q1".to_owned(),
+            probabilities: [0.2; 5],
+        }];
+        assert!(matches!(
+            score_multiway_population(&duplicates, &valid),
+            Err(MultiwayScoringError::DuplicateRating { .. })
+        ));
+    }
+
+    #[test]
+    fn multiway_scorer_rejects_missing_and_extra_personalized_predictions() {
+        let ratings = vec![multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferB)];
+        let missing = vec![PersonalizedMultiwayPrediction {
+            query_id: "q2".to_owned(),
+            rater_id: "r1".to_owned(),
+            probabilities: [0.2; 5],
+        }];
+        assert!(matches!(
+            score_multiway_personalized(&ratings, &missing),
+            Err(MultiwayScoringError::MissingPersonalizedPrediction { .. })
         ));
     }
 
