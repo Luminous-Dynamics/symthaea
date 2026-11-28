@@ -543,10 +543,9 @@ pub fn verify_replay_and_apply_f6_transition_bridge(
         evaluator_hidden_effect,
         max_actions,
     )?;
-    let first = verified
-        .transitions()
-        .first()
-        .ok_or(F6ReceiptError::EmptyEventStream)?;
+    if verified.transitions().is_empty() {
+        return Err(F6ReceiptError::EmptyEventStream);
+    }
     let initial_progress = BridgeEpisodeProgress {
         episode_id: context.expected_episode_id.clone(),
         current_step: 0,
