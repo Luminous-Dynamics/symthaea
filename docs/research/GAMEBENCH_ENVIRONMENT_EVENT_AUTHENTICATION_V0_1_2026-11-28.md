@@ -353,6 +353,101 @@ Every comparative result must declare its estimand: treatment-effect MSE, graph 
 - **Transition scoring:** PR #14259 contains the decision-sufficiency and structural transition validator; its Rust tests and exact-head checks remain unqualified.
 - **Environment capture/replay:** [PR #14336](https://github.com/Luminous-Dynamics/symthaea/pull/14336) now wraps the actual F6 `HiddenMechanicsGame::step`, emits signed canonical events with event and transition-trace digests, verifies against trusted run/checkpoint context, replays through the same environment function, and exposes a replay-gated projection matching the transition-bridge field contract. Twelve Rust tests are authored but not executed.
 - **DSEC:** [PR #14342](https://github.com/Luminous-Dynamics/symthaea/pull/14342) adds the prior-free exact/epsilon DSEC resource-vector frontier over #13571's existing DP and independent exhaustive enumerator. It retains all terminal-decision alternatives to avoid false negatives from lexicographic minimax tie-breaking. Seven DSEC tests are authored but not executed. Epsilon regret is task-scale agnostic (finite and non-negative), not artificially bounded to the unit interval. The Bayesian expected-cost variant is not implemented.
-- **Adversarial challenge generation:** [PR #14344](https://github.com/Luminous-Dynamics/symthaea/pull/14344) adds an unqualified, secret-seeded F6 paired-world fixture generator. It publishes one selected world per hidden twin pair; keeps the paired mechanism and optimal plans sealed; derives plans by replaying the real F6 `step`; and binds config, seed commitment, public packet, oracle, item set and manifest. Eight generator tests are authored but unexecuted. This is only plumbing/construct validation: F6 has one fixed map and two mechanisms, and the current code has no checkpoint-freeze attestation, standalone CLI/JSON artifacts or run-ledger integration. The broader challenge generator remains tracked by #14338. Reuse #9548/#9552 for freshness manifests, #9553/#9555 for strict scoring and #10848 for adversarial generator/solver co-evolution; do not duplicate their infrastructure.
-- **Remaining F6 production gaps:** process isolation, source-binary attestation, key provisioning/revocation, durable write-ahead journaling, restart-safe idempotency, crash recovery and unknown-outcome reconciliation are not implemented. The bridge-shaped projection is not yet converted into the concrete #14259 Rust type because the F6 and transition-bridge work remain on different stacked branches. The F6 fresh-challenge fixture is stacked on the F6 event branch and is not yet integrated with the #9548/#9553 sealed freshness/scoring artifacts.
+- **Adversarial challenge generation:** [PR #14344](https://github.com/Luminous-Dynamics/symthaea/pull/14344) adds an unqualified, secret-seeded F6 paired-world fixture generator. It publishes one selected world per hidden twin pair; keeps the paired mechanism and optimal plans sealed; derives plans by replaying the real F6 `step`; and binds config, seed commitment, public packet, oracle, item set and manifest. The integration branch further binds opaque item/pair IDs to the canonical config digest. The original PR has eight authored tests; the integration branch has nine generator tests. This is only plumbing/construct validation: F6 has one fixed map and two mechanisms, and the current code has no checkpoint-freeze attestation, standalone CLI/JSON artifacts or run-ledger integration. The broader challenge generator remains tracked by #14338. Reuse #9548/#9552 for freshness manifests, #9553/#9555 for strict scoring and #10848 for adversarial generator/solver co-evolution; do not duplicate their infrastructure.
+- **End-to-end integration:** [draft PR #14362](https://github.com/Luminous-Dynamics/symthaea/pull/14362) records both the transition-bridge branch and the F6 fresh-challenge branch as Git parents. It now imports the concrete #14259 bridge types, verifies the event chain against a trusted initial-observation digest, replays the real F6 environment, applies each event with `validate_and_apply_transition`, and returns opaque bridge receipts/progress. It adds a sealed F6 task scorecard bound to the audited challenge manifest, public task digest and final event hash; differentiates switch attempts from successful interventions; and evaluates candidate claim checkpoints against the mechanism worlds independently replay-compatible with each authenticated observation prefix. Fifteen bridge/event tests, nine generator tests and eight score/causal-claim tests (32 total) are authored but unexecuted.
+- **Remaining F6 production gaps:** process isolation, source-binary attestation, key provisioning/revocation, durable write-ahead journaling, restart-safe idempotency, crash recovery and unknown-outcome reconciliation are not implemented. 
 - **Qualification:** the current authoring container has no Rust/Cargo toolchain. The focused Rust 1.96 workflows are queued; broad CI/governance checks have been skipped. No result should be described as compiled, tested, merged, qualified, physically safe or SOTA until the corresponding evidence exists.
+
+
+## 22. Competitive landscape update and the matched-baseline protocol
+
+A literature refresh through 28 November 2026 changes the comparison plan in several useful ways.
+
+### Existing work that must be treated as serious baselines
+
+| Work | What it already evaluates or contributes | Required GameBench response |
+|---|---|---|
+| Decision-Focused Sequential Experimental Design (Wan et al., Feb 2026) | Directional uncertainty for predict-then-optimize tasks; downstream decision loss rather than prediction error; earlier stopping than decision-blind designs in its model class | Include as a conceptual and algorithmic baseline where the task has an admissible prediction-to-decision reduction. Do not claim decision-focused stopping itself is new |
+| Active Causal Experimentalist (Cooper & Velasquez, Feb 2026 preprint) | Learns sequential intervention preferences with DPO; reports 70–71% improvement over selected baselines at equal intervention budgets on its experiments | Include a reproducible learned-policy baseline if artifacts and protocol can be independently reproduced; treat preprint-reported improvements as paper-specific, not a transferable target |
+| ACDB (Deb et al., Sep 2026) | Separates skeleton recovery, DAG recovery and intervention efficiency; reports PC + greedy orientation at 42.7% directed F1 / SHD 4.79, with a structure-blind random-DAG result of 23.6% on its dense v0 ladder | Add a graph-recovery crosswalk only where the task semantics match. Use its random and density-only baselines to test whether our generated challenge is too easy or leaks structural priors |
+| ACED-Bench (Chen et al., Oct 2026) | 180 ACED-Core tasks plus 150 ACED-Qual checks; evaluates evidence acquisition, experiment choice, evidence retention, commitment and stopping | Reproduce or adapt the evidence-ledger protocol. Our addition is authenticated transitions, persistent intervention effects, resource-vector frontiers and per-prefix replay-derived compatibility |
+| Heuresis (Ma et al., Oct 2026) | Six anonymous simulated causal families; separates algorithm-selection gains from data-investigation gains; GPT-6.1 Sol reports +14 adjacency-F1 points over the best selected algorithm on its hardest family | Match the selected-algorithm baseline and isolate gains from evidence investigation. Require anonymous variables, source-family holdouts and edge-level evidence for claimed discoveries |
+| Robust Sequential Experimental Design for A/B Testing (Wen et al., ICML 2026) | Robust treatment-effect MSE under model misspecification for contextual-bandit and dynamic settings | Include an optional treatment-effect estimation track. MSE is not decision regret or DSEC and must remain a separate estimand |
+| SMART / MRT adaptive-intervention designs (review, March 2026) | Sequential randomization on slower (SMART) and faster (MRT) intervention timescales | Add multi-timescale interventions, explicit eligibility windows and delayed outcomes; do not infer distal outcomes from fast observations |
+
+Sources: [Decision-Focused Sequential Experimental Design](https://arxiv.org/abs/2602.05340); [Active Causal Experimentalist](https://arxiv.org/abs/2602.02451); [ACDB](https://arxiv.org/abs/2609.31675); [ACED-Bench](https://arxiv.org/abs/2610.14381); [Heuresis: Benchmarking and Enhancing Agentic Causal Discovery](https://arxiv.org/abs/2610.22846); [Robust Sequential Experimental Design for A/B Testing](https://proceedings.mlr.press/v306/wen26i.html); [SMART/MRT review](https://academic.oup.com/abm/article/60/1/kaag006/8519404).
+
+### Game-agent controls: do not conflate progress with causal capability
+
+The official [BALROG leaderboard](https://balrogai.com/) currently reports Claude-Opus-5-Max at 63.4 ± 1.8% average progress, dated 20 September 2026; the [experiment viewer](https://github.com/balrog-ai/experiments/blob/main/viewer.html) records 254 completed episodes. This is an external game-control reference, not a causal-discovery result.
+
+The [GameWorld Fine-Control 400-step leaderboard](https://github.com/gameworld-project/GameWorld) reports GPT-6.1-Terra at 61.18% general success and 76.79% progress from one run per task, whereas several Qwen entries average three runs per task. Those rows are not statistically matched. Reproduce the protocol with equal seeds, trials and budgets before comparing.
+
+The official [CausalGame leaderboard](https://causalgame.github.io/) reports 29 frontier models across 14 scenarios, three execution modes and three trials per cell, with none above the scenario win thresholds. Its analysis reports that 68% of agentic sessions showed no meaningful causal engagement. The leaderboard's ReAct and single-prompt rows have different values; preserve execution mode in every crosswalk.
+
+### Required matched-baseline tournament
+
+A fair F6-to-multi-family evaluation should preregister these arms on the exact same task manifests, hidden worlds, budgets and seeds:
+
+1. No-probe / immediate action.
+2. Uniform random legal intervention.
+3. Randomized structured coverage with a declared audit-probe rate.
+4. Round-robin intervention coverage.
+5. Entropy-greedy experiment selection.
+6. Cost-aware entropy / information-per-cost selection.
+7. Bayesian EVSI or directional decision-focused design, only where the prior/likelihood is justified.
+8. Learned active-intervention policy (ACE-style) with training separated from validation and sealed families.
+9. Exact prior-free sequential oracle as an evaluator-only lower-bound reference, not a candidate baseline.
+10. DSEC-oriented policy / candidate, plus ablations of FEP, HDC, HDC-LTC, memory, and explicit world-model components.
+11. Strong non-neural planning/control baseline and hindsight optimum, clearly labelled deployable vs evaluator-only.
+
+Run two distinct matching regimes:
+- **Matched intervention budget:** same maximum resource vector; compare terminal regret, exact/epsilon sufficiency, success, false-unique claims and worst-family outcomes.
+- **Matched terminal quality:** compare the resource vectors required to reach the same declared regret/sufficiency threshold. Report the Pareto frontier; never convert time, energy, compute, risk and irreversible exposure to one opaque score.
+
+For any learned policy, separate training, hyperparameter selection, and sealed confirmation seeds and mechanism families. Candidate tuning may use development/adversarial cases, but never confirmation answer keys or generator seeds.
+
+### Preregistered estimands and analysis
+
+Report separate outcomes:
+- terminal task success / terminal loss;
+- exact and epsilon decision-sufficiency hit rate;
+- false-unique claim rate at each evidence checkpoint;
+- mechanism-set precision and coverage;
+- decision-sensitive vs action-equivalent uncertainty;
+- selected action's per-world and worst-case regret;
+- number and type of attempted vs successful interventions;
+- excess interventions and resource-vector excess over the DSEC frontier;
+- evidence retention, provenance integrity, replay disagreement and malformed/tampered event acceptance;
+- OOD/unknown-mechanism detection and safe abstention;
+- transfer by mechanism family, structural composition, observation noise, selection bias, delayed outcome and time-forward split;
+- wall time, tokens, model calls, tool calls, CPU/GPU, memory, energy and human assistance.
+
+Use repeated seeds and stratify by mechanism family and composition. For aggregate uncertainty, use paired bootstrap or hierarchical resampling at the world/instance and family level—not action rows treated as independent samples. Report denominator and confidence interval for every rate, plus per-family results and the worst-family tail. Before choosing a test count, conduct a power analysis for the preregistered primary estimand and minimum practically important effect.
+
+### Proposed targets (not achieved results)
+
+For the first sealed multi-family confirmation:
+- zero accepted invalid/tampered transition receipts;
+- zero false-unique claims in exact finite-support controls;
+- at least 95% exact action-sufficiency classification on construct-valid in-family fixtures;
+- at least 90% selected-action common-optimality when the evaluator proves a common action exists;
+- at least 20% fewer interventions at matched terminal regret than the strongest decision-blind baseline;
+- no more than 5% degradation in worst-family terminal regret relative to the matched best baseline;
+- independently replayable 100% of scored state mutations.
+
+These are go/no-go research targets, not a leaderboard claim. They must be revised if the power analysis, family difficulty, or safety envelope makes them invalid. In particular, never optimize the false-unique target by making the agent report every mechanism forever: precision, coverage, commitment quality, and the decision-sufficiency rate are scored together.
+
+### Narrow novelty claim
+
+The defensible contribution is not active learning, causal discovery, sequential design, adaptive intervention, or evidence ledgers in general. All exist already. The defensible contribution is a unified, executable evaluation path that binds:
+1. fresh matched hidden-mechanism challenges;
+2. real persistent state-changing interventions;
+3. cryptographically authenticated event chains;
+4. independent replay and a concrete transition protocol;
+5. per-prefix evaluator-derived compatible-world sets;
+6. false-unique, mechanism precision/coverage, decision equivalence and action regret;
+7. prior-free exact/epsilon DSEC resource-vector frontiers; and
+8. sealed, independently governed, multi-family confirmation.
+
+A superiority claim requires a matched-baseline win on the preregistered primary estimand and transfer to sealed compositions. If it only wins on the fixed F6 fixture, report a fixture result, not a general intelligence or SOTA claim.
