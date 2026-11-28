@@ -50,7 +50,13 @@ jobs:
         run: rustfmt +1.96.0 --check --edition 2024 crates/core/nixward/src/action/executor.rs crates/core/nixward/src/action/plan_executor.rs crates/core/nixward/src/action/process_supervision.rs crates/core/nixward/src/action/mod.rs
       - name: Test bounded process supervisor
         run: cargo +1.96.0 test --locked -p nixward --lib action::process_supervision::tests
-      - name: Test executor result classification and history
-        run: cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::confirmed_timeout_is_unknown_and_recorded
+      - name: Test executor timeout and partial-effect classification
+        run: |
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::confirmed_timeout_is_unknown_and_recorded
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::nonzero_mutating_exit_requires_reconciliation
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::nonzero_read_only_exit_remains_a_known_failure
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::execute_nonzero_mutating_exit_requires_reconciliation
       - name: Test plan reconciliation stop
-        run: cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::timeout_stops_plan_without_rollback_or_following_mutations
+        run: |
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::timeout_stops_plan_without_rollback_or_following_mutations
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::nonzero_mutation_exit_stops_plan_for_reconciliation

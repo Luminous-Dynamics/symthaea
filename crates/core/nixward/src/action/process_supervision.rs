@@ -334,6 +334,36 @@ mod tests {
         }
     }
 
+
+    #[tokio::test]
+    async fn stdout_and_stderr_are_both_capped_and_drained() {
+        let outcome = run_command(
+            "sh",
+            &[
+                "-c".to_string(),
+                "head -c 32768 /dev/zero; head -c 32768 /dev/zero >&2".to_string(),
+            ],
+            limits(Duration::from_secs(5)),
+        )
+        .await;
+
+        match outcome {
+            ProcessOutcome::Exited {
+                success,
+                stdout,
+                stderr,
+                ..
+            } => {
+                assert!(success);
+                assert!(stdout.contains("output truncated"));
+                assert!(stderr.contains("output truncated"));
+                assert!(stdout.len() < 8192);
+                assert!(stderr.len() < 8192);
+            }
+            other => panic!("expected bounded successful exit, got {other:?}"),
+        }
+    }
+
     #[tokio::test]
     async fn timeout_kills_and_reaps_direct_child_when_possible() {
         let outcome = run_command(
