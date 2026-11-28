@@ -16,11 +16,11 @@ Evaluate the structural and logical consistency of an EQC benchmark meta-report:
 - bounded claim scope;
 - source/time/environment/mechanism holdout declarations, hidden labels and zero declared train/test overlap.
 
-The result is either `CONTRACT_VALID_FOR_EXTERNAL_REVIEW` or `NOT_REVIEW_READY`. The output always has `qualified=false`.
+The result is either `CONTRACT_VALID_FOR_EXTERNAL_REVIEW` or `NOT_REVIEW_READY`. Both result forms are checked against the versioned output schema, and the output always has `qualified=false`.
 
 ## Important trust boundary
 
-This tool validates the report's schema and internal consistency only. It does **not** authenticate:
+This tool validates both input and generated-report schemas plus internal consistency only. It does **not** authenticate:
 - the source of the submitted counters;
 - the actual independence or construction of a holdout;
 - the observer, verifier or replay worker;
@@ -39,6 +39,7 @@ cargo test --locked --manifest-path tools/eqc-meta-reference/Cargo.toml
 cargo run --locked --manifest-path tools/eqc-meta-reference/Cargo.toml -- \
   --input docs/research/eqc-meta-evaluation-v0.1.json \
   --schema docs/research/eqc-meta-evaluation-v0.1.schema.json \
+  --report-schema docs/research/eqc-meta-evaluation-report-v0.1.schema.json \
   --out /tmp/eqc-meta-evaluation-report.json
 ```
 
