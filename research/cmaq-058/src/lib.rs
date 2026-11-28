@@ -30,6 +30,7 @@ const MAX_PAIR_ID_BYTES: usize = 256;
 const POSTERIOR_TOLERANCE: f64 = 1e-8;
 const FACTOR_CONSISTENCY_TOLERANCE: f64 = 1e-10;
 const FACTOR_BATCH_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-058/FACTOR-BATCH/V1\0";
+const RENEWAL_STATE_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-058/RENEWAL-STATE/V1\\0";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum RenewalError {
@@ -471,6 +472,62 @@ impl CapitalRestartRenewalMonitor {
         &self.last_policy_trace_sha256
     }
 
+    /// Content digest of the complete in-memory renewal state and all child
+    /// policy identities/traces. This is a checkpoint identity, not a signature.
+    pub fn state_sha256(&self) -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(RENEWAL_STATE_DOMAIN);
+        hasher.update(self.alpha_test.numerator().to_be_bytes());
+        hasher.update(self.alpha_test.denominator().to_be_bytes());
+        hasher.update(self.log_threshold.to_bits().to_be_bytes());
+        hasher.update(self.horizon_cap.to_be_bytes());
+        hasher.update(self.observations_seen.to_be_bytes());
+        hasher.update(self.future_start_mass.numerator().to_be_bytes());
+        hasher.update(self.future_start_mass.denominator().to_be_bytes());
+        hasher.update(self.log_mixture_e_value.to_bits().to_be_bytes());
+        hasher.update([u8::from(self.quarantined)]);
+        hasher.update(self.policy_sha256.as_bytes());
+        hasher.update(self.manifest_sha256.as_bytes());
+        hasher.update(self.last_policy_trace_sha256.as_bytes());
+        hasher.update(self.policy.policy_sha256().as_bytes());
+        hasher.update(self.policy.manifest_sha256().as_bytes());
+        hasher.update(self.policy.policy_trace_sha256().as_bytes());
+        hasher.update(self.policy.observations_seen().to_be_bytes());
+        hasher.update(self.policy.log_e_value().to_bits().to_be_bytes());
+        hasher.update((self.policy.replay_inventory_size() as u64).to_be_bytes());
+
+        hasher.update((self.kernels.len() as u64).to_be_bytes());
+        for kernel in &self.kernels {
+            hasher.update((kernel.expert_id.len() as u64).to_be_bytes());
+            hasher.update(kernel.expert_id.as_bytes());
+            hasher.update(kernel.response_map_sha256.as_bytes());
+            hasher.update(kernel.covariate_map_sha256.as_bytes());
+            hasher.update(kernel.weight.numerator().to_be_bytes());
+            hasher.update(kernel.weight.denominator().to_be_bytes());
+            hasher.update(kernel.log_weight.to_bits().to_be_bytes());
+        }
+
+        for values in [
+            &self.log_cumulative_factor_wealth,
+            &self.log_weighted_inverse_prefix_sum,
+            &self.log_restart_wealth,
+        ] {
+            hasher.update((values.len() as u64).to_be_bytes());
+            for value in values {
+                hasher.update(value.to_bits().to_be_bytes());
+            }
+        }
+
+        let digest = hasher.finalize();
+        let mut output = String::with_capacity(64);
+        const HEX: &[u8; 16] = b"0123456789abcdef";
+        for byte in digest {
+            output.push(HEX[(byte >> 4) as usize] as char);
+            output.push(HEX[(byte & 0x0f) as usize] as char);
+        }
+        output
+    }
+
     /// O(K) numeric state is maintained regardless of the number of active
     /// restart components. The shared policy owns the sole O(T) pair ledger.
     pub fn restart_state_count(&self) -> usize {
@@ -734,6 +791,22 @@ mod tests {
             kernel_logs.push(log_sum_exp(&start_terms).unwrap());
         }
         (kernel_logs, rational_log(future).unwrap())
+    }
+
+    #[test]
+    fn renewal_state_digest_is_stable_and_binds_complete_state() {
+        let mut first = monitor(8);
+        let initial = first.state_sha256();
+        assert_eq!(initial.len(), 64);
+        assert_eq!(initial, monitor(8).state_sha256());
+
+        first.observe_pair(1, "pair-1", &[0.25], &[0.2], &[0.4]).unwrap();
+        let advanced = first.state_sha256();
+        assert_ne!(initial, advanced);
+
+        let mut replay = monitor(8);
+        replay.observe_pair(1, "pair-1", &[0.25], &[0.2], &[0.4]).unwrap();
+        assert_eq!(advanced, replay.state_sha256());
     }
 
     #[test]
