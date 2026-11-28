@@ -342,3 +342,53 @@ Report the verified-outcome frontier against cost rather than a single average s
 5. Publish one Benchmark Passport per matched run, including cost and availability outcomes.
 
 The external preprint is a reason to sharpen the comparison and improve the experimental design, not a reason to abandon CGRB.
+
+
+## Hybrid DOM–GPU interface strategy — 2026-11-28
+
+The Leptos/Bevy integration has a concrete version-compatible path. Published `leptos-bevy-canvas 0.7.0` (2026-11-19) pairs Leptos 0.8 with Bevy 0.20 and exposes a `BevyCanvas` component plus typed two-way messages and optional resource/query/state synchronization. This matches the repository's Leptos 0.8 CSR portal and isolated Bevy `=0.20.1` renderer. This is compatibility evidence, not proof that the repo's adapter has built or run through the bridge.
+
+### Recommended architecture
+
+- Leptos owns the application shell: navigation, chat, settings, consent, semantic status, evidence panels, HTML forms and accessible DOM controls.
+- Bevy owns the interactive viewport: polyembodiment, scene graphs, spatial exploration, camera, high-rate animation and picking.
+- Soma owns canonical events, privacy, authorization, expiry, evidence and receipt semantics; it remains renderer-independent.
+- Host policy issues authorized scene submissions. The embedded canvas consumes only the authorized, minimized scene representation.
+- A separate observer continues to establish Observed/Stopped. Neither a Leptos↔Bevy message nor a Bevy ECS acknowledgement is independent observation.
+
+Create a small optional bridge component package and expose it through a feature-gated route in `symthaea-web`. Do not make the default portal build pay the full Bevy compile/bundle cost until measured. Keep the existing Leptos worker-driven cognition loop independent from the Bevy renderer.
+
+### Industry / ecosystem comparison
+
+| Integration option | What it provides | Strategic fit |
+|---|---|---|
+| `leptos-bevy-canvas 0.7.0` | Actual Bevy app embedded in Leptos canvas; typed two-way messages | Primary browser/web route |
+| Bevy UI / Feathers | Native ECS-driven controls and layouts | Standalone native Bevy route |
+| `bevy_markup 0.8.0` | HTML/Markdown-like templates, CSS and Fluent compiled to native Bevy UI entities | Promising authoring bridge, but API marked early/unstable |
+| Tauri + Leptos | Leptos static frontend hosted in a desktop webview | Desktop app packaging; can host Bevy WASM canvas |
+| `bevy_webview 0.2.2` | WebView surface inside Bevy | Not production-ready: WIP, Linux-only, known keyboard/mouse issues |
+
+Sources: https://docs.rs/crate/leptos-bevy-canvas/0.7.0 ; https://docs.rs/crate/bevy_markup/0.8.0 ; https://docs.rs/crate/bevy_webview/0.2.2/source/README.md ; https://v2.tauri.app/start/frontend/ ; https://bevy.org/news/bevy-0-20/
+
+### UI/World Coherence benchmark
+
+Treat hybrid UI quality as a separate system benchmark, not another avatar-quality score.
+
+Baseline arms:
+1. Leptos portal without Bevy.
+2. Portal with idle canvas.
+3. Portal with a static authorized scene.
+4. Portal with animated scenes and interaction.
+5. Equivalent standalone Bevy renderer.
+
+Measure incremental compressed WASM bytes, cold start, time to first Bevy frame, p50/p95/p99 frame time, input-to-visible-update latency, DOM responsiveness during rendering, memory, CPU/GPU, energy, asset transfer and mobile thermals. Exercise route mount/unmount, resize, DPR, WebGL2/WebGPU, background/foreground, message-channel closure, renderer crash, revocation and expiry.
+
+Proposed targets (not results): desktop p99 frame time ≤16.7 ms; mobile p99 ≤33.3 ms; p95 control-to-visible update ≤100 ms; no duplicate Bevy app after route remount; no stale output after expiry/revocation; DOM pause/cancel remains available if Bevy fails. Set the bundle-size ceiling only after measuring the current portal baseline and dependency feature union.
+
+### Browser feature discipline
+
+Bevy 0.20.1 documents `web` for browser APIs on `wasm32`, plus `webgl2` or `webgpu` as distinct graphics profiles. WebGPU overrides WebGL2; do not enable both in one build. The actual feature union brought by the canvas crate must be inspected with `cargo tree -e features`; do not assume a minimal Bevy build.
+
+Reference: https://docs.rs/crate/bevy/0.20.1/source/docs/cargo_features.md
+
+Implementation ADR: `SYMTHAEA_LEPTOS_BEVY_EMBEDDING_ADR_V0_1_2026-11-28.md`. Tracking issue: https://github.com/Luminous-Dynamics/symthaea/issues/14375.
