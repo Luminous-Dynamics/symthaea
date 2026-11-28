@@ -28,3 +28,13 @@ func TestAllIndeterminateCannotPass(t *testing.T){in:=fixture();for i:=range in.
 func TestNoProofDigestCannotQualify(t *testing.T){in:=fixture();in.Proofs[0].Digest="";assert(t,in,Indeterminate,"missing_proof_identity")}
 func TestUnknownProofStatusIsIndeterminate(t *testing.T){in:=fixture();in.Proofs[0].Status="maybe";assert(t,in,Indeterminate,"unknown_proof_disposition")}
 func TestProofOrderDoesNotChangeDigest(t *testing.T){in:=fixture();a:=Evaluate(in);in.Proofs[0],in.Proofs[5]=in.Proofs[5],in.Proofs[0];in.RequiredRoles[0],in.RequiredRoles[5]=in.RequiredRoles[5],in.RequiredRoles[0];b:=Evaluate(in);if a.Digest!=b.Digest{t.Fatalf("digest changed %s != %s",a.Digest,b.Digest)}}
+
+func TestRoleResultsReflectSubproofDisposition(t *testing.T) {
+ in:=fixture()
+ r:=Evaluate(in)
+ if r.Disposition!=Qualified { t.Fatalf("%+v",r) }
+ for _,role:=range r.Roles { if role.Required && role.Disposition!=Qualified { t.Fatalf("role %s is %s",role.Role,role.Disposition) } }
+ in.Proofs[0].Status=ProofBlocked
+ r=Evaluate(in)
+ for _,role:=range r.Roles { if role.Role=="inventory" && role.Disposition!=Blocked { t.Fatalf("role %s is %s",role.Role,role.Disposition) } }
+}
