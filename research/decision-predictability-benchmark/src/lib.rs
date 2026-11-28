@@ -8,6 +8,7 @@
 //! a process-security boundary. Confirmatory runs must keep EvaluatorWorld in
 //! a separately permissioned evaluator process.
 
+pub mod dsec;
 pub mod robust;
 pub mod sequential;
 
