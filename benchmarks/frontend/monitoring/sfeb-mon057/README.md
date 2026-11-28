@@ -4,14 +4,14 @@ MON-054/055/056/041/050/053 each establish different proof obligations. MON-057 
 
 ## Contract
 
-A claim binds claim ID, target ID, scope digest and recovery-cut digest. Required roles are explicit. Optional roles are explicit and cannot substitute for required roles. Every sub-proof must bind the same claim/target/scope/cut. Duplicate roles, unexpected roles and mismatched bindings fail closed.
+A claim binds claim ID, target ID, scope digest and recovery-cut digest. Required roles are explicit. Optional roles are explicit and cannot substitute for required roles. Every sub-proof must bind the same claim/target/scope/cut. Duplicate roles and mismatched bindings block; an unrecognized proof role is indeterminate and cannot satisfy a mandatory role.
 
 Disposition precedence:
 - any definite mismatch, required blocked proof or expired required proof => blocked;
 - otherwise missing, unknown, indeterminate or unexpiring required proof => indeterminate;
 - only complete qualified mandatory proof closure => qualified.
 
-The current validity lease is the minimum expiry among all required proofs. The lease is emitted only when every mandatory proof is present, qualified, identified and has a future known expiry. Expiry is checked against an explicit evaluation time, not ambient wall clock. No required roles is indeterminate. The result always sets production_use_permitted=false.
+The current validity lease is the minimum expiry among all required proofs. The lease is emitted only when every mandatory proof is present, qualified, identified and has a future known expiry, and no other bundle-level blocker or uncertainty remains. Expiry is checked against an explicit evaluation time, not ambient wall clock. No required roles is indeterminate. The result always sets production_use_permitted=false.
 
 ## Boundaries
 
