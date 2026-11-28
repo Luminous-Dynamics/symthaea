@@ -60,3 +60,18 @@ A known-answer test pins:
 - SHA-256 seed: `e4d7b4df9f2e0d138388469aa46d84f7a8db56fcbc10486a0d6022a0e7f9fc3c`.
 
 This test is intended to prevent C063 from silently drifting away from C059's matched-stream contract. The seed digest is not proof of replicate independence.
+
+
+## Guarantee-class separation
+
+Every arm declares one `guarantee_class`. All arms in one manifest must share that class; mixed classes fail closed. Supported labels are:
+- `anytime_fwer`;
+- `anytime_type_i`;
+- `fixed_horizon_type_i`;
+- `fdr`;
+- `sup_fdr`;
+- `eop`;
+- `arl0_qcd`;
+- `empirical_alert_rate`.
+
+This prevents a leaderboard from silently treating an anytime FWER procedure, an arbitrary-stopping FDR procedure, an EOP/finite-ARL procedure, an ARL0-tuned QCD baseline and a fixed-horizon or empirical alert policy as equivalent. Run separate frozen manifests when studying different guarantee classes. The class label records the declared objective; it does not prove that the method actually meets it.
