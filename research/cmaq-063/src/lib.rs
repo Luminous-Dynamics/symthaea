@@ -752,6 +752,56 @@ pub struct ExecutionReceipt {
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ResourceDistribution {
+    pub measured_count: u64,
+    pub missing_count: u64,
+    pub p50: Option<u64>,
+    pub p95: Option<u64>,
+    pub p99: Option<u64>,
+    pub max: Option<u64>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct EnergyMethodDistribution {
+    pub method: EnergyMeterMethod,
+    pub values: ResourceDistribution,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct NamedWorkCounterDistribution {
+    pub name: String,
+    pub unit: String,
+    pub values: ResourceDistribution,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ResourceArmSummary {
+    pub arm_id: String,
+    pub execution_count: u64,
+    pub total_wall_ns: ResourceDistribution,
+    pub live_wall_ns: ResourceDistribution,
+    pub cpu_time_ns: ResourceDistribution,
+    pub peak_memory_bytes: ResourceDistribution,
+    pub bytes_ingested: ResourceDistribution,
+    pub bytes_transmitted: ResourceDistribution,
+    pub sensor_observations: ResourceDistribution,
+    pub sensor_wakeups: ResourceDistribution,
+    pub host_energy_by_method: Vec<EnergyMethodDistribution>,
+    pub sensor_energy_by_method: Vec<EnergyMethodDistribution>,
+    pub work_counters: Vec<NamedWorkCounterDistribution>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ResourceSummary {
+    pub schema_version: String,
+    pub manifest_sha256: String,
+    pub plan_sha256: String,
+    pub arms: Vec<ResourceArmSummary>,
+}
+
+pub const RESOURCE_SUMMARY_SCHEMA_VERSION: &str = "CMAQ-063-RESOURCE-SUMMARY-V1";
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct ExecutionReceiptSummary {
     pub schema_version: String,
     pub manifest_sha256: String,
@@ -759,6 +809,7 @@ pub struct ExecutionReceiptSummary {
     pub execution_receipt_count: u64,
     pub paired_source_stream_count: u64,
     pub independent_unit_count: u64,
+    pub resources: ResourceSummary,
 }
 
 pub const EXECUTION_RECEIPT_SCHEMA_VERSION: &str = "CMAQ-063-EXECUTION-RECEIPT-V1";
@@ -857,6 +908,137 @@ fn arm_mode_requires_trace(mode: AcquisitionMode) -> bool {
         mode,
         AcquisitionMode::FixedSchedule | AcquisitionMode::AdaptiveSampling
     )
+}
+
+fn nearest_rank(values: &[u64], percentile: u64) -> Option<u64> {
+    if values.is_empty() {
+        return None;
+    }
+    let rank = (percentile * values.len() as u64 + 99) / 100;
+    let index = rank.saturating_sub(1).min(values.len() as u64 - 1) as usize;
+    Some(values[index])
+}
+
+fn distribution(mut values: Vec<u64>, expected_count: usize) -> ResourceDistribution {
+    values.sort_unstable();
+    ResourceDistribution {
+        measured_count: values.len() as u64,
+        missing_count: expected_count.saturating_sub(values.len()) as u64,
+        p50: nearest_rank(&values, 50),
+        p95: nearest_rank(&values, 95),
+        p99: nearest_rank(&values, 99),
+        max: values.last().copied(),
+    }
+}
+
+fn build_resource_summary(
+    manifest: &QualificationManifest,
+    manifest_sha256: &str,
+    plan_sha256: &str,
+    receipts: &[ExecutionReceipt],
+) -> ResourceSummary {
+    let mut arms = Vec::with_capacity(manifest.arms.len());
+    for arm in &manifest.arms {
+        let arm_receipts = receipts.iter()
+            .filter(|receipt| receipt.arm_id == arm.arm_id)
+            .collect::<Vec<_>>();
+        let count = arm_receipts.len();
+        let mut host_energy: Vec<(EnergyMeterMethod, Vec<u64>)> = Vec::new();
+        let mut sensor_energy: Vec<(EnergyMeterMethod, Vec<u64>)> = Vec::new();
+        let mut work: HashMap<(String, String), Vec<u64>> = HashMap::new();
+
+        let mut total_wall = Vec::with_capacity(count);
+        let mut live_wall = Vec::with_capacity(count);
+        let mut cpu_time = Vec::with_capacity(count);
+        let mut peak_memory = Vec::with_capacity(count);
+        let mut bytes_in = Vec::with_capacity(count);
+        let mut bytes_out = Vec::with_capacity(count);
+        let mut sensor_observations = Vec::with_capacity(count);
+        let mut sensor_wakeups = Vec::with_capacity(count);
+
+        for receipt in &arm_receipts {
+            let resource = &receipt.resources;
+            if let Some(total) = resource.setup_wall_ns
+                .checked_add(resource.warmup_wall_ns)
+                .and_then(|total| total.checked_add(resource.live_wall_ns))
+                .and_then(|total| total.checked_add(resource.teardown_wall_ns))
+            {
+                total_wall.push(total);
+            }
+            live_wall.push(resource.live_wall_ns);
+            if let Some(value) = resource.cpu_time_ns { cpu_time.push(value); }
+            if let Some(value) = resource.peak_memory_bytes { peak_memory.push(value); }
+            if let Some(value) = resource.bytes_ingested { bytes_in.push(value); }
+            if let Some(value) = resource.bytes_transmitted { bytes_out.push(value); }
+            if let Some(value) = resource.sensor_observations { sensor_observations.push(value); }
+            if let Some(value) = resource.sensor_wakeups { sensor_wakeups.push(value); }
+
+            if let (Some(value), Some(method)) =
+                (resource.host_energy_microjoules, resource.host_energy_method)
+            {
+                if let Some((_, values)) = host_energy.iter_mut().find(|(known, _)| *known == method) {
+                    values.push(value);
+                } else {
+                    host_energy.push((method, vec![value]));
+                }
+            }
+            if let (Some(value), Some(method)) =
+                (resource.sensor_energy_microjoules, resource.sensor_energy_method)
+            {
+                if let Some((_, values)) = sensor_energy.iter_mut().find(|(known, _)| *known == method) {
+                    values.push(value);
+                } else {
+                    sensor_energy.push((method, vec![value]));
+                }
+            }
+            for counter in &resource.work_counters {
+                work.entry((counter.name.clone(), counter.unit.clone()))
+                    .or_default()
+                    .push(counter.value);
+            }
+        }
+
+        host_energy.sort_by_key(|(method, _)| *method as u8);
+        sensor_energy.sort_by_key(|(method, _)| *method as u8);
+        let work_counters = {
+            let mut entries = work.into_iter().collect::<Vec<_>>();
+            entries.sort_by(|left, right| left.0.cmp(&right.0));
+            entries.into_iter().map(|((name, unit), values)| {
+                NamedWorkCounterDistribution {
+                    name,
+                    unit,
+                    values: distribution(values, count),
+                }
+            }).collect()
+        };
+
+        arms.push(ResourceArmSummary {
+            arm_id: arm.arm_id.clone(),
+            execution_count: count as u64,
+            total_wall_ns: distribution(total_wall, count),
+            live_wall_ns: distribution(live_wall, count),
+            cpu_time_ns: distribution(cpu_time, count),
+            peak_memory_bytes: distribution(peak_memory, count),
+            bytes_ingested: distribution(bytes_in, count),
+            bytes_transmitted: distribution(bytes_out, count),
+            sensor_observations: distribution(sensor_observations, count),
+            sensor_wakeups: distribution(sensor_wakeups, count),
+            host_energy_by_method: host_energy.into_iter().map(|(method, values)| {
+                EnergyMethodDistribution { method, values: distribution(values, count) }
+            }).collect(),
+            sensor_energy_by_method: sensor_energy.into_iter().map(|(method, values)| {
+                EnergyMethodDistribution { method, values: distribution(values, count) }
+            }).collect(),
+            work_counters,
+        });
+    }
+
+    ResourceSummary {
+        schema_version: RESOURCE_SUMMARY_SCHEMA_VERSION.into(),
+        manifest_sha256: manifest_sha256.to_string(),
+        plan_sha256: plan_sha256.to_string(),
+        arms,
+    }
 }
 
 pub fn validate_execution_receipts(
@@ -1245,6 +1427,12 @@ pub fn validate_execution_receipts(
             execution_receipt_count: receipts.len() as u64,
             paired_source_stream_count: source_streams.len() as u64,
             independent_unit_count: independent_units.len() as u64,
+            resources: build_resource_summary(
+                manifest,
+                &manifest_sha256,
+                &plan_sha256,
+                receipts,
+            ),
         })
     } else {
         Err(issues)
@@ -1445,6 +1633,36 @@ mod tests {
         let unknown = r#"{"schema_version":"x","unknown":true}"#;
         assert!(read_execution_receipts_jsonl(unknown.as_bytes()).unwrap_err().contains("unknown field"));
         assert!(read_execution_receipts_jsonl(b"\n").unwrap_err().contains("blank"));
+    }
+
+    #[test]
+    fn resource_summary_uses_nearest_rank_and_keeps_energy_methods_separate() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.arms[1].resource_measurement_config_sha256 = "6".repeat(64);
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+
+        // Give one arm hardware-metered energy and the other explicitly estimated energy.
+        receipts[0].resources.host_energy_microjoules = Some(100);
+        receipts[0].resources.host_energy_method = Some(EnergyMeterMethod::CpuRapl);
+        receipts[1].resources.host_energy_microjoules = Some(200);
+        receipts[1].resources.host_energy_method = Some(EnergyMeterMethod::CpuRapl);
+        receipts[2].resources.host_energy_microjoules = Some(900);
+        receipts[2].resources.host_energy_method = Some(EnergyMeterMethod::EstimatedModel);
+        receipts[3].resources.host_energy_microjoules = None;
+        receipts[3].resources.host_energy_method = None;
+
+        let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
+        let first = &summary.resources.arms[0];
+        assert_eq!(first.total_wall_ns.p50, Some(600));
+        assert_eq!(first.total_wall_ns.p99, Some(600));
+        assert_eq!(first.cpu_time_ns.measured_count, 2);
+        assert_eq!(first.host_energy_by_method.len(), 1);
+        assert_eq!(first.host_energy_by_method[0].method, EnergyMeterMethod::CpuRapl);
+        let second = &summary.resources.arms[1];
+        assert_eq!(second.host_energy_by_method.len(), 1);
+        assert_eq!(second.host_energy_by_method[0].method, EnergyMeterMethod::EstimatedModel);
+        assert_eq!(second.host_energy_by_method[0].values.missing_count, 1);
     }
 
     #[test]
