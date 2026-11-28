@@ -488,7 +488,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
     })?;
     const PLAN_SCHEMA: &str = "CMAQ-063-RUN-PLAN-ROW-V1";
     const PLAN_SUMMARY_SCHEMA: &str = "CMAQ-063-RUN-PLAN-SUMMARY-V1";
-    const PLAN_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-063/RUN-PLAN/V1\\0";
+    const PLAN_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-063/RUN-PLAN/V1\0";
     const MAX_PLAN_ROWS: u64 = 50_000_000;
 
     let planned_replicate_rows = manifest.cells.iter().try_fold(0_u64, |total, cell| {
@@ -710,6 +710,16 @@ mod tests {
         assert_eq!(summary_a.planned_replicate_rows, 16);
         assert_eq!(summary_a.unique_stream_keys, 16);
         assert_eq!(first.split(|byte| *byte == b'\\n').filter(|row| !row.is_empty()).count(), 16);
+    }
+
+    #[test]
+    fn run_plan_rejects_unbounded_replicate_expansion_before_writing() {
+        let mut manifest = smoke_manifest();
+        manifest.cells[0].replicates = 50_000_001;
+        let mut output = Vec::new();
+        let error = write_plan_jsonl(&manifest, &mut output).unwrap_err();
+        assert!(error.contains("hard cap"));
+        assert!(output.is_empty());
     }
 
     #[test]
