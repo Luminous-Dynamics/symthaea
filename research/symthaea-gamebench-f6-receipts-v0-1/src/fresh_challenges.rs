@@ -590,6 +590,52 @@ mod tests {
     }
 
     #[test]
+    fn selected_and_counterfactual_worlds_share_the_public_initial_observation() {
+        let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
+        for truth in &batch.sealed_oracle.task_truth {
+            let task = batch
+                .public_packet
+                .tasks
+                .iter()
+                .find(|task| task.item_id == truth.item_id)
+                .expect("public task cross-reference");
+            let selected = HiddenMechanicsGame::new(
+                truth.selected_hidden_effect,
+                task.maximum_actions,
+            )
+            .expect("selected world");
+            let twin = HiddenMechanicsGame::new(
+                truth.counterfactual_twin_effect,
+                task.maximum_actions,
+            )
+            .expect("counterfactual world");
+            assert_eq!(selected.observe(), twin.observe());
+            assert_eq!(selected.observe(), task.initial_observation);
+        }
+    }
+
+    #[test]
+    fn tampered_public_packet_or_sealed_truth_fails_regeneration_audit() {
+        let config = config();
+        let batch = generate_f6_fresh_challenges(&config, seed(0x51)).expect("batch");
+
+        let mut bad_public = batch.clone();
+        bad_public.public_packet.tasks[0].maximum_actions += 1;
+        assert_eq!(
+            audit_f6_fresh_challenge_batch(&config, &bad_public),
+            Err(F6FreshGenerationError::RegenerationMismatch)
+        );
+
+        let mut bad_oracle = batch;
+        bad_oracle.sealed_oracle.task_truth[0].selected_hidden_effect =
+            bad_oracle.sealed_oracle.task_truth[0].counterfactual_twin_effect;
+        assert_eq!(
+            audit_f6_fresh_challenge_batch(&config, &bad_oracle),
+            Err(F6FreshGenerationError::RegenerationMismatch)
+        );
+    }
+
+    #[test]
     fn every_published_task_digest_and_manifest_binding_recomputes() {
         let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
         for task in &batch.public_packet.tasks {
