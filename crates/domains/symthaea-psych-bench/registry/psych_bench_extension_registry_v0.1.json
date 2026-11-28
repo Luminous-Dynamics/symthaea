@@ -170,7 +170,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 23,
+      "source_test_count": 24,
       "test_execution_status": "not_executed",
       "metric_families": [
         "spearman_rho",
@@ -197,7 +197,8 @@
         "xacle_2027_item_consensus",
         "xacle_2027_exact_prediction_join",
         "xacle_2027_blind_evaluation_csv",
-        "xacle_2027_submission_csv_order"
+        "xacle_2027_submission_csv_order",
+        "xacle_2027_leave_one_generator_out"
       ],
       "dataset_adapters": [],
       "pending": [
