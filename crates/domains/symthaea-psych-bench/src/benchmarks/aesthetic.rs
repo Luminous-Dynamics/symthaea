@@ -228,6 +228,198 @@ impl fmt::Display for OrdinalScoringError {
 
 impl std::error::Error for OrdinalScoringError {}
 
+
+/// Split strategy for human aesthetic-rating evaluation.
+///
+/// Stimulus group IDs are supplied by the dataset adapter. For modified
+/// versions of a base scene, use the shared base-scene ID rather than each
+/// variant's unique image ID.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum OrdinalSplitStrategy {
+    ParticipantHeldOut,
+    StimulusGroupHeldOut,
+    CrossedParticipantAndStimulus,
+}
+
+/// Deterministic row-index assignment. Crossed splits put off-diagonal rows
+/// into `excluded_indices` rather than leaking one group dimension into
+/// either the training or crossed test set.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrdinalGroupedSplit {
+    pub train_indices: Vec<usize>,
+    pub test_indices: Vec<usize>,
+    pub excluded_indices: Vec<usize>,
+    pub train_rater_ids: Vec<String>,
+    pub test_rater_ids: Vec<String>,
+    pub train_stimulus_group_ids: Vec<String>,
+    pub test_stimulus_group_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum OrdinalSplitError {
+    EmptyRatings,
+    GroupCountMismatch { ratings: usize, stimulus_groups: usize },
+    EmptyStimulusGroup { row: usize },
+    EmptyRaterId { row: usize },
+    DuplicateRaterItem { item_id: String, rater_id: String },
+    InvalidHoldoutFraction(f64),
+    EmptyTrainingPartition,
+    EmptyTestPartition,
+}
+
+impl fmt::Display for OrdinalSplitError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRatings => write!(f, "at least one rating is required for grouped splitting"),
+            Self::GroupCountMismatch { ratings, stimulus_groups } => write!(
+                f,
+                "stimulus-group mapping has {stimulus_groups} rows but {ratings} ratings were supplied"
+            ),
+            Self::EmptyStimulusGroup { row } => {
+                write!(f, "stimulus-group ID at row {row} must not be empty")
+            }
+            Self::EmptyRaterId { row } => write!(f, "rater ID at row {row} must not be empty"),
+            Self::DuplicateRaterItem { item_id, rater_id } => {
+                write!(f, "duplicate rating for item {item_id} by rater {rater_id}")
+            }
+            Self::InvalidHoldoutFraction(value) => write!(
+                f,
+                "holdout_fraction must be finite and strictly between 0 and 1, got {value}"
+            ),
+            Self::EmptyTrainingPartition => write!(f, "grouped split produced no training rows"),
+            Self::EmptyTestPartition => write!(f, "grouped split produced no test rows"),
+        }
+    }
+}
+
+impl std::error::Error for OrdinalSplitError {}
+
+/// Build a deterministic group-aware train/test partition.
+///
+/// `stimulus_group_ids` has one entry per rating row. Multiple item IDs can
+/// share a group ID (e.g. manipulated MSC variants derived from one base
+/// scene). Assignment uses stable hashing plus the caller's seed, not runtime
+/// hash randomization. A split that produces an empty train or test partition
+/// fails closed; callers should adjust the holdout fraction or fixture size.
+pub fn build_ordinal_grouped_split(
+    ratings: &[OrdinalRating],
+    stimulus_group_ids: &[String],
+    strategy: OrdinalSplitStrategy,
+    holdout_fraction: f64,
+    seed: u64,
+) -> Result<OrdinalGroupedSplit, OrdinalSplitError> {
+    if ratings.is_empty() {
+        return Err(OrdinalSplitError::EmptyRatings);
+    }
+    if stimulus_group_ids.len() != ratings.len() {
+        return Err(OrdinalSplitError::GroupCountMismatch {
+            ratings: ratings.len(),
+            stimulus_groups: stimulus_group_ids.len(),
+        });
+    }
+    if !holdout_fraction.is_finite() || !(0.0..1.0).contains(&holdout_fraction) {
+        return Err(OrdinalSplitError::InvalidHoldoutFraction(holdout_fraction));
+    }
+
+    let mut seen_pairs = HashSet::new();
+    let mut rater_assignment = HashMap::new();
+    let mut stimulus_assignment = HashMap::new();
+    for (index, (rating, group_id)) in ratings.iter().zip(stimulus_group_ids).enumerate() {
+        if rating.rater_id.trim().is_empty() {
+            return Err(OrdinalSplitError::EmptyRaterId { row: index });
+        }
+        if group_id.trim().is_empty() {
+            return Err(OrdinalSplitError::EmptyStimulusGroup { row: index });
+        }
+        if !seen_pairs.insert((rating.item_id.clone(), rating.rater_id.clone())) {
+            return Err(OrdinalSplitError::DuplicateRaterItem {
+                item_id: rating.item_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+
+        rater_assignment.entry(rating.rater_id.clone()).or_insert_with(|| {
+            stable_group_is_held_out(&rating.rater_id, seed ^ 0xA0761D6478BD642F, holdout_fraction)
+        });
+        stimulus_assignment.entry(group_id.clone()).or_insert_with(|| {
+            stable_group_is_held_out(group_id, seed ^ 0xE7037ED1A0B428DB, holdout_fraction)
+        });
+    }
+
+    let mut result = OrdinalGroupedSplit {
+        train_indices: Vec::new(),
+        test_indices: Vec::new(),
+        excluded_indices: Vec::new(),
+        train_rater_ids: Vec::new(),
+        test_rater_ids: Vec::new(),
+        train_stimulus_group_ids: Vec::new(),
+        test_stimulus_group_ids: Vec::new(),
+    };
+    let mut train_raters = BTreeSet::new();
+    let mut test_raters = BTreeSet::new();
+    let mut train_groups = BTreeSet::new();
+    let mut test_groups = BTreeSet::new();
+
+    for (index, (rating, group_id)) in ratings.iter().zip(stimulus_group_ids).enumerate() {
+        let rater_test = rater_assignment[&rating.rater_id];
+        let stimulus_test = stimulus_assignment[group_id];
+        let partition = match strategy {
+            OrdinalSplitStrategy::ParticipantHeldOut => {
+                if rater_test { 1 } else { 0 }
+            }
+            OrdinalSplitStrategy::StimulusGroupHeldOut => {
+                if stimulus_test { 1 } else { 0 }
+            }
+            OrdinalSplitStrategy::CrossedParticipantAndStimulus => match (rater_test, stimulus_test) {
+                (false, false) => 0,
+                (true, true) => 1,
+                _ => 2,
+            },
+        };
+
+        match partition {
+            0 => {
+                result.train_indices.push(index);
+                train_raters.insert(rating.rater_id.clone());
+                train_groups.insert(group_id.clone());
+            }
+            1 => {
+                result.test_indices.push(index);
+                test_raters.insert(rating.rater_id.clone());
+                test_groups.insert(group_id.clone());
+            }
+            _ => result.excluded_indices.push(index),
+        }
+    }
+
+    if result.train_indices.is_empty() {
+        return Err(OrdinalSplitError::EmptyTrainingPartition);
+    }
+    if result.test_indices.is_empty() {
+        return Err(OrdinalSplitError::EmptyTestPartition);
+    }
+
+    result.train_rater_ids = train_raters.into_iter().collect();
+    result.test_rater_ids = test_raters.into_iter().collect();
+    result.train_stimulus_group_ids = train_groups.into_iter().collect();
+    result.test_stimulus_group_ids = test_groups.into_iter().collect();
+    Ok(result)
+}
+
+fn stable_group_is_held_out(group_id: &str, seed: u64, holdout_fraction: f64) -> bool {
+    let mut hash = 0xcbf29ce484222325_u64 ^ seed;
+    for byte in group_id.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    let mut mixed = hash.wrapping_add(0x9e3779b97f4a7c15);
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94d049bb133111eb);
+    mixed ^= mixed >> 31;
+    let unit = (mixed >> 11) as f64 / ((1_u64 << 53) as f64);
+    unit < holdout_fraction
+}
+
 const PROBABILITY_SUM_TOLERANCE: f64 = 1e-6;
 const LOG_LOSS_FLOOR: f64 = 1e-15;
 
@@ -628,6 +820,128 @@ mod tests {
             rating: "rating".to_owned(),
             rating_offset,
         }
+    }
+
+    fn split_fixture() -> (Vec<OrdinalRating>, Vec<String>) {
+        let mut ratings = Vec::new();
+        let mut groups = Vec::new();
+        for item in 0..40 {
+            let item_id = format!("item-{item}");
+            let group_id = format!("base-scene-{}", item / 2);
+            for rater in 0..20 {
+                ratings.push(rating(&item_id, &format!("rater-{rater}"), item % 5));
+                groups.push(group_id.clone());
+            }
+        }
+        (ratings, groups)
+    }
+
+    #[test]
+    fn participant_split_has_no_rater_leakage_and_is_reproducible() {
+        let (ratings, groups) = split_fixture();
+        let first = build_ordinal_grouped_split(
+            &ratings,
+            &groups,
+            OrdinalSplitStrategy::ParticipantHeldOut,
+            0.25,
+            42,
+        )
+        .unwrap();
+        let second = build_ordinal_grouped_split(
+            &ratings,
+            &groups,
+            OrdinalSplitStrategy::ParticipantHeldOut,
+            0.25,
+            42,
+        )
+        .unwrap();
+        assert_eq!(first, second);
+        assert!(first.train_rater_ids.iter().all(|id| !first.test_rater_ids.contains(id)));
+        assert!(!first.train_indices.is_empty());
+        assert!(!first.test_indices.is_empty());
+    }
+
+    #[test]
+    fn stimulus_group_split_keeps_related_variants_together() {
+        let (ratings, groups) = split_fixture();
+        let split = build_ordinal_grouped_split(
+            &ratings,
+            &groups,
+            OrdinalSplitStrategy::StimulusGroupHeldOut,
+            0.25,
+            7,
+        )
+        .unwrap();
+        assert!(split
+            .train_stimulus_group_ids
+            .iter()
+            .all(|id| !split.test_stimulus_group_ids.contains(id)));
+        for (index, group_id) in groups.iter().enumerate() {
+            if split.test_indices.contains(&index) {
+                assert!(split.test_stimulus_group_ids.contains(group_id));
+                assert!(!split.train_stimulus_group_ids.contains(group_id));
+            }
+        }
+        assert_eq!(ratings.len(), split.train_indices.len() + split.test_indices.len());
+    }
+
+    #[test]
+    fn crossed_split_holds_out_both_raters_and_stimulus_families() {
+        let (ratings, groups) = split_fixture();
+        let split = build_ordinal_grouped_split(
+            &ratings,
+            &groups,
+            OrdinalSplitStrategy::CrossedParticipantAndStimulus,
+            0.35,
+            101,
+        )
+        .unwrap();
+        assert!(split.train_rater_ids.iter().all(|id| !split.test_rater_ids.contains(id)));
+        assert!(split
+            .train_stimulus_group_ids
+            .iter()
+            .all(|id| !split.test_stimulus_group_ids.contains(id)));
+        assert!(!split.excluded_indices.is_empty());
+        assert_eq!(
+            ratings.len(),
+            split.train_indices.len() + split.test_indices.len() + split.excluded_indices.len()
+        );
+    }
+
+    #[test]
+    fn grouped_split_rejects_mismatched_groups_duplicate_rows_and_bad_fraction() {
+        let ratings = vec![rating("item", "rater", 0), rating("item", "rater", 1)];
+        let groups = vec!["family".to_owned(), "family".to_owned()];
+        assert!(matches!(
+            build_ordinal_grouped_split(
+                &ratings,
+                &groups,
+                OrdinalSplitStrategy::ParticipantHeldOut,
+                0.5,
+                1
+            ),
+            Err(OrdinalSplitError::DuplicateRaterItem { .. })
+        ));
+        assert!(matches!(
+            build_ordinal_grouped_split(
+                &ratings[..1],
+                &groups,
+                OrdinalSplitStrategy::ParticipantHeldOut,
+                0.5,
+                1
+            ),
+            Err(OrdinalSplitError::GroupCountMismatch { .. })
+        ));
+        assert!(matches!(
+            build_ordinal_grouped_split(
+                &ratings[..1],
+                &groups[..1],
+                OrdinalSplitStrategy::ParticipantHeldOut,
+                1.0,
+                1
+            ),
+            Err(OrdinalSplitError::InvalidHoldoutFraction(_))
+        ));
     }
 
     #[test]
