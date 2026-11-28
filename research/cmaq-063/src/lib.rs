@@ -1291,11 +1291,23 @@ mod tests {
     }
 
     #[test]
+    fn adaptive_acquisition_requires_an_auditable_selection_trace() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.arms[1].acquisition_mode = AcquisitionMode::AdaptiveSampling;
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        assert!(validate_execution_receipts(&manifest, &plan, &receipts).is_ok());
+        receipts[2].acquisition_trace_sha256 = None;
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "acquisition_trace_required"));
+    }
+
+    #[test]
     fn execution_receipts_reject_arm_dependent_input_streams() {
         let manifest = two_arm_manifest_with_two_replicates();
         let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
         let mut receipts = execution_receipts(&manifest, &plan);
-        receipts[2].input_stream_sha256 = "a".repeat(64);
+        receipts[2].source_stream_sha256 = "a".repeat(64);
         let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
         assert!(errors.iter().any(|error| error.code == "cross_arm_stream_mismatch"));
     }
@@ -1514,6 +1526,10 @@ mod tests {
         let mut changed_runtime = manifest.clone();
         changed_runtime.arms[0].runtime_environment_sha256 = "1".repeat(64);
         assert_ne!(changed_runtime.manifest_sha256().unwrap(), original);
+
+        let mut changed_acquisition = manifest.clone();
+        changed_acquisition.arms[0].acquisition_mode = AcquisitionMode::AdaptiveSampling;
+        assert_ne!(changed_acquisition.manifest_sha256().unwrap(), original);
     }
 
     #[test]
