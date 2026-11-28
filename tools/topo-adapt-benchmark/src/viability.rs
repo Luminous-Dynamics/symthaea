@@ -1106,4 +1106,206 @@ mod tests {
         let kernel = input.solve_robust_viability().expect("valid game");
         assert_eq!(kernel.is_viable(0, "unsafe-now", 0), Some(false));
     }
+
+    // Independent information-set recursion. Unlike the full-information
+    // minimax reference above, this chooses one action for the complete
+    // observation class and branches only after a public next observation.
+    fn brute_force_information_set(
+        game: &FiniteHorizonGame,
+        observation_id: &str,
+        remaining_budget: u64,
+        steps_left: usize,
+    ) -> bool {
+        let belief: Vec<&GameState> = game
+            .states
+            .iter()
+            .filter(|state| state.observation_id == observation_id)
+            .collect();
+        if belief.is_empty() || belief.iter().any(|state| !state.admissible) {
+            return false;
+        }
+        if steps_left == 0 {
+            return remaining_budget >= game.minimum_terminal_reserve_units
+                && belief.iter().all(|state| state.terminal_admissible);
+        }
+
+        game.actions.iter().any(|action| {
+            belief.iter().all(|state| {
+                let Some(state_action) = state
+                    .state_actions
+                    .iter()
+                    .find(|state_action| state_action.action_id == action.id)
+                else {
+                    return false;
+                };
+                let Some(fixed_spend) = state
+                    .maintenance_cost_units
+                    .checked_add(action.cost_units)
+                else {
+                    return false;
+                };
+                if fixed_spend > remaining_budget {
+                    return false;
+                }
+
+                state_action.outcomes.iter().all(|outcome| {
+                    let Some(total_spend) =
+                        fixed_spend.checked_add(outcome.resource_debit_units)
+                    else {
+                        return false;
+                    };
+                    if total_spend > remaining_budget {
+                        return false;
+                    }
+                    let Some(next_state) = game
+                        .states
+                        .iter()
+                        .find(|next_state| next_state.id == outcome.next_state_id)
+                    else {
+                        return false;
+                    };
+                    brute_force_information_set(
+                        game,
+                        &next_state.observation_id,
+                        remaining_budget - total_spend,
+                        steps_left - 1,
+                    )
+                })
+            })
+        })
+    }
+
+    fn assert_information_set_reference_agreement(game: &FiniteHorizonGame) {
+        game.validate().expect("valid information-set game");
+        let kernel = game
+            .solve_robust_viability()
+            .expect("exact information-set dynamic program");
+        for time_step in 0..=game.horizon_steps {
+            let steps_left = game.horizon_steps - time_step;
+            for state in &game.states {
+                for budget in 0..=game.budget_limit_units {
+                    assert_eq!(
+                        kernel.is_viable(time_step, &state.id, budget),
+                        Some(brute_force_information_set(
+                            game,
+                            &state.observation_id,
+                            budget,
+                            steps_left,
+                        )),
+                        "state={}, observation={}, budget={}, time={}",
+                        state.id,
+                        state.observation_id,
+                        budget,
+                        time_step
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn information_set_reference_matches_shared_action_case() {
+        let input = game(
+            1, 2, 1, vec![action("continue", 0)],
+            vec![
+                state("hidden-a", "shared-start", true, false, false, 0,
+                    vec![transition("continue", vec![outcome("only-a", "terminal-a", 0)])]),
+                state("hidden-b", "shared-start", true, false, false, 0,
+                    vec![transition("continue", vec![outcome("only-b", "terminal-b", 0)])]),
+                state("terminal-a", "terminal-a-observation", true, true, false, 0, vec![]),
+                state("terminal-b", "terminal-b-observation", true, true, false, 0, vec![]),
+            ],
+        );
+        assert_information_set_reference_agreement(&input);
+        let kernel = input.solve_robust_viability().expect("valid game");
+        assert_eq!(kernel.is_viable(0, "hidden-a", 2), Some(true));
+        assert_eq!(kernel.is_viable(0, "hidden-b", 2), Some(true));
+    }
+
+    #[test]
+    fn information_set_reference_rejects_mutually_exclusive_hidden_actions() {
+        let input = game(
+            1, 0, 0, vec![action("left", 0), action("right", 0)],
+            vec![
+                state("hidden-a", "shared-start", true, false, false, 0,
+                    vec![transition("left", vec![outcome("only-a", "terminal-a", 0)])]),
+                state("hidden-b", "shared-start", true, false, false, 0,
+                    vec![transition("right", vec![outcome("only-b", "terminal-b", 0)])]),
+                state("terminal-a", "terminal-a-observation", true, true, false, 0, vec![]),
+                state("terminal-b", "terminal-b-observation", true, true, false, 0, vec![]),
+            ],
+        );
+        assert_information_set_reference_agreement(&input);
+        let kernel = input.solve_robust_viability().expect("valid game");
+        assert_eq!(kernel.is_viable(0, "hidden-a", 0), Some(false));
+        assert_eq!(kernel.is_viable(0, "hidden-b", 0), Some(false));
+    }
+
+    #[test]
+    fn information_set_reference_branches_on_distinct_next_observations() {
+        let input = game(
+            2, 0, 0,
+            vec![action("sense", 0), action("route-a", 0), action("route-b", 0)],
+            vec![
+                state("hidden-a", "shared-start", true, false, false, 0,
+                    vec![transition("sense", vec![
+                        outcome("observation-a", "a-from-a", 0),
+                        outcome("observation-b", "b-from-a", 0),
+                    ])]),
+                state("hidden-b", "shared-start", true, false, false, 0,
+                    vec![transition("sense", vec![
+                        outcome("observation-a", "a-from-b", 0),
+                        outcome("observation-b", "b-from-b", 0),
+                    ])]),
+                state("a-from-a", "observation-a", true, false, false, 0,
+                    vec![transition("route-a", vec![outcome("continue-a1", "terminal-a1", 0)])]),
+                state("a-from-b", "observation-a", true, false, false, 0,
+                    vec![transition("route-a", vec![outcome("continue-a2", "terminal-a2", 0)])]),
+                state("b-from-a", "observation-b", true, false, false, 0,
+                    vec![transition("route-b", vec![outcome("continue-b1", "terminal-b1", 0)])]),
+                state("b-from-b", "observation-b", true, false, false, 0,
+                    vec![transition("route-b", vec![outcome("continue-b2", "terminal-b2", 0)])]),
+                state("terminal-a1", "terminal-a1-observation", true, true, false, 0, vec![]),
+                state("terminal-a2", "terminal-a2-observation", true, true, false, 0, vec![]),
+                state("terminal-b1", "terminal-b1-observation", true, true, false, 0, vec![]),
+                state("terminal-b2", "terminal-b2-observation", true, true, false, 0, vec![]),
+            ],
+        );
+        assert_information_set_reference_agreement(&input);
+        let kernel = input.solve_robust_viability().expect("valid game");
+        assert_eq!(kernel.is_viable(0, "hidden-a", 0), Some(true));
+        assert_eq!(kernel.is_viable(0, "hidden-b", 0), Some(true));
+        assert_eq!(kernel.witness_action(0, "hidden-a", 0), Some("sense"));
+    }
+
+    #[test]
+    fn information_set_reference_keeps_disturbance_aliases_together() {
+        let input = game(
+            2, 0, 0,
+            vec![action("sense", 0), action("left", 0), action("right", 0)],
+            vec![
+                state("hidden-a", "shared-start", true, false, false, 0,
+                    vec![transition("sense", vec![
+                        outcome("disturbance-a", "after-a", 0),
+                        outcome("disturbance-b", "after-b", 0),
+                    ])]),
+                state("hidden-b", "shared-start", true, false, false, 0,
+                    vec![transition("sense", vec![
+                        outcome("disturbance-a", "after-a", 0),
+                        outcome("disturbance-b", "after-b", 0),
+                    ])]),
+                state("after-a", "still-ambiguous", true, false, false, 0,
+                    vec![transition("left", vec![outcome("only-left", "terminal-a", 0)])]),
+                state("after-b", "still-ambiguous", true, false, false, 0,
+                    vec![transition("right", vec![outcome("only-right", "terminal-b", 0)])]),
+                state("terminal-a", "terminal-a-observation", true, true, false, 0, vec![]),
+                state("terminal-b", "terminal-b-observation", true, true, false, 0, vec![]),
+            ],
+        );
+        assert_information_set_reference_agreement(&input);
+        let kernel = input.solve_robust_viability().expect("valid game");
+        assert_eq!(kernel.is_viable(0, "hidden-a", 0), Some(false));
+        assert_eq!(kernel.is_viable(0, "hidden-b", 0), Some(false));
+    }
+
 }
