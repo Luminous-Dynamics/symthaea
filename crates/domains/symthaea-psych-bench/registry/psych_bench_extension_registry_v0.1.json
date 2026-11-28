@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 46,
+      "source_test_count": 49,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -84,7 +84,8 @@
         "class_balanced_accuracy",
         "minority_response_collapse_control",
         "classwise_multiclass_ece_10_bin",
-        "mean_classwise_calibration_error"
+        "mean_classwise_calibration_error",
+        "human_panel_krippendorff_alpha_nominal"
       ],
       "dataset_adapters": [],
       "pending": [
@@ -95,7 +96,8 @@
         "extend native TasteModel update rule beyond binary A/B responses",
         "multiway model calibration and proper-score evaluation on human held-out listeners",
         "parameter-information acquisition beyond predictive entropy",
-        "live multiway elicitation adapter using human-entered responses rather than offline answer fixtures"
+        "live multiway elicitation adapter using human-entered responses rather than offline answer fixtures",
+        "clustered uncertainty interval for nominal inter-rater reliability"
       ],
       "claim_eligibility": {
         "human_normative": false,
