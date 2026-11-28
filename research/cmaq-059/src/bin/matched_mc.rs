@@ -13,6 +13,8 @@ use std::time::Instant;
 
 use rand::{Rng, SeedableRng};
 use rand_chacha::ChaCha20Rng;
+use rand_distr::StandardNormal;
+use sha2::{Digest, Sha256};
 use cmaq_046_convex_target_approachability::BoxTarget;
 use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
 use cmaq_053_compositional_risk_budget::{FleetBudgetPlan, FleetScope, Rational};
@@ -24,7 +26,7 @@ use cmaq_059_finite_sample_calibration::{
     DetectionTrial, NullCalibrationCell,
 };
 use cmaq_059_finite_sample_calibration::scenarios::{
-    generate_stream, ScenarioConfig, ScenarioKind,
+    generate_stream_named, ScenarioConfig, ScenarioKind,
 };
 use cmaq_059_finite_sample_calibration::scpt::{median_heuristic_sigma, ScptReferenceMonitor};
 
@@ -57,34 +59,86 @@ struct ArmOutcome {
     kernel_evaluations: u64,
     knn_distance_coordinates: u64,
     knn_sort_comparisons: u64,
+    /// Scalar input-coordinate products used by the Fourier-map dot products.
+    feature_map_input_coordinates: u64,
     update_latencies_ns: Vec<u64>,
     update_latency_p99_ns: u64,
 }
 
-fn configs() -> Result<Vec<KernelExpertConfig>, Box<dyn Error>> {
+fn hex_digest(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(DIGITS[(byte >> 4) as usize] as char);
+        output.push(DIGITS[(byte & 0x0f) as usize] as char);
+    }
+    output
+}
+
+fn frequency_digest(domain: &[u8], frequencies: &[f64]) -> String {
+    let mut hasher = Sha256::new();
+    hasher.update(domain);
+    hasher.update((frequencies.len() as u64).to_be_bytes());
+    for value in frequencies {
+        hasher.update((if *value == 0.0 { 0.0f64 } else { *value }).to_bits().to_be_bytes());
+    }
+    hex_digest(&hasher.finalize())
+}
+
+/// Eight independently seeded covariate projections crossed with two response
+/// frequencies provide a bounded 16-expert family at every registered input
+/// dimension. Each expert still has a four-coordinate product feature target.
+fn configs(covariate_dimension: usize) -> Result<Vec<KernelExpertConfig>, Box<dyn Error>> {
     let target = BoxTarget::new(vec![-0.01; 4], vec![0.01; 4])?;
-    Ok(vec![
-        KernelExpertConfig {
-            expert_id: "low-frequency".into(),
-            response_map: FourierFeatureMap::new(1, vec![vec![0.5]], HASH_A.into())?,
-            covariate_map: FourierFeatureMap::new(1, vec![vec![0.5]], HASH_B.into())?,
-            target: target.clone(),
-            prior_weight: Rational::new(1, 2)?,
-            target_sha256: HASH_C.into(),
-            response_reference_sha256: HASH_E.into(),
-            covariate_reference_sha256: HASH_F.into(),
-        },
-        KernelExpertConfig {
-            expert_id: "high-frequency".into(),
-            response_map: FourierFeatureMap::new(1, vec![vec![2.0]], HASH_D.into())?,
-            covariate_map: FourierFeatureMap::new(1, vec![vec![1.5]], HASH_E.into())?,
-            target,
-            prior_weight: Rational::new(1, 2)?,
-            target_sha256: HASH_C.into(),
-            response_reference_sha256: HASH_E.into(),
-            covariate_reference_sha256: HASH_F.into(),
-        },
-    ])
+    let response_maps = [
+        ("low", 0.5, HASH_A, HASH_E),
+        ("high", 2.0, HASH_D, HASH_F),
+    ];
+    let mut configurations = Vec::with_capacity(16);
+
+    for projection in 0..8usize {
+        let selector = format!("dimension-{covariate_dimension}-projection-{projection}");
+        let seed = paired_stream_seed(
+            "cmaq-059-covariate-rff-v1",
+            &selector,
+            0,
+        )?;
+        let mut rng = ChaCha20Rng::from_seed(seed);
+        let frequency: Vec<f64> = (0..covariate_dimension)
+            .map(|_| rng.sample(StandardNormal))
+            .collect();
+        let map_digest = frequency_digest(
+            b"LUMINOUS-DYNAMICS/CMAQ-059/COVARIATE-RFF-MAP/V1\\0",
+            &frequency,
+        );
+        let source_digest = hex_digest(&seed);
+
+        for (response_id, response_frequency, response_map_sha, response_reference_sha)
+            in response_maps
+        {
+            let response_map = FourierFeatureMap::new(
+                1,
+                vec![vec![response_frequency]],
+                response_map_sha.to_string(),
+            )?;
+            let covariate_map = FourierFeatureMap::new(
+                covariate_dimension,
+                vec![frequency.clone()],
+                map_digest.clone(),
+            )?;
+            configurations.push(KernelExpertConfig {
+                expert_id: format!("{response_id}-context-{projection}"),
+                response_map,
+                covariate_map,
+                target: target.clone(),
+                prior_weight: Rational::new(1, 16)?,
+                target_sha256: HASH_C.to_string(),
+                response_reference_sha256: response_reference_sha.to_string(),
+                covariate_reference_sha256: source_digest.clone(),
+            });
+        }
+    }
+    Ok(configurations)
 }
 
 fn alpha_and_plan(
@@ -111,6 +165,19 @@ fn coordinates_per_c058_pair(configurations: &[KernelExpertConfig]) -> u64 {
         let response = config.response_map.feature_dimension() as u64;
         let covariate = config.covariate_map.feature_dimension() as u64;
         2 * response + covariate + response * covariate
+    }).sum()
+}
+
+fn feature_map_input_coordinates_per_c058_pair(
+    configurations: &[KernelExpertConfig],
+) -> u64 {
+    configurations.iter().map(|config| {
+        let response_dot_work = 2_u64
+            * config.response_map.input_dimension() as u64
+            * config.response_map.frequency_count() as u64;
+        let covariate_dot_work = config.covariate_map.input_dimension() as u64
+            * config.covariate_map.frequency_count() as u64;
+        response_dot_work.saturating_add(covariate_dot_work)
     }).sum()
 }
 
@@ -183,18 +250,29 @@ fn is_detection(first_alarm: Option<u64>, change_point: u64) -> bool {
     first_alarm.is_some_and(|sequence| sequence > change_point)
 }
 
-fn calibration_sigma() -> Result<(f64, String), Box<dyn Error>> {
-    // Separate calibration stream: it is never used as a scored test stream.
+fn calibration_sigma(covariate_dimension: usize) -> Result<(f64, String), Box<dyn Error>> {
+    // Separate calibration stream at the same declared covariate dimension;
+    // it is never reused as a scored test stream.
     let mut config = ScenarioConfig::standard(ScenarioKind::EqualConditionalIid, 50);
-    config.covariate_dimension = 1;
-    let stream = generate_stream("cmaq-059-scpt-bandwidth-calibration-v1", &config, 0)?;
+    config.covariate_dimension = covariate_dimension;
+    let scenario_id = format!("equal-conditional-iid-d{covariate_dimension}");
+    let stream = generate_stream_named(
+        "cmaq-059-scpt-bandwidth-calibration-v1",
+        &config,
+        &scenario_id,
+        0,
+    )?;
     let sigma = median_heuristic_sigma(&stream.observations)?;
     Ok((sigma, stream.stream_sha256))
 }
 
-fn scenario_config(kind: ScenarioKind, horizon: u64) -> ScenarioConfig {
+fn scenario_config(
+    kind: ScenarioKind,
+    horizon: u64,
+    covariate_dimension: usize,
+) -> ScenarioConfig {
     let mut config = ScenarioConfig::standard(kind, horizon);
-    config.covariate_dimension = 1;
+    config.covariate_dimension = covariate_dimension;
     config.amplitude = 0.5;
     if matches!(
         kind,
