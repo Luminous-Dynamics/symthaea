@@ -111,7 +111,7 @@ pub fn evaluate_f6_fresh_task(
     }
     let consumed_actions = u64::from(task.maximum_actions)
         .checked_sub(
-            u64::from(verified_episode.replay_report.final_observation.remaining_actions),
+            u64::from(verified_episode.replay_report().final_observation.remaining_actions),
         )
         .ok_or(F6FreshScoreError::FinalProgressMismatch)?;
     if consumed_actions != u64::from(actual_action_count) {
@@ -159,8 +159,8 @@ pub fn evaluate_f6_fresh_task(
     )
     .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
 
-    let terminal_success = verified_episode.replay_report.final_status == TerminalStatus::Success
-        && verified_episode.replay_report.final_observation.position == task.goal;
+    let terminal_success = verified_episode.replay_report().final_status == TerminalStatus::Success
+        && verified_episode.replay_report().final_observation.position == task.goal;
     let terminal_loss = if terminal_success { 0.0 } else { 1.0 };
     let action_regret = if terminal_success {
         Some(
@@ -193,7 +193,7 @@ pub fn evaluate_f6_fresh_task(
     Ok(F6FreshTaskScore {
         item_id: task.item_id.clone(),
         episode_id: verified_episode.final_progress().episode_id.clone(),
-        terminal_status: verified_episode.replay_report.final_status,
+        terminal_status: verified_episode.replay_report().final_status,
         terminal_success,
         terminal_loss,
         actual_action_count,
