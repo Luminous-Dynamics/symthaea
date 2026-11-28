@@ -20,6 +20,7 @@ pub enum EncoderError {
     InvalidLearningRate,
     StaleTransaction,
     AlreadyCommitted,
+    AlreadyQuarantined,
     EvidenceCommitRejected,
     UnboundEvidenceTransaction,
     EvidenceReceiptMismatch,
@@ -113,6 +114,7 @@ pub struct PredictableEncoder {
     version: u64,
     last_sequence: Option<u64>,
     digest: String,
+    quarantined: bool,
 }
 
 impl PredictableEncoder {
@@ -131,11 +133,19 @@ impl PredictableEncoder {
             return Err(EncoderError::NonFiniteParameter);
         }
         let digest = digest_weights(&weights, norm_bound);
-        Ok(Self { weights, norm_bound, version: 0, last_sequence: None, digest })
+        Ok(Self {
+            weights,
+            norm_bound,
+            version: 0,
+            last_sequence: None,
+            digest,
+            quarantined: false,
+        })
     }
 
     pub fn version(&self) -> u64 { self.version }
     pub fn digest(&self) -> &str { &self.digest }
+    pub fn is_quarantined(&self) -> bool { self.quarantined }
     pub fn input_dimension(&self) -> usize { self.weights[0].len() }
     pub fn output_dimension(&self) -> usize { self.weights.len() }
 
@@ -147,6 +157,9 @@ impl PredictableEncoder {
         x: &[f64],
         y: &[f64],
     ) -> Result<EncodedPair, EncoderError> {
+        if self.quarantined {
+            return Err(EncoderError::AlreadyQuarantined);
+        }
         if x.len() != self.input_dimension() || y.len() != self.input_dimension() {
             return Err(EncoderError::InvalidDimensions);
         }
@@ -192,6 +205,9 @@ impl PredictableEncoder {
         learning_rate: f64,
         max_parameter_step: f64,
     ) -> Result<PreparedEncoderUpdate, EncoderError> {
+        if self.quarantined {
+            return Err(EncoderError::AlreadyQuarantined);
+        }
         if x.len() != self.input_dimension() || y.len() != self.input_dimension() {
             return Err(EncoderError::InvalidDimensions);
         }
@@ -244,6 +260,9 @@ impl PredictableEncoder {
         learning_rate: f64,
         max_parameter_step: f64,
     ) -> Result<PreparedEncoderUpdate, EncoderError> {
+        if self.quarantined {
+            return Err(EncoderError::AlreadyQuarantined);
+        }
         if pair.version != self.version || pair.encoder_digest != self.digest
             || pair.sequence == 0
             || self.last_sequence.is_some_and(|last| pair.sequence <= last)
@@ -297,6 +316,9 @@ impl PredictableEncoder {
     where
         F: FnOnce(&EvidenceCommitRequest) -> Result<EvidenceCommitReceipt, EncoderError>,
     {
+        if self.quarantined {
+            return Err(EncoderError::AlreadyQuarantined);
+        }
         if prepared.base_version != self.version || prepared.base_digest != self.digest
             || self.last_sequence.is_some_and(|last| prepared.pair_sequence <= last)
         {
@@ -315,7 +337,18 @@ impl PredictableEncoder {
             encoder_digest: self.digest.clone(),
             next_encoder_digest: prepared.next_digest.clone(),
         };
-        let receipt = commit_evidence(&request)?;
+        let receipt = match commit_evidence(&request) {
+            Ok(receipt) => receipt,
+            Err(error) => {
+                // Only this explicit error means the parent confirms that no
+                // evidence commit occurred. Any other callback error leaves
+                // the parent outcome uncertain and therefore quarantines us.
+                if error != EncoderError::EvidenceCommitRejected {
+                    self.quarantined = true;
+                }
+                return Err(error);
+            }
+        };
         if receipt.sequence != request.sequence
             || receipt.pair_sha256 != request.pair_sha256
             || receipt.encoded_pair_sha256 != request.encoded_pair_sha256
@@ -325,6 +358,10 @@ impl PredictableEncoder {
             || !valid_sha256(&receipt.factor_sha256)
             || !valid_sha256(&receipt.evidence_trace_sha256)
         {
+            // A mismatched receipt may follow a durable parent commit. Do not
+            // let this encoder produce or stage further observations until an
+            // explicit reconciliation process restores a shared checkpoint.
+            self.quarantined = true;
             return Err(EncoderError::EvidenceReceiptMismatch);
         }
         self.weights = prepared.next_weights;
@@ -345,6 +382,9 @@ impl PredictableEncoder {
     where
         F: FnOnce(u64, &str) -> bool,
     {
+        if self.quarantined {
+            return Err(EncoderError::AlreadyQuarantined);
+        }
         if prepared.base_version != self.version || prepared.base_digest != self.digest
             || self.last_sequence.is_some_and(|last| prepared.pair_sequence <= last)
         {
@@ -510,6 +550,49 @@ mod tests {
         assert!(matches!(result, Err(EncoderError::EvidenceReceiptMismatch)));
         assert_eq!(encoder.version(), 0);
         assert_eq!(encoder.digest(), old_digest);
+    }
+
+    #[test]
+    fn uncertain_parent_outcome_quarantines_encoder() {
+        let mut encoder = encoder();
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair(1, &x, &y).unwrap();
+        let prepared = encoder.prepare_next_version_for_pair(
+            &pair, &x, &y, 0.01, 0.001,
+        ).unwrap();
+        let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
+            Err(EncoderError::InvalidEvidenceDigest)
+        });
+        assert!(matches!(result, Err(EncoderError::InvalidEvidenceDigest)));
+        assert!(encoder.is_quarantined());
+        assert_eq!(encoder.version(), 0);
+        assert!(matches!(
+            encoder.encode_pair(2, &x, &y),
+            Err(EncoderError::AlreadyQuarantined)
+        ));
+        assert!(matches!(
+            encoder.prepare_next_version(2, &x, &y, 0.01, 0.001),
+            Err(EncoderError::AlreadyQuarantined)
+        ));
+    }
+
+    #[test]
+    fn explicit_parent_rejection_without_commit_does_not_quarantine() {
+        let mut encoder = encoder();
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair(1, &x, &y).unwrap();
+        let prepared = encoder.prepare_next_version_for_pair(
+            &pair, &x, &y, 0.01, 0.001,
+        ).unwrap();
+        let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
+            Err(EncoderError::EvidenceCommitRejected)
+        });
+        assert!(matches!(result, Err(EncoderError::EvidenceCommitRejected)));
+        assert!(!encoder.is_quarantined());
+        assert_eq!(encoder.version(), 0);
+        assert!(encoder.encode_pair(2, &x, &y).is_ok());
     }
 
     #[test]
