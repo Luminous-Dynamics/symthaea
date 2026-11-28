@@ -213,6 +213,12 @@ Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPE
 
 A five-case synthetic fixture and unit tests are committed. It is a smoke baseline, not a validated measure of contemplative skill, spiritual attainment, health, or human behaviour. No high-risk deprivation practices are used. Tests have not been executed here; do not report CI validation until a relevant job completes successfully.
 
+## Music alignment and unseen-generator evaluation (experimental)
+
+`src/benchmarks/music_alignment.rs` reports Spearman rho, tie-aware Kendall tau-b, Pearson correlation, MAE and RMSE overall and per verified generator. It also reports equal-generator macro metrics and the worst-generator Spearman result, so a dominant synthesis family cannot hide poor performance elsewhere. `leave_one_generator_out_folds` constructs exact train/test index sets with each generator held out in turn.
+
+This is an evaluation protocol substrate, not an XACLE result. It still needs the 2027 dataset adapter, prompt/context split, calibration and rater-level uncertainty. The module currently contains 8 source tests, not executed.
+
 ## Multi-objective preference frontiers (experimental)
 
 `src/benchmarks/preference_frontier.rs` provides context-defined objective vectors and a Pareto-frontier evaluator. Callers declare objective IDs, bounds, direction, and optional hard-constraint thresholds. The scorer returns dominance, equivalence on declared objectives, incomparability, or feasibility status; it never blends the vector into a universal score. The frontier builder returns feasible non-dominated options.
