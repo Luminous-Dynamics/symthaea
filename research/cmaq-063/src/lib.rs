@@ -646,7 +646,13 @@ mod tests {
 
     #[test]
     fn unknown_fields_fail_during_json_deserialization() {
-        let json = r#"{"unexpected":true}"#;
-        assert!(parse_and_validate(json).is_err());
+        let mut value = serde_json::to_value(smoke_manifest()).unwrap();
+        value.as_object_mut().unwrap().insert(
+            "unexpected".into(),
+            serde_json::Value::Bool(true),
+        );
+        let json = serde_json::to_string(&value).unwrap();
+        let error = parse_and_validate(&json).unwrap_err();
+        assert!(error.contains("unknown field"));
     }
 }
