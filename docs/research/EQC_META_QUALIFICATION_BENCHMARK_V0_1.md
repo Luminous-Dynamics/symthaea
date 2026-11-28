@@ -190,6 +190,8 @@ EQC should be an assurance layer over strong domain benchmarks, not a competitor
 |---|---|---|
 | Software engineering | SWE-Bench Pro V2 | Authority and network policy, repository mutation audit, pristine replay, verifier mutation, regression preservation, cost per qualified patch |
 | Computer use and action | OSWorld 2.0 and related real-environment suites | Actor/subject authorization, allowed-state-delta checks, trace completeness, interrupted-run recovery, refusal and independent post-state verification |
+| Long-horizon terminal workflows | Terminal-Bench 2.1 | Environment/dependency drift, resource-budget sufficiency, task-instruction/oracle consistency, exact terminal-state verification |
+| Agent-system efficiency | MLPerf Agent (benchmark-development working group) | Full-stack execution traces and verified work per dollar, watt-hour and second |
 | Safety | MLCommons AILuminate Safety and Jailbreak | Multi-turn/action consequences, execution and state-mutation controls, risk/coverage, independent policy and evidence verification |
 | Scientific and physical models | NASA-STD-7009B; ASME VVUQ standards | Claim applicability, numerical and empirical validation, uncertainty propagation, blind physical holdouts, decision-specific safety margins |
 | Evidence and trust | W3C PROV-O; in-toto attestations and SLSA provenance | Cross-project authority/evidence semantics, lifecycle and replay checks, independent receipt verification |
@@ -211,6 +213,8 @@ Add ablations removing one assurance mechanism at a time: authority enforcement,
 
 - **SWE-Bench Pro V2:** the September 22, 2026 release reports 642 public tasks across 11 repositories after invalid tasks were removed. It documents a two-sided reference/empty-patch gate, restricted agent network access and pristine-image re-grading. EQC should adopt these validity practices, then extend the object of evaluation beyond patch acceptance.
 - **OSWorld 2.0:** the official page describes 108 long-horizon tasks; 69.6% take skilled users over an hour, with median human completion around 1.6 hours. Its current leaderboard snapshot (last updated November 14, 2026) lists Claude Opus 5 / Batch tool v2.1 at 44.33% binary completion and 77.67% partial reward at 500 steps. The abstract's 20.6% / 54.8% figure is the earlier Opus 4.8 result, not the current board leader. Keep full completion, partial progress, task horizon and budget separate.
+- **Terminal-Bench 2.1:** its maintainers report repairing 28 of 89 tasks from 2.0. Reported causes include external dependency drift, reference/task resource-budget mismatch and instruction/test misspecification. This shows that environment stability, resource sufficiency and instruction-oracle agreement are part of benchmark validity, not incidental infrastructure details.
+- **MLPerf Agent:** this remains an active benchmark-development effort, not a completed public leaderboard. Its working group frames the unit as a complete agent run and targets full-stack traces plus verified work, throughput/time, cost and energy. EQC should align its resource accounting and execution trace with this work without implying that MLPerf scores are available.
 - **MLCommons AILuminate Safety 1.2.1:** its October 2026 result release uses a fixed reference scale and a purpose-built evaluator checked against human judgments. Its published scope is single-turn English text across 12 hazard categories; EQC should reuse the evaluator-governance lesson without overextending that scope.
 - **Engineering VVUQ:** NASA-STD-7009B and ASME VVUQ publications provide established credibility, verification, validation and uncertainty frameworks. EQC must map to these rather than rename or replace discipline-specific engineering standards.
 
@@ -298,6 +302,8 @@ A failed falsifier is a reason to narrow, suspend or revoke the claim—not to w
 
 - [SWE-Bench Pro V2 public leaderboard and protocol](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2)
 - [OSWorld 2.0 official leaderboard](https://osworld-v2.xlang.ai/)
+- [Terminal-Bench 2.1 release notes](https://www.tbench.ai/news/terminal-bench-2-1)
+- [MLPerf Agent working group](https://mlcommons.org/working-groups/benchmarks/mlperf-agent/)
 - [MLCommons AILuminate Safety 1.2.1](https://mlcommons.org/ailuminate/safety/)
 - [NASA-STD-7009B standard record](https://standards.nasa.gov/node/263)
 - [ASME VVUQ standards hub](https://www.asme.org/codes-standards/publications-information/verification-validation-uncertainty)
