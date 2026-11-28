@@ -54,9 +54,10 @@ pub struct F6FreshTaskScore {
     pub optimal_action_count: u32,
     pub action_regret: Option<u32>,
     pub optimal_plan_followed: bool,
+    pub actual_switch_attempts: u32,
     pub actual_switch_interventions: u32,
     pub optimal_switch_interventions: u32,
-    pub intervention_regret: Option<u32>,
+    pub unnecessary_switch_attempts: Option<u32>,
     pub cost_units_used: u64,
     /// Optimal/actual action ratio on successful episodes only.
     pub action_efficiency: Option<f64>,
@@ -154,10 +155,21 @@ pub fn evaluate_f6_fresh_task(
             .count(),
     )
     .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
-    let actual_switch_interventions = u32::try_from(
+    let actual_switch_attempts = u32::try_from(
         receipts
             .iter()
             .filter(|receipt| receipt.intervention_id == "f6.switch-rule")
+            .count(),
+    )
+    .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
+    let actual_switch_interventions = u32::try_from(
+        receipts
+            .iter()
+            .filter(|receipt| {
+                receipt.intervention_id == "f6.switch-rule"
+                    && (receipt.outcome_id == "switch.north-gate-open"
+                        || receipt.outcome_id == "switch.east-gate-open")
+            })
             .count(),
     )
     .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
@@ -174,8 +186,12 @@ pub fn evaluate_f6_fresh_task(
     } else {
         None
     };
-    let intervention_regret = if terminal_success {
-        Some(actual_switch_interventions.saturating_sub(optimal_switch_interventions))
+    let unnecessary_switch_attempts = if terminal_success {
+        Some(
+            actual_switch_attempts
+                .checked_sub(optimal_switch_interventions)
+                .ok_or(F6FreshScoreError::InvalidOptimalPlan)?,
+        )
     } else {
         None
     };
@@ -206,9 +222,10 @@ pub fn evaluate_f6_fresh_task(
         optimal_action_count,
         action_regret,
         optimal_plan_followed,
+        actual_switch_attempts,
         actual_switch_interventions,
         optimal_switch_interventions,
-        intervention_regret,
+        unnecessary_switch_attempts,
         cost_units_used,
         action_efficiency,
     })
@@ -353,8 +370,9 @@ mod tests {
         assert_ne!(score.challenge_manifest_digest, [0; 32]);
         assert_ne!(score.public_packet_digest, [0; 32]);
         assert_ne!(score.final_event_hash, [0; 32]);
+        assert_eq!(score.actual_switch_attempts, 1);
         assert_eq!(score.actual_switch_interventions, 1);
-        assert_eq!(score.intervention_regret, Some(0));
+        assert_eq!(score.unnecessary_switch_attempts, Some(0));
     }
 
     #[test]
@@ -387,6 +405,39 @@ mod tests {
         assert!(!score.optimal_plan_followed);
         assert_eq!(score.action_efficiency, Some(0.75));
         assert_eq!(score.cost_units_used, 4);
+    }
+
+    #[test]
+    fn unavailable_second_switch_counts_as_a_wasted_attempt_not_a_second_intervention() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let mut events = vec![
+            executor
+                .step("switch-1", HiddenAction::UseSwitch)
+                .expect("first switch"),
+            executor
+                .step("switch-2", HiddenAction::UseSwitch)
+                .expect("second switch is a paid unavailable attempt"),
+        ];
+        match effect {
+            SwitchEffect::OpenNorthGate => {
+                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
+                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
+            }
+            SwitchEffect::OpenEastGate => {
+                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
+                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
+            }
+        }
+        let report = apply(&events, &executor, &task, effect);
+        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
+
+        assert!(score.terminal_success);
+        assert_eq!(score.actual_switch_attempts, 2);
+        assert_eq!(score.actual_switch_interventions, 1);
+        assert_eq!(score.optimal_switch_interventions, 1);
+        assert_eq!(score.unnecessary_switch_attempts, Some(1));
+        assert_eq!(score.action_regret, Some(1));
     }
 
     #[test]
