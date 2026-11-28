@@ -52,13 +52,13 @@ The normalizing constants are enclosed as follows:
 2. sqrt(1/2) and sqrt(pi) are enclosed by integer square roots of scaled integer endpoints.
 3. The reciprocal square roots are enclosed by directed integer division.
 
-For 0<=x<=0.708, the implementation uses
+For 0<=x<=1.698, the implementation uses
 
 erf(x) = 2/sqrt(pi) * sum[n=0..infinity] (-1)^n x^(2n+1)/(n!(2n+1)).
 
-The terms decrease over the declared domain. The partial sum through n=23 is a lower bound and the partial sum through n=24 is an upper bound. Each term and accumulation is rounded outwards. Since Phi is monotone, evaluating the lower and upper standardized-mean endpoints encloses the whole probability interval.
+The terms decrease over the declared domain. The partial sum through n=31 is a lower bound and the partial sum through n=32 is an upper bound. Terms are updated by the ratio x^2(2n+1)/((n+1)(2n+3)) to avoid explicitly forming large powers and factorials. Each term and accumulation is rounded outwards. Since Phi is monotone, evaluating the lower and upper standardized-mean endpoints encloses the whole probability interval.
 
-The certified implementation domain is |z|<=1, where z=(m+b-c)/sigma. Inputs outside this domain, nonpositive sigma, negative/non-point offset radii, arithmetic overflow or invalid intervals fail closed. The current domain is intentionally narrow; tail-specialized enclosures and interval sigma calibration are follow-on work.
+The certified implementation domain is |z|<=2.4, where z=(m+b-c)/sigma. Since x=|z|/sqrt(2)<=1.698, the alternating terms decrease throughout the supported interval. Inputs outside this domain, nonpositive sigma, negative/non-point offset radii, arithmetic overflow or invalid intervals fail closed. Tail-specialized enclosures and broad physical parameter families remain follow-on work.
 
 ## Frozen synthetic operating points
 
