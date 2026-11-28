@@ -519,6 +519,10 @@ The pairwise module has a separate multi-outcome scorer with `PreferA`, `PreferB
 
 `run_active_multiway_preference_session` performs one-query-at-a-time offline replay from a cloned population prior. The evaluator-side candidate responses are not copied into the acquisition candidates; a selected response is revealed only after the choice is made. The target model is updated with the explicit response and human provenance, then a disjoint held-out set is scored after every turn. Comparison-pair overlap is rejected even when A/B order is reversed. Checkpoints include the zero-query baseline, yielding true 3/5/10-query learning curves. Five source tests cover learning-curve checkpoints, held-out-label isolation, candidate-answer isolation, reversed-pair leakage and cost-budget enforcement. The live interface still must replace the offline fixture answer with an actual participant response. The full preference module now has 46 source-level tests; none are executed yet.
 
+#### Human-panel reliability
+
+`score_multiway_human_reliability` computes nominal Krippendorff alpha across the five response classes using individual listener×query rows and allows varying numbers of raters per query. It compares within-query observed disagreement with pooled expected disagreement. Alpha is returned as `None` when it is undefined (for example, no pooled class variation or no within-query pairs); the benchmark does not label such a case “perfect reliability.” The three source tests cover perfect agreement, chance-level disagreement, undefined cases and duplicate-row rejection. This is a panel-reliability diagnostic, not a model score; uncertainty intervals still require listener/query-cluster resampling.
+
 #### Class-collapse diagnostics
 #### Five-class calibration diagnostics
 
