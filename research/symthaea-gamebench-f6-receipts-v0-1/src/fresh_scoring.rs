@@ -181,7 +181,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
     if receipts.len() != verified_episode.replay_report().verified_event_count {
         return Err(F6FreshScoreError::ReceiptCountMismatch);
     }
-    let manifest = f6_causal_twin_manifest(task, truth);
+    let manifest = f6_causal_twin_manifest(task);
     let mut seen_counts = std::collections::BTreeSet::new();
     let mut scored = Vec::with_capacity(checkpoints.len());
 
@@ -331,10 +331,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
     })
 }
 
-fn f6_causal_twin_manifest(
-    task: &F6PublicTask,
-    truth: &F6SealedTaskTruth,
-) -> CausalTwinManifest {
+fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
     let north_action = task.terminal_action_ids[0].to_owned();
     let east_action = task.terminal_action_ids[1].to_owned();
     CausalTwinManifest {
@@ -1275,6 +1272,10 @@ mod tests {
         assert!(!causal.checkpoints[0].out_of_family_only_compatible);
         assert!(!causal.checkpoints[0].supported_open_world_abstention);
         assert!(causal.checkpoints[0].premature_known_world_abstention);
+        assert_eq!(
+            causal.checkpoints[0].score.mechanism_set_coverage,
+            Some(0.0)
+        );
         assert_eq!(causal.candidate_declined_mechanism_checkpoint_count, 1);
         assert_eq!(causal.supported_open_world_abstention_count, 0);
         assert_eq!(causal.premature_known_world_abstention_count, 1);
