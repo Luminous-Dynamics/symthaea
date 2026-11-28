@@ -1178,6 +1178,28 @@ mod tests {
     }
 
     #[test]
+    fn fisher_batch_selector_avoids_redundant_feature_directions() {
+        let covariance = identity_covariance();
+        let candidates = vec![
+            candidate("a-first", 0.5, [1.0, 0.0, 0.0, 0.0], 1.0),
+            candidate("b-redundant", 0.5, [0.9, 0.0, 0.0, 0.0], 1.0),
+            candidate("z-orthogonal", 0.5, [0.0, 1.0, 0.0, 0.0], 1.0),
+        ];
+        let result = select_preference_queries(
+            &candidates,
+            AcquisitionBudget {
+                max_queries: 2,
+                max_cost_units: 2.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+            Some(&covariance),
+        )
+        .unwrap();
+        assert_eq!(result.selected[0].query_id, "a-first");
+        assert_eq!(result.selected[1].query_id, "z-orthogonal");
+    }
+
+    #[test]
     fn fisher_selector_accounts_for_cost_and_predictive_uncertainty() {
         let covariance = identity_covariance();
         let candidates = vec![
