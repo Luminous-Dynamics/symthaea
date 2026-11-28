@@ -140,3 +140,18 @@ Report:
 Prospective target: improve restricted mean delay by at least 20% on three predeclared high-dimensional/localized alternatives versus C057, without more than a 2 percentage-point worst-family power regression or a simultaneous null-bound failure. This is a target, not a result.
 
 No SOTA, general learned-testing theorem beyond the assumptions above, Type-I calibration, safety or deployment claim is made.
+
+
+## 8. Executable pair/evidence receipt boundary
+
+The Rust primitive now records:
+- sequence number;
+- ordered raw-pair digest;
+- encoder version and digest;
+- digest of the exact encoded X/Y/difference payload.
+
+The pair-bound staging path recomputes both digests and rejects substitutions or mutation before preparing a next-version candidate. The receipt-bound commit path sends a typed request to the parent monitor and requires the response to echo the complete pair/encoder identity plus the staged next-version digest. The factor and parent evidence-trace digests must be valid SHA-256 values.
+
+The parent adapter is the trust boundary: it must construct the receipt only after durable factor/trace commit and obtain those digests from that committed record. The receipt type binds transaction identity but does not itself authenticate the parent or provide a cryptographic signature.
+
+The old boolean callback is retained for compatibility and isolated primitive tests. It is not the preferred integration contract for a parent e-process.
