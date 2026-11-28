@@ -203,6 +203,7 @@ External benchmarks are versioned comparators with different task sets and scori
 | SWE-Bench Pro V2 | Multi-file software engineering, repository repair and regression avoidance | Full/HARD split, coding-agent harness, network boundary, turn/cost cap and regrade mode must be pinned; near-ceiling public scores do not prove a general workflow contribution |
 | SWE Atlas | Codebase Q&A, test writing and refactoring quality | Preserve the three workflow subscores; programmatic checks and rubric judgments are not interchangeable with issue-resolution tests |
 | ITBench-AA / SWEOps-Bench | Distinguish Kubernetes root-cause attribution from end-to-end source repair and verified service recovery | Diagnosis and recovery are separate outcomes on different task sets; do not use RCA precision as a restoration rate |
+| EnterpriseOps-Gym-AA | Stateful, cross-application enterprise workflows graded on final database state | Strict all-verifiers success is different from partial credit, diagnosis or SRE code repair; retain domain-specific results and oracle-tool mode |
 | LADDER | Long-horizon manipulation, subgoal composition and physical execution | Embodiment/suite/simulation-vs-real differences matter |
 | Finance Agent Benchmark | Financial analyst research/tool-use tasks | Edition scores are not interchangeable; not a live-trading or portfolio-return guarantee |
 | CEB | Engineering/repository comprehension, review, security and correctness | A design-only task catalogue or schema pass is not agent performance |
