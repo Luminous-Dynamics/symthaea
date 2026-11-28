@@ -657,6 +657,48 @@ pub enum ExecutionEndReason {
     PolicyQuarantined,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum EnergyMeterMethod {
+    CpuRapl,
+    GpuNvml,
+    ExternalPowerMeter,
+    EstimatedModel,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceWorkCounter {
+    pub name: String,
+    pub unit: String,
+    pub value: u64,
+}
+
+/// Actual per-replicate resource telemetry. Missing metrics remain None and
+/// must never be silently interpreted as measured zero.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceReceipt {
+    pub schema_version: String,
+    pub setup_wall_ns: u64,
+    pub warmup_wall_ns: u64,
+    pub live_wall_ns: u64,
+    pub teardown_wall_ns: u64,
+    pub cpu_time_ns: Option<u64>,
+    pub peak_memory_bytes: Option<u64>,
+    pub bytes_ingested: Option<u64>,
+    pub bytes_transmitted: Option<u64>,
+    pub sensor_observations: Option<u64>,
+    pub sensor_wakeups: Option<u64>,
+    pub host_energy_microjoules: Option<u64>,
+    pub host_energy_method: Option<EnergyMeterMethod>,
+    pub sensor_energy_microjoules: Option<u64>,
+    pub sensor_energy_method: Option<EnergyMeterMethod>,
+    pub work_counters: Vec<ResourceWorkCounter>,
+}
+
+pub const RESOURCE_RECEIPT_SCHEMA_VERSION: &str = "CMAQ-063-RESOURCE-RECEIPT-V1";
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ExecutionReceipt {
@@ -694,6 +736,8 @@ pub struct ExecutionReceipt {
     pub acquisition_trace_sha256: Option<String>,
     /// Number of observations actually consumed by the monitor.
     pub observations_processed: u64,
+    /// Setup, warm-up, live and teardown resource telemetry for this exact run.
+    pub resources: ResourceReceipt,
     pub end_reason: ExecutionEndReason,
     /// First alarm/declaration sequence, inclusive. A run may continue after it.
     pub first_alarm_sequence: Option<u64>,
@@ -746,6 +790,62 @@ pub fn read_execution_receipts_jsonl<R: std::io::BufRead>(
 /// The run-plan digest is recomputed through a streaming sink; the receipts
 /// are retained only up to a fixed cap. This v1 verifier is bounded, but not
 /// yet an external-sort streaming verifier for multi-tens-of-millions of rows.
+fn validate_resource_receipt(
+    resource: &ResourceReceipt,
+    acquisition_mode: AcquisitionMode,
+) -> Vec<ManifestIssue> {
+    let mut issues = Vec::new();
+    if resource.schema_version != RESOURCE_RECEIPT_SCHEMA_VERSION {
+        issues.push(ManifestIssue::new("resource_schema", "unexpected resource receipt schema"));
+    }
+    let total_wall_ns = resource.setup_wall_ns
+        .checked_add(resource.warmup_wall_ns)
+        .and_then(|total| total.checked_add(resource.live_wall_ns))
+        .and_then(|total| total.checked_add(resource.teardown_wall_ns));
+    if total_wall_ns.is_none_or(|total| total == 0) {
+        issues.push(ManifestIssue::new(
+            "resource_wall_time",
+            "resource wall-time phases must have a nonzero, non-overflowing total",
+        ));
+    }
+    if resource.host_energy_microjoules.is_some() != resource.host_energy_method.is_some() {
+        issues.push(ManifestIssue::new(
+            "host_energy_provenance",
+            "host energy value and measurement method must either both be present or both be absent",
+        ));
+    }
+    if resource.sensor_energy_microjoules.is_some() != resource.sensor_energy_method.is_some() {
+        issues.push(ManifestIssue::new(
+            "sensor_energy_provenance",
+            "sensor energy value and measurement method must either both be present or both be absent",
+        ));
+    }
+    if arm_mode_requires_trace(acquisition_mode)
+        && (resource.sensor_observations.is_none() || resource.sensor_wakeups.is_none())
+    {
+        issues.push(ManifestIssue::new(
+            "resource_acquisition_counters",
+            "fixed/adaptive acquisition requires measured sensor observation and wakeup counts",
+        ));
+    }
+    let mut counter_names = HashSet::new();
+    for counter in &resource.work_counters {
+        if !valid_identifier(&counter.name) || !counter_names.insert(counter.name.as_str()) {
+            issues.push(ManifestIssue::new(
+                "resource_work_counter_name",
+                format!("invalid or duplicate work counter name: {}", counter.name),
+            ));
+        }
+        if !valid_identifier(&counter.unit) {
+            issues.push(ManifestIssue::new(
+                "resource_work_counter_unit",
+                format!("invalid work counter unit for {}", counter.name),
+            ));
+        }
+    }
+    issues
+}
+
 fn arm_mode_requires_trace(mode: AcquisitionMode) -> bool {
     matches!(
         mode,
@@ -862,6 +962,7 @@ pub fn validate_execution_receipts(
         if !valid_sha256(&receipt.output_trace_sha256) {
             issues.push(ManifestIssue::new("output_trace_sha256", "invalid monitor trace digest"));
         }
+        issues.extend(validate_resource_receipt(&receipt.resources, receipt.acquisition_mode));
 
         let arm = match arms.get(receipt.arm_id.as_str()) {
             Some(arm) => *arm,
