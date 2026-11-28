@@ -225,6 +225,16 @@ impl QualificationManifest {
             ));
         }
 
+        let guarantee_classes = self.arms.iter()
+            .map(|arm| arm.guarantee_class)
+            .collect::<HashSet<_>>();
+        if guarantee_classes.len() > 1 {
+            issues.push(ManifestIssue::new(
+                "mixed_guarantee_classes",
+                "one qualification manifest must contain only one error-control guarantee class",
+            ));
+        }
+
         let mut scenario_ids = HashSet::new();
         for scenario in &self.scenarios {
             if !valid_identifier(&scenario.scenario_id)
@@ -316,6 +326,8 @@ impl QualificationManifest {
         }
 
         let mut observed_cells = HashSet::new();
+        let mut paired_replicate_counts: HashMap<(String, u64, RationalAlpha), u64> =
+            HashMap::new();
         for cell in &self.cells {
             if !arm_ids.contains(cell.arm_id.as_str()) {
                 issues.push(ManifestIssue::new("unknown_arm", format!("cell references unknown arm {}", cell.arm_id)));
@@ -340,6 +352,29 @@ impl QualificationManifest {
             }
             if cell.replicates == 0 {
                 issues.push(ManifestIssue::new("replicates_zero", "cell replicate count must be positive"));
+            }
+            let paired_key = (
+                cell.scenario_id.clone(),
+                cell.horizon,
+                cell.alpha.clone(),
+            );
+            if let Some(previous) = paired_replicate_counts.get(&paired_key) {
+                if *previous != cell.replicates {
+                    issues.push(ManifestIssue::new(
+                        "unmatched_replicate_counts",
+                        format!(
+                            "paired arms for scenario/horizon/alpha {}/{}/{}:{} require identical replicate counts ({} vs {})",
+                            cell.scenario_id,
+                            cell.horizon,
+                            cell.alpha.numerator,
+                            cell.alpha.denominator,
+                            previous,
+                            cell.replicates,
+                        ),
+                    ));
+                }
+            } else {
+                paired_replicate_counts.insert(paired_key, cell.replicates);
             }
 
             let identity = (
@@ -1439,6 +1474,22 @@ mod tests {
         manifest.scenarios[0].source_data_manifest_sha256 = Some("bad".into());
         let errors = manifest.validate().unwrap_err();
         assert!(errors.iter().any(|error| error.code == "source_data_manifest_sha256"));
+    }
+
+    #[test]
+    fn manifest_rejects_mixed_guarantee_classes() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.arms[1].guarantee_class = GuaranteeClass::Fdr;
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "mixed_guarantee_classes"));
+    }
+
+    #[test]
+    fn manifest_rejects_unmatched_replicate_counts_across_arms() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.cells[1].replicates = 3;
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "unmatched_replicate_counts"));
     }
 
     #[test]
