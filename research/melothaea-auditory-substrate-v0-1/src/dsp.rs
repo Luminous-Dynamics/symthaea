@@ -69,7 +69,10 @@ impl fmt::Display for DspError {
                 write!(formatter, "invalid DSP configuration: {reason}")
             }
             Self::NonFiniteSample(index) => {
-                write!(formatter, "source contains a non-finite sample at index {index}")
+                write!(
+                    formatter,
+                    "source contains a non-finite sample at index {index}"
+                )
             }
             Self::SourceTooShort => write!(formatter, "source is shorter than the analysis window"),
             Self::NoFrames => write!(formatter, "analysis produced no complete frames"),
@@ -116,10 +119,7 @@ impl ComplexStft {
         if bin_index >= self.config.fft_size / 2 + 1 {
             return None;
         }
-        Some(
-            bin_index as f64 * f64::from(self.config.sample_rate_hz)
-                / self.config.fft_size as f64,
-        )
+        Some(bin_index as f64 * f64::from(self.config.sample_rate_hz) / self.config.fft_size as f64)
     }
 }
 
@@ -127,18 +127,21 @@ impl ComplexStft {
 ///
 /// Only complete windows are emitted. The one-sided coefficients are scaled
 /// to recover the peak amplitude of an isolated bin-centred sinusoid.
-pub fn extract_complex_stft(
-    samples: &[f32],
-    config: StftConfig,
-) -> Result<ComplexStft, DspError> {
+pub fn extract_complex_stft(samples: &[f32], config: StftConfig) -> Result<ComplexStft, DspError> {
     if config.sample_rate_hz == 0 {
-        return Err(DspError::InvalidConfiguration("sample rate must be positive"));
+        return Err(DspError::InvalidConfiguration(
+            "sample rate must be positive",
+        ));
     }
     if config.window_size < 3 {
-        return Err(DspError::InvalidConfiguration("window size must be at least three samples"));
+        return Err(DspError::InvalidConfiguration(
+            "window size must be at least three samples",
+        ));
     }
     if config.hop_size == 0 || config.hop_size > config.window_size {
-        return Err(DspError::InvalidConfiguration("hop size must be in 1..=window_size"));
+        return Err(DspError::InvalidConfiguration(
+            "hop size must be in 1..=window_size",
+        ));
     }
     if config.fft_size < config.window_size || !config.fft_size.is_power_of_two() {
         return Err(DspError::InvalidConfiguration(
@@ -148,18 +151,22 @@ pub fn extract_complex_stft(
     if samples.len() < config.window_size {
         return Err(DspError::SourceTooShort);
     }
-    if let Some((index, _)) = samples.iter().enumerate().find(|(_, value)| !value.is_finite()) {
+    if let Some((index, _)) = samples
+        .iter()
+        .enumerate()
+        .find(|(_, value)| !value.is_finite())
+    {
         return Err(DspError::NonFiniteSample(index));
     }
 
     let window: Vec<f64> = (0..config.window_size)
-        .map(|index| {
-            0.5 * (1.0 - (TAU * index as f64 / (config.window_size - 1) as f64).cos())
-        })
+        .map(|index| 0.5 * (1.0 - (TAU * index as f64 / (config.window_size - 1) as f64).cos()))
         .collect();
     let window_sum: f64 = window.iter().sum();
     if !window_sum.is_finite() || window_sum <= f64::EPSILON {
-        return Err(DspError::InvalidConfiguration("analysis window has zero coherent gain"));
+        return Err(DspError::InvalidConfiguration(
+            "analysis window has zero coherent gain",
+        ));
     }
 
     let mut frames = Vec::new();
@@ -286,13 +293,12 @@ pub fn hz_to_erb_rate(frequency_hz: f64) -> f64 {
 ///
 /// This is deliberately a transparent ERB-axis filterbank baseline, not a
 /// gammatone filterbank or a complete model of human hearing.
-pub fn compute_erb_energy(
-    stft: &ComplexStft,
-    config: ErbConfig,
-) -> Result<ErbEnergy, DspError> {
+pub fn compute_erb_energy(stft: &ComplexStft, config: ErbConfig) -> Result<ErbEnergy, DspError> {
     let nyquist = f64::from(stft.config.sample_rate_hz) / 2.0;
     if config.band_count < 2 {
-        return Err(DspError::InvalidConfiguration("ERB band count must be at least two"));
+        return Err(DspError::InvalidConfiguration(
+            "ERB band count must be at least two",
+        ));
     }
     if !config.min_hz.is_finite()
         || !config.max_hz.is_finite()
@@ -431,8 +437,8 @@ pub fn compute_log_frequency_energy(
             if frequency_hz < config.min_hz || frequency_hz > config.max_hz {
                 continue;
             }
-            let coordinate = ((frequency_hz.log2() - log_min) / bin_step)
-                .clamp(0.0, (band_count - 1) as f64);
+            let coordinate =
+                ((frequency_hz.log2() - log_min) / bin_step).clamp(0.0, (band_count - 1) as f64);
             let lower = coordinate.floor() as usize;
             let upper = (lower + 1).min(band_count - 1);
             let fraction = coordinate - lower as f64;
@@ -490,8 +496,7 @@ pub fn analyze_multi_view(
 ) -> Result<MultiViewAnalysis, DspError> {
     let complex_stft = extract_complex_stft(samples, config.stft)?;
     let erb_energy = compute_erb_energy(&complex_stft, config.erb)?;
-    let log_frequency_energy =
-        compute_log_frequency_energy(&complex_stft, config.log_frequency)?;
+    let log_frequency_energy = compute_log_frequency_energy(&complex_stft, config.log_frequency)?;
     Ok(MultiViewAnalysis {
         complex_stft,
         erb_energy,
@@ -502,16 +507,14 @@ pub fn analyze_multi_view(
 #[cfg(test)]
 mod tests {
     use super::{
-        analyze_multi_view, compute_erb_energy, compute_log_frequency_energy,
-        extract_complex_stft, ComplexStft, DspError, ErbConfig, LogFrequencyConfig,
-        MultiViewConfig, StftConfig,
+        ComplexStft, DspError, ErbConfig, LogFrequencyConfig, MultiViewConfig, StftConfig,
+        analyze_multi_view, compute_erb_energy, compute_log_frequency_energy, extract_complex_stft,
     };
 
     fn tone(sample_rate_hz: u32, frequency_hz: f64, sample_count: usize) -> Vec<f32> {
         (0..sample_count)
             .map(|index| {
-                (std::f64::consts::TAU * frequency_hz * index as f64
-                    / f64::from(sample_rate_hz))
+                (std::f64::consts::TAU * frequency_hz * index as f64 / f64::from(sample_rate_hz))
                     .sin() as f32
             })
             .collect()
@@ -540,11 +543,7 @@ mod tests {
             .iter()
             .copied()
             .enumerate()
-            .max_by(|left, right| {
-                left.1
-                    .magnitude()
-                    .total_cmp(&right.1.magnitude())
-            })
+            .max_by(|left, right| left.1.magnitude().total_cmp(&right.1.magnitude()))
             .unwrap();
 
         assert_eq!(peak_index, 125);
