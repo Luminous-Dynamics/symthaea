@@ -198,7 +198,7 @@ impl TasteModelPairwiseAdapter {
         &self,
         prior_precision: f64,
     ) -> Result<PreferenceCovariance, CovarianceEstimationError> {
-        let weights = self.model.weights().map(f64::from);
+        let weights = std::array::from_fn(|index| f64::from(self.model.weights()[index]));
         estimate_preference_covariance(
             &weights,
             &self.covariance_observations,
