@@ -77,7 +77,7 @@ An end-to-end episode should expose distinct receipts for retrieval, admissibili
 
 ## Tests and validation
 
-Twenty-one deterministic tests are authored, covering:
+Twenty-two deterministic tests are authored, covering:
 - Ignore with complete inventory and unrelated memory only;
 - Ignore rejecting a selected preference hidden inside a composed summary;
 - incomplete inventory failing closed;
@@ -90,6 +90,7 @@ Twenty-one deterministic tests are authored, covering:
 - selection/manifest JSON round-trip with unknown-field rejection;
 - exact context-byte binding, non-UTF-8 context rejection, UTF-8 byte-boundary rejection and canonical span ordering;
 - one invocation mixing Ignore for one preference and Support for another;
+- rejection when one preference's Dominate authority receipt is reused for another;
 - rejection of any exposed preference with no influence decision record;
 - negative bitemporal timestamps and use after preference expiry;
 - manifest identity/snapshot rebinding;
