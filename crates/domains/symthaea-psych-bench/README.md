@@ -188,6 +188,23 @@ causal-intervention and HOT/GWT shared-input metrics now use this path. Other
 benchmarks remain on the legacy estimator until their metric semantics and
 support have been registered.
 
+## Aesthetic preference evaluation (experimental)
+
+The experimental aesthetic scorers live in:
+- `src/benchmarks/aesthetic.rs`: population ordinal distributions and known-user ordinal predictions.
+- `src/benchmarks/aesthetic_preference.rs`: binary pairwise population/personalized scoring, an adapter for the native `symthaea-aesthetic::TasteModel`, covariance estimation, and cost-aware active query selection.
+
+The active acquisition policies are:
+- `FisherDOptimal`: local logistic/Fisher D-optimal gain using the four native preference dimensions (order, complexity, harmony, Birkhoff), with a greedy expected covariance update to reduce redundant questions in a batch.
+- `PredictiveEntropy`: uncertainty-only comparator.
+- `Random { seed }`: reproducible baseline.
+
+The Fisher selector is a Laplace/Fisher approximation, not exact Bayesian expected information gain. Batch planning does not condition on the human's actual response; a sequential experiment must collect each response, refit the TasteModel, and update covariance before asking the next question. Cost units are internal until calibrated to user effort.
+
+Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation.
+
+Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPEC_v0.1.md`.
+
 ## Dependencies
 
 This crate depends on:
