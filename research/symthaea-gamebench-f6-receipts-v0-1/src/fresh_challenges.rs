@@ -227,8 +227,8 @@ pub fn generate_f6_fresh_challenges(
     let mut item_ids = BTreeSet::new();
 
     for index in 0..config.task_count {
-        let item_entropy = keyed_item_digest(&secret_seed, ITEM_DOMAIN, index);
-        let pair_commitment = keyed_item_digest(&secret_seed, PAIR_DOMAIN, index);
+        let item_entropy = keyed_item_digest(&secret_seed, ITEM_DOMAIN, index, &config_digest);
+        let pair_commitment = keyed_item_digest(&secret_seed, PAIR_DOMAIN, index, &config_digest);
         let item_id = format!("f6-{}", bytes_to_hex(&item_entropy[..16]));
         if !item_ids.insert(item_id.clone()) {
             return Err(F6FreshGenerationError::DuplicateItemId(item_id));
@@ -445,9 +445,18 @@ fn seed_commitment(seed: &[u8; 32]) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-fn keyed_item_digest(seed: &[u8; 32], domain: &[u8], index: u32) -> [u8; 32] {
-    let mut input = Vec::with_capacity(domain.len() + 4);
+fn keyed_item_digest(
+    seed: &[u8; 32],
+    domain: &[u8],
+    index: u32,
+    config_digest: &[u8; 32],
+) -> [u8; 32] {
+    // Bind item identity and hidden twin pairing to the complete generation
+    // config so reusing a secret seed across distinct batches/configurations
+    // cannot silently reuse task IDs or pair commitments.
+    let mut input = Vec::with_capacity(domain.len() + 32 + 4);
     input.extend_from_slice(domain);
+    input.extend_from_slice(config_digest);
     input.extend_from_slice(&index.to_be_bytes());
     *blake3::keyed_hash(seed, &input).as_bytes()
 }
@@ -606,6 +615,28 @@ mod tests {
         audit_f6_fresh_challenge_batch(&config, &first).expect("regeneration audit");
         assert_eq!(first.public_packet.tasks.len(), 8);
         assert_eq!(first.sealed_oracle.task_truth.len(), 8);
+    }
+
+    #[test]
+    fn same_seed_with_different_generation_config_has_distinct_item_identity() {
+        let first_config = config();
+        let mut second_config = config();
+        second_config.batch_id = "f6-fixture-batch-2".to_owned();
+        let first = generate_f6_fresh_challenges(&first_config, seed(0x51))
+            .expect("first config");
+        let second = generate_f6_fresh_challenges(&second_config, seed(0x51))
+            .expect("second config");
+        assert_eq!(first.manifest.seed_commitment, second.manifest.seed_commitment);
+        assert_ne!(first.manifest.config_digest, second.manifest.config_digest);
+        assert_ne!(first.manifest.item_set_digest, second.manifest.item_set_digest);
+        assert_ne!(
+            first.public_packet.tasks[0].item_id,
+            second.public_packet.tasks[0].item_id
+        );
+        assert_ne!(
+            first.sealed_oracle.task_truth[0].twin_pair_commitment,
+            second.sealed_oracle.task_truth[0].twin_pair_commitment
+        );
     }
 
     #[test]
