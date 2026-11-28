@@ -83,7 +83,7 @@ Candidate policy baselines in the core crate:
 - Evaluator-owned F1 runner: **6 tests**.
 - Core crate total: **68 authored tests**.
 - Separate candidate-adapter workspace: 6 FEP tests, 5 spatial HDC tests, 5 HDC-LTC tests (**16 authored tests**).
-- Combined source inventory: **84 authored Rust tests**.
+- Combined source inventory: **87 authored Rust tests**.
 
 These are authored counts, not observed execution results. Dedicated workflows run formatting, Cargo tests, and strict Clippy for each workspace. No pass is claimed until each exact-head workflow completes successfully.
 
@@ -118,3 +118,9 @@ The environment still returns only the current view. The memory primitive lives 
 
 
 A first `MemoryFrontierCandidate` now composes this memory with frontier-based exploration. It plans only through known traversable cells, moves toward reachable unknown frontiers, scans when appropriate, and routes to the goal after that location has been observed. Its end-to-end F4 fixture runs against a map with an obstructed direct corridor and a navigable alternate route. This is a generic GameBench memory baseline, not yet Symthaea production episodic memory.
+
+### F6 open-set mechanism control
+
+The hidden-mechanics fixture now includes a third evaluator-selected mechanism, `OpenNeitherGate`, where `UseSwitch` consumes the one-shot switch and an action unit but opens neither gate. Its initial public observation is identical to the two known mechanisms. The candidate-facing task ontology still declares only `f6.opens_north` and `f6.opens_east`; the OOD control is kept in sealed evaluator truth.
+
+This is one construct-valid out-of-family control, not a diverse OOD benchmark. The integrated F6 evaluator replays each authenticated event prefix against all three worlds and withholds a common-optimal action/regret conclusion whenever the no-gate world remains compatible.
