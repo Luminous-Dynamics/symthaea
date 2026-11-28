@@ -11,6 +11,7 @@ use std::error::Error;
 use std::fmt;
 
 const MAX_NODES: usize = 10_000;
+const MAX_SAFE_JSON_INTEGER: u64 = 9_007_199_254_740_991;
 const MATCH_IOU: f64 = 0.5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -346,7 +347,7 @@ fn validate(b: &Bundle) -> Result<(), ErrorKind> {
     if b.case.schema_version != "mel-hear-017-case-v0.1" || b.case.benchmark_id != "MEL-HEAR-017" { return Err(ErrorKind::Schema("case")); }
     if b.prediction.schema_version != "mel-hear-017-prediction-v0.1" { return Err(ErrorKind::Schema("prediction")); }
     if b.reference.schema_version != "mel-hear-017-reference-v0.1" { return Err(ErrorKind::Schema("reference")); }
-    if b.case.sample_rate_hz == 0 || b.case.channel_count == 0 || b.case.sample_count == 0 { return Err(ErrorKind::Clock); }
+    if b.case.sample_rate_hz == 0 || b.case.channel_count == 0 || b.case.sample_count == 0 || b.case.sample_count > MAX_SAFE_JSON_INTEGER { return Err(ErrorKind::Clock); }
     nonempty(&b.case.case_id, "case_id")?;
     nonempty(&b.case.benchmark_version, "benchmark_version")?;
     for (value, field) in [
@@ -423,6 +424,7 @@ fn assignment(w: &[Vec<f64>]) -> Vec<Option<usize>> {
     for j in 1..=n { let i=p[j]; if i>0 && i<=rows && j<=cols { out[i-1]=Some(j-1); } }
     out
 }
+#[allow(clippy::needless_range_loop)]
 fn stable_assignment(weights: &[Vec<f64>]) -> (Vec<Option<usize>>, usize) {
     let assignment = assignment(weights);
     let rows = weights.len();
@@ -686,6 +688,17 @@ mod tests {
         for x in &mut b.prediction.graph.identifiability{x.target_id=rename(&x.target_id);}
         let r=evaluate(&b).unwrap();assert_eq!(r.event_composition_edges.f1,Some(1.0));
         assert_eq!(r.source_association.f1,Some(1.0));
+    }
+    #[test] fn equal_support_ties_are_reported_as_ambiguous_not_matched() {
+        let weights = vec![vec![1.0, 1.0], vec![1.0, 1.0]];
+        let (matched, ambiguous) = stable_assignment(&weights);
+        assert_eq!(matched, vec![None, None]);
+        assert_eq!(ambiguous, 2);
+    }
+    #[test] fn sample_count_above_json_safe_integer_rejects() {
+        let mut b = fixture();
+        b.case.sample_count = MAX_SAFE_JSON_INTEGER + 1;
+        assert_eq!(evaluate(&b), Err(ErrorKind::Clock));
     }
     #[test] fn nan_confidence_rejects(){
         let mut b=fixture();b.prediction.graph.events[0].confidence=Some(f64::NAN);
