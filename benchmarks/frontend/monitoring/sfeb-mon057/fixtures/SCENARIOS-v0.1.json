@@ -1,0 +1,17 @@
+{
+ "version":"MON-057-scenarios-v0.1","contract":"MON-057-v0.1","base_fixture":"BASE-BUNDLE-v0.1.json",
+ "cases":[
+  {"id":"valid-six-role-bundle","mutation":"none","expected_disposition":"qualified","expected_finding":""},
+  {"id":"omit-inventory-proof","mutation":"omit-inventory","expected_disposition":"indeterminate","expected_finding":"missing_required_proof"},
+  {"id":"optional-role-substitution","mutation":"optional-substitution","expected_disposition":"indeterminate","expected_finding":"missing_required_proof"},
+  {"id":"different-target","mutation":"wrong-target","expected_disposition":"blocked","expected_finding":"proof_binding_mismatch"},
+  {"id":"duplicate-required-role","mutation":"duplicate-role","expected_disposition":"blocked","expected_finding":"duplicate_proof_role"},
+  {"id":"expired-proof","mutation":"expired","expected_disposition":"blocked","expected_finding":"required_proof_expired"},
+  {"id":"unknown-proof-expiry","mutation":"unknown-expiry","expected_disposition":"indeterminate","expected_finding":"required_proof_expiry_unknown"},
+  {"id":"blocked-semantic-proof","mutation":"blocked-semantic","expected_disposition":"blocked","expected_finding":"required_proof_blocked"},
+  {"id":"indeterminate-causal-proof","mutation":"indeterminate-causal","expected_disposition":"indeterminate","expected_finding":"required_proof_indeterminate"},
+  {"id":"unexpected-role","mutation":"unexpected-role","expected_disposition":"blocked","expected_finding":"unexpected_proof_role"},
+  {"id":"unknown-subproof-disposition","mutation":"unknown-disposition","expected_disposition":"indeterminate","expected_finding":"unknown_proof_disposition"},
+  {"id":"no-required-proof-roles","mutation":"no-required-roles","expected_disposition":"indeterminate","expected_finding":"no_required_roles"}
+ ]
+}

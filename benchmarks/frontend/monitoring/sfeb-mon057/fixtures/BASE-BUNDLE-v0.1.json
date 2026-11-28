@@ -1,0 +1,15 @@
+{
+ "version":"MON-057-v0.1",
+ "claim":{"id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1"},
+ "required_roles":["inventory","semantic","causal","custody","temporal","dependency"],
+ "optional_roles":["performance"],
+ "evaluation_time_unix":1000,
+ "proofs":[
+  {"role":"inventory","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-054-v0.1","digest":"sha256:inventory","status":"qualified","expires_at_unix":1800},
+  {"role":"semantic","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-055-v0.1","digest":"sha256:semantic","status":"qualified","expires_at_unix":1900},
+  {"role":"causal","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-056-v0.1","digest":"sha256:causal","status":"qualified","expires_at_unix":1700},
+  {"role":"custody","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-041-v0.1","digest":"sha256:custody","status":"qualified","expires_at_unix":2000},
+  {"role":"temporal","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-053-v0.1","digest":"sha256:temporal","status":"qualified","expires_at_unix":1600},
+  {"role":"dependency","claim_id":"claim-1","target_id":"prod-db-cluster","scope_digest":"sha256:scope-1","cut_digest":"sha256:cut-1","contract_version":"MON-050-v0.1","digest":"sha256:dependency","status":"qualified","expires_at_unix":1950}
+ ]
+}

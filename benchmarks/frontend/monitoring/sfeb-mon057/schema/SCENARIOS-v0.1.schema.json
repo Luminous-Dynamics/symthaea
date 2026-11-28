@@ -1,0 +1,7 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"https://luminousdynamics.org/schemas/mon057-scenarios-v0.1.schema.json",
+ "title":"MON-057 Scenario Manifest","type":"object","additionalProperties":false,
+ "required":["version","contract","base_fixture","cases"],
+ "properties":{"version":{"const":"MON-057-scenarios-v0.1"},"contract":{"const":"MON-057-v0.1"},"base_fixture":{"type":"string","minLength":1},"cases":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,"required":["id","mutation","expected_disposition","expected_finding"],"properties":{"id":{"type":"string","minLength":1},"mutation":{"type":"string","minLength":1},"expected_disposition":{"enum":["qualified","blocked","indeterminate"]},"expected_finding":{"type":"string"}}}}}
+}

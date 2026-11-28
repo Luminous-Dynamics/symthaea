@@ -1,0 +1,3 @@
+package bundle
+import("fmt";"testing")
+func BenchmarkEvaluate(b *testing.B){for _,n:=range []int{6,20,100,1000,10000}{b.Run(fmt.Sprintf("roles_%d",n),func(b *testing.B){in:=fixture();in.RequiredRoles=nil;in.Proofs=nil;in.OptionalRoles=nil;for i:=0;i<n;i++{role:=fmt.Sprintf("role-%08d",i);in.RequiredRoles=append(in.RequiredRoles,role);in.Proofs=append(in.Proofs,Proof{Role:role,ClaimID:in.Claim.ID,TargetID:in.Claim.TargetID,ScopeDigest:in.Claim.ScopeDigest,CutDigest:in.Claim.CutDigest,ContractVersion:"v1",Digest:"sha256:"+role,Status:ProofQualified,ExpiresAtUnix:2000})};b.ReportAllocs();b.ResetTimer();for i:=0;i<b.N;i++{_ = Evaluate(in)}})}}
