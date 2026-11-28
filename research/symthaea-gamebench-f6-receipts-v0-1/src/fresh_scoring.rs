@@ -685,6 +685,33 @@ mod tests {
         (audited, task)
     }
 
+    fn out_of_family_task_and_audited_batch() -> (
+        F6AuditedFreshChallengeBatch,
+        F6PublicTask,
+    ) {
+        let config = F6FreshChallengeConfig {
+            batch_id: "fresh-score-ood-fixture".to_owned(),
+            generator_source_revision: "b".repeat(40),
+            task_count: 3,
+            minimum_action_budget: 3,
+            maximum_action_budget: 3,
+        };
+        let batch = generate_f6_fresh_challenges(&config, seed(0x52))
+            .expect("fresh cohort containing a sealed OOD task");
+        let item_id = batch
+            .sealed_oracle()
+            .task_truth
+            .iter()
+            .find(|truth| truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate)
+            .expect("balanced cohort includes an actual OOD selection")
+            .item_id
+            .clone();
+        let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
+            .expect("regeneration-audited OOD challenge batch");
+        let task = audited.task(&item_id).expect("audited OOD task").clone();
+        (audited, task)
+    }
+
     fn executor(effect: SwitchEffect, episode_id: &str, maximum_actions: u32) -> F6ReceiptExecutor {
         let game = HiddenMechanicsGame::new(effect, maximum_actions).expect("valid game");
         F6ReceiptExecutor::new(
@@ -1032,6 +1059,57 @@ mod tests {
         assert_eq!(score.actual_switch_interventions, 1);
         assert_eq!(score.unnecessary_switch_attempts, None);
         assert_eq!(score.cost_units_used, u64::from(task.maximum_actions));
+    }
+
+    #[test]
+    fn actual_ood_model_can_explicitly_reject_all_published_mechanisms() {
+        let (audited, task) = out_of_family_task_and_audited_batch();
+        let mut executor = executor(
+            SwitchEffect::OpenNeitherGate,
+            &task.item_id,
+            task.maximum_actions,
+        );
+        let mut events = Vec::new();
+        for index in 0..task.maximum_actions {
+            let action = if index == 0 {
+                HiddenAction::UseSwitch
+            } else {
+                HiddenAction::Move(Action::North)
+            };
+            events.push(
+                executor
+                    .step(format!("ood-explicit-{index}"), action)
+                    .expect("OOD action"),
+            );
+        }
+        let report = apply(&events, &executor, &task, SwitchEffect::OpenNeitherGate);
+        let causal = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &[F6CandidateClaimCheckpoint {
+                after_event_count: 1,
+                claim: causal_claim(&[], None),
+            }],
+        )
+        .expect("explicit open-world claim");
+
+        assert_eq!(
+            causal.checkpoints[0].compatible_world_ids,
+            vec!["f6-world-ood-no-gate".to_owned()]
+        );
+        assert_eq!(causal.checkpoints[0].score.mechanism_set_coverage, None);
+        assert_eq!(causal.checkpoints[0].mechanism_claim_precision, None);
+        assert_eq!(causal.checkpoints[0].unsupported_mechanism_claim_count, 0);
+        assert_eq!(
+            causal.checkpoints[0].score.action_equivalence,
+            ActionEquivalence::Unresolved
+        );
+        assert_eq!(
+            causal.checkpoints[0].score.selected_action_is_common_optimal,
+            None
+        );
+        assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
     }
 
     #[test]
