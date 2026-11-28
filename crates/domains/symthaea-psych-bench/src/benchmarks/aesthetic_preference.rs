@@ -97,11 +97,16 @@ pub struct MultiwayPairwiseMetrics {
     pub responses: usize,
     pub brier_score: f64,
     pub log_loss: f64,
+    /// Micro accuracy, which remains sensitive to response prevalence.
     pub accuracy: f64,
+    /// Mean recall over response classes present in the evaluation sample.
+    pub class_balanced_accuracy: Option<f64>,
     pub query_macro_brier_score: f64,
     pub query_macro_log_loss: f64,
     pub query_macro_accuracy: f64,
     pub response_counts: [usize; 5],
+    /// Rows are observed classes; columns are predicted classes.
+    pub confusion_matrix: [[usize; 5]; 5],
 }
 
 /// Training hyperparameters for the symmetry-constrained five-outcome model.
@@ -1589,6 +1594,7 @@ pub fn score_multiway_population(
     let mut rater_ids = HashSet::new();
     let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut response_counts = [0usize; 5];
+    let mut confusion_matrix = [[0usize; 5]; 5];
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -1610,17 +1616,19 @@ pub fn score_multiway_population(
         rater_ids.insert(rating.rater_id.clone());
         let response_index = rating.response.index();
         response_counts[response_index] += 1;
-        let (brier, log_loss, is_correct) =
+        let (brier, log_loss, predicted_index) =
             multiway_response_scores(&probabilities, response_index);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += if is_correct { 1 } else { 0 };
+        correct += if predicted_index == response_index { 1 } else { 0 };
+        confusion_matrix[response_index][predicted_index] += 1;
+
         let sums = query_sums
             .entry(rating.query_id.clone())
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += if is_correct { 1 } else { 0 };
+        sums.2 += if predicted_index == response_index { 1 } else { 0 };
         sums.3 += 1;
     }
 
@@ -1637,6 +1645,7 @@ pub fn score_multiway_population(
         query_ids.len(),
         rater_ids.len(),
         response_counts,
+        confusion_matrix,
         brier_sum,
         log_loss_sum,
         correct,
@@ -1680,6 +1689,7 @@ pub fn score_multiway_personalized(
     let mut rater_ids = HashSet::new();
     let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut response_counts = [0usize; 5];
+    let mut confusion_matrix = [[0usize; 5]; 5];
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -1703,17 +1713,19 @@ pub fn score_multiway_personalized(
         rater_ids.insert(rating.rater_id.clone());
         let response_index = rating.response.index();
         response_counts[response_index] += 1;
-        let (brier, log_loss, is_correct) =
+        let (brier, log_loss, predicted_index) =
             multiway_response_scores(&probabilities, response_index);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += if is_correct { 1 } else { 0 };
+        correct += if predicted_index == response_index { 1 } else { 0 };
+        confusion_matrix[response_index][predicted_index] += 1;
+
         let sums = query_sums
             .entry(rating.query_id.clone())
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += if is_correct { 1 } else { 0 };
+        sums.2 += if predicted_index == response_index { 1 } else { 0 };
         sums.3 += 1;
     }
 
@@ -1731,6 +1743,7 @@ pub fn score_multiway_personalized(
         query_ids.len(),
         rater_ids.len(),
         response_counts,
+        confusion_matrix,
         brier_sum,
         log_loss_sum,
         correct,
@@ -1784,7 +1797,7 @@ fn validate_multiway_probabilities(
 fn multiway_response_scores(
     probabilities: &[f64; 5],
     response_index: usize,
-) -> (f64, f64, bool) {
+) -> (f64, f64, usize) {
     let brier = probabilities
         .iter()
         .enumerate()
@@ -1800,7 +1813,7 @@ fn multiway_response_scores(
         .max_by(|left, right| left.1.total_cmp(right.1))
         .map(|(index, _)| index)
         .unwrap_or(0);
-    (brier, log_loss, predicted == response_index)
+    (brier, log_loss, predicted)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -1809,6 +1822,7 @@ fn aggregate_multiway_metrics(
     queries: usize,
     raters: usize,
     response_counts: [usize; 5],
+    confusion_matrix: [[usize; 5]; 5],
     brier_sum: f64,
     log_loss_sum: f64,
     correct: usize,
@@ -1824,6 +1838,20 @@ fn aggregate_multiway_metrics(
         macro_log_loss += (*log_loss / query_responses) / query_count;
         macro_accuracy += (*query_correct as f64 / query_responses) / query_count;
     }
+
+    let mut class_recall_sum = 0.0;
+    let mut observed_class_count = 0usize;
+    for class_index in 0..5 {
+        let observed = confusion_matrix[class_index].iter().sum::<usize>();
+        if observed > 0 {
+            class_recall_sum +=
+                confusion_matrix[class_index][class_index] as f64 / observed as f64;
+            observed_class_count += 1;
+        }
+    }
+    let class_balanced_accuracy = (observed_class_count > 0)
+        .then_some(class_recall_sum / observed_class_count as f64);
+
     MultiwayPairwiseMetrics {
         queries,
         raters,
@@ -1831,10 +1859,12 @@ fn aggregate_multiway_metrics(
         brier_score: brier_sum / responses as f64,
         log_loss: log_loss_sum / responses as f64,
         accuracy: correct as f64 / responses as f64,
+        class_balanced_accuracy,
         query_macro_brier_score: macro_brier,
         query_macro_log_loss: macro_log_loss,
         query_macro_accuracy: macro_accuracy,
         response_counts,
+        confusion_matrix,
     }
 }
 
@@ -3713,6 +3743,39 @@ mod tests {
         let metrics = score_multiway_personalized(&ratings, &predictions).unwrap();
         assert_eq!(metrics.accuracy, 1.0);
         assert_eq!(metrics.response_counts, [1, 0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn multiway_class_balanced_accuracy_exposes_minority_response_collapse() {
+        let mut ratings = Vec::new();
+        let mut predictions = Vec::new();
+        for index in 0..9 {
+            let query_id = format!("common-{index}");
+            ratings.push(multiway_rating(
+                &query_id,
+                &format!("listener-{index}"),
+                MultiwayPairwiseResponse::PreferA,
+            ));
+            predictions.push(PopulationMultiwayPrediction {
+                query_id,
+                probabilities: [0.9, 0.025, 0.025, 0.025, 0.025],
+            });
+        }
+        ratings.push(multiway_rating(
+            "minority-tie",
+            "listener-minority",
+            MultiwayPairwiseResponse::Tie,
+        ));
+        predictions.push(PopulationMultiwayPrediction {
+            query_id: "minority-tie".to_owned(),
+            probabilities: [0.9, 0.025, 0.025, 0.025, 0.025],
+        });
+
+        let metrics = score_multiway_population(&ratings, &predictions).unwrap();
+        assert!((metrics.accuracy - 0.9).abs() < 1e-12);
+        assert_eq!(metrics.class_balanced_accuracy, Some(0.5));
+        assert_eq!(metrics.confusion_matrix[0][0], 9);
+        assert_eq!(metrics.confusion_matrix[2][0], 1);
     }
 
     #[test]
