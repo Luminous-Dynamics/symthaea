@@ -7,6 +7,7 @@
     {
       "arm_id": "c058",
       "method_family": "CMAQ-058",
+      "guarantee_class": "anytime_fwer",
       "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dependency_lock_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
       "runtime_environment_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
