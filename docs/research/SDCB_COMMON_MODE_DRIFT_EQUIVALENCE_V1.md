@@ -91,7 +91,8 @@ No new production drift detector, state-space model, statistical test library, p
 ## 7. Validation ledger
 
 - Rust tests authored: 7.
-- JSON known-answer receipt: authored separately.
+- JSON known-answer receipt: committed and fetched back.
+- Independent exact-integer authoring-runtime replay: completed; all frozen equality/overlap controls reproduced.
 - Rust compilation / execution: pending; Rust is unavailable in this authoring environment.
 - Hosted CI / governance: pending.
 - Physical sensor validation, traceable reference evidence and field transfer: not established.
