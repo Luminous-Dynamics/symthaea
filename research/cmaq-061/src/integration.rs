@@ -111,6 +111,9 @@ impl EncoderRenewalMonitor {
         raw_x: &[f64],
         raw_y: &[f64],
     ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
+        if self.parent.is_quarantined() {
+            return Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined));
+        }
         let encoded = self.encoder.encode_pair_with_context(
             sequence,
             context,
@@ -375,6 +378,27 @@ mod tests {
         assert_eq!(update.receipt.factor_sha256, update.parent.factor_batch_sha256);
         assert_eq!(update.receipt.evidence_trace_sha256.len(), 64);
         assert_ne!(update.encoder_digest_before, update.encoder_digest_after);
+    }
+
+    #[test]
+    fn already_quarantined_parent_prevents_encoder_use() {
+        let mut monitor = adapter();
+        monitor.parent.quarantined = true;
+        let encoder_digest = monitor.encoder_digest().to_string();
+        let result = monitor.observe_pair(
+            1,
+            "pair-1",
+            &[0.25],
+            &[0.2, 0.4],
+            &[0.7, -0.1],
+        );
+        assert!(matches!(
+            result,
+            Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined))
+        ));
+        assert_eq!(monitor.encoder_version(), 0);
+        assert_eq!(monitor.encoder_digest(), encoder_digest);
+        assert_eq!(monitor.observations_seen(), 0);
     }
 
     #[test]
