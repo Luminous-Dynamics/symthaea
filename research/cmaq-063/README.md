@@ -96,3 +96,35 @@ For a source/common-cause-block manifest, plan rows set `stream_seed_sha256` to 
 
 
 The CI smoke fixture now generates and uploads both the JSONL plan and machine-readable plan summary. This demonstrates plan construction only; it does not execute detectors or qualify their statistical behavior.
+
+
+## Actual execution receipt reconciliation
+
+The crate now provides:
+- `ExecutionReceipt` and `ExecutionReceiptSummary`;
+- strict, bounded JSONL reading via `read_execution_receipts_jsonl`;
+- `validate_execution_receipts(manifest, plan_summary, receipts)`;
+- a `validate_receipts` binary.
+
+Example:
+
+```bash
+cargo run --manifest-path research/cmaq-063/Cargo.toml --bin validate_receipts -- \
+  manifest.json plan-summary.json execution-receipts.jsonl
+```
+
+The validator regenerates the expected run-plan digest from the manifest and checks every actual receipt against:
+- exact manifest and run-plan digest;
+- guarantee class, code commit, dependency lockfile, runtime environment, policy and arm configuration;
+- scenario generator, scenario configuration, source-data and source-block manifest digests;
+- exact C059 V1 seed for generated trials (or absence of a fabricated seed for source-block replay);
+- cross-arm/cross-alpha input-stream digest parity for each scenario/horizon/replicate;
+- unique independent-unit identity across all arms and horizons;
+- complete replicate IDs and equal replicate counts across all arms/alpha levels;
+- observations consumed, first alarm sequence and the explicit execution end reason.
+
+The end-reason field distinguishes horizon completion, immediate alarm stop, resource-budget stop, acquisition unavailability and policy quarantine. A first declaration does not necessarily mean the run stopped at that time; a multi-declaration monitor may continue observing.
+
+The receipt JSONL reader/verifier has a v1 in-memory cap of 5,000,000 rows. The plan writer itself is streaming up to 50,000,000 rows. Larger confirmatory campaigns need a future external-sort/streaming receipt reconciler rather than increasing the in-memory cap.
+
+A validated receipt proves internal consistency of the declared/run-reported identities. It cannot independently attest that a runtime reported truthfully, that a digest corresponds to the actual physical sensor bytes, that source blocks are statistically independent, or that the method's theorem assumptions hold. Those require independent execution attestation, data custody and proof review.
