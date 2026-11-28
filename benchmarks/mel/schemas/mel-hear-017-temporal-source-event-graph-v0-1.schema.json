@@ -58,16 +58,25 @@
         {
           "if": {
             "required": [
-              "low_frequency_hz",
+              "low_frequency_hz"
+            ]
+          },
+          "then": {
+            "required": [
+              "high_frequency_hz"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
               "high_frequency_hz"
             ]
           },
           "then": {
-            "properties": {
-              "high_frequency_hz": {
-                "exclusiveMinimum": 0
-              }
-            }
+            "required": [
+              "low_frequency_hz"
+            ]
           }
         }
       ]
@@ -182,7 +191,26 @@
           "minimum": 0,
           "maximum": 1
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
+        }
+      ]
     },
     "event_node": {
       "type": "object",
@@ -217,7 +245,26 @@
           "minimum": 0,
           "maximum": 1
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
+        }
+      ]
     },
     "relation": {
       "type": "object",
@@ -333,6 +380,23 @@
               ]
             }
           }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
         }
       ]
     },
@@ -379,7 +443,50 @@
         "evidence_receipt_sha256": {
           "$ref": "#/$defs/sha256"
         }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unique"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alternative_hypothesis_count": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "partially_identified",
+                  "non_identifiable"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alternative_hypothesis_count": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
     },
     "graph": {
       "type": "object",
@@ -396,31 +503,36 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/source_node"
-          }
+          },
+          "maxItems": 10000
         },
         "components": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/component_node"
-          }
+          },
+          "maxItems": 10000
         },
         "events": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/event_node"
-          }
+          },
+          "maxItems": 10000
         },
         "relations": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/relation"
-          }
+          },
+          "maxItems": 10000
         },
         "identifiability": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/identifiability"
-          }
+          },
+          "maxItems": 10000
         },
         "intervention_receipt_sha256": {
           "type": "array",
