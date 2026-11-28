@@ -189,6 +189,8 @@ pub struct ContextTreeUpdate {
     pub quarantined: bool,
     pub trace_sha256: String,
     pub total_feature_coordinates_evaluated: usize,
+    /// Number of child-region membership predicates evaluated during routing.
+    pub router_membership_tests: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -401,14 +403,22 @@ impl ContextTreePortfolio {
         }
 
         let mut path = vec![self.root_index];
+        let mut router_membership_tests = 0usize;
         if !self.nodes[self.root_index].region.contains(covariate) {
             return Err(ContextError::InputDimensionMismatch);
         }
         let mut current = self.root_index;
         loop {
-            let matching = self.nodes[current].children.iter()
-                .copied()
-                .find(|child| self.nodes[*child].region.contains(covariate));
+            let mut matching = None;
+            for child in &self.nodes[current].children {
+                router_membership_tests = router_membership_tests
+                    .checked_add(1)
+                    .ok_or(ContextError::ArithmeticOverflow)?;
+                if self.nodes[*child].region.contains(covariate) {
+                    matching = Some(*child);
+                    break;
+                }
+            }
             match matching {
                 Some(child) => { path.push(child); current = child; }
                 None => break,
@@ -559,6 +569,7 @@ impl ContextTreePortfolio {
             quarantined,
             trace_sha256: trace,
             total_feature_coordinates_evaluated: total_coordinates,
+            router_membership_tests,
         })
     }
 
@@ -753,6 +764,106 @@ mod tests {
         assert_eq!(counts[0].1,64);
         assert_eq!(counts[1].1,32);
         assert_eq!(counts[2].1,32);
+    }
+
+    #[test]
+    fn router_counts_each_child_membership_test_and_respects_partition_boundaries() {
+        let children = 8usize;
+        let mut configs = vec![node(
+            "root",
+            None,
+            0,
+            ContextRegion::root(1).unwrap(),
+            Rational::new(1, 2).unwrap(),
+            A,
+            B,
+            0.5,
+        )];
+        for index in 0..children {
+            let lower = -4.0 + index as f64;
+            let upper = lower + 1.0;
+            configs.push(node(
+                &format!("cell-{index}"),
+                Some("root"),
+                1,
+                ContextRegion::new(vec![Some(lower)], vec![Some(upper)]).unwrap(),
+                Rational::new(1, (2 * children) as u64).unwrap(),
+                C,
+                D,
+                1.0,
+            ));
+        }
+        let mut monitor = ContextTreePortfolio::new(
+            &configs,
+            Rational::probability(1, 20).unwrap(),
+            0.5,
+        ).unwrap();
+
+        for index in 0..children {
+            // Interior and exact lower-bound ownership both route to this cell.
+            let point = -4.0 + index as f64;
+            let update = monitor.observe_pair(
+                index as u64 + 1,
+                &format!("boundary-{index}"),
+                &[point],
+                &[0.0],
+                &[0.0],
+            ).unwrap();
+            assert_eq!(
+                update.active_path,
+                vec!["root".to_string(), format!("cell-{index}")]
+            );
+            assert_eq!(update.router_membership_tests, index + 1);
+        }
+
+        // The final upper boundary is excluded by [lower, upper); no child matches.
+        let update = monitor.observe_pair(
+            children as u64 + 1,
+            "upper-open",
+            &[4.0],
+            &[0.0],
+            &[0.0],
+        ).unwrap();
+        assert_eq!(update.active_path, vec!["root"]);
+        assert_eq!(update.router_membership_tests, children);
+    }
+
+    #[test]
+    fn rejected_inputs_leave_all_evidence_and_routing_state_unchanged() {
+        let mut monitor = tree();
+        monitor.observe_pair(1, "accepted", &[0.25], &[0.0], &[0.0]).unwrap();
+
+        let observations_seen = monitor.observations_seen;
+        let log_mixture = monitor.log_mixture_e_value;
+        let trace = monitor.trace_sha256.clone();
+        let selected = monitor.selected_counts();
+        let mixture_tree = monitor.mixture_tree.clone();
+        let node_state = monitor.nodes.iter()
+            .map(|node| (node.feature_sum.clone(), node.log_e_value, node.selected_count))
+            .collect::<Vec<_>>();
+
+        assert_eq!(
+            monitor.observe_pair(3, "gap", &[0.25], &[0.0], &[0.0]).err(),
+            Some(ContextError::SequenceMismatch)
+        );
+        assert_eq!(
+            monitor.observe_pair(2, "nonfinite", &[0.25], &[f64::NAN], &[0.0]).err(),
+            Some(ContextError::NonFiniteInput)
+        );
+        assert_eq!(
+            monitor.observe_pair(2, "accepted", &[0.25], &[0.0], &[0.0]).err(),
+            Some(ContextError::DuplicatePairId)
+        );
+
+        assert_eq!(monitor.observations_seen, observations_seen);
+        assert_eq!(monitor.log_mixture_e_value, log_mixture);
+        assert_eq!(monitor.trace_sha256, trace);
+        assert_eq!(monitor.selected_counts(), selected);
+        assert_eq!(monitor.mixture_tree, mixture_tree);
+        let after = monitor.nodes.iter()
+            .map(|node| (node.feature_sum.clone(), node.log_e_value, node.selected_count))
+            .collect::<Vec<_>>();
+        assert_eq!(after, node_state);
     }
 
     #[test]
