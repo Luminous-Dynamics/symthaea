@@ -1,0 +1,402 @@
+#![forbid(unsafe_code)]
+
+//! Receipt-bound integration between the C061 predictable encoder and the
+//! C058 capital-renewal e-process. The encoder version advances only after
+//! C058 returns a committed RenewalUpdate and a matching typed receipt.
+
+use std::fmt;
+
+use cmaq_046_convex_target_approachability::BoxTarget;
+use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
+use cmaq_053_compositional_risk_budget::{FleetBudgetPlan, FleetScope, Rational};
+use cmaq_054_evidence_adaptive_kernel_family::KernelExpertConfig;
+use cmaq_056_typed_null_manifest::{KernelFamilyManifest, NullCalibration, TypedRiskPlan};
+use cmaq_058_exact_restart_renewal::{CapitalRestartRenewalMonitor, RenewalUpdate};
+use sha2::{Digest, Sha256};
+
+use crate::{
+    EncoderError, EvidenceCommitReceipt, EvidenceCommitRequest, PredictableEncoder,
+};
+
+const RECEIPT_DOMAIN: &[u8] =
+    b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-RECEIPT/V1\0";
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum EncoderRenewalError {
+    Encoder(EncoderError),
+    ParentRejected(String),
+    MissingCommittedParentUpdate,
+}
+
+impl fmt::Display for EncoderRenewalError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for EncoderRenewalError {}
+
+impl From<EncoderError> for EncoderRenewalError {
+    fn from(value: EncoderError) -> Self {
+        Self::Encoder(value)
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct EncoderRenewalUpdate {
+    pub parent: RenewalUpdate,
+    pub receipt: EvidenceCommitReceipt,
+    pub encoder_version_before: u64,
+    pub encoder_version_after: u64,
+    pub encoder_digest_before: String,
+    pub encoder_digest_after: String,
+}
+
+/// One encoder version plus one C058 parent evidence state.
+///
+/// The caller supplies the C058 monitor built from its registered typed
+/// null/risk plan and fixed kernel inventory. C061 never creates a parallel
+/// alpha allocator or kernel portfolio.
+#[derive(Clone, Debug)]
+pub struct EncoderRenewalMonitor {
+    encoder: PredictableEncoder,
+    parent: CapitalRestartRenewalMonitor,
+    learning_rate: f64,
+    max_parameter_step: f64,
+}
+
+impl EncoderRenewalMonitor {
+    pub fn new(
+        encoder: PredictableEncoder,
+        parent: CapitalRestartRenewalMonitor,
+        learning_rate: f64,
+        max_parameter_step: f64,
+    ) -> Result<Self, EncoderError> {
+        if !learning_rate.is_finite() || !(0.0..=1.0).contains(&learning_rate) {
+            return Err(EncoderError::InvalidLearningRate);
+        }
+        if !max_parameter_step.is_finite() || max_parameter_step <= 0.0 {
+            return Err(EncoderError::InvalidNormBound);
+        }
+        Ok(Self {
+            encoder,
+            parent,
+            learning_rate,
+            max_parameter_step,
+        })
+    }
+
+    pub fn encoder_version(&self) -> u64 {
+        self.encoder.version()
+    }
+
+    pub fn encoder_digest(&self) -> &str {
+        self.encoder.digest()
+    }
+
+    pub fn is_quarantined(&self) -> bool {
+        self.encoder.is_quarantined() || self.parent.is_quarantined()
+    }
+
+    pub fn observations_seen(&self) -> u64 {
+        self.parent.observations_seen()
+    }
+
+    pub fn parent(&self) -> &CapitalRestartRenewalMonitor {
+        &self.parent
+    }
+
+    /// Encode the exact context/response tuple with one frozen encoder,
+    /// stage the next encoder version, commit the current pair through C058,
+    /// and only then accept the parent-bound receipt and advance the encoder.
+    pub fn observe_pair(
+        &mut self,
+        sequence: u64,
+        pair_id: &str,
+        context: &[f64],
+        raw_x: &[f64],
+        raw_y: &[f64],
+    ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
+        let encoded = self.encoder.encode_pair_with_context(
+            sequence,
+            context,
+            raw_x,
+            raw_y,
+        )?;
+        let prepared = self.encoder.prepare_next_version_for_contextual_pair(
+            &encoded,
+            context,
+            raw_x,
+            raw_y,
+            self.learning_rate,
+            self.max_parameter_step,
+        )?;
+
+        let encoder_version_before = self.encoder.version();
+        let encoder_digest_before = self.encoder.digest().to_string();
+        let parent = &mut self.parent;
+        let mut committed_parent: Option<RenewalUpdate> = None;
+        let mut parent_rejection: Option<String> = None;
+
+        let receipt_result = self.encoder.commit_after_evidence_receipt(
+            prepared,
+            |request: &EvidenceCommitRequest| {
+                let renewal = match parent.observe_pair(
+                    sequence,
+                    pair_id,
+                    context,
+                    &encoded.x,
+                    &encoded.y,
+                ) {
+                    Ok(update) => update,
+                    Err(error) => {
+                        // C058 performs every fallible validation/calculation
+                        // before its child-policy commit. After that commit it
+                        // only assigns already-staged parent state, so an Err
+                        // from observe_pair is a guaranteed no-commit result.
+                        parent_rejection = Some(error.to_string());
+                        return Err(EncoderError::EvidenceCommitRejected);
+                    }
+                };
+
+                let factor_digest = renewal.factor_batch_sha256.clone();
+                let evidence_trace_digest =
+                    parent_receipt_digest(request, parent.manifest_sha256(), &renewal);
+                let receipt = EvidenceCommitReceipt::from_request(
+                    request,
+                    factor_digest,
+                    evidence_trace_digest,
+                )?;
+                committed_parent = Some(renewal);
+                Ok(receipt)
+            },
+        );
+
+        let receipt = match receipt_result {
+            Ok(receipt) => receipt,
+            Err(EncoderError::EvidenceCommitRejected) => {
+                return Err(EncoderRenewalError::ParentRejected(
+                    parent_rejection.unwrap_or_else(|| {
+                        "C058 rejected the transaction before committing".to_string()
+                    }),
+                ));
+            }
+            Err(error) => return Err(EncoderRenewalError::Encoder(error)),
+        };
+
+        let renewal = match committed_parent {
+            Some(update) => update,
+            None => {
+                // This state is unreachable for the closure above. Treat it as
+                // an uncertain cross-component commit and fail closed.
+                self.encoder.quarantined = true;
+                return Err(EncoderRenewalError::MissingCommittedParentUpdate);
+            }
+        };
+
+        Ok(EncoderRenewalUpdate {
+            parent: renewal,
+            receipt,
+            encoder_version_before,
+            encoder_version_after: self.encoder.version(),
+            encoder_digest_before,
+            encoder_digest_after: self.encoder.digest().to_string(),
+        })
+    }
+}
+
+/// Digest the complete parent receipt payload after C058 has durably committed
+/// its update. The factor-batch digest is carried separately as factor_sha256.
+fn parent_receipt_digest(
+    request: &EvidenceCommitRequest,
+    manifest_sha256: &str,
+    update: &RenewalUpdate,
+) -> String {
+    let mut h = Sha256::new();
+    h.update(RECEIPT_DOMAIN);
+    h.update(request.sequence.to_be_bytes());
+    h.update(request.context_sha256.as_bytes());
+    h.update(request.pair_sha256.as_bytes());
+    h.update(request.encoded_pair_sha256.as_bytes());
+    h.update(request.encoder_version.to_be_bytes());
+    h.update(request.encoder_digest.as_bytes());
+    h.update(request.next_encoder_digest.as_bytes());
+    h.update(manifest_sha256.as_bytes());
+    h.update(update.policy_sha256.as_bytes());
+    h.update(update.policy_trace_sha256.as_bytes());
+    h.update(update.factor_batch_sha256.as_bytes());
+    h.update(update.log_mixture_e_value.to_bits().to_be_bytes());
+    h.update(update.log_threshold.to_bits().to_be_bytes());
+    h.update([u8::from(update.quarantined)]);
+    h.update(update.start_prior.numerator().to_be_bytes());
+    h.update(update.start_prior.denominator().to_be_bytes());
+    h.update(update.future_start_mass.numerator().to_be_bytes());
+    h.update(update.future_start_mass.denominator().to_be_bytes());
+    h.update(update.future_start_posterior.to_bits().to_be_bytes());
+
+    for kernel in &update.kernels {
+        h.update((kernel.expert_id.len() as u64).to_be_bytes());
+        h.update(kernel.expert_id.as_bytes());
+        h.update(kernel.prior_weight.numerator().to_be_bytes());
+        h.update(kernel.prior_weight.denominator().to_be_bytes());
+        h.update(kernel.log_restart_wealth.to_bits().to_be_bytes());
+        h.update(kernel.posterior_weight.to_bits().to_be_bytes());
+        h.update(kernel.log_cumulative_factor_wealth.to_bits().to_be_bytes());
+    }
+    for factor in &update.expert_factors {
+        h.update((factor.expert_id.len() as u64).to_be_bytes());
+        h.update(factor.expert_id.as_bytes());
+        h.update(factor.response_map_sha256.as_bytes());
+        h.update(factor.covariate_map_sha256.as_bytes());
+        h.update(factor.betting_factor.to_bits().to_be_bytes());
+        h.update(factor.log_factor.to_bits().to_be_bytes());
+        h.update(factor.log_e_value.to_bits().to_be_bytes());
+    }
+    hex(&h.finalize())
+}
+
+fn hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(DIGITS[(byte >> 4) as usize] as char);
+        output.push(DIGITS[(byte & 0x0f) as usize] as char);
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+    const C: &str = "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc";
+    const D: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
+    const E: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+    const F: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
+
+    fn configurations() -> Vec<KernelExpertConfig> {
+        let target = BoxTarget::new(vec![-0.01; 4], vec![0.01; 4]).unwrap();
+        vec![
+            KernelExpertConfig {
+                expert_id: "low-frequency".into(),
+                response_map: FourierFeatureMap::new(
+                    2,
+                    vec![vec![0.5, 0.25]],
+                    A.into(),
+                ).unwrap(),
+                covariate_map: FourierFeatureMap::new(
+                    1,
+                    vec![vec![0.5]],
+                    B.into(),
+                ).unwrap(),
+                target: target.clone(),
+                prior_weight: Rational::new(1, 2).unwrap(),
+                target_sha256: C.into(),
+                response_reference_sha256: E.into(),
+                covariate_reference_sha256: F.into(),
+            },
+            KernelExpertConfig {
+                expert_id: "high-frequency".into(),
+                response_map: FourierFeatureMap::new(
+                    2,
+                    vec![vec![2.0, 1.5]],
+                    D.into(),
+                ).unwrap(),
+                covariate_map: FourierFeatureMap::new(
+                    1,
+                    vec![vec![1.5]],
+                    E.into(),
+                ).unwrap(),
+                target,
+                prior_weight: Rational::new(1, 2).unwrap(),
+                target_sha256: C.into(),
+                response_reference_sha256: E.into(),
+                covariate_reference_sha256: F.into(),
+            },
+        ]
+    }
+
+    fn parent(horizon: u64) -> CapitalRestartRenewalMonitor {
+        let configs = configurations();
+        let manifest =
+            KernelFamilyManifest::build(&configs, NullCalibration::direct_v1()).unwrap();
+        let fleet = FleetBudgetPlan::new(
+            Rational::probability(1, 20).unwrap(),
+            A.into(),
+            B.into(),
+        ).unwrap();
+        let scope = FleetScope {
+            stream_id: "cmaq061-encoder-c058".into(),
+            asset_id: "asset-encoder".into(),
+            channel_id: "conditional-paired".into(),
+            deployment_id: "deployment-c058".into(),
+            asset_index: 1,
+            channel_index: 1,
+            deployment_index: 1,
+        };
+        let local = fleet.local_alpha_for(&scope).unwrap();
+        let plan = TypedRiskPlan::new(
+            &fleet,
+            scope,
+            local.divided_by_integer(2).unwrap(),
+            &manifest,
+        ).unwrap();
+        CapitalRestartRenewalMonitor::new(
+            &plan,
+            &manifest,
+            &configs,
+            0.5,
+            horizon,
+        ).unwrap()
+    }
+
+    fn adapter() -> EncoderRenewalMonitor {
+        let encoder = PredictableEncoder::new(
+            vec![vec![0.5, -0.25], vec![0.1, 0.8]],
+            1.0,
+        ).unwrap();
+        EncoderRenewalMonitor::new(encoder, parent(64), 0.01, 0.001).unwrap()
+    }
+
+    #[test]
+    fn parent_c058_commit_receipt_advances_encoder_after_matching_context_pair() {
+        let mut monitor = adapter();
+        let update = monitor.observe_pair(
+            1,
+            "pair-1",
+            &[0.25],
+            &[0.2, 0.4],
+            &[0.7, -0.1],
+        ).unwrap();
+
+        assert_eq!(update.encoder_version_before, 0);
+        assert_eq!(update.encoder_version_after, 1);
+        assert_eq!(monitor.observations_seen(), 1);
+        assert_eq!(update.parent.sequence, 1);
+        assert_eq!(update.receipt.sequence, 1);
+        assert_eq!(update.receipt.context_sha256, super::super::digest_context(&[0.25]));
+        assert_eq!(update.receipt.factor_sha256, update.parent.factor_batch_sha256);
+        assert_eq!(update.receipt.evidence_trace_sha256.len(), 64);
+        assert_ne!(update.encoder_digest_before, update.encoder_digest_after);
+    }
+
+    #[test]
+    fn c058_precommit_rejection_leaves_encoder_and_parent_unchanged() {
+        let mut monitor = adapter();
+        let result = monitor.observe_pair(
+            1,
+            "",
+            &[0.25],
+            &[0.2, 0.4],
+            &[0.7, -0.1],
+        );
+        assert!(matches!(
+            result,
+            Err(EncoderRenewalError::ParentRejected(_))
+        ));
+        assert_eq!(monitor.encoder_version(), 0);
+        assert_eq!(monitor.observations_seen(), 0);
+        assert!(!monitor.is_quarantined());
+    }
+}
