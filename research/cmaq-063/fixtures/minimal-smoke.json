@@ -1,0 +1,40 @@
+{
+  "schema_version": "CMAQ-063-MANIFEST-V1",
+  "experiment_id": "cmaq063-minimal-smoke",
+  "execution_tier": "smoke",
+  "independence_unit": "full_horizon_replicate",
+  "arms": [
+    {
+      "arm_id": "c058",
+      "method_family": "CMAQ-058",
+      "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "configuration_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    }
+  ],
+  "scenarios": [
+    {
+      "scenario_id": "equal-conditional-iid",
+      "kind": "null",
+      "generator_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  ],
+  "horizons": [128],
+  "alphas": [
+    { "numerator": 1, "denominator": 20 }
+  ],
+  "cells": [
+    {
+      "arm_id": "c058",
+      "scenario_id": "equal-conditional-iid",
+      "horizon": 128,
+      "alpha": { "numerator": 1, "denominator": 20 },
+      "replicates": 16
+    }
+  ],
+  "stream_seed_contract": {
+    "schema_version": "CMAQ-059-PAIRED-STREAM-SEED-V1",
+    "key_fields": ["experiment_id", "scenario_id", "replicate_id"],
+    "includes_arm_identity": false
+  },
+  "source_block_manifest_sha256": null
+}
