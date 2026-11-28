@@ -529,8 +529,8 @@ pub fn select_preference_queries(
     if strategy == AcquisitionStrategy::FisherDOptimal && covariance.is_none() {
         return Err(AcquisitionError::CovarianceRequired);
     }
-    if let Some(matrix) = covariance {
-        validate_covariance(matrix)?;
+    if strategy == AcquisitionStrategy::FisherDOptimal {
+        validate_covariance(covariance.expect("checked above"))?;
     }
 
     let mut seen = HashSet::new();
@@ -543,53 +543,71 @@ pub fn select_preference_queries(
         }
     }
 
-    let mut ranked: Vec<(usize, f64, Option<f64>, u64)> = Vec::with_capacity(candidates.len());
-    for (index, candidate) in candidates.iter().enumerate() {
-        let fisher_gain = match covariance {
-            Some(matrix) => Some(fisher_d_optimal_gain(candidate, matrix)?),
-            None => None,
-        };
-        let score = match strategy {
-            AcquisitionStrategy::FisherDOptimal => {
-                fisher_gain.unwrap_or(0.0) / candidate.cost_units
-            }
-            AcquisitionStrategy::PredictiveEntropy => {
-                binary_entropy(candidate.probability_a) / candidate.cost_units
-            }
-            AcquisitionStrategy::Random { .. } => 0.0,
-        };
-        let random_key = match strategy {
-            AcquisitionStrategy::Random { seed } => {
-                splitmix64(seed ^ stable_hash(&candidate.query_id))
-            }
-            _ => 0,
-        };
-        ranked.push((index, score, fisher_gain, random_key));
-    }
-
-    ranked.sort_by(|left, right| {
-        if matches!(strategy, AcquisitionStrategy::Random { .. }) {
-            return left
-                .3
-                .cmp(&right.3)
-                .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id));
-        }
-        right
-            .1
-            .total_cmp(&left.1)
-            .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id))
-    });
-
+    let mut remaining: Vec<usize> = (0..candidates.len()).collect();
+    let mut current_covariance = covariance.copied();
     let mut selected = Vec::new();
     let mut total_cost = 0.0;
-    for (index, score, fisher_gain, _) in ranked {
-        if selected.len() >= budget.max_queries {
+
+    // Re-score after each hypothetical query. FisherDOptimal updates its
+    // expected covariance by one rank-one Fisher-information contribution,
+    // so later questions are rewarded for covering still-uncertain directions.
+    // Entropy and random remain fixed-content baselines.
+    while selected.len() < budget.max_queries {
+        let mut best: Option<(usize, f64, Option<f64>, u64)> = None;
+
+        for &index in &remaining {
+            let candidate = &candidates[index];
+            if total_cost + candidate.cost_units > budget.max_cost_units + 1e-12 {
+                continue;
+            }
+
+            let fisher_gain = if strategy == AcquisitionStrategy::FisherDOptimal {
+                Some(fisher_d_optimal_gain(
+                    candidate,
+                    current_covariance.as_ref().expect("Fisher covariance is present"),
+                )?)
+            } else {
+                None
+            };
+            let score = match strategy {
+                AcquisitionStrategy::FisherDOptimal => {
+                    fisher_gain.unwrap_or(0.0) / candidate.cost_units
+                }
+                AcquisitionStrategy::PredictiveEntropy => {
+                    binary_entropy(candidate.probability_a) / candidate.cost_units
+                }
+                AcquisitionStrategy::Random { .. } => 0.0,
+            };
+            let random_key = match strategy {
+                AcquisitionStrategy::Random { seed } => {
+                    splitmix64(seed ^ stable_hash(&candidate.query_id))
+                }
+                _ => 0,
+            };
+
+            let replace_best = match best {
+                None => true,
+                Some((best_index, best_score, _, best_random_key)) => {
+                    if matches!(strategy, AcquisitionStrategy::Random { .. }) {
+                        random_key < best_random_key
+                            || (random_key == best_random_key
+                                && candidate.query_id < candidates[best_index].query_id)
+                    } else {
+                        score > best_score
+                            || (score == best_score
+                                && candidate.query_id < candidates[best_index].query_id)
+                    }
+                }
+            };
+            if replace_best {
+                best = Some((index, score, fisher_gain, random_key));
+            }
+        }
+
+        let Some((index, score, fisher_gain, _)) = best else {
             break;
-        }
+        };
         let candidate = &candidates[index];
-        if total_cost + candidate.cost_units > budget.max_cost_units + 1e-12 {
-            continue;
-        }
         total_cost += candidate.cost_units;
         selected.push(SelectedPreferenceQuery {
             rank: selected.len() + 1,
@@ -597,13 +615,17 @@ pub fn select_preference_queries(
             item_a_id: candidate.item_a_id.clone(),
             item_b_id: candidate.item_b_id.clone(),
             selection_score: score,
-            fisher_gain_nats: if strategy == AcquisitionStrategy::FisherDOptimal {
-                fisher_gain
-            } else {
-                None
-            },
+            fisher_gain_nats: fisher_gain,
             cost_units: candidate.cost_units,
         });
+
+        remaining.retain(|&remaining_index| remaining_index != index);
+        if strategy == AcquisitionStrategy::FisherDOptimal {
+            current_covariance = Some(expected_covariance_after_query(
+                current_covariance.as_ref().expect("Fisher covariance is present"),
+                candidate,
+            )?);
+        }
     }
 
     Ok(AcquisitionResult {
@@ -613,6 +635,56 @@ pub fn select_preference_queries(
         total_cost_units: total_cost,
         remaining_cost_units: (budget.max_cost_units - total_cost).max(0.0),
     })
+}
+
+/// Apply the expected Fisher-information update for a planned binary query.
+///
+/// This is a greedy batch-design approximation. It uses the model's current
+/// p(A wins) and does not branch on the answer that the human will actually
+/// give. A truly sequential loop should observe the response, refit the
+/// preference model, and re-estimate covariance before the next query.
+fn expected_covariance_after_query(
+    covariance: &PreferenceCovariance,
+    candidate: &PreferenceQueryCandidate,
+) -> Result<PreferenceCovariance, AcquisitionError> {
+    let mut sigma_x = [0.0; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            sigma_x[row] += covariance[row][column] * candidate.feature_difference[column];
+        }
+    }
+    let variance = candidate
+        .feature_difference
+        .iter()
+        .zip(sigma_x.iter())
+        .map(|(feature, projected)| feature * projected)
+        .sum::<f64>();
+    if !variance.is_finite() || variance < -1e-10 {
+        return Err(AcquisitionError::NegativePredictiveVariance {
+            query_id: candidate.query_id.clone(),
+            value: variance,
+        });
+    }
+
+    let fisher_weight = candidate.probability_a * (1.0 - candidate.probability_a);
+    let denominator = 1.0 + fisher_weight * variance.max(0.0);
+    let reduction = fisher_weight / denominator;
+    let mut updated = [[0.0; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            updated[row][column] =
+                covariance[row][column] - reduction * sigma_x[row] * sigma_x[column];
+        }
+    }
+    for row in 0..4 {
+        for column in (row + 1)..4 {
+            let symmetric_value = 0.5 * (updated[row][column] + updated[column][row]);
+            updated[row][column] = symmetric_value;
+            updated[column][row] = symmetric_value;
+        }
+    }
+    validate_covariance(&updated)?;
+    Ok(updated)
 }
 
 /// Local Fisher/D-optimal log-volume utility for one logistic comparison.
