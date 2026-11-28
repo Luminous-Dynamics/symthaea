@@ -293,6 +293,12 @@ It rejects actors not present in the session speaker-token set, actions/targets 
 
 Twelve regression tests are authored for exact admission, unlisted action, target scope, actor/session binding, expiry/revocation, stale prepared state, payload-digest tampering, idempotency-class/key mismatch, clock/dispatch-time mismatch, policy-version drift, failed preconditions, and host-grant scope drift. They are not compiled or executed. This is a benchmark-side reference gate; the runner must still invoke the production live-policy check and a separately operated connector/oracle.
 
+## 11.6 Composed reference runner
+
+The admission module also exports `run_reference_action_v1`. It composes the admission check with the deterministic reference world's normal, drop-before-apply, apply-then-lost-acknowledgement and duplicate-delivery paths. Its result type distinguishes admission rejection from a dispatched reference result. An expired or out-of-scope action is rejected before any state mutation; an applied-but-unacknowledged operation remains OutcomeUnknown while the reference receipt is available for reconciliation.
+
+Three additional Rust tests cover successful reference dispatch, no mutation on expiry rejection, and applied-but-lost-acknowledgement semantics. The action-gate module now has 15 authored tests. This runner is in-memory benchmark machinery only; it does not call a real tool, connector or independently operated state oracle, and a reference receipt must never be reported as independent task verification.
+
 ## 12. Non-claims
 
 This protocol does not establish a licensed dataset, production connector, atomic transaction semantics, secure external oracle, hardware safety, model quality, benchmark leadership, or deployment readiness. The first run is a controlled benchmark with an isolated world-state service. Production side effects remain out of scope until a separate connector-specific authority, safety and reconciliation qualification exists.
