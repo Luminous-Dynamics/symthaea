@@ -1,0 +1,49 @@
+# CMAQ-063 — Unified qualification manifest validator
+
+This crate provides a strict, fail-closed validator for the frozen experiment manifest used by the CMAQ cross-method qualification harness.
+
+## Run locally
+
+```bash
+cargo test --manifest-path research/cmaq-063/Cargo.toml --locked
+cargo run --manifest-path research/cmaq-063/Cargo.toml --bin validate_fixture
+```
+
+The exact-head GitHub workflow installs Rust 1.100.0, generates the lockfile, checks rustfmt, runs unit tests and strict Clippy, and validates `fixtures/minimal-smoke.json`. A smoke fixture proves schema wiring only; it is not a statistical qualification tranche.
+
+## What is bound
+
+The strict `CMAQ-063-MANIFEST-V1` schema binds:
+
+- experiment ID, execution tier and independent unit;
+- each arm's method family, exact code commit SHA, dependency-lock digest, runtime-environment digest, policy digest and full configuration digest;
+- each scenario's null/alternative/negative-control kind, generator-code digest, exact DGP/configuration digest and optional source-data manifest digest;
+- every horizon, reduced rational alpha and arm × scenario × horizon × alpha cell;
+- source/common-cause block manifest digest when that is the independent unit;
+- the paired-stream seed contract, with exactly `(experiment_id, scenario_id, replicate_id)` and no algorithm-arm identity.
+
+The manifest digest is SHA-256 over the domain-separated deterministic serde representation of the full manifest. Field/array changes alter the digest. This digest is content identity, not a signature, authenticity proof or verification that the declared artifacts were actually used.
+
+## Fail-closed rules
+
+- Unknown JSON fields reject.
+- Duplicate or malformed arm/scenario IDs, commits and artifact digests reject.
+- Alpha values must be reduced rational numbers strictly between zero and one.
+- Duplicate/zero horizons reject.
+- Missing, duplicate, unknown or undeclared grid cells reject.
+- The registered cell inventory must equal the full Cartesian product of arms × scenarios × horizons × alphas.
+- Arm-coupled paired-stream seeds reject.
+- Full-horizon-replicate mode cannot also declare a source-block digest; source/common-cause-block mode requires one.
+- Confirmatory cells require at least 10,000 null replicates and 5,000 alternative replicates; negative controls are separately classified and do not substitute for valid-null paths.
+
+## Validation limits
+
+The validator checks declarations and internal consistency. It does **not** prove:
+- that replicate streams are statistically independent;
+- that source/common-cause blocks are correctly identified;
+- that the monitor's e-factor is conditionally mean-one;
+- that the declared code, lockfile, runtime or policy were actually used;
+- that the scenario generator implements the named data-generating process;
+- that a method is SOTA, calibrated or deployable.
+
+Runtime adapters must produce receipts containing the actual code/configuration/lockfile/runtime digests and stream digests, then reconcile them against the validated manifest before aggregate claims are admitted.
