@@ -112,3 +112,10 @@ recovered.replay_verified(&entries)?;
 If append/flush/sync reports an uncertain outcome after C058 has committed in memory, C061 quarantines the encoder. The combined monitor must not be reused; recover by constructing fresh genesis state and replaying the journal. A mismatched journal receipt similarly quarantines replay.
 
 This is local single-writer filesystem journaling, not a replicated consensus log, database transaction, or hardware-independent durability guarantee. The current replay path starts from the same registered genesis encoder/C058 configuration and replays the complete journal; checkpoint compaction and replicated journal storage remain future work.
+
+
+### Journal integrity chain
+
+Every JSONL event is wrapped in a versioned envelope containing the previous record SHA-256 and a domain-separated digest of the envelope with its digest field cleared. `JsonlEvidenceJournal::open` and `read_all` verify the entire chain, and `head_sha256()` exposes the latest chain head for an external trusted checkpoint or signature.
+
+This detects modification, reordering, insertion and deletion of interior records. A complete truncation of the final tail cannot be detected from the remaining file alone; pin the expected journal head/sequence in a separate signed run manifest, remote checkpoint or independent audit store. The journal is single-writer; concurrent writers are not supported.
