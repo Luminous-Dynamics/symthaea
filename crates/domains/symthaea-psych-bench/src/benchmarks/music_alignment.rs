@@ -12,7 +12,7 @@
 //! cannot conceal failure on one synthesis family. This module does not claim
 //! that correlation measures overall musical quality or listener preference.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
 
 /// One item with an independently obtained human relevance target and model
@@ -42,11 +42,36 @@ pub struct MusicAlignmentMetrics {
     pub root_mean_squared_error: f64,
 }
 
+/// Equal-weight averages across generation systems. These prevent a
+/// high-volume generator from dominating the summary. They are descriptive
+/// aggregates, not confidence intervals or a substitute for unseen-generator evaluation.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MusicAlignmentGeneratorMacro {
+    pub generators: usize,
+    pub mean_spearman_rho: f64,
+    pub mean_kendall_tau_b: f64,
+    pub mean_pearson_r: f64,
+    pub mean_absolute_error: f64,
+    pub mean_root_mean_squared_error: f64,
+    pub worst_generator_spearman_rho: f64,
+}
+
 /// Full alignment report, retaining per-generator performance.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MusicAlignmentReport {
     pub overall: MusicAlignmentMetrics,
+    pub generator_macro: MusicAlignmentGeneratorMacro,
     pub per_generator: BTreeMap<String, MusicAlignmentMetrics>,
+}
+
+/// Exact leave-one-generator-out evaluation fold.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MusicAlignmentGeneratorFold {
+    pub held_out_generator_id: String,
+    pub train_indices: Vec<usize>,
+    pub test_indices: Vec<usize>,
+    pub train_generator_ids: Vec<String>,
+    pub test_generator_ids: Vec<String>,
 }
 
 /// Invalid inputs fail closed rather than dropping observations.
