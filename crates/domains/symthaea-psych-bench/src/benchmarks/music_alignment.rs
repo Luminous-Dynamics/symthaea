@@ -2009,6 +2009,80 @@ mod tests {
     }
 
     #[test]
+    fn music_alignment_report_is_invariant_to_input_row_order() {
+        let values = vec![
+            observation("a1", "gen-a", 0.25, 0.50),
+            observation("a2", "gen-a", 0.50, 0.75),
+            observation("a3", "gen-a", 0.75, 0.50),
+            observation("b1", "gen-b", 0.25, 0.75),
+            observation("b2", "gen-b", 0.50, 0.25),
+            observation("b3", "gen-b", 0.75, 0.50),
+        ];
+        let first = score_music_alignment(&values).unwrap();
+        let mut reversed = values.clone();
+        reversed.reverse();
+        let second = score_music_alignment(&reversed).unwrap();
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn music_alignment_positive_affine_rescaling_preserves_ranks_and_scales_errors() {
+        let original = vec![
+            observation("a", "gen-a", 0.0, 0.25),
+            observation("b", "gen-a", 1.0, 1.5),
+            observation("c", "gen-a", 2.0, 1.75),
+            observation("d", "gen-a", 3.0, 2.5),
+        ];
+        let transformed = vec![
+            observation("a", "gen-a", 3.0, 3.5),
+            observation("b", "gen-a", 5.0, 6.0),
+            observation("c", "gen-a", 7.0, 6.5),
+            observation("d", "gen-a", 9.0, 8.0),
+        ];
+        let first = score_music_alignment(&original).unwrap().overall;
+        let second = score_music_alignment(&transformed).unwrap().overall;
+
+        assert!((first.spearman_rho - second.spearman_rho).abs() < 1e-12);
+        assert!((first.kendall_tau_b - second.kendall_tau_b).abs() < 1e-12);
+        assert!((first.pearson_r - second.pearson_r).abs() < 1e-12);
+        assert!((second.mean_absolute_error - 2.0 * first.mean_absolute_error).abs() < 1e-12);
+        assert!((second.mean_squared_error - 4.0 * first.mean_squared_error).abs() < 1e-12);
+        assert!((second.root_mean_squared_error - 2.0 * first.root_mean_squared_error).abs() < 1e-12);
+    }
+
+    #[test]
+    fn anonymizing_generator_ids_does_not_change_metric_values() {
+        let original = vec![
+            observation("a1", "public-generator-a", 0.1, 0.2),
+            observation("a2", "public-generator-a", 0.5, 0.4),
+            observation("a3", "public-generator-a", 0.9, 0.8),
+            observation("b1", "public-generator-b", 0.1, 0.8),
+            observation("b2", "public-generator-b", 0.5, 0.6),
+            observation("b3", "public-generator-b", 0.9, 0.2),
+        ];
+        let anonymized = vec![
+            observation("a1", "group-1", 0.1, 0.2),
+            observation("a2", "group-1", 0.5, 0.4),
+            observation("a3", "group-1", 0.9, 0.8),
+            observation("b1", "group-2", 0.1, 0.8),
+            observation("b2", "group-2", 0.5, 0.6),
+            observation("b3", "group-2", 0.9, 0.2),
+        ];
+        let first = score_music_alignment(&original).unwrap();
+        let second = score_music_alignment(&anonymized).unwrap();
+        assert_eq!(first.overall, second.overall);
+        assert_eq!(first.generator_macro, second.generator_macro);
+        assert_eq!(
+            first.per_generator["public-generator-a"],
+            second.per_generator["group-1"]
+        );
+        assert_eq!(
+            first.per_generator["public-generator-b"],
+            second.per_generator["group-2"]
+        );
+    }
+
+    #[test]
     fn invalid_ids_duplicates_and_non_finite_scores_fail_closed() {
         let duplicate = vec![
             observation("same", "g1", 0.1, 0.1),
