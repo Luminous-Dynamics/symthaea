@@ -111,6 +111,9 @@ impl EncoderRenewalMonitor {
         raw_x: &[f64],
         raw_y: &[f64],
     ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
+        if self.parent.is_quarantined() {
+            return Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined));
+        }
         let encoded = self.encoder.encode_pair_with_context(
             sequence,
             context,
