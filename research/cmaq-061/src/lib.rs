@@ -378,8 +378,8 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
-const PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/RAW-PAIR/V1\\0";
-const ENCODED_PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/ENCODED-PAIR/V1\\0";
+const PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/RAW-PAIR/V1\0";
+const ENCODED_PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/ENCODED-PAIR/V1\0";
 
 fn digest_pair(sequence: u64, x: &[f64], y: &[f64]) -> String {
     let mut h = Sha256::new();
