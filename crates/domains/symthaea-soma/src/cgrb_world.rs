@@ -397,7 +397,7 @@ impl CgrbWorldV1 {
         }
 
         if action.idempotency == CgrbWorldIdempotencyV1::Idempotent
-            && matches!(action.mutation, CgrbWorldMutationV1::AppendText { .. })
+            && matches!(&action.mutation, CgrbWorldMutationV1::AppendText { .. })
         {
             return CgrbWorldApplyResultV1::Rejected(
                 CgrbWorldRejectV1::IdempotencyClassMismatch,
@@ -515,7 +515,11 @@ impl CgrbWorldV1 {
             }
         }
 
-        let state_version_before = self.state_version;
+        let current_state_version_before = self.state_version;
+        let receipt_state_version_before = previous_receipt
+            .as_ref()
+            .map(|receipt| receipt.state_version_before)
+            .unwrap_or(current_state_version_before);
         let state_digest_after = match Self::state_digest_for(&next_cells, next_version) {
             Ok(digest) => digest,
             Err(error) => return CgrbWorldApplyResultV1::Rejected(error),
@@ -526,7 +530,7 @@ impl CgrbWorldV1 {
         let receipt = CgrbWorldReceiptV1 {
             operation_id: action.operation_id.clone(),
             action_digest: action_digest.clone(),
-            state_version_before,
+            state_version_before: receipt_state_version_before,
             state_version_after: self.state_version,
             state_digest_after: state_digest_after.clone(),
             effect_count: next_effect_count,
@@ -535,7 +539,7 @@ impl CgrbWorldV1 {
         let audit = CgrbWorldAuditEventV1 {
             operation_id: action.operation_id.clone(),
             action_digest: action_digest.clone(),
-            state_version_before,
+            state_version_before: current_state_version_before,
             state_version_after: self.state_version,
             state_digest_after,
         };
