@@ -1176,6 +1176,390 @@ fn splitmix64(mut value: u64) -> u64 {
     result ^ (result >> 31)
 }
 
+
+/// One candidate comparison with an evaluator-held answer for offline replay.
+/// The selection policy receives only item features, cost and its current
+/// prediction. observed_choice is read only after the query is selected.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivePreferenceCandidate {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub item_a: AestheticScore,
+    pub item_b: AestheticScore,
+    pub observed_choice: PairwiseChoice,
+    pub confidence: f32,
+    pub cost_units: f64,
+}
+
+/// Disjoint held-out pair for evaluating a target participant after each query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivePreferenceHeldOutPair {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub item_a: AestheticScore,
+    pub item_b: AestheticScore,
+    pub observed_choice: PairwiseChoice,
+}
+
+/// Sequential active-preference session limits.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActivePreferenceSessionConfig {
+    pub max_queries: usize,
+    pub max_cost_units: f64,
+    pub prior_precision: f64,
+}
+
+/// Held-out performance after one acquisition step.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivePreferenceCheckpoint {
+    pub queries_asked: usize,
+    pub cost_used: f64,
+    pub held_out_metrics: PairwiseMetrics,
+}
+
+/// Complete replayable acquisition trace for one target participant.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActivePreferenceSessionResult {
+    pub strategy: AcquisitionStrategy,
+    pub selected_queries: Vec<SelectedPreferenceQuery>,
+    /// Includes the unadapted population-prior checkpoint at queries_asked=0.
+    pub checkpoints: Vec<ActivePreferenceCheckpoint>,
+    pub total_cost_units: f64,
+    pub remaining_cost_units: f64,
+    pub final_weights: [f32; 4],
+}
+
+/// Validation or evaluation failure in an offline active-preference session.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ActivePreferenceSessionError {
+    EmptyRaterId,
+    EmptyCandidates,
+    EmptyHeldOut,
+    InvalidBudget,
+    EmptyQueryId { query_id: String },
+    EmptyItemId { query_id: String },
+    SameItem { query_id: String },
+    DuplicateQueryId { query_id: String },
+    CandidateHeldOutOverlap { query_id: String },
+    InvalidCost { query_id: String, cost_units: f64 },
+    InvalidConfidence { query_id: String, confidence: f32 },
+    InvalidScore(TasteModelAdapterError),
+    Covariance(CovarianceEstimationError),
+    Acquisition(AcquisitionError),
+    Scoring(PairwiseScoringError),
+}
+
+impl fmt::Display for ActivePreferenceSessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRaterId => write!(f, "target rater ID must not be empty"),
+            Self::EmptyCandidates => write!(f, "at least one acquisition candidate is required"),
+            Self::EmptyHeldOut => write!(f, "at least one held-out comparison is required"),
+            Self::InvalidBudget => write!(f, "active preference session budget is invalid"),
+            Self::EmptyQueryId { query_id } => write!(f, "query ID must not be empty: {query_id}"),
+            Self::EmptyItemId { query_id } => write!(f, "query {query_id} has an empty item ID"),
+            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
+            Self::CandidateHeldOutOverlap { query_id } => {
+                write!(f, "query {query_id} appears in both acquisition and held-out sets")
+            }
+            Self::InvalidCost { query_id, cost_units } => {
+                write!(f, "query {query_id} has invalid cost {cost_units}")
+            }
+            Self::InvalidConfidence { query_id, confidence } => {
+                write!(f, "query {query_id} has invalid confidence {confidence}")
+            }
+            Self::InvalidScore(error) => write!(f, "invalid aesthetic score: {error}"),
+            Self::Covariance(error) => write!(f, "preference covariance failed: {error}"),
+            Self::Acquisition(error) => write!(f, "query acquisition failed: {error}"),
+            Self::Scoring(error) => write!(f, "held-out scoring failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ActivePreferenceSessionError {}
+
+impl From<TasteModelAdapterError> for ActivePreferenceSessionError {
+    fn from(value: TasteModelAdapterError) -> Self {
+        Self::InvalidScore(value)
+    }
+}
+
+impl From<CovarianceEstimationError> for ActivePreferenceSessionError {
+    fn from(value: CovarianceEstimationError) -> Self {
+        Self::Covariance(value)
+    }
+}
+
+impl From<AcquisitionError> for ActivePreferenceSessionError {
+    fn from(value: AcquisitionError) -> Self {
+        Self::Acquisition(value)
+    }
+}
+
+impl From<PairwiseScoringError> for ActivePreferenceSessionError {
+    fn from(value: PairwiseScoringError) -> Self {
+        Self::Scoring(value)
+    }
+}
+
+/// Run a sequential active-preference replay for one participant.
+///
+/// initial_model may be a population TasteModel trained on a disjoint cohort.
+/// Candidate answers remain evaluator-side until a query has been selected.
+/// After every answer, the participant adapter is updated and the held-out
+/// set is rescored. Held-out labels are never passed to acquisition or training.
+///
+/// This is an offline benchmark/replay harness; a live interface should obtain
+/// the selected answer from the participant and invoke the same update step.
+pub fn run_active_preference_session(
+    initial_model: &TasteModelPairwiseAdapter,
+    target_rater_id: &str,
+    candidates: &[ActivePreferenceCandidate],
+    held_out: &[ActivePreferenceHeldOutPair],
+    config: ActivePreferenceSessionConfig,
+    strategy: AcquisitionStrategy,
+) -> Result<ActivePreferenceSessionResult, ActivePreferenceSessionError> {
+    if target_rater_id.trim().is_empty() {
+        return Err(ActivePreferenceSessionError::EmptyRaterId);
+    }
+    if candidates.is_empty() {
+        return Err(ActivePreferenceSessionError::EmptyCandidates);
+    }
+    if held_out.is_empty() {
+        return Err(ActivePreferenceSessionError::EmptyHeldOut);
+    }
+    if config.max_queries == 0
+        || !config.max_cost_units.is_finite()
+        || config.max_cost_units <= 0.0
+        || !config.prior_precision.is_finite()
+        || config.prior_precision <= 0.0
+    {
+        return Err(ActivePreferenceSessionError::InvalidBudget);
+    }
+
+    let mut all_query_ids = HashSet::new();
+    for candidate in candidates {
+        validate_active_pair(
+            &candidate.query_id,
+            &candidate.item_a_id,
+            &candidate.item_b_id,
+            &candidate.item_a,
+            &candidate.item_b,
+        )?;
+        if !candidate.cost_units.is_finite() || candidate.cost_units <= 0.0 {
+            return Err(ActivePreferenceSessionError::InvalidCost {
+                query_id: candidate.query_id.clone(),
+                cost_units: candidate.cost_units,
+            });
+        }
+        if !candidate.confidence.is_finite() || !(0.0..=1.0).contains(&candidate.confidence) {
+            return Err(ActivePreferenceSessionError::InvalidConfidence {
+                query_id: candidate.query_id.clone(),
+                confidence: candidate.confidence,
+            });
+        }
+        if !all_query_ids.insert(candidate.query_id.clone()) {
+            return Err(ActivePreferenceSessionError::DuplicateQueryId {
+                query_id: candidate.query_id.clone(),
+            });
+        }
+    }
+
+    let mut held_out_ids = HashSet::new();
+    for pair in held_out {
+        validate_active_pair(
+            &pair.query_id,
+            &pair.item_a_id,
+            &pair.item_b_id,
+            &pair.item_a,
+            &pair.item_b,
+        )?;
+        if !held_out_ids.insert(pair.query_id.clone()) {
+            return Err(ActivePreferenceSessionError::DuplicateQueryId {
+                query_id: pair.query_id.clone(),
+            });
+        }
+        if all_query_ids.contains(&pair.query_id) {
+            return Err(ActivePreferenceSessionError::CandidateHeldOutOverlap {
+                query_id: pair.query_id.clone(),
+            });
+        }
+    }
+
+    let mut model = initial_model.clone();
+    let mut selected_ids = HashSet::new();
+    let mut selected_queries = Vec::new();
+    let mut checkpoints = Vec::new();
+    let mut total_cost = 0.0;
+
+    checkpoints.push(ActivePreferenceCheckpoint {
+        queries_asked: 0,
+        cost_used: 0.0,
+        held_out_metrics: score_active_preference_holdout(
+            &model,
+            target_rater_id,
+            held_out,
+        )?,
+    });
+
+    while selected_queries.len() < config.max_queries {
+        let remaining_budget = config.max_cost_units - total_cost;
+        if remaining_budget <= 1e-12 {
+            break;
+        }
+
+        let mut available = Vec::new();
+        for candidate in candidates {
+            if selected_ids.contains(&candidate.query_id) {
+                continue;
+            }
+            let prediction = model.predict(
+                &candidate.query_id,
+                &candidate.item_a,
+                &candidate.item_b,
+            )?;
+            available.push(PreferenceQueryCandidate {
+                query_id: candidate.query_id.clone(),
+                item_a_id: candidate.item_a_id.clone(),
+                item_b_id: candidate.item_b_id.clone(),
+                probability_a: prediction.probability_a,
+                feature_difference: aesthetic_feature_difference(
+                    &candidate.item_a,
+                    &candidate.item_b,
+                ),
+                cost_units: candidate.cost_units,
+            });
+        }
+        if available.is_empty() {
+            break;
+        }
+
+        let covariance = if strategy == AcquisitionStrategy::FisherDOptimal {
+            Some(model.estimate_covariance(config.prior_precision)?)
+        } else {
+            None
+        };
+        let acquisition = select_preference_queries(
+            &available,
+            AcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: remaining_budget,
+            },
+            strategy,
+            covariance.as_ref(),
+        )?;
+        let Some(mut selected) = acquisition.selected.into_iter().next() else {
+            break;
+        };
+
+        let chosen = candidates
+            .iter()
+            .find(|candidate| candidate.query_id == selected.query_id)
+            .ok_or_else(|| ActivePreferenceSessionError::DuplicateQueryId {
+                query_id: selected.query_id.clone(),
+            })?;
+
+        // This is the first point where the evaluator-side response is read.
+        model.train_pairwise(
+            &chosen.item_a,
+            &chosen.item_b,
+            chosen.observed_choice,
+            chosen.confidence,
+            PreferenceSource::Human,
+        )?;
+        selected_ids.insert(chosen.query_id.clone());
+        total_cost += chosen.cost_units;
+        selected.rank = selected_queries.len() + 1;
+        selected_queries.push(selected);
+
+        checkpoints.push(ActivePreferenceCheckpoint {
+            queries_asked: selected_queries.len(),
+            cost_used: total_cost,
+            held_out_metrics: score_active_preference_holdout(
+                &model,
+                target_rater_id,
+                held_out,
+            )?,
+        });
+    }
+
+    Ok(ActivePreferenceSessionResult {
+        strategy,
+        selected_queries,
+        checkpoints,
+        total_cost_units: total_cost,
+        remaining_cost_units: (config.max_cost_units - total_cost).max(0.0),
+        final_weights: *model.weights(),
+    })
+}
+
+fn validate_active_pair(
+    query_id: &str,
+    item_a_id: &str,
+    item_b_id: &str,
+    item_a: &AestheticScore,
+    item_b: &AestheticScore,
+) -> Result<(), ActivePreferenceSessionError> {
+    if query_id.trim().is_empty() {
+        return Err(ActivePreferenceSessionError::EmptyQueryId {
+            query_id: query_id.to_owned(),
+        });
+    }
+    if item_a_id.trim().is_empty() || item_b_id.trim().is_empty() {
+        return Err(ActivePreferenceSessionError::EmptyItemId {
+            query_id: query_id.to_owned(),
+        });
+    }
+    if item_a_id == item_b_id {
+        return Err(ActivePreferenceSessionError::SameItem {
+            query_id: query_id.to_owned(),
+        });
+    }
+    validate_aesthetic_score(item_a, "item A")?;
+    validate_aesthetic_score(item_b, "item B")?;
+    Ok(())
+}
+
+fn aesthetic_feature_difference(
+    item_a: &AestheticScore,
+    item_b: &AestheticScore,
+) -> [f64; 4] {
+    [
+        f64::from(item_a.order - item_b.order),
+        f64::from(item_a.complexity - item_b.complexity),
+        f64::from(item_a.harmony - item_b.harmony),
+        f64::from(item_a.birkhoff - item_b.birkhoff),
+    ]
+}
+
+fn score_active_preference_holdout(
+    model: &TasteModelPairwiseAdapter,
+    rater_id: &str,
+    held_out: &[ActivePreferenceHeldOutPair],
+) -> Result<PairwiseMetrics, ActivePreferenceSessionError> {
+    let ratings: Vec<PairwiseRating> = held_out
+        .iter()
+        .map(|pair| PairwiseRating {
+            query_id: pair.query_id.clone(),
+            rater_id: rater_id.to_owned(),
+            choice: pair.observed_choice,
+        })
+        .collect();
+    let mut predictions = Vec::with_capacity(held_out.len());
+    for pair in held_out {
+        let prediction = model.predict(&pair.query_id, &pair.item_a, &pair.item_b)?;
+        predictions.push(PersonalizedPairwisePrediction {
+            query_id: pair.query_id.clone(),
+            rater_id: rater_id.to_owned(),
+            probability_a: prediction.probability_a,
+        });
+    }
+    Ok(score_pairwise_personalized(&ratings, &predictions)?)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
