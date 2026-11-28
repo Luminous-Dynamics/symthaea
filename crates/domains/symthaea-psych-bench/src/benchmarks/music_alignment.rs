@@ -88,11 +88,22 @@ pub struct MusicItemPrediction {
     pub model_score: f64,
 }
 
+/// XACLE-specific item-mean target retaining the generator's published name.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Xacle2027ConsensusTarget {
+    pub item_id: String,
+    pub generator_id: String,
+    pub generator_name: String,
+    pub mean_human_score: f64,
+    pub model_score: f64,
+    pub listener_count: usize,
+}
+
 /// Joined listener-level observations and separate per-item consensus targets.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Xacle2027ScoredReference {
     pub listener_rows: Vec<MusicAlignmentRaterObservation>,
-    pub consensus_targets: Vec<MusicAlignmentObservation>,
+    pub consensus_targets: Vec<Xacle2027ConsensusTarget>,
 }
 
 /// Blind evaluation inputs expose item ID and text only, not human labels or
@@ -490,8 +501,82 @@ pub fn join_xacle_2027_predictions(
         }
     }
 
-    let reference_items: BTreeSet<String> =
-        references.iter().map(|row| row.item_id.clone()).collect();
+    let mut reference_items = BTreeSet::new();
+    let mut seen_pairs = HashSet::new();
+    let mut metadata: BTreeMap<String, (String, String, f64, usize)> = BTreeMap::new();
+    let mut listener_rows = Vec::with_capacity(references.len());
+
+    for (index, reference) in references.iter().enumerate() {
+        if reference.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index });
+        }
+        if reference.rater_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyRaterId { index });
+        }
+        if reference.generator_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyGeneratorId { index });
+        }
+        if !reference.human_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteHumanScore {
+                item_id: reference.item_id.clone(),
+            });
+        }
+        if !(0.0..=10.0).contains(&reference.human_score) {
+            return Err(MusicAlignmentError::HumanScoreOutOfRange {
+                item_id: reference.item_id.clone(),
+                value: reference.human_score,
+            });
+        }
+        if !seen_pairs.insert((reference.item_id.clone(), reference.rater_id.clone())) {
+            return Err(MusicAlignmentError::DuplicateRaterItem {
+                item_id: reference.item_id.clone(),
+                rater_id: reference.rater_id.clone(),
+            });
+        }
+        reference_items.insert(reference.item_id.clone());
+
+        if let Some((text, generator_id, generator_name, score_sum, count)) =
+            metadata.get_mut(&reference.item_id)
+        {
+            if text != &reference.text {
+                return Err(MusicAlignmentError::InconsistentItemText {
+                    item_id: reference.item_id.clone(),
+                });
+            }
+            if generator_id != &reference.generator_id {
+                return Err(MusicAlignmentError::InconsistentItemGenerator {
+                    item_id: reference.item_id.clone(),
+                });
+            }
+            if generator_name != &reference.generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: reference.item_id.clone(),
+                });
+            }
+            *score_sum += reference.human_score;
+            *count += 1;
+        } else {
+            metadata.insert(
+                reference.item_id.clone(),
+                (
+                    reference.text.clone(),
+                    reference.generator_id.clone(),
+                    reference.generator_name.clone(),
+                    reference.human_score,
+                    1,
+                ),
+            );
+        }
+
+        listener_rows.push(MusicAlignmentRaterObservation {
+            item_id: reference.item_id.clone(),
+            rater_id: reference.rater_id.clone(),
+            generator_id: reference.generator_id.clone(),
+            human_score: reference.human_score,
+            model_score: 0.0, // replaced after exact item-level prediction validation below
+        });
+    }
+
     for item_id in &reference_items {
         if !prediction_by_item.contains_key(item_id) {
             return Err(MusicAlignmentError::MissingPrediction {
@@ -507,25 +592,21 @@ pub fn join_xacle_2027_predictions(
         }
     }
 
-    let listener_rows = references
-        .iter()
-        .map(|row| MusicAlignmentRaterObservation {
-            item_id: row.item_id.clone(),
-            rater_id: row.rater_id.clone(),
-            generator_id: row.generator_id.clone(),
-            human_score: row.human_score,
-            model_score: prediction_by_item[&row.item_id],
-        })
-        .collect::<Vec<_>>();
+    for row in &mut listener_rows {
+        row.model_score = prediction_by_item[&row.item_id];
+    }
 
-    let consensus_targets = score_music_alignment_consensus(&listener_rows)?
-        .targets
+    let consensus_targets = metadata
         .into_iter()
-        .map(|target| MusicAlignmentObservation {
-            item_id: target.item_id,
-            generator_id: target.generator_id,
-            human_score: target.mean_human_score,
-            model_score: target.model_score,
+        .map(|(item_id, (_text, generator_id, generator_name, score_sum, listener_count))| {
+            Xacle2027ConsensusTarget {
+                item_id: item_id.clone(),
+                generator_id,
+                generator_name,
+                mean_human_score: score_sum / listener_count as f64,
+                model_score: prediction_by_item[&item_id],
+                listener_count,
+            }
         })
         .collect();
 
@@ -1366,8 +1447,8 @@ mod tests {
         .unwrap();
         assert_eq!(joined.listener_rows.len(), 4);
         assert_eq!(joined.consensus_targets.len(), 2);
-        assert_eq!(joined.consensus_targets[0].human_score, 5.5);
-        assert_eq!(joined.consensus_targets[1].human_score, 6.0);
+        assert_eq!(joined.consensus_targets[0].mean_human_score, 5.5);
+        assert_eq!(joined.consensus_targets[1].mean_human_score, 6.0);
     }
 
     #[test]
