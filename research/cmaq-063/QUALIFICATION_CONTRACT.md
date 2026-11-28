@@ -342,3 +342,10 @@ This creates the correct matched-source, unequal-observation comparison for C065
 An interruption before the first sample is a legitimate execution with zero consumed observations when its end reason is `acquisition_unavailable`, `resource_budget_stopped` or `policy_quarantined`. A horizon-complete or alarm-stopped run must have consumed at least one observation. The first alarm sequence is bounded by the consumed observation count. `alarm_stopped` requires the first alarm to be the final consumed observation; continuing after first declaration is allowed for multi-declaration methods and is recorded with another end reason.
 
 The common source digest is checked across horizons, arms and alpha levels, not only within a single cell. The observed-data digest is deliberately not compared across arms.
+
+
+### Global source-block independence keys
+
+For `source_common_cause_block` designs, the independent-unit key is the pinned source-data manifest + source-block manifest + replicate/block index. It is not scenario ID + replicate ID. If several scenario definitions reuse the same physical source blocks, the plan and receipt summary count each block only once. The receipt validator requires the same canonical block ID for the same global source key and rejects a block ID reused for different replicate indices. Generated full-horizon streams continue to use scenario ID + replicate ID because their seed includes the scenario ID.
+
+This prevents multi-scenario variants, repeated windows or alternate labels from inflating the nominal independent sample size.
