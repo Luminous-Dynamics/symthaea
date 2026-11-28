@@ -213,6 +213,16 @@ Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPE
 
 A five-case synthetic fixture and unit tests are committed. It is a smoke baseline, not a validated measure of contemplative skill, spiritual attainment, health, or human behaviour. No high-risk deprivation practices are used. Tests have not been executed here; do not report CI validation until a relevant job completes successfully.
 
+## XACLE 2027 dataset adapters (experimental, schema-derived)
+
+The music-alignment module now includes:
+- `parse_xacle_2027_development_csv`: explicit score-column mapping; reads `wave_file_name`, `text`, `listener_id`, `model_id`, and `model_name`; retains each 0–10 listener score; checks duplicate listener/item pairs and repeated-item metadata consistency.
+- `join_xacle_2027_predictions`: exact item-ID join, with distinct listener-row observations and per-item consensus targets that retain model ID/name and listener counts. Joining does not require enough samples for correlation.
+- `parse_xacle_2027_evaluation_csv`: strict two-column blind evaluation input (`wave_file_name`, `text`) and rejects extra metadata/label columns.
+- `render_xacle_prediction_csv`: item-order-preserving predictions output with caller-supplied column names, because the official 2027 public overview does not document the required output headers.
+
+The development repository README asks for email to `dataset@xacle.org` with subject `Download development dataset`; the evaluation README asks for subject `Download evaluation dataset`. Dataset bytes have not been obtained or processed here. The development README also contradicts itself by saying “4 columns” while enumerating six fields, and does not give the literal human-score header; the parser therefore requires that header explicitly and must be checked against the acquired files. The evaluation README documents 4,000 pairs, not 3,000. Do not treat either README as a data-access grant or as a substitute for a license/terms record.
+
 ## Music alignment and unseen-generator evaluation (experimental)
 
 `src/benchmarks/music_alignment.rs` reports Spearman rho, tie-aware Kendall tau-b, Pearson correlation, MAE, MSE and RMSE overall and per verified generator. The MSE is computed directly (and is checked against RMSE² in source tests). It also reports equal-generator macro metrics and the worst-generator Spearman result, so a dominant synthesis family cannot hide poor performance elsewhere. `leave_one_generator_out_folds` constructs exact train/test index sets with each generator held out in turn.
