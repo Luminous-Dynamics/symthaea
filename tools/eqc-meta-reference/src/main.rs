@@ -1,5 +1,4 @@
 use anyhow::{Context, bail};
-use jsonschema::Validator;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
@@ -74,7 +73,7 @@ struct Holdout {
     candidate_can_read_labels: bool,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, PartialEq, Eq, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 enum HoldoutKind {
     Source,
@@ -202,16 +201,12 @@ fn valid_sha256(value: &str) -> bool {
             .all(|byte| byte.is_ascii_hexdigit() && !byte.is_ascii_uppercase())
 }
 
-fn compile_schema(schema: &Value) -> anyhow::Result<Validator> {
-    jsonschema::options()
+fn validate_schema(input: &Value, schema: &Value) -> anyhow::Result<()> {
+    let validator = jsonschema::options()
         .offline()
         .should_validate_formats(true)
         .build(schema)
-        .context("compile EQC meta-evaluation schema in offline mode")
-}
-
-fn validate_schema(input: &Value, schema: &Value) -> anyhow::Result<()> {
-    let validator = compile_schema(schema)?;
+        .context("compile EQC meta-evaluation schema in offline mode")?;
     let errors = validator
         .iter_errors(input)
         .map(|error| format!("{} at {}", error, error.instance_path()))
