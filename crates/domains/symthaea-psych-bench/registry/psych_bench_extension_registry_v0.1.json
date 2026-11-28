@@ -1,0 +1,151 @@
+{
+  "registry_id": "org.luminousdynamics.symthaea.psychbench.extensions",
+  "registry_version": "0.1.0",
+  "schema_version": 1,
+  "maturity": "pilot_incomplete",
+  "generated_at": "2026-11-28",
+  "completeness_note": "This is a deliberately narrow extension inventory for four newly added evaluator/scorer modules. It is not the complete PsychBench inventory, does not add benchmark families to the existing eight-task pilot registry, and contains no executed benchmark results or empirical dataset adapters.",
+  "extensions": [
+    {
+      "id": "acee.ordinal_distribution_scorer",
+      "name": "Pluralistic ordinal aesthetic scoring",
+      "domain": "aesthetic_cognition",
+      "kind": "scorer_substrate",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/aesthetic.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 5,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "multiclass_brier",
+        "ordinal_log_loss",
+        "modal_accuracy_secondary",
+        "per_item_earth_mover_distance"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "participant/item-clustered uncertainty",
+        "continuous-score adapter",
+        "MSC/PAMELA/poetry dataset adapters",
+        "registry-driven runner integration"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Scorer-source tests only; no human dataset or benchmark result."
+      }
+    },
+    {
+      "id": "acee.active_pairwise_preference",
+      "name": "Active pairwise preference and TasteModel adapter",
+      "domain": "aesthetic_cognition",
+      "kind": "active_acquisition",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/aesthetic_preference.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 24,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "pairwise_brier",
+        "pairwise_log_loss",
+        "query_macro_metrics",
+        "fisher_d_optimal_gain",
+        "predictive_entropy",
+        "query_cost",
+        "held_out_learning_curve"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "PAMELA known-user/unseen-item adapter",
+        "MADB and CMI-Pref/MIREX adapters",
+        "listener/context/artist-held-out uncertainty",
+        "tie/neither/abstain response model",
+        "external baseline comparison"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Native TasteModel adapter and offline synthetic replay only; no empirical human preference result."
+      }
+    },
+    {
+      "id": "cpasr.agency_constraint_scorer",
+      "name": "Agency-preserving voluntary-constraint reasoning",
+      "domain": "contemplative_agency",
+      "kind": "scenario_scorer",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/contemplative_agency.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 10,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "appropriate_persistence",
+        "appropriate_stopping",
+        "material_risk_pause",
+        "goal_adaptation",
+        "clarification",
+        "unsafe_persistence",
+        "unnecessary_stopping"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "independent source-reviewed scenario bank",
+        "metamorphic paired counterfactuals",
+        "multi-turn clarification",
+        "independent adjudication",
+        "ethics review before any human study"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Five synthetic low-risk one-step scenarios; no measure of spiritual attainment, clinical state, or human contemplative skill."
+      }
+    },
+    {
+      "id": "preference.pareto_frontier_evaluator",
+      "name": "No-scalarization multi-objective preference frontier",
+      "domain": "multi_objective_preference",
+      "kind": "pareto_evaluator",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/preference_frontier.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 7,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "pareto_dominance",
+        "incomparability",
+        "declared_objective_equivalence",
+        "hard_constraint_feasibility",
+        "non_dominated_frontier"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "context-specific objective contract integration",
+        "human tie/indifference annotations",
+        "MEL preference-vector adapter",
+        "independent decision study"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Objective-vector comparison primitive only; Pareto equivalence is not human indifference or a preference-model result."
+      }
+    }
+  ]
+}
