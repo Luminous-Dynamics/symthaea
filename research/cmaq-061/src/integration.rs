@@ -326,10 +326,9 @@ mod tests {
         let scope = FleetScope {
             stream_id: "cmaq061-encoder-c058".into(),
             asset_id: "asset-encoder".into(),
-            channel_id: "conditional-paired".into(),
-            deployment_id: "deployment-c058".into(),
+            evidence_channel_id: "conditional-paired".into(),
             asset_index: 1,
-            channel_index: 1,
+            evidence_channel_index: 1,
             deployment_index: 1,
         };
         let local = fleet.local_alpha_for(&scope).unwrap();
