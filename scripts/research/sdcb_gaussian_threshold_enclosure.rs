@@ -553,6 +553,28 @@ mod tests {
     }
 
     #[test]
+    fn central_domain_grid_is_monotone_and_symmetric() {
+        let constants = normal_constants().unwrap();
+        let mut previous: Option<Iv> = None;
+
+        // 4,801 deterministic points from -2.4 through +2.4 in steps of 0.001.
+        for milli in -2_400_i128..=2_400_i128 {
+            let z = milli.checked_mul(SCALE).unwrap() / 1_000;
+            let current = normal_cdf_enclose(Iv::point(z), constants).unwrap();
+
+            if let Some(previous) = previous {
+                assert!(previous.lo <= current.lo, "lower CDF bound decreased at z={milli}/1000");
+                assert!(previous.hi <= current.hi, "upper CDF bound decreased at z={milli}/1000");
+            }
+
+            let mirrored = normal_cdf_enclose(Iv::point(-z), constants).unwrap();
+            assert_eq!(current.lo, SCALE - mirrored.hi);
+            assert_eq!(current.hi, SCALE - mirrored.lo);
+            previous = Some(current);
+        }
+    }
+
+    #[test]
     fn response_anchor_matches_the_frozen_sensor_inlet_step_values() {
         let world_a = response::FirstOrderResponseOu::new(0.25, 9.0, 0.25).unwrap();
         let world_b = response::FirstOrderResponseOu::new(4.0, 144.0, 4.0).unwrap();
