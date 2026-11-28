@@ -334,7 +334,7 @@ fn validate_and_symmetrize_covariance(
                     "covariance is asymmetric at [{row_index}][{column_index}]"
                 )));
             }
-            symmetric_row[column_index] = 0.5 * (*value + transpose_value);
+            symmetric_row[column_index] = 0.5 * *value + 0.5 * transpose_value;
         }
     }
 
@@ -703,6 +703,27 @@ mod tests {
         let mut tampered = report;
         tampered.output_variance = Some(2.5);
         assert!(verify_linear_uncertainty_report_v1(&candidate, &tampered).is_err());
+    }
+
+    #[test]
+    fn singular_psd_covariance_and_signed_source_contributions_are_preserved() {
+        let singular = input(MeubDependenceModelV1::FullCovariance {
+            covariance: vec![vec![1.0, 1.0], vec![1.0, 1.0]],
+            evidence_ref: EVIDENCE_REF.into(),
+            evidence_sha256: EVIDENCE_SHA256.into(),
+        });
+        let singular_report = evaluate_linear_uncertainty_v1(&singular).unwrap();
+        assert!(singular_report.output_variance.unwrap().abs() < 1.0e-12);
+
+        let mut correlated = input(MeubDependenceModelV1::FullCovariance {
+            covariance: vec![vec![1.0, 0.8], vec![0.8, 1.0]],
+            evidence_ref: EVIDENCE_REF.into(),
+            evidence_sha256: EVIDENCE_SHA256.into(),
+        });
+        correlated.output_loadings = vec![1.0, -0.5];
+        let report = evaluate_linear_uncertainty_v1(&correlated).unwrap();
+        assert!((report.output_variance.unwrap() - 0.45).abs() < 1.0e-12);
+        assert!(report.source_contributions[1].output_variance_contribution < 0.0);
     }
 
     #[test]
