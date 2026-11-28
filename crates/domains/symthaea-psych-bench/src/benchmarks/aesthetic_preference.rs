@@ -43,6 +43,84 @@ pub struct PairwiseRating {
     pub choice: PairwiseChoice,
 }
 
+/// Laplace-smoothed five-class response-prevalence baseline.
+///
+/// Fit this only on the training partition. It deliberately ignores item
+/// features, listener identity and context, providing a transparent prevalence
+/// baseline that learned preference models must beat on held-out data.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiwayClassPrior {
+    pub counts: [usize; 5],
+    pub smoothing: f64,
+    pub probabilities: [f64; 5],
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MultiwayPriorError {
+    EmptyTrainingRatings,
+    InvalidSmoothing(f64),
+    EmptyQueryId,
+}
+
+impl fmt::Display for MultiwayPriorError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyTrainingRatings => write!(f, "class-prior fitting requires training ratings"),
+            Self::InvalidSmoothing(value) => write!(f, "Laplace smoothing must be finite and positive, got {value}"),
+            Self::EmptyQueryId => write!(f, "class-prior prediction query ID must not be empty"),
+        }
+    }
+}
+
+impl std::error::Error for MultiwayPriorError {}
+
+/// Fit a fixed five-way class-prevalence baseline from training annotations.
+pub fn fit_multiway_class_prior(
+    training_ratings: &[MultiwayPairwiseRating],
+    smoothing: f64,
+) -> Result<MultiwayClassPrior, MultiwayPriorError> {
+    if training_ratings.is_empty() {
+        return Err(MultiwayPriorError::EmptyTrainingRatings);
+    }
+    if !smoothing.is_finite() || smoothing <= 0.0 {
+        return Err(MultiwayPriorError::InvalidSmoothing(smoothing));
+    }
+    let mut counts = [0usize; 5];
+    for rating in training_ratings {
+        counts[rating.response.index()] += 1;
+    }
+    let denominator = training_ratings.len() as f64 + 5.0 * smoothing;
+    let probabilities = std::array::from_fn(|index| {
+        (counts[index] as f64 + smoothing) / denominator
+    });
+    Ok(MultiwayClassPrior {
+        counts,
+        smoothing,
+        probabilities,
+    })
+}
+
+impl MultiwayClassPrior {
+    /// Predict the same training-prevalence distribution for any unseen query.
+    pub fn predict(&self, query_id: &str) -> Result<PopulationMultiwayPrediction, MultiwayPriorError> {
+        if query_id.trim().is_empty() {
+            return Err(MultiwayPriorError::EmptyQueryId);
+        }
+        Ok(PopulationMultiwayPrediction {
+            query_id: query_id.to_owned(),
+            probabilities: self.probabilities,
+        })
+    }
+
+    /// Build the exact query coverage required by the population scorer.
+    pub fn predict_for_queries<'a>(
+        &self,
+        query_ids: impl IntoIterator<Item = &'a str>,
+    ) -> Result<Vec<PopulationMultiwayPrediction>, MultiwayPriorError> {
+        query_ids.into_iter().map(|query_id| self.predict(query_id)).collect()
+    }
+}
+
 /// Human response classes for preference comparisons where forcing A/B
 /// would erase legitimate ties, neither-option judgments or missing context.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -3939,6 +4017,42 @@ mod tests {
         assert!(matches!(
             score_multiway_human_reliability(&ratings),
             Err(MultiwayReliabilityError::DuplicateRating { .. })
+        ));
+    }
+
+    #[test]
+    fn empirical_multiway_prior_matches_smoothed_training_prevalence() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q3", "r3", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q4", "r4", MultiwayPairwiseResponse::Tie),
+        ];
+        let prior = fit_multiway_class_prior(&ratings, 1.0).unwrap();
+        assert_eq!(prior.counts, [3, 0, 1, 0, 0]);
+        assert!((prior.probabilities[0] - 4.0 / 9.0).abs() < 1e-12);
+        assert!((prior.probabilities[2] - 2.0 / 9.0).abs() < 1e-12);
+        assert!((prior.probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+        let predictions = prior.predict_for_queries(["test-1", "test-2"]).unwrap();
+        assert_eq!(predictions.len(), 2);
+        assert_eq!(predictions[0].probabilities, predictions[1].probabilities);
+    }
+
+    #[test]
+    fn empirical_multiway_prior_rejects_empty_or_invalid_fit_contracts() {
+        assert!(matches!(
+            fit_multiway_class_prior(&[], 1.0),
+            Err(MultiwayPriorError::EmptyTrainingRatings)
+        ));
+        let ratings = vec![multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie)];
+        assert!(matches!(
+            fit_multiway_class_prior(&ratings, 0.0),
+            Err(MultiwayPriorError::InvalidSmoothing(_))
+        ));
+        let prior = fit_multiway_class_prior(&ratings, 1.0).unwrap();
+        assert!(matches!(
+            prior.predict(" "),
+            Err(MultiwayPriorError::EmptyQueryId)
         ));
     }
 
