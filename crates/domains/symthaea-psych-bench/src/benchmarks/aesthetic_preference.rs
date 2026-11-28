@@ -1244,6 +1244,7 @@ pub fn select_preference_queries(
 /// p(A wins) and does not branch on the answer that the human will actually
 /// give. A truly sequential loop should observe the response, refit the
 /// preference model, and re-estimate covariance before the next query.
+#[allow(clippy::needless_range_loop)]
 fn expected_covariance_after_query(
     covariance: &PreferenceCovariance,
     candidate: &PreferenceQueryCandidate,
@@ -1361,6 +1362,7 @@ pub struct PreferenceCovarianceObservation {
 /// centered feature difference. The returned matrix is the inverse precision.
 /// This is a local approximation, not a full posterior over arbitrary taste
 /// functions. For an empty observation set it returns I/prior_precision.
+#[allow(clippy::needless_range_loop)]
 pub fn estimate_preference_covariance(
     weights: &[f64; 4],
     observations: &[PreferenceCovarianceObservation],
@@ -1451,6 +1453,7 @@ impl fmt::Display for CovarianceEstimationError {
 
 impl std::error::Error for CovarianceEstimationError {}
 
+#[allow(clippy::needless_range_loop)]
 fn invert_matrix_4x4(
     matrix: [[f64; 4]; 4],
 ) -> Result<PreferenceCovariance, CovarianceEstimationError> {
@@ -1507,6 +1510,7 @@ fn invert_matrix_4x4(
     Ok(symmetric)
 }
 
+#[allow(clippy::needless_range_loop)]
 fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionError> {
     for row in 0..4 {
         for column in 0..4 {
@@ -1549,6 +1553,7 @@ fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionE
     Ok(())
 }
 
+#[allow(clippy::needless_range_loop)]
 fn quadratic_form(vector: &[f64; 4], matrix: &PreferenceCovariance) -> f64 {
     let mut result = 0.0;
     for row in 0..4 {
