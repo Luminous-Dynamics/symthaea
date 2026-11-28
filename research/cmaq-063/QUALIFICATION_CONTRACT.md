@@ -301,3 +301,29 @@ The plan writer:
 - sets `stream_seed_sha256=null` for source/common-cause blocks rather than inventing generator seeds for external observations.
 
 The plan is still only an execution schedule. A runner adapter must generate/retrieve each stream, verify its actual digest against the manifest/source-block receipt, execute the registered monitor, and emit output rows with the same identities. The smoke workflow uploads the plan and summary as artifacts but is not a qualification result.
+
+
+## 19. Actual execution receipt contract
+
+C063 now validates executed trials, not just the preregistered plan. A strict `CMAQ-063-EXECUTION-RECEIPT-V1` row binds:
+- manifest and exact regenerated run-plan digest;
+- experiment, arm, guarantee class and all exact arm code/lock/runtime/policy/configuration digests;
+- scenario generator, DGP/configuration, external source and source-block manifest digests;
+- horizon, alpha and replicate/block identity;
+- exact C059 V1 seed for generated trials, or a source-block ID without an invented PRNG seed;
+- digest of the exact input stream supplied to the arm;
+- observations actually consumed, first alarm sequence, termination reason and output trace digest.
+
+The receipt verifier enforces:
+1. one receipt for every declared cell/replicate, with replicate IDs exactly `0..N-1`;
+2. identical replicate counts across all arms and alpha levels for the same scenario/horizon;
+3. one guarantee class per manifest, preventing FWER/FDR/SupFDR/EOP/ARL0 results from being silently ranked together;
+4. exact runtime/artifact provenance reconciliation;
+5. identical input-stream digest and independent-unit identity across all arms and alphas for the same scenario/horizon/replicate;
+6. unique source/common-cause block identities across replicate indices;
+7. exact seed parity and no fabricated PRNG seeds for external source blocks;
+8. correct relation between first alarm, observations consumed and the declared execution end reason.
+
+The `validate_receipts` CLI takes the manifest, the run-plan summary and execution-receipts JSONL. It recomputes the expected plan digest from the frozen manifest before examining receipts. The verifier currently supports at most 5,000,000 receipt rows in memory; the plan writer remains streaming to 50,000,000 rows. A later high-scale implementation should use external sorting or a deterministic per-cell streaming merge rather than removing the cap.
+
+An internally valid receipt is not an independent hardware attestation or proof of data-source authenticity. Independent custody, runtime measurement, common-cause analysis and conditional e-factor review remain separate qualification obligations.
