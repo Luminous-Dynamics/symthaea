@@ -644,6 +644,8 @@ fn run() -> anyhow::Result<i32> {
     let mut args = env::args().skip(1);
     let mut input_path = None;
     let mut schema_path = PathBuf::from("docs/research/eqc-meta-evaluation-v0.1.schema.json");
+    let mut report_schema_path =
+        PathBuf::from("docs/research/eqc-meta-evaluation-report-v0.1.schema.json");
     let mut output_path = None;
 
     while let Some(argument) = args.next() {
@@ -652,11 +654,17 @@ fn run() -> anyhow::Result<i32> {
             "--schema" => {
                 schema_path = args.next().map(PathBuf::from).context("missing --schema value")?;
             }
+            "--report-schema" => {
+                report_schema_path = args
+                    .next()
+                    .map(PathBuf::from)
+                    .context("missing --report-schema value")?;
+            }
             "--out" => output_path = args.next().map(PathBuf::from),
             "--help" | "-h" => {
                 println!(
-                    "Usage: eqc-meta-reference --input <json> [--schema <schema.json>] ",
-                    "[--out <report.json>]"
+                    "Usage: eqc-meta-reference --input <json> [--schema <input-schema.json>] ",
+                    "[--report-schema <report-schema.json>] [--out <report.json>]"
                 );
                 return Ok(0);
             }
@@ -670,6 +678,7 @@ fn run() -> anyhow::Result<i32> {
     let input_value: Value = serde_json::from_slice(&input_bytes)
         .with_context(|| format!("parse input JSON {}", input_path.display()))?;
     let schema_value = read_json(&schema_path)?;
+    let report_schema_value = read_json(&report_schema_path)?;
     validate_schema(&input_value, &schema_value)?;
     let input: MetaEvaluationInput = serde_json::from_value(input_value)
         .context("deserialize strict EQC meta-evaluation contract")?;
@@ -679,6 +688,9 @@ fn run() -> anyhow::Result<i32> {
     }
 
     let report = evaluate(input, sha256_hex(&input_bytes));
+    let report_value = serde_json::to_value(&report)?;
+    validate_schema(&report_value, &report_schema_value)
+        .context("generated report does not match EQC meta-evaluation report schema")?;
     let report_bytes = serde_json::to_vec_pretty(&report)?;
 
     if let Some(path) = output_path {
@@ -715,6 +727,8 @@ mod tests {
 
     const FIXTURE: &str = include_str!("../../../docs/research/eqc-meta-evaluation-v0.1.json");
     const SCHEMA: &str = include_str!("../../../docs/research/eqc-meta-evaluation-v0.1.schema.json");
+    const REPORT_SCHEMA: &str =
+        include_str!("../../../docs/research/eqc-meta-evaluation-report-v0.1.schema.json");
 
     fn fixture_value() -> Value {
         serde_json::from_str(FIXTURE).expect("valid JSON fixture")
@@ -866,6 +880,26 @@ mod tests {
         let report = evaluate_value(value);
         assert_eq!(report.review_status, "NOT_REVIEW_READY");
         assert!(report.gates.iter().any(|gate| gate.id == "outcomes.denominator_consistency" && !gate.passed));
+    }
+
+    #[test]
+    fn generated_review_ready_report_matches_report_schema() {
+        let report = evaluate_value(fixture_value());
+        let report_value = serde_json::to_value(report).expect("serialize meta report");
+        let schema: Value =
+            serde_json::from_str(REPORT_SCHEMA).expect("valid report schema JSON");
+        validate_schema(&report_value, &schema).expect("report follows output schema");
+    }
+
+    #[test]
+    fn generated_not_ready_report_matches_report_schema() {
+        let mut value = fixture_value();
+        value["verifier_integrity"]["false_qualified_negative"] = json!(1);
+        let report = evaluate_value(value);
+        let report_value = serde_json::to_value(report).expect("serialize meta report");
+        let schema: Value =
+            serde_json::from_str(REPORT_SCHEMA).expect("valid report schema JSON");
+        validate_schema(&report_value, &schema).expect("failure report follows output schema");
     }
 
     #[test]
