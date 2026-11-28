@@ -434,8 +434,8 @@ mod tests {
         // a_decoy. DSEC must retain z_common as another valid terminal action.
         let minimax = evaluate_sequential_robust(&problem).expect("minimax reference");
         assert!(matches!(
-            minimax.policy,
-            SequentialPolicyNode::Stop { ref decision_id, .. } if decision_id == "a_decoy"
+            &minimax.policy,
+            SequentialPolicyNode::Stop { decision_id, .. } if decision_id == "a_decoy"
         ));
         let frontier = evaluate_prior_free_dsec(&problem, DecisionSufficiencyCriterion::Exact)
             .expect("DSEC should retain all terminal alternatives");
@@ -443,8 +443,8 @@ mod tests {
         assert_eq!(frontier.points[0].maximum_terminal_regret, 0.0);
         assert_eq!(frontier.points[0].worst_case_resource_usage, cost(0, 0));
         assert!(matches!(
-            frontier.points[0].policy,
-            SequentialPolicyNode::Stop { ref decision_id, .. } if decision_id == "z_common"
+            &frontier.points[0].policy,
+            SequentialPolicyNode::Stop { decision_id, .. } if decision_id == "z_common"
         ));
     }
 
