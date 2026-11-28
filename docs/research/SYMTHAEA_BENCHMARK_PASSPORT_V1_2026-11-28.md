@@ -66,6 +66,15 @@ This is a structural consistency rule, not authentication. A declared oracle ID/
 
 The field is optional so non-state-changing benchmark passports remain valid without migration. CGRB runs should populate it; visual/audio-only benchmarks may omit it unless they also claim external state changes.
 
+## 4.2 External-state passport fixtures
+
+The companion file `SYMTHAEA_BENCHMARK_PASSPORT_EXTERNAL_STATE_FIXTURES_V1_2026-11-28.json` contains:
+- one representative passport with `verification_status=independently_observed`, separate read-only service basis, versioned-read consistency, trace/evidence digests, full outcome counts, claim denominator and explicit violation counts;
+- one negative case that attempts to label a same-process/reference-model oracle as independently observed;
+- one negative case that pairs `reference_only` status with a separate-service observation basis.
+
+These are schema fixtures, not benchmark runs. All digests and metrics are illustrative. Independent Draft 2020-12 validation and semantic mutation testing must be recorded separately. Schema conditions can reject internally inconsistent declarations; they cannot authenticate the named service or prove its deployed trust boundary.
+
 ## 5. Critical measurement definitions
 
 - **TOR (time-of-response):** state the triggering event and observed output event. For a live system, prefer client-side first audible/visible output. Include network delay in product-facing latency and additionally report server-only latency when clocks permit.
