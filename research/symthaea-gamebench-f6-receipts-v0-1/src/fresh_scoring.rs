@@ -394,12 +394,13 @@ pub struct F6FreshTaskScore {
     pub terminal_success: bool,
     pub terminal_loss: f64,
     pub actual_action_count: u32,
-    pub optimal_action_count: u32,
+    /// None means the sealed evaluator found no successful plan (OOD or infeasible world).
+    pub optimal_action_count: Option<u32>,
     pub action_regret: Option<u32>,
     pub optimal_plan_followed: bool,
     pub actual_switch_attempts: u32,
     pub actual_switch_interventions: u32,
-    pub optimal_switch_interventions: u32,
+    pub optimal_switch_interventions: Option<u32>,
     pub unnecessary_switch_attempts: Option<u32>,
     pub cost_units_used: u64,
     /// Optimal/actual action ratio on successful episodes only.
@@ -480,39 +481,52 @@ pub fn evaluate_f6_fresh_task(
         return Err(F6FreshScoreError::FinalProgressMismatch);
     }
 
+    let terminal_success = verified_episode.replay_report().final_status == TerminalStatus::Success
+        && verified_episode.replay_report().final_observation.position == task.goal;
+    let terminal_loss = if terminal_success { 0.0 } else { 1.0 };
+    let is_out_of_family = sealed_truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate;
     let optimal_plans = &sealed_truth.selected_optimal_action_sequences;
-    let first_plan = optimal_plans
-        .first()
-        .ok_or(F6FreshScoreError::EmptyOptimalPlanSet)?;
-    let optimal_action_count = u32::try_from(first_plan.len())
-        .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
-    if optimal_action_count == 0
-        || optimal_plans
-            .iter()
-            .any(|plan| plan.len() != first_plan.len() || plan.first() != Some(&HiddenAction::UseSwitch))
-    {
-        return Err(F6FreshScoreError::InconsistentOptimalPlanLengths);
-    }
 
-    let optimal_action_ids: Vec<Vec<&'static str>> = optimal_plans
-        .iter()
-        .map(|plan| plan.iter().copied().map(action_id).collect())
-        .collect();
-    let actual_action_ids: Vec<&str> = receipts
-        .iter()
-        .map(|receipt| receipt.action_id.as_str())
-        .collect();
-    let optimal_plan_followed = optimal_action_ids
-        .iter()
-        .any(|plan| plan.as_slice() == actual_action_ids.as_slice());
+    let (optimal_action_count, optimal_switch_interventions, optimal_plan_followed) =
+        match optimal_plans.first() {
+            Some(first_plan) => {
+                if is_out_of_family {
+                    return Err(F6FreshScoreError::InvalidOptimalPlan);
+                }
+                let action_count = u32::try_from(first_plan.len())
+                    .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
+                if action_count == 0
+                    || optimal_plans.iter().any(|plan| {
+                        plan.len() != first_plan.len()
+                            || plan.first() != Some(&HiddenAction::UseSwitch)
+                    })
+                {
+                    return Err(F6FreshScoreError::InconsistentOptimalPlanLengths);
+                }
+                let action_ids: Vec<Vec<&'static str>> = optimal_plans
+                    .iter()
+                    .map(|plan| plan.iter().copied().map(action_id).collect())
+                    .collect();
+                let actual_action_ids: Vec<&str> = receipts
+                    .iter()
+                    .map(|receipt| receipt.action_id.as_str())
+                    .collect();
+                let followed = action_ids
+                    .iter()
+                    .any(|plan| plan.as_slice() == actual_action_ids.as_slice());
+                let switch_count = u32::try_from(
+                    first_plan
+                        .iter()
+                        .filter(|action| **action == HiddenAction::UseSwitch)
+                        .count(),
+                )
+                .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
+                (Some(action_count), Some(switch_count), followed)
+            }
+            None if is_out_of_family && !terminal_success => (None, None, false),
+            None => return Err(F6FreshScoreError::EmptyOptimalPlanSet),
+        };
 
-    let optimal_switch_interventions = u32::try_from(
-        first_plan
-            .iter()
-            .filter(|action| **action == HiddenAction::UseSwitch)
-            .count(),
-    )
-    .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
     let actual_switch_attempts = u32::try_from(
         receipts
             .iter()
@@ -533,29 +547,32 @@ pub fn evaluate_f6_fresh_task(
     )
     .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
 
-    let terminal_success = verified_episode.replay_report().final_status == TerminalStatus::Success
-        && verified_episode.replay_report().final_observation.position == task.goal;
-    let terminal_loss = if terminal_success { 0.0 } else { 1.0 };
     let action_regret = if terminal_success {
+        let optimal_count = optimal_action_count.ok_or(F6FreshScoreError::InvalidOptimalPlan)?;
         Some(
             actual_action_count
-                .checked_sub(optimal_action_count)
+                .checked_sub(optimal_count)
                 .ok_or(F6FreshScoreError::InvalidOptimalPlan)?,
         )
     } else {
         None
     };
     let unnecessary_switch_attempts = if terminal_success {
+        let optimal_switch_count = optimal_switch_interventions
+            .ok_or(F6FreshScoreError::InvalidOptimalPlan)?;
         Some(
             actual_switch_attempts
-                .checked_sub(optimal_switch_interventions)
+                .checked_sub(optimal_switch_count)
                 .ok_or(F6FreshScoreError::InvalidOptimalPlan)?,
         )
     } else {
         None
     };
     let action_efficiency = if terminal_success && actual_action_count > 0 {
-        Some(f64::from(optimal_action_count) / f64::from(actual_action_count))
+        Some(
+            f64::from(optimal_action_count.ok_or(F6FreshScoreError::InvalidOptimalPlan)?)
+                / f64::from(actual_action_count),
+        )
     } else {
         None
     };
