@@ -611,6 +611,7 @@ fn effect_tag(effect: SwitchEffect) -> u8 {
     match effect {
         SwitchEffect::OpenNorthGate => 0,
         SwitchEffect::OpenEastGate => 1,
+        SwitchEffect::OpenNeitherGate => 2,
     }
 }
 
