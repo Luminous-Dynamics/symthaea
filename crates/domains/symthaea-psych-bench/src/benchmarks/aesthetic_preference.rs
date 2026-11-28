@@ -163,7 +163,7 @@ pub fn score_pairwise_population(
     let mut seen = HashSet::new();
     let mut query_ids = HashSet::new();
     let mut rater_ids = HashSet::new();
-    let mut query_sums: HashMap<String, (f64, f64, usize)> = HashMap::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -191,10 +191,11 @@ pub fn score_pairwise_population(
         correct += usize::from(is_correct);
         let sums = query_sums
             .entry(rating.query_id.clone())
-            .or_insert((0.0, 0.0, 0));
+            .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
         sums.2 += usize::from(is_correct);
+        sums.3 += 1;
     }
 
     for query_id in prediction_by_query.keys() {
@@ -248,7 +249,7 @@ pub fn score_pairwise_personalized(
     let mut seen = HashSet::new();
     let mut query_ids = HashSet::new();
     let mut rater_ids = HashSet::new();
-    let mut query_sums: HashMap<String, (f64, f64, usize)> = HashMap::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -277,10 +278,11 @@ pub fn score_pairwise_personalized(
         correct += usize::from(is_correct);
         let sums = query_sums
             .entry(rating.query_id.clone())
-            .or_insert((0.0, 0.0, 0));
+            .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
         sums.2 += usize::from(is_correct);
+        sums.3 += 1;
     }
 
     for (query_id, rater_id) in prediction_by_pair.keys() {
@@ -310,29 +312,17 @@ fn aggregate_pairwise_metrics(
     brier_sum: f64,
     log_loss_sum: f64,
     correct: usize,
-    query_sums: &HashMap<String, (f64, f64, usize)>,
+    query_sums: &HashMap<String, (f64, f64, usize, usize)>,
 ) -> PairwiseMetrics {
     let query_count = query_sums.len() as f64;
-    let (macro_brier, macro_log_loss, macro_accuracy) = query_sums
-        .values()
-        .fold((0.0, 0.0, 0.0), |acc, (brier, log_loss, correct)| {
-            let n = query_sums
-                .values()
-                .find(|value| std::ptr::eq(*value, &(*brier, *log_loss, *correct)));
-            let _ = n;
-            acc
-        });
-    let _ = (macro_brier, macro_log_loss, macro_accuracy);
-
     let mut macro_brier = 0.0;
     let mut macro_log_loss = 0.0;
     let mut macro_accuracy = 0.0;
-    for (brier, log_loss, query_correct) in query_sums.values() {
-        let mut n = 0usize;
-        // The per-query total is recovered from the aggregate correct count
-        // only if it is stored explicitly; query_sums is upgraded below to
-        // carry the observation count as its fourth field.
-        let _ = (brier, log_loss, query_correct, &mut n);
+    for (brier, log_loss, query_correct, query_ratings) in query_sums.values() {
+        let query_ratings = *query_ratings as f64;
+        macro_brier += (brier / query_ratings) / query_count;
+        macro_log_loss += (log_loss / query_ratings) / query_count;
+        macro_accuracy += (*query_correct as f64 / query_ratings) / query_count;
     }
 
     PairwiseMetrics {
