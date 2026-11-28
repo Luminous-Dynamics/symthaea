@@ -59,6 +59,7 @@ pub enum StreamingUpdateReasonV1 {
     DeliveryBeforeLabelAvailability,
     EligibilityReportUnavailableAtDelivery,
     EligibilityReportBeforeLabelAvailability,
+    RequalificationFrontierMismatch,
     DeliveryBeforePrediction,
     LabelAvailabilityBeforeMeasurement,
     FeatureSchemaMismatch,
@@ -183,6 +184,7 @@ pub struct StreamingLabelDeliveryV1 {
     pub label_value: f64,
     pub label_available_at_unix_seconds: i64,
     pub eligibility_report_available_at_unix_seconds: i64,
+    pub latest_requalification_frontier_sha256: String,
     pub delivered_at_unix_seconds: i64,
     pub clock_domain_id: String,
     pub idempotency_key: String,
@@ -801,6 +803,12 @@ pub fn deliver_qualified_stream_label_v1(
     {
         reasons.push(StreamingUpdateReasonV1::EligibilityReportBeforeLabelAvailability);
     }
+    if !valid_sha256(&delivery.latest_requalification_frontier_sha256)
+        || delivery.latest_requalification_frontier_sha256
+            != report.requalification_frontier_sha256
+    {
+        reasons.push(StreamingUpdateReasonV1::RequalificationFrontierMismatch);
+    }
     if delivery.delivered_at_unix_seconds < delivery.eligibility_report_available_at_unix_seconds {
         reasons.push(StreamingUpdateReasonV1::EligibilityReportUnavailableAtDelivery);
     }
@@ -1170,6 +1178,7 @@ mod tests {
             label_value: 11.0,
             label_available_at_unix_seconds: available_at,
             eligibility_report_available_at_unix_seconds: available_at,
+            latest_requalification_frontier_sha256: digest('f'),
             delivered_at_unix_seconds: delivered_at,
             clock_domain_id: "fab-clock".into(),
             idempotency_key: format!("{label_id}:{revision}"),
@@ -1692,6 +1701,33 @@ mod tests {
         assert_eq!(adapter_state_digest(&engine.adapter_state).unwrap(), before);
         assert!(engine.pending_predictions.contains_key("sample-1"));
         assert!(engine.accepted_label_revisions.is_empty());
+    }
+
+    #[test]
+    fn stale_requalification_frontier_is_rejected_without_state_mutation() {
+        let mut engine = engine();
+        predict_and_register_stream_sample_v1(
+            &mut engine,
+            &prediction("sample-1", "event-1", 100, 102, None, vec![1.0, 1.0]),
+        )
+        .unwrap();
+        let before = adapter_state_digest(&engine.adapter_state).unwrap();
+        let mut stale = delivery(
+            ("sample-1", "event-1", "label-1"),
+            1,
+            LabelConsumptionEligibilityV1::EligibleUnderDeclaredPolicy,
+            LabelEvidenceFrontierV1::CurrentAtK1,
+            (110, 112),
+        );
+        stale.latest_requalification_frontier_sha256 = digest('0');
+        let receipt = deliver_qualified_stream_label_v1(&mut engine, &stale).unwrap();
+        assert_eq!(receipt.disposition, StreamingUpdateDispositionV1::Rejected);
+        assert!(
+            receipt
+                .reasons
+                .contains(&StreamingUpdateReasonV1::RequalificationFrontierMismatch)
+        );
+        assert_eq!(adapter_state_digest(&engine.adapter_state).unwrap(), before);
     }
 
     #[test]
