@@ -89,7 +89,7 @@ impl CapturedBytes {
 
 async fn read_capped<R>(mut reader: R, limit: usize) -> io::Result<CapturedBytes>
 where
-    R: AsyncRead + Unpin,
+    R: AsyncRead + Unpin + Send + 'static,
 {
     let mut retained = Vec::with_capacity(limit.min(64 * 1024));
     let mut truncated = false;
