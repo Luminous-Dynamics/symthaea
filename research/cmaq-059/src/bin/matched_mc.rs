@@ -647,7 +647,9 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let family_report = summarize_null_family(&null_family_cells, 0.95, 0.01)?;
-    let family_file = File::create("cmaq-059-matched-mc-null-family.csv")?;
+    let family_file = File::create(format!(
+        "cmaq-059-matched-mc-null-family-d{covariate_dimension}.csv"
+    ))?;
     let mut family_writer = BufWriter::new(family_file);
     writeln!(
         family_writer,
@@ -679,4 +681,37 @@ fn main() -> Result<(), Box<dyn Error>> {
         experiment_id, covariate_dimension, replicates, horizon, alpha, sigma, calibration_stream_sha256
     );
     Ok(())
+}
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn high_dimensional_expert_inventory_is_valid_and_dimension_bound() {
+        for dimension in [1usize, 10, 50, 100, 256] {
+            let experts = configs(dimension).unwrap();
+            assert_eq!(experts.len(), 16);
+            assert!(experts.iter().all(|expert| {
+                expert.response_map.input_dimension() == 1
+                    && expert.covariate_map.input_dimension() == dimension
+                    && expert.covariate_map.frequency_count() == 1
+            }));
+            let manifest =
+                KernelFamilyManifest::build(&experts, NullCalibration::direct_v1()).unwrap();
+            assert_eq!(manifest.experts().len(), 16);
+        }
+    }
+
+    #[test]
+    fn map_input_work_scales_with_covariate_dimension() {
+        let low = configs(10).unwrap();
+        let high = configs(100).unwrap();
+        let low_work = feature_map_input_coordinates_per_c058_pair(&low);
+        let high_work = feature_map_input_coordinates_per_c058_pair(&high);
+        assert!(high_work > low_work);
+        assert_eq!(low_work, 16 * (2 + 10));
+        assert_eq!(high_work, 16 * (2 + 100));
+    }
 }
