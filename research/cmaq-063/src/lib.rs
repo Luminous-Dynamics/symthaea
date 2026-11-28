@@ -463,7 +463,8 @@ pub struct PlannedReplicate {
     pub alpha: RationalAlpha,
     pub replicate_id: u64,
     /// Exact C059 V1 seed; algorithm-arm identity is absent.
-    pub stream_seed_sha256: String,
+    /// Present only for generated full-horizon replicates; external source blocks use their pinned block manifest.
+    pub stream_seed_sha256: Option<String>,
     pub source_block_manifest_sha256: Option<String>,
 }
 
@@ -473,7 +474,7 @@ pub struct PlanSummary {
     pub manifest_sha256: String,
     pub plan_sha256: String,
     pub planned_replicate_rows: u64,
-    pub unique_stream_keys: u64,
+    pub unique_independent_unit_keys: u64,
 }
 
 /// Write one deterministic JSONL row per arm/cell/independent replicate.
@@ -502,7 +503,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
 
     let manifest_sha256 = manifest.manifest_sha256()
         .map_err(|error| format!("manifest digest: {error}"))?;
-    let unique_stream_keys = manifest.scenarios.iter().try_fold(0_u64, |total, scenario| {
+    let unique_independent_unit_keys = manifest.scenarios.iter().try_fold(0_u64, |total, scenario| {
         let max_replicates = manifest.cells.iter()
             .filter(|cell| cell.scenario_id == scenario.scenario_id)
             .map(|cell| cell.replicates)
@@ -524,11 +525,14 @@ pub fn write_plan_jsonl<W: std::io::Write>(
             .ok_or_else(|| format!("unknown scenario in validated cell: {}", cell.scenario_id))?;
 
         for replicate_id in 0..cell.replicates {
-            let stream_seed_sha256 = paired_stream_seed_hex(
-                &manifest.experiment_id,
-                &scenario.scenario_id,
-                replicate_id,
-            ).map_err(|error| error.to_string())?;
+            let stream_seed_sha256 = match manifest.independence_unit {
+                IndependenceUnit::FullHorizonReplicate => Some(paired_stream_seed_hex(
+                    &manifest.experiment_id,
+                    &scenario.scenario_id,
+                    replicate_id,
+                ).map_err(|error| error.to_string())?),
+                IndependenceUnit::SourceCommonCauseBlock => None,
+            };
             let row = PlannedReplicate {
                 schema_version: PLAN_SCHEMA.to_string(),
                 manifest_sha256: manifest_sha256.clone(),
@@ -571,7 +575,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
         manifest_sha256,
         plan_sha256: hex(&plan_hasher.finalize()),
         planned_replicate_rows,
-        unique_stream_keys,
+        unique_independent_unit_keys,
     })
 }
 
@@ -708,8 +712,24 @@ mod tests {
         assert_eq!(first, second);
         assert_eq!(summary_a, summary_b);
         assert_eq!(summary_a.planned_replicate_rows, 16);
-        assert_eq!(summary_a.unique_stream_keys, 16);
+        assert_eq!(summary_a.unique_independent_unit_keys, 16);
         assert_eq!(first.split(|byte| *byte == b'\\n').filter(|row| !row.is_empty()).count(), 16);
+    }
+
+    #[test]
+    fn source_block_run_plan_does_not_invent_prng_seeds() {
+        let mut manifest = smoke_manifest();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("d".repeat(64));
+        let mut output = Vec::new();
+        let summary = write_plan_jsonl(&manifest, &mut output).unwrap();
+        assert_eq!(summary.unique_independent_unit_keys, 16);
+        let row = output.split(|byte| *byte == b'\\n')
+            .find(|row| !row.is_empty())
+            .unwrap();
+        let plan: PlannedReplicate = serde_json::from_slice(row).unwrap();
+        assert_eq!(plan.stream_seed_sha256, None);
+        assert_eq!(plan.source_block_manifest_sha256, Some("d".repeat(64)));
     }
 
     #[test]
@@ -743,6 +763,7 @@ mod tests {
         let mut output = Vec::new();
         let summary = write_plan_jsonl(&manifest, &mut output).unwrap();
         assert_eq!(summary.planned_replicate_rows, 32);
+        assert_eq!(summary.unique_independent_unit_keys, 16);
         let rows = output.split(|byte| *byte == b'\\n')
             .filter(|row| !row.is_empty())
             .map(|row| serde_json::from_slice::<PlannedReplicate>(row).unwrap())
