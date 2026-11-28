@@ -84,7 +84,7 @@ At B=0.1, the certified worst-case probability gap is approximately 0.4157322982
 
 ## Validation ledger
 
-- Source artifacts authored and fetched back from GitHub: pending in this PR.
+- Source artifacts authored, committed and fetched back from GitHub: completed.
 - Independent high-precision probability references: authoring-runtime check completed.
 - Rust compilation and tests: pending; Rust is not available in the authoring environment.
 - Hosted CI, strict Clippy and PR governance: pending.
