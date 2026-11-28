@@ -219,6 +219,12 @@ impl QualificationManifest {
                     format!("invalid runtime environment digest for {}", arm.arm_id),
                 ));
             }
+            if !valid_sha256(&arm.resource_measurement_config_sha256) {
+                issues.push(ManifestIssue::new(
+                    "resource_measurement_config_sha256",
+                    format!("invalid resource measurement configuration digest for {}", arm.arm_id),
+                ));
+            }
             if !valid_sha256(&arm.policy_sha256) {
                 issues.push(ManifestIssue::new(
                     "policy_sha256",
@@ -1299,6 +1305,33 @@ fn hex(bytes: &[u8]) -> String {
 mod tests {
     use super::*;
 
+    fn valid_resource_receipt() -> ResourceReceipt {
+        ResourceReceipt {
+            schema_version: RESOURCE_RECEIPT_SCHEMA_VERSION.into(),
+            setup_wall_ns: 1,
+            warmup_wall_ns: 2,
+            live_wall_ns: 3,
+            teardown_wall_ns: 0,
+            cpu_time_ns: Some(4),
+            peak_memory_bytes: Some(5),
+            bytes_ingested: Some(6),
+            bytes_transmitted: Some(7),
+            sensor_observations: Some(8),
+            sensor_wakeups: Some(9),
+            host_energy_microjoules: None,
+            host_energy_method: None,
+            sensor_energy_microjoules: None,
+            sensor_energy_method: None,
+            work_counters: vec![
+                ResourceWorkCounter {
+                    name: "feature_coordinates".into(),
+                    unit: "coordinates".into(),
+                    value: 128,
+                },
+            ],
+        }
+    }
+
     fn two_arm_manifest_with_two_replicates() -> QualificationManifest {
         let mut manifest = smoke_manifest();
         manifest.cells[0].replicates = 2;
@@ -1723,6 +1756,44 @@ mod tests {
     }
 
     #[test]
+    fn resource_receipt_rejects_energy_without_meter_provenance() {
+        let mut resource = valid_resource_receipt();
+        resource.host_energy_microjoules = Some(123);
+        let issues = validate_resource_receipt(&resource, AcquisitionMode::FullStream);
+        assert!(issues.iter().any(|issue| issue.code == "host_energy_provenance"));
+    }
+
+    #[test]
+    fn resource_receipt_accepts_explicit_estimated_energy_and_keeps_it_labelled() {
+        let mut resource = valid_resource_receipt();
+        resource.host_energy_microjoules = Some(123);
+        resource.host_energy_method = Some(EnergyMeterMethod::EstimatedModel);
+        assert!(validate_resource_receipt(&resource, AcquisitionMode::FullStream).is_empty());
+        assert_eq!(resource.host_energy_method, Some(EnergyMeterMethod::EstimatedModel));
+    }
+
+    #[test]
+    fn resource_receipt_rejects_duplicate_work_counter_names() {
+        let mut resource = valid_resource_receipt();
+        resource.work_counters.push(ResourceWorkCounter {
+            name: "feature_coordinates".into(),
+            unit: "flops".into(),
+            value: 999,
+        });
+        let issues = validate_resource_receipt(&resource, AcquisitionMode::FullStream);
+        assert!(issues.iter().any(|issue| issue.code == "resource_work_counter_name"));
+    }
+
+    #[test]
+    fn adaptive_resource_receipt_requires_sensor_observation_and_wakeup_counts() {
+        let mut resource = valid_resource_receipt();
+        resource.sensor_observations = None;
+        resource.sensor_wakeups = None;
+        let issues = validate_resource_receipt(&resource, AcquisitionMode::AdaptiveSampling);
+        assert!(issues.iter().any(|issue| issue.code == "resource_acquisition_counters"));
+    }
+
+    #[test]
     fn valid_smoke_manifest_and_digest_are_deterministic() {
         let manifest = smoke_manifest();
         assert!(manifest.validate().is_ok());
@@ -1754,6 +1825,10 @@ mod tests {
         let mut changed_runtime = manifest.clone();
         changed_runtime.arms[0].runtime_environment_sha256 = "1".repeat(64);
         assert_ne!(changed_runtime.manifest_sha256().unwrap(), original);
+
+        let mut changed_resource_config = manifest.clone();
+        changed_resource_config.arms[0].resource_measurement_config_sha256 = "2".repeat(64);
+        assert_ne!(changed_resource_config.manifest_sha256().unwrap(), original);
 
         let mut changed_acquisition = manifest.clone();
         changed_acquisition.arms[0].acquisition_mode = AcquisitionMode::AdaptiveSampling;
