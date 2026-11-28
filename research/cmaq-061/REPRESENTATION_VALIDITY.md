@@ -207,3 +207,15 @@ The JSONL implementation is local, single-writer and calls `sync_all`; it is not
 The JSONL journal wraps each event in a domain-separated hash-chain envelope. Each record stores the previous record digest and its own digest. Opening and reading verifies the predecessor chain and each record digest. The current head can be exported for an external trusted checkpoint/signature.
 
 The chain detects tampering, reordering, insertion and deletion of interior records. It cannot detect a complete removal of the final tail unless the expected head/sequence has been pinned elsewhere. The implementation is single-writer; it is not a replicated log.
+
+
+## 12. External checkpoint and complete C058 state identity
+
+C058 now exposes a deterministic `state_sha256()` over its actual private renewal arrays and the bound child-policy identities. C061's `RenewalJournalCheckpoint` binds:
+- current journal record count and final hash-chain head;
+- encoder version and encoder checkpoint digest;
+- C058 parent sequence and full state digest.
+
+The checkpoint must be stored/signed independently of the journal. On recovery, call `replay_verified_checkpoint` with the full journal entries, the externally retained checkpoint and a reopened `JsonlEvidenceJournal`. A mismatch quarantines the reconstructed adapter. This detects removal of an entire final event even where the remaining JSONL hash chain is still valid.
+
+The checkpoint is not self-authenticating: a malicious actor able to replace both journal and external checkpoint can still rewrite the run. Use a separate signing key, remote append-only store or independent custody domain. C061 does not implement key management or distributed consensus.
