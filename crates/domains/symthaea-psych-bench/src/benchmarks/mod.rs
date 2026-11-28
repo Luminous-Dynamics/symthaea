@@ -16,6 +16,7 @@ pub mod coding;
 pub mod cogbench;
 pub mod consciousness;
 pub mod creativity;
+pub mod contemplative_agency;
 pub mod cognitive_ecology;
 pub mod executive;
 pub mod inhibition;
