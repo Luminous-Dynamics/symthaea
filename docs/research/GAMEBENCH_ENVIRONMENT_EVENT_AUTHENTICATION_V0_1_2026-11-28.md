@@ -315,3 +315,34 @@ Therefore:
 - test for self-confirming loops where each chosen intervention makes disconfirming worlds less observable.
 
 A method should not be called superior merely because it gathers more information from the portion of the world it already expects to inspect.
+
+
+## 20. Additional 2026 comparison: robust sequential experimental design and multi-timescale interventions
+
+The benchmark should explicitly crosswalk against robust sequential experimental design, not only causal-discovery scoreboards.
+
+### Robust Sequential Experimental Design for A/B Testing (ICML 2026)
+
+Wen et al. formulate robust sequential experimental design for A/B testing under model misspecification, spanning contextual-bandit and dynamic settings, with theoretical worst-case treatment-effect MSE bounds and evaluations using synthetic and industrial technology-company datasets ([PMLR 306, 2026](https://proceedings.mlr.press/v306/wen26i.html)).
+
+This is adjacent to our robustness objective but has a different estimand: robust treatment-effect estimation / MSE rather than the minimum intervention resource vector required for a decision-sufficient terminal action over finite compatible worlds. We should use it as a methodological comparison and consider an adapter task where an intervention must both estimate a treatment contrast and preserve a downstream decision-risk constraint. Do not compare its MSE to DSEC or terminal regret as if they were the same metric.
+
+### Multi-timescale adaptive intervention design
+
+The 2026 review of repeated-randomization designs for adaptive interventions distinguishes SMART designs on slower timescales from MRT designs on faster timescales and emphasizes intervention timing, outcome measurement windows, eligibility constraints and sample-size planning ([Annals of Behavioral Medicine, 13 March 2026](https://academic.oup.com/abm/article/60/1/kaag006/8519404)).
+
+This motivates a multi-timescale GameBench family: fast within-episode probes, slower episode-level intervention policy changes, and delayed downstream outcomes. The event protocol should bind both intervention time and outcome-measurement window. The benchmark should compare policies under the same intervention eligibility/randomization contract and must not treat a fast observation as evidence for a slower delayed outcome.
+
+### CausalGame official ICML 2026 snapshot
+
+The current CausalGame project page reports 14 scenarios, 29 frontier LLMs, three execution modes and three trials per leaderboard cell. It reports zero models above the scenario win thresholds; the strongest listed agentic ReAct entry is Claude Opus 4.5 at 68.0%, and its rubric analysis says 68% of agent sessions show no causal engagement ([project and leaderboard](https://causalgame.github.io/); [ICML paper](https://proceedings.mlr.press/v306/chen26l.html)).
+
+When crosswalking, record the exact execution mode. The project's prompting leaderboard lists a different 68.6% top entry, so it must not be substituted for the agentic ReAct result. Our evaluation should add process-grounded causal engagement and evidence quality rather than interpret survival alone as causal competence.
+
+### Implication for our claims
+
+The contribution remains an integrated benchmark contract, not a claim that robust sequential design or decision-focused experimentation is new. A defensible novelty statement is:
+
+> A bounded, prior-free and optionally Bayesian benchmark for decision-sufficient causal investigation over persistent state-changing interventions, with branch-wise resource-vector Pareto frontiers, authenticated/replayed transition evidence, explicit delayed outcome windows, and independently sealed evaluation.
+
+Every comparative result must declare its estimand: treatment-effect MSE, graph F1, survival/success, decision regret, sufficiency hit rate, intervention cost, evidence-integrity rate, or transfer. These are complementary dimensions, not convertible scores.
