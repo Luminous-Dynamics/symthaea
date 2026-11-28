@@ -548,14 +548,30 @@ pub fn write_plan_jsonl<W: std::io::Write>(
 
     let manifest_sha256 = manifest.manifest_sha256()
         .map_err(|error| format!("manifest digest: {error}"))?;
-    let unique_independent_unit_keys = manifest.scenarios.iter().try_fold(0_u64, |total, scenario| {
+    let mut independent_unit_keys = HashSet::new();
+    for scenario in &manifest.scenarios {
         let max_replicates = manifest.cells.iter()
             .filter(|cell| cell.scenario_id == scenario.scenario_id)
             .map(|cell| cell.replicates)
             .max()
             .unwrap_or(0);
-        total.checked_add(max_replicates)
-    }).ok_or_else(|| "unique independent-unit key count overflow".to_string())?;
+        for replicate_id in 0..max_replicates {
+            let key = match manifest.independence_unit {
+                IndependenceUnit::FullHorizonReplicate => (
+                    format!("generated:{}", scenario.scenario_id),
+                    "generated-replicate".to_string(),
+                    replicate_id,
+                ),
+                IndependenceUnit::SourceCommonCauseBlock => (
+                    scenario.source_data_manifest_sha256.clone().unwrap_or_default(),
+                    manifest.source_block_manifest_sha256.clone().unwrap_or_default(),
+                    replicate_id,
+                ),
+            };
+            independent_unit_keys.insert(key);
+        }
+    }
+    let unique_independent_unit_keys = independent_unit_keys.len() as u64;
 
     let mut plan_hasher = Sha256::new();
     plan_hasher.update(PLAN_DOMAIN);
@@ -799,8 +815,8 @@ pub fn validate_execution_receipts(
         HashMap::new();
     let mut paired_streams: HashMap<(String, u64, u64), (String, String)> = HashMap::new();
     let mut source_streams: HashMap<(String, u64), (String, String)> = HashMap::new();
-    let mut independent_units: HashMap<(String, u64), String> = HashMap::new();
-    let mut source_unit_owners: HashMap<(String, String), u64> = HashMap::new();
+    let mut independent_units: HashMap<(String, String, u64), String> = HashMap::new();
+    let mut source_unit_owners: HashMap<(String, String, String), u64> = HashMap::new();
 
     for receipt in receipts {
         if receipt.schema_version != EXECUTION_RECEIPT_SCHEMA_VERSION {
@@ -958,7 +974,8 @@ pub fn validate_execution_receipts(
 
         if manifest.independence_unit == IndependenceUnit::SourceCommonCauseBlock {
             let owner_key = (
-                receipt.scenario_id.clone(),
+                receipt.source_data_manifest_sha256.clone().unwrap_or_default(),
+                receipt.source_block_manifest_sha256.clone().unwrap_or_default(),
                 receipt.independence_unit_id.clone(),
             );
             if let Some(previous_replicate) = source_unit_owners.get(&owner_key) {
@@ -1012,7 +1029,18 @@ pub fn validate_execution_receipts(
             source_streams.insert(source_key.clone(), source_identity);
         }
 
-        let unit_key = source_key;
+        let unit_key = match manifest.independence_unit {
+            IndependenceUnit::FullHorizonReplicate => (
+                format!("generated:{}", receipt.scenario_id),
+                "generated-replicate".to_string(),
+                receipt.replicate_id,
+            ),
+            IndependenceUnit::SourceCommonCauseBlock => (
+                receipt.source_data_manifest_sha256.clone().unwrap_or_default(),
+                receipt.source_block_manifest_sha256.clone().unwrap_or_default(),
+                receipt.replicate_id,
+            ),
+        };
         if let Some(previous) = independent_units.get(&unit_key) {
             if previous != &receipt.independence_unit_id {
                 issues.push(ManifestIssue::new(
@@ -1654,6 +1682,30 @@ mod tests {
         manifest.scenarios[0].source_data_manifest_sha256 = Some("bad".into());
         let errors = manifest.validate().unwrap_err();
         assert!(errors.iter().any(|error| error.code == "source_data_manifest_sha256"));
+    }
+
+    #[test]
+    fn shared_source_blocks_across_scenarios_are_not_double_counted() {
+        let mut manifest = smoke_manifest();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("a".repeat(64));
+        manifest.scenarios[0].source_data_manifest_sha256 = Some("b".repeat(64));
+        manifest.scenarios.push(ScenarioDeclaration {
+            scenario_id: "same-source-alternative".into(),
+            kind: ScenarioKind::Alternative,
+            generator_sha256: "c".repeat(64),
+            scenario_config_sha256: "d".repeat(64),
+            source_data_manifest_sha256: Some("b".repeat(64)),
+        });
+        let original_cell = manifest.cells[0].clone();
+        manifest.cells.push(QualificationCell {
+            scenario_id: "same-source-alternative".into(),
+            ..original_cell
+        });
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        // Both scenario definitions refer to the same pinned source/block manifest
+        // and replicate indices, so each physical block is counted once.
+        assert_eq!(plan.unique_independent_unit_keys, 16);
     }
 
     #[test]
