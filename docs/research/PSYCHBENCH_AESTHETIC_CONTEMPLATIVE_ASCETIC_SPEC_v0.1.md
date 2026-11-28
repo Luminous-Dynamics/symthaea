@@ -514,6 +514,10 @@ The pairwise module now has a separate multi-outcome scorer with `PreferA`, `Pre
 
 `select_multiway_preference_queries` now provides a cost-constrained acquisition baseline based on normalized predictive entropy over the five response classes, divided by declared interaction cost. It is compared to a deterministic seeded random policy and enforces both query-count and total-cost budgets. It does **not** claim exact Bayesian expected information gain or parameter information gain; it asks which comparison has the greatest predicted response diversity. The online protocol must observe one human response, update/refit the learner, then query again. Four source tests cover ambiguous-query selection, cost accounting, deterministic random control and malformed input. A parameter-covariance or posterior expected-information method remains future work.
 
+
+#### Sequential five-outcome elicitation replay
+
+`run_active_multiway_preference_session` performs one-query-at-a-time offline replay from a cloned population prior. The evaluator-side candidate responses are not copied into the acquisition candidates; a selected response is revealed only after the choice is made. The target model is updated with the explicit response and human provenance, then a disjoint held-out set is scored after every turn. Comparison-pair overlap is rejected even when A/B order is reversed. Checkpoints include the zero-query baseline, yielding true 3/5/10-query learning curves. Five source tests cover learning-curve checkpoints, held-out-label isolation, candidate-answer isolation, reversed-pair leakage and cost-budget enforcement. The live interface still must replace the offline fixture answer with an actual participant response. The full preference module now has 43 source-level tests; none are executed yet.
 ## 8.3 Agency-preserving contemplative/ascetic decision primitive
 
 The first non-interventional CPASR scorer is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/contemplative_agency.rs`, exported through `benchmarks::contemplative_agency`.
