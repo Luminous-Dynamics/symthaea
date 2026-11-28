@@ -68,11 +68,11 @@ The new `fresh_scoring` module scores only (1) an `F6AuditedFreshChallengeBatch`
 - actual versus minimum optimal action count;
 - exact optimal-plan agreement;
 - excess action regret on successful runs;
-- actual versus optimal switch interventions;
+- switch-action attempts separately from successful world-changing interventions; the scorer distinguishes a paid but unavailable switch attempt from a successful intervention;
 - consumed action-budget units and action efficiency.
 
-Unsuccessful runs retain terminal loss 1 and undefined action regret; they are not assigned a misleading negative or zero regret merely because they stopped early. The score contains no hidden mechanism ID or counterfactual plan.
+Unsuccessful runs retain terminal loss 1 and undefined action regret; they are not assigned a misleading negative or zero regret merely because they stopped early. The score contains no hidden mechanism ID or counterfactual plan. Each score binds the audited challenge-manifest digest, public-packet digest and final authenticated event-chain hash.
 
-Four scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, and unknown-item rejection. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
+Five scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, unknown-item rejection, and a paid unavailable second switch that must count as an attempt but not as a second successful intervention. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
 
 The integration workflow now runs formatting, tests and strict Clippy for both the transition bridge crate and the F6 receipts/scoring crate on the same PR head.
