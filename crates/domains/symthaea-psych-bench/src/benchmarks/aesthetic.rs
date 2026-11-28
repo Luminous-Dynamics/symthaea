@@ -259,8 +259,10 @@ pub struct OrdinalGroupedSplit {
 pub enum OrdinalSplitError {
     EmptyRatings,
     GroupCountMismatch { ratings: usize, stimulus_groups: usize },
+    EmptyItemId { row: usize },
     EmptyStimulusGroup { row: usize },
     EmptyRaterId { row: usize },
+    InconsistentStimulusGrouping { item_id: String },
     DuplicateRaterItem { item_id: String, rater_id: String },
     InvalidHoldoutFraction(f64),
     EmptyTrainingPartition,
@@ -275,9 +277,14 @@ impl fmt::Display for OrdinalSplitError {
                 f,
                 "stimulus-group mapping has {stimulus_groups} rows but {ratings} ratings were supplied"
             ),
+            Self::EmptyItemId { row } => write!(f, "item ID at row {row} must not be empty"),
             Self::EmptyStimulusGroup { row } => {
                 write!(f, "stimulus-group ID at row {row} must not be empty")
             }
+            Self::InconsistentStimulusGrouping { item_id } => write!(
+                f,
+                "item {item_id} maps to more than one stimulus-group ID"
+            ),
             Self::EmptyRaterId { row } => write!(f, "rater ID at row {row} must not be empty"),
             Self::DuplicateRaterItem { item_id, rater_id } => {
                 write!(f, "duplicate rating for item {item_id} by rater {rater_id}")
@@ -324,7 +331,11 @@ pub fn build_ordinal_grouped_split(
     let mut seen_pairs = HashSet::new();
     let mut rater_assignment = HashMap::new();
     let mut stimulus_assignment = HashMap::new();
+    let mut item_to_group = HashMap::new();
     for (index, (rating, group_id)) in ratings.iter().zip(stimulus_group_ids).enumerate() {
+        if rating.item_id.trim().is_empty() {
+            return Err(OrdinalSplitError::EmptyItemId { row: index });
+        }
         if rating.rater_id.trim().is_empty() {
             return Err(OrdinalSplitError::EmptyRaterId { row: index });
         }
@@ -336,6 +347,15 @@ pub fn build_ordinal_grouped_split(
                 item_id: rating.item_id.clone(),
                 rater_id: rating.rater_id.clone(),
             });
+        }
+        if let Some(existing_group) = item_to_group.get(&rating.item_id) {
+            if existing_group != group_id {
+                return Err(OrdinalSplitError::InconsistentStimulusGrouping {
+                    item_id: rating.item_id.clone(),
+                });
+            }
+        } else {
+            item_to_group.insert(rating.item_id.clone(), group_id.clone());
         }
 
         rater_assignment.entry(rating.rater_id.clone()).or_insert_with(|| {
@@ -931,6 +951,22 @@ mod tests {
                 1
             ),
             Err(OrdinalSplitError::GroupCountMismatch { .. })
+        ));
+
+        let inconsistent_groups = vec!["family-a".to_owned(), "family-b".to_owned()];
+        let same_item_different_group = vec![
+            rating("same-item", "r1", 0),
+            rating("same-item", "r2", 1),
+        ];
+        assert!(matches!(
+            build_ordinal_grouped_split(
+                &same_item_different_group,
+                &inconsistent_groups,
+                OrdinalSplitStrategy::StimulusGroupHeldOut,
+                0.5,
+                1
+            ),
+            Err(OrdinalSplitError::InconsistentStimulusGrouping { .. })
         ));
         assert!(matches!(
             build_ordinal_grouped_split(
