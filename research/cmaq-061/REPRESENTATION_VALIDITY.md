@@ -160,3 +160,19 @@ The old boolean callback is retained for compatibility and isolated primitive te
 If the parent callback returns an ambiguous error or a mismatched receipt, the encoder enters a fail-closed quarantine state. It does not advance its version and refuses later pair encoding, update staging or commits. The parent may have already durably committed a factor, so continuing with an old encoder could create a divergent monitor state. Reconciliation must compare parent evidence sequence/trace and encoder version/digest, then restore a common checkpoint before resuming.
 
 Only the explicit `EvidenceCommitRejected` outcome means the parent guarantees that no mutation occurred; other callback errors are treated as uncertain and quarantine the encoder.
+
+
+## 9. Context-bound parent e-process integration
+
+The transaction identity now includes Z_t, the pre-pair context used by the conditional monitor, not only raw X_t/Y_t. A contextual pair receipt binds:
+- sequence;
+- context digest;
+- ordered raw pair digest;
+- frozen encoder version/checkpoint digest;
+- exact encoded pair output digest.
+
+The C061 integration adapter feeds the original Z_t and the encoded response pair to C058. C058's committed `factor_batch_sha256` is the receipt's factor digest. A domain-separated parent trace digest binds the C058 manifest/policy identity, policy trace, mixture value/threshold, restart prior/future mass/posterior, all kernel posterior states and all emitted expert factors. C061 advances only when the parent receipt echoes the complete request.
+
+The C058 source was inspected: all factor/renewal/posterior calculations are staged before the child C057 `commit_prepared`; that method validates all fallible state preconditions before mutating; after it succeeds, C058 only assigns already-staged parent state. This is the basis for treating a returned C058 error as a guaranteed pre-commit rejection in the adapter. If that atomicity contract changes, the adapter must change too.
+
+The receipt is a content-binding/provenance contract, not a signature or independent authentication of GitHub/source code. The parent implementation remains in the same trust boundary.
