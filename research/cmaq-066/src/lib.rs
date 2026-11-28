@@ -84,6 +84,11 @@ impl ScenarioConfig {
                 return Err(ScenarioError::InvalidCorrelation);
             }
         }
+        if self.kind != ScenarioKind::SignedCopulaShift
+            && (self.null_correlation < 0.0 || self.alternative_correlation < 0.0)
+        {
+            return Err(ScenarioError::InvalidCorrelation);
+        }
         if !self.support_fraction.is_finite()
             || self.support_fraction <= 0.0
             || self.support_fraction > 1.0
@@ -282,8 +287,11 @@ fn correlations_for_observation(
 }
 
 fn active_sparse_coordinates(config: &ScenarioConfig) -> usize {
+    let maximum_even = config.response_dimension - (config.response_dimension % 2);
     let raw = (config.response_dimension as f64 * config.support_fraction).ceil() as usize;
-    raw.max(2).min(config.response_dimension)
+    // Sparse blocks are disjoint coordinate pairs. Round up to a complete pair
+    // but never activate an unpaired final coordinate for odd dimensions.
+    ((raw.max(2) + 1) / 2 * 2).min(maximum_even)
 }
 
 fn standard_normal_vector(rng: &mut ChaCha20Rng, dimension: usize) -> Vec<f64> {
@@ -556,12 +564,76 @@ mod tests {
     }
 
     #[test]
+    fn contextual_dependence_change_is_local_to_the_pre_pair_region() {
+        let mut config = ScenarioConfig::standard(
+            ScenarioKind::ContextualGaussianCopulaShift,
+            30_000,
+        );
+        config.change_point = 0;
+        config.response_dimension = 4;
+        config.covariate_dimension = 2;
+        config.alternative_correlation = 0.7;
+        config.context_threshold = 0.0;
+        let stream = generate_stream_named(
+            "cmaq-066-context-local-v1",
+            &config,
+            "contextual-copula-p4-d2",
+            11,
+        ).unwrap();
+
+        let mut selected_x = Vec::new();
+        let mut selected_y = Vec::new();
+        let mut unselected_y = Vec::new();
+        for row in &stream.observations {
+            if row.covariate[0] >= 0.0 {
+                selected_x.push((row.x[0], row.x[1]));
+                selected_y.push((row.y[0], row.y[1]));
+            } else {
+                unselected_y.push((row.y[0], row.y[1]));
+            }
+        }
+        let covariance = |pairs: &[(f64, f64)]| {
+            let n = pairs.len() as f64;
+            let mean_x = pairs.iter().map(|p| p.0).sum::<f64>() / n;
+            let mean_y = pairs.iter().map(|p| p.1).sum::<f64>() / n;
+            pairs.iter().map(|p| (p.0 - mean_x) * (p.1 - mean_y)).sum::<f64>() / n
+        };
+        assert!(covariance(&selected_y) > 0.55);
+        assert!(covariance(&selected_x).abs() < 0.06);
+        assert!(covariance(&unselected_y).abs() < 0.06);
+    }
+
+    #[test]
+    fn signed_dependence_shift_changes_sign_pattern_without_marginal_shift() {
+        let mut config = ScenarioConfig::standard(ScenarioKind::SignedCopulaShift, 30_000);
+        config.change_point = 0;
+        config.response_dimension = 4;
+        config.null_correlation = 0.0;
+        config.alternative_correlation = -0.65;
+        let stream = generate_stream_named(
+            "cmaq-066-signed-v1",
+            &config,
+            "signed-copula-p4",
+            13,
+        ).unwrap();
+        let diagnostics = marginal_diagnostics(&stream);
+        assert!(diagnostics.max_abs_marginal_mean_gap < 0.03);
+        assert!(diagnostics.max_abs_marginal_variance_gap < 0.05);
+        assert!(diagnostics.covariance_y[0][1] < -0.5);
+        assert!(diagnostics.covariance_y[0][2] > 0.5);
+    }
+
+    #[test]
     fn invalid_dimensions_and_parameters_fail_closed() {
         let mut config = ScenarioConfig::standard(ScenarioKind::GaussianCopulaShift, 64);
         config.response_dimension = 1;
         assert_eq!(config.validate(), Err(ScenarioError::InvalidDimension));
         config.response_dimension = 4;
         config.alternative_correlation = 0.99;
+        assert_eq!(config.validate(), Err(ScenarioError::InvalidCorrelation));
+        config.alternative_correlation = 0.5;
+        config.kind = ScenarioKind::GaussianCopulaShift;
+        config.alternative_correlation = -0.5;
         assert_eq!(config.validate(), Err(ScenarioError::InvalidCorrelation));
         config.alternative_correlation = 0.5;
         config.support_fraction = 0.0;
