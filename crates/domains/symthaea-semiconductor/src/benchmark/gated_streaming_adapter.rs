@@ -529,22 +529,34 @@ pub fn create_gated_streaming_adapter_engine_v1(
     })
 }
 
-fn context_correction(engine: &GatedStreamingAdapterEngineV1, context_key: Option<&str>) -> f64 {
+fn context_correction_from_state(
+    state: &StreamingAdapterStateV1,
+    minimum_context_support: u64,
+    context_key: Option<&str>,
+) -> f64 {
     let Some(key) = context_key else {
-        return engine.adapter_state.global_context_residual_ema;
+        return state.global_context_residual_ema;
     };
-    let Some(local) = engine.adapter_state.contexts.get(key) else {
-        return engine.adapter_state.global_context_residual_ema;
+    let Some(local) = state.contexts.get(key) else {
+        return state.global_context_residual_ema;
     };
-    let minimum = engine.policy.minimum_context_support as f64;
+    let minimum = minimum_context_support as f64;
     let support = local.support_count as f64;
     let local_weight = if minimum <= 0.0 {
         1.0
     } else {
         support / (support + minimum)
     };
-    (1.0 - local_weight) * engine.adapter_state.global_context_residual_ema
+    (1.0 - local_weight) * state.global_context_residual_ema
         + local_weight * local.residual_ema
+}
+
+fn context_correction(engine: &GatedStreamingAdapterEngineV1, context_key: Option<&str>) -> f64 {
+    context_correction_from_state(
+        &engine.adapter_state,
+        engine.policy.minimum_context_support,
+        context_key,
+    )
 }
 
 /// Creates an immutable prediction receipt and registers it for a future label.
@@ -981,45 +993,43 @@ pub fn deliver_qualified_stream_label_v1(
         }
     }
 
-    next_state.global_temporal_residual_ema = (1.0 - engine.policy.temporal_ema_alpha)
-        * next_state.global_temporal_residual_ema
-        + engine.policy.temporal_ema_alpha * error;
-
     let updated_feature_correction = next_state
         .feature_weights
         .iter()
         .zip(&prediction_receipt.selected_feature_vector)
         .map(|(weight, feature)| weight * feature)
         .sum::<f64>();
-    if !updated_feature_correction.is_finite()
-        || !next_state.global_temporal_residual_ema.is_finite()
-    {
+    if !updated_feature_correction.is_finite() {
         return Err(GatedStreamingAdapterErrorV1(
-            "streaming adapter candidate state is non-finite".into(),
+            "feature adapter candidate state is non-finite".into(),
         ));
     }
 
-    // Residual left after the feature adapter is updated, preserving the
-    // prediction-time context/temporal corrections as the local target.
-    let context_residual = delivery.label_value
+    // Sequential residual decomposition prevents the same residual from
+    // being copied independently into every adapter head:
+    // feature -> context -> global temporal remainder.
+    let context_target = delivery.label_value
         - (prediction_receipt.global_baseline_prediction
             + updated_feature_correction
             + prediction_receipt.temporal_correction);
-    if !context_residual.is_finite() {
+    if !context_target.is_finite() {
         return Err(GatedStreamingAdapterErrorV1(
-            "context residual is non-finite".into(),
+            "context target is non-finite".into(),
         ));
     }
-    next_state.global_context_residual_ema = (1.0 - engine.policy.global_context_ema_alpha)
-        * next_state.global_context_residual_ema
-        + engine.policy.global_context_ema_alpha * context_residual;
+
+    next_state.global_context_residual_ema =
+        (1.0 - engine.policy.global_context_ema_alpha)
+            * next_state.global_context_residual_ema
+            + engine.policy.global_context_ema_alpha * context_target;
 
     if let Some(context_key) = prediction_receipt.context_key.clone() {
+        let initial_local = next_state.global_context_residual_ema;
         let entry = next_state
             .contexts
-            .entry(context_key)
+            .entry(context_key.clone())
             .or_insert(StreamingContextStateV1 {
-                residual_ema: next_state.global_context_residual_ema,
+                residual_ema: initial_local,
                 support_count: 0,
             });
         let next_support = entry
@@ -1027,13 +1037,37 @@ pub fn deliver_qualified_stream_label_v1(
             .checked_add(1)
             .ok_or_else(|| GatedStreamingAdapterErrorV1("context support count overflow".into()))?;
         entry.residual_ema = (1.0 - engine.policy.local_context_ema_alpha) * entry.residual_ema
-            + engine.policy.local_context_ema_alpha * context_residual;
+            + engine.policy.local_context_ema_alpha * context_target;
         entry.support_count = next_support;
         if !entry.residual_ema.is_finite() {
             return Err(GatedStreamingAdapterErrorV1(
                 "local context candidate state is non-finite".into(),
             ));
         }
+    }
+
+    let updated_context_correction = context_correction_from_state(
+        &next_state,
+        engine.policy.minimum_context_support,
+        prediction_receipt.context_key.as_deref(),
+    );
+    let temporal_residual = delivery.label_value
+        - (prediction_receipt.global_baseline_prediction
+            + updated_feature_correction
+            + updated_context_correction);
+    if !temporal_residual.is_finite() {
+        return Err(GatedStreamingAdapterErrorV1(
+            "temporal residual is non-finite".into(),
+        ));
+    }
+    next_state.global_temporal_residual_ema =
+        (1.0 - engine.policy.temporal_ema_alpha)
+            * next_state.global_temporal_residual_ema
+            + engine.policy.temporal_ema_alpha * temporal_residual;
+    if !next_state.global_temporal_residual_ema.is_finite() {
+        return Err(GatedStreamingAdapterErrorV1(
+            "temporal adapter candidate state is non-finite".into(),
+        ));
     }
 
     next_state.accepted_update_count = next_state
