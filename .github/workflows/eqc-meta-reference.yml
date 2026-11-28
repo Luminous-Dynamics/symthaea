@@ -1,0 +1,91 @@
+name: EQC Meta Reference Contract Validation
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "tools/eqc-meta-reference/**"
+      - "docs/research/eqc-meta-evaluation-v0.1*"
+      - ".github/workflows/eqc-meta-reference.yml"
+  push:
+    branches: [feat/eqc-meta-evaluator-v0-1-20261128]
+    paths:
+      - "tools/eqc-meta-reference/**"
+      - "docs/research/eqc-meta-evaluation-v0.1*"
+      - ".github/workflows/eqc-meta-reference.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eqc-meta-reference-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    name: Standalone Rust meta-evaluator and adversarial controls
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - name: Check out the exact triggering revision
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+
+      - name: Require isolated locked dependency resolution
+        run: |
+          set -euo pipefail
+          manifest="tools/eqc-meta-reference/Cargo.toml"
+          lock="tools/eqc-meta-reference/Cargo.lock"
+          test -s "$lock"
+          cargo metadata --locked --manifest-path "$manifest" --format-version 1 \
+            > "$RUNNER_TEMP/eqc-meta-cargo-metadata.json"
+          jq -e '.packages | any(.[]; .name == "luminous-eqc-meta-reference")' \
+            "$RUNNER_TEMP/eqc-meta-cargo-metadata.json" >/dev/null
+
+      - name: Validate contract schema and synthetic fixture JSON
+        run: |
+          set -euo pipefail
+          jq empty docs/research/eqc-meta-evaluation-v0.1.schema.json
+          jq empty docs/research/eqc-meta-evaluation-v0.1.json
+
+      - name: Check formatting
+        run: cargo fmt --manifest-path tools/eqc-meta-reference/Cargo.toml -- --check
+
+      - name: Run unit and adversarial tests
+        run: cargo test --locked --manifest-path tools/eqc-meta-reference/Cargo.toml
+
+      - name: Evaluate the frozen synthetic reference contract
+        run: |
+          set -euo pipefail
+          cargo run --locked --manifest-path tools/eqc-meta-reference/Cargo.toml -- \
+            --input docs/research/eqc-meta-evaluation-v0.1.json \
+            --schema docs/research/eqc-meta-evaluation-v0.1.schema.json \
+            --out "$RUNNER_TEMP/eqc-meta-evaluation-report.json"
+          jq -e '
+            .evaluation_mode == "CONTRACT_VALIDATION_ONLY_NOT_EXTERNAL_AUDIT" and
+            .review_status == "CONTRACT_VALID_FOR_EXTERNAL_REVIEW" and
+            .qualified == false and
+            .gates_passed == .gates_total and
+            .coverage.uncovered_strata == 1 and
+            .coverage.unknown_strata == 1 and
+            .holdouts.independence_status == "UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED"
+          ' "$RUNNER_TEMP/eqc-meta-evaluation-report.json" >/dev/null
+          cat "$RUNNER_TEMP/eqc-meta-evaluation-report.json"
+
+      - name: Preserve exact-head evaluation evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: eqc-meta-reference-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/eqc-meta-evaluation-report.json
+          if-no-files-found: error
+          retention-days: 90
