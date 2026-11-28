@@ -108,6 +108,20 @@ impl PlanExecutor {
         self.steps.last_mut().expect("just pushed")
     }
 
+    /// Return the exact step indexes that reached Completed.
+    ///
+    /// Do not infer indexes from a count: optional failures may appear before
+    /// successful steps, so completed positions are not necessarily a prefix.
+    fn completed_step_indices(&self) -> Vec<usize> {
+        self.steps
+            .iter()
+            .enumerate()
+            .filter_map(|(index, step)| {
+                (step.status == StepStatus::Completed).then_some(index)
+            })
+            .collect()
+    }
+
     /// Number of steps in the plan.
     pub fn step_count(&self) -> usize {
         self.steps.len()
@@ -185,8 +199,9 @@ impl PlanExecutor {
                 self.steps[i].status = StepStatus::Failed(format!("{result:?}"));
                 results.push((self.steps[i].clone(), Some(result)));
 
+                let completed_step_indices = self.completed_step_indices();
                 let (rolled_back, rollback_failures, reconciliation_required) = self
-                    .rollback_completed(executor, &mut results, completed)
+                    .rollback_completed(executor, &mut results, &completed_step_indices)
                     .await;
 
                 for j in (i + 1)..self.steps.len() {
@@ -229,12 +244,12 @@ impl PlanExecutor {
         &self,
         executor: &mut NixOSExecutor,
         _results: &mut Vec<(PlanStep, Option<ExecutionResult>)>,
-        completed: usize,
+        completed_step_indices: &[usize],
     ) -> (usize, Vec<(usize, String)>, bool) {
         let mut rolled_back = 0;
         let mut failures = Vec::new();
 
-        for i in (0..completed).rev() {
+        for &i in completed_step_indices.iter().rev() {
             if let Some(rollback_cmd) = self.steps[i].command.rollback_command() {
                 let rb_result = executor.execute_confirmed(rollback_cmd, self.phi).await;
                 match &rb_result {
@@ -594,6 +609,39 @@ mod tests {
         assert_eq!(blocked[0].1, SafetyLevel::SystemCritical);
         assert_eq!(blocked[1].0, 3, "Step 3 (GC) should be second blocked");
         assert_eq!(blocked[1].1, SafetyLevel::Destructive);
+    }
+
+
+    #[test]
+    fn completed_step_indices_do_not_assume_a_completed_prefix() {
+        let mut plan = PlanExecutor::new(0.5);
+        plan.add_optional_step(
+            NixOSCommand::Search {
+                query: "first".into(),
+                json: false,
+            },
+            "Optional step that failed",
+        );
+        plan.add_step(
+            NixOSCommand::Search {
+                query: "second".into(),
+                json: false,
+            },
+            "Later step that completed",
+        );
+        plan.add_step(
+            NixOSCommand::Search {
+                query: "third".into(),
+                json: false,
+            },
+            "Not executed",
+        );
+
+        plan.steps[0].status = StepStatus::Failed("optional failure".into());
+        plan.steps[1].status = StepStatus::Completed;
+        plan.steps[2].status = StepStatus::Skipped;
+
+        assert_eq!(plan.completed_step_indices(), vec![1]);
     }
 
     #[test]
