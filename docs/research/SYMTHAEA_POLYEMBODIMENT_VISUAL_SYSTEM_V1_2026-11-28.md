@@ -183,6 +183,8 @@ Keep architecture strata separate. Publish a capability vector and Pareto fronti
 5. Run blind visual-legibility and PCSC pilot studies using the same underlying event fixtures across forms.
 6. Record screenshot digests, frame timing, accessibility results, human-trial denominators, exclusions, and confidence intervals in a Benchmark Passport.
 
+The renderer palette increment adds two authored unit tests (distinct palette pairs across all seven forms; evidence and user-control colours invariant across forms). They are source-level regression tests only until compiled and executed.
+
 Do not enable camera/microphone capture, remote export, or physical actuators merely to produce a visual demo. Synthetic fixtures and an explicit test-only grant are enough for the first renderer qualification.
 
 ## 10. Related work
