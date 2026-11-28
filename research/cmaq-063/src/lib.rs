@@ -39,6 +39,21 @@ pub enum ScenarioKind {
     NegativeControl,
 }
 
+/// Error-control objective for one preregistered comparison table.
+/// Different classes are evaluated in separate manifests/leaderboards.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum GuaranteeClass {
+    AnytimeFwer,
+    AnytimeTypeI,
+    FixedHorizonTypeI,
+    Fdr,
+    SupFdr,
+    Eop,
+    Arl0Qcd,
+    EmpiricalAlertRate,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(deny_unknown_fields)]
 pub struct RationalAlpha {
@@ -60,6 +75,7 @@ impl RationalAlpha {
 pub struct ArmDeclaration {
     pub arm_id: String,
     pub method_family: String,
+    pub guarantee_class: GuaranteeClass,
     pub commit_sha: String,
     /// Dependency lockfile digest for the exact compiled method source.
     pub dependency_lock_sha256: String,
@@ -167,7 +183,9 @@ impl QualificationManifest {
         }
 
         let mut arm_ids = HashSet::new();
+        let mut guarantee_classes = HashSet::new();
         for arm in &self.arms {
+            guarantee_classes.insert(arm.guarantee_class);
             if !valid_identifier(&arm.arm_id) || !arm_ids.insert(arm.arm_id.as_str()) {
                 issues.push(ManifestIssue::new("arm_id", format!("invalid or duplicate arm ID: {}", arm.arm_id)));
             }
@@ -198,6 +216,13 @@ impl QualificationManifest {
             if !valid_sha256(&arm.configuration_sha256) {
                 issues.push(ManifestIssue::new("configuration_sha256", format!("invalid configuration digest for {}", arm.arm_id)));
             }
+        }
+
+        if guarantee_classes.len() > 1 {
+            issues.push(ManifestIssue::new(
+                "mixed_guarantee_classes",
+                "one manifest must compare one shared error-control objective; split FWER/FDR/SupFDR/EOP/ARL0/fixed-horizon tables",
+            ));
         }
 
         let mut scenario_ids = HashSet::new();
@@ -477,6 +502,7 @@ mod tests {
             arms: vec![ArmDeclaration {
                 arm_id: "c058".into(),
                 method_family: "CMAQ-058".into(),
+                guarantee_class: GuaranteeClass::AnytimeFwer,
                 commit_sha: "a".repeat(40),
                 dependency_lock_sha256: "c".repeat(64),
                 runtime_environment_sha256: "e".repeat(64),
@@ -568,6 +594,41 @@ mod tests {
         let mut changed_runtime = manifest.clone();
         changed_runtime.arms[0].runtime_environment_sha256 = "1".repeat(64);
         assert_ne!(changed_runtime.manifest_sha256().unwrap(), original);
+    }
+
+    #[test]
+    fn mixed_error_control_objectives_are_rejected_from_one_leaderboard() {
+        let mut manifest = smoke_manifest();
+        manifest.arms.push(ArmDeclaration {
+            arm_id: "scpt-fdr".into(),
+            method_family: "SCPT".into(),
+            guarantee_class: GuaranteeClass::Fdr,
+            commit_sha: "f".repeat(40),
+            dependency_lock_sha256: "1".repeat(64),
+            runtime_environment_sha256: "2".repeat(64),
+            policy_sha256: "3".repeat(64),
+            configuration_sha256: "4".repeat(64),
+        });
+        // Supply the corresponding complete grid cell so the only intended
+        // failure is the mixed guarantee-class declaration.
+        manifest.cells.push(QualificationCell {
+            arm_id: "scpt-fdr".into(),
+            scenario_id: "equal-conditional-iid".into(),
+            horizon: 128,
+            alpha: RationalAlpha { numerator: 1, denominator: 20 },
+            replicates: 16,
+        });
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "mixed_guarantee_classes"));
+    }
+
+    #[test]
+    fn guarantee_class_is_bound_into_manifest_identity() {
+        let manifest = smoke_manifest();
+        let original = manifest.manifest_sha256().unwrap();
+        let mut changed = manifest.clone();
+        changed.arms[0].guarantee_class = GuaranteeClass::Arl0Qcd;
+        assert_ne!(changed.manifest_sha256().unwrap(), original);
     }
 
     #[test]
