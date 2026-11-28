@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 44,
+      "source_test_count": 46,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -82,7 +82,9 @@
         "multiway_pair_identity_leakage_control",
         "five_way_confusion_matrix",
         "class_balanced_accuracy",
-        "minority_response_collapse_control"
+        "minority_response_collapse_control",
+        "classwise_multiclass_ece_10_bin",
+        "mean_classwise_calibration_error"
       ],
       "dataset_adapters": [],
       "pending": [
