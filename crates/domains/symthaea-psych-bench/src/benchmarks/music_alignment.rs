@@ -505,6 +505,73 @@ mod tests {
     }
 
     #[test]
+    fn generator_macro_exposes_worst_group_failure() {
+        let values = vec![
+            observation("a1", "generator-a", 0.1, 0.1),
+            observation("a2", "generator-a", 0.5, 0.5),
+            observation("a3", "generator-a", 0.9, 0.9),
+            observation("b1", "generator-b", 0.1, 0.9),
+            observation("b2", "generator-b", 0.5, 0.5),
+            observation("b3", "generator-b", 0.9, 0.1),
+        ];
+        let report = score_music_alignment(&values).unwrap();
+        assert_eq!(report.generator_macro.generators, 2);
+        assert!(report.generator_macro.mean_spearman_rho.abs() < 1e-12);
+        assert!((report.generator_macro.worst_generator_spearman_rho + 1.0).abs() < 1e-12);
+        assert!(report.overall.spearman_rho.abs() < 1e-12);
+    }
+
+    #[test]
+    fn leave_one_generator_out_keeps_each_system_entirely_in_one_partition() {
+        let values = vec![
+            observation("a1", "generator-a", 0.1, 0.1),
+            observation("a2", "generator-a", 0.2, 0.2),
+            observation("b1", "generator-b", 0.3, 0.3),
+            observation("b2", "generator-b", 0.4, 0.4),
+            observation("c1", "generator-c", 0.5, 0.5),
+            observation("c2", "generator-c", 0.6, 0.6),
+        ];
+        let folds = leave_one_generator_out_folds(&values).unwrap();
+        assert_eq!(folds.len(), 3);
+        for fold in folds {
+            assert_eq!(
+                fold.test_generator_ids,
+                vec![fold.held_out_generator_id.clone()]
+            );
+            assert!(!fold.train_generator_ids.contains(&fold.held_out_generator_id));
+            assert!(!fold.train_indices.is_empty());
+            assert!(!fold.test_indices.is_empty());
+            for &index in &fold.train_indices {
+                assert_ne!(values[index].generator_id, fold.held_out_generator_id);
+            }
+            for &index in &fold.test_indices {
+                assert_eq!(values[index].generator_id, fold.held_out_generator_id);
+            }
+        }
+    }
+
+    #[test]
+    fn leave_one_generator_out_rejects_single_generator_and_invalid_provenance() {
+        let one_generator = vec![
+            observation("a1", "generator-a", 0.1, 0.1),
+            observation("a2", "generator-a", 0.2, 0.2),
+        ];
+        assert!(matches!(
+            leave_one_generator_out_folds(&one_generator),
+            Err(MusicAlignmentError::TooFewGenerators { count: 1 })
+        ));
+
+        let empty_generator = vec![
+            observation("a1", "generator-a", 0.1, 0.1),
+            observation("b1", " ", 0.2, 0.2),
+        ];
+        assert!(matches!(
+            leave_one_generator_out_folds(&empty_generator),
+            Err(MusicAlignmentError::EmptyGeneratorId { .. })
+        ));
+    }
+
+    #[test]
     fn invalid_ids_duplicates_and_non_finite_scores_fail_closed() {
         let duplicate = vec![
             observation("same", "g1", 0.1, 0.1),
