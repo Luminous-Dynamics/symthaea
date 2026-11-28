@@ -1398,7 +1398,7 @@ mod tests {
         let first = observer
             .observe_frame(identity(0, 1_000_000), &frame, 32, 32, 1)
             .unwrap();
-        assert_eq!(first.schema_version, 1);
+        assert_eq!(first.schema_version, TEMPORAL_PERCEPTION_WITNESS_SCHEMA_V0_1);
         assert_eq!(first.status, TemporalObserverStatusV0_1::WarmingUp);
         assert!(first.metrics.prediction_error_q16_16.is_none());
         assert_eq!(first.raw_frame_sha256, sha256_bytes(&frame));
