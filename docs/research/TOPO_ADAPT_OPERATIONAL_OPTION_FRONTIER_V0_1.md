@@ -94,15 +94,17 @@ Do not collapse heterogeneous margins into an arbitrary scalar. For each informa
 
 Every axis needs a monotone perturbation operator and a frozen search procedure. If monotonicity does not hold, report the full response curve or Pareto surface instead of a single margin. Unknown is not zero. Different units must not be summed.
 
-### 3.6 Option-loss lead time
+### 3.6 Option-loss lead time and distinct exit estimands
 
-Measure the first time at which:
-1. the viable continuation set becomes empty (TTEV);
-2. recovery-option diversity falls below a predeclared minimum;
-3. the final independent recovery mechanism disappears;
-4. a physical service constraint is violated.
+Keep three clocks distinct:
 
-These are distinct events. Report their ordering and time differences. A loss-of-option warning is useful only if it precedes the relevant failure with enough actionable lead time. Do not call an option count a warning if the controller cannot act on it.
+1. **TTEV (trajectory time-to-exit-viability):** the first realized time at which the trajectory leaves the declared survivability/constraint set. Preserve the literature's meaning; Ivanov (2026) defines TTEV as the first time the realized trajectory violates a survivability constraint.
+2. **TTPE (time-to-policy-exhaustion):** the first decision time at which the current information/resource/authority state has no admissible continuation policy in the declared controller class and finite horizon. This is our proposed distinct estimand. It can occur while current physical service remains within its constraint set.
+3. **Service-failure time:** the first realized service-level violation under the domain's explicit service predicate.
+
+Also measure the first time recovery-option diversity falls below a preregistered minimum and the disappearance of the final independent recovery mechanism. These are leading indicators, not synonyms for any of the three clocks.
+
+Report event ordering, censoring and lead-time distributions. TTPE is horizon- and controller-class-relative; always publish both. A loss-of-option warning is useful only if it precedes the relevant failure with enough actionable lead time. Do not call an option count a warning if the controller cannot act on it.
 
 ## 4. Information and coordination value
 
@@ -174,7 +176,7 @@ Every benchmark run reports, without hiding trade-offs:
 - recovery mechanism diversity and shared dependencies;
 - minimum recovery time, cost and deadline slack;
 - viability-margin vector and perturbation definitions;
-- TTEV, option-loss lead time and physical service-failure time;
+- TTEV (constraint-set exit), TTPE (policy exhaustion), option-loss lead time and physical service-failure time;
 - sensing and communication cost, bytes, delivery latency, loss, retry and staleness;
 - resource vector including protected terminal reserve;
 - policy abstention, unsupported/capped/unknown dispositions;
