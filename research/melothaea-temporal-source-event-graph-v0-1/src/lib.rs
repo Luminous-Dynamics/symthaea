@@ -498,11 +498,11 @@ fn identifiability_scores(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>,em:&BTre
     })).collect();
     let mut matched=0;let mut exact=0;let mut false_unique=0;
     for c in &p.identifiability {
-        let target=match c.target_kind {
-            TargetKind::Source=>sm.get(&c.target_id),
-            TargetKind::Component=>cm.get(&c.target_id),
-            TargetKind::Event=>em.get(&c.target_id),
-            TargetKind::Relation=>relation_map.get(c.target_id.as_str()).map(|x|*x),
+        let target = match c.target_kind {
+            TargetKind::Source => sm.get(&c.target_id).map(String::as_str),
+            TargetKind::Component => cm.get(&c.target_id).map(String::as_str),
+            TargetKind::Event => em.get(&c.target_id).map(String::as_str),
+            TargetKind::Relation => relation_map.get(c.target_id.as_str()).copied(),
         };
         if let Some(target)=target {
             if let Some(rc)=rclaims.get(&(c.target_kind,target.as_str())) {
