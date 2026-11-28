@@ -380,6 +380,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     let mut rows = Vec::new();
     let mut seen_pairs = HashSet::new();
     let mut item_metadata: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
         let record =
@@ -426,6 +427,16 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
                 item_id,
                 rater_id,
             });
+        }
+
+        if let Some(known_name) = generator_names.get(&generator_id) {
+            if known_name != &generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: item_id.clone(),
+                });
+            }
+        } else {
+            generator_names.insert(generator_id.clone(), generator_name.clone());
         }
 
         if let Some((known_text, known_generator, known_generator_name)) =
@@ -516,6 +527,18 @@ pub fn join_xacle_2027_predictions(
         if reference.generator_id.trim().is_empty() {
             return Err(MusicAlignmentError::EmptyGeneratorId { index });
         }
+        if reference.text.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyCsvField {
+                row: index + 1,
+                column: "text".to_owned(),
+            });
+        }
+        if reference.generator_name.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyCsvField {
+                row: index + 1,
+                column: "model_name".to_owned(),
+            });
+        }
         if !reference.human_score.is_finite() {
             return Err(MusicAlignmentError::NonFiniteHumanScore {
                 item_id: reference.item_id.clone(),
@@ -538,17 +561,17 @@ pub fn join_xacle_2027_predictions(
         if let Some((text, generator_id, generator_name, score_sum, count)) =
             metadata.get_mut(&reference.item_id)
         {
-            if text != &reference.text {
+            if text.as_str() != reference.text.as_str() {
                 return Err(MusicAlignmentError::InconsistentItemText {
                     item_id: reference.item_id.clone(),
                 });
             }
-            if generator_id != &reference.generator_id {
+            if generator_id.as_str() != reference.generator_id.as_str() {
                 return Err(MusicAlignmentError::InconsistentItemGenerator {
                     item_id: reference.item_id.clone(),
                 });
             }
-            if generator_name != &reference.generator_name {
+            if generator_name.as_str() != reference.generator_name.as_str() {
                 return Err(MusicAlignmentError::InconsistentGeneratorName {
                     item_id: reference.item_id.clone(),
                 });
@@ -1449,6 +1472,40 @@ mod tests {
         assert_eq!(joined.consensus_targets.len(), 2);
         assert_eq!(joined.consensus_targets[0].mean_human_score, 5.5);
         assert_eq!(joined.consensus_targets[1].mean_human_score, 6.0);
+    }
+
+    #[test]
+    fn xacle_prediction_join_does_not_require_two_items_per_generator() {
+        let references = vec![
+            Xacle2027DevelopmentReference {
+                item_id: "single.wav".to_owned(),
+                text: "One song".to_owned(),
+                rater_id: "listener-a".to_owned(),
+                generator_id: "rare-model".to_owned(),
+                generator_name: "Rare Model".to_owned(),
+                human_score: 3.0,
+            },
+            Xacle2027DevelopmentReference {
+                item_id: "single.wav".to_owned(),
+                text: "One song".to_owned(),
+                rater_id: "listener-b".to_owned(),
+                generator_id: "rare-model".to_owned(),
+                generator_name: "Rare Model".to_owned(),
+                human_score: 8.0,
+            },
+        ];
+        let joined = join_xacle_2027_predictions(
+            &references,
+            &[MusicItemPrediction {
+                item_id: "single.wav".to_owned(),
+                model_score: 6.0,
+            }],
+        )
+        .unwrap();
+        assert_eq!(joined.listener_rows.len(), 2);
+        assert_eq!(joined.consensus_targets.len(), 1);
+        assert_eq!(joined.consensus_targets[0].mean_human_score, 5.5);
+        assert_eq!(joined.consensus_targets[0].listener_count, 2);
     }
 
     #[test]
