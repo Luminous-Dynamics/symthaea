@@ -9,6 +9,7 @@
       "method_family": "CMAQ-058",
       "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dependency_lock_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "runtime_environment_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
       "policy_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
       "configuration_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     }
