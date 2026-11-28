@@ -1277,9 +1277,22 @@ mod tests {
             output_limit_bytes: 4096,
         };
         let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let marker = std::env::temp_dir().join(format!(
+            "nixward-partial-mutation-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or_default()
+        ));
         let command = NixOSCommand::Custom {
             command: "sh".into(),
-            args: vec!["-c".into(), "echo partial; exit 7".into()],
+            args: vec![
+                "-c".into(),
+                "printf partial > \"$1\"; exit 7".into(),
+                "nixward-partial-mutation-test".into(),
+                marker.to_string_lossy().into_owned(),
+            ],
             safety_level: SafetyLevel::UserModify,
         };
 
@@ -1291,6 +1304,12 @@ mod tests {
                 ..
             }
         ));
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("partial mutation marker"),
+            "partial",
+            "the command changed state before returning non-zero"
+        );
+        std::fs::remove_file(marker).expect("remove partial mutation marker");
         assert_eq!(executor.success_rate(SafetyLevel::UserModify), Some(0.0));
     }
 
