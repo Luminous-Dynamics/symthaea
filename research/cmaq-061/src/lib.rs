@@ -76,9 +76,9 @@ pub struct EvidenceCommitReceipt {
 }
 
 impl EvidenceCommitReceipt {
-    /// Construct a typed receipt only after the parent monitor has durably
-    /// committed the factor. The adapter must source both output digests from
-    /// that committed evidence record, not compute them speculatively.
+    /// Construct a typed receipt only after the parent confirms that the requested
+    /// state transition committed under its declared persistence boundary. The
+    /// adapter must source output digests from that committed state/record.
     pub fn from_request(
         request: &EvidenceCommitRequest,
         factor_sha256: impl Into<String>,
@@ -351,8 +351,8 @@ impl PredictableEncoder {
     /// Ask the parent e-process to commit the exact pair/factor and require a
     /// receipt echoing every transaction identity before advancing the encoder.
     /// The receipt is a binding contract, not a cryptographic signature: the
-    /// parent adapter remains responsible for returning it only after durable
-    /// evidence commit and for sourcing factor/trace digests from that record.
+    /// parent adapter remains responsible for returning it only after parent-state
+    /// commit and for sourcing factor/trace digests from the committed state.
     pub fn commit_after_evidence_receipt<F>(
         &mut self,
         prepared: PreparedEncoderUpdate,
@@ -407,7 +407,7 @@ impl PredictableEncoder {
             || !valid_sha256(&receipt.factor_sha256)
             || !valid_sha256(&receipt.evidence_trace_sha256)
         {
-            // A mismatched receipt may follow a durable parent commit. Do not
+            // A mismatched receipt may follow a parent-state commit. Do not
             // let this encoder produce or stage further observations until an
             // explicit reconciliation process restores a shared checkpoint.
             self.quarantined = true;
