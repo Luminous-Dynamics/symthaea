@@ -35,7 +35,7 @@
     },
     "candidate_revision": {
       "type": "string",
-      "minLength": 1
+      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
     },
     "scope": {
       "type": "object",
