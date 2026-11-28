@@ -27,7 +27,7 @@ This tool validates the report's schema and internal consistency only. It does *
 - the correctness of task expected outcomes;
 - the authenticity of a claimed qualification.
 
-In particular, a field saying that a holdout is independent is not proof. The report always states `UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED` for holdout independence. A contract-ready result is permission to begin external review, not a qualification decision.
+In particular, a field saying that a holdout is independent is not proof. The report always states `UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED` for holdout independence. All four holdout classes are required by the reference gate, but their factual independence remains an external-audit requirement. A contract-ready result is permission to begin external review, not a qualification decision.
 
 ## Run
 
