@@ -402,8 +402,8 @@ mod tests {
     #[test]
     fn knn_work_receipt_counts_full_scan_coordinates_and_sort_comparisons() {
         let monitor = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
-        let search = monitor.neighbors(5, &[0.25], 2.0);
-        assert_eq!(search.distance_coordinates_evaluated, monitor.history.len());
+        let search = monitor.neighbors(5, &[0.25, -0.5], 2.0);
+        assert_eq!(search.distance_coordinates_evaluated, monitor.history.len() * 2);
         assert_eq!(search.indices.len(), monitor.history.len());
         assert!(search.sort_comparisons > 0);
 
