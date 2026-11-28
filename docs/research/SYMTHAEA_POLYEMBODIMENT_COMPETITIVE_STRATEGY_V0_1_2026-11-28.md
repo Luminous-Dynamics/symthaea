@@ -263,7 +263,10 @@ The CGRB pilot now separates the complete evaluator manifest from the model-visi
 
 Six Rust regression tests are authored for model-view non-leakage, evaluator-only gold access, invalid visibility/authority/digest rejection, and manifest-digest binding. They remain uncompiled/unexecuted. The projection assumes independent schema validation has already happened; it is an allowlist projection, not a complete JSON Schema validator. The raw media path still requires separate capture and use permissions.
 
-Latest CGRB source inventory: 16 deterministic-world regression tests, 23 state-outcome/read-only-oracle tests, and 6 model/evaluator projection tests. All 45 are authored, not executed. The in-memory world remains reference-only; the read-only oracle is a typed boundary whose actual independently operated service is not yet implemented or qualified.
+
+The deterministic world distinguishes keyed idempotency from true non-idempotent delivery: duplicate append with no version guard yields two effects; a state-version compare-and-set blocks the second effect and reports its rejection without erasing the first successful application. The aggregate receipt retains the original and final state versions. This is source-level fault simulation, not a network result.
+
+Latest CGRB source inventory: 21 deterministic-world regression tests, 23 state-outcome/read-only-oracle tests, and 6 model/evaluator projection tests. All 50 are authored, not executed. The in-memory world remains reference-only; the read-only oracle is a typed boundary whose actual independently operated service is not yet implemented or qualified.
 
 A schema-gated `cgrb_project_scenario` Cargo target now emits only the allowlisted model projection plus a digest of the complete manifest. It is a first CLI handoff for the runner, not a full schema validator or scenario executor; the target is committed but not built or run.
 
