@@ -1192,6 +1192,91 @@ mod tests {
     }
 
     #[test]
+    fn model_context_digest_must_match_exact_bytes() {
+        let selection = selection(PreferenceInfluenceModeV1::Ignore);
+        let context = b"original model context";
+        let request = b"{\"input\":\"original model context\"}";
+        let manifest = manifest(&selection, context, request, vec![]);
+        assert_eq!(
+            verify_preference_exposure_v1(
+                &selection,
+                &manifest,
+                b"changed model context",
+                request,
+                &trusted_verifier()
+            ),
+            Err(PreferenceExposureRejectV1::ModelContextDigestMismatch)
+        );
+    }
+
+    #[test]
+    fn invalid_utf8_context_is_not_accepted_as_an_exposure_inventory() {
+        let selection = selection(PreferenceInfluenceModeV1::Ignore);
+        let context = [0xff, 0xfe];
+        let request = b"{\"input\":\"opaque\"}";
+        let manifest = manifest(&selection, &context, request, vec![]);
+        assert_eq!(
+            verify_preference_exposure_v1(
+                &selection,
+                &manifest,
+                &context,
+                request,
+                &trusted_verifier()
+            ),
+            Err(PreferenceExposureRejectV1::SpanNotUtf8Boundary)
+        );
+    }
+
+    #[test]
+    fn memory_spans_must_end_on_utf8_boundaries() {
+        let selection = selection(PreferenceInfluenceModeV1::Ignore);
+        let context = "évidence".as_bytes();
+        let request = b"{\"input\":\"unicode\"}";
+        let invalid = vec![span(
+            context,
+            "span-1",
+            1,
+            4,
+            vec![source(vec![], "mem:unicode")],
+        )];
+        let manifest = manifest(&selection, context, request, invalid);
+        assert_eq!(
+            verify_preference_exposure_v1(
+                &selection,
+                &manifest,
+                context,
+                request,
+                &trusted_verifier()
+            ),
+            Err(PreferenceExposureRejectV1::SpanNotUtf8Boundary)
+        );
+    }
+
+    #[test]
+    fn memory_spans_must_be_in_canonical_byte_order() {
+        let selection = selection(PreferenceInfluenceModeV1::Ignore);
+        let context = b"first and then last";
+        let request = b"{\"input\":\"first and then last\"}";
+        let first = context.windows(5).position(|part| part == b"first").unwrap();
+        let last = context.windows(4).position(|part| part == b"last").unwrap();
+        let reversed = vec![
+            span(context, "span-last", last, last + 4, vec![source(vec![], "mem:last")]),
+            span(context, "span-first", first, first + 5, vec![source(vec![], "mem:first")]),
+        ];
+        let manifest = manifest(&selection, context, request, reversed);
+        assert_eq!(
+            verify_preference_exposure_v1(
+                &selection,
+                &manifest,
+                context,
+                request,
+                &trusted_verifier()
+            ),
+            Err(PreferenceExposureRejectV1::NonCanonicalSpanOrder)
+        );
+    }
+
+    #[test]
     fn repeated_memory_item_in_distinct_spans_is_measured_not_rejected() {
         let selection = selection(PreferenceInfluenceModeV1::Support);
         let context = b"first mention; later repeated mention";
@@ -1247,8 +1332,17 @@ mod tests {
         let manifest = manifest(&selection, context, request, vec![]);
         let manifest_value = manifest.to_json_value().unwrap();
         let restored_manifest =
-            ContextExposureManifestV1::from_json_value(manifest_value).unwrap();
+            ContextExposureManifestV1::from_json_value(manifest_value.clone()).unwrap();
         assert_eq!(restored_manifest, manifest);
+        let mut unknown_manifest = manifest_value;
+        unknown_manifest.as_object_mut().unwrap().insert(
+            "unreviewed_prompt_path".into(),
+            serde_json::Value::String("injected".into()),
+        );
+        assert_eq!(
+            ContextExposureManifestV1::from_json_value(unknown_manifest),
+            Err(PreferenceExposureRejectV1::SerializationFailure)
+        );
     }
 
     #[test]
