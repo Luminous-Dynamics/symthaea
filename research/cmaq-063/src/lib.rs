@@ -600,6 +600,7 @@ pub struct ExecutionReceipt {
     pub generator_sha256: String,
     pub scenario_config_sha256: String,
     pub source_data_manifest_sha256: Option<String>,
+    pub source_block_manifest_sha256: Option<String>,
     pub horizon: u64,
     pub alpha: RationalAlpha,
     pub replicate_id: u64,
@@ -651,6 +652,17 @@ pub fn validate_execution_receipts(
         return Err(issues);
     }
 
+    if receipts.len() as u64 > MAX_EXECUTION_RECEIPTS {
+        issues.push(ManifestIssue::new(
+            "receipt_cap",
+            format!(
+                "{} receipts exceed the v1 in-memory validation cap of {}",
+                receipts.len(), MAX_EXECUTION_RECEIPTS
+            ),
+        ));
+        return Err(issues);
+    }
+
     let expected_plan = match write_plan_jsonl(manifest, std::io::sink()) {
         Ok(summary) => summary,
         Err(error) => {
@@ -668,16 +680,6 @@ pub fn validate_execution_receipts(
             "plan_summary_mismatch",
             "supplied run-plan summary does not match the deterministic plan regenerated from the manifest",
         ));
-    }
-    if receipts.len() as u64 > MAX_EXECUTION_RECEIPTS {
-        issues.push(ManifestIssue::new(
-            "receipt_cap",
-            format!(
-                "{} receipts exceed the v1 in-memory validation cap of {}",
-                receipts.len(), MAX_EXECUTION_RECEIPTS
-            ),
-        ));
-        return Err(issues);
     }
     if receipts.len() as u64 != expected_plan.planned_replicate_rows {
         issues.push(ManifestIssue::new(
@@ -760,6 +762,7 @@ pub fn validate_execution_receipts(
         if receipt.generator_sha256 != scenario.generator_sha256
             || receipt.scenario_config_sha256 != scenario.scenario_config_sha256
             || receipt.source_data_manifest_sha256 != scenario.source_data_manifest_sha256
+            || receipt.source_block_manifest_sha256 != manifest.source_block_manifest_sha256
         {
             issues.push(ManifestIssue::new(
                 "receipt_scenario_provenance",
@@ -1040,6 +1043,7 @@ mod tests {
                     generator_sha256: scenario.generator_sha256.clone(),
                     scenario_config_sha256: scenario.scenario_config_sha256.clone(),
                     source_data_manifest_sha256: scenario.source_data_manifest_sha256.clone(),
+                    source_block_manifest_sha256: manifest.source_block_manifest_sha256.clone(),
                     horizon: cell.horizon,
                     alpha: cell.alpha.clone(),
                     replicate_id,
