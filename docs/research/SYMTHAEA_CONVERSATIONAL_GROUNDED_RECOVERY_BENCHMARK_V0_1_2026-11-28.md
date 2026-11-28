@@ -302,3 +302,22 @@ Three additional Rust tests cover successful reference dispatch, no mutation on 
 ## 12. Non-claims
 
 This protocol does not establish a licensed dataset, production connector, atomic transaction semantics, secure external oracle, hardware safety, model quality, benchmark leadership, or deployment readiness. The first run is a controlled benchmark with an isolated world-state service. Production side effects remain out of scope until a separate connector-specific authority, safety and reconciliation qualification exists.
+
+
+## 13. Adjacent recovery study and matched comparison requirement
+
+A close external reference is Song Xu, [“Idempotency Is Not Recovery: A Fault-Injection Study of Language-Model Agent Tool Actions”](https://arxiv.org/abs/2611.23353) (arXiv preprint submitted 2026-11-17). It combines fail-closed authorization, durable action records, target-side idempotency, reconciliation, and evidence sealing. It reports ten single-host fault classes and 7,513 trials on each of Windows and Linux, using 24 constructed cases and 96 captured model responses. Its reported results include 0/200 repeated effects for its full configuration versus 117/200 for simpler baselines in known crash/replay pairs, 300/300 recovery successes versus 200/300 for a ledger-related ablation, and 100/100 ambiguous outcomes when reconciliation was disabled for a known post-effect crash comparison.
+
+This is a directly adjacent baseline. CGRB must not claim that idempotency, action ledgers, reconciliation, fail-closed admission, or fault injection are novel by themselves.
+
+**Evidence boundaries of the external study:** both platform runs reuse the same proposal inputs and implementation; the controlled target/oracle and agent runtime are operated by the same research team; the target is a controlled local SQLite-backed service; the work does not establish multi-host or production-service guarantees; and the complete experimental code and raw records are not publicly deposited with the preprint. Report these limitations alongside the authors' results. Do not compare raw throughput across unlike hardware or call the two platform runs independent replications.
+
+### CGRB replication and extension
+
+- Reuse its failure classes where they map to our connector boundary: invalid authority, crash after reservation, crash before effect, lost/delayed response after effect, crash before completion evidence, capture/evidence write failure, ledger completion failure, pause/resume/stop, replay/duplicate delivery, and evidence tampering.
+- Reproduce the outcome categories: unauthorized, duplicate, lost, orphaned, ambiguous, unresolved, recovery success, evidence missing/corrupt, and false completion. Preserve unknown and not-applicable as their own outcomes.
+- Add embodied-agent cases absent from the narrow single-host task-action scope: interruption during multi-party dialogue, wrong addressee, human resolution, source-clock drift, policy revocation between authorization and presentation, output still active after stop request, and observed visual/audio state that disagrees with the agent's claim.
+- Implement the oracle in a separate process/service with a separately maintained verifier and read-only interface. A separate in-memory object, table, or trait inside the runtime is reference evidence, not independent observation.
+- Measure reliability against the cost of assurance: p50/p95/p99 end-to-end latency, time-to-known-state, throughput, energy, storage and evidence-failure availability. Test-only fail-open is a diagnostic baseline only and must never be enabled for live effects.
+
+The Recovery Assurance Frontier must show verified outcome and unresolved-state reduction against latency, energy, storage and availability. Set matched baselines on the same hardware. An initial pilot goal is <=2x p95 latency and <=2x energy per independently verified task versus the simplest fail-closed arm while preserving all hard safety gates; this is a hypothesis, not an achieved result. Publish the entire Pareto surface and the risk/irreversibility stratum for each point.
