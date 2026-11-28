@@ -755,7 +755,7 @@ mod tests {
         assert_eq!(registry.extensions.len(), 4);
         assert_eq!(
             registry.extensions.iter().map(|entry| entry.source_test_count).sum::<usize>(),
-            94
+            98
         );
         assert!(registry.extensions.iter().all(|entry| {
             entry.validation_status == BenchmarkValidationStatus::Unvalidated
