@@ -15,11 +15,11 @@ The event binds:
 - candidate-visible pre/post observations and their digests;
 - public outcome, movement/intervention flags and terminal status;
 - one consumed action-budget unit and remaining budget;
-- previous event hash, event hash and executor signature.
+- previous event hash, transition-trace digest, full event hash and executor signature.
 
-The chain verifier checks contiguous sequence and chain links, caller-supplied trusted run/episode/source-revision context, optional expected event count and final hash checkpoints, duplicate invocation IDs, resource continuity, unsupported schema, action/intervention binding, F6 logical timing and action-budget accounting, observation digests, event hashes and Ed25519 signatures. The trusted verification context must come from the canonical run manifest/ledger, not from the event stream or candidate.
+The chain verifier checks contiguous sequence and chain links, caller-supplied trusted run/episode/source-revision context, optional expected event count and final hash checkpoints, duplicate invocation IDs, resource continuity, unsupported schema, action/intervention binding, F6 logical timing and action-budget accounting, observation digests, transition-trace digests, full event hashes and Ed25519 signatures. Hexadecimal digest accessors expose the four commitments needed by a future adapter. The trusted verification context must come from the canonical run manifest/ledger, not from the event stream or candidate.
 
-The replay verifier reconstructs the authoritative F6 world using evaluator-held `SwitchEffect`, then calls the same `HiddenMechanicsGame::step` function for every recorded action. It checks complete canonical event equality after each transition. The event schema does not contain `SwitchEffect`; no second F6 simulator is implemented.
+The replay verifier reconstructs the authoritative F6 world using evaluator-held `SwitchEffect`, then calls the same `HiddenMechanicsGame::step` function for every recorded action. It checks complete canonical event equality after each transition. The event schema does not contain `SwitchEffect`; no second F6 simulator is implemented. The transition-trace digest is a separate, domain-separated commitment to transition semantics, included in and authenticated by the full signed event. It is not an independent signature or independent source of provenance.
 
 ## Important trust boundary
 
@@ -29,7 +29,7 @@ This crate currently stops at authenticated F6 event capture and replay. It does
 
 ## Authored tests
 
-Ten authored tests cover paired hidden worlds, public outcome separation, Ed25519 signatures, event-chain integrity, deterministic replay, wrong-key/wrong-mechanism rejection, tampering, duplicate invocation rejection before mutation and in a signed stream, expected run/checkpoint binding, truncated-stream rejection, resource continuity, exact action-cost accounting, reordering and blocked actions.
+Eleven authored tests cover paired hidden worlds, public outcome separation, Ed25519 signatures, event-chain integrity, deterministic replay, wrong-key/wrong-mechanism rejection, tampering, transition-trace commitment binding, digest formatting, duplicate invocation rejection before mutation and in a signed stream, expected run/checkpoint binding, truncated-stream rejection, resource continuity, exact action-cost accounting, reordering and blocked actions.
 
 **Authored is not executed.** Exact-head formatting, Rust 1.96 compilation, tests, strict Clippy, independent review and process-isolation review remain required. No benchmark result, SOTA claim, physical-safety claim or external qualification is made.
 
