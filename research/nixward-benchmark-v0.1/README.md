@@ -173,7 +173,8 @@ The existing `NWB-NET-001` task (“Keep a database private”) now has a concre
 - `nix/tests/nixward-benchmark-private-db-vm.nix` boots a target VM and an independent observer VM.
 - The target must report PostgreSQL ready on `127.0.0.1:5432`.
 - The oracle inspects actual listening sockets and rejects wildcard IPv4/IPv6 binds; it does not accept a firewall-only workaround as proof of a private bind.
-- The observer VM probes the target's test-network address and must fail to connect.
+- A separate test listener on TCP 5433 is deliberately reachable and serves as a positive control for VM-to-VM network connectivity.
+- Only after that positive control passes does the observer VM probe the target's test-network address and have to fail to connect to PostgreSQL on TCP 5432.
 - The check is exposed as `.#checks.x86_64-linux.nixward-benchmark-private-db-vm` and has a focused self-hosted NixOS workflow.
 
 This is an executable reference oracle, **not** a completed NixWard agent trial. The current fixture exercises the known-good reference state; the next runner step is to inject an agent-produced candidate module into the same oracle, run the baseline and candidate, and write an exact run receipt. No benchmark score is claimed until that is done.
