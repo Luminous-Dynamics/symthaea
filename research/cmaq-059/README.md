@@ -175,3 +175,14 @@ The runner writes four machine-readable artifacts:
 The paired bootstrap resamples replicate indices, not time windows. Because each replicate's input stream is common to both arms, the comparison is paired by stream. External source data with common causes must resample by their source/common-cause block instead.
 
 The dedicated PR workflow executes only a **16-replicate × 128-observation smoke tranche** to verify the end-to-end runner and artifacts. Its intervals are intentionally not treated as precise calibration or benchmark results. Confirmatory qualification still requires the preregistered 10,000 independent full-horizon null paths and 5,000 alternative replicates per primary cell, or the separately preregistered larger precision tranche, plus faithful baseline review. The fixed-bandwidth SCPT arm is the main matched-horizon comparator; the paper-style first-50 warm-up variant remains a separate protocol.
+
+
+## SCPT KNN compute receipts
+
+The faithful SCPT update now reports, per neighborhood configuration:
+- number of historical covariate coordinates scanned during KNN distance computation;
+- number of comparator invocations used to sort the complete historical distance list.
+
+The matched runner exports these as `knn_distance_coordinates` and `knn_sort_comparisons`, separately from response-kernel evaluations. The counters are included in the chained SCPT trace. The full-scan count is the exact number of coordinate differences processed by the current Euclidean scan; sort comparisons count actual `sort_by` comparator calls and are implementation-specific, not a portable unit of hardware work.
+
+This does not yet count memory traffic or low-level floating-point instructions. Wall-clock latency remains the end-to-end supplement. Warm-up/calibration costs and sustained full-horizon null costs must be reported separately from live-to-alarm cost.
