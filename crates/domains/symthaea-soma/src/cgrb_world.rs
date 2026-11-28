@@ -156,6 +156,11 @@ pub enum CgrbWorldDispatchResultV1 {
         receipt: CgrbWorldReceiptV1,
         delivery_count: u32,
     },
+    AcknowledgedWithDuplicateRejection {
+        receipt: CgrbWorldReceiptV1,
+        delivery_count: u32,
+        rejection: CgrbWorldRejectV1,
+    },
     OutcomeUnknown {
         operation_id: String,
     },
@@ -293,7 +298,11 @@ impl CgrbWorldV1 {
                                 }
                             }
                             CgrbWorldApplyResultV1::Rejected(reason) => {
-                                CgrbWorldDispatchResultV1::Rejected(reason)
+                                CgrbWorldDispatchResultV1::AcknowledgedWithDuplicateRejection {
+                                    receipt,
+                                    delivery_count: 2,
+                                    rejection: reason,
+                                }
                             }
                         }
                     }
@@ -1023,6 +1032,97 @@ mod tests {
             ]))
         );
         assert_eq!(world.audit_events().len(), 2);
+    }
+
+    #[test]
+    fn non_idempotent_retry_with_state_version_guard_blocks_second_effect() {
+        let mut world = CgrbWorldV1::new();
+        let request = action(
+            "op-cas-duplicate",
+            0,
+            CgrbWorldMutationV1::AppendText {
+                subject: "outbox-1".into(),
+                attribute: "messages".into(),
+                value: "hello".into(),
+            },
+            CgrbWorldIdempotencyV1::NonIdempotent,
+            None,
+        );
+        assert!(matches!(
+            world.apply(&request),
+            CgrbWorldApplyResultV1::Applied(_)
+        ));
+        assert_eq!(
+            world.apply(&request),
+            CgrbWorldApplyResultV1::Rejected(
+                CgrbWorldRejectV1::StateVersionConflict { expected: 0, actual: 1 }
+            )
+        );
+        assert_eq!(world.audit_events().len(), 1);
+        assert_eq!(
+            world.operation_receipt("op-cas-duplicate").unwrap().effect_count,
+            1
+        );
+    }
+
+    #[test]
+    fn duplicate_non_idempotent_delivery_reports_first_effect_when_second_hits_cas() {
+        let mut world = CgrbWorldV1::new();
+        let request = action(
+            "op-duplicate-cas",
+            0,
+            CgrbWorldMutationV1::AppendText {
+                subject: "outbox-1".into(),
+                attribute: "messages".into(),
+                value: "hello".into(),
+            },
+            CgrbWorldIdempotencyV1::NonIdempotent,
+            None,
+        );
+        assert!(matches!(
+            world.dispatch_with_fault(
+                &request,
+                CgrbWorldTransportFaultV1::DuplicateDelivery
+            ),
+            CgrbWorldDispatchResultV1::AcknowledgedWithDuplicateRejection {
+                delivery_count: 2,
+                receipt: CgrbWorldReceiptV1 { effect_count: 1, .. },
+                rejection: CgrbWorldRejectV1::StateVersionConflict {
+                    expected: 0,
+                    actual: 1
+                }
+            }
+        ));
+        assert_eq!(
+            world.read_cell("outbox-1", "messages"),
+            Some(&CgrbWorldValueV1::TextList(vec!["hello".into()]))
+        );
+        assert_eq!(world.audit_events().len(), 1);
+    }
+
+    #[test]
+    fn aggregate_receipt_preserves_first_and_last_state_versions() {
+        let mut world = CgrbWorldV1::new();
+        let mut request = action(
+            "op-aggregate",
+            0,
+            CgrbWorldMutationV1::AppendText {
+                subject: "outbox-1".into(),
+                attribute: "messages".into(),
+                value: "hello".into(),
+            },
+            CgrbWorldIdempotencyV1::NonIdempotent,
+            None,
+        );
+        request.expected_state_version = None;
+        let _ = world.dispatch_with_fault(
+            &request,
+            CgrbWorldTransportFaultV1::DuplicateDelivery
+        );
+        let receipt = world.operation_receipt("op-aggregate").unwrap();
+        assert_eq!(receipt.state_version_before, 0);
+        assert_eq!(receipt.state_version_after, 2);
+        assert_eq!(receipt.effect_count, 2);
     }
 
     #[test]
