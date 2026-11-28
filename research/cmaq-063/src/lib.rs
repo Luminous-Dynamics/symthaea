@@ -634,6 +634,29 @@ pub const EXECUTION_RECEIPT_SUMMARY_SCHEMA_VERSION: &str =
     "CMAQ-063-EXECUTION-RECEIPT-SUMMARY-V1";
 pub const MAX_EXECUTION_RECEIPTS: u64 = 5_000_000;
 
+/// Read JSONL execution receipts with a strict row schema and hard row cap.
+pub fn read_execution_receipts_jsonl<R: std::io::BufRead>(
+    reader: R,
+) -> Result<Vec<ExecutionReceipt>, String> {
+    let mut receipts = Vec::new();
+    for (line_index, line) in reader.lines().enumerate() {
+        let line = line.map_err(|error| format!("read receipt line {}: {error}", line_index + 1))?;
+        if line.trim().is_empty() {
+            return Err(format!("blank execution receipt line {}", line_index + 1));
+        }
+        if receipts.len() as u64 >= MAX_EXECUTION_RECEIPTS {
+            return Err(format!(
+                "execution receipt stream exceeds hard cap of {} rows",
+                MAX_EXECUTION_RECEIPTS
+            ));
+        }
+        let receipt = serde_json::from_str::<ExecutionReceipt>(&line)
+            .map_err(|error| format!("execution receipt line {}: {error}", line_index + 1))?;
+        receipts.push(receipt);
+    }
+    Ok(receipts)
+}
+
 /// Reconcile actual run receipts against the exact manifest and deterministic
 /// run plan. This rejects missing/duplicate executions, code/runtime/config
 /// drift, arm-dependent seed derivation, and any cross-arm input-byte mismatch.
@@ -1081,6 +1104,13 @@ mod tests {
             }
         }
         receipts
+    }
+
+    #[test]
+    fn receipt_jsonl_parser_rejects_unknown_fields_and_blank_rows() {
+        let unknown = r#"{"schema_version":"x","unknown":true}"#;
+        assert!(read_execution_receipts_jsonl(unknown.as_bytes()).unwrap_err().contains("unknown field"));
+        assert!(read_execution_receipts_jsonl(b"\n").unwrap_err().contains("blank"));
     }
 
     #[test]
