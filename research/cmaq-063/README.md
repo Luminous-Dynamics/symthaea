@@ -92,4 +92,98 @@ The seed key remains exactly `(experiment_id, scenario_id, replicate_id)`; algor
 
 The JSONL writer is streaming and has a fail-closed maximum of 50 million rows. A domain-separated plan digest binds the manifest digest and every serialized row. The summary reports planned rows and the number of unique scenario/replicate seed keys. Deterministic tests verify byte-identical replay and arm-independent seed equality.
 
+For a source/common-cause-block manifest, plan rows set `stream_seed_sha256` to null and bind the pinned source-block manifest digest instead. The plan summary reports `unique_independent_unit_keys`; it does not invent a PRNG seed for externally observed blocks. Generated full-horizon replicates receive the C059 V1 seed.
+
+
 The CI smoke fixture now generates and uploads both the JSONL plan and machine-readable plan summary. This demonstrates plan construction only; it does not execute detectors or qualify their statistical behavior.
+
+
+## Actual execution receipt reconciliation
+
+The crate now provides:
+- `ExecutionReceipt` and `ExecutionReceiptSummary`;
+- strict, bounded JSONL reading via `read_execution_receipts_jsonl`;
+- `validate_execution_receipts(manifest, plan_summary, receipts)`;
+- a `validate_receipts` binary.
+
+Example:
+
+```bash
+cargo run --manifest-path research/cmaq-063/Cargo.toml --bin validate_receipts -- \
+  manifest.json plan-summary.json execution-receipts.jsonl
+```
+
+The validator regenerates the expected run-plan digest from the manifest and checks every actual receipt against:
+- exact manifest and run-plan digest;
+- guarantee class, code commit, dependency lockfile, runtime environment, policy and arm configuration;
+- scenario generator, scenario configuration, source-data and source-block manifest digests;
+- exact C059 V1 seed for generated trials (or absence of a fabricated seed for source-block replay);
+- cross-arm/cross-alpha input-stream digest parity for each scenario/horizon/replicate;
+- unique independent-unit identity across all arms and horizons;
+- complete replicate IDs and equal replicate counts across all arms/alpha levels;
+- observations consumed, first alarm sequence and the explicit execution end reason.
+
+The end-reason field distinguishes horizon completion, immediate alarm stop, resource-budget stop, acquisition unavailability and policy quarantine. A first declaration does not necessarily mean the run stopped at that time; a multi-declaration monitor may continue observing.
+
+The receipt JSONL reader/verifier has a v1 in-memory cap of 5,000,000 rows. The plan writer itself is streaming up to 50,000,000 rows. Larger confirmatory campaigns need a future external-sort/streaming receipt reconciler rather than increasing the in-memory cap.
+
+A validated receipt proves internal consistency of the declared/run-reported identities. It cannot independently attest that a runtime reported truthfully, that a digest corresponds to the actual physical sensor bytes, that source blocks are statistically independent, or that the method's theorem assumptions hold. Those require independent execution attestation, data custody and proof review.
+
+
+## Adaptive-acquisition receipt semantics
+
+The run plan now declares `acquisition_mode` per arm:
+- `full_stream`: the monitor consumes the complete source stream; no acquisition-selection digest is expected.
+- `fixed_schedule`: the monitor consumes a preregistered fixed subset/schedule; the receipt must include an acquisition trace digest.
+- `adaptive_sampling`: the monitor consumes a policy-selected subset; the receipt must include an acquisition-decision trace digest.
+
+Each execution receipt distinguishes three data identities:
+1. `source_stream_sha256`: the full common source stream before arm-specific sampling or early stopping. It must be identical across arms, alphas and horizons for the same scenario/replicate.
+2. `observed_data_sha256`: the exact observations actually consumed by the monitor. This may differ between fixed/adaptive policies and is **not** forced to match across arms.
+3. `acquisition_trace_sha256`: the policy-selection and action receipt digest. It is mandatory for fixed/adaptive acquisition and absent for full-stream mode.
+
+The receipt also records the observation count, first alarm, and end reason. An acquisition outage or resource stop before the first observation may legitimately report zero consumed observations; a horizon-complete or alarm-stopped run may not. The verifier requires a stopped-at-alarm policy's first alarm to coincide with its final consumed observation, while a policy that continues monitoring after first declaration can report the first alarm separately.
+
+The verifier now checks common source identity across horizons as well as arms. This prevents one policy/horizon from silently receiving a different source realization while preserving the same replicate ID. It intentionally does not require equal observed subsets: that would invalidate the experiment being conducted in an adaptive-acquisition benchmark.
+
+
+### Global source-block independence keys
+
+For `source_common_cause_block` designs, the independent-unit key is the pinned source-data manifest + source-block manifest + replicate/block index. It is not scenario ID + replicate ID. If several scenario definitions reuse the same physical source blocks, the plan and receipt summary count each block only once. The receipt validator requires the same canonical block ID for the same global source key and rejects a block ID reused for different replicate indices. Generated full-horizon streams continue to use scenario ID + replicate ID because their seed includes the scenario ID.
+
+This prevents multi-scenario variants, repeated windows or alternate labels from inflating the nominal independent sample size.
+
+
+## Resource receipts and SOTA comparison
+
+Each arm pins `resource_measurement_config_sha256`; every execution receipt carries the same digest and a strict `ResourceReceipt`. The resource receipt separates:
+- setup, warm-up, live and teardown wall time;
+- optional CPU time, peak memory, bytes ingested and transmitted;
+- optional sensor observations and wakeups;
+- optional host energy and sensor energy, each paired with an explicit measurement method (`cpu_rapl`, `gpu_nvml`, `external_power_meter`, or `estimated_model`);
+- named algorithm-specific work counters with explicit units (e.g. feature coordinates, kernel evaluations, KNN distance coordinates, sort comparisons, policy decisions).
+
+Missing telemetry remains `None`, not measured zero. An energy number without its measurement method is rejected. Estimated energy remains explicitly identified as model-estimated and must not be pooled with hardware-metered energy without a separate label. Fixed/adaptive acquisition requires sensor observation and wakeup counters.
+
+### Fair SOTA comparison protocol
+
+Do not rank methods on a single accuracy, delay or FLOP figure. Report a Pareto surface over:
+- achieved statistical error objective and its confidence bound (FWER, FDR, SupFDR, EOP, ARL0 or fixed-horizon Type-I — one declared class per leaderboard);
+- event recall/power and restricted/worst-group detection delay;
+- live and end-to-end latency (including setup/warm-up as a separate column);
+- CPU time, peak memory, algorithm work counters and bytes;
+- sensor observations, wakeups, maximum blind interval and measured energy;
+- provenance completeness and replayability.
+
+For QCD baselines, preserve each published objective: ARL0-constrained WADD/CADD is not silently scored as anytime FWER. For adaptive acquisition, compare at both matched achieved false-alarm behavior and matched sensor/resource budget. Compare the policy + evidence update pair, not just the scheduler. Where a baseline cannot support a requested guarantee, mark it incompatible rather than relabelling its empirical alert rate.
+
+The resource receipt validates internal structure and provenance, not meter calibration or hardware truth. The resource configuration digest must bind meter model, sampling interval, calibration date, power boundary, inclusion/exclusion rules, runtime instrumentation and overhead protocol. Publish raw telemetry and meter certificates alongside aggregate results.
+
+
+### Deterministic resource distributions
+
+`validate_receipts` now emits per-arm resource distributions in its JSON summary. For each arm it reports measured/missing counts and nearest-rank p50/p95/p99/max for total wall time, live wall time, CPU time, peak memory, bytes ingested/transmitted, sensor observations and wakeups. Named work counters are grouped by name/unit and summarized the same way.
+
+Host and sensor energy are summarized separately for each declared meter method. The method-specific missing count includes runs that used another meter method or did not report energy; it must not be read as “the hardware consumed zero.” Never merge CPU RAPL, GPU NVML, external meter and estimated-model distributions into one scalar. The arm-level resource configuration digest binds the declared instrumentation setup.
+
+This is a distributional reporting layer, not a physical-energy certification: the raw telemetry, meter calibration/provenance and instrumentation-overhead evidence still need to accompany any claimed energy improvement.

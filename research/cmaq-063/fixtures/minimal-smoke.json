@@ -8,9 +8,11 @@
       "arm_id": "c058",
       "method_family": "CMAQ-058",
       "guarantee_class": "anytime_fwer",
+      "acquisition_mode": "full_stream",
       "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "dependency_lock_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
       "runtime_environment_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "resource_measurement_config_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
       "policy_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
       "configuration_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     }
