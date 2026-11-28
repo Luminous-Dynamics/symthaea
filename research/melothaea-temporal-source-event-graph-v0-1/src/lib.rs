@@ -202,6 +202,9 @@ pub struct Report {
     pub component_discovery: Counts,
     pub event_discovery: Counts,
     pub source_association: Counts,
+    pub ambiguous_component_match_candidates: usize,
+    pub ambiguous_event_match_candidates: usize,
+    pub ambiguous_source_match_candidates: usize,
     pub all_relation_edges: Edges,
     pub event_composition_edges: Edges,
     pub event_continuation_edges: Edges,
@@ -420,33 +423,100 @@ fn assignment(w: &[Vec<f64>]) -> Vec<Option<usize>> {
     for j in 1..=n { let i=p[j]; if i>0 && i<=rows && j<=cols { out[i-1]=Some(j-1); } }
     out
 }
-fn match_nodes(
-    left: &[(String,Vec<Support>,Option<String>)],
-    right: &[(String,Vec<Support>,Option<String>)],
-    match_kind: bool,
-) -> BTreeMap<String,String> {
-    let mut l=left.to_vec(); let mut r=right.to_vec();
-    l.sort_by(|a,b| a.0.cmp(&b.0)); r.sort_by(|a,b| a.0.cmp(&b.0));
-    let w: Vec<Vec<f64>>=l.iter().map(|a| r.iter().map(|b| {
-        if match_kind && a.2.is_some() && b.2.is_some() && a.2!=b.2 { 0.0 } else { iou(&a.1,&b.1) }
-    }).collect()).collect();
-    let mut out=BTreeMap::new();
-    for (i,j) in assignment(&w).into_iter().enumerate() {
-        if let Some(j)=j { if w[i][j]>=MATCH_IOU { out.insert(l[i].0.clone(),r[j].0.clone()); } }
+fn stable_assignment(weights: &[Vec<f64>]) -> (Vec<Option<usize>>, usize) {
+    let assignment = assignment(weights);
+    let rows = weights.len();
+    let mut accepted = vec![None; rows];
+    let mut ambiguous = 0;
+    const EPSILON: f64 = 1e-12;
+
+    for row in 0..rows {
+        let row_best = weights[row].iter().copied().fold(0.0_f64, f64::max);
+        if row_best < MATCH_IOU {
+            continue;
+        }
+        let row_ties = weights[row]
+            .iter()
+            .filter(|value| (**value - row_best).abs() <= EPSILON)
+            .count();
+
+        if let Some(column) = assignment[row] {
+            let column_best = weights
+                .iter()
+                .map(|other_row| other_row[column])
+                .fold(0.0_f64, f64::max);
+            let column_ties = weights
+                .iter()
+                .filter(|other_row| (other_row[column] - column_best).abs() <= EPSILON)
+                .count();
+            let score = weights[row][column];
+            if score >= MATCH_IOU
+                && row_ties == 1
+                && column_ties == 1
+                && (score - row_best).abs() <= EPSILON
+                && (score - column_best).abs() <= EPSILON
+            {
+                accepted[row] = Some(column);
+            } else {
+                ambiguous += 1;
+            }
+        } else {
+            ambiguous += 1;
+        }
     }
-    out
+    (accepted, ambiguous)
 }
-fn component_map(p: &Graph,r: &Graph)->BTreeMap<String,String> {
-    let l:Vec<_>=p.components.iter().map(|x|(x.component_id.clone(),x.support.clone(),None)).collect();
-    let r:Vec<_>=r.components.iter().map(|x|(x.component_id.clone(),x.support.clone(),None)).collect();
-    match_nodes(&l,&r,false)
+
+fn match_nodes(
+    left: &[(String, Vec<Support>, Option<String>)],
+    right: &[(String, Vec<Support>, Option<String>)],
+    match_kind: bool,
+) -> (BTreeMap<String, String>, usize) {
+    let mut left = left.to_vec();
+    let mut right = right.to_vec();
+    left.sort_by(|a, b| a.0.cmp(&b.0));
+    right.sort_by(|a, b| a.0.cmp(&b.0));
+    let weights: Vec<Vec<f64>> = left
+        .iter()
+        .map(|a| {
+            right
+                .iter()
+                .map(|b| {
+                    if match_kind && a.2.is_some() && b.2.is_some() && a.2 != b.2 {
+                        0.0
+                    } else {
+                        iou(&a.1, &b.1)
+                    }
+                })
+                .collect()
+        })
+        .collect();
+    let (assignment, ambiguous) = stable_assignment(&weights);
+    let mut out = BTreeMap::new();
+    for (i, j) in assignment.into_iter().enumerate() {
+        if let Some(j) = j {
+            out.insert(left[i].0.clone(), right[j].0.clone());
+        }
+    }
+    (out, ambiguous)
 }
-fn event_map(p: &Graph,r: &Graph)->BTreeMap<String,String> {
-    let l:Vec<_>=p.events.iter().map(|x|(x.event_id.clone(),x.support.clone(),x.event_kind.clone())).collect();
-    let r:Vec<_>=r.events.iter().map(|x|(x.event_id.clone(),x.support.clone(),x.event_kind.clone())).collect();
-    match_nodes(&l,&r,true)
+
+fn component_map(p: &Graph, r: &Graph) -> (BTreeMap<String, String>, usize) {
+    let left: Vec<_> = p.components.iter()
+        .map(|x| (x.component_id.clone(), x.support.clone(), None)).collect();
+    let right: Vec<_> = r.components.iter()
+        .map(|x| (x.component_id.clone(), x.support.clone(), None)).collect();
+    match_nodes(&left, &right, false)
 }
-fn source_map(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>)->BTreeMap<String,String> {
+
+fn event_map(p: &Graph, r: &Graph) -> (BTreeMap<String, String>, usize) {
+    let left: Vec<_> = p.events.iter()
+        .map(|x| (x.event_id.clone(), x.support.clone(), x.event_kind.clone())).collect();
+    let right: Vec<_> = r.events.iter()
+        .map(|x| (x.event_id.clone(), x.support.clone(), x.event_kind.clone())).collect();
+    match_nodes(&left, &right, true)
+}
+fn source_map(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>)->(BTreeMap<String,String>,usize) {
     let mut ps:BTreeMap<String,BTreeSet<String>>=p.sources.iter().map(|x|(x.source_id.clone(),BTreeSet::new())).collect();
     let mut rs:BTreeMap<String,BTreeSet<String>>=r.sources.iter().map(|x|(x.source_id.clone(),BTreeSet::new())).collect();
     for e in p.relations.iter().filter(|x|x.kind==RelationKind::SourceContributesToComponent && x.disposition==Disposition::Asserted) {
@@ -459,9 +529,14 @@ fn source_map(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>)->BTreeMap<String,St
     let w:Vec<Vec<f64>>=pl.iter().map(|a|rr.iter().map(|b|{
         let x=&ps[a];let y=&rs[b];let un=x.union(y).count(); if un==0 {0.0} else {x.intersection(y).count() as f64/un as f64}
     }).collect()).collect();
-    let mut out=BTreeMap::new();
-    for (i,j) in assignment(&w).into_iter().enumerate() { if let Some(j)=j {if w[i][j]>=MATCH_IOU {out.insert(pl[i].clone(),rr[j].clone());}}}
-    out
+    let (chosen, ambiguous) = stable_assignment(&w);
+    let mut out = BTreeMap::new();
+    for (i, j) in chosen.into_iter().enumerate() {
+        if let Some(j) = j {
+            out.insert(pl[i].clone(), rr[j].clone());
+        }
+    }
+    (out, ambiguous)
 }
 type EdgeKey=(RelationKind,String,String,Vec<String>);
 fn edge_key(r: &Relation) -> EdgeKey {
@@ -537,15 +612,22 @@ fn identifiability_scores(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>,em:&BTre
 /// Validates provenance/graph integrity, then scores source/event structure.
 /// The reference record is evaluator-only; never pass it to a model.
 pub fn evaluate(b:&Bundle)->Result<Report,ErrorKind>{
-    validate(b)?;let p=&b.prediction.graph;let r=&b.reference.graph;
-    let cm=component_map(p,r);let em=event_map(p,r);let sm=source_map(p,r,&cm);
+    validate(b)?;
+    let p = &b.prediction.graph;
+    let r = &b.reference.graph;
+    let (cm, ambiguous_components) = component_map(p, r);
+    let (em, ambiguous_events) = event_map(p, r);
+    let (sm, ambiguous_sources) = source_map(p, r, &cm);
     Ok(Report{
         schema_version:"mel-hear-017-evaluation-report-v0.1".to_owned(),
         case_id:b.case.case_id.clone(),source_audio_sha256:b.case.source_audio_sha256.clone(),
         component_discovery:counts(p.components.len(),r.components.len(),cm.len()),
         event_discovery:counts(p.events.len(),r.events.len(),em.len()),
-        source_association:counts(p.sources.len(),r.sources.len(),sm.len()),
-        all_relation_edges:edge_scores(p,r,&cm,&em,&sm,|_|true),
+        source_association: counts(p.sources.len(), r.sources.len(), sm.len()),
+        ambiguous_component_match_candidates: ambiguous_components,
+        ambiguous_event_match_candidates: ambiguous_events,
+        ambiguous_source_match_candidates: ambiguous_sources,
+        all_relation_edges: edge_scores(p, r, &cm, &em, &sm, |_| true),
         event_composition_edges:edge_scores(p,r,&cm,&em,&sm,|k|matches!(k,RelationKind::ComponentParticipatesInEvent|RelationKind::SourceContributesToEvent)),
         event_continuation_edges:edge_scores(p,r,&cm,&em,&sm,|k|k==RelationKind::EventContinuesEvent),
         identifiability:identifiability_scores(p,r,&cm,&em,&sm),
