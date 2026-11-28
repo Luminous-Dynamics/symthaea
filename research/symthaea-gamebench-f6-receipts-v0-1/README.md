@@ -63,7 +63,7 @@ The verifier now binds the *initial observation digest* to a caller-supplied tru
 
 ## Sealed F6 episode scoring
 
-The new `fresh_scoring` module scores only a report that has passed both replay verification and concrete bridge application. It joins the public task, sealed optimal plans and authenticated bridge receipts, then reports:
+The new `fresh_scoring` module scores only (1) an `F6AuditedFreshChallengeBatch` returned by `verify_and_audit_f6_fresh_challenge_batch`, which regenerates all artifacts and keeps its oracle/task fields private, and (2) an opaque `F6BridgeApplicationReport` that can only be returned by the full event verification/replay/bridge-application path. It resolves the public task and sealed truth by one item ID rather than accepting separate caller-supplied objects. It then reports:
 - terminal success/loss;
 - actual versus minimum optimal action count;
 - exact optimal-plan agreement;
@@ -73,6 +73,6 @@ The new `fresh_scoring` module scores only a report that has passed both replay 
 
 Unsuccessful runs retain terminal loss 1 and undefined action regret; they are not assigned a misleading negative or zero regret merely because they stopped early. The score contains no hidden mechanism ID or counterfactual plan.
 
-Four scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, and task/oracle/initial-state splicing. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
+Four scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, and unknown-item rejection. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
 
 The integration workflow now runs formatting, tests and strict Clippy for both the transition bridge crate and the F6 receipts/scoring crate on the same PR head.
