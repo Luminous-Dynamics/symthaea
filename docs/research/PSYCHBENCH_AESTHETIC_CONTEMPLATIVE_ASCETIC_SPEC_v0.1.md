@@ -553,26 +553,6 @@ Metrics remain separate:
 
 The module fails closed on contradictory known observations, duplicate/missing/unknown response IDs, and invalid fixtures. It is a one-step synthetic scenario scorer. Multi-turn clarification, independent expert-reviewed scenario banks, longitudinal practice effects, human studies, external source citations per vignette, and registry integration remain pending. **Source and unit tests are committed but have not been executed.**
 
-## 8.5 Unseen-generator music-alignment evaluation
-
-### XACLE 2027 dataset schema: repository-level confirmation
-
-The challenge organization now exposes two distinct 2027 repositories:
-- [Development dataset](https://github.com/XACLE-Challenge/XACLE_Challenge_2027_development_dataset): README states that it inherits the 2026 dataset and adds `model_id` and `model_name` per audio item. It lists 7,500 training pairs, 3,000 validation pairs, a legacy 3,000-pair test directory, 11-point human ratings, four listeners on train/validation and eight on its listed test set. Its long-form rows include `wave_file_name`, `text`, listener score, `listener_id`, `model_id`, and `model_name`; consensus files contain item averages plus generator metadata. The README has an internal inconsistency: it says “4 columns” but then enumerates six fields. The literal rating-header token is not stated. Do not finalize raw-file mapping until the downloaded headers are inspected.
-- [Blind evaluation dataset](https://github.com/XACLE-Challenge/XACLE_Challenge_2027_evaluation_dataset): README states **4,000** audio–text pairs; `evaluation.csv` has exactly `wave_file_name` and `text`. It publishes no ratings, listener IDs, or generator metadata.
-
-Both repository READMEs give email-based download instructions: send `dataset@xacle.org` subject **“Download development dataset”** or **“Download evaluation dataset”**, respectively. The public GitHub repos exposed README documentation but not the audio/CSV payloads to this inspection. The branch now has explicit parsers and joins for these contracts, but **no dataset bytes have been downloaded, parsed, hashed, or evaluated**. The parser's rating-column name remains an explicit configuration until the actual CSV header is inspected. The renderer also requires caller-supplied output column names because the public 2027 page gives the required file type but not the exact CSV header/schema.
-
-The development README's inherited 3,000-pair legacy test folder must not be confused with the separate 4,000-pair 2027 blind evaluation release. Use training data for fitting, validation for model selection, and the 2027 4,000-pair evaluation payload only for frozen challenge inference. Confirm with the organizer whether any legacy test labels are permitted for use under 2027 rules; default to quarantine. Confirm whether pretrained models/external data require approval under 2027 rules; do not assume 2026 rules carry forward.
-
-
-
-The existing `benchmarks::music_alignment` scorer has been extended for the XACLE-style unseen-generation-system setting. In addition to overall and per-generator Spearman, Kendall tau-b, Pearson, MAE and RMSE, it reports equal-generator macro metrics and the worst-generator Spearman score. This makes a high-volume generator unable to dominate the summary.
-
-`leave_one_generator_out_folds` creates one exact fold per verified generator: every observation from the held-out synthesis system is in test; all other systems are in train. It rejects fewer than two systems, duplicate item IDs, empty generator provenance and non-finite scores. It constructs split indices only; model fitting and challenge submission remain caller responsibilities.
-
-A rater-preserving long-form CSV path is also implemented. It retains each listener×item human score, requires explicit item/listener/generator/human-score/model-score column names, and checks that generator provenance and item-level model predictions are consistent across listener rows. It does not average ratings before scoring. A separate consensus path averages human scores per item and retains listener counts, enabling exact matching to tasks whose official metric uses mean human ratings. In XACLE 2026, test-set scores were evaluated against the average across eight listeners per item, while the training/validation release contains four individual ratings per item; the 2027 schema still must be confirmed. These two estimands are reported separately. The module now has 27 source-level tests, including row-order, generator-ID anonymization and positive-affine-rescaling metamorphic controls; not executed. In addition to the primary SRCC leaderboard objective, the implementation now reports LCC/Pearson, Kendall tau-b, MAE, MSE and RMSE. MSE is computed directly at the declared aggregation unit; RMSE is its square root. Generator-balanced MSE is reported separately from pooled MSE, which can differ when generator volumes vary. It is not an XACLE 2027 submission or result. Remaining work: the pinned challenge dataset adapter, prompt/context isolation, human-rater uncertainty and calibration, official submission-file validation, and comparison to the challenge baseline on the exact held-out-generator protocol.
-
 ## 8.4 No-scalarization Pareto preference evaluator
 
 A third experimental evaluator primitive is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/preference_frontier.rs`, exported as `benchmarks::preference_frontier`.
@@ -599,7 +579,29 @@ The canonical output is a set of viable alternatives, not a forced winner. A use
 
 This evaluator is compatible with the richer multi-objective contract in Melothaea issue #13235, but does not replace its listener/context/role/creative-phase, ties/abstentions, consent and sovereignty fields. It is an objective-vector comparison substrate. The current implementation has seven source-level tests for trade-offs, direction handling, hard constraints, frontier filtering and fail-closed validation. Tests are committed but **not executed**.
 
-## 8.5 Per-generator music-alignment metrics
+
+## 8.5 Unseen-generator music-alignment evaluation
+
+### XACLE 2027 dataset schema: repository-level confirmation
+
+The challenge organization now exposes two distinct 2027 repositories:
+- [Development dataset](https://github.com/XACLE-Challenge/XACLE_Challenge_2027_development_dataset): README states that it inherits the 2026 dataset and adds `model_id` and `model_name` per audio item. It lists 7,500 training pairs, 3,000 validation pairs, a legacy 3,000-pair test directory, 11-point human ratings, four listeners on train/validation and eight on its listed test set. Its long-form rows include `wave_file_name`, `text`, listener score, `listener_id`, `model_id`, and `model_name`; consensus files contain item averages plus generator metadata. The README has an internal inconsistency: it says “4 columns” but then enumerates six fields. The literal rating-header token is not stated. Do not finalize raw-file mapping until the downloaded headers are inspected.
+- [Blind evaluation dataset](https://github.com/XACLE-Challenge/XACLE_Challenge_2027_evaluation_dataset): README states **4,000** audio–text pairs; `evaluation.csv` has exactly `wave_file_name` and `text`. It publishes no ratings, listener IDs, or generator metadata.
+
+Both repository READMEs give email-based download instructions: send `dataset@xacle.org` subject **“Download development dataset”** or **“Download evaluation dataset”**, respectively. The public GitHub repos exposed README documentation but not the audio/CSV payloads to this inspection. The branch now has explicit parsers and joins for these contracts, but **no dataset bytes have been downloaded, parsed, hashed, or evaluated**. The parser's rating-column name remains an explicit configuration until the actual CSV header is inspected. The renderer also requires caller-supplied output column names because the public 2027 page gives the required file type but not the exact CSV header/schema.
+
+The development README's inherited 3,000-pair legacy test folder must not be confused with the separate 4,000-pair 2027 blind evaluation release. Use training data for fitting, validation for model selection, and the 2027 4,000-pair evaluation payload only for frozen challenge inference. Confirm with the organizer whether any legacy test labels are permitted for use under 2027 rules; default to quarantine. Confirm whether pretrained models/external data require approval under 2027 rules; do not assume 2026 rules carry forward.
+
+
+
+The existing `benchmarks::music_alignment` scorer has been extended for the XACLE-style unseen-generation-system setting. In addition to overall and per-generator Spearman, Kendall tau-b, Pearson, MAE and RMSE, it reports equal-generator macro metrics and the worst-generator Spearman score. This makes a high-volume generator unable to dominate the summary.
+
+`leave_one_generator_out_folds` creates one exact fold per verified generator: every observation from the held-out synthesis system is in test; all other systems are in train. It rejects fewer than two systems, duplicate item IDs, empty generator provenance and non-finite scores. It constructs split indices only; model fitting and challenge submission remain caller responsibilities.
+
+A rater-preserving long-form CSV path is also implemented. It retains each listener×item human score, requires explicit item/listener/generator/human-score/model-score column names, and checks that generator provenance and item-level model predictions are consistent across listener rows. It does not average ratings before scoring. A separate consensus path averages human scores per item and retains listener counts, enabling exact matching to tasks whose official metric uses mean human ratings. In XACLE 2026, test-set scores were evaluated against the average across eight listeners per item, while the training/validation release contains four individual ratings per item; the 2027 schema still must be confirmed. These two estimands are reported separately. The module now has 27 source-level tests, including row-order, generator-ID anonymization and positive-affine-rescaling metamorphic controls; not executed. In addition to the primary SRCC leaderboard objective, the implementation now reports LCC/Pearson, Kendall tau-b, MAE, MSE and RMSE. MSE is computed directly at the declared aggregation unit; RMSE is its square root. Generator-balanced MSE is reported separately from pooled MSE, which can differ when generator volumes vary. It is not an XACLE 2027 submission or result. Remaining work: the pinned challenge dataset adapter, prompt/context isolation, human-rater uncertainty and calibration, official submission-file validation, and comparison to the challenge baseline on the exact held-out-generator protocol.
+
+
+## 8.6 Per-generator music-alignment metrics
 
 A music alignment scorer is now present at `crates/domains/symthaea-psych-bench/src/benchmarks/music_alignment.rs`, exported as `benchmarks::music_alignment`.
 
