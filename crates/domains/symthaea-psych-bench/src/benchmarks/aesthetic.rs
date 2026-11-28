@@ -136,6 +136,10 @@ pub enum OrdinalScoringError {
         rating_offset: usize,
         category_count: usize,
     },
+    Bootstrap(String),
+    TooFewBootstrapReplicates { requested: usize },
+    InvalidConfidenceLevel(f64),
+    InsufficientUsableReplicates { requested: usize, usable: usize },
 }
 
 impl fmt::Display for OrdinalScoringError {
@@ -221,6 +225,18 @@ impl fmt::Display for OrdinalScoringError {
             } => write!(
                 f,
                 "CSV row {row} rating {value} with offset {rating_offset} is outside {category_count} categories"
+            ),
+            Self::Bootstrap(message) => write!(f, "bootstrap failed: {message}"),
+            Self::TooFewBootstrapReplicates { requested } => {
+                write!(f, "two-way bootstrap requires at least 100 resamples, got {requested}")
+            }
+            Self::InvalidConfidenceLevel(value) => write!(
+                f,
+                "confidence level must be finite and in (0, 1), got {value}"
+            ),
+            Self::InsufficientUsableReplicates { requested, usable } => write!(
+                f,
+                "only {usable} of {requested} bootstrap replicates were usable; at least 80% are required"
             ),
         }
     }
@@ -643,6 +659,229 @@ pub fn score_population_ordinal(
     })
 }
 
+/// One percentile confidence interval from a cluster bootstrap.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BootstrapInterval {
+    pub lower: f64,
+    pub upper: f64,
+}
+
+/// Participant×item two-way cluster bootstrap intervals for population metrics.
+///
+/// This uses a pigeonhole bootstrap: raters and items are each sampled with
+/// replacement independently; observed rows are included according to the
+/// product of their cluster multiplicities. Missing rater-item cells remain
+/// missing. Item and rater replicas receive unique IDs so the ordinary scorer
+/// can compute the same declared estimands for each bootstrap replicate.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OrdinalTwoWayBootstrapReport {
+    pub resamples_requested: usize,
+    pub resamples_used: usize,
+    pub confidence_level: f64,
+    pub brier_score: BootstrapInterval,
+    pub log_loss: BootstrapInterval,
+    pub modal_accuracy: BootstrapInterval,
+    pub mean_item_earth_mover_distance: BootstrapInterval,
+}
+
+/// Errors for participant×item cluster uncertainty estimation.
+#[derive(Debug, Clone, PartialEq)]
+pub enum OrdinalBootstrapError {
+    InvalidInput(OrdinalScoringError),
+    TooFewBootstrapReplicates { requested: usize },
+    InvalidConfidenceLevel(f64),
+    InsufficientUsableReplicates { requested: usize, usable: usize },
+}
+
+impl fmt::Display for OrdinalBootstrapError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidInput(error) => write!(f, "invalid bootstrap input: {error}"),
+            Self::TooFewBootstrapReplicates { requested } => {
+                write!(f, "two-way bootstrap requires at least 100 resamples, got {requested}")
+            }
+            Self::InvalidConfidenceLevel(value) => write!(
+                f,
+                "confidence level must be finite and in (0, 1), got {value}"
+            ),
+            Self::InsufficientUsableReplicates { requested, usable } => write!(
+                f,
+                "only {usable} of {requested} bootstrap replicates were usable; at least 80% are required"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for OrdinalBootstrapError {}
+
+impl From<OrdinalScoringError> for OrdinalBootstrapError {
+    fn from(value: OrdinalScoringError) -> Self {
+        Self::InvalidInput(value)
+    }
+}
+
+/// Estimate percentile intervals using a deterministic two-way cluster
+/// bootstrap over raters and items.
+///
+/// `resamples` must be >=100. At least 80% of generated replicates must
+/// contain an observable rater×item intersection; otherwise the function
+/// fails closed. This is a percentile pigeonhole bootstrap, not BCa or a
+/// mixed-effects model. Report the number of usable replicates.
+pub fn bootstrap_population_ordinal_two_way(
+    ratings: &[OrdinalRating],
+    predictions: &[PopulationOrdinalPrediction],
+    category_count: usize,
+    resamples: usize,
+    confidence_level: f64,
+    seed: u64,
+) -> Result<OrdinalTwoWayBootstrapReport, OrdinalBootstrapError> {
+    if resamples < 100 {
+        return Err(OrdinalBootstrapError::TooFewBootstrapReplicates {
+            requested: resamples,
+        });
+    }
+    if !confidence_level.is_finite() || !(0.0..1.0).contains(&confidence_level) {
+        return Err(OrdinalBootstrapError::InvalidConfidenceLevel(confidence_level));
+    }
+    score_population_ordinal(ratings, predictions, category_count)?;
+
+    let mut item_ids: Vec<String> = ratings
+        .iter()
+        .map(|rating| rating.item_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    let mut rater_ids: Vec<String> = ratings
+        .iter()
+        .map(|rating| rating.rater_id.clone())
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect();
+    item_ids.sort();
+    rater_ids.sort();
+
+    let ratings_by_pair: HashMap<(String, String), usize> = ratings
+        .iter()
+        .map(|rating| {
+            (
+                (rating.item_id.clone(), rating.rater_id.clone()),
+                rating.category,
+            )
+        })
+        .collect();
+    let predictions_by_item: HashMap<String, Vec<f64>> = predictions
+        .iter()
+        .map(|prediction| {
+            (
+                prediction.item_id.clone(),
+                prediction.probabilities.clone(),
+            )
+        })
+        .collect();
+
+    let mut random_state = seed;
+    let mut brier_samples = Vec::with_capacity(resamples);
+    let mut log_loss_samples = Vec::with_capacity(resamples);
+    let mut accuracy_samples = Vec::with_capacity(resamples);
+    let mut emd_samples = Vec::with_capacity(resamples);
+
+    for replicate in 0..resamples {
+        let item_draws: Vec<usize> = (0..item_ids.len())
+            .map(|_| sample_index(&mut random_state, item_ids.len()))
+            .collect();
+        let rater_draws: Vec<usize> = (0..rater_ids.len())
+            .map(|_| sample_index(&mut random_state, rater_ids.len()))
+            .collect();
+
+        let mut bootstrap_ratings = Vec::new();
+        let mut bootstrap_predictions = Vec::new();
+        for (item_draw_index, item_index) in item_draws.iter().enumerate() {
+            let item_id = &item_ids[*item_index];
+            let bootstrap_item_id = format!("{item_id}::item-replicate-{replicate}-{item_draw_index}");
+            let mut item_has_rating = false;
+
+            for (rater_draw_index, rater_index) in rater_draws.iter().enumerate() {
+                let rater_id = &rater_ids[*rater_index];
+                if let Some(category) =
+                    ratings_by_pair.get(&(item_id.clone(), rater_id.clone()))
+                {
+                    item_has_rating = true;
+                    bootstrap_ratings.push(OrdinalRating {
+                        item_id: bootstrap_item_id.clone(),
+                        rater_id: format!(
+                            "{rater_id}::rater-replicate-{replicate}-{rater_draw_index}"
+                        ),
+                        category: *category,
+                    });
+                }
+            }
+
+            if item_has_rating {
+                bootstrap_predictions.push(PopulationOrdinalPrediction {
+                    item_id: bootstrap_item_id,
+                    probabilities: predictions_by_item[item_id].clone(),
+                });
+            }
+        }
+
+        if bootstrap_ratings.is_empty() {
+            continue;
+        }
+        if let Ok(metrics) =
+            score_population_ordinal(&bootstrap_ratings, &bootstrap_predictions, category_count)
+        {
+            brier_samples.push(metrics.brier_score);
+            log_loss_samples.push(metrics.log_loss);
+            accuracy_samples.push(metrics.modal_accuracy);
+            emd_samples.push(metrics.mean_item_earth_mover_distance);
+        }
+    }
+
+    let minimum_usable = (resamples * 4).div_ceil(5);
+    let usable = brier_samples.len();
+    if usable < minimum_usable {
+        return Err(OrdinalBootstrapError::InsufficientUsableReplicates {
+            requested: resamples,
+            usable,
+        });
+    }
+
+    let tail = (1.0 - confidence_level) / 2.0;
+    Ok(OrdinalTwoWayBootstrapReport {
+        resamples_requested: resamples,
+        resamples_used: usable,
+        confidence_level,
+        brier_score: percentile_interval(&mut brier_samples, tail),
+        log_loss: percentile_interval(&mut log_loss_samples, tail),
+        modal_accuracy: percentile_interval(&mut accuracy_samples, tail),
+        mean_item_earth_mover_distance: percentile_interval(&mut emd_samples, tail),
+    })
+}
+
+fn sample_index(state: &mut u64, length: usize) -> usize {
+    *state = state.wrapping_add(0x9e3779b97f4a7c15);
+    let mut value = *state;
+    value = (value ^ (value >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    value = (value ^ (value >> 27)).wrapping_mul(0x94d049bb133111eb);
+    value ^= value >> 31;
+    (((value >> 11) as f64 / ((1_u64 << 53) as f64)) * length as f64) as usize
+}
+
+fn percentile_interval(samples: &mut [f64], tail_probability: f64) -> BootstrapInterval {
+    samples.sort_by(f64::total_cmp);
+    let lower = percentile(samples, tail_probability);
+    let upper = percentile(samples, 1.0 - tail_probability);
+    BootstrapInterval { lower, upper }
+}
+
+fn percentile(samples: &[f64], probability: f64) -> f64 {
+    let position = probability * (samples.len() - 1) as f64;
+    let lower_index = position.floor() as usize;
+    let upper_index = position.ceil() as usize;
+    let fraction = position - lower_index as f64;
+    samples[lower_index] * (1.0 - fraction) + samples[upper_index] * fraction
+}
+
 /// Score user-conditioned ordinal predictions against exact rater-item matches.
 ///
 /// This is the known-user personalization track. An unseen-user evaluation
@@ -1054,6 +1293,85 @@ mod tests {
         assert!(matches!(
             parse_ordinal_ratings_csv(empty.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::EmptyRatings)
+        ));
+    }
+
+    fn clustered_bootstrap_fixture() -> (Vec<OrdinalRating>, Vec<PopulationOrdinalPrediction>) {
+        let mut ratings = Vec::new();
+        let mut predictions = Vec::new();
+        for item_index in 0..12 {
+            let item_id = format!("item-{item_index}");
+            let center = item_index % 5;
+            predictions.push(PopulationOrdinalPrediction {
+                item_id: item_id.clone(),
+                probabilities: (0..5)
+                    .map(|category| if category == center { 0.6 } else { 0.1 })
+                    .collect(),
+            });
+            for rater_index in 0..10 {
+                ratings.push(rating(
+                    &item_id,
+                    &format!("rater-{rater_index}"),
+                    (center + (rater_index % 3)) % 5,
+                ));
+            }
+        }
+        (ratings, predictions)
+    }
+
+    #[test]
+    fn two_way_bootstrap_is_deterministic_and_reports_finite_intervals() {
+        let (ratings, predictions) = clustered_bootstrap_fixture();
+        let first = bootstrap_population_ordinal_two_way(
+            &ratings,
+            &predictions,
+            5,
+            200,
+            0.95,
+            42,
+        )
+        .unwrap();
+        let second = bootstrap_population_ordinal_two_way(
+            &ratings,
+            &predictions,
+            5,
+            200,
+            0.95,
+            42,
+        )
+        .unwrap();
+        assert_eq!(first, second);
+        assert!(first.resamples_used >= 160);
+        assert!(first.brier_score.lower.is_finite());
+        assert!(first.brier_score.upper.is_finite());
+        assert!(first.brier_score.lower <= first.brier_score.upper);
+        assert!(first.mean_item_earth_mover_distance.lower >= 0.0);
+    }
+
+    #[test]
+    fn two_way_bootstrap_rejects_too_few_resamples_and_invalid_confidence() {
+        let (ratings, predictions) = clustered_bootstrap_fixture();
+        assert!(matches!(
+            bootstrap_population_ordinal_two_way(
+                &ratings,
+                &predictions,
+                5,
+                99,
+                0.95,
+                42
+            ),
+            Err(OrdinalBootstrapError::TooFewBootstrapReplicates { .. })
+        ));
+        assert!(matches!(
+            bootstrap_population_ordinal_two_way(
+                &ratings,
+                &predictions,
+                5,
+                100,
+                1.0,
+                42
+            ),
+            Err(OrdinalBootstrapError::InvalidConfidenceLevel(_))
         ));
     }
 
