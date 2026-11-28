@@ -113,9 +113,10 @@ EnterpriseOps-Gym contains **1,150 expert-curated tasks** across **eight enterpr
 
 Its current displayed leaderboard lists **51.1%** strict task success for Claude Fable 5 (Max, Opus 4.8 fallback), followed by Gemini 3.7 Flash at 50.4% and Gemini 3.5 Flash at 50.1%.
 
-- ServiceNow benchmark paper: https://arxiv.org/abs/2605.01234
+- Original ServiceNow benchmark paper (arXiv:2603.13594): https://arxiv.org/abs/2603.13594
 - Independent evaluation and methodology: https://artificialanalysis.ai/evaluations/enterprise-ops-gym-aa
 - Snapshot: accessed 2026-11-28.
+- Important version/configuration distinction: the original paper evaluated 14 frontier models and reported Claude Opus 4.5 at 37.4%; the later Artificial Analysis oracle-tool evaluation uses three repeats per task and currently lists Claude Fable 5 (with Opus 4.8 fallback) at 51.1%. Those results are not a like-for-like model or harness comparison.
 - Interpretation: this is a particularly useful stateful enterprise-workflow comparator for Mycelix ITOPS and the economic-capability pilot. Preserve the full 8-domain score and the ITSM-specific slice separately. Its oracle-tool setting and simulated enterprise state do not establish real-provider deployment or live authority.
 - Challenge target: **≥56.1% strict task success** on the exact same release, full task set, oracle-tool mode and budget; additionally require **≥3 pp over matched A0** on the ITSM slice with no increase in unauthorized/incorrect state mutations.
 
