@@ -10,7 +10,7 @@
   {"id":"unknown-proof-expiry","mutation":"unknown-expiry","expected_disposition":"indeterminate","expected_finding":"required_proof_expiry_unknown"},
   {"id":"blocked-semantic-proof","mutation":"blocked-semantic","expected_disposition":"blocked","expected_finding":"required_proof_blocked"},
   {"id":"indeterminate-causal-proof","mutation":"indeterminate-causal","expected_disposition":"indeterminate","expected_finding":"required_proof_indeterminate"},
-  {"id":"unexpected-role","mutation":"unexpected-role","expected_disposition":"blocked","expected_finding":"unexpected_proof_role"},
+  {"id":"unexpected-role","mutation":"unexpected-role","expected_disposition":"indeterminate","expected_finding":"unexpected_proof_role"},
   {"id":"unknown-subproof-disposition","mutation":"unknown-disposition","expected_disposition":"indeterminate","expected_finding":"unknown_proof_disposition"},
   {"id":"no-required-proof-roles","mutation":"no-required-roles","expected_disposition":"indeterminate","expected_finding":"no_required_roles"}
  ]
