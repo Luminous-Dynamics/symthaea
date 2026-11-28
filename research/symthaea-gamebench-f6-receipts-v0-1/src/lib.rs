@@ -7,6 +7,8 @@
 //! IMPORTANT: the signing key must live in an executor process that is not
 //! accessible to the candidate. Rust privacy is not process isolation.
 
+pub mod fresh_challenges;
+
 use std::collections::BTreeSet;
 
 use blake3::Hasher;
