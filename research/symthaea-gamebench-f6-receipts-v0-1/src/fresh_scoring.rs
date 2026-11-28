@@ -584,7 +584,7 @@ mod tests {
             .expect("fresh F6 task");
         let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
             .expect("regeneration-audited challenge batch");
-        let item_id = batch.public_packet.tasks[0].item_id.clone();
+        let item_id = batch.public_packet().tasks[0].item_id.clone();
         let task = audited.task(&item_id).expect("audited public task").clone();
         let effect = audited
             .truth(&item_id)
