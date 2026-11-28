@@ -248,10 +248,14 @@ The verifier is not an executor, permission issuer, oracle authenticator, transa
 
 `crates/domains/symthaea-soma/src/cgrb_world.rs` adds a deterministic in-memory reference world for scenario mechanics. It uses typed cells, canonical ordered maps, stable state digests, version-checked prepare/apply, explicit preconditions, Set/AppendText/Remove mutations, operation-ID and keyed-idempotency replay protection, and append-only in-memory audit events. Mutations are applied to a candidate state and committed only after validation and digest construction succeed.
 
-The module provides 16 authored regression tests covering version conflicts, precondition failure/success, non-idempotent append deduplication through stable operation keys, key/action conflicts, target binding, unsupported mutation types, seed closure, deterministic digest order, atomic rejection, apply-then-lost-acknowledgement, drop-before-apply, and duplicate delivery.
+The module provides 21 authored regression tests covering version conflicts, precondition failure/success, keyed-idempotent append replay, rejection of falsely classified idempotent append, key/action conflicts, target binding, unsupported mutation types, seed closure, deterministic digest order, atomic rejection, apply-then-lost-acknowledgement, drop-before-apply, duplicate keyed delivery, duplicate non-idempotent side effects, state-version CAS protection, duplicate-delivery rejection receipts, and aggregate receipt chronology.
 
 **Critical boundary:** this is a reference model, not a separate process or independent oracle. Its `reference_snapshot` must not be promoted to independent state evidence. The pure state-outcome verifier and reference world are composable test mechanics. A harness-pinned read-only oracle trait is now present; the missing layers are an actual separately operated oracle service, scenario runner, and fault-injection executor. The Rust tests remain uncompiled and unexecuted.
  
+
+
+The duplicate-delivery fault model distinguishes: (1) keyed-idempotent retry, which returns one effect; (2) non-idempotent duplicate with no compare-and-set guard, which produces two effects and a cumulative operation receipt; and (3) non-idempotent duplicate protected by a state-version compare-and-set, where the first effect remains acknowledged and the second delivery is explicitly reported as rejected. This makes the benchmark capable of exposing duplicate side effects rather than assuming every operation ID is automatically an idempotency key.
+
 ## 11.3 Evaluator-only gold-label projection
 
 `crates/domains/symthaea-soma/src/cgrb_scenario.rs` now provides an allowlisted information-flow boundary between the frozen evaluator manifest and the evaluated model. It emits a separate `CgrbModelVisibleScenarioV1` containing only benchmark/scenario/task identity, media references and opaque session/capture/speaker tokens, plus the exact live authority scope (permitted action types, target scope, purpose, destination, policy version and validity window).
