@@ -217,7 +217,7 @@ A five-case synthetic fixture and unit tests are committed. It is a smoke baseli
 
 `src/benchmarks/music_alignment.rs` reports Spearman rho, tie-aware Kendall tau-b, Pearson correlation, MAE and RMSE overall and per verified generator. It also reports equal-generator macro metrics and the worst-generator Spearman result, so a dominant synthesis family cannot hide poor performance elsewhere. `leave_one_generator_out_folds` constructs exact train/test index sets with each generator held out in turn.
 
-A rater-preserving long-form CSV parser maps item, listener, generator, human-score and model-score columns explicitly. It retains every listener row and rejects inconsistent generator or prediction metadata for a repeated item. This is an evaluation protocol substrate, not an XACLE result. It still needs the 2027 dataset adapter, prompt/context split, calibration and rater-level uncertainty. The module currently contains 8 source tests, not executed.
+A rater-preserving long-form CSV parser maps item, listener, generator, human-score and model-score columns explicitly. It retains every listener row and rejects inconsistent generator or prediction metadata for a repeated item. A separate `score_music_alignment_consensus` path averages the listener rows per item and retains listener counts for benchmarks whose official scorer evaluates consensus targets. Do not substitute consensus-level and listener-row metrics. This is an evaluation protocol substrate, not an XACLE result. It still needs the 2027 dataset adapter, prompt/context split, calibration and rater-level uncertainty. The module currently contains 8 source tests, not executed.
 
 ## Multi-objective preference frontiers (experimental)
 
