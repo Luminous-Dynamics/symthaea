@@ -104,6 +104,336 @@ pub struct MultiwayPairwiseMetrics {
     pub response_counts: [usize; 5],
 }
 
+/// Training hyperparameters for the symmetry-constrained five-outcome model.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiwayPreferenceConfig {
+    pub learning_rate: f64,
+    pub l2: f64,
+}
+
+impl Default for MultiwayPreferenceConfig {
+    fn default() -> Self {
+        Self {
+            learning_rate: 0.05,
+            l2: 1e-3,
+        }
+    }
+}
+
+/// A symmetry-constrained multinomial preference learner.
+///
+/// Its five logits correspond to Prefer A, Prefer B, Tie, Neither, and
+/// Insufficient Context. Swapping A/B negates the signed-difference feature
+/// vector while preserving absolute differences, pair means and context
+/// completeness. Consequently the A/B probabilities swap exactly and the
+/// other three probabilities remain exactly invariant, independent of
+/// training data or parameter values.
+///
+/// This is a point-prediction learner. Probabilities are not considered
+/// calibrated until evaluated on held-out human responses.
+#[derive(Debug, Clone)]
+pub struct MultiwayPreferenceModel {
+    win_difference_weights: [f64; 4],
+    win_symmetric_weights: [f64; 9],
+    tie_weights: [f64; 9],
+    neither_weights: [f64; 9],
+    insufficient_context_weights: [f64; 9],
+    win_bias: f64,
+    tie_bias: f64,
+    neither_bias: f64,
+    insufficient_context_bias: f64,
+    config: MultiwayPreferenceConfig,
+    examples_seen: usize,
+    source_counts: [usize; 4],
+}
+
+/// Input and configuration errors for the symmetric multiway model.
+#[derive(Debug, Clone, PartialEq)]
+pub enum MultiwayModelError {
+    InvalidLearningRate(f64),
+    InvalidL2(f64),
+    InvalidConfidence(f64),
+    InvalidContextCompleteness(f64),
+    EmptyQueryId,
+    EmptyRaterId,
+    InvalidAestheticScore(TasteModelAdapterError),
+}
+
+impl fmt::Display for MultiwayModelError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidLearningRate(value) => {
+                write!(f, "multiway learning rate must be finite and positive, got {value}")
+            }
+            Self::InvalidL2(value) => {
+                write!(f, "multiway L2 strength must be finite and non-negative, got {value}")
+            }
+            Self::InvalidConfidence(value) => {
+                write!(f, "multiway confidence must be finite and in [0, 1], got {value}")
+            }
+            Self::InvalidContextCompleteness(value) => write!(
+                f,
+                "context completeness must be finite and in [0, 1], got {value}"
+            ),
+            Self::EmptyQueryId => write!(f, "multiway query ID must not be empty"),
+            Self::EmptyRaterId => write!(f, "multiway rater ID must not be empty"),
+            Self::InvalidAestheticScore(error) => {
+                write!(f, "invalid aesthetic input for multiway model: {error}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MultiwayModelError {}
+
+#[derive(Debug, Clone, Copy)]
+struct MultiwayPairFeatures {
+    difference: [f64; 4],
+    symmetric: [f64; 9],
+}
+
+impl MultiwayPreferenceModel {
+    pub fn new(config: MultiwayPreferenceConfig) -> Result<Self, MultiwayModelError> {
+        if !config.learning_rate.is_finite() || config.learning_rate <= 0.0 {
+            return Err(MultiwayModelError::InvalidLearningRate(config.learning_rate));
+        }
+        if !config.l2.is_finite() || config.l2 < 0.0 {
+            return Err(MultiwayModelError::InvalidL2(config.l2));
+        }
+        Ok(Self {
+            win_difference_weights: [0.0; 4],
+            win_symmetric_weights: [0.0; 9],
+            tie_weights: [0.0; 9],
+            neither_weights: [0.0; 9],
+            insufficient_context_weights: [0.0; 9],
+            win_bias: 0.0,
+            tie_bias: 0.0,
+            neither_bias: 0.0,
+            insufficient_context_bias: 0.0,
+            config,
+            examples_seen: 0,
+            source_counts: [0; 4],
+        })
+    }
+
+    /// Train from one explicit human/population/analyst/self-critic outcome.
+    ///
+    /// Confidence is a reliability weight, not a probability that the response
+    /// is correct. A value of zero records provenance but produces no update.
+    pub fn train_pairwise(
+        &mut self,
+        item_a: &AestheticScore,
+        item_b: &AestheticScore,
+        response: MultiwayPairwiseResponse,
+        context_completeness: f64,
+        confidence: f64,
+        source: PreferenceSource,
+    ) -> Result<(), MultiwayModelError> {
+        if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
+            return Err(MultiwayModelError::InvalidConfidence(confidence));
+        }
+        let features = multiway_pair_features(item_a, item_b, context_completeness)?;
+        let probabilities = self.probabilities_for_features(&features);
+        let mut delta = probabilities;
+        delta[response.index()] -= 1.0;
+
+        let directional_delta = delta[0] - delta[1];
+        let shared_win_delta = delta[0] + delta[1];
+        let step = self.config.learning_rate * confidence;
+        for index in 0..4 {
+            self.win_difference_weights[index] -= step
+                * (directional_delta * features.difference[index]
+                    + self.config.l2 * self.win_difference_weights[index]);
+        }
+        for index in 0..9 {
+            self.win_symmetric_weights[index] -= step
+                * (shared_win_delta * features.symmetric[index]
+                    + self.config.l2 * self.win_symmetric_weights[index]);
+            self.tie_weights[index] -= step
+                * (delta[2] * features.symmetric[index]
+                    + self.config.l2 * self.tie_weights[index]);
+            self.neither_weights[index] -= step
+                * (delta[3] * features.symmetric[index]
+                    + self.config.l2 * self.neither_weights[index]);
+            self.insufficient_context_weights[index] -= step
+                * (delta[4] * features.symmetric[index]
+                    + self.config.l2 * self.insufficient_context_weights[index]);
+        }
+        self.win_bias -= step * shared_win_delta;
+        self.tie_bias -= step * delta[2];
+        self.neither_bias -= step * delta[3];
+        self.insufficient_context_bias -= step * delta[4];
+        self.clamp_parameters();
+
+        self.examples_seen = self.examples_seen.saturating_add(1);
+        let source_index = multiway_source_index(source);
+        self.source_counts[source_index] = self.source_counts[source_index].saturating_add(1);
+        Ok(())
+    }
+
+    /// Predict the five-outcome response distribution for one comparison.
+    pub fn predict(
+        &self,
+        query_id: &str,
+        item_a: &AestheticScore,
+        item_b: &AestheticScore,
+        context_completeness: f64,
+    ) -> Result<PopulationMultiwayPrediction, MultiwayModelError> {
+        if query_id.trim().is_empty() {
+            return Err(MultiwayModelError::EmptyQueryId);
+        }
+        let features = multiway_pair_features(item_a, item_b, context_completeness)?;
+        Ok(PopulationMultiwayPrediction {
+            query_id: query_id.to_owned(),
+            probabilities: self.probabilities_for_features(&features),
+        })
+    }
+
+    /// Predict a known participant's response using their separately trained
+    /// model instance. No user identity is inferred by this learner.
+    pub fn predict_for_rater(
+        &self,
+        query_id: &str,
+        rater_id: &str,
+        item_a: &AestheticScore,
+        item_b: &AestheticScore,
+        context_completeness: f64,
+    ) -> Result<PersonalizedMultiwayPrediction, MultiwayModelError> {
+        if rater_id.trim().is_empty() {
+            return Err(MultiwayModelError::EmptyRaterId);
+        }
+        let prediction = self.predict(
+            query_id,
+            item_a,
+            item_b,
+            context_completeness,
+        )?;
+        Ok(PersonalizedMultiwayPrediction {
+            query_id: prediction.query_id,
+            rater_id: rater_id.to_owned(),
+            probabilities: prediction.probabilities,
+        })
+    }
+
+    pub fn examples_seen(&self) -> usize {
+        self.examples_seen
+    }
+
+    pub fn source_count(&self, source: PreferenceSource) -> usize {
+        self.source_counts[multiway_source_index(source)]
+    }
+
+    fn probabilities_for_features(&self, features: &MultiwayPairFeatures) -> [f64; 5] {
+        let shared_win = self.win_bias
+            + dot(&self.win_symmetric_weights, &features.symmetric);
+        let directional = dot(&self.win_difference_weights, &features.difference);
+        let logits = [
+            shared_win + directional,
+            shared_win - directional,
+            self.tie_bias + dot(&self.tie_weights, &features.symmetric),
+            self.neither_bias + dot(&self.neither_weights, &features.symmetric),
+            self.insufficient_context_bias
+                + dot(&self.insufficient_context_weights, &features.symmetric),
+        ];
+        stable_softmax(logits)
+    }
+
+    fn clamp_parameters(&mut self) {
+        for weight in &mut self.win_difference_weights {
+            *weight = weight.clamp(-12.0, 12.0);
+        }
+        for weights in [
+            &mut self.win_symmetric_weights,
+            &mut self.tie_weights,
+            &mut self.neither_weights,
+            &mut self.insufficient_context_weights,
+        ] {
+            for weight in weights {
+                *weight = weight.clamp(-12.0, 12.0);
+            }
+        }
+        self.win_bias = self.win_bias.clamp(-12.0, 12.0);
+        self.tie_bias = self.tie_bias.clamp(-12.0, 12.0);
+        self.neither_bias = self.neither_bias.clamp(-12.0, 12.0);
+        self.insufficient_context_bias = self.insufficient_context_bias.clamp(-12.0, 12.0);
+    }
+}
+
+fn multiway_pair_features(
+    item_a: &AestheticScore,
+    item_b: &AestheticScore,
+    context_completeness: f64,
+) -> Result<MultiwayPairFeatures, MultiwayModelError> {
+    validate_aesthetic_score(item_a, "item A")
+        .map_err(MultiwayModelError::InvalidAestheticScore)?;
+    validate_aesthetic_score(item_b, "item B")
+        .map_err(MultiwayModelError::InvalidAestheticScore)?;
+    if !context_completeness.is_finite() || !(0.0..=1.0).contains(&context_completeness) {
+        return Err(MultiwayModelError::InvalidContextCompleteness(
+            context_completeness,
+        ));
+    }
+
+    let a = [
+        f64::from(item_a.order),
+        f64::from(item_a.complexity),
+        f64::from(item_a.harmony),
+        f64::from(item_a.birkhoff),
+    ];
+    let b = [
+        f64::from(item_b.order),
+        f64::from(item_b.complexity),
+        f64::from(item_b.harmony),
+        f64::from(item_b.birkhoff),
+    ];
+    let difference = std::array::from_fn(|index| a[index] - b[index]);
+    let absolute_difference = std::array::from_fn(|index| difference[index].abs());
+    let mean = std::array::from_fn(|index| 0.5 * (a[index] + b[index]));
+    let symmetric = [
+        absolute_difference[0],
+        absolute_difference[1],
+        absolute_difference[2],
+        absolute_difference[3],
+        mean[0],
+        mean[1],
+        mean[2],
+        mean[3],
+        context_completeness,
+    ];
+    Ok(MultiwayPairFeatures {
+        difference,
+        symmetric,
+    })
+}
+
+fn dot<const N: usize>(weights: &[f64; N], features: &[f64; N]) -> f64 {
+    weights
+        .iter()
+        .zip(features.iter())
+        .map(|(weight, feature)| weight * feature)
+        .sum()
+}
+
+fn stable_softmax(logits: [f64; 5]) -> [f64; 5] {
+    let max_logit = logits.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+    let mut probabilities = logits.map(|logit| (logit - max_logit).exp());
+    let total = probabilities.iter().sum::<f64>();
+    for probability in &mut probabilities {
+        *probability /= total;
+    }
+    probabilities
+}
+
+fn multiway_source_index(source: PreferenceSource) -> usize {
+    match source {
+        PreferenceSource::Human => 0,
+        PreferenceSource::Population => 1,
+        PreferenceSource::Analyst => 2,
+        PreferenceSource::SelfCritic => 3,
+    }
+}
+
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum MultiwayScoringError {
     EmptyRatings,
