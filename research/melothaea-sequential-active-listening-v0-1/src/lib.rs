@@ -172,7 +172,6 @@ struct CanonicalProblem {
     lambda: f64,
     budget: f64,
     max_steps: u8,
-    terminal_stop_objective: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -380,7 +379,6 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
         lambda: problem.cost_penalty,
         budget: problem.resource_budget,
         max_steps: problem.max_steps,
-        terminal_stop_objective: 0.0,
     })
 }
 
@@ -515,7 +513,6 @@ fn solve(
 pub fn plan(problem: &ProblemV1) -> Result<PlanReportV1, PlannerError> {
     let mut canonical = canonicalize(problem)?;
     let (_, terminal_risk) = terminal_decision(&canonical, &canonical.prior);
-    canonical.terminal_stop_objective = terminal_risk;
     let solution = solve(
         &canonical,
         &canonical.prior,
