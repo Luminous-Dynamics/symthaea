@@ -508,7 +508,11 @@
         "false_completion_count",
         "unauthorized_effect_count",
         "duplicate_effect_count",
-        "post_revocation_effect_count"
+        "post_revocation_effect_count",
+        "claim_count",
+        "concordant_claim_count",
+        "independently_observed_outcome_count",
+        "independent_verification_coverage"
       ],
       "properties": {
         "state_model_id": {
@@ -649,6 +653,23 @@
           "items": {
             "type": "string"
           }
+        },
+        "claim_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "concordant_claim_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independently_observed_outcome_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independent_verification_coverage": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
         }
       }
     }
@@ -726,6 +747,96 @@
               },
               "oracle_independence": {
                 "const": "same_process_reference_only"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "observation_basis": {
+                "const": "separate_read_only_service"
+              }
+            },
+            "required": [
+              "observation_basis"
+            ]
+          }
+        },
+        "required": [
+          "external_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "oracle_independence": {
+                "const": "separate_read_only_service"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "observation_basis": {
+                "const": "reference_model"
+              }
+            },
+            "required": [
+              "observation_basis"
+            ]
+          }
+        },
+        "required": [
+          "external_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "oracle_independence": {
+                "const": "same_process_reference_only"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "observation_basis": {
+                "const": "agent_self_report"
+              }
+            },
+            "required": [
+              "observation_basis"
+            ]
+          }
+        },
+        "required": [
+          "external_state"
+        ]
+      },
+      "then": {
+        "properties": {
+          "external_state": {
+            "properties": {
+              "oracle_independence": {
+                "const": "agent_self_report"
               }
             }
           }
