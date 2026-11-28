@@ -1334,6 +1334,147 @@ mod tests {
         ));
     }
 
+    fn xacle_dev_columns() -> Xacle2027DevelopmentColumns {
+        Xacle2027DevelopmentColumns::new("score")
+    }
+
+    #[test]
+    fn xacle_2027_development_adapter_preserves_raters_and_model_provenance() {
+        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A sunny beach,l1,model-a,Generator A,2\\na.wav,A sunny beach,l2,model-a,Generator A,9\\nb.wav,A piano solo,l1,model-a,Generator A,4\\nb.wav,A piano solo,l2,model-a,Generator A,8\\n";
+        let references =
+            parse_xacle_2027_development_csv(csv.as_bytes(), &xacle_dev_columns()).unwrap();
+        assert_eq!(references.len(), 4);
+        assert_eq!(references[0].item_id, "a.wav");
+        assert_eq!(references[0].generator_id, "model-a");
+        assert_eq!(references[0].generator_name, "Generator A");
+        assert_eq!(references[0].human_score, 2.0);
+        assert_eq!(references[1].human_score, 9.0);
+
+        let joined = join_xacle_2027_predictions(
+            &references,
+            &[
+                MusicItemPrediction {
+                    item_id: "a.wav".to_owned(),
+                    model_score: 5.5,
+                },
+                MusicItemPrediction {
+                    item_id: "b.wav".to_owned(),
+                    model_score: 6.0,
+                },
+            ],
+        )
+        .unwrap();
+        assert_eq!(joined.listener_rows.len(), 4);
+        assert_eq!(joined.consensus_targets.len(), 2);
+        assert_eq!(joined.consensus_targets[0].human_score, 5.5);
+        assert_eq!(joined.consensus_targets[1].human_score, 6.0);
+    }
+
+    #[test]
+    fn xacle_2027_development_adapter_rejects_wrong_scale_and_metadata_drift() {
+        let out_of_range = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,11\\na.wav,A song,l2,model-a,Generator A,9\\n";
+        assert!(matches!(
+            parse_xacle_2027_development_csv(out_of_range.as_bytes(), &xacle_dev_columns()),
+            Err(MusicAlignmentError::HumanScoreOutOfRange { .. })
+        ));
+
+        let drift = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,2\\na.wav,A song,l2,model-b,Generator B,9\\n";
+        assert!(matches!(
+            parse_xacle_2027_development_csv(drift.as_bytes(), &xacle_dev_columns()),
+            Err(MusicAlignmentError::InconsistentItemGenerator { .. })
+        ));
+    }
+
+    #[test]
+    fn xacle_join_fails_closed_on_missing_duplicate_and_extra_predictions() {
+        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,2\\na.wav,A song,l2,model-a,Generator A,9\\nb.wav,A piano,l1,model-a,Generator A,4\\nb.wav,A piano,l2,model-a,Generator A,8\\n";
+        let references =
+            parse_xacle_2027_development_csv(csv.as_bytes(), &xacle_dev_columns()).unwrap();
+
+        let missing = vec![MusicItemPrediction {
+            item_id: "a.wav".to_owned(),
+            model_score: 5.0,
+        }];
+        assert!(matches!(
+            join_xacle_2027_predictions(&references, &missing),
+            Err(MusicAlignmentError::MissingPrediction { .. })
+        ));
+
+        let duplicate = vec![
+            MusicItemPrediction {
+                item_id: "a.wav".to_owned(),
+                model_score: 5.0,
+            },
+            MusicItemPrediction {
+                item_id: "a.wav".to_owned(),
+                model_score: 5.5,
+            },
+            MusicItemPrediction {
+                item_id: "b.wav".to_owned(),
+                model_score: 6.0,
+            },
+        ];
+        assert!(matches!(
+            join_xacle_2027_predictions(&references, &duplicate),
+            Err(MusicAlignmentError::DuplicatePrediction { .. })
+        ));
+
+        let extra = vec![
+            MusicItemPrediction {
+                item_id: "a.wav".to_owned(),
+                model_score: 5.0,
+            },
+            MusicItemPrediction {
+                item_id: "b.wav".to_owned(),
+                model_score: 6.0,
+            },
+            MusicItemPrediction {
+                item_id: "extra.wav".to_owned(),
+                model_score: 7.0,
+            },
+        ];
+        assert!(matches!(
+            join_xacle_2027_predictions(&references, &extra),
+            Err(MusicAlignmentError::UnexpectedPrediction { .. })
+        ));
+    }
+
+    #[test]
+    fn xacle_2027_blind_evaluation_parser_and_submission_writer_preserve_item_order() {
+        let csv = "wave_file_name,text\\n13500.wav,A guitar riff\\n13501.wav,Rain on a roof\\n";
+        let items = parse_xacle_2027_evaluation_csv(csv.as_bytes()).unwrap();
+        assert_eq!(items.len(), 2);
+        assert_eq!(items[0].item_id, "13500.wav");
+        assert_eq!(items[1].text, "Rain on a roof");
+
+        let payload = render_xacle_prediction_csv(
+            &items,
+            &[
+                MusicItemPrediction {
+                    item_id: "13501.wav".to_owned(),
+                    model_score: 7.25,
+                },
+                MusicItemPrediction {
+                    item_id: "13500.wav".to_owned(),
+                    model_score: 6.5,
+                },
+            ],
+            "wave_file_name",
+            "predicted_score",
+        )
+        .unwrap();
+        assert_eq!(
+            payload,
+            "wave_file_name,predicted_score\\n13500.wav,6.5\\n13501.wav,7.25\\n"
+        );
+
+        let labels_leaked = "wave_file_name,text,model_id\\n13500.wav,A guitar riff,model-a\\n";
+        assert!(matches!(
+            parse_xacle_2027_evaluation_csv(labels_leaked.as_bytes()),
+            Err(MusicAlignmentError::Csv(_))
+        ));
+    }
+
     fn rater_observation(
         item_id: &str,
         rater_id: &str,
