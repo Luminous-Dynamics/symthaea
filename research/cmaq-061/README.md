@@ -33,7 +33,7 @@ Deterministic tests cover same-map use, pair-order sign symmetry, pair-order-inv
 
 ## Qualification still required
 
-No local Rust compiler was available during authoring. The exact-head workflow runs formatting, tests, and strict Clippy. Before integrating with CMAQ-057/058, add an end-to-end test that commits evidence first, then commits the encoder version, and a negative control that intentionally uses the next version on the current pair and is rejected by the transaction coordinator.
+No local Rust compiler was available during authoring. The exact-head workflow runs formatting, tests, and strict Clippy. A concrete C061-to-C058 adapter and parent-commit tests are now present below; the exact-head workflow must still compile and execute them. The standalone encoder API still needs a future negative control wired through the production parent transaction coordinator that deliberately attempts to use the staged next version on the current pair.
 
 The next benchmark should compare fixed Fourier, fixed random neural, and previsible-adaptive encoders on identical streams. Report null calibration, power, restricted delay, clipping rate, feature compute, update cost, memory, and worst-family regressions. Do not claim SOTA based on this API or synthetic wiring tests.
 
