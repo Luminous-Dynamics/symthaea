@@ -375,3 +375,12 @@ Do not rank methods on a single accuracy, delay or FLOP figure. Report a Pareto 
 For QCD baselines, preserve each published objective: ARL0-constrained WADD/CADD is not silently scored as anytime FWER. For adaptive acquisition, compare at both matched achieved false-alarm behavior and matched sensor/resource budget. Compare the policy + evidence update pair, not just the scheduler. Where a baseline cannot support a requested guarantee, mark it incompatible rather than relabelling its empirical alert rate.
 
 The resource receipt validates internal structure and provenance, not meter calibration or hardware truth. The resource configuration digest must bind meter model, sampling interval, calibration date, power boundary, inclusion/exclusion rules, runtime instrumentation and overhead protocol. Publish raw telemetry and meter certificates alongside aggregate results.
+
+
+### Deterministic resource distributions
+
+`validate_receipts` now emits per-arm resource distributions in its JSON summary. For each arm it reports measured/missing counts and nearest-rank p50/p95/p99/max for total wall time, live wall time, CPU time, peak memory, bytes ingested/transmitted, sensor observations and wakeups. Named work counters are grouped by name/unit and summarized the same way.
+
+Host and sensor energy are summarized separately for each declared meter method. The method-specific missing count includes runs that used another meter method or did not report energy; it must not be read as “the hardware consumed zero.” Never merge CPU RAPL, GPU NVML, external meter and estimated-model distributions into one scalar. The arm-level resource configuration digest binds the declared instrumentation setup.
+
+This is a distributional reporting layer, not a physical-energy certification: the raw telemetry, meter calibration/provenance and instrumentation-overhead evidence still need to accompany any claimed energy improvement.
