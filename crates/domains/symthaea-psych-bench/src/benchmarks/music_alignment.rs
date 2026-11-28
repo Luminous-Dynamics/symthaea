@@ -101,7 +101,7 @@ pub fn score_music_alignment(
     }
 
     let mut item_ids = HashSet::new();
-    let mut by_generator: BTreeMap<String, Vec<&MusicAlignmentObservation>> = BTreeMap::new();
+    let mut by_generator: BTreeMap<String, Vec<MusicAlignmentObservation>> = BTreeMap::new();
     for (index, observation) in observations.iter().enumerate() {
         if observation.item_id.trim().is_empty() {
             return Err(MusicAlignmentError::EmptyItemId { index });
@@ -127,7 +127,7 @@ pub fn score_music_alignment(
         by_generator
             .entry(observation.generator_id.clone())
             .or_default()
-            .push(observation);
+            .push(observation.clone());
     }
 
     let overall = score_group("overall", observations)?;
@@ -160,8 +160,14 @@ fn score_group(
     let model_ranks = average_ranks(&model);
 
     let pearson_r = pearson(&human, &model).ok_or_else(|| {
-        MusicAlignmentError::ZeroVarianceHuman {
-            group: group_id.to_owned(),
+        if is_constant(&human) {
+            MusicAlignmentError::ZeroVarianceHuman {
+                group: group_id.to_owned(),
+            }
+        } else {
+            MusicAlignmentError::ZeroVarianceModel {
+                group: group_id.to_owned(),
+            }
         }
     })?;
     let spearman_rho = pearson(&human_ranks, &model_ranks).ok_or_else(|| {
@@ -223,6 +229,12 @@ impl ObservationScores for MusicAlignmentObservation {
     fn model_score(&self) -> f64 {
         self.model_score
     }
+}
+
+fn is_constant(values: &[f64]) -> bool {
+    values
+        .first()
+        .is_some_and(|first| values.iter().all(|value| value == first))
 }
 
 fn average_ranks(values: &[f64]) -> Vec<f64> {
