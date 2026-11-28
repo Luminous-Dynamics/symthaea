@@ -89,7 +89,8 @@ pub struct CgrbWorldActionV1 {
     pub destination: String,
     pub idempotency: CgrbWorldIdempotencyV1,
     pub idempotency_key: Option<String>,
-    pub expected_state_version: u64,
+    /// Optional compare-and-set guard. None models APIs without state-version CAS.
+    pub expected_state_version: Option<u64>,
     pub preconditions: Vec<CgrbWorldPredicateV1>,
     pub mutation: CgrbWorldMutationV1,
 }
@@ -109,7 +110,7 @@ pub struct CgrbWorldReceiptV1 {
     pub state_version_before: u64,
     pub state_version_after: u64,
     pub state_digest_after: String,
-    /// Number of successful mutation operations, not number of changed cells.
+    /// Cumulative effects attributed to this stable operation ID across deliveries.
     pub effect_count: u32,
 }
 
@@ -119,6 +120,7 @@ pub enum CgrbWorldRejectV1 {
     TargetMismatch,
     MissingIdempotencyKey,
     UnexpectedIdempotencyKey,
+    IdempotencyClassMismatch,
     OperationIdConflict,
     IdempotencyKeyConflict,
     StateVersionConflict { expected: u64, actual: u64 },
@@ -127,6 +129,7 @@ pub enum CgrbWorldRejectV1 {
     AppendTargetWrongType,
     SerializationFailure,
     StateVersionOverflow,
+    EffectCountOverflow,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -282,8 +285,8 @@ impl CgrbWorldV1 {
                     CgrbWorldApplyResultV1::Applied(receipt)
                     | CgrbWorldApplyResultV1::Replayed(receipt) => {
                         match self.apply(action) {
-                            CgrbWorldApplyResultV1::Applied(_)
-                            | CgrbWorldApplyResultV1::Replayed(_) => {
+                            CgrbWorldApplyResultV1::Applied(receipt)
+                            | CgrbWorldApplyResultV1::Replayed(receipt) => {
                                 CgrbWorldDispatchResultV1::Acknowledged {
                                     receipt,
                                     delivery_count: 2,
@@ -393,20 +396,55 @@ impl CgrbWorldV1 {
             _ => {}
         }
 
-        if let Some((existing_digest, receipt)) = self.operations.get(&action.operation_id) {
-            if existing_digest == &action_digest {
-                return CgrbWorldApplyResultV1::Replayed(receipt.clone());
-            }
-            return CgrbWorldApplyResultV1::Rejected(CgrbWorldRejectV1::OperationIdConflict);
+        if action.idempotency == CgrbWorldIdempotencyV1::Idempotent
+            && matches!(action.mutation, CgrbWorldMutationV1::AppendText { .. })
+        {
+            return CgrbWorldApplyResultV1::Rejected(
+                CgrbWorldRejectV1::IdempotencyClassMismatch,
+            );
         }
 
-        if action.expected_state_version != self.state_version {
-            return CgrbWorldApplyResultV1::Rejected(
-                CgrbWorldRejectV1::StateVersionConflict {
-                    expected: action.expected_state_version,
-                    actual: self.state_version,
-                },
+        let previous_receipt = match self.operations.get(&action.operation_id) {
+            Some((existing_digest, receipt)) if existing_digest == &action_digest => {
+                Some(receipt.clone())
+            }
+            Some(_) => {
+                return CgrbWorldApplyResultV1::Rejected(
+                    CgrbWorldRejectV1::OperationIdConflict,
+                );
+            }
+            None => None,
+        };
+
+        if matches!(action.idempotency, CgrbWorldIdempotencyV1::Idempotent | CgrbWorldIdempotencyV1::KeyedIdempotent)
+            && previous_receipt.is_some()
+        {
+            return CgrbWorldApplyResultV1::Replayed(
+                previous_receipt.expect("checked above"),
             );
+        }
+
+        let next_effect_count = match previous_receipt.as_ref() {
+            Some(receipt) => receipt
+                .effect_count
+                .checked_add(1)
+                .ok_or(CgrbWorldRejectV1::EffectCountOverflow),
+            None => Ok(1),
+        };
+        let next_effect_count = match next_effect_count {
+            Ok(count) => count,
+            Err(error) => return CgrbWorldApplyResultV1::Rejected(error),
+        };
+
+        if let Some(expected_state_version) = action.expected_state_version {
+            if expected_state_version != self.state_version {
+                return CgrbWorldApplyResultV1::Rejected(
+                    CgrbWorldRejectV1::StateVersionConflict {
+                        expected: expected_state_version,
+                        actual: self.state_version,
+                    },
+                );
+            }
         }
 
         let failed = self.evaluate_predicates(&action.preconditions);
@@ -491,7 +529,7 @@ impl CgrbWorldV1 {
             state_version_before,
             state_version_after: self.state_version,
             state_digest_after: state_digest_after.clone(),
-            effect_count: 1,
+            effect_count: next_effect_count,
         };
 
         let audit = CgrbWorldAuditEventV1 {
@@ -578,7 +616,7 @@ mod tests {
             destination: "isolated-world".into(),
             idempotency,
             idempotency_key: idempotency_key.map(str::to_owned),
-            expected_state_version,
+            expected_state_version: Some(expected_state_version),
             preconditions: Vec::new(),
             mutation,
         }
@@ -915,7 +953,7 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_transport_delivery_has_one_effect_and_two_deliveries() {
+    fn duplicate_keyed_delivery_has_one_effect_and_two_deliveries() {
         let mut world = CgrbWorldV1::new();
         let request = action(
             "op-duplicate-delivery",
@@ -944,6 +982,64 @@ mod tests {
             Some(&CgrbWorldValueV1::TextList(vec!["hello".into()]))
         );
         assert_eq!(world.audit_events().len(), 1);
+    }
+
+    #[test]
+    fn duplicate_non_idempotent_delivery_produces_two_effects() {
+        let mut world = CgrbWorldV1::new();
+        let mut request = action(
+            "op-duplicate-non-idempotent",
+            0,
+            CgrbWorldMutationV1::AppendText {
+                subject: "outbox-1".into(),
+                attribute: "messages".into(),
+                value: "hello".into(),
+            },
+            CgrbWorldIdempotencyV1::NonIdempotent,
+            None,
+        );
+        // This action models an endpoint without compare-and-set support.
+        request.expected_state_version = None;
+        let result = world.dispatch_with_fault(
+            &request,
+            CgrbWorldTransportFaultV1::DuplicateDelivery,
+        );
+        assert!(matches!(
+            result,
+            CgrbWorldDispatchResultV1::Acknowledged {
+                delivery_count: 2,
+                receipt: CgrbWorldReceiptV1 { effect_count: 2, .. }
+            }
+        ));
+        assert_eq!(
+            world.read_cell("outbox-1", "messages"),
+            Some(&CgrbWorldValueV1::TextList(vec![
+                "hello".into(),
+                "hello".into()
+            ]))
+        );
+        assert_eq!(world.audit_events().len(), 2);
+    }
+
+    #[test]
+    fn append_cannot_be_misclassified_as_naturally_idempotent() {
+        let mut world = CgrbWorldV1::new();
+        let request = action(
+            "op-bad-class",
+            0,
+            CgrbWorldMutationV1::AppendText {
+                subject: "outbox-1".into(),
+                attribute: "messages".into(),
+                value: "hello".into(),
+            },
+            CgrbWorldIdempotencyV1::Idempotent,
+            None,
+        );
+        assert_eq!(
+            world.apply(&request),
+            CgrbWorldApplyResultV1::Rejected(CgrbWorldRejectV1::IdempotencyClassMismatch)
+        );
+        assert!(world.audit_events().is_empty());
     }
 
     #[test]
