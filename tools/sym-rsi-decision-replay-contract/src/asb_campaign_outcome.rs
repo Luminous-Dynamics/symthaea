@@ -55,6 +55,8 @@ pub struct GateEvaluationRefV1 {
     pub verdict: GateVerdict,
     pub result_artifact_sha256: Option<String>,
     pub evaluator_receipt_sha256: Option<String>,
+    /// Root campaign result/ledger manifest that this gate was computed from.
+    pub campaign_result_manifest_sha256: Option<String>,
 }
 
 impl GateEvaluationRefV1 {
@@ -71,6 +73,11 @@ impl GateEvaluationRefV1 {
                     self.evaluator_receipt_sha256.as_deref(),
                     true,
                 )?;
+                validate_optional_digest(
+                    "gate campaign result manifest digest",
+                    self.campaign_result_manifest_sha256.as_deref(),
+                    true,
+                )?;
             }
             GateVerdict::NotEvaluated => {
                 validate_optional_digest(
@@ -81,6 +88,11 @@ impl GateEvaluationRefV1 {
                 validate_optional_digest(
                     "not-evaluated gate evaluator receipt digest",
                     self.evaluator_receipt_sha256.as_deref(),
+                    false,
+                )?;
+                validate_optional_digest(
+                    "not-evaluated campaign result manifest digest",
+                    self.campaign_result_manifest_sha256.as_deref(),
                     false,
                 )?;
             }
@@ -196,6 +208,13 @@ impl AsBenchCampaignOutcomeV1 {
         }
         self.discovery_gate.validate()?;
         self.learning_gate.validate()?;
+        for gate in [&self.discovery_gate, &self.learning_gate] {
+            if let Some(digest) = gate.campaign_result_manifest_sha256.as_deref() {
+                if digest != self.campaign_result_manifest_sha256 {
+                    return Err("gate evaluation references a different campaign result manifest".into());
+                }
+            }
+        }
         Ok(())
     }
 
@@ -334,15 +353,16 @@ mod tests {
     }
 
     fn gate(gate: CampaignGate, verdict: GateVerdict) -> GateEvaluationRefV1 {
-        let (result_artifact_sha256, evaluator_receipt_sha256) = match verdict {
-            GateVerdict::Passed | GateVerdict::Failed => (Some(h('c')), Some(h('d'))),
-            GateVerdict::NotEvaluated => (None, None),
+        let (result_artifact_sha256, evaluator_receipt_sha256, campaign_result_manifest_sha256) = match verdict {
+            GateVerdict::Passed | GateVerdict::Failed => (Some(h('c')), Some(h('d')), Some(h('f'))),
+            GateVerdict::NotEvaluated => (None, None, None),
         };
         GateEvaluationRefV1 {
             gate,
             verdict,
             result_artifact_sha256,
             evaluator_receipt_sha256,
+            campaign_result_manifest_sha256,
         }
     }
 
@@ -475,9 +495,17 @@ mod tests {
             verdict: GateVerdict::NotEvaluated,
             result_artifact_sha256: Some(h('c')),
             evaluator_receipt_sha256: None,
+            campaign_result_manifest_sha256: None,
         };
         assert!(value.validate().is_err());
         assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn gate_evaluation_must_bind_the_exact_campaign_result_manifest() {
+        let mut value = campaign(&batch());
+        value.learning_gate.campaign_result_manifest_sha256 = Some(h('9'));
+        assert!(value.validate().is_err());
     }
 
     #[test]
