@@ -517,12 +517,32 @@ pub fn verify_f6_replay_and_project(
 /// Result of passing a replay-verified F6 event stream through the actual
 /// transition bridge. The bridge is the canonical authority for monotonic
 /// progress, invocation consumption, observation continuity and cost budgets.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct F6BridgeApplicationReport {
     replay_report: F6ReplayReport,
     initial_progress: BridgeEpisodeProgress,
     final_progress: BridgeEpisodeProgress,
     transition_receipts: Vec<BridgeTransitionReceipt>,
+    evaluator_hidden_effect: SwitchEffect,
+}
+
+impl std::fmt::Debug for F6BridgeApplicationReport {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("F6BridgeApplicationReport")
+            .field("replay_report", &self.replay_report)
+            .field("initial_progress", &self.initial_progress)
+            .field("final_progress", &self.final_progress)
+            .field("transition_receipts", &self.transition_receipts)
+            .field("evaluator_hidden_effect", &"<evaluator-only>")
+            .finish()
+    }
+}
+
+impl F6BridgeApplicationReport {
+    pub(crate) fn verified_hidden_effect(&self) -> SwitchEffect {
+        self.evaluator_hidden_effect
+    }
 }
 
 impl F6BridgeApplicationReport {
@@ -639,6 +659,7 @@ pub fn verify_replay_and_apply_f6_transition_bridge(
         initial_progress,
         final_progress: progress,
         transition_receipts,
+        evaluator_hidden_effect,
     })
 }
 
@@ -983,6 +1004,37 @@ mod tests {
                 .step("east", HiddenAction::Move(Action::East))
                 .expect("move east"),
         ]
+    }
+
+    #[test]
+    fn out_of_family_no_gate_switch_outcome_is_accepted_by_the_concrete_bridge() {
+        let mut executor = F6ReceiptExecutor::new(
+            HiddenMechanicsGame::new(SwitchEffect::OpenNeitherGate, 8)
+                .expect("out-of-family world"),
+            SigningKey::from_bytes(&[0x44; 32]),
+            "5924882e4fc6fc8fd2415396af51676ea9a5591a",
+            "out-of-family-run",
+            "ood-episode",
+        )
+        .expect("executor");
+        let event = executor
+            .step("no-gate-switch", HiddenAction::UseSwitch)
+            .expect("no-gate intervention");
+        assert_eq!(event.outcome_id, "switch.no-gate-opened");
+        let events = std::slice::from_ref(&event);
+        let context = verification_context(events);
+        let report = verify_replay_and_apply_f6_transition_bridge(
+            events,
+            &executor.verifying_key(),
+            &context,
+            SwitchEffect::OpenNeitherGate,
+            8,
+            8,
+        )
+        .expect("valid out-of-family event is bridge-applied");
+        assert_eq!(report.transition_receipts()[0].outcome_id, "switch.no-gate-opened");
+        assert!(!report.replay_report().final_observation.north_gate_open);
+        assert!(!report.replay_report().final_observation.east_gate_open);
     }
 
     #[test]
