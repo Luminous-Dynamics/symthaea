@@ -145,3 +145,10 @@ Each execution receipt distinguishes three data identities:
 The receipt also records the observation count, first alarm, and end reason. An acquisition outage or resource stop before the first observation may legitimately report zero consumed observations; a horizon-complete or alarm-stopped run may not. The verifier requires a stopped-at-alarm policy's first alarm to coincide with its final consumed observation, while a policy that continues monitoring after first declaration can report the first alarm separately.
 
 The verifier now checks common source identity across horizons as well as arms. This prevents one policy/horizon from silently receiving a different source realization while preserving the same replicate ID. It intentionally does not require equal observed subsets: that would invalidate the experiment being conducted in an adaptive-acquisition benchmark.
+
+
+### Global source-block independence keys
+
+For `source_common_cause_block` designs, the independent-unit key is the pinned source-data manifest + source-block manifest + replicate/block index. It is not scenario ID + replicate ID. If several scenario definitions reuse the same physical source blocks, the plan and receipt summary count each block only once. The receipt validator requires the same canonical block ID for the same global source key and rejects a block ID reused for different replicate indices. Generated full-horizon streams continue to use scenario ID + replicate ID because their seed includes the scenario ID.
+
+This prevents multi-scenario variants, repeated windows or alternate labels from inflating the nominal independent sample size.
