@@ -558,6 +558,108 @@ mod tests {
         EncoderRenewalMonitor::new(encoder, parent(64), 0.01, 0.001).unwrap()
     }
 
+    struct FailingJournal;
+
+    impl EvidenceJournal for FailingJournal {
+        fn append(&mut self, _entry: &EncoderRenewalJournalEntry) -> Result<(), String> {
+            Err("injected fsync/append uncertainty".into())
+        }
+    }
+
+    #[test]
+    fn synced_jsonl_journal_replays_encoder_and_c058_from_genesis() {
+        let path = std::env::temp_dir().join(format!(
+            "cmaq061-renewal-journal-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        let mut source = adapter();
+        {
+            let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
+            source.observe_pair_with_journal(
+                1,
+                "pair-1",
+                &[0.25],
+                &[0.2, 0.4],
+                &[0.7, -0.1],
+                &mut journal,
+            ).unwrap();
+            source.observe_pair_with_journal(
+                2,
+                "pair-2",
+                &[-0.5],
+                &[0.1, -0.2],
+                &[0.3, 0.6],
+                &mut journal,
+            ).unwrap();
+        }
+
+        let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
+        assert_eq!(entries.len(), 2);
+        let mut replay = adapter();
+        replay.replay_verified(&entries).unwrap();
+
+        assert_eq!(replay.encoder_version(), source.encoder_version());
+        assert_eq!(replay.encoder_digest(), source.encoder_digest());
+        assert_eq!(replay.observations_seen(), source.observations_seen());
+        assert_eq!(replay.parent().policy_trace_sha256(), source.parent().policy_trace_sha256());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn uncertain_journal_append_quarantines_after_parent_memory_commit() {
+        let mut monitor = adapter();
+        let result = monitor.observe_pair_with_journal(
+            1,
+            "pair-1",
+            &[0.25],
+            &[0.2, 0.4],
+            &[0.7, -0.1],
+            &mut FailingJournal,
+        );
+        assert!(matches!(
+            result,
+            Err(EncoderRenewalError::JournalWriteFailed(_))
+        ));
+        assert_eq!(monitor.encoder_version(), 0);
+        // C058 may already be ahead in memory; the combined monitor must halt.
+        assert_eq!(monitor.observations_seen(), 1);
+        assert!(monitor.is_quarantined());
+    }
+
+    #[test]
+    fn replay_rejects_tampered_receipt_before_advancing_encoder() {
+        let path = std::env::temp_dir().join(format!(
+            "cmaq061-tampered-journal-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+
+        let mut source = adapter();
+        {
+            let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
+            source.observe_pair_with_journal(
+                1,
+                "pair-1",
+                &[0.25],
+                &[0.2, 0.4],
+                &[0.7, -0.1],
+                &mut journal,
+            ).unwrap();
+        }
+        let mut entries = JsonlEvidenceJournal::read_all(&path).unwrap();
+        entries[0].receipt.factor_sha256 = "0".repeat(64);
+
+        let mut replay = adapter();
+        let result = replay.replay_verified(&entries);
+        assert!(matches!(result, Err(EncoderRenewalError::ReplayMismatch(_))));
+        assert_eq!(replay.encoder_version(), 0);
+        assert_eq!(replay.observations_seen(), 1);
+        assert!(replay.is_quarantined());
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn parent_c058_commit_receipt_advances_encoder_after_matching_context_pair() {
         let mut monitor = adapter();
