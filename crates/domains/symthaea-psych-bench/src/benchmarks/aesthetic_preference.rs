@@ -628,6 +628,396 @@ pub fn select_multiway_preference_queries(
     })
 }
 
+
+/// Evaluator-side candidate response for sequential five-outcome personalization.
+/// The observed response is not copied into the acquisition candidate passed
+/// to the selector; it is read only after the question has been selected.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveMultiwayPreferenceCandidate {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub item_a: AestheticScore,
+    pub item_b: AestheticScore,
+    pub context_completeness: f64,
+    pub observed_response: MultiwayPairwiseResponse,
+    pub confidence: f64,
+    pub cost_units: f64,
+}
+
+/// One disjoint held-out pair for evaluating a target user after every query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveMultiwayPreferenceHeldOutPair {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub item_a: AestheticScore,
+    pub item_b: AestheticScore,
+    pub context_completeness: f64,
+    pub observed_response: MultiwayPairwiseResponse,
+}
+
+/// Sequential multiway elicitation limits.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ActiveMultiwayPreferenceSessionConfig {
+    pub max_queries: usize,
+    pub max_cost_units: f64,
+}
+
+/// Held-out metrics after a given number of elicited comparisons.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveMultiwayPreferenceCheckpoint {
+    pub queries_asked: usize,
+    pub cost_used: f64,
+    pub held_out_metrics: MultiwayPairwiseMetrics,
+}
+
+/// Sequential replay result. The initial model is cloned and remains unmodified.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ActiveMultiwayPreferenceSessionResult {
+    pub strategy: MultiwayAcquisitionStrategy,
+    pub selected_queries: Vec<SelectedMultiwayPreferenceQuery>,
+    /// Includes a zero-query baseline checkpoint.
+    pub checkpoints: Vec<ActiveMultiwayPreferenceCheckpoint>,
+    pub total_cost_units: f64,
+    pub remaining_cost_units: f64,
+    pub final_examples_seen: usize,
+}
+
+/// Fail-closed errors for the sequential five-outcome replay.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ActiveMultiwayPreferenceSessionError {
+    EmptyRaterId,
+    EmptyCandidates,
+    EmptyHeldOut,
+    InvalidBudget,
+    EmptyQueryId { query_id: String },
+    EmptyItemId { query_id: String },
+    SameItem { query_id: String },
+    DuplicateQueryId { query_id: String },
+    DuplicateComparisonPair { item_a_id: String, item_b_id: String },
+    CandidateHeldOutQueryOverlap { query_id: String },
+    CandidateHeldOutPairOverlap { item_a_id: String, item_b_id: String },
+    InvalidConfidence { query_id: String, confidence: f64 },
+    InvalidCost { query_id: String, cost_units: f64 },
+    Model(MultiwayModelError),
+    Acquisition(MultiwayAcquisitionError),
+    Scoring(MultiwayScoringError),
+}
+
+impl fmt::Display for ActiveMultiwayPreferenceSessionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRaterId => write!(f, "target rater ID must not be empty"),
+            Self::EmptyCandidates => write!(f, "at least one active multiway candidate is required"),
+            Self::EmptyHeldOut => write!(f, "at least one multiway held-out comparison is required"),
+            Self::InvalidBudget => write!(f, "active multiway preference session budget is invalid"),
+            Self::EmptyQueryId { query_id } => write!(f, "empty query ID: {query_id}"),
+            Self::EmptyItemId { query_id } => write!(f, "query {query_id} has an empty item ID"),
+            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
+            Self::DuplicateComparisonPair { item_a_id, item_b_id } => {
+                write!(f, "comparison pair {item_a_id}/{item_b_id} occurs more than once")
+            }
+            Self::CandidateHeldOutQueryOverlap { query_id } => {
+                write!(f, "query {query_id} occurs in both acquisition and held-out sets")
+            }
+            Self::CandidateHeldOutPairOverlap { item_a_id, item_b_id } => {
+                write!(f, "comparison pair {item_a_id}/{item_b_id} occurs in both acquisition and held-out sets")
+            }
+            Self::InvalidConfidence { query_id, confidence } => {
+                write!(f, "query {query_id} has invalid confidence {confidence}")
+            }
+            Self::InvalidCost { query_id, cost_units } => {
+                write!(f, "query {query_id} has invalid interaction cost {cost_units}")
+            }
+            Self::Model(error) => write!(f, "multiway model failed: {error}"),
+            Self::Acquisition(error) => write!(f, "multiway acquisition failed: {error}"),
+            Self::Scoring(error) => write!(f, "multiway held-out scoring failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for ActiveMultiwayPreferenceSessionError {}
+
+impl From<MultiwayModelError> for ActiveMultiwayPreferenceSessionError {
+    fn from(value: MultiwayModelError) -> Self {
+        Self::Model(value)
+    }
+}
+
+impl From<MultiwayAcquisitionError> for ActiveMultiwayPreferenceSessionError {
+    fn from(value: MultiwayAcquisitionError) -> Self {
+        Self::Acquisition(value)
+    }
+}
+
+impl From<MultiwayScoringError> for ActiveMultiwayPreferenceSessionError {
+    fn from(value: MultiwayScoringError) -> Self {
+        Self::Scoring(value)
+    }
+}
+
+/// Replay sequential five-outcome active preference learning for one rater.
+///
+/// The candidate answer remains evaluator-side until selection completes.
+/// After one response is revealed, the target model is updated and held-out
+/// metrics are recomputed. Candidate and held-out comparison-pairs are kept
+/// disjoint even if their query IDs differ. The input population prior is
+/// cloned, not mutated. Held-out labels are used only by the scoring path.
+///
+/// For live interaction, provide the actual participant response after the
+/// selected query instead of reading an offline fixture's observed response.
+pub fn run_active_multiway_preference_session(
+    initial_model: &MultiwayPreferenceModel,
+    target_rater_id: &str,
+    candidates: &[ActiveMultiwayPreferenceCandidate],
+    held_out: &[ActiveMultiwayPreferenceHeldOutPair],
+    config: ActiveMultiwayPreferenceSessionConfig,
+    strategy: MultiwayAcquisitionStrategy,
+) -> Result<ActiveMultiwayPreferenceSessionResult, ActiveMultiwayPreferenceSessionError> {
+    if target_rater_id.trim().is_empty() {
+        return Err(ActiveMultiwayPreferenceSessionError::EmptyRaterId);
+    }
+    if candidates.is_empty() {
+        return Err(ActiveMultiwayPreferenceSessionError::EmptyCandidates);
+    }
+    if held_out.is_empty() {
+        return Err(ActiveMultiwayPreferenceSessionError::EmptyHeldOut);
+    }
+    if config.max_queries == 0
+        || !config.max_cost_units.is_finite()
+        || config.max_cost_units <= 0.0
+    {
+        return Err(ActiveMultiwayPreferenceSessionError::InvalidBudget);
+    }
+
+    let mut query_ids = HashSet::new();
+    let mut candidate_pairs = HashSet::new();
+    for candidate in candidates {
+        validate_active_multiway_pair(
+            &candidate.query_id,
+            &candidate.item_a_id,
+            &candidate.item_b_id,
+            &candidate.item_a,
+            &candidate.item_b,
+            candidate.context_completeness,
+        )?;
+        if !candidate.confidence.is_finite() || !(0.0..=1.0).contains(&candidate.confidence) {
+            return Err(ActiveMultiwayPreferenceSessionError::InvalidConfidence {
+                query_id: candidate.query_id.clone(),
+                confidence: candidate.confidence,
+            });
+        }
+        if !candidate.cost_units.is_finite() || candidate.cost_units <= 0.0 {
+            return Err(ActiveMultiwayPreferenceSessionError::InvalidCost {
+                query_id: candidate.query_id.clone(),
+                cost_units: candidate.cost_units,
+            });
+        }
+        if !query_ids.insert(candidate.query_id.clone()) {
+            return Err(ActiveMultiwayPreferenceSessionError::DuplicateQueryId {
+                query_id: candidate.query_id.clone(),
+            });
+        }
+        let pair = canonical_item_pair(&candidate.item_a_id, &candidate.item_b_id);
+        if !candidate_pairs.insert(pair) {
+            return Err(ActiveMultiwayPreferenceSessionError::DuplicateComparisonPair {
+                item_a_id: candidate.item_a_id.clone(),
+                item_b_id: candidate.item_b_id.clone(),
+            });
+        }
+    }
+
+    let mut held_out_query_ids = HashSet::new();
+    let mut held_out_pairs = HashSet::new();
+    for pair in held_out {
+        validate_active_multiway_pair(
+            &pair.query_id,
+            &pair.item_a_id,
+            &pair.item_b_id,
+            &pair.item_a,
+            &pair.item_b,
+            pair.context_completeness,
+        )?;
+        if !held_out_query_ids.insert(pair.query_id.clone()) {
+            return Err(ActiveMultiwayPreferenceSessionError::DuplicateQueryId {
+                query_id: pair.query_id.clone(),
+            });
+        }
+        if query_ids.contains(&pair.query_id) {
+            return Err(ActiveMultiwayPreferenceSessionError::CandidateHeldOutQueryOverlap {
+                query_id: pair.query_id.clone(),
+            });
+        }
+        let pair_key = canonical_item_pair(&pair.item_a_id, &pair.item_b_id);
+        if candidate_pairs.contains(&pair_key) || !held_out_pairs.insert(pair_key) {
+            return Err(ActiveMultiwayPreferenceSessionError::CandidateHeldOutPairOverlap {
+                item_a_id: pair.item_a_id.clone(),
+                item_b_id: pair.item_b_id.clone(),
+            });
+        }
+    }
+
+    let mut model = initial_model.clone();
+    let mut selected_ids = HashSet::new();
+    let mut selected_queries = Vec::new();
+    let mut checkpoints = Vec::new();
+    let mut total_cost = 0.0;
+
+    checkpoints.push(ActiveMultiwayPreferenceCheckpoint {
+        queries_asked: 0,
+        cost_used: 0.0,
+        held_out_metrics: score_active_multiway_holdout(
+            &model,
+            target_rater_id,
+            held_out,
+        )?,
+    });
+
+    while selected_queries.len() < config.max_queries {
+        let remaining_budget = config.max_cost_units - total_cost;
+        if remaining_budget <= 1e-12 {
+            break;
+        }
+
+        let mut available = Vec::new();
+        for candidate in candidates {
+            if selected_ids.contains(&candidate.query_id) {
+                continue;
+            }
+            available.push(MultiwayPreferenceQueryCandidate {
+                query_id: candidate.query_id.clone(),
+                item_a_id: candidate.item_a_id.clone(),
+                item_b_id: candidate.item_b_id.clone(),
+                item_a: candidate.item_a,
+                item_b: candidate.item_b,
+                context_completeness: candidate.context_completeness,
+                cost_units: candidate.cost_units,
+            });
+        }
+        if available.is_empty() {
+            break;
+        }
+
+        let acquisition = select_multiway_preference_queries(
+            &model,
+            &available,
+            MultiwayAcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: remaining_budget,
+            },
+            strategy,
+        )?;
+        let Some(mut selected) = acquisition.selected.into_iter().next() else {
+            break;
+        };
+
+        let chosen = candidates
+            .iter()
+            .find(|candidate| candidate.query_id == selected.query_id)
+            .ok_or_else(|| ActiveMultiwayPreferenceSessionError::DuplicateQueryId {
+                query_id: selected.query_id.clone(),
+            })?;
+
+        // Evaluator-held response is first read after the comparison is chosen.
+        model.train_pairwise(
+            &chosen.item_a,
+            &chosen.item_b,
+            chosen.observed_response,
+            chosen.context_completeness,
+            chosen.confidence,
+            PreferenceSource::Human,
+        )?;
+        selected_ids.insert(chosen.query_id.clone());
+        total_cost += chosen.cost_units;
+        selected.rank = selected_queries.len() + 1;
+        selected_queries.push(selected);
+
+        checkpoints.push(ActiveMultiwayPreferenceCheckpoint {
+            queries_asked: selected_queries.len(),
+            cost_used: total_cost,
+            held_out_metrics: score_active_multiway_holdout(
+                &model,
+                target_rater_id,
+                held_out,
+            )?,
+        });
+    }
+
+    Ok(ActiveMultiwayPreferenceSessionResult {
+        strategy,
+        selected_queries,
+        checkpoints,
+        total_cost_units: total_cost,
+        remaining_cost_units: (config.max_cost_units - total_cost).max(0.0),
+        final_examples_seen: model.examples_seen(),
+    })
+}
+
+fn validate_active_multiway_pair(
+    query_id: &str,
+    item_a_id: &str,
+    item_b_id: &str,
+    item_a: &AestheticScore,
+    item_b: &AestheticScore,
+    context_completeness: f64,
+) -> Result<(), ActiveMultiwayPreferenceSessionError> {
+    if query_id.trim().is_empty() {
+        return Err(ActiveMultiwayPreferenceSessionError::EmptyQueryId {
+            query_id: query_id.to_owned(),
+        });
+    }
+    if item_a_id.trim().is_empty() || item_b_id.trim().is_empty() {
+        return Err(ActiveMultiwayPreferenceSessionError::EmptyItemId {
+            query_id: query_id.to_owned(),
+        });
+    }
+    if item_a_id == item_b_id {
+        return Err(ActiveMultiwayPreferenceSessionError::SameItem {
+            query_id: query_id.to_owned(),
+        });
+    }
+    // Uses the exact feature validation path employed by the learner.
+    multiway_pair_features(item_a, item_b, context_completeness)?;
+    Ok(())
+}
+
+fn canonical_item_pair(item_a_id: &str, item_b_id: &str) -> (String, String) {
+    if item_a_id <= item_b_id {
+        (item_a_id.to_owned(), item_b_id.to_owned())
+    } else {
+        (item_b_id.to_owned(), item_a_id.to_owned())
+    }
+}
+
+fn score_active_multiway_holdout(
+    model: &MultiwayPreferenceModel,
+    rater_id: &str,
+    held_out: &[ActiveMultiwayPreferenceHeldOutPair],
+) -> Result<MultiwayPairwiseMetrics, ActiveMultiwayPreferenceSessionError> {
+    let ratings = held_out
+        .iter()
+        .map(|pair| MultiwayPairwiseRating {
+            query_id: pair.query_id.clone(),
+            rater_id: rater_id.to_owned(),
+            response: pair.observed_response,
+        })
+        .collect::<Vec<_>>();
+    let mut predictions = Vec::with_capacity(held_out.len());
+    for pair in held_out {
+        let prediction = model.predict_for_rater(
+            &pair.query_id,
+            rater_id,
+            &pair.item_a,
+            &pair.item_b,
+            pair.context_completeness,
+        )?;
+        predictions.push(prediction);
+    }
+    Ok(score_multiway_personalized(&ratings, &predictions)?)
+}
+
 fn categorical_entropy(probabilities: &[f64; 5]) -> f64 {
     probabilities
         .iter()
