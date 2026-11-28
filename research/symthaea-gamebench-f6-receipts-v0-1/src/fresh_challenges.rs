@@ -108,6 +108,41 @@ pub struct F6FreshChallengeBatch {
     pub manifest: F6FreshGenerationManifest,
 }
 
+/// A challenge bundle whose public packet, sealed oracle and manifest have
+/// been deterministically regenerated from the evaluator-held seed and exact
+/// config. Its private field prevents callers from constructing an audited
+/// wrapper around unverified artifacts.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6AuditedFreshChallengeBatch {
+    batch: F6FreshChallengeBatch,
+}
+
+impl F6AuditedFreshChallengeBatch {
+    pub fn public_packet(&self) -> &F6PublicChallengePacket {
+        &self.batch.public_packet
+    }
+
+    pub fn manifest(&self) -> &F6FreshGenerationManifest {
+        &self.batch.manifest
+    }
+
+    pub(crate) fn task(&self, item_id: &str) -> Option<&F6PublicTask> {
+        self.batch
+            .public_packet
+            .tasks
+            .iter()
+            .find(|task| task.item_id == item_id)
+    }
+
+    pub(crate) fn truth(&self, item_id: &str) -> Option<&F6SealedTaskTruth> {
+        self.batch
+            .sealed_oracle
+            .task_truth
+            .iter()
+            .find(|truth| truth.item_id == item_id)
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6FreshGenerationError {
     EmptyBatchId,
@@ -306,6 +341,20 @@ pub fn generate_f6_fresh_challenges(
 
 /// Offline deterministic audit: regenerate from the sealed evaluator seed
 /// and require exact structural/digest equality across all three artifacts.
+/// Regenerate and verify the complete public/oracle/manifest bundle,
+/// then return a wrapper that the evaluator scorecard accepts. Freshness and
+/// custody claims remain limited to this deterministic audit: the caller must
+/// separately trust the seed/config source and checkpoint/generator issuer.
+pub fn verify_and_audit_f6_fresh_challenge_batch(
+    config: &F6FreshChallengeConfig,
+    batch: &F6FreshChallengeBatch,
+) -> Result<F6AuditedFreshChallengeBatch, F6FreshGenerationError> {
+    audit_f6_fresh_challenge_batch(config, batch)?;
+    Ok(F6AuditedFreshChallengeBatch {
+        batch: batch.clone(),
+    })
+}
+
 pub fn audit_f6_fresh_challenge_batch(
     config: &F6FreshChallengeConfig,
     batch: &F6FreshChallengeBatch,
