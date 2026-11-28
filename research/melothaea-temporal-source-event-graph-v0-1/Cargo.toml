@@ -1,0 +1,15 @@
+[package]
+name = "melothaea-temporal-source-event-graph"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Temporal source/event hypergraph evaluator for Melothaea"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.150"
