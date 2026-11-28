@@ -184,17 +184,17 @@ pub fn score_pairwise_population(
         })?;
         query_ids.insert(rating.query_id.clone());
         rater_ids.insert(rating.rater_id.clone());
-        let outcome_a = f64::from(rating.choice == PairwiseChoice::A);
+        let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += usize::from(is_correct);
+        correct += if is_correct { 1 } else { 0 };
         let sums = query_sums
             .entry(rating.query_id.clone())
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += usize::from(is_correct);
+        sums.2 += if is_correct { 1 } else { 0 };
         sums.3 += 1;
     }
 
@@ -459,6 +459,7 @@ pub enum AcquisitionError {
     CovarianceRequired,
     NonFiniteCovariance { row: usize, column: usize },
     AsymmetricCovariance { row: usize, column: usize },
+    NonPositiveSemidefiniteCovariance { pivot: usize, value: f64 },
     NegativePredictiveVariance { query_id: String, value: f64 },
 }
 
@@ -488,6 +489,10 @@ impl fmt::Display for AcquisitionError {
             Self::AsymmetricCovariance { row, column } => {
                 write!(f, "covariance is not symmetric at ({row}, {column})")
             }
+            Self::NonPositiveSemidefiniteCovariance { pivot, value } => write!(
+                f,
+                "covariance is not positive semidefinite at pivot {pivot}: {value}"
+            ),
             Self::NegativePredictiveVariance { query_id, value } => write!(
                 f,
                 "query {query_id} has negative parameter predictive variance {value}"
@@ -665,6 +670,161 @@ fn validate_candidate(
     Ok(())
 }
 
+/// One historical pairwise observation used to estimate the local logistic
+/// Hessian. The feature difference is x_A - x_B; confidence_weight is a
+/// non-negative reliability weight supplied by the evaluator.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PreferenceCovarianceObservation {
+    pub feature_difference: [f64; 4],
+    pub confidence_weight: f64,
+}
+
+/// Estimate a Laplace/Fisher covariance for the four preference coefficients.
+///
+/// The precision matrix is prior_precision*I + sum(confidence*p*(1-p)*x*x^T),
+/// where p is the current logistic probability from weights and x is the
+/// centered feature difference. The returned matrix is the inverse precision.
+/// This is a local approximation, not a full posterior over arbitrary taste
+/// functions. For an empty observation set it returns I/prior_precision.
+pub fn estimate_preference_covariance(
+    weights: &[f64; 4],
+    observations: &[PreferenceCovarianceObservation],
+    prior_precision: f64,
+) -> Result<PreferenceCovariance, CovarianceEstimationError> {
+    if !prior_precision.is_finite() || prior_precision <= 0.0 {
+        return Err(CovarianceEstimationError::InvalidPriorPrecision(prior_precision));
+    }
+    for (index, weight) in weights.iter().enumerate() {
+        if !weight.is_finite() {
+            return Err(CovarianceEstimationError::NonFiniteWeight { index });
+        }
+    }
+
+    let mut precision = [[0.0; 4]; 4];
+    for (index, row) in precision.iter_mut().enumerate() {
+        row[index] = prior_precision;
+    }
+
+    for (observation_index, observation) in observations.iter().enumerate() {
+        if !observation.confidence_weight.is_finite()
+            || observation.confidence_weight < 0.0
+        {
+            return Err(CovarianceEstimationError::InvalidConfidence {
+                observation_index,
+                value: observation.confidence_weight,
+            });
+        }
+        for (feature_index, value) in observation.feature_difference.iter().enumerate() {
+            if !value.is_finite() {
+                return Err(CovarianceEstimationError::NonFiniteFeature {
+                    observation_index,
+                    feature_index,
+                });
+            }
+        }
+        let logit = weights
+            .iter()
+            .zip(observation.feature_difference)
+            .map(|(weight, feature)| weight * feature)
+            .sum::<f64>()
+            .clamp(-30.0, 30.0);
+        let probability = 1.0 / (1.0 + (-logit).exp());
+        let fisher_weight =
+            observation.confidence_weight * probability * (1.0 - probability);
+        for row in 0..4 {
+            for column in 0..4 {
+                precision[row][column] += fisher_weight
+                    * observation.feature_difference[row]
+                    * observation.feature_difference[column];
+            }
+        }
+    }
+
+    invert_matrix_4x4(precision)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum CovarianceEstimationError {
+    InvalidPriorPrecision(f64),
+    NonFiniteWeight { index: usize },
+    InvalidConfidence { observation_index: usize, value: f64 },
+    NonFiniteFeature { observation_index: usize, feature_index: usize },
+    SingularPrecisionMatrix { pivot: usize },
+}
+
+impl fmt::Display for CovarianceEstimationError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidPriorPrecision(value) => {
+                write!(f, "prior precision must be finite and positive, got {value}")
+            }
+            Self::NonFiniteWeight { index } => write!(f, "preference weight {index} is not finite"),
+            Self::InvalidConfidence { observation_index, value } => write!(
+                f,
+                "confidence weight for observation {observation_index} must be finite and non-negative, got {value}"
+            ),
+            Self::NonFiniteFeature { observation_index, feature_index } => write!(
+                f,
+                "feature {feature_index} for observation {observation_index} is not finite"
+            ),
+            Self::SingularPrecisionMatrix { pivot } => {
+                write!(f, "precision matrix is singular at pivot {pivot}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for CovarianceEstimationError {}
+
+fn invert_matrix_4x4(
+    matrix: [[f64; 4]; 4],
+) -> Result<PreferenceCovariance, CovarianceEstimationError> {
+    let mut left = matrix;
+    let mut right = [
+        [1.0, 0.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0, 0.0],
+        [0.0, 0.0, 1.0, 0.0],
+        [0.0, 0.0, 0.0, 1.0],
+    ];
+
+    for pivot_column in 0..4 {
+        let pivot_row = (pivot_column..4)
+            .max_by(|left_row, right_row| {
+                left[*left_row][pivot_column]
+                    .abs()
+                    .total_cmp(&left[*right_row][pivot_column].abs())
+            })
+            .unwrap_or(pivot_column);
+        if left[pivot_row][pivot_column].abs() < 1e-14 {
+            return Err(CovarianceEstimationError::SingularPrecisionMatrix {
+                pivot: pivot_column,
+            });
+        }
+        if pivot_row != pivot_column {
+            left.swap(pivot_row, pivot_column);
+            right.swap(pivot_row, pivot_column);
+        }
+
+        let pivot = left[pivot_column][pivot_column];
+        for column in 0..4 {
+            left[pivot_column][column] /= pivot;
+            right[pivot_column][column] /= pivot;
+        }
+        for row in 0..4 {
+            if row == pivot_column {
+                continue;
+            }
+            let factor = left[row][pivot_column];
+            for column in 0..4 {
+                left[row][column] -= factor * left[pivot_column][column];
+                right[row][column] -= factor * right[pivot_column][column];
+            }
+        }
+    }
+
+    Ok(right)
+}
+
 fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionError> {
     for row in 0..4 {
         for column in 0..4 {
@@ -673,6 +833,34 @@ fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionE
             }
             if (matrix[row][column] - matrix[column][row]).abs() > 1e-10 {
                 return Err(AcquisitionError::AsymmetricCovariance { row, column });
+            }
+        }
+    }
+
+    // Cholesky-like positive-semidefinite check that also supports zero
+    // eigenvalues (a singular covariance can be legitimate).
+    let mut lower = [[0.0; 4]; 4];
+    for row in 0..4 {
+        for column in 0..=row {
+            let mut value = matrix[row][column];
+            for inner in 0..column {
+                value -= lower[row][inner] * lower[column][inner];
+            }
+            if row == column {
+                if value < -1e-10 {
+                    return Err(AcquisitionError::NonPositiveSemidefiniteCovariance {
+                        pivot: row,
+                        value,
+                    });
+                }
+                lower[row][column] = value.max(0.0).sqrt();
+            } else if lower[column][column] > 1e-10 {
+                lower[row][column] = value / lower[column][column];
+            } else if value.abs() > 1e-10 {
+                return Err(AcquisitionError::NonPositiveSemidefiniteCovariance {
+                    pivot: column,
+                    value,
+                });
             }
         }
     }
