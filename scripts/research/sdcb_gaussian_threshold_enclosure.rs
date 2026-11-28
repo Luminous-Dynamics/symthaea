@@ -633,7 +633,7 @@ mod tests {
     fn unsupported_tail_and_invalid_noise_fail_closed() {
         let constants = normal_constants().unwrap();
         assert_eq!(
-            normal_cdf_enclose(parse_fixed("1.01").unwrap(), constants),
+            normal_cdf_enclose(parse_fixed("2.41").unwrap(), constants),
             Err(Error::StandardizedArgumentOutOfRange)
         );
         let (mean_a, mean_b, threshold) = fixture_means().unwrap();
