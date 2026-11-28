@@ -162,7 +162,7 @@ These should be separate benchmark tracks with their own contracts and denominat
 
 ## 11. Claim boundary
 
-This document is a design specification. It adds no executable verifier, environment adapter, cryptographic implementation, test result, benchmark score, or safety certification. The exact F6 source path and API must be inspected before implementation. All proposed gates remain unqualified until run against exact source heads with reproducible receipts.
+This document remains a research specification. The actual F6 source path has since been located in PR #14138, and an unqualified first event-capture/replay implementation is tracked in [PR #14336](https://github.com/Luminous-Dynamics/symthaea/pull/14336). That implementation is not yet wired into PR #14259's domain transition contract; does not provide durable exactly-once execution, key lifecycle, independent process isolation, or a qualified verifier; and has authored but unexecuted tests. All proposed gates remain unqualified until exact-head Rust 1.96 checks, independent review, durable event/recovery tests and reproducible receipts pass.
 
 
 ## 12. New benchmark primitive: decision-distinguishability frontier
@@ -215,3 +215,80 @@ Keep the v0.1 targets in the parent specification as the initial qualification h
 - report the DSEC gap (actual candidate cost minus the relevant oracle bound) with paired uncertainty intervals.
 
 These stretch targets should be retained only if a pilot power analysis shows that the task count and seed count can distinguish the proposed effect sizes. Do not tune the holdout after inspecting candidate results.
+
+
+## 15. DSEC formal contract and novelty boundary
+
+Decision-aware experiment design is an established research direction; this programme must not claim to invent it. Relevant prior work includes:
+
+- [Active learning for optimal intervention design in causal models](https://www.nature.com/articles/s42256-023-00719-0) (Nature Machine Intelligence, 2023), which selects interventions to improve a downstream causal target under a Bayesian model.
+- [Decision-Focused Sequential Experimental Design](https://arxiv.org/abs/2602.05340) (2026), which explicitly addresses the mismatch between prediction uncertainty and downstream decision loss.
+- [Robust Bayesian Decision Making under Adversarial Uncertainty](https://arxiv.org/abs/2607.08590) (2026), which considers sequential decision-aware acquisition when unmodelled effects may destabilize nominally optimal decisions.
+- [ACED-Bench](https://arxiv.org/abs/2610.14381) and [Heuresis](https://arxiv.org/abs/2610.22846), which evaluate experiment choice, evidence retention, stopping and data-grounded causal model revision.
+
+The proposed contribution is narrower and should be stated precisely: an executable, finite-support benchmark for **decision-sufficient investigation under persistent, costed, state-changing interventions**, with (i) exact action-equivalence and bounded-regret stopping criteria, (ii) set-valued prior-free as well as Bayesian tracks where priors are defensible, (iii) authenticated and replay-checked transition evidence, and (iv) independent evaluator custody. The name DSEC is a proposed benchmark metric, not a claim that no prior decision-aware experiment-cost metric exists.
+
+Let the evaluator-compatible world support after public history h be W(h), legal terminal decisions be A, and terminal loss be L(a,w). Define L*(w)=min over a in A of L(a,w). The exact optimal action set in world w is A*(w)={a in A : L(a,w)=L*(w)}.
+
+An information state is **exactly decision-sufficient** when the intersection over w in W(h) of A*(w) is non-empty. An ε-decision-sufficient state is one where the minimum over a in A of the maximum over w in W(h) of [L(a,w)-L*(w)] is at most ε. The task manifest must declare which criterion is in force; do not silently mix exact and approximate sufficiency.
+
+For an admissible contingent intervention policy π, let Wπ(ℓ) be the compatible support at each reachable terminal public history ℓ and C(π,w) the vector of resource costs along world w. A prior-free robust DSEC frontier is the set of Pareto-minimal worst-case cost vectors over policies whose every reachable terminal history is ε-decision-sufficient and meets the hard intervention constraints. It may be reported as a scalar only after the task declares a valid scalar cost or a set of component-wise budgets. A Bayesian expected-cost variant additionally requires a preregistered prior/likelihood model and a declared chance/risk threshold; it must never be substituted for the prior-free result.
+
+**Unreachable sufficiency** must be explicit: if no admissible policy reaches the declared terminal criterion, report infeasible rather than infinite cost hidden inside an aggregate. If no probe is required, the frontier includes the zero-cost policy. If a scalarized cost is not justified, compare resource-vector dominance and the full Pareto frontier; do not manufacture a weighted score.
+
+Implementation should reuse #13571's prior-free finite-horizon policy oracle and #14161's intervention/experiment co-design. DSEC is a metric / frontier adapter over those authorities, not permission to create a competing DP solver. A first implementation can enumerate the bounded component-wise budget frontier and cross-check tiny worlds against the independently written exhaustive policy-tree enumerator already specified in #13571. Any shortcut or pruning must be tested against exhaustive fixtures.
+
+## 16. Adversarial matched-twin challenge generation
+
+Add a separate generator/evaluator track. The generator may search for hard cases, but the candidate must never control the scored challenge distribution or answer key.
+
+A generated challenge is accepted only after an independent verifier establishes:
+
+1. matched initial candidate-visible observation and matched declared nuisance factors;
+2. a known terminal loss table and complete legal-action set;
+3. at least one exact action-equivalent pair with different hidden mechanisms;
+4. at least one decision-sensitive pair whose optimal-action sets have empty intersection;
+5. a high-information / zero-decision-value probe control and a low-information / decision-relevant probe control;
+6. explicit reversible/irreversible effects, side-effect classes, delays and component-wise intervention costs;
+7. a declared out-of-family mechanism and at least one held-out composition;
+8. deterministic replay and sealed evaluator truth.
+
+Generation should operate on typed transition functions or small executable programs with bounded state spaces, not arbitrary natural-language descriptions as ground truth. Exhaustive model checking should validate candidate-visible equivalence and evaluator decision properties before a task enters any cohort.
+
+Use three distinct cohorts:
+- **Development/adversarial search:** the generator may adapt to a frozen candidate snapshot to find failure cases. These cases support diagnosis and training only.
+- **Validation:** generated from preregistered mechanism templates and seeds; used for method selection, not final claims.
+- **Sealed confirmation:** generated by a separately versioned process with withheld seeds/templates and independently held answer keys. Freeze the complete task manifest and hash before candidate execution.
+
+Report generator diversity and coverage (mechanism families, compositions, action-equivalent/decision-sensitive ratio, intervention-cost profiles, irreversibility and OOD strata), not merely number of generated tasks. Test the generator itself with mutated transition rules, corrupted labels, altered loss tables, seed leakage, duplicate tasks and vacuous challenges. A generator that creates many easy or invalid tasks is not a strong benchmark.
+
+## 17. Current external comparison snapshot (28 November 2026)
+
+Scores below are distinct measurements and must not be combined into one ranking.
+
+| Benchmark | Published scope / snapshot | What GameBench should compare |
+|---|---|---|
+| CausalGame (ICML 2026) | 14 scenarios; 29 frontier LLMs; three execution modes; no model above its scenario win threshold. Its rubric reports 68% of agentic sessions without meaningful causal engagement. | Same task/protocol where possible; process-grounded causal engagement alongside outcome |
+| ACDB (Sep 2026) | Linear-Gaussian SCMs with budgeted hard interventions; best reported non-oracle PC + greedy active orientation: 42.7% directed F1, SHD 4.79; random structure-blind floor 23.6% on the dense v0 ladder. | Graph recovery only as a separate structural track; also report decision regret and intervention efficiency |
+| ACED-Bench (Oct 2026) | 180 ACED-Core tasks plus 150 ACED-Qual checks; includes evidence acquisition, retention, commitment and stopping. | Interoperate on evidence-lifecycle tasks; add persistent world mutation and verified transition provenance |
+| Heuresis (Oct 2026) | Six anonymous simulated mechanism families; separates algorithm-selection gains from data-investigation gains; GPT-6.1 Sol reports +14 adjacency-F1 points over the best selected algorithm on its hardest family. | Match algorithm and data access; score whether investigation changes terminal decision and its intervention cost |
+| BALROG (20 Sep 2026 snapshot) | Claude-Opus-5-Max: 63.4 ± 1.8 overall progress over 254 completed episodes in the official viewer. | Reproduce selected external environments with exact revision and report progress separately from success |
+| GameWorld standard generalist track | 34 games / 170 tasks; published top three generalist results include 41.9% progress / 21.2% success, with novice-player progress 64.1%. | Use the standard protocol for external control; separate success from partial progress |
+| GameWorld Fine-Control (400-step) | Official repository snapshot reports GPT-6.1-Terra at 61.18% general success / 76.79% progress from one run per task; Qwen comparators use three runs per task. | Treat as a protocol and run-count-unequal reference, not a statistically matched head-to-head claim |
+
+Sources: [CausalGame project and rubric](https://causalgame.github.io/); [ACDB](https://arxiv.org/abs/2609.31675); [ACED-Bench](https://arxiv.org/abs/2610.14381); [Heuresis](https://arxiv.org/abs/2610.22846); [BALROG official leaderboard](https://balrogai.com/) and [experiment viewer](https://github.com/balrog-ai/experiments/blob/main/viewer.html); [GameWorld official project](https://gameworld-project.github.io/) and [Fine-Control protocol repository snapshot](https://github.com/gameworld-project/GameWorld/tree/fine-control-400-steps-202608).
+
+The GameWorld Fine-Control model runs are not equal in replication count, and the official standard GameWorld leaderboard has a different interface/protocol. The BALROG result is dated. All such snapshots must be frozen with date, benchmark revision, model/runtime, prompts, tool policy, number of trials and confidence method before any comparison.
+
+## 18. Research falsification criteria
+
+The programme should be considered unsuccessful or materially revised if any of these occur:
+
+- DSEC does not predict lower realized intervention burden or regret than decision-blind entropy methods under matched terminal quality.
+- Exact action-equivalence does not improve stop/act efficiency without increasing unsafe or wrong decisions.
+- Authenticated receipts do not materially reduce evaluator ambiguity, replay failure or tampering acceptance relative to structural-only checks.
+- The generated challenge distribution can be gamed through surface cues, memorized templates or leakage from adaptive development cases.
+- Symthaea-specific FEP/HDC/HDC-LTC ablations do not show reproducible advantages over simple search, heuristics or standard active-learning baselines at matched compute and interaction budgets.
+- Benefits disappear on sealed compositions, OOD mechanisms or multi-step interventions.
+
+A negative result is useful: it narrows the causal capability claim and prevents the benchmark from rewarding a story unsupported by evidence.
