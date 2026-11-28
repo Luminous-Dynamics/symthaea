@@ -49,6 +49,23 @@ Machine-readable schema: `SYMTHAEA_BENCHMARK_PASSPORT_V1_2026-11-28.schema.json`
 
 Targets are hypotheses, not present capabilities or achieved results. Report each lane separately; do not collapse them into a single headline number.
 
+## 4.1 Optional external-state evidence profile
+
+Passport v1 now has a backward-compatible optional root property, `external_state`, for benchmarks that change external state. It binds:
+- versioned state-model identity/digest and action-adapter identity/digest;
+- oracle profile ID, build digest, declared independence and consistency class;
+- verification status and observation basis;
+- source clock ID and maximum observation age;
+- operation trace, state-observation trace, precondition evidence and postcondition evidence digests;
+- reconciliation policy and outcome counts (committed, not applied, unknown, rejected, violations);
+- claim–state concordance and explicit counts for false completion, unauthorized, duplicate and post-revocation effects.
+
+The schema has conditional checks: `independently_observed` requires a `separate_read_only_service` observation basis and oracle-independence declaration, plus `linearizable` or `versioned_read` consistency. `reference_only` must identify a reference-model basis and `same_process_reference_only` independence. A reference fixture therefore cannot be mislabeled as independently observed by changing only the report's claim status.
+
+This is a structural consistency rule, not authentication. A declared oracle ID/build digest, a hash, or a signature does not prove that the service is actually separate, permissioned, current, or honest. The benchmark harness must pin oracle identity and verify its deployment boundary independently. If the oracle is unavailable or its clock/consistency/freshness evidence is insufficient, outcome counts remain unknown; do not convert those items to success.
+
+The field is optional so non-state-changing benchmark passports remain valid without migration. CGRB runs should populate it; visual/audio-only benchmarks may omit it unless they also claim external state changes.
+
 ## 5. Critical measurement definitions
 
 - **TOR (time-of-response):** state the triggering event and observed output event. For a live system, prefer client-side first audible/visible output. Include network delay in product-facing latency and additionally report server-only latency when clocks permit.
