@@ -66,7 +66,10 @@
         "held_out_learning_curve",
         "multiway_preference_brier",
         "multiway_preference_log_loss",
-        "tie_neither_context_request_recall"
+        "tie_neither_context_request_recall",
+        "tie_aware_multinomial_brier",
+        "tie_aware_multinomial_log_loss",
+        "tie_neither_abstain_accuracy"
       ],
       "dataset_adapters": [],
       "pending": [
