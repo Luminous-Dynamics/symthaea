@@ -499,6 +499,11 @@ The key result is not merely a higher mean preference correlation. It is the **q
 The first sequential replay substrate is implemented as `run_active_preference_session` in `aesthetic_preference.rs`. It starts from a cloned population prior, hides candidate answers until after query selection, asks one comparison at a time, updates the target-user `TasteModel`, and records a disjoint held-out checkpoint at query counts 0…N. It rejects candidate/held-out query-ID overlap and missing/invalid responses. Its source tests verify that changing held-out labels does not change acquisition order, which is a direct anti-leakage control. The module now has 24 source-level unit tests. The replay harness is not yet connected to PAM∃LA/MADB/poetry adapters and has not been executed.
 
 
+
+### Tie-aware five-outcome scoring
+
+The pairwise module now has a separate multi-outcome scorer with `PreferA`, `PreferB`, `Tie`, `Neither`, and `InsufficientContext`. It supports both one population distribution per query and exact rater/query predictions, and reports row-weighted and query-macro Brier/log loss/accuracy plus per-class counts. It does not collapse ties or neither responses into a binary winner. The five-outcome scorer is not yet wired to the TasteModel's binary active learner; this is a distinct scoring contract until a calibrated multinomial learner and five-way acquisition policy are implemented. The module contains 30 source tests, including query-density and row-order invariance controls. Tests remain unexecuted.
+
 ## 8.3 Agency-preserving contemplative/ascetic decision primitive
 
 The first non-interventional CPASR scorer is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/contemplative_agency.rs`, exported through `benchmarks::contemplative_agency`.
