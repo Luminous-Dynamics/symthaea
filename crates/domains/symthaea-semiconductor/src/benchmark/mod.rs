@@ -9,6 +9,7 @@ pub mod dtco_manifest;
 pub mod label_consumption_guard;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
+pub mod manufacturing_uncertainty_budget;
 pub mod metrology_semantics;
 pub mod mf_acquisition;
 pub mod pair_manifest;
@@ -74,6 +75,15 @@ pub use secom_raw::{
 
 pub use dtco_manifest::{
     DtcoLineageError, DtcoLineageManifestV1, DtcoLineageReportV1, validate_dtco_lineage_v1,
+};
+
+pub use manufacturing_uncertainty_budget::{
+    evaluate_linear_uncertainty_v1, verify_linear_uncertainty_report_v1,
+    LinearUncertaintyInputV1, LinearUncertaintyReportV1,
+    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1,
+    MeubDependenceModelV1, MeubEvaluationStatusV1, MeubSourceContributionV1,
+    MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1,
+    MEUB_LINEAR_REPORT_SCHEMA_V1,
 };
 
 pub use metrology_qualification_gate::{
