@@ -27,6 +27,8 @@ pub enum F6FreshScoreError {
     EpisodeMismatch,
     InitialObservationMismatch,
     InitialProgressNotAtEpisodeStart,
+    InitialResourceBudgetMismatch,
+    FinalObservationMismatch,
     ReceiptCountMismatch,
     ReceiptEpisodeMismatch,
     FinalProgressMismatch,
@@ -406,6 +408,11 @@ pub fn evaluate_f6_fresh_task(
     {
         return Err(F6FreshScoreError::InitialObservationMismatch);
     }
+    if verified_episode.initial_progress().remaining_cost_units
+        != u64::from(task.maximum_actions)
+    {
+        return Err(F6FreshScoreError::InitialResourceBudgetMismatch);
+    }
 
     let receipts = verified_episode.transition_receipts();
     if receipts.len() != verified_episode.replay_report().verified_event_count {
@@ -418,6 +425,13 @@ pub fn evaluate_f6_fresh_task(
         .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
     if u64::from(actual_action_count) != verified_episode.final_progress().current_step {
         return Err(F6FreshScoreError::FinalProgressMismatch);
+    }
+    if verified_episode.final_progress().current_observation_digest
+        != bytes_to_hex(&crate::observation_digest(
+            verified_episode.replay_report().final_observation,
+        ))
+    {
+        return Err(F6FreshScoreError::FinalObservationMismatch);
     }
     if verified_episode.replay_report().final_observation.position != task.goal
         && verified_episode.replay_report().final_status == TerminalStatus::Success
@@ -1049,6 +1063,27 @@ mod tests {
         assert_eq!(score.terminal_loss, 1.0);
         assert_eq!(score.action_regret, None);
         assert_eq!(score.action_efficiency, None);
+    }
+
+    #[test]
+    fn scorer_rejects_a_bridge_report_with_a_budget_from_another_task_contract() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = optimal_route_for_effect(&mut executor, effect);
+        let event_context = context(&events, &task);
+        let bad_report = verify_replay_and_apply_f6_transition_bridge(
+            &events,
+            &executor.verifying_key(),
+            &event_context,
+            effect,
+            task.maximum_actions,
+            99,
+        )
+        .expect("event stream still bridges under the caller-supplied budget");
+        assert_eq!(
+            evaluate_f6_fresh_task(&audited, &task.item_id, &bad_report),
+            Err(F6FreshScoreError::InitialResourceBudgetMismatch)
+        );
     }
 
     #[test]
