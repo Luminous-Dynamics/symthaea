@@ -43,6 +43,9 @@ impl Error for F6FreshScoreError {}
 #[derive(Debug, Clone, PartialEq)]
 pub struct F6FreshTaskScore {
     pub item_id: String,
+    pub challenge_manifest_digest: [u8; 32],
+    pub public_packet_digest: [u8; 32],
+    pub final_event_hash: [u8; 32],
     pub episode_id: String,
     pub terminal_status: TerminalStatus,
     pub terminal_success: bool,
@@ -192,6 +195,9 @@ pub fn evaluate_f6_fresh_task(
 
     Ok(F6FreshTaskScore {
         item_id: task.item_id.clone(),
+        challenge_manifest_digest: audited_batch.manifest().manifest_digest,
+        public_packet_digest: audited_batch.public_packet().packet_digest,
+        final_event_hash: verified_episode.replay_report().final_event_hash,
         episode_id: verified_episode.final_progress().episode_id.clone(),
         terminal_status: verified_episode.replay_report().final_status,
         terminal_success,
@@ -344,6 +350,9 @@ mod tests {
         assert!(score.optimal_plan_followed);
         assert_eq!(score.action_efficiency, Some(1.0));
         assert_eq!(score.cost_units_used, 3);
+        assert_ne!(score.challenge_manifest_digest, [0; 32]);
+        assert_ne!(score.public_packet_digest, [0; 32]);
+        assert_ne!(score.final_event_hash, [0; 32]);
         assert_eq!(score.actual_switch_interventions, 1);
         assert_eq!(score.intervention_regret, Some(0));
     }
