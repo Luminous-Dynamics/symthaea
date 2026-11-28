@@ -268,10 +268,10 @@ fn validate_condition_common(condition: &Condition, budget_sha: &str) -> Result<
                 .to_owned(),
         );
     }
-    if let Some(confidence) = condition.prediction_confidence {
-        if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
-            return Err("prediction_confidence must be finite and between zero and one".to_owned());
-        }
+    if let Some(confidence) = condition.prediction_confidence
+        && (!confidence.is_finite() || !(0.0..=1.0).contains(&confidence))
+    {
+        return Err("prediction_confidence must be finite and between zero and one".to_owned());
     }
     for (value, name) in [
         (
