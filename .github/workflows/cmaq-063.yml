@@ -34,11 +34,15 @@ jobs:
         run: cargo +1.100.0 clippy --manifest-path research/cmaq-063/Cargo.toml --locked --all-targets -- -D warnings
       - name: Validate minimal smoke fixture
         run: cargo +1.100.0 run --release --manifest-path research/cmaq-063/Cargo.toml --locked --bin validate_fixture > cmaq-063-smoke-manifest.txt
-      - name: Preserve exact lockfile and manifest receipt
+      - name: Generate deterministic smoke run plan
+        run: cargo +1.100.0 run --release --manifest-path research/cmaq-063/Cargo.toml --locked --bin plan_manifest -- research/cmaq-063/fixtures/minimal-smoke.json cmaq-063-smoke-plan.jsonl > cmaq-063-smoke-plan-summary.json
+      - name: Preserve exact lockfile, manifest and run plan
         uses: actions/upload-artifact@v4
         with:
-          name: cmaq-063-manifest-validator-evidence
+          name: cmaq-063-manifest-and-plan-evidence
           path: |
             research/cmaq-063/Cargo.lock
             cmaq-063-smoke-manifest.txt
+            cmaq-063-smoke-plan.jsonl
+            cmaq-063-smoke-plan-summary.json
           if-no-files-found: error
