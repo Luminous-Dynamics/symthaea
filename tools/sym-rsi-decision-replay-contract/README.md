@@ -15,3 +15,20 @@ Run:
 
     cargo test --locked --manifest-path tools/sym-rsi-decision-replay-contract/Cargo.toml
     cargo clippy --locked --manifest-path tools/sym-rsi-decision-replay-contract/Cargo.toml --all-targets -- -D warnings
+
+
+## AS-Bench outcome join extension
+
+`src/asb_campaign_outcome.rs` adds a narrow composition contract for #14304. It binds:
+- the exact ordered experiment-batch digest from `asb_action_payload.rs`;
+- the existing candidate `DecisionProposal` and evaluator-owned `EvaluatorResolution`;
+- the exact adapter-owned Lab API job-receipt reference and receipt digest;
+- the validated stage-result manifest digest;
+- all ordered stage receipts in a campaign; and
+- separate discovery and held-out-learning gate receipts.
+
+It does **not** reimplement #10921/#10947's Lab API, catalog, job lifecycle, result-row or metric logic. It consumes the adapter's canonical receipt/evidence references. A campaign is a joint pass only when both gate verdicts are independently `passed`; `failed` and `not_evaluated` cannot be offset by the other gate. Numeric task metrics and thresholds remain upstream-owned.
+
+The replay and digital-twin backends are represented distinctly. No `live` backend is admitted by this v1 contract. The link checks SHA-256 consistency and exact reference equality, not cryptographic identity or execution isolation. They do not establish independent replay; that still requires #13818's separately controlled verifier service, authenticated receipts and OS/service isolation.
+
+Qualification is limited to this standalone harness and its deterministic tests. It does not establish a live AS-Bench request, completed campaign, official benchmark submission, scientific discovery, or Symthaea performance.
