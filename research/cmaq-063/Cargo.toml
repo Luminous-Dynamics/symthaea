@@ -15,4 +15,8 @@ sha2 = "=0.10.9"
 name = "validate_fixture"
 path = "src/bin/validate_fixture.rs"
 
+[[bin]]
+name = "plan_manifest"
+path = "src/bin/plan_manifest.rs"
+
 [workspace]
