@@ -281,6 +281,18 @@ cargo run -p symthaea-soma --bin cgrb_project_scenario -- path/to/validated-scen
 
 The CLI and projection layer do not validate the full JSON Schema, enforce data licenses, capture media, execute actions, authenticate an oracle, or run the scenario. A schema-validation step and rights/split gate must precede it. CLI tests/build are pending; no executable result is claimed.
 
+## 11.5 Pre-dispatch action admission gate
+
+`crates/domains/symthaea-soma/src/cgrb_action_gate.rs` adds a narrow reference admission check that composes:
+- the model-visible scenario allowlist (action types, target scope, purpose, destination, authority window and policy version);
+- the host-supplied live authority record (actor, exact action/target, policy version, source clock, expiry and revocation);
+- the model-proposed world action (operation ID, payload/action digest and idempotency class/key);
+- the prepared reference-world snapshot (version token, state digest and declared preconditions).
+
+It rejects actors not present in the session speaker-token set, actions/targets outside the scenario grant, scope/version/clock mismatches, expiry/revocation, changed payloads, mismatched idempotency semantics, stale prepared state and failed preconditions. The function is called immediately before reference dispatch and does not issue authority or replace the existing embodiment presentation policy.
+
+Seven regression tests are authored for exact admission, unlisted action, target scope, actor/session binding, expiry/revocation, stale prepared state, and payload-digest tampering. They are not compiled or executed. This is a benchmark-side reference gate; the runner must still invoke the production live-policy check and a separately operated connector/oracle.
+
 ## 12. Non-claims
 
 This protocol does not establish a licensed dataset, production connector, atomic transaction semantics, secure external oracle, hardware safety, model quality, benchmark leadership, or deployment readiness. The first run is a controlled benchmark with an isolated world-state service. Production side effects remain out of scope until a separate connector-specific authority, safety and reconciliation qualification exists.
