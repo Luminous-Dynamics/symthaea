@@ -10,11 +10,11 @@ This package distinguishes:
 - work rejected before execution;
 - unresolved/incomplete or untrusted execution evidence.
 
-It deliberately keeps scientific result validation separate from method fidelity. A faithful method can produce an unsupported scientific result. A positive producer exit code or a self-reported success flag is never sufficient.
+It deliberately keeps scientific result validation separate from method fidelity. A faithful method can produce an unsupported scientific result. A positive producer exit code or a self-reported success flag is never sufficient. The `scientific_result` field is preserved only as a producer declaration for audit context; this harness never grants `may_claim_scientific_result_supported`. Scientific support requires a separate, independently controlled scientific adjudicator.
 
 ## Contents
 
-- `src/lib.rs`: typed contract, receipt, audit report and 34 deterministic tests.
+- `src/lib.rs`: typed contract, receipt, audit report and 35 deterministic tests.
 - `Cargo.toml` / `Cargo.lock`: standalone zero-dependency workspace so this slice does not depend on the monorepo workspace or its Cargo.lock.
 
 ## Checks implemented
@@ -43,7 +43,7 @@ cargo clippy --manifest-path tools/methode-fidelity-harness/Cargo.toml --locked 
 
 ## Limitations
 
-This first slice validates typed in-memory receipt structures. It does not yet parse an external JSON protocol, execute scientific workloads, recompute raw artifact hashes, verify scientific ground truth, or replace #12471's method compiler. The caller must supply source/artifact and independent-review receipts from their owning systems. The exact output allowlist prevents unreviewed extra claim artifacts from being silently admitted. Output IDs are not filesystem paths; this check is not a filesystem sandbox. The pinned verifier identity is an anti-substitution check, not proof that the verifier actually ran or that it is isolated. This reference does not authenticate identities, signatures, processes or service principals. A production integration still requires a separately controlled verifier service/identity, authenticated receipts, OS/service isolation, and an audited serialization boundary before replay may be treated as independent.
+This first slice validates typed in-memory receipt structures. It does not yet parse an external JSON protocol, execute scientific workloads, recompute raw artifact hashes, verify scientific ground truth, or replace #12471's method compiler. The caller must supply source/artifact and independent-review receipts from their owning systems. The exact output allowlist prevents unreviewed extra claim artifacts from being silently admitted. Output IDs are not filesystem paths; this check is not a filesystem sandbox. The pinned verifier identity is an anti-substitution check, not proof that the verifier actually ran or that it is isolated. This reference does not authenticate identities, signatures, processes or service principals. A production integration still requires a separately controlled verifier service/identity, authenticated receipts, OS/service isolation, and an audited serialization boundary before replay may be treated as independent. The reference implementation also does not recompute `contract_sha256` from a canonical serialization of every MethodContract field. It checks digest syntax and equality between the supplied reviewed-contract reference and the execution receipt, but relies on the caller to source the contract and digest from a trusted reviewed-contract authority. This in-memory checker alone cannot detect a caller that substitutes contract fields while retaining an old digest. Production therefore needs an authenticated contract-authority receipt binding canonical contract bytes/digest; that is separate from replay-verifier authentication.
 
 ## External benchmark alignment
 
