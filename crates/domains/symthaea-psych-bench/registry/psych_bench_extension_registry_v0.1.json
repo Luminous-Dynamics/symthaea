@@ -170,7 +170,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 5,
+      "source_test_count": 8,
       "test_execution_status": "not_executed",
       "metric_families": [
         "spearman_rho",
@@ -178,14 +178,19 @@
         "pearson_r",
         "mean_absolute_error",
         "root_mean_squared_error",
-        "per_generator_breakdown"
+        "per_generator_breakdown",
+        "generator_macro_spearman",
+        "worst_generator_spearman",
+        "leave_one_generator_out"
       ],
       "dataset_adapters": [],
       "pending": [
         "XACLE 2027 pinned dataset adapter",
-        "generator-held-out split and challenge-specific manifest",
         "human score/rater provenance and uncertainty",
-        "external baseline reproduction"
+        "external baseline reproduction",
+        "XACLE 2027 pinned dataset adapter and submission validator",
+        "prompt/context-held-out split alongside generator-held-out split",
+        "rater-level confidence intervals and score calibration"
       ],
       "claim_eligibility": {
         "human_normative": false,
