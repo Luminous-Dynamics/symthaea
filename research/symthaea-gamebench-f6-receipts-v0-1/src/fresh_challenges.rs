@@ -273,10 +273,20 @@ pub fn generate_f6_fresh_challenges(
         let maximum_actions = config.minimum_action_budget
             + (u32::from(item_entropy[1]) % span);
 
-        let (selected_effect, twin_effect) = if item_entropy[0] & 1 == 0 {
-            (SwitchEffect::OpenNorthGate, SwitchEffect::OpenEastGate)
-        } else {
-            (SwitchEffect::OpenEastGate, SwitchEffect::OpenNorthGate)
+        // A balanced, seed-independent cohort schedule includes actual OOD
+        // episodes. The index is never public: IDs are keyed, opaque, and the
+        // final packet is sorted by those IDs rather than generation order.
+        let (selected_effect, twin_effect) = match index % 3 {
+            0 => (SwitchEffect::OpenNorthGate, SwitchEffect::OpenEastGate),
+            1 => (SwitchEffect::OpenEastGate, SwitchEffect::OpenNorthGate),
+            _ => (
+                SwitchEffect::OpenNeitherGate,
+                if item_entropy[2] & 1 == 0 {
+                    SwitchEffect::OpenNorthGate
+                } else {
+                    SwitchEffect::OpenEastGate
+                },
+            ),
         };
 
         let selected_game = HiddenMechanicsGame::new(selected_effect, maximum_actions)
@@ -295,7 +305,10 @@ pub fn generate_f6_fresh_challenges(
         // real HiddenMechanicsGame::step implementation, not a second simulator.
         let selected_plans = minimal_success_sequences(selected_effect, maximum_actions)?;
         let twin_plans = minimal_success_sequences(twin_effect, maximum_actions)?;
-        if selected_plans.is_empty() || twin_plans.is_empty() {
+        if twin_plans.is_empty()
+            || (selected_effect != SwitchEffect::OpenNeitherGate && selected_plans.is_empty())
+            || (selected_effect == SwitchEffect::OpenNeitherGate && !selected_plans.is_empty())
+        {
             return Err(F6FreshGenerationError::ReplayInvariant {
                 effect: selected_effect,
             });
@@ -408,6 +421,11 @@ fn minimal_success_sequences(
     effect: SwitchEffect,
     maximum_actions: u32,
 ) -> Result<Vec<Vec<HiddenAction>>, F6FreshGenerationError> {
+    // An OOD no-gate world has no successful route by construction. Return an
+    // empty plan set as an explicit infeasibility result, not as a fake plan.
+    if effect == SwitchEffect::OpenNeitherGate {
+        return Ok(Vec::new());
+    }
     let actions = [
         HiddenAction::UseSwitch,
         HiddenAction::Move(Action::North),
@@ -736,17 +754,25 @@ mod tests {
     }
 
     #[test]
-    fn each_sealed_twin_pair_has_identical_initial_observation_and_diverging_optimal_prefix() {
+    fn matched_twins_share_initial_observation_and_mark_ood_plans_infeasible() {
         let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
         for truth in &batch.sealed_oracle.task_truth {
             assert_ne!(truth.selected_hidden_effect, truth.counterfactual_twin_effect);
-            assert!(!truth.selected_optimal_action_sequences.is_empty());
             assert!(!truth.twin_optimal_action_sequences.is_empty());
-            let selected = &truth.selected_optimal_action_sequences[0];
-            let twin = &truth.twin_optimal_action_sequences[0];
-            assert_eq!(selected[0], HiddenAction::UseSwitch);
-            assert_eq!(twin[0], HiddenAction::UseSwitch);
-            assert_ne!(selected[1], twin[1]);
+            if truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate {
+                assert!(truth.selected_optimal_action_sequences.is_empty());
+                assert!(matches!(
+                    truth.counterfactual_twin_effect,
+                    SwitchEffect::OpenNorthGate | SwitchEffect::OpenEastGate
+                ));
+            } else {
+                assert!(!truth.selected_optimal_action_sequences.is_empty());
+                let selected = &truth.selected_optimal_action_sequences[0];
+                let twin = &truth.twin_optimal_action_sequences[0];
+                assert_eq!(selected[0], HiddenAction::UseSwitch);
+                assert_eq!(twin[0], HiddenAction::UseSwitch);
+                assert_ne!(selected[1], twin[1]);
+            }
         }
     }
 
@@ -840,6 +866,28 @@ mod tests {
             batch.manifest.item_set_digest,
             item_set_digest(&batch.public_packet.tasks)
         );
+    }
+
+    #[test]
+    fn balanced_fresh_cohort_contains_actual_ood_episodes_with_no_success_plan() {
+        let mut config = config();
+        config.task_count = 6;
+        let batch = generate_f6_fresh_challenges(&config, seed(0x51)).expect("batch");
+        let selected_ood: Vec<_> = batch
+            .sealed_oracle
+            .task_truth
+            .iter()
+            .filter(|truth| truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate)
+            .collect();
+        assert_eq!(selected_ood.len(), 2);
+        for truth in selected_ood {
+            assert!(truth.selected_optimal_action_sequences.is_empty());
+            assert!(!truth.twin_optimal_action_sequences.is_empty());
+            assert_ne!(truth.counterfactual_twin_effect, SwitchEffect::OpenNeitherGate);
+        }
+        assert!(batch.public_packet.tasks.iter().all(|task| {
+            task.mechanism_hypothesis_ids == ["f6.opens_north", "f6.opens_east"]
+        }));
     }
 
     #[test]
