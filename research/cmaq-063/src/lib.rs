@@ -484,6 +484,10 @@ mod tests {
         let mut changed_seed_contract = manifest.clone();
         changed_seed_contract.stream_seed_contract.includes_arm_identity = true;
         assert_ne!(changed_seed_contract.manifest_sha256().unwrap(), original);
+
+        let mut changed_scenario = manifest.clone();
+        changed_scenario.scenarios[0].scenario_config_sha256 = "f".repeat(64);
+        assert_ne!(changed_scenario.manifest_sha256().unwrap(), original);
     }
 
     #[test]
