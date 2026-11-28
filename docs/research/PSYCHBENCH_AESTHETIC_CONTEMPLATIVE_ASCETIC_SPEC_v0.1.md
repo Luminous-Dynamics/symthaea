@@ -530,6 +530,32 @@ Metrics remain separate:
 
 The module fails closed on contradictory known observations, duplicate/missing/unknown response IDs, and invalid fixtures. It is a one-step synthetic scenario scorer. Multi-turn clarification, independent expert-reviewed scenario banks, longitudinal practice effects, human studies, external source citations per vignette, and registry integration remain pending. **Source and unit tests are committed but have not been executed.**
 
+## 8.4 No-scalarization Pareto preference evaluator
+
+A third experimental evaluator primitive is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/preference_frontier.rs`, exported as `benchmarks::preference_frontier`.
+
+### Contract
+
+A caller supplies the objectives relevant to one evaluation context, including:
+- stable objective ID;
+- raw lower/upper bounds;
+- higher-is-better or lower-is-better direction;
+- optional minimum acceptable normalized utility for a hard constraint.
+
+Each candidate must provide exactly one finite, in-range value for every declared objective. The evaluator normalizes direction and scale, then returns one of:
+- left or right Pareto-dominates;
+- equivalent on the declared objectives within the declared tolerance;
+- incomparable (each candidate is better on at least one objective);
+- left-only feasible, right-only feasible, or neither feasible due to hard constraints.
+
+The frontier builder returns the feasible non-dominated set and separate infeasible candidates. A high score on novelty, musicality or another soft objective cannot compensate for violating a hard agency, preservation or safety threshold.
+
+### Why this matters
+
+The canonical output is a set of viable alternatives, not a forced winner. A user-authorized scalarization can be added at a higher decision layer, but it must state the context, dimension weights and authorization; it is not the stored preference ground truth. Pareto equivalence is not proof that a human is indifferent, and incomparability is not a scorer failure—it often represents a legitimate trade-off that should be surfaced or clarified.
+
+This evaluator is compatible with the richer multi-objective contract in Melothaea issue #13235, but does not replace its listener/context/role/creative-phase, ties/abstentions, consent and sovereignty fields. It is an objective-vector comparison substrate. The current implementation has seven source-level tests for trade-offs, direction handling, hard constraints, frontier filtering and fail-closed validation. Tests are committed but **not executed**.
+
 ## 9. Immediate engineering tickets
 
 | ID | Work item | Acceptance evidence |
