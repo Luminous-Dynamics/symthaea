@@ -187,3 +187,8 @@ The resource receipt validates internal structure and provenance, not meter cali
 Host and sensor energy are summarized separately for each declared meter method. The method-specific missing count includes runs that used another meter method or did not report energy; it must not be read as “the hardware consumed zero.” Never merge CPU RAPL, GPU NVML, external meter and estimated-model distributions into one scalar. The arm-level resource configuration digest binds the declared instrumentation setup.
 
 This is a distributional reporting layer, not a physical-energy certification: the raw telemetry, meter calibration/provenance and instrumentation-overhead evidence still need to accompany any claimed energy improvement.
+
+
+## Adversarial integrity boundary
+
+The crate's negative tests cover only manifest and receipt mutations. For score-gaming attacks, candidate/evaluator transcript non-anticipativity and oracle confidentiality, compose with repository owners [#10278](https://github.com/Luminous-Dynamics/symthaea/issues/10278), [#12567](https://github.com/Luminous-Dynamics/symthaea/issues/12567), and [#9437](https://github.com/Luminous-Dynamics/symthaea/issues/9437). A valid C063 receipt is not proof of process isolation or protection against all benchmark gaming.
