@@ -56,3 +56,18 @@ The receipt is an identity-binding contract, not a digital signature. The parent
 The receipt-bound path now quarantines the encoder if the parent callback returns an ambiguous error or a receipt that does not echo the exact request. This is necessary because the parent may already have durably committed the evidence before returning a malformed/mismatched receipt. The encoder remains at its previous version and refuses further encode/stage/commit calls until an explicit reconciliation process restores a shared checkpoint.
 
 Only `EvidenceCommitRejected` is treated as an explicit no-commit result that does not quarantine. Parent adapters must use that variant only when they can guarantee that no evidence mutation occurred.
+
+
+## Context-bound C058 integration
+
+The receipt identity now includes the pre-pair context covariate Z as well as the raw ordered X/Y pair. The additive APIs are:
+- `encode_pair_with_context(sequence, z, x, y)`;
+- `prepare_next_version_for_contextual_pair(encoded, z, raw_x, raw_y, ...)`.
+
+The existing `encode_pair` and `prepare_next_version_for_pair` remain compatibility wrappers for an empty context. Context substitution is rejected.
+
+The new `integration` module provides `EncoderRenewalMonitor`, a concrete C061-to-C058 adapter. It applies the frozen encoder to X/Y, sends the original context and encoded responses through the C058 capital-renewal process, binds the returned factor-batch digest and a parent update digest into an `EvidenceCommitReceipt`, and advances the encoder only after the receipt matches. The receipt trace covers C058 policy/manifest identity, policy trace, factor batch, global mixture state, restart prior/posterior state, kernel wealth/posteriors and per-expert factors.
+
+C058's code stages its child C057 policy and all restart/posterior calculations before calling `commit_prepared`; that method checks every fallible precondition before mutating, and then C058 performs only already-staged assignments. Therefore a returned C058 error is treated as an explicit pre-commit rejection. Any other adapter error after a possible parent commit is treated as uncertain by the encoder's receipt path and quarantines it.
+
+Integration tests exercise a successful C058 commit and encoder advance, plus a rejected pair ID that leaves both parent and encoder at sequence zero. These are source-level tests awaiting exact-head Rust validation; they are not a compiled/pass claim.
