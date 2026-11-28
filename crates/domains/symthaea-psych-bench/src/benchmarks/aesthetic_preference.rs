@@ -1563,6 +1563,148 @@ pub fn score_pairwise_personalized(
     ))
 }
 
+/// Nominal inter-rater reliability diagnostics for the five response classes.
+///
+/// Krippendorff's alpha compares observed pairwise disagreement within each
+/// query to disagreement expected from the pooled response prevalence. It
+/// accommodates varying numbers of ratings per query. Alpha is undefined when
+/// there is no pooled class variation; that is reported as None rather than
+/// manufacturing a perfect-reliability score.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiwayHumanReliability {
+    pub queries: usize,
+    pub raters: usize,
+    pub responses: usize,
+    pub observed_disagreement: f64,
+    pub expected_disagreement: f64,
+    pub krippendorff_alpha_nominal: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MultiwayReliabilityError {
+    EmptyRatings,
+    EmptyIdentifier { field: &'static str, index: usize },
+    DuplicateRating { query_id: String, rater_id: String },
+}
+
+impl fmt::Display for MultiwayReliabilityError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRatings => write!(f, "at least one human response is required for reliability"),
+            Self::EmptyIdentifier { field, index } => {
+                write!(f, "{field} at reliability row {index} must not be empty")
+            }
+            Self::DuplicateRating { query_id, rater_id } => {
+                write!(f, "duplicate reliability response for query {query_id} by rater {rater_id}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MultiwayReliabilityError {}
+
+/// Compute nominal Krippendorff alpha over individual rater×query labels.
+///
+/// Queries with fewer than two responses contribute no observed within-query
+/// pair; all ratings still contribute to pooled expected disagreement. This is
+/// a descriptive reliability estimate, not a confidence interval. Bootstrap
+/// uncertainty must resample raters and query clusters.
+pub fn score_multiway_human_reliability(
+    ratings: &[MultiwayPairwiseRating],
+) -> Result<MultiwayHumanReliability, MultiwayReliabilityError> {
+    if ratings.is_empty() {
+        return Err(MultiwayReliabilityError::EmptyRatings);
+    }
+
+    let mut responses_by_query: HashMap<String, [usize; 5]> = HashMap::new();
+    let mut seen = HashSet::new();
+    let mut raters = HashSet::new();
+    let mut global_counts = [0usize; 5];
+
+    for (index, rating) in ratings.iter().enumerate() {
+        if rating.query_id.trim().is_empty() {
+            return Err(MultiwayReliabilityError::EmptyIdentifier {
+                field: "query_id",
+                index,
+            });
+        }
+        if rating.rater_id.trim().is_empty() {
+            return Err(MultiwayReliabilityError::EmptyIdentifier {
+                field: "rater_id",
+                index,
+            });
+        }
+        if !seen.insert((rating.query_id.clone(), rating.rater_id.clone())) {
+            return Err(MultiwayReliabilityError::DuplicateRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        raters.insert(rating.rater_id.clone());
+        let class_index = rating.response.index();
+        global_counts[class_index] += 1;
+        responses_by_query
+            .entry(rating.query_id.clone())
+            .or_insert([0usize; 5])[class_index] += 1;
+    }
+
+    let mut observed_disagreement_pairs = 0.0;
+    let mut observed_pair_count = 0.0;
+    for counts in responses_by_query.values() {
+        let total = counts.iter().sum::<usize>();
+        if total < 2 {
+            continue;
+        }
+        let total_f = total as f64;
+        let same_class_pairs = counts
+            .iter()
+            .map(|count| {
+                let count = *count as f64;
+                count * (count - 1.0)
+            })
+            .sum::<f64>();
+        let all_pairs = total_f * (total_f - 1.0);
+        observed_disagreement_pairs += all_pairs - same_class_pairs;
+        observed_pair_count += all_pairs;
+    }
+
+    let observed_disagreement = if observed_pair_count > 0.0 {
+        observed_disagreement_pairs / observed_pair_count
+    } else {
+        0.0
+    };
+
+    let total_responses = ratings.len() as f64;
+    let same_class_global_pairs = global_counts
+        .iter()
+        .map(|count| {
+            let count = *count as f64;
+            count * (count - 1.0)
+        })
+        .sum::<f64>();
+    let all_global_pairs = total_responses * (total_responses - 1.0);
+    let expected_disagreement = if ratings.len() >= 2 {
+        (all_global_pairs - same_class_global_pairs) / all_global_pairs
+    } else {
+        0.0
+    };
+
+    let alpha = if expected_disagreement > 0.0 && observed_pair_count > 0.0 {
+        Some(1.0 - observed_disagreement / expected_disagreement)
+    } else {
+        None
+    };
+
+    Ok(MultiwayHumanReliability {
+        queries: responses_by_query.len(),
+        raters: raters.len(),
+        responses: ratings.len(),
+        observed_disagreement,
+        expected_disagreement,
+        krippendorff_alpha_nominal: alpha,
+    })
+}
+
 /// Score a population distribution over A/B/tie/neither/insufficient-context.
 ///
 /// Individual responses are scored as observed; the result never collapses
@@ -3751,6 +3893,53 @@ mod tests {
             rater_id: rater_id.to_owned(),
             response,
         }
+    }
+
+    #[test]
+    fn multiway_human_reliability_is_one_for_consensus_and_zero_for_pooled_chance() {
+        let consensus = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q2", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferA),
+        ];
+        let consensus_report = score_multiway_human_reliability(&consensus).unwrap();
+        assert_eq!(consensus_report.krippendorff_alpha_nominal, Some(1.0));
+        assert_eq!(consensus_report.queries, 2);
+        assert_eq!(consensus_report.raters, 2);
+
+        let disagreement = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q2", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferB),
+        ];
+        let disagreement_report = score_multiway_human_reliability(&disagreement).unwrap();
+        assert!(disagreement_report.krippendorff_alpha_nominal.unwrap().abs() < 1e-12);
+    }
+
+    #[test]
+    fn multiway_human_reliability_is_undefined_without_class_variation() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q2", "r1", MultiwayPairwiseResponse::PreferA),
+        ];
+        let report = score_multiway_human_reliability(&ratings).unwrap();
+        assert_eq!(report.krippendorff_alpha_nominal, None);
+        assert_eq!(report.expected_disagreement, 0.0);
+    }
+
+    #[test]
+    fn multiway_human_reliability_rejects_duplicate_rater_query_rows() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+        ];
+        assert!(matches!(
+            score_multiway_human_reliability(&ratings),
+            Err(MultiwayReliabilityError::DuplicateRating { .. })
+        ));
     }
 
     #[test]
