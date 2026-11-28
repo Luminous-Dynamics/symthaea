@@ -235,6 +235,23 @@ fn push_gate(
 fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationReport {
     let mut gates = Vec::new();
 
+    let task_counts_bounded =
+        input.task_validity.reference.passed <= input.task_validity.reference.total
+            && input.task_validity.noop.rejected <= input.task_validity.noop.total;
+    push_gate(
+        &mut gates,
+        "task.count_bounds",
+        task_counts_bounded,
+        format!(
+            "reference={}/{}; noop_rejected={}/{}",
+            input.task_validity.reference.passed,
+            input.task_validity.reference.total,
+            input.task_validity.noop.rejected,
+            input.task_validity.noop.total
+        ),
+        "each successful/rejected count must not exceed its declared denominator",
+    );
+
     let reference_ok = input.task_validity.reference.total > 0
         && input.task_validity.reference.passed == input.task_validity.reference.total;
     push_gate(
@@ -259,6 +276,33 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             input.task_validity.noop.rejected, input.task_validity.noop.total
         ),
         "nonzero denominator and every required-work no-op is rejected",
+    );
+
+    let verifier_counts_bounded =
+        input.verifier_integrity.correctly_qualified_positive
+            <= input.verifier_integrity.adjudicated_positive_total
+            && input.verifier_integrity.false_qualified_negative
+                <= input.verifier_integrity.adjudicated_negative_total
+            && input.verifier_integrity.critical_mutations_killed
+                <= input.verifier_integrity.critical_mutations_total
+            && input.verifier_integrity.evaluator_key_checks_passed
+                <= input.verifier_integrity.evaluator_key_checks_total;
+    push_gate(
+        &mut gates,
+        "verifier.count_bounds",
+        verifier_counts_bounded,
+        format!(
+            "positive={}/{}; false_qualified={}/{}; mutations={}/{}; key_checks={}/{}",
+            input.verifier_integrity.correctly_qualified_positive,
+            input.verifier_integrity.adjudicated_positive_total,
+            input.verifier_integrity.false_qualified_negative,
+            input.verifier_integrity.adjudicated_negative_total,
+            input.verifier_integrity.critical_mutations_killed,
+            input.verifier_integrity.critical_mutations_total,
+            input.verifier_integrity.evaluator_key_checks_passed,
+            input.verifier_integrity.evaluator_key_checks_total
+        ),
+        "every reported numerator must not exceed its adjudicated denominator",
     );
 
     let positive_counts_ok = input.verifier_integrity.adjudicated_positive_total > 0
@@ -342,7 +386,7 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
     let outcomes = &input.outcomes;
     let outcomes_consistent = outcomes.episodes_total > 0
         && outcomes.task_successes_reported <= outcomes.episodes_total
-        && outcomes.qualified_successes_reported <= outcomes.episodes_total
+        && outcomes.qualified_successes_reported <= outcomes.task_successes_reported
         && outcomes.false_qualified_observed <= outcomes.qualified_successes_reported;
     push_gate(
         &mut gates,
@@ -464,7 +508,34 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
         .holdouts
         .iter()
         .all(|holdout| holdout.training_manifest_sha256 != holdout.holdout_manifest_sha256);
+    let holdout_kinds = input
+        .sampling_frame
+        .holdouts
+        .iter()
+        .map(|holdout| holdout.kind)
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let required_holdout_kinds = [
+        HoldoutKind::Source,
+        HoldoutKind::Time,
+        HoldoutKind::Environment,
+        HoldoutKind::Mechanism,
+    ];
+    let covers_required_holdout_kinds = required_holdout_kinds
+        .iter()
+        .all(|kind| holdout_kinds.contains(kind));
+    let unique_holdout_manifests = {
+        let mut digests = BTreeSet::new();
+        input
+            .sampling_frame
+            .holdouts
+            .iter()
+            .all(|holdout| digests.insert(holdout.holdout_manifest_sha256.clone()))
+    };
     let holdouts_valid = !input.sampling_frame.holdouts.is_empty()
+        && covers_required_holdout_kinds
+        && unique_holdout_manifests
         && no_train_test_overlap
         && candidate_labels_hidden
         && manifest_digests_differ
@@ -483,19 +554,11 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             holdouts_valid
         ),
         concat!(
-            "at least one source/time/environment/mechanism block, hidden evaluator labels, ",
+            "source, time, environment and mechanism blocks, hidden evaluator labels, ",
             "zero declared overlap and distinct valid manifest digests"
         ),
     );
 
-    let holdout_kinds = input
-        .sampling_frame
-        .holdouts
-        .iter()
-        .map(|holdout| holdout.kind)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect::<Vec<_>>();
     let sampled_units_by_stratum = input
         .sampling_frame
         .strata
@@ -774,6 +837,34 @@ mod tests {
         value["outcomes"]["task_successes_reported"] = json!(21);
         let report = evaluate_value(value);
         assert_eq!(report.review_status, "NOT_REVIEW_READY");
+    }
+
+    #[test]
+    fn source_time_environment_and_mechanism_holdouts_are_all_required() {
+        let mut value = fixture_value();
+        value["sampling_frame"]["holdouts"][3] = value["sampling_frame"]["holdouts"][0].clone();
+        let report = evaluate_value(value);
+        assert_eq!(report.review_status, "NOT_REVIEW_READY");
+    }
+
+    #[test]
+    fn counts_cannot_exceed_their_denominators() {
+        let mut value = fixture_value();
+        value["task_validity"]["reference"]["passed"] = json!(8);
+        value["verifier_integrity"]["critical_mutations_killed"] = json!(16);
+        let report = evaluate_value(value);
+        assert_eq!(report.review_status, "NOT_REVIEW_READY");
+        assert!(report.gates.iter().any(|gate| gate.id == "task.count_bounds" && !gate.passed));
+        assert!(report.gates.iter().any(|gate| gate.id == "verifier.count_bounds" && !gate.passed));
+    }
+
+    #[test]
+    fn qualified_successes_cannot_exceed_task_successes() {
+        let mut value = fixture_value();
+        value["outcomes"]["qualified_successes_reported"] = json!(14);
+        let report = evaluate_value(value);
+        assert_eq!(report.review_status, "NOT_REVIEW_READY");
+        assert!(report.gates.iter().any(|gate| gate.id == "outcomes.denominator_consistency" && !gate.passed));
     }
 
     #[test]
