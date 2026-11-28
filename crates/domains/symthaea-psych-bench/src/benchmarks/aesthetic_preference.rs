@@ -2112,13 +2112,23 @@ mod tests {
     fn multiway_population_scorer_preserves_ties_neither_and_context_requests() {
         let ratings = vec![
             multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
-            multiway_rating("q1", "r2", MultiwayPairwiseResponse::Neither),
-            multiway_rating("q1", "r3", MultiwayPairwiseResponse::InsufficientContext),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::Neither),
+            multiway_rating("q3", "r3", MultiwayPairwiseResponse::InsufficientContext),
         ];
-        let predictions = vec![PopulationMultiwayPrediction {
-            query_id: "q1".to_owned(),
-            probabilities: [0.02, 0.02, 0.32, 0.32, 0.32],
-        }];
+        let predictions = vec![
+            PopulationMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                probabilities: [0.02, 0.02, 0.92, 0.02, 0.02],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q2".to_owned(),
+                probabilities: [0.02, 0.02, 0.02, 0.92, 0.02],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q3".to_owned(),
+                probabilities: [0.02, 0.02, 0.02, 0.02, 0.92],
+            },
+        ];
         let metrics = score_multiway_population(&ratings, &predictions).unwrap();
         assert_eq!(metrics.response_counts, [0, 0, 1, 1, 1]);
         assert_eq!(metrics.accuracy, 1.0);
@@ -2185,6 +2195,23 @@ mod tests {
         assert!(matches!(
             score_multiway_personalized(&ratings, &missing),
             Err(MultiwayScoringError::MissingPersonalizedPrediction { .. })
+        ));
+
+        let extra = vec![
+            PersonalizedMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                rater_id: "r1".to_owned(),
+                probabilities: [0.1, 0.6, 0.1, 0.1, 0.1],
+            },
+            PersonalizedMultiwayPrediction {
+                query_id: "q-extra".to_owned(),
+                rater_id: "r1".to_owned(),
+                probabilities: [0.1, 0.6, 0.1, 0.1, 0.1],
+            },
+        ];
+        assert!(matches!(
+            score_multiway_personalized(&ratings, &extra),
+            Err(MultiwayScoringError::UnexpectedPersonalizedPrediction { .. })
         ));
     }
 
