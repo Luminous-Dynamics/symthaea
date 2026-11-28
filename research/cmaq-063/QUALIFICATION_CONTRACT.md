@@ -271,3 +271,18 @@ Two external 2026 results materially affect this registry:
 - Dandapanthula & Ramdas (arXiv:2501.04130, revised October 2026) formulate EOP for finite-ARL multi-stream change detection and use e-detectors with e-BH/e-Bonferroni. Their result means C063 must never describe finite-ARL EOP as an anytime FWER guarantee.
 
 The report must state the actual target and stopping rule for each arm. A per-stream e-process alone does not make a multi-stream FDR claim; a valid FDR method does not automatically give FWER; raw running maxima are not interchangeable with adjusted e-values; and one-arrival online donation methods cannot be applied to repeatedly updating old hypotheses without a new theorem.
+
+
+## 17. Executable guarantee-class separation
+
+The Rust manifest validator now requires a `guarantee_class` for every arm and rejects a manifest containing mixed classes. Supported classes are:
+- `anytime_fwer`;
+- `anytime_type_i`;
+- `fixed_horizon_type_i`;
+- `fdr`;
+- `sup_fdr`;
+- `eop`;
+- `arl0_qcd`;
+- `empirical_alert_rate`.
+
+A confirmatory leaderboard is therefore restricted to one common error-control objective. The same detector may appear in multiple separately frozen manifests when it is evaluated under distinct declaration procedures, stopping rules or error criteria. The class is a declared contract, not proof that the method meets it; the report must still carry its theorem/protocol assumptions, stopping rule and achieved calibration.
