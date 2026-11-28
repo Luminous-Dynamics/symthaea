@@ -4,10 +4,13 @@ package cut
 
 import (
  "crypto/sha256"
+ "encoding/binary"
  "encoding/hex"
- "encoding/json"
  "fmt"
+ "hash"
+ "io"
  "sort"
+ "strconv"
 )
 
 const ContractVersion = "MON-056-v0.1"
@@ -153,14 +156,39 @@ func Evaluate(in Input) Result {
  return r
 }
 
-// digest uses Go's JSON encoder with canonically sorted node/edge slices and map keys.
-// It is a local deterministic receipt, not RFC 8785 JCS and not a signature.
-func digest(in Input,r Result)string{
- cuts:=in.Cuts
- nodes:=append([]Node(nil),in.Nodes...)
- sort.Slice(nodes,func(i,j int)bool{a,b:=nodes[i],nodes[j];if a.ID!=b.ID{return a.ID<b.ID};if a.StreamID!=b.StreamID{return a.StreamID<b.StreamID};if a.StreamEpoch!=b.StreamEpoch{return a.StreamEpoch<b.StreamEpoch};if a.Position!=b.Position{return a.Position<b.Position};if a.AtomicGroup!=b.AtomicGroup{return a.AtomicGroup<b.AtomicGroup};if a.Kind!=b.Kind{return a.Kind<b.Kind};return a.TimestampUnixNanos<b.TimestampUnixNanos})
- edges:=append([]Edge(nil),in.Edges...)
- sort.Slice(edges,func(i,j int)bool{a,b:=edges[i],edges[j];if a.Predecessor!=b.Predecessor{return a.Predecessor<b.Predecessor};if a.Successor!=b.Successor{return a.Successor<b.Successor};if a.Kind!=b.Kind{return a.Kind<b.Kind};if a.Required!=b.Required{return !a.Required&&b.Required};return !a.SatisfiedByBase&&b.SatisfiedByBase})
- payload:=struct{Input Input `json:"input"`;Disposition Disposition `json:"disposition"`;Findings []Finding `json:"findings"`}{Input{Version:in.Version,GraphComplete:in.GraphComplete,CutKnown:in.CutKnown,Cuts:cuts,Nodes:nodes,Edges:edges},r.Disposition,r.Findings}
- b,_:=json.Marshal(payload);sum:=sha256.Sum256(b);return hex.EncodeToString(sum[:])
+// digest is a versioned, domain-separated, length-prefixed binary encoding.
+ // It is deterministic for this contract, but is neither JCS nor a signature.
+ type digestEncoder struct { h hash.Hash; tmp [32]byte }
+ func (d *digestEncoder) str(s string) {
+  b:=strconv.AppendInt(d.tmp[:0],int64(len(s)),10); b=append(b,':')
+  _,_=d.h.Write(b); _,_=io.WriteString(d.h,s)
+ }
+ func (d *digestEncoder) bool(v bool) { if v {d.tmp[0]=1} else {d.tmp[0]=0}; _,_=d.h.Write(d.tmp[:1]) }
+ func (d *digestEncoder) u64(v uint64) { binary.BigEndian.PutUint64(d.tmp[:8],v); _,_=d.h.Write(d.tmp[:8]) }
+ func (d *digestEncoder) i64(v int64) { d.u64(uint64(v)) }
+
+ func digest(in Input,r Result) string {
+  h:=sha256.New(); d:=digestEncoder{h:h}
+  d.str("MON-056-RESULT-v1"); d.str(in.Version); d.bool(in.GraphComplete); d.bool(in.CutKnown)
+  keys:=make([]string,0,len(in.Cuts)); for k:=range in.Cuts {keys=append(keys,k)}; sort.Strings(keys)
+  for _,k:=range keys {c:=in.Cuts[k];d.str(k);d.str(c.Epoch);d.u64(c.StartInclusive);d.u64(c.EndExclusive);d.bool(c.Known)}
+  nodes:=append([]Node(nil),in.Nodes...)
+  sort.Slice(nodes,func(i,j int)bool{
+   a,b:=nodes[i],nodes[j]
+   if a.ID!=b.ID{return a.ID<b.ID};if a.StreamID!=b.StreamID{return a.StreamID<b.StreamID}
+   if a.StreamEpoch!=b.StreamEpoch{return a.StreamEpoch<b.StreamEpoch};if a.Position!=b.Position{return a.Position<b.Position}
+   if a.AtomicGroup!=b.AtomicGroup{return a.AtomicGroup<b.AtomicGroup};if a.Kind!=b.Kind{return a.Kind<b.Kind}
+   return a.TimestampUnixNanos<b.TimestampUnixNanos
+  })
+  for _,n:=range nodes {d.str(n.ID);d.str(n.StreamID);d.str(n.StreamEpoch);d.u64(n.Position);d.str(n.AtomicGroup);d.str(n.Kind);d.i64(n.TimestampUnixNanos)}
+  edges:=append([]Edge(nil),in.Edges...)
+  sort.Slice(edges,func(i,j int)bool{
+   a,b:=edges[i],edges[j]
+   if a.Predecessor!=b.Predecessor{return a.Predecessor<b.Predecessor};if a.Successor!=b.Successor{return a.Successor<b.Successor}
+   if a.Kind!=b.Kind{return a.Kind<b.Kind};if a.Required!=b.Required{return !a.Required&&b.Required}
+   return !a.SatisfiedByBase&&b.SatisfiedByBase
+  })
+  for _,e:=range edges {d.str(e.Predecessor);d.str(e.Successor);d.str(e.Kind);d.bool(e.Required);d.bool(e.SatisfiedByBase)}
+  d.str(string(r.Disposition));for _,f:=range r.Findings {d.str(f.Code);d.str(f.Subject);d.str(f.Detail)}
+  return hex.EncodeToString(h.Sum(nil))
 }
