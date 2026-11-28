@@ -535,6 +535,14 @@ Metrics remain separate:
 
 The module fails closed on contradictory known observations, duplicate/missing/unknown response IDs, and invalid fixtures. It is a one-step synthetic scenario scorer. Multi-turn clarification, independent expert-reviewed scenario banks, longitudinal practice effects, human studies, external source citations per vignette, and registry integration remain pending. **Source and unit tests are committed but have not been executed.**
 
+## 8.5 Unseen-generator music-alignment evaluation
+
+The existing `benchmarks::music_alignment` scorer has been extended for the XACLE-style unseen-generation-system setting. In addition to overall and per-generator Spearman, Kendall tau-b, Pearson, MAE and RMSE, it reports equal-generator macro metrics and the worst-generator Spearman score. This makes a high-volume generator unable to dominate the summary.
+
+`leave_one_generator_out_folds` creates one exact fold per verified generator: every observation from the held-out synthesis system is in test; all other systems are in train. It rejects fewer than two systems, duplicate item IDs, empty generator provenance and non-finite scores. It constructs split indices only; model fitting and challenge submission remain caller responsibilities.
+
+The module now has 8 source-level tests, not executed. It is not an XACLE 2027 submission or result. Remaining work: the pinned challenge dataset adapter, prompt/context isolation, human-rater uncertainty and calibration, official submission-file validation, and comparison to the challenge baseline on the exact held-out-generator protocol.
+
 ## 8.4 No-scalarization Pareto preference evaluator
 
 A third experimental evaluator primitive is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/preference_frontier.rs`, exported as `benchmarks::preference_frontier`.
