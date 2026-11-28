@@ -189,3 +189,14 @@ A deployment-grade adapter still needs a crash-safe transaction or recoverable p
 - the typed receipt and commit outcome.
 
 On any crash/ambiguous persistence result, the system must halt and reconcile both sides against the persisted event log/checkpoint before accepting another pair. A valid hash is content identity, not evidence of fsync, database commit, remote replication or independent authentication.
+
+
+## 11. Replayable commit journal and local durability
+
+The C061 integration now provides an append-only JSONL journal record containing the exact context, raw ordered pair, pair ID, encoder pre-state version/digest and committed C058 receipt. The file adapter calls `flush` and `sync_all` before returning success; the encoder advances only after that append returns successfully.
+
+A fresh genesis `EncoderRenewalMonitor` can replay each journal record through the current C061/C058 code. Replay verifies sequence, encoder pre-state identity and exact recomputed parent receipt before advancing. This detects changed raw data, context, encoder configuration, C058 policy/manifest, factor trace or record ordering.
+
+On an append error after C058's in-memory parent commit, the encoder quarantines and the combined monitor must be discarded. On a replay mismatch, the replayed parent may already have advanced in memory; the encoder is quarantined and that candidate monitor must also be discarded. Never continue from a partially reconstructed state.
+
+The JSONL implementation is local, single-writer and calls `sync_all`; it is not replicated consensus, a transactional database or a claim about every storage device's power-loss semantics. Replay currently requires the complete journal from the same genesis state. Checkpoint compaction, external head pinning and replicated storage are still required for a production multi-host deployment.
