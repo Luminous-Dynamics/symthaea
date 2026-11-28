@@ -550,6 +550,11 @@ mod tests {
         assert!(matches!(result, Err(EncoderError::EvidenceReceiptMismatch)));
         assert_eq!(encoder.version(), 0);
         assert_eq!(encoder.digest(), old_digest);
+        assert!(encoder.is_quarantined());
+        assert!(matches!(
+            encoder.encode_pair(2, &[0.2, 0.4], &[0.7, -0.1]),
+            Err(EncoderError::AlreadyQuarantined)
+        ));
     }
 
     #[test]
