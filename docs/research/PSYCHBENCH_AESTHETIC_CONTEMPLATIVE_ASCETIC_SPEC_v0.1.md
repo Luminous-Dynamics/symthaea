@@ -435,6 +435,40 @@ The scorer fails closed on missing/extra predictions, duplicate rater-item recor
 
 **Implementation status:** source and unit tests have been committed, but no Cargo test/build has been executed in this environment. These are scoring primitives, not an external dataset adapter or a benchmark result. Participant/item-clustered confidence intervals, dataset adapters, registry cards, baselines and empirical human preference evaluation remain pending. The output is a point estimate; rating rows must not be treated as independent for uncertainty estimation.
 
+## 8.2 Pairwise preference and active acquisition — first integrated implementation
+
+The experimental implementation now lives in `crates/domains/symthaea-psych-bench/src/benchmarks/aesthetic_preference.rs`, exported through `benchmarks::aesthetic_preference`. PsychBench adds a local path dependency on `symthaea-aesthetic` so the benchmark can exercise the existing TasteModel rather than reimplementing a second preference learner.
+
+### Implemented primitives
+
+1. **Native TasteModel adapter.** `TasteModelPairwiseAdapter` trains the existing four-feature model from explicit pairwise judgments and preserves `PreferenceSource` provenance (Human, Population, Analyst, SelfCritic). The feature order matches the native TasteModel profile: order, complexity, harmony, Birkhoff. It predicts a Bradley–Terry probability from the learned utility difference. Predictions are not called calibrated until checked against held-out human labels.
+2. **Population and personalized evaluation.** Binary pairwise ratings can be scored against one population prediction per query or exact (query, rater) predictions. The scorer reports row-weighted Brier/log loss/accuracy and query-macro versions so items with more annotations do not dominate. Rater disagreement is retained in the individual rows. Missing, duplicated, unmatched, and invalid records fail closed.
+3. **Laplace/Fisher covariance estimate.** Given current TasteModel weights and training pair feature differences, `estimate_preference_covariance` forms the ridge-regularized logistic Fisher precision and returns its inverse. This is a local Gaussian/Laplace uncertainty approximation, not a full posterior over arbitrary user preferences.
+4. **Cost-aware acquisition comparators.** `select_preference_queries` supports (a) a local Fisher/D-optimal log-volume gain, (b) predictive binary entropy, and (c) deterministic seeded random acquisition. The objective divides by declared query-cost units and enforces both query-count and cost budgets.
+5. **Greedy batch diversity.** After each planned D-optimal query, the selector applies the expected rank-one Fisher covariance update before ranking the next candidate. This discounts redundant comparisons and favours complementary feature directions. It is a batch approximation: it does not condition on the actual answer to a prior query. A true online deployment must observe the answer, retrain/refit, and re-estimate covariance before selecting the next query.
+
+### Important methodological boundary
+
+The local Fisher score is `0.5 * ln(1 + p(1-p) * xᵀΣx)`, derived from the rank-one determinant update for a logistic comparison. It is a local D-optimal surrogate, not exact Bayesian expected information gain. Query probabilities, feature differences and covariance must be calibrated/estimated from the current user's preference model. A close comparison with negligible feature difference may contain little information; this is why predictive entropy alone is an insufficient acquisition policy.
+
+The current pairwise task is binary (A or B). It does not yet model indifference/ties, request-clarification actions, or a changing user context. The query costs are benchmark-internal units until a human-effort study establishes a meaningful unit. The module is a scoring/selection substrate, not yet a PAM∃LA, HCB, MADB or poetry dataset adapter and not an empirical result.
+
+### Unit-test source coverage and execution status
+
+The module contains tests for disagreement preservation, population vs personalized scoring, query-macro weighting, missing/duplicate records, the native TasteModel adapter and provenance, covariance estimation, asymmetric/non-PSD covariance rejection, Fisher direction selection, cost-aware ranking, redundant-batch avoidance, entropy/random controls, and budget enforcement. These tests are committed but **have not been executed in this environment**. Cargo/rustc were unavailable in the current execution environment; CI must be observed to completion and cannot be inferred from source presence.
+
+### Proposed active-personalization experiment
+
+Use PAM∃LA's existing unseen-user and known-user/unseen-image splits for static evaluation, then replay a controlled elicitation protocol on training users:
+- Start from the population prior for cold-start users.
+- Ask 3, 5, or 10 pairwise questions selected by Fisher/D-optimal, entropy-per-cost, and seeded random policies.
+- Refit the user's TasteModel after each observed answer in the online/sequential condition.
+- Evaluate only on disjoint held-out images and never feed test ratings into acquisition.
+- Report per-user pairwise Brier/log loss, preference regret, calibration, coverage, query cost, and the distribution of gains across users.
+- Separately report population-prior cold-start, known-user static personalization, and active few-shot personalization. Do not merge them into one score.
+
+The key result is not merely a higher mean preference correlation. It is the **quality-versus-query-burden frontier**, including how often active elicitation harms or fails to improve a user-specific model.
+
 ## 9. Immediate engineering tickets
 
 | ID | Work item | Acceptance evidence |
@@ -460,6 +494,7 @@ The scorer fails closed on missing/extra predictions, duplicate rater-item recor
 - Chaudhuri, S., & Bhattacharya, J. (2026). *Poetry Assessment EEG Dataset 1* (Version v1.0.0) [Data set]. NEMAR. https://doi.org/10.82901/nemar.on006648 (47-participant primary EEG cohort; associated OpenNeuro ds006648 v1.0.0).
 - *MADB: A Large-Scale Music Aesthetics Dataset with Professional and Multi-Dimensional Annotations* (2026). arXiv:2607.06929. https://arxiv.org/abs/2607.06929. Dataset: https://huggingface.co/datasets/sirui1/MADB-Dataset. Treat reported random-split baselines as within-distribution references; audit audio availability, source rights, and train/test leakage before replication. Dataset annotations are research-only under CC-BY-NC-4.0 per dataset card; source-audio rights may differ.
 - Anonymous Authors. *PAM∃LA: Personalizing Text-to-Image Generation to Individual Taste* (under review, 2026). Dataset card: https://huggingface.co/datasets/pamela-dataset/pamela. Annotation data and metadata CC-BY-4.0; check Nano Banana / FLUX.2 output terms separately.
+- Bonilla, E. V., Zhao, H., & Steinberg, D. M. (2026). *Causal Preference Elicitation*. Proceedings of the 43rd International Conference on Machine Learning, PMLR 306, 9094–9128. https://proceedings.mlr.press/v306/bonilla26a.html. Relevant methodological precedent for response-aware query selection by expected information gain in a different domain; PsychBench's current four-feature logistic selector is a local Fisher/D-optimal approximation, not a replication of this Bayesian causal-discovery method.
 - MUSIN-G, NEMAR on003774 / OpenNeuro ds003774 (music listening EEG and familiarity/enjoyment ratings). https://doi.org/10.82901/nemar.on003774. Treat as affect/enjoyment data, not aesthetic-quality ground truth.
 - Delorme, A., & Brandmeyer, T. (2026). *EEG meditation study* (Version v1.0.0) [Data set]. NEMAR. https://doi.org/10.82901/nemar.on001787 (24 participants; interruption-triggered concentration and mind-wandering self-ratings).
 - *Psychological, psychiatric, and behavioral sciences measurement scales: best practice guidelines for their development and validation* (2024). https://pmc.ncbi.nlm.nih.gov/articles/PMC11798685/
