@@ -1,0 +1,36 @@
+name: CMAQ-063 unified qualification manifest
+
+on:
+  pull_request:
+    paths:
+      - "research/cmaq-063/**"
+      - ".github/workflows/cmaq-063.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmaq-063-unified-qualification
+  cancel-in-progress: true
+
+jobs:
+  manifest-contract:
+    name: manifest-contract
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/cmaq-063-unified-qualification-contract-v0-1-20261128'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate dependency lockfile
+        run: cargo +1.100.0 generate-lockfile --manifest-path research/cmaq-063/Cargo.toml
+      - name: Check formatting
+        run: cargo +1.100.0 fmt --manifest-path research/cmaq-063/Cargo.toml -- --check
+      - name: Run manifest validator tests
+        run: cargo +1.100.0 test --manifest-path research/cmaq-063/Cargo.toml --locked
+      - name: Strict Clippy
+        run: cargo +1.100.0 clippy --manifest-path research/cmaq-063/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Validate minimal smoke fixture
+        run: cargo +1.100.0 run --release --manifest-path research/cmaq-063/Cargo.toml --locked --bin validate_fixture
