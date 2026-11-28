@@ -23,7 +23,7 @@ func TestUnknownExpiryIndeterminate(t *testing.T){in:=fixture();in.Proofs[0].Exp
 func TestLeaseIsMinimumRequiredExpiry(t *testing.T){in:=fixture();in.Proofs[0].ExpiresAtUnix=1500;in.Proofs[len(in.Proofs)-1].ExpiresAtUnix=1900;r:=Evaluate(in);if r.MinimumExpiresAtUnix!=1500{t.Fatalf("lease=%d",r.MinimumExpiresAtUnix)}}
 func TestIncompleteBundleDoesNotExposePartialLease(t *testing.T){in:=fixture();in.Proofs=in.Proofs[:5];r:=Evaluate(in);if r.MinimumExpiresAtUnix!=0{t.Fatalf("partial lease leaked: %d",r.MinimumExpiresAtUnix)}}
 func TestDuplicateRoleBlocks(t *testing.T){in:=fixture();in.Proofs=append(in.Proofs,in.Proofs[0]);assert(t,in,Blocked,"duplicate_proof_role")}
-func TestNoRequiredRolesCannotQualify(t *testing.T){in:=fixture();in.RequiredRoles=nil;assert(t,in,Indeterminate,"no_required_roles")}
+func TestNoRequiredRolesCannotQualify(t *testing.T){in:=fixture();in.RequiredRoles=nil;in.OptionalRoles=nil;in.Proofs=nil;assert(t,in,Indeterminate,"no_required_roles")}
 func TestAllIndeterminateCannotPass(t *testing.T){in:=fixture();for i:=range in.Proofs{in.Proofs[i].Status=ProofIndeterminate};assert(t,in,Indeterminate,"required_proof_indeterminate")}
 func TestNoProofDigestCannotQualify(t *testing.T){in:=fixture();in.Proofs[0].Digest="";assert(t,in,Indeterminate,"missing_proof_identity")}
 func TestUnknownProofStatusIsIndeterminate(t *testing.T){in:=fixture();in.Proofs[0].Status="maybe";assert(t,in,Indeterminate,"unknown_proof_disposition")}
