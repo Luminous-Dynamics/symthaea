@@ -1,9 +1,10 @@
 \set ON_ERROR_STOP on
 BEGIN;
 ALTER TABLE public.ledger ADD COLUMN IF NOT EXISTS source_xid text;
-UPDATE public.ledger SET source_xid = txid_current()::text WHERE source_xid IS NULL;
-ALTER TABLE public.ledger ALTER COLUMN source_xid SET DEFAULT txid_current()::text;
+UPDATE public.ledger SET source_xid = pg_current_xact_id()::text WHERE source_xid IS NULL;
+ALTER TABLE public.ledger ALTER COLUMN source_xid SET DEFAULT pg_current_xact_id()::text;
 ALTER TABLE public.ledger ALTER COLUMN source_xid SET NOT NULL;
+COMMENT ON COLUMN public.ledger.source_xid IS 'PostgreSQL xid8 transaction identity persisted as text to preserve the non-wrapping 64-bit transaction ID.';
 CREATE TABLE IF NOT EXISTS public.outbox_events (
     event_id text PRIMARY KEY REFERENCES public.ledger(event_id) ON DELETE RESTRICT,
     batch_id text NOT NULL,

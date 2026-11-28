@@ -1,9 +1,11 @@
 name: ${COMPOSE_PROJECT_NAME:-mon025}
+
 services:
   kafka:
     image: ${MON025_KAFKA_IMAGE:-apache/kafka:4.3.1}
     hostname: kafka
-    ports: ["127.0.0.1:9092:9092"]
+    ports:
+      - "127.0.0.1:9092:9092"
     environment:
       CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
       KAFKA_NODE_ID: "1"
@@ -26,11 +28,13 @@ services:
       retries: 20
       start_period: 20s
     restart: unless-stopped
+
   connect:
     image: ${MON025_CONNECT_IMAGE:-quay.io/debezium/connect:3.7.1.Final}
     hostname: connect
     depends_on:
-      kafka: {condition: service_healthy}
+      kafka:
+        condition: service_healthy
     environment:
       BOOTSTRAP_SERVERS: kafka:9092
       GROUP_ID: "1"
@@ -42,8 +46,10 @@ services:
       STATUS_STORAGE_REPLICATION_FACTOR: "1"
       REST_ADVERTISED_HOST_NAME: connect
       REST_PORT: "8083"
-    ports: ["127.0.0.1:8083:8083"]
+    ports:
+      - "127.0.0.1:8083:8083"
     restart: unless-stopped
+
   postgres18:
     profiles: ["pg18"]
     image: postgres:18.7-bookworm
@@ -70,7 +76,8 @@ services:
       POSTGRES_PASSWORD: ${MON025_DB_PASSWORD:?Set MON025_DB_PASSWORD in .env}
       POSTGRES_DB: ${MON025_DB_NAME:-mon025}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    ports: ["127.0.0.1:55418:5432"]
+    ports:
+      - "127.0.0.1:55418:5432"
     volumes:
       - pg18_source_data:/var/lib/postgresql
       - pg18_backups:/backups
@@ -86,6 +93,7 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+
   postgres19:
     profiles: ["pg19"]
     image: postgres:19.0-bookworm
@@ -112,7 +120,8 @@ services:
       POSTGRES_PASSWORD: ${MON025_DB_PASSWORD:?Set MON025_DB_PASSWORD in .env}
       POSTGRES_DB: ${MON025_DB_NAME:-mon025}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    ports: ["127.0.0.1:55419:5432"]
+    ports:
+      - "127.0.0.1:55419:5432"
     volumes:
       - pg19_source_data:/var/lib/postgresql
       - pg19_backups:/backups
@@ -128,6 +137,7 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+
   consumer-postgres:
     profiles: ["mon058"]
     image: postgres:18.7-bookworm
@@ -135,10 +145,13 @@ services:
     environment:
       PGDATA: /var/lib/postgresql/18/docker
       POSTGRES_USER: ${MON058_CONSUMER_DB_USER:-mon058_consumer}
-      POSTGRES_PASSWORD: ${MON058_CONSUMER_DB_PASSWORD:?Set MON058_CONSUMER_DB_PASSWORD in .env}
+      # Preserve compatibility with existing MON-025 .env files.
+      # MON-058 scripts reject this placeholder before starting the service.
+      POSTGRES_PASSWORD: ${MON058_CONSUMER_DB_PASSWORD:-disabled-until-mon058-configured}
       POSTGRES_DB: ${MON058_CONSUMER_DB:-mon058_consumer}
       POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
-    ports: ["127.0.0.1:55420:5432"]
+    ports:
+      - "127.0.0.1:55420:5432"
     volumes:
       - mon058_consumer_data:/var/lib/postgresql
       - ./consumer:/docker-entrypoint-initdb.d:ro
@@ -149,6 +162,7 @@ services:
       retries: 30
       start_period: 20s
     restart: unless-stopped
+
   restore18:
     profiles: ["restore18"]
     image: postgres:18.7-bookworm
@@ -163,7 +177,8 @@ services:
       MON025_BACKUP_ID: ${MON025_BACKUP_ID:-}
       MON025_RECOVERY_TARGET_LSN: ${MON025_RECOVERY_TARGET_LSN:-}
       MON025_RECOVERY_TARGET_TIMELINE: ${MON025_RECOVERY_TARGET_TIMELINE:-}
-    ports: ["127.0.0.1:56418:5432"]
+    ports:
+      - "127.0.0.1:56418:5432"
     volumes:
       - pg18_source_data:/source-data:ro
       - pg18_backups:/backups:ro
@@ -173,8 +188,10 @@ services:
       - ./postgres:/lab/postgres:ro
       - ./initdb:/docker-entrypoint-initdb.d:ro
     depends_on:
-      postgres18: {condition: service_healthy}
+      postgres18:
+        condition: service_healthy
     restart: "no"
+
   restore19:
     profiles: ["restore19"]
     image: postgres:19.0-bookworm
@@ -189,7 +206,8 @@ services:
       MON025_BACKUP_ID: ${MON025_BACKUP_ID:-}
       MON025_RECOVERY_TARGET_LSN: ${MON025_RECOVERY_TARGET_LSN:-}
       MON025_RECOVERY_TARGET_TIMELINE: ${MON025_RECOVERY_TARGET_TIMELINE:-}
-    ports: ["127.0.0.1:56419:5432"]
+    ports:
+      - "127.0.0.1:56419:5432"
     volumes:
       - pg19_source_data:/source-data:ro
       - pg19_backups:/backups:ro
@@ -198,8 +216,10 @@ services:
       - ./restore/restore-entrypoint.sh:/lab/restore-entrypoint.sh:ro
       - ./postgres:/lab/postgres:ro
     depends_on:
-      postgres19: {condition: service_healthy}
+      postgres19:
+        condition: service_healthy
     restart: "no"
+
 volumes:
   pg18_source_data:
   pg18_backups:
