@@ -783,7 +783,7 @@ mod tests {
 
     #[test]
     fn music_csv_adapter_preserves_all_listener_rows_and_score_scale() {
-        let csv = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,2,4.5\\ntrack-1,l2,gen-a,9,4.5\\ntrack-2,l1,gen-a,6,7.0\\n";
+        let csv = "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,2,4.5\ntrack-1,l2,gen-a,9,4.5\ntrack-2,l1,gen-a,6,7.0\n";
         let rows = parse_music_alignment_rater_csv(csv.as_bytes(), &music_csv_columns()).unwrap();
         assert_eq!(rows.len(), 3);
         assert_eq!(rows[0].human_score, 2.0);
@@ -794,19 +794,19 @@ mod tests {
 
     #[test]
     fn music_csv_adapter_rejects_missing_empty_and_non_finite_fields() {
-        let missing = "item_id,listener_id,human_score,prediction\\ntrack-1,l1,2,4.5\\n";
+        let missing = "item_id,listener_id,human_score,prediction\ntrack-1,l1,2,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(missing.as_bytes(), &music_csv_columns()),
             Err(MusicAlignmentError::MissingCsvColumn { .. })
         ));
 
-        let empty = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,,4.5\\n";
+        let empty = "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(empty.as_bytes(), &music_csv_columns()),
             Err(MusicAlignmentError::EmptyCsvField { .. })
         ));
 
-        let non_finite = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,NaN,4.5\\n";
+        let non_finite = "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,NaN,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(non_finite.as_bytes(), &music_csv_columns()),
             Err(MusicAlignmentError::InvalidCsvNumber { .. })
@@ -822,7 +822,7 @@ mod tests {
             human_score: "human".to_owned(),
             model_score: "prediction".to_owned(),
         };
-        let csv = "id,generator,human,prediction\\ntrack-1,gen-a,2,4.5\\n";
+        let csv = "id,generator,human,prediction\ntrack-1,gen-a,2,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(csv.as_bytes(), &columns),
             Err(MusicAlignmentError::Csv(_))
