@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 43,
+      "source_test_count": 44,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -79,7 +79,10 @@
         "five_outcome_model_swap_equivariance",
         "sequential_multiway_learning_curve",
         "multiway_heldout_label_leakage_control",
-        "multiway_pair_identity_leakage_control"
+        "multiway_pair_identity_leakage_control",
+        "five_way_confusion_matrix",
+        "class_balanced_accuracy",
+        "minority_response_collapse_control"
       ],
       "dataset_adapters": [],
       "pending": [
