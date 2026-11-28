@@ -165,7 +165,12 @@ fn validate_views(record: &Value) -> Result<(usize, usize), String> {
         }
     }
 
-    for required in ["waveform", "complex_stft", "erb_band_energy", "log_frequency_energy"] {
+    for required in [
+        "waveform",
+        "complex_stft",
+        "erb_band_energy",
+        "log_frequency_energy",
+    ] {
         if !kinds.contains(required) {
             return Err(format!(
                 "required representation view is absent: {required}"
