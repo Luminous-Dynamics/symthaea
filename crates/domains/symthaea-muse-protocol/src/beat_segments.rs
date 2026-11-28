@@ -14,7 +14,10 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::beat_benchmark::BeatValidSegment;
+use crate::beat_benchmark::{
+    classify_beat_benchmark_manifest, BeatBenchmarkManifestDisposition,
+    BeatBenchmarkManifestV1, BeatValidSegment,
+};
 use crate::beat_metrics::{
     aggregate_mirex_beat_scores, score_mirex_beat_track_with_trim,
     score_mirex_downbeat_events, validate_mirex_beat_score_evidence,
@@ -115,6 +118,10 @@ pub struct MirexValidSegmentScoreReportV1 {
 pub enum MirexValidSegmentError {
     InvalidScoringEvidence,
     EvidenceMustDeclareValidSegments,
+    InvalidBenchmarkManifestDigest,
+    BenchmarkManifestRejected,
+    BenchmarkManifestExploratoryOnly,
+    BenchmarkTrackNotFound,
     ZeroSampleRate,
     EmptySourceClock,
     SourceClockExceedsJsonSafeInteger,
@@ -129,6 +136,79 @@ pub enum MirexValidSegmentError {
     SegmentsNotOrderedOrOverlapping,
     AggregateDurationExceedsJsonSafeInteger,
     MetricScorerRejectedInput,
+}
+
+/// Score an admitted benchmark track without re-supplying reference events or regions.
+///
+/// The manifest must already be content-addressed by the caller. Its digest is
+/// bound into the report; this function also requires the valid-region map to
+/// be part of the exact annotation artifact, so the valid-segment digest is
+/// the track's annotation digest.
+pub fn score_mirex_valid_segments_from_manifest(
+    manifest: &BeatBenchmarkManifestV1,
+    benchmark_manifest_sha256: &str,
+    track_id: &str,
+    estimated_beat_frames: &[u64],
+    estimated_downbeat_frames: &[u64],
+    estimated_event_output_sha256: &str,
+    config: MirexValidSegmentScoringConfigV1,
+) -> Result<MirexValidSegmentScoreReportV1, MirexValidSegmentError> {
+    if !is_lowercase_sha256(benchmark_manifest_sha256)
+        || !is_lowercase_sha256(estimated_event_output_sha256)
+    {
+        return Err(MirexValidSegmentError::InvalidBenchmarkManifestDigest);
+    }
+
+    let violations = crate::beat_benchmark::validate_beat_benchmark_manifest(manifest);
+    match classify_beat_benchmark_manifest(&violations) {
+        BeatBenchmarkManifestDisposition::ManifestAdmissible => {}
+        BeatBenchmarkManifestDisposition::ExploratoryOnly => {
+            return Err(MirexValidSegmentError::BenchmarkManifestExploratoryOnly);
+        }
+        BeatBenchmarkManifestDisposition::Rejected => {
+            return Err(MirexValidSegmentError::BenchmarkManifestRejected);
+        }
+    }
+
+    let track = manifest
+        .tracks
+        .iter()
+        .find(|track| track.track_id == track_id)
+        .ok_or(MirexValidSegmentError::BenchmarkTrackNotFound)?;
+    let source_master_family_id = track
+        .source_master_family_id
+        .as_ref()
+        .ok_or(MirexValidSegmentError::BenchmarkManifestExploratoryOnly)?;
+
+    let evidence = MirexBeatScoreEvidenceV1 {
+        track_id: track.track_id.clone(),
+        benchmark_manifest_sha256: benchmark_manifest_sha256.to_string(),
+        source_audio_sha256: track.audio_sha256.clone(),
+        reference_annotation_sha256: track.annotation_sha256.clone(),
+        estimated_event_output_sha256: estimated_event_output_sha256.to_string(),
+        source_master_family_id: source_master_family_id.clone(),
+        valid_segment_policy: MirexValidSegmentPolicy::DeclaredValidSegments,
+        valid_segment_manifest_sha256: Some(track.annotation_sha256.clone()),
+    };
+
+    score_mirex_valid_segments(
+        &track.beat_frames,
+        estimated_beat_frames,
+        &track.downbeat_frames,
+        estimated_downbeat_frames,
+        track.sample_rate_hz,
+        track.total_frames,
+        &track.valid_segments,
+        config,
+        evidence,
+    )
+}
+
+fn is_lowercase_sha256(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 /// Score every valid region independently and aggregate by declared duration.
@@ -491,6 +571,111 @@ mod tests {
                 .as_u64(),
             Some(u64::from(u32::MAX))
         );
+    }
+
+    fn admitted_manifest() -> crate::beat_benchmark::BeatBenchmarkManifestV1 {
+        crate::beat_benchmark::BeatBenchmarkManifestV1 {
+            schema_version: crate::beat_benchmark::BEAT_BENCHMARK_MANIFEST_SCHEMA_VERSION,
+            suite_id: "mel-dj-jsir-synthetic".to_string(),
+            protocol_id: crate::beat_benchmark::MIREX_2026_BEAT_PROTOCOL_ID.to_string(),
+            manifest_revision: "synthetic-v1".to_string(),
+            tracks: vec![crate::beat_benchmark::BeatBenchmarkTrack {
+                track_id: "gtzan-0001".to_string(),
+                dataset_id: "gtzan".to_string(),
+                dataset_revision: "synthetic-policy-example".to_string(),
+                dataset_reference: "urn:fixture:dataset".to_string(),
+                collection_process_reference: "urn:fixture:collection".to_string(),
+                audio_sha256: "1".repeat(64),
+                source_master_family_id: Some("master-gtzan-0001".to_string()),
+                split: crate::beat_benchmark::BeatDatasetSplit::LockedTest,
+                purpose: crate::beat_benchmark::BeatDatasetPurpose::BenchmarkEvaluation,
+                rights_status: crate::beat_benchmark::BeatDatasetRightsStatus::Approved,
+                rights_reference: "urn:fixture:rights".to_string(),
+                publication_ceiling: None,
+                annotation_sha256: "2".repeat(64),
+                annotation_provenance:
+                    crate::beat_benchmark::BeatAnnotationProvenance::SyntheticKnownAnswer,
+                annotation_revision: "synthetic-v1".to_string(),
+                overlap_audit: crate::beat_benchmark::BeatOverlapAuditStatus::Clear,
+                sample_rate_hz: 1_000,
+                channels: 1,
+                total_frames: 20_000,
+                valid_segments: vec![
+                    BeatValidSegment {
+                        start_frame: 5_000,
+                        end_frame: 8_000,
+                    },
+                    BeatValidSegment {
+                        start_frame: 10_000,
+                        end_frame: 13_000,
+                    },
+                ],
+                beat_frames: vec![5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+                downbeat_annotations_available: true,
+                downbeat_frames: vec![5_000, 7_000, 10_000, 12_000],
+            }],
+        }
+    }
+
+    #[test]
+    fn manifest_entry_point_binds_reference_track_and_segment_map() {
+        let report = score_mirex_valid_segments_from_manifest(
+            &admitted_manifest(),
+            &"a".repeat(64),
+            "gtzan-0001",
+            &[5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+            &[5_000, 7_000, 10_000, 12_000],
+            &"b".repeat(64),
+            config(MirexSegmentBeatTrimPolicy::NoTrim),
+        )
+        .unwrap();
+        assert_eq!(report.evidence.source_audio_sha256, "1".repeat(64));
+        assert_eq!(report.evidence.reference_annotation_sha256, "2".repeat(64));
+        assert_eq!(report.evidence.valid_segment_manifest_sha256, Some("2".repeat(64)));
+        assert_eq!(report.segments.len(), 2);
+    }
+
+    #[test]
+    fn manifest_entry_point_rejects_exploratory_only_overlap_evidence() {
+        let mut manifest = admitted_manifest();
+        manifest.tracks[0].overlap_audit =
+            crate::beat_benchmark::BeatOverlapAuditStatus::Unknown;
+        let result = score_mirex_valid_segments_from_manifest(
+            &manifest,
+            &"a".repeat(64),
+            "gtzan-0001",
+            &[5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+            &[5_000, 7_000, 10_000, 12_000],
+            &"b".repeat(64),
+            config(MirexSegmentBeatTrimPolicy::NoTrim),
+        );
+        assert_eq!(result.unwrap_err(), MirexValidSegmentError::BenchmarkManifestExploratoryOnly);
+    }
+
+    #[test]
+    fn manifest_entry_point_rejects_manifest_digest_and_unknown_track() {
+        let manifest = admitted_manifest();
+        let invalid_digest = score_mirex_valid_segments_from_manifest(
+            &manifest,
+            "not-a-digest",
+            "gtzan-0001",
+            &[5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+            &[5_000, 7_000, 10_000, 12_000],
+            &"b".repeat(64),
+            config(MirexSegmentBeatTrimPolicy::NoTrim),
+        );
+        assert_eq!(invalid_digest.unwrap_err(), MirexValidSegmentError::InvalidBenchmarkManifestDigest);
+
+        let unknown_track = score_mirex_valid_segments_from_manifest(
+            &manifest,
+            &"a".repeat(64),
+            "missing-track",
+            &[5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+            &[5_000, 7_000, 10_000, 12_000],
+            &"b".repeat(64),
+            config(MirexSegmentBeatTrimPolicy::NoTrim),
+        );
+        assert_eq!(unknown_track.unwrap_err(), MirexValidSegmentError::BenchmarkTrackNotFound);
     }
 
     #[test]
