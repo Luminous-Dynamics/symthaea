@@ -867,6 +867,97 @@ mod tests {
     }
 
     #[test]
+    fn deterministic_generated_partition_properties_match_routing_oracle() {
+        const CHILDREN: usize = 32;
+        let mut state = 0x4d595df4d0f33173_u64;
+        let mut boundaries = Vec::with_capacity(CHILDREN - 1);
+        for index in 1..CHILDREN {
+            // Fixed-seed jitter keeps every boundary ordered while varying widths.
+            state = state.wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let jitter = (state % 1_000_000) as f64 / 1_000_000.0;
+            let coordinate = -20.0
+                + ((index as f64 + jitter * 0.25) / CHILDREN as f64) * 40.0;
+            boundaries.push(coordinate);
+        }
+        assert!(boundaries.windows(2).all(|pair| pair[0] < pair[1]));
+
+        let mut configs = vec![node(
+            "root",
+            None,
+            0,
+            ContextRegion::root(1).unwrap(),
+            Rational::new(1, 2).unwrap(),
+            A,
+            B,
+            0.5,
+        )];
+        for index in 0..CHILDREN {
+            let lower = if index == 0 { None } else { Some(boundaries[index - 1]) };
+            let upper = if index + 1 == CHILDREN { None } else { Some(boundaries[index]) };
+            configs.push(node(
+                &format!("generated-{index}"),
+                Some("root"),
+                1,
+                ContextRegion::new(vec![lower], vec![upper]).unwrap(),
+                Rational::new(1, (2 * CHILDREN) as u64).unwrap(),
+                C,
+                D,
+                1.0 + index as f64 / CHILDREN as f64,
+            ));
+        }
+        let mut monitor = ContextTreePortfolio::new(
+            &configs,
+            Rational::probability(1, 20).unwrap(),
+            0.5,
+        ).unwrap();
+
+        // Each exact lower boundary belongs to the cell on its right.
+        for index in 0..CHILDREN {
+            let point = if index == 0 {
+                boundaries[0] - 1.0
+            } else {
+                boundaries[index - 1]
+            };
+            let update = monitor.observe_pair(
+                index as u64 + 1,
+                &format!("generated-boundary-{index}"),
+                &[point],
+                &[0.0],
+                &[0.0],
+            ).unwrap();
+            assert_eq!(
+                update.active_path,
+                vec!["root".to_string(), format!("generated-{index}")]
+            );
+            assert_eq!(update.router_membership_tests, index + 1);
+            assert!(update.nodes.iter().map(|node| node.prior_weight.numerator() as f64
+                / node.prior_weight.denominator() as f64).sum::<f64>() <= 1.0 + 1e-10);
+        }
+
+        // Probe a second fixed-seed sequence of interior points against a direct interval oracle.
+        for sample in 0..64usize {
+            state = state.wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            let unit = (state % 1_000_000) as f64 / 1_000_000.0;
+            let point = -20.0 + unit * 40.0;
+            let expected = boundaries.partition_point(|boundary| *boundary <= point);
+            let update = monitor.observe_pair(
+                (CHILDREN + sample + 1) as u64,
+                &format!("generated-interior-{sample}"),
+                &[point],
+                &[0.0],
+                &[0.0],
+            ).unwrap();
+            assert_eq!(
+                update.active_path,
+                vec!["root".to_string(), format!("generated-{expected}")]
+            );
+            assert_eq!(update.router_membership_tests, expected + 1);
+        }
+    }
+
+    #[test]
     fn invalid_sibling_overlap_and_prior_sum_fail_closed() {
         let root=ContextRegion::root(1).unwrap();
         let configs=vec![
