@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 24,
+      "source_test_count": 28,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -63,15 +63,18 @@
         "fisher_d_optimal_gain",
         "predictive_entropy",
         "query_cost",
-        "held_out_learning_curve"
+        "held_out_learning_curve",
+        "multiway_preference_brier",
+        "multiway_preference_log_loss",
+        "tie_neither_context_request_recall"
       ],
       "dataset_adapters": [],
       "pending": [
         "PAMELA known-user/unseen-item adapter",
         "MADB and CMI-Pref/MIREX adapters",
         "listener/context/artist-held-out uncertainty",
-        "tie/neither/abstain response model",
-        "external baseline comparison"
+        "external baseline comparison",
+        "extend native TasteModel update rule beyond binary A/B responses"
       ],
       "claim_eligibility": {
         "human_normative": false,
