@@ -5,8 +5,12 @@
 //! C058 returns a committed RenewalUpdate and a matching typed receipt.
 
 use std::fmt;
+use std::fs::{File, OpenOptions};
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
 
 use cmaq_058_exact_restart_renewal::{CapitalRestartRenewalMonitor, RenewalUpdate};
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
 use crate::{
@@ -16,10 +20,99 @@ use crate::{
 const RECEIPT_DOMAIN: &[u8] =
     b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-RECEIPT/V1\0";
 
+/// One replayable event in the combined encoder/C058 state machine.
+/// The raw context and ordered pair are retained so a fresh genesis instance
+/// can recompute the same encoder output, C058 factor and receipt.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct EncoderRenewalJournalEntry {
+    pub schema_version: String,
+    pub sequence: u64,
+    pub pair_id: String,
+    pub context: Vec<f64>,
+    pub raw_x: Vec<f64>,
+    pub raw_y: Vec<f64>,
+    pub encoder_version_before: u64,
+    pub encoder_digest_before: String,
+    pub receipt: EvidenceCommitReceipt,
+}
+
+pub const RENEWAL_JOURNAL_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-JOURNAL-V1";
+const MAX_RENEWAL_JOURNAL_ROWS: u64 = 5_000_000;
+
+/// Append-only journal abstraction. Implementations must return an error for
+/// any outcome they cannot confirm; the caller then quarantines the combined
+/// monitor because the C058 parent may already have advanced.
+pub trait EvidenceJournal {
+    fn append(&mut self, entry: &EncoderRenewalJournalEntry) -> Result<(), String>;
+}
+
+/// Single-writer JSONL journal. Each record is flushed and sync_all'd before
+/// returning success. This is local-filesystem durability, not a replicated
+/// log or a multi-writer transaction coordinator.
+#[derive(Clone, Debug)]
+pub struct JsonlEvidenceJournal {
+    path: PathBuf,
+}
+
+impl JsonlEvidenceJournal {
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
+        let path = path.as_ref().to_path_buf();
+        OpenOptions::new().create(true).append(true).open(&path)?;
+        Ok(Self { path })
+    }
+
+    pub fn read_all(path: impl AsRef<Path>) -> Result<Vec<EncoderRenewalJournalEntry>, String> {
+        let file = File::open(path).map_err(|error| format!("open renewal journal: {error}"))?;
+        let reader = BufReader::new(file);
+        let mut entries = Vec::new();
+        for (line_index, line) in reader.lines().enumerate() {
+            let line = line.map_err(|error| format!("read journal line {}: {error}", line_index + 1))?;
+            if line.trim().is_empty() {
+                return Err(format!("blank renewal journal line {}", line_index + 1));
+            }
+            if entries.len() as u64 >= MAX_RENEWAL_JOURNAL_ROWS {
+                return Err(format!("renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"));
+            }
+            let entry = serde_json::from_str::<EncoderRenewalJournalEntry>(&line)
+                .map_err(|error| format!("journal line {}: {error}", line_index + 1))?;
+            if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
+                return Err(format!("unexpected renewal journal schema on line {}", line_index + 1));
+            }
+            entries.push(entry);
+        }
+        Ok(entries)
+    }
+}
+
+impl EvidenceJournal for JsonlEvidenceJournal {
+    fn append(&mut self, entry: &EncoderRenewalJournalEntry) -> Result<(), String> {
+        if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
+            return Err("refusing to append an unknown renewal journal schema".into());
+        }
+        let mut file = OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&self.path)
+            .map_err(|error| format!("open renewal journal for append: {error}"))?;
+        serde_json::to_writer(&mut file, entry)
+            .map_err(|error| format!("serialize renewal journal entry: {error}"))?;
+        file.write_all(b"\n")
+            .map_err(|error| format!("append renewal journal newline: {error}"))?;
+        file.flush()
+            .map_err(|error| format!("flush renewal journal: {error}"))?;
+        file.sync_all()
+            .map_err(|error| format!("sync renewal journal: {error}"))?;
+        Ok(())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub enum EncoderRenewalError {
     Encoder(EncoderError),
     ParentRejected(String),
+    JournalWriteFailed(String),
+    ReplayMismatch(String),
     MissingCommittedParentUpdate,
 }
 
@@ -89,7 +182,7 @@ impl EncoderRenewalMonitor {
     }
 
     pub fn is_quarantined(&self) -> bool {
-        self.encoder.is_quarantined()
+        self.encoder.is_quarantined() || self.parent.is_quarantined()
     }
 
     pub fn observations_seen(&self) -> u64 {
