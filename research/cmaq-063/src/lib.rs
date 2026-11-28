@@ -93,6 +93,8 @@ pub struct ArmDeclaration {
     pub dependency_lock_sha256: String,
     /// Runtime image, toolchain and platform identity (e.g. a Nix flake or OCI digest).
     pub runtime_environment_sha256: String,
+    /// Preregistered instrumentation, timing and energy-measurement configuration digest.
+    pub resource_measurement_config_sha256: String,
     /// Content digest of the method's fixed/adaptive policy configuration.
     pub policy_sha256: String,
     pub configuration_sha256: String,
@@ -496,6 +498,7 @@ pub struct PlannedReplicate {
     pub code_commit_sha: String,
     pub dependency_lock_sha256: String,
     pub runtime_environment_sha256: String,
+    pub resource_measurement_config_sha256: String,
     pub policy_sha256: String,
     pub arm_configuration_sha256: String,
     pub scenario_id: String,
@@ -607,6 +610,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
                 code_commit_sha: arm.commit_sha.clone(),
                 dependency_lock_sha256: arm.dependency_lock_sha256.clone(),
                 runtime_environment_sha256: arm.runtime_environment_sha256.clone(),
+                resource_measurement_config_sha256: arm.resource_measurement_config_sha256.clone(),
                 policy_sha256: arm.policy_sha256.clone(),
                 arm_configuration_sha256: arm.configuration_sha256.clone(),
                 scenario_id: scenario.scenario_id.clone(),
@@ -666,6 +670,7 @@ pub struct ExecutionReceipt {
     pub code_commit_sha: String,
     pub dependency_lock_sha256: String,
     pub runtime_environment_sha256: String,
+    pub resource_measurement_config_sha256: String,
     pub policy_sha256: String,
     pub arm_configuration_sha256: String,
     pub scenario_id: String,
@@ -870,6 +875,7 @@ pub fn validate_execution_receipts(
             || receipt.code_commit_sha != arm.commit_sha
             || receipt.dependency_lock_sha256 != arm.dependency_lock_sha256
             || receipt.runtime_environment_sha256 != arm.runtime_environment_sha256
+            || receipt.resource_measurement_config_sha256 != arm.resource_measurement_config_sha256
             || receipt.policy_sha256 != arm.policy_sha256
             || receipt.arm_configuration_sha256 != arm.configuration_sha256
         {
@@ -1234,6 +1240,7 @@ mod tests {
                     code_commit_sha: arm.commit_sha.clone(),
                     dependency_lock_sha256: arm.dependency_lock_sha256.clone(),
                     runtime_environment_sha256: arm.runtime_environment_sha256.clone(),
+                    resource_measurement_config_sha256: arm.resource_measurement_config_sha256.clone(),
                     policy_sha256: arm.policy_sha256.clone(),
                     arm_configuration_sha256: arm.configuration_sha256.clone(),
                     scenario_id: scenario.scenario_id.clone(),
