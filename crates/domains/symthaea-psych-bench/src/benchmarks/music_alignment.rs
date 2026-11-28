@@ -1754,6 +1754,27 @@ mod tests {
             parse_xacle_2027_development_csv(drift.as_bytes(), &xacle_dev_columns()),
             Err(MusicAlignmentError::InconsistentItemGenerator { .. })
         ));
+
+        let model_name_drift = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,2\nb.wav,Another song,l2,model-a,Generator B,9\n";
+        assert!(matches!(
+            parse_xacle_2027_development_csv(model_name_drift.as_bytes(), &xacle_dev_columns()),
+            Err(MusicAlignmentError::InconsistentGeneratorName { .. })
+        ));
+
+        let fractional = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,2.5\n";
+        assert!(matches!(
+            parse_xacle_2027_development_csv(fractional.as_bytes(), &xacle_dev_columns()),
+            Err(MusicAlignmentError::HumanScoreNotInteger { .. })
+        ));
+
+        let score_alias = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,2\n";
+        assert!(matches!(
+            parse_xacle_2027_development_csv(
+                score_alias.as_bytes(),
+                &Xacle2027DevelopmentColumns::new("text")
+            ),
+            Err(MusicAlignmentError::Csv(_))
+        ));
     }
 
     #[test]
