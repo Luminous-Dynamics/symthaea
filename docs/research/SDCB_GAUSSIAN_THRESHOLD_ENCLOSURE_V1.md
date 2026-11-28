@@ -60,6 +60,21 @@ The terms decrease over the declared domain. The partial sum through n=31 is a l
 
 The certified implementation domain is |z|<=2.4, where z=(m+b-c)/sigma. Since x=|z|/sqrt(2)<=1.698, the alternating terms decrease throughout the supported interval. Inputs outside this domain, nonpositive sigma, negative/non-point offset radii, arithmetic overflow or invalid intervals fail closed. Tail-specialized enclosures and broad physical parameter families remain follow-on work.
 
+## Frozen scalar normal-CDF reference grid
+
+The following high-precision values are frozen as central-domain cross-checks (the Rust test requires full reference-interval containment):
+
+| z | Phi(z) |
+|---:|---:|
+| 0.747161619347982710970892648257 | 0.77251699568382277212982419548632039468583243522374 |
+| -0.747161619347982710970892648257 | 0.22748300431617722787017580451367960531416756477626 |
+| 2 | 0.97724986805182079279971736283346656252822377629832156601633399987 |
+| -2 | 0.02275013194817920720028263716653343747177622370167843398366600013 |
+| 2.4 | 0.99180246407540387055561305967893076006037074243166025407799805291 |
+| -2.4 | 0.008197535924596129444386940321069239939629257568339745922001947087 |
+
+A separate integer-arithmetic replay of the fixed-point recurrence enclosed all six references. The largest intermediate magnitude was 4.8876e36, below the signed i128 maximum 1.7014e38. Enclosure widths were 30 ticks at |z| ~= 0.747, 51 ticks at |z|=2 and 75 ticks at |z|=2.4. This is an authoring-runtime arithmetic replay, not Rust execution or hosted CI.
+
 ## Frozen synthetic operating points
 
 The reference probabilities below were independently computed at high precision and are used as enclosure known answers.
