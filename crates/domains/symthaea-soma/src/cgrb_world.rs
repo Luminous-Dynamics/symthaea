@@ -359,7 +359,7 @@ impl CgrbWorldV1 {
     }
 
     pub fn apply(&mut self, action: &CgrbWorldActionV1) -> CgrbWorldApplyResultV1 {
-        let action_digest = match Self::action_digest(action) {
+        let action_digest = match Self::action_digest_v1(action) {
             Ok(digest) => digest,
             Err(error) => return CgrbWorldApplyResultV1::Rejected(error),
         };
@@ -564,7 +564,8 @@ impl CgrbWorldV1 {
         CgrbWorldApplyResultV1::Applied(receipt)
     }
 
-    fn action_digest(action: &CgrbWorldActionV1) -> Result<String, CgrbWorldRejectV1> {
+    /// Canonical payload digest used to bind a proposed action to its execution plan.
+    pub fn action_digest_v1(action: &CgrbWorldActionV1) -> Result<String, CgrbWorldRejectV1> {
         let payload = CgrbWorldActionDigestPayloadV1 {
             contract: CGRB_WORLD_STATE_V1,
             action,
