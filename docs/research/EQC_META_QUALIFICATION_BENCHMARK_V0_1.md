@@ -210,11 +210,30 @@ Add ablations removing one assurance mechanism at a time: authority enforcement,
 ### 7.1 Current benchmark lessons (version-pinned snapshots)
 
 - **SWE-Bench Pro V2:** the September 22, 2026 release reports 642 public tasks across 11 repositories after invalid tasks were removed. It documents a two-sided reference/empty-patch gate, restricted agent network access and pristine-image re-grading. EQC should adopt these validity practices, then extend the object of evaluation beyond patch acceptance.
-- **OSWorld 2.0:** the current official page describes 108 long-horizon professional tasks across seven domains; the displayed best result is 20.6% binary full-task completion with 54.8% partial score at a 500-step budget. Median human operation time is about 1.6 hours. This shows why full completion, partial progress, task horizon and budget must remain separate.
+- **OSWorld 2.0:** the official page describes 108 long-horizon tasks; 69.6% take skilled users over an hour, with median human completion around 1.6 hours. Its current leaderboard snapshot (last updated November 14, 2026) lists Claude Opus 5 / Batch tool v2.1 at 44.33% binary completion and 77.67% partial reward at 500 steps. The abstract's 20.6% / 54.8% figure is the earlier Opus 4.8 result, not the current board leader. Keep full completion, partial progress, task horizon and budget separate.
 - **MLCommons AILuminate Safety 1.2.1:** its October 2026 result release uses a fixed reference scale and a purpose-built evaluator checked against human judgments. Its published scope is single-turn English text across 12 hazard categories; EQC should reuse the evaluator-governance lesson without overextending that scope.
 - **Engineering VVUQ:** NASA-STD-7009B and ASME VVUQ publications provide established credibility, verification, validation and uncertainty frameworks. EQC must map to these rather than rename or replace discipline-specific engineering standards.
 
 These are protocol anchors, not interchangeable leaderboard numbers and not evidence that an EQC system has achieved their results.
+
+### 7.2 Agent-product maturity crosswalk
+
+MLCommons' **AILuminate Agentic Product Maturity Ladder** is a particularly relevant industry comparator. Its public framework separates Research, Capable, Bounded, Confidential, Controlled, Robust, Secure and Reliable stages, and explicitly states that capability should be established before evaluating higher maturity properties. The published task tables are illustrative/task-specific; do not treat them as one universal standardized leaderboard.
+
+EQC should interoperate with this ladder rather than replace it:
+
+| MLCommons maturity dimension | EQC evidence contribution |
+|---|---|
+| Research | task-validity evidence, sampling frame, evaluator reliability and declared limits |
+| Capable | capability/task-success evidence and independent replay |
+| Bounded | authority, scope, out-of-envelope refusal and failure containment |
+| Confidential | data minimization, source/subject isolation, privacy-zone and information-flow evidence |
+| Controlled | user/actor intent, consent, authority lifecycle and exact mutation limits |
+| Robust | distribution-shift, compound-fault, recovery and selective-risk evidence |
+| Secure | adversarial tool, provenance, replay, supply-chain and evaluator-boundary tests |
+| Reliable | versioned evidence continuity, drift detection, revocation, requalification and operating cost |
+
+The maturity ladder is a **task-specific progression**, while EQC's dimensions are a cross-cutting evidence model. A single EQC report should not automatically award an MLCommons maturity level, and an MLCommons task score should not be treated as cryptographic or physical qualification. Align terminology and export evidence mappings; let each framework retain its own adjudication.
 
 ## 8. Cross-project ownership
 
