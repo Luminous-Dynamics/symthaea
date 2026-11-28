@@ -634,7 +634,7 @@ pub fn evaluate(b:&Bundle)->Result<Report,ErrorKind>{
         event_continuation_edges:edge_scores(p,r,&cm,&em,&sm,|k|k==RelationKind::EventContinuesEvent),
         identifiability:identifiability_scores(p,r,&cm,&em,&sm),
         prediction_completion:b.prediction.completion,matching_iou_threshold:MATCH_IOU,
-        matching_note:"Maximum-weight bipartite matching on sample-time support IoU; frequency support is validated but not scored in v0.1.".to_owned(),
+        matching_note:"Mutual unique-best maximum-weight matching on sample-time support IoU; ambiguous correspondences are counted and left unmatched. Frequency support is validated but not scored in v0.1.".to_owned(),
     })
 }
 
