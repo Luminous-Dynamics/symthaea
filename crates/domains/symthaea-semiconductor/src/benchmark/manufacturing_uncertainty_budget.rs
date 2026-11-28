@@ -84,6 +84,7 @@ pub struct LinearUncertaintyInputV1 {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct MeubSourceContributionV1 {
     pub source_id: String,
+    pub common_cause_id: Option<String>,
     pub loading: f64,
     /// (Sigma * loading)_i, in the output unit squared.
     pub covariance_times_loading: f64,
@@ -463,11 +464,12 @@ pub fn evaluate_linear_uncertainty_v1(
 
     let mut output_variance = 0.0;
     let mut contributions = Vec::with_capacity(count);
-    for ((source_id, loading), covariance_value) in input
+    for (((source_id, loading), covariance_value), common_cause_id) in input
         .source_ids
         .iter()
         .zip(input.output_loadings.iter())
         .zip(covariance_times_loading.iter())
+        .zip(input.source_common_cause_ids.iter())
     {
         let contribution = loading * covariance_value;
         if !contribution.is_finite() {
@@ -478,6 +480,7 @@ pub fn evaluate_linear_uncertainty_v1(
         output_variance += contribution;
         contributions.push(MeubSourceContributionV1 {
             source_id: source_id.clone(),
+            common_cause_id: common_cause_id.clone(),
             loading: *loading,
             covariance_times_loading: *covariance_value,
             output_variance_contribution: contribution,
@@ -575,6 +578,10 @@ mod tests {
         assert!((correct.output_variance.unwrap() - 4.5).abs() < 1.0e-12);
         assert!((correct.standard_uncertainty.unwrap() - 4.5_f64.sqrt()).abs() < 1.0e-12);
         assert_eq!(correct.source_contributions.len(), 3);
+        assert_eq!(
+            correct.source_contributions[0].common_cause_id.as_deref(),
+            Some("reference-standard:r1")
+        );
 
         let naive = input(MeubDependenceModelV1::FullCovariance {
             covariance: vec![vec![5.0, 0.0], vec![0.0, 5.0]],
