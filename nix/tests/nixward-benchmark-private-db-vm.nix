@@ -45,6 +45,7 @@ nixosTest {
       environment.systemPackages = [
         pkgs.postgresql
         pkgs.iproute2
+        pkgs.netcat-openbsd
       ];
     };
   };
