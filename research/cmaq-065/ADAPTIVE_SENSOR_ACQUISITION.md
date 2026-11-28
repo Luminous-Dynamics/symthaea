@@ -354,3 +354,43 @@ Report separately:
 Use a Pareto frontier over achieved error guarantee, delay/power, acquisition budget, energy, latency and memory. Hardware-metered energy, CPU/GPU counters and model-estimated energy are different evidence classes and must not be blended. Pin meter model, power boundary, sample cadence, calibration date, thermal state, instrumentation overhead and Nix/runtime digest. Publish raw resource traces and meter certificates.
 
 The candidate wins only when it improves the registered operational objective at matched achieved error and matched acquisition/resource budget, without worsening worst-stream coverage or blind intervals. A lower sample count with unmeasured wakeups/energy is not a qualified energy saving.
+
+
+## 16. Regime-specific quickest-detection benchmark matrix
+
+C065 must report results by post-change structure rather than one aggregate rank. The 2026 QCD review describes the following regime-dependent tradeoffs:
+
+| Change regime | Strong comparator families | C065 measurement |
+|---|---|---|
+| Very sparse affected streams | Xie–Siegmund/XS, Chan, OCD | WADD/CADD or restricted delay, exact affected-stream recall, samples per detected affected stream |
+| Increasingly dense affected streams | James–Stein weighted CuSum | Delay and false-alarm behavior as affected fraction grows |
+| Unknown/variable sparsity | ML-weighted CuSum, GLR | Stability across affected-stream fractions and model mismatch |
+| Independent streams, low compute budget | SUM-CuSum | Local compute/communication, first-order delay and its weaker second-order property |
+| One sensor can be read at a time (L=1) | CuSum scan-until-reset-or-alarm / cyclic scan | Blind interval, worst-stream delay, fairness/starvation and ARL0 |
+| Cross-stream dependence changes | Joint likelihood/factor or dependence-aware methods | Change detection when all univariate marginals are unchanged |
+
+These are candidate comparators under their published assumptions. For example, SUM-CuSum's reviewed first-order optimality is for independent streams and does not make it a joint-dependence detector. Sparse-specialized algorithms should not be penalized for being specialized when the alternative truly is sparse, but their computational cost and sensitivity to misspecified affected-set assumptions must be shown.
+
+Preregister affected-stream fractions at least {0.5%, 1%, 5%, 10%, 25%, 50%, 100%}, plus correlated/common-cause groups. Include the same family with heterogeneous effect sizes and different change-time offsets. Report one leaderboard per guarantee class and one Pareto frontier per budget regime.
+
+## 17. Event-level robustness perturbation protocol
+
+Adopt the 2026 IoT event-detection benchmark's stressor categories in addition to the statistical null grid:
+- calibrated sensor dropout (including contiguous outages);
+- linear drift and log-scale drift;
+- additive sensor noise;
+- event-window shifts and delayed labels;
+- sensor zeroing/masking and channel removal;
+- long events, fragmented events and multiple overlapping event intervals.
+
+Evaluate at the event level: first-alarm delay, missed-event rate, duplicate/fragmented alerts, duration-weighted alert burden and per-channel localization. Point-adjustment shortcuts are prohibited. Keep the exact-null/e-process validation separate from labelled event recall: the event benchmark tests external robustness, not the conditional paired-null theorem.
+
+### Evidence-grounded interpretation
+
+The reviewed QCD literature reports that sparse-change detectors (XS/Chan/OCD) can lead in sparse regimes, while James–Stein weighted CuSum becomes more competitive as changes become dense; ML-weighted CuSum and GLR are more stable across sparsity. It also describes SUM-CuSum as a simpler first-order asymptotic option for independent streams, and sample-until-reset-or-alarm scanning under single-stream acquisition constraints.
+
+A 2026 event-level IoT benchmark tests 14 representative models on SWaT/WADI/SMD/SKAB/TEP and two industrial telemetry sources under dropout, linear/log drift, additive noise and window shift. It finds no universal winner and substantial model-specific fragility. C065 should reproduce this evaluation discipline rather than claiming that one model is best over all industrial conditions.
+
+References:
+- Halme & Koivunen (18 May 2026), [Multi-Stream Quickest Change Detection: Foundations and Recent Advances](https://www.mdpi.com/1099-4300/28/5/566), especially sections on high-dimensional methods and adaptive sampling.
+- Zhevnenko et al. (17 February 2026), [Benchmarking IoT Time-Series AD with Event-Level Augmentations](https://arxiv.org/abs/2602.15457).
