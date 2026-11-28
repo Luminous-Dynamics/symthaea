@@ -89,7 +89,7 @@ impl EncoderRenewalMonitor {
     }
 
     pub fn is_quarantined(&self) -> bool {
-        self.encoder.is_quarantined() || self.parent.is_quarantined()
+        self.encoder.is_quarantined()
     }
 
     pub fn observations_seen(&self) -> u64 {
@@ -111,9 +111,6 @@ impl EncoderRenewalMonitor {
         raw_x: &[f64],
         raw_y: &[f64],
     ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
-        if self.parent.is_quarantined() {
-            return Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined));
-        }
         let encoded = self.encoder.encode_pair_with_context(
             sequence,
             context,
@@ -157,8 +154,7 @@ impl EncoderRenewalMonitor {
                 };
 
                 let factor_digest = renewal.factor_batch_sha256.clone();
-                let evidence_trace_digest =
-                    parent_receipt_digest(request, parent.manifest_sha256(), &renewal);
+                let evidence_trace_digest = parent_receipt_digest(request, &renewal);
                 let receipt = EvidenceCommitReceipt::from_request(
                     request,
                     factor_digest,
@@ -206,7 +202,6 @@ impl EncoderRenewalMonitor {
 /// its update. The factor-batch digest is carried separately as factor_sha256.
 fn parent_receipt_digest(
     request: &EvidenceCommitRequest,
-    manifest_sha256: &str,
     update: &RenewalUpdate,
 ) -> String {
     let mut h = Sha256::new();
@@ -218,7 +213,6 @@ fn parent_receipt_digest(
     h.update(request.encoder_version.to_be_bytes());
     h.update(request.encoder_digest.as_bytes());
     h.update(request.next_encoder_digest.as_bytes());
-    h.update(manifest_sha256.as_bytes());
     h.update(update.policy_sha256.as_bytes());
     h.update(update.policy_trace_sha256.as_bytes());
     h.update(update.factor_batch_sha256.as_bytes());
