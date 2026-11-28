@@ -4,10 +4,15 @@
 //! canonical transition bridge. Optimal plans and hidden twin truth come only
 //! from the sealed oracle. No hidden mechanism field is emitted in the score.
 
+use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
-use symthaea_gamebench::{HiddenAction, TerminalStatus};
+use symthaea_gamebench::{Action, HiddenAction, HiddenMechanicsGame, SwitchEffect, TerminalStatus};
+use symthaea_gamebench_transition_bridge::{
+    score_candidate_claim, ActionEquivalence, CandidateClaim, CausalTwinManifest,
+    CausalTwinScore, ProtocolError as BridgeProtocolError, TransitionReceipt, TwinWorld,
+};
 
 use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask};
 use crate::F6BridgeApplicationReport;
@@ -27,6 +32,10 @@ pub enum F6FreshScoreError {
     InvalidOptimalPlan,
     ActionCountOverflow,
     ResourceAccountingMismatch,
+    InvalidClaimCheckpoint,
+    DuplicateClaimCheckpoint(u32),
+    EmptyCompatibleWorldSet(u32),
+    TransitionBridge(BridgeProtocolError),
 }
 
 impl Display for F6FreshScoreError {
@@ -36,6 +45,235 @@ impl Display for F6FreshScoreError {
 }
 
 impl Error for F6FreshScoreError {}
+
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6CandidateClaimCheckpoint {
+    /// Number of authenticated transition events visible to the candidate.
+    pub after_event_count: u32,
+    pub claim: CandidateClaim,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct F6CausalClaimCheckpointScore {
+    pub after_event_count: u32,
+    /// Derived by replaying each hidden world against the actual observed
+    /// transition digests, never from the candidate's claimed support.
+    pub compatible_world_ids: Vec<String>,
+    pub score: CausalTwinScore,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct F6CausalClaimReport {
+    pub item_id: String,
+    pub challenge_manifest_digest: [u8; 32],
+    pub public_packet_digest: [u8; 32],
+    pub final_event_hash: [u8; 32],
+    pub checkpoint_count: usize,
+    pub false_unique_claim_count: usize,
+    pub false_unique_claim_rate: f64,
+    pub action_equivalent_checkpoint_count: usize,
+    pub decision_sensitive_checkpoint_count: usize,
+    pub unresolved_checkpoint_count: usize,
+    pub decision_sufficient_action_count: usize,
+    pub checkpoints: Vec<F6CausalClaimCheckpointScore>,
+}
+
+/// Evaluate candidate mechanism/action claims at successive authenticated
+/// public-history lengths. World compatibility is determined independently
+/// by replaying every known F6 mechanism and matching public-state digests.
+pub fn evaluate_f6_causal_claim_checkpoints(
+    audited_batch: &F6AuditedFreshChallengeBatch,
+    item_id: &str,
+    verified_episode: &F6BridgeApplicationReport,
+    checkpoints: &[F6CandidateClaimCheckpoint],
+) -> Result<F6CausalClaimReport, F6FreshScoreError> {
+    let task = audited_batch
+        .task(item_id)
+        .ok_or_else(|| F6FreshScoreError::UnknownItem(item_id.to_owned()))?;
+    let truth = audited_batch
+        .truth(item_id)
+        .ok_or(F6FreshScoreError::TaskOracleMismatch)?;
+    if truth.selected_hidden_effect == truth.counterfactual_twin_effect {
+        return Err(F6FreshScoreError::TaskOracleMismatch);
+    }
+    if verified_episode.initial_progress().episode_id != task.item_id
+        || verified_episode.final_progress().episode_id != task.item_id
+    {
+        return Err(F6FreshScoreError::EpisodeMismatch);
+    }
+    if verified_episode.initial_progress().current_step != 0
+        || verified_episode.initial_progress().current_observation_digest
+            != task.initial_observation_digest_hex()
+    {
+        return Err(F6FreshScoreError::InitialObservationMismatch);
+    }
+
+    let receipts = verified_episode.transition_receipts();
+    if receipts.len() != verified_episode.replay_report().verified_event_count {
+        return Err(F6FreshScoreError::ReceiptCountMismatch);
+    }
+    let manifest = f6_causal_twin_manifest(task);
+    let mut seen_counts = std::collections::BTreeSet::new();
+    let mut scored = Vec::with_capacity(checkpoints.len());
+
+    for checkpoint in checkpoints {
+        if checkpoint.after_event_count as usize > receipts.len() {
+            return Err(F6FreshScoreError::InvalidClaimCheckpoint);
+        }
+        if !seen_counts.insert(checkpoint.after_event_count) {
+            return Err(F6FreshScoreError::DuplicateClaimCheckpoint(
+                checkpoint.after_event_count,
+            ));
+        }
+        let prefix = &receipts[..checkpoint.after_event_count as usize];
+        let mut compatible_world_ids = Vec::new();
+        for (world_id, effect) in [
+            ("f6-world-north", SwitchEffect::OpenNorthGate),
+            ("f6-world-east", SwitchEffect::OpenEastGate),
+        ] {
+            if f6_effect_matches_receipt_prefix(task, prefix, effect) {
+                compatible_world_ids.push(world_id.to_owned());
+            }
+        }
+        if compatible_world_ids.is_empty() {
+            return Err(F6FreshScoreError::EmptyCompatibleWorldSet(
+                checkpoint.after_event_count,
+            ));
+        }
+        let score = score_candidate_claim(
+            &manifest,
+            &compatible_world_ids,
+            &checkpoint.claim,
+        )
+        .map_err(F6FreshScoreError::TransitionBridge)?;
+        scored.push(F6CausalClaimCheckpointScore {
+            after_event_count: checkpoint.after_event_count,
+            compatible_world_ids,
+            score,
+        });
+    }
+
+    scored.sort_by_key(|checkpoint| checkpoint.after_event_count);
+    let checkpoint_count = scored.len();
+    let false_unique_claim_count = scored
+        .iter()
+        .filter(|checkpoint| checkpoint.score.false_unique_claim)
+        .count();
+    let action_equivalent_checkpoint_count = scored
+        .iter()
+        .filter(|checkpoint| {
+            checkpoint.score.action_equivalence == ActionEquivalence::ActionEquivalent
+        })
+        .count();
+    let decision_sensitive_checkpoint_count = scored
+        .iter()
+        .filter(|checkpoint| {
+            checkpoint.score.action_equivalence == ActionEquivalence::DecisionSensitive
+        })
+        .count();
+    let unresolved_checkpoint_count = scored
+        .iter()
+        .filter(|checkpoint| {
+            checkpoint.score.action_equivalence == ActionEquivalence::Unresolved
+        })
+        .count();
+    let decision_sufficient_action_count = scored
+        .iter()
+        .filter(|checkpoint| {
+            checkpoint.score.action_equivalence == ActionEquivalence::ActionEquivalent
+                && checkpoint.score.selected_action_is_common_optimal == Some(true)
+        })
+        .count();
+
+    Ok(F6CausalClaimReport {
+        item_id: task.item_id.clone(),
+        challenge_manifest_digest: audited_batch.manifest().manifest_digest,
+        public_packet_digest: audited_batch.public_packet().packet_digest,
+        final_event_hash: verified_episode.replay_report().final_event_hash,
+        checkpoint_count,
+        false_unique_claim_count,
+        false_unique_claim_rate: if checkpoint_count == 0 {
+            0.0
+        } else {
+            false_unique_claim_count as f64 / checkpoint_count as f64
+        },
+        action_equivalent_checkpoint_count,
+        decision_sensitive_checkpoint_count,
+        unresolved_checkpoint_count,
+        decision_sufficient_action_count,
+        checkpoints: scored,
+    })
+}
+
+fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
+    CausalTwinManifest {
+        challenge_id: task.item_id.clone(),
+        mechanism_family_id: "f6-hidden-switch-topology-v1".to_owned(),
+        mechanism_variant_ids: vec![
+            "f6.opens_north".to_owned(),
+            "f6.opens_east".to_owned(),
+        ],
+        tie_tolerance: 0.0,
+        worlds: vec![
+            TwinWorld {
+                world_id: "f6-world-north".to_owned(),
+                mechanism_variant_id: Some("f6.opens_north".to_owned()),
+                nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
+                initial_observation_digest: task.initial_observation_digest_hex(),
+                legal_action_ids: vec!["route.north".to_owned(), "route.east".to_owned()],
+                loss_by_action: BTreeMap::from([
+                    ("route.north".to_owned(), 0.0),
+                    ("route.east".to_owned(), 1.0),
+                ]),
+            },
+            TwinWorld {
+                world_id: "f6-world-east".to_owned(),
+                mechanism_variant_id: Some("f6.opens_east".to_owned()),
+                nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
+                initial_observation_digest: task.initial_observation_digest_hex(),
+                legal_action_ids: vec!["route.north".to_owned(), "route.east".to_owned()],
+                loss_by_action: BTreeMap::from([
+                    ("route.north".to_owned(), 1.0),
+                    ("route.east".to_owned(), 0.0),
+                ]),
+            },
+        ],
+    }
+}
+
+fn f6_effect_matches_receipt_prefix(
+    task: &F6PublicTask,
+    receipts: &[TransitionReceipt],
+    effect: SwitchEffect,
+) -> bool {
+    let Ok(mut game) = HiddenMechanicsGame::new(effect, task.maximum_actions) else {
+        return false;
+    };
+    if bytes_to_hex(&crate::observation_digest(game.observe()))
+        != task.initial_observation_digest_hex()
+    {
+        return false;
+    }
+    for receipt in receipts {
+        let action = match receipt.action_id.as_str() {
+            "f6.use-switch" => HiddenAction::UseSwitch,
+            "f6.move.north" => HiddenAction::Move(Action::North),
+            "f6.move.east" => HiddenAction::Move(Action::East),
+            "f6.move.south" => HiddenAction::Move(Action::South),
+            "f6.move.west" => HiddenAction::Move(Action::West),
+            _ => return false,
+        };
+        let Ok(transition) = game.step(action) else {
+            return false;
+        };
+        let digest = bytes_to_hex(&crate::observation_digest(transition.observation));
+        if digest != receipt.after_observation_digest {
+            return false;
+        }
+    }
+    true
+}
 
 /// Evaluator-side result for one completed or failed F6 fresh episode.
 /// Action regret is only defined for successful episodes; a failed episode
