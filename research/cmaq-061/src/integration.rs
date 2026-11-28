@@ -470,8 +470,8 @@ impl EncoderRenewalMonitor {
     }
 }
 
-/// Digest the complete parent receipt payload after C058 has committed its in-memory
-/// its update. The factor-batch digest is carried separately as factor_sha256.
+/// Digest the complete parent receipt payload after C058 has committed its
+/// in-memory update. The factor-batch digest is carried separately as factor_sha256.
 fn parent_receipt_digest(
     request: &EvidenceCommitRequest,
     update: &RenewalUpdate,
