@@ -49,6 +49,19 @@ A trusted adapter must still:
 
 The schemas enforce structure, not source truth, signatures, permissions or entitlement. No private credentials or raw provider-account identifiers belong in these files.
 
+## Executable cross-binding conformance gate
+
+Run the bounded public example and mutation checks with:
+
+```sh
+bash benchmarks/financial-agent-v1/validate-v2-examples.sh
+bash benchmarks/financial-agent-v1/mutation-tests-v2.sh
+```
+
+The validator checks research and quant example closure, unique evidence/observation identities, exact root-to-proof retrieval-time equality, manifest-to-evidence principal/rights/qualification binding, evidence/source/source-record/source-version/content-digest identity in both proof preimages, exact/bounded/unknown availability consistency, and RFC 8785 binding digests for the documented string/null-only, ASCII-keyed preimage subset. Ten mutations target missing retrieval time, retrieval mismatch, synthetic-to-qualified promotion, manifest/evidence qualification mismatch, digest tampering, principal/profile substitution and source-version substitution.
+
+This focused gate is **not** a complete JSON Schema 2020-12 validator, a cryptographic proof/receipt verifier or the trusted Rust adapter. Hosted CI runs it on the exact PR revision; schema-aware offline validation and proof authentication remain adapter acceptance requirements.
+
 ## Compatibility policy
 
 - v1 remains readable for public development/regression only.
