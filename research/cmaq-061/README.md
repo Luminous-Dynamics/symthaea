@@ -49,3 +49,10 @@ The crate now exposes an additive receipt-bound path:
 Tests cover raw-pair substitution, encoded-payload tampering, mismatched parent receipts, and attempts to use the receipt path with an unbound update. The older boolean callback remains as a compatibility/testing path; parent integrations should use the typed receipt method.
 
 The receipt is an identity-binding contract, not a digital signature. The parent adapter must only return it after the evidence record is durably committed, and must source factor/trace digests from that committed record.
+
+
+### Uncertain parent outcome
+
+The receipt-bound path now quarantines the encoder if the parent callback returns an ambiguous error or a receipt that does not echo the exact request. This is necessary because the parent may already have durably committed the evidence before returning a malformed/mismatched receipt. The encoder remains at its previous version and refuses further encode/stage/commit calls until an explicit reconciliation process restores a shared checkpoint.
+
+Only `EvidenceCommitRejected` is treated as an explicit no-commit result that does not quarantine. Parent adapters must use that variant only when they can guarantee that no evidence mutation occurred.
