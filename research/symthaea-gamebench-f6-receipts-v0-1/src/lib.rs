@@ -707,11 +707,13 @@ mod tests {
         let event = executor
             .step("switch", HiddenAction::UseSwitch)
             .expect("switch");
+        let events = std::slice::from_ref(&event);
+        let context = verification_context(events);
         assert!(matches!(
             verify_f6_replay(
-                &[event.clone()],
+                events,
                 &executor.verifying_key(),
-                &verification_context(&[event]),
+                &context,
                 SwitchEffect::OpenEastGate,
                 8,
             ),
@@ -728,11 +730,13 @@ mod tests {
 
         let mut bad_outcome = event.clone();
         bad_outcome.outcome_id = "switch.east-gate-open".to_owned();
+        let bad_outcome_events = vec![bad_outcome];
+        let bad_outcome_context = verification_context(&bad_outcome_events);
         assert!(matches!(
             verify_f6_chain(
-                &[bad_outcome.clone()],
+                &bad_outcome_events,
                 &executor.verifying_key(),
-                &verification_context(&[bad_outcome]),
+                &bad_outcome_context,
             ),
             Err(F6ReceiptError::EventHashMismatch { sequence: 0 })
                 | Err(F6ReceiptError::EventInvariantViolation { sequence: 0, .. })
@@ -740,11 +744,13 @@ mod tests {
 
         let mut bad_observation = event;
         bad_observation.after_observation.north_gate_open = false;
+        let bad_observation_events = vec![bad_observation];
+        let bad_observation_context = verification_context(&bad_observation_events);
         assert!(matches!(
             verify_f6_chain(
-                &[bad_observation.clone()],
+                &bad_observation_events,
                 &executor.verifying_key(),
-                &verification_context(&[bad_observation]),
+                &bad_observation_context,
             ),
             Err(F6ReceiptError::ObservationDigestMismatch { sequence: 0 })
         ));
@@ -757,12 +763,10 @@ mod tests {
             .step("switch", HiddenAction::UseSwitch)
             .expect("switch");
         let wrong_key = SigningKey::from_bytes(&[0x33; 32]).verifying_key();
+        let event_slice = std::slice::from_ref(&event);
+        let event_context = verification_context(event_slice);
         assert!(matches!(
-            verify_f6_chain(
-                &[event.clone()],
-                &wrong_key,
-                &verification_context(&[event.clone()]),
-            ),
+            verify_f6_chain(event_slice, &wrong_key, &event_context),
             Err(F6ReceiptError::InvalidSignature { sequence: 0 })
         ));
 
@@ -897,10 +901,12 @@ mod tests {
         assert!(!event.moved);
         assert_eq!(event.outcome_id, "move.blocked");
         assert_eq!(event.actual_cost_units, 1);
+        let events = std::slice::from_ref(&event);
+        let context = verification_context(events);
         verify_f6_replay(
-            &[event.clone()],
+            events,
             &executor.verifying_key(),
-            &verification_context(&[event]),
+            &context,
             SwitchEffect::OpenNorthGate,
             8,
         )
