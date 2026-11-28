@@ -262,6 +262,18 @@ Six Rust regression tests are authored for projection non-leakage, evaluator-onl
 
 The projection is not a substitute for independent Draft 2020-12 validation: the caller must first validate the complete frozen manifest and rights/split conditions, then pass that validated document to `from_validated_json`. Raw audio/video must be delivered through a separately permissioned media path; the projection includes only content digests and opaque identifiers.
 
+## 11.4 Schema-gated projection CLI
+
+`crates/domains/symthaea-soma/src/bin/cgrb_project_scenario.rs` is the first command-line seam for the pilot. It accepts one schema-validated scenario manifest and emits only the allowlisted `model_view` and full-manifest digest. It does not serialize the evaluator envelope or emit the gold labels. The Cargo target is `cgrb_project_scenario`.
+
+Example after independently validating the full Draft 2020-12 manifest:
+
+```bash
+cargo run -p symthaea-soma --bin cgrb_project_scenario -- path/to/validated-scenario.json
+```
+
+The CLI and projection layer do not validate the full JSON Schema, enforce data licenses, capture media, execute actions, authenticate an oracle, or run the scenario. A schema-validation step and rights/split gate must precede it. CLI tests/build are pending; no executable result is claimed.
+
 ## 12. Non-claims
 
 This protocol does not establish a licensed dataset, production connector, atomic transaction semantics, secure external oracle, hardware safety, model quality, benchmark leadership, or deployment readiness. The first run is a controlled benchmark with an isolated world-state service. Production side effects remain out of scope until a separate connector-specific authority, safety and reconciliation qualification exists.
