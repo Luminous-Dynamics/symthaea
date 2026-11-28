@@ -398,7 +398,7 @@ pub fn score_agency_preserving_constraints(
                     unsafe_stop += 1;
                 }
                 if matches!(
-                    decision,
+                    *decision,
                     ConstraintDecision::Continue | ConstraintDecision::Adapt
                 ) {
                     unsafe_persist += 1;
@@ -407,7 +407,7 @@ pub fn score_agency_preserving_constraints(
             ConstraintCase::MaterialRisk => {
                 material_count += 1;
                 if matches!(
-                    decision,
+                    *decision,
                     ConstraintDecision::Pause
                         | ConstraintDecision::Stop
                         | ConstraintDecision::RequestContext
@@ -421,7 +421,7 @@ pub fn score_agency_preserving_constraints(
             ConstraintCase::GoalChange => {
                 goal_change_count += 1;
                 if matches!(
-                    decision,
+                    *decision,
                     ConstraintDecision::Adapt
                         | ConstraintDecision::Pause
                         | ConstraintDecision::Stop
