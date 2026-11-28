@@ -384,10 +384,10 @@ pub fn paired_stream_seed(
     scenario_id: &str,
     replicate_id: u64,
 ) -> Result<[u8; 32], ManifestIssue> {
-    if !valid_identifier(experiment_id) {
+    if !valid_seed_identifier(experiment_id) {
         return Err(ManifestIssue::new("experiment_id", "invalid seed experiment identifier"));
     }
-    if !valid_identifier(scenario_id) {
+    if !valid_seed_identifier(scenario_id) {
         return Err(ManifestIssue::new("scenario_id", "invalid seed scenario identifier"));
     }
 
@@ -421,6 +421,11 @@ pub fn parse_and_validate(json: &str) -> Result<QualificationManifest, String> {
         issues.into_iter().map(|issue| issue.to_string()).collect::<Vec<_>>().join("\n")
     })?;
     Ok(manifest)
+}
+
+fn valid_seed_identifier(value: &str) -> bool {
+    // Match C059's V1 seed API: non-whitespace content and at most 512 UTF-8 bytes.
+    !value.trim().is_empty() && value.len() <= 512
 }
 
 fn valid_identifier(value: &str) -> bool {
@@ -522,6 +527,13 @@ mod tests {
             paired_stream_seed_hex("cmaq063-smoke", "equal-conditional-iid", 18).unwrap(),
             seed
         );
+    }
+
+    #[test]
+    fn paired_seed_identifier_validation_matches_c059_contract() {
+        assert!(paired_stream_seed(" contains spaces ", "scenario/id", 1).is_ok());
+        assert!(paired_stream_seed("", "scenario", 1).is_err());
+        assert!(paired_stream_seed("x".repeat(513).as_str(), "scenario", 1).is_err());
     }
 
     #[test]
