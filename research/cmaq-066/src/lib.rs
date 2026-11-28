@@ -624,6 +624,31 @@ mod tests {
     }
 
     #[test]
+    fn response_and_context_dimension_grid_has_stable_vector_shapes() {
+        for response_dimension in [2usize, 4, 8, 16, 32] {
+            for covariate_dimension in [1usize, 10, 50, 100] {
+                let mut config =
+                    ScenarioConfig::standard(ScenarioKind::GaussianCopulaShift, 8);
+                config.change_point = 0;
+                config.response_dimension = response_dimension;
+                config.covariate_dimension = covariate_dimension;
+                let stream = generate_stream_named(
+                    "cmaq-066-dimension-grid-v1",
+                    &config,
+                    &format!("gaussian-copula-p{response_dimension}-d{covariate_dimension}"),
+                    2,
+                ).unwrap();
+                assert_eq!(stream.observations.len(), 8);
+                assert!(stream.observations.iter().all(|row| {
+                    row.x.len() == response_dimension
+                        && row.y.len() == response_dimension
+                        && row.covariate.len() == covariate_dimension
+                }));
+            }
+        }
+    }
+
+    #[test]
     fn invalid_dimensions_and_parameters_fail_closed() {
         let mut config = ScenarioConfig::standard(ScenarioKind::GaussianCopulaShift, 64);
         config.response_dimension = 1;
