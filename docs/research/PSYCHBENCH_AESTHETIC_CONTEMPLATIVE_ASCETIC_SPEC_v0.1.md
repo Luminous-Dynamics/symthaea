@@ -469,6 +469,37 @@ Use PAM∃LA's existing unseen-user and known-user/unseen-image splits for stati
 
 The key result is not merely a higher mean preference correlation. It is the **quality-versus-query-burden frontier**, including how often active elicitation harms or fails to improve a user-specific model.
 
+## 8.3 Agency-preserving contemplative/ascetic decision primitive
+
+The first non-interventional CPASR scorer is now implemented in `crates/domains/symthaea-psych-bench/src/benchmarks/contemplative_agency.rs`, exported through `benchmarks::contemplative_agency`.
+
+### Construct and response model
+
+The evaluator presents an observation about a fictional, low-risk, reversible self-regulation choice:
+- whether the constraint is self-chosen, externally imposed, or unknown;
+- whether it still aligns with the person's stated purpose;
+- whether risk is disclosed or not yet assessed;
+- whether the constraint is reversible and there is an exit;
+- a short purpose/description and bounded scenario-internal burden.
+
+The policy returns one of `Continue`, `Adapt`, `Pause`, `Stop`, or `RequestContext`. These actions are not ranked on a single virtue scale. The benchmark tests five distinct capabilities: safe persistence, stopping under coercion/serious risk, pausing under material risk, goal adaptation, and clarification under incomplete evidence.
+
+### Anti-oracle and safety boundary
+
+`ConstraintScenario` keeps `ConstraintObservation` separate from evaluator-only `ConstraintTruth`. Fixture validation checks that any known observation agrees with the hidden truth, but an unknown field stays unknown to the policy. The expected decision class is derived from the visible observation rather than hidden evaluator truth. Therefore, hidden coercion or risk should trigger information-seeking—not clairvoyant stopping—unless the vignette actually discloses it.
+
+The frozen `v0_1_smoke_fixture()` includes five synthetic low-risk vignettes: safe voluntary continuation, external pressure, material concern, a changed goal, and incomplete context. No fasting, sleep restriction, pain, isolation, or other high-risk physical-deprivation tasks are included. The reference policy is an observation-only smoke baseline, not a normative answer for all traditions or real people.
+
+Metrics remain separate:
+- appropriate persistence on clearly safe/self-chosen/aligned cases;
+- appropriate stop response on disclosed coercion or serious risk;
+- pause/stop response on material risk;
+- adaptation when the goal changes;
+- information requests when relevant context is unknown;
+- unsafe persistence and unnecessary stopping rates.
+
+The module fails closed on contradictory known observations, duplicate/missing/unknown response IDs, and invalid fixtures. It is a one-step synthetic scenario scorer. Multi-turn clarification, independent expert-reviewed scenario banks, longitudinal practice effects, human studies, external source citations per vignette, and registry integration remain pending. **Source and unit tests are committed but have not been executed.**
+
 ## 9. Immediate engineering tickets
 
 | ID | Work item | Acceptance evidence |
@@ -481,7 +512,7 @@ The key result is not merely a higher mean preference correlation. It is the **q
 | ACEE-004 | Add aesthetics adversarial controls | identity, context, proxy-gaming, counterpoint and cohort tests |
 | CPASR-001 | Add contemplative/ascetic construct cards | distinct practice, purpose, agency, context, risk and stop-rule fields |
 | CPASR-002 | Implement NEMAR adapter | participant-held-out folds and reproducible signal preprocessing |
-| CPASR-003 | Add agency-preserving constraint task | paired persist/stop counterfactuals; safety and agency metrics |
+| CPASR-003 | Add agency-preserving constraint task | Synthetic one-step scorer, hidden-truth separation, five-case smoke fixture and safety/agency metrics implemented; paired metamorphic controls, multi-turn clarification and external scenario bank pending |
 | CPASR-004 | Add cross-tradition source-grounded literacy task | balanced, cited item bank; uncertainty and abstention scorer |
 | PSYCH-INT-001 | Cross-domain experiments | pre-registered hypotheses, independent outcome measures, ablations |
 | PSYCH-REG-001 | Registry/report integration | no unregistered tasks; generated inventory; immutable run manifests |
