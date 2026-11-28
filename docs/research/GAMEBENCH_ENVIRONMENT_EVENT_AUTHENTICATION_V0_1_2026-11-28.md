@@ -374,6 +374,7 @@ A literature refresh through 28 November 2026 changes the comparison plan in sev
 | ACED-Bench (Chen et al., Oct 2026) | 180 ACED-Core tasks plus 150 ACED-Qual checks; evaluates evidence acquisition, experiment choice, evidence retention, commitment and stopping | Reproduce or adapt the evidence-ledger protocol. Our addition is authenticated transitions, persistent intervention effects, resource-vector frontiers and per-prefix replay-derived compatibility |
 | Heuresis (Ma et al., Oct 2026) | Six anonymous simulated causal families; separates algorithm-selection gains from data-investigation gains; GPT-6.1 Sol reports +14 adjacency-F1 points over the best selected algorithm on its hardest family | Match the selected-algorithm baseline and isolate gains from evidence investigation. Require anonymous variables, source-family holdouts and edge-level evidence for claimed discoveries |
 | Robust Sequential Experimental Design for A/B Testing (Wen et al., ICML 2026) | Robust treatment-effect MSE under model misspecification for contextual-bandit and dynamic settings | Include an optional treatment-effect estimation track. MSE is not decision regret or DSEC and must remain a separate estimand |
+| Designing Time Series Experiments in A/B Testing with Transformer RL (Wu et al., ICLR 2026) | History-conditioned Transformer-RL treatment allocation; optimizes treatment-effect MSE in synthetic, dispatch-simulator and real ridesharing evaluations | Include as a strong learned-history-policy baseline on a delayed-outcome/time-series track when the MSE estimand matches; do not compare its MSE directly with DSEC regret |
 | SMART / MRT adaptive-intervention designs (review, March 2026) | Sequential randomization on slower (SMART) and faster (MRT) intervention timescales | Add multi-timescale interventions, explicit eligibility windows and delayed outcomes; do not infer distal outcomes from fast observations |
 
 Sources: [Decision-Focused Sequential Experimental Design](https://arxiv.org/abs/2602.05340); [Active Causal Experimentalist](https://arxiv.org/abs/2602.02451); [ACDB](https://arxiv.org/abs/2609.31675); [ACED-Bench](https://arxiv.org/abs/2610.14381); [Heuresis: Benchmarking and Enhancing Agentic Causal Discovery](https://arxiv.org/abs/2610.22846); [Robust Sequential Experimental Design for A/B Testing](https://proceedings.mlr.press/v306/wen26i.html); [SMART/MRT review](https://academic.oup.com/abm/article/60/1/kaag006/8519404).
@@ -397,10 +398,11 @@ A fair F6-to-multi-family evaluation should preregister these arms on the exact 
 5. Entropy-greedy experiment selection.
 6. Cost-aware entropy / information-per-cost selection.
 7. Bayesian EVSI or directional decision-focused design, only where the prior/likelihood is justified.
-8. Learned active-intervention policy (ACE-style) with training separated from validation and sealed families.
-9. Exact prior-free sequential oracle as an evaluator-only lower-bound reference, not a candidate baseline.
-10. DSEC-oriented policy / candidate, plus ablations of FEP, HDC, HDC-LTC, memory, and explicit world-model components.
-11. Strong non-neural planning/control baseline and hindsight optimum, clearly labelled deployable vs evaluator-only.
+8. Learned active-intervention policy (ACE-style DPO) with training separated from validation and sealed families.
+9. History-conditioned Transformer-RL sequential treatment allocation on a dedicated time-series / delayed-outcome track, where the treatment-effect MSE estimand is valid.
+10. Exact prior-free sequential oracle as an evaluator-only lower-bound reference, not a candidate baseline.
+11. DSEC-oriented policy / candidate, plus ablations of FEP, HDC, HDC-LTC, memory, and explicit world-model components.
+12. Strong non-neural planning/control baseline and hindsight optimum, clearly labelled deployable vs evaluator-only.
 
 Run two distinct matching regimes:
 - **Matched intervention budget:** same maximum resource vector; compare terminal regret, exact/epsilon sufficiency, success, false-unique claims and worst-family outcomes.
