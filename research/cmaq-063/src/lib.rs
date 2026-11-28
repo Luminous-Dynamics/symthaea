@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 pub const MANIFEST_SCHEMA_VERSION: &str = "CMAQ-063-MANIFEST-V1";
 pub const SEED_SCHEMA_VERSION: &str = "CMAQ-059-PAIRED-STREAM-SEED-V1";
 const MANIFEST_DIGEST_DOMAIN: &[u8] =
-    b"LUMINOUS-DYNAMICS/CMAQ-063/FROZEN-MANIFEST/V1\\0";
+    b"LUMINOUS-DYNAMICS/CMAQ-063/FROZEN-MANIFEST/V1\0";
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
