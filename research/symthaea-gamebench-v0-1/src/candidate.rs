@@ -38,6 +38,17 @@ pub struct CandidateDecision<A> {
     pub forecasts: Vec<FeatureForecast>,
 }
 
+/// Optional evaluator-visible epistemic claim emitted by a candidate.
+/// Variant IDs and terminal-action IDs must come from the public task ontology;
+/// this object contains no evaluator truth or hidden-world answer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CandidateEpistemicClaim {
+    pub retained_mechanism_variant_ids: Vec<String>,
+    /// A terminal action such as a route/plan choice, not necessarily the next
+    /// low-level environment action. None explicitly abstains from commitment.
+    pub selected_action_id: Option<String>,
+}
+
 #[derive(Debug)]
 pub struct CandidateInput<'a, O, A> {
     pub observation: &'a O,
@@ -74,6 +85,13 @@ pub trait InteractiveCandidate<O, A> {
         &mut self,
         feedback: CandidateFeedback<'_, O, A>,
     ) -> Result<(), Self::Error>;
+
+    /// Optional per-history epistemic/action claim. Existing candidates remain
+    /// source-compatible and default to no claim; evaluators snapshot this only
+    /// after the candidate has received the corresponding public feedback.
+    fn epistemic_claim(&self) -> Option<CandidateEpistemicClaim> {
+        None
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -195,6 +213,90 @@ mod tests {
                 },
             ],
         }
+    }
+
+    struct ClaimingCandidate {
+        claim: CandidateEpistemicClaim,
+    }
+
+    impl InteractiveCandidate<(), u8> for ClaimingCandidate {
+        type Error = std::convert::Infallible;
+
+        fn reset(&mut self) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
+        fn decide(
+            &mut self,
+            input: CandidateInput<'_, (), u8>,
+        ) -> Result<CandidateDecision<u8>, Self::Error> {
+            Ok(CandidateDecision {
+                action: *input.legal_actions.first().unwrap_or(&0),
+                confidence: None,
+                forecasts: Vec::new(),
+            })
+        }
+
+        fn observe_transition(
+            &mut self,
+            _feedback: CandidateFeedback<'_, (), u8>,
+        ) -> Result<(), Self::Error> {
+            Ok(())
+        }
+
+        fn epistemic_claim(&self) -> Option<CandidateEpistemicClaim> {
+            Some(self.claim.clone())
+        }
+    }
+
+    #[test]
+    fn candidate_can_emit_an_optional_epistemic_claim_without_exposing_truth() {
+        let candidate = ClaimingCandidate {
+            claim: CandidateEpistemicClaim {
+                retained_mechanism_variant_ids: vec![
+                    "mechanism.north".to_owned(),
+                    "mechanism.east".to_owned(),
+                ],
+                selected_action_id: Some("route.north".to_owned()),
+            },
+        };
+        assert_eq!(
+            candidate.epistemic_claim(),
+            Some(CandidateEpistemicClaim {
+                retained_mechanism_variant_ids: vec![
+                    "mechanism.north".to_owned(),
+                    "mechanism.east".to_owned(),
+                ],
+                selected_action_id: Some("route.north".to_owned()),
+            })
+        );
+    }
+
+    #[test]
+    fn existing_candidates_default_to_no_epistemic_claim() {
+        struct ClaimlessCandidate;
+        impl InteractiveCandidate<(), u8> for ClaimlessCandidate {
+            type Error = std::convert::Infallible;
+
+            fn reset(&mut self) -> Result<(), Self::Error> { Ok(()) }
+
+            fn decide(
+                &mut self,
+                input: CandidateInput<'_, (), u8>,
+            ) -> Result<CandidateDecision<u8>, Self::Error> {
+                Ok(CandidateDecision {
+                    action: *input.legal_actions.first().unwrap_or(&0),
+                    confidence: None,
+                    forecasts: Vec::new(),
+                })
+            }
+
+            fn observe_transition(
+                &mut self,
+                _feedback: CandidateFeedback<'_, (), u8>,
+            ) -> Result<(), Self::Error> { Ok(()) }
+        }
+        assert_eq!(ClaimlessCandidate.epistemic_claim(), None);
     }
 
     #[test]
