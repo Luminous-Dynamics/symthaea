@@ -99,11 +99,14 @@ impl F6AuthenticatedEvent {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6ReceiptError {
     EmptyIdentifier(&'static str),
+    EmptyEventStream,
     DuplicateInvocation(String),
     SequenceExhausted,
     SequenceOutOfRange(u64),
     ResourceContinuityMismatch { sequence: u64 },
     ObservationResourceMismatch { sequence: u64 },
+    EventCountMismatch { expected: usize, actual: usize },
+    FinalHashMismatch,
     GameStepRejected(String),
     UnsupportedSchema(u16),
     SequenceMismatch { expected: u64, actual: u64 },
@@ -125,6 +128,18 @@ impl std::fmt::Display for F6ReceiptError {
 }
 
 impl std::error::Error for F6ReceiptError {}
+
+/// Trusted verifier inputs loaded from the run manifest, not copied from
+/// candidate-controlled event data. Optional terminal checkpoints make truncation
+/// detectable when the canonical run ledger knows the complete episode extent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6VerificationContext {
+    pub expected_run_id: String,
+    pub expected_episode_id: String,
+    pub expected_environment_source_revision: String,
+    pub expected_event_count: Option<usize>,
+    pub expected_final_event_hash: Option<[u8; 32]>,
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6ReplayReport {
@@ -232,12 +247,19 @@ impl F6ReceiptExecutor {
 pub fn verify_f6_chain(
     events: &[F6AuthenticatedEvent],
     verifying_key: &VerifyingKey,
+    context: &F6VerificationContext,
 ) -> Result<(), F6ReceiptError> {
+    if events.is_empty() {
+        return Err(F6ReceiptError::EmptyEventStream);
+    }
+    require_nonempty("expected_run_id", &context.expected_run_id)?;
+    require_nonempty("expected_episode_id", &context.expected_episode_id)?;
+    require_nonempty(
+        "expected_environment_source_revision",
+        &context.expected_environment_source_revision,
+    )?;
     let mut previous_hash = ZERO_HASH;
     let mut expected_sequence = 0u64;
-    let mut expected_run: Option<&str> = None;
-    let mut expected_episode: Option<&str> = None;
-    let mut expected_revision: Option<&str> = None;
     let mut previous_remaining_resource: Option<u32> = None;
     let mut consumed_invocations = BTreeSet::new();
 
@@ -253,32 +275,20 @@ pub fn verify_f6_chain(
                 sequence: event.sequence,
             });
         }
-        if let Some(run) = expected_run {
-            if event.run_id != run {
-                return Err(F6ReceiptError::RunMismatch {
-                    sequence: event.sequence,
-                });
-            }
-        } else {
-            expected_run = Some(&event.run_id);
+        if event.run_id != context.expected_run_id {
+            return Err(F6ReceiptError::RunMismatch {
+                sequence: event.sequence,
+            });
         }
-        if let Some(episode) = expected_episode {
-            if event.episode_id != episode {
-                return Err(F6ReceiptError::EpisodeMismatch {
-                    sequence: event.sequence,
-                });
-            }
-        } else {
-            expected_episode = Some(&event.episode_id);
+        if event.episode_id != context.expected_episode_id {
+            return Err(F6ReceiptError::EpisodeMismatch {
+                sequence: event.sequence,
+            });
         }
-        if let Some(revision) = expected_revision {
-            if event.environment_source_revision != revision {
-                return Err(F6ReceiptError::EnvironmentRevisionMismatch {
-                    sequence: event.sequence,
-                });
-            }
-        } else {
-            expected_revision = Some(&event.environment_source_revision);
+        if event.environment_source_revision != context.expected_environment_source_revision {
+            return Err(F6ReceiptError::EnvironmentRevisionMismatch {
+                sequence: event.sequence,
+            });
         }
 
         verify_event(event, verifying_key)?;
@@ -300,6 +310,20 @@ pub fn verify_f6_chain(
             .checked_add(1)
             .ok_or(F6ReceiptError::SequenceExhausted)?;
     }
+    if let Some(expected_count) = context.expected_event_count {
+        if events.len() != expected_count {
+            return Err(F6ReceiptError::EventCountMismatch {
+                expected: expected_count,
+                actual: events.len(),
+            });
+        }
+    }
+    if context
+        .expected_final_event_hash
+        .is_some_and(|expected_hash| previous_hash != expected_hash)
+    {
+        return Err(F6ReceiptError::FinalHashMismatch);
+    }
     Ok(())
 }
 
@@ -308,10 +332,11 @@ pub fn verify_f6_chain(
 pub fn verify_f6_replay(
     events: &[F6AuthenticatedEvent],
     verifying_key: &VerifyingKey,
+    context: &F6VerificationContext,
     evaluator_hidden_effect: SwitchEffect,
     max_actions: u32,
 ) -> Result<F6ReplayReport, F6ReceiptError> {
-    verify_f6_chain(events, verifying_key)?;
+    verify_f6_chain(events, verifying_key, context)?;
     let mut game = HiddenMechanicsGame::new(evaluator_hidden_effect, max_actions)
         .map_err(|error| F6ReceiptError::GameStepRejected(error.to_string()))?;
     let mut previous_event_hash = ZERO_HASH;
@@ -600,6 +625,18 @@ mod tests {
     use super::*;
     use symthaea_gamebench::{Action, Position};
 
+    fn verification_context(events: &[F6AuthenticatedEvent]) -> F6VerificationContext {
+        let first = events.first().expect("non-empty event fixture");
+        let last = events.last().expect("non-empty event fixture");
+        F6VerificationContext {
+            expected_run_id: first.run_id.clone(),
+            expected_episode_id: first.episode_id.clone(),
+            expected_environment_source_revision: first.environment_source_revision.clone(),
+            expected_event_count: Some(events.len()),
+            expected_final_event_hash: Some(last.event_hash),
+        }
+    }
+
     fn executor(effect: SwitchEffect) -> F6ReceiptExecutor {
         let game = HiddenMechanicsGame::new(effect, 8).expect("valid F6 world");
         let signing_key = SigningKey::from_bytes(&[0x5a; 32]);
@@ -647,10 +684,13 @@ mod tests {
             .expect("move east");
         let events = vec![first, second, third];
 
-        verify_f6_chain(&events, &executor.verifying_key()).expect("valid signatures and chain");
+        let context = verification_context(&events);
+        verify_f6_chain(&events, &executor.verifying_key(), &context)
+            .expect("valid signatures and chain");
         let replay = verify_f6_replay(
             &events,
             &executor.verifying_key(),
+            &context,
             SwitchEffect::OpenNorthGate,
             8,
         )
@@ -669,8 +709,9 @@ mod tests {
             .expect("switch");
         assert!(matches!(
             verify_f6_replay(
-                &[event],
+                &[event.clone()],
                 &executor.verifying_key(),
+                &verification_context(&[event]),
                 SwitchEffect::OpenEastGate,
                 8,
             ),
@@ -688,7 +729,11 @@ mod tests {
         let mut bad_outcome = event.clone();
         bad_outcome.outcome_id = "switch.east-gate-open".to_owned();
         assert!(matches!(
-            verify_f6_chain(&[bad_outcome], &executor.verifying_key()),
+            verify_f6_chain(
+                &[bad_outcome.clone()],
+                &executor.verifying_key(),
+                &verification_context(&[bad_outcome]),
+            ),
             Err(F6ReceiptError::EventHashMismatch { sequence: 0 })
                 | Err(F6ReceiptError::EventInvariantViolation { sequence: 0, .. })
         ));
@@ -696,7 +741,11 @@ mod tests {
         let mut bad_observation = event;
         bad_observation.after_observation.north_gate_open = false;
         assert!(matches!(
-            verify_f6_chain(&[bad_observation], &executor.verifying_key()),
+            verify_f6_chain(
+                &[bad_observation.clone()],
+                &executor.verifying_key(),
+                &verification_context(&[bad_observation]),
+            ),
             Err(F6ReceiptError::ObservationDigestMismatch { sequence: 0 })
         ));
     }
@@ -709,7 +758,11 @@ mod tests {
             .expect("switch");
         let wrong_key = SigningKey::from_bytes(&[0x33; 32]).verifying_key();
         assert!(matches!(
-            verify_f6_chain(&[event.clone()], &wrong_key),
+            verify_f6_chain(
+                &[event.clone()],
+                &wrong_key,
+                &verification_context(&[event.clone()]),
+            ),
             Err(F6ReceiptError::InvalidSignature { sequence: 0 })
         ));
 
@@ -746,13 +799,89 @@ mod tests {
             .step("two", HiddenAction::Move(Action::North))
             .expect("move");
         assert!(matches!(
-            verify_f6_chain(&[second.clone(), first.clone()], &executor.verifying_key()),
+            verify_f6_chain(
+                &[second.clone(), first.clone()],
+                &executor.verifying_key(),
+                &verification_context(&[second.clone(), first.clone()]),
+            ),
             Err(F6ReceiptError::SequenceMismatch { .. })
         ));
         assert!(matches!(
-            verify_f6_chain(&[first.clone(), second.clone(), second], &executor.verifying_key()),
+            verify_f6_chain(
+                &[first.clone(), second.clone(), second],
+                &executor.verifying_key(),
+                &verification_context(&[first.clone(), second.clone(), second]),
+            ),
             Err(F6ReceiptError::SequenceMismatch { .. })
                 | Err(F6ReceiptError::PreviousHashMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn trusted_run_context_and_end_checkpoint_reject_truncation() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let first = executor
+            .step("one", HiddenAction::UseSwitch)
+            .expect("switch");
+        let second = executor
+            .step("two", HiddenAction::Move(Action::North))
+            .expect("move");
+        let events = vec![first, second];
+        let context = verification_context(&events);
+
+        assert!(matches!(
+            verify_f6_chain(&events[..1], &executor.verifying_key(), &context),
+            Err(F6ReceiptError::EventCountMismatch {
+                expected: 2,
+                actual: 1
+            })
+        ));
+
+        let mut wrong_run = context.clone();
+        wrong_run.expected_run_id = "other-run".to_owned();
+        assert!(matches!(
+            verify_f6_chain(&events, &executor.verifying_key(), &wrong_run),
+            Err(F6ReceiptError::RunMismatch { sequence: 0 })
+        ));
+    }
+
+    #[test]
+    fn verifier_rejects_duplicate_invocation_and_non_contiguous_resource_chain() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let first = executor
+            .step("one", HiddenAction::UseSwitch)
+            .expect("switch");
+        let mut second = executor
+            .step("two", HiddenAction::Move(Action::North))
+            .expect("move");
+
+        second.invocation_id = first.invocation_id.clone();
+        second.event_hash = hash_event(&second);
+        second.signature = executor.signing_key.sign(&second.event_hash).to_bytes();
+        let duplicate_events = vec![first.clone(), second.clone()];
+        assert!(matches!(
+            verify_f6_chain(
+                &duplicate_events,
+                &executor.verifying_key(),
+                &verification_context(&duplicate_events),
+            ),
+            Err(F6ReceiptError::DuplicateInvocation(_))
+        ));
+
+        second.invocation_id = "two".to_owned();
+        second.before_observation.remaining_actions = 6;
+        second.remaining_resource_before = 6;
+        second.before_observation_digest = observation_digest(second.before_observation);
+        second.event_hash = hash_event(&second);
+        second.signature = executor.signing_key.sign(&second.event_hash).to_bytes();
+        let discontinuous_events = vec![first, second];
+        assert!(matches!(
+            verify_f6_chain(
+                &discontinuous_events,
+                &executor.verifying_key(),
+                &verification_context(&discontinuous_events),
+            ),
+            Err(F6ReceiptError::ResourceContinuityMismatch { sequence: 1 })
         ));
     }
 
@@ -766,8 +895,9 @@ mod tests {
         assert_eq!(event.outcome_id, "move.blocked");
         assert_eq!(event.actual_cost_units, 1);
         verify_f6_replay(
-            &[event],
+            &[event.clone()],
             &executor.verifying_key(),
+            &verification_context(&[event]),
             SwitchEffect::OpenNorthGate,
             8,
         )
