@@ -554,22 +554,7 @@ impl EncoderRenewalMonitor {
 }
 
 fn parent_state_sha256(parent: &CapitalRestartRenewalMonitor) -> String {
-    let mut h = Sha256::new();
-    h.update(b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-STATE/V1\0");
-    h.update(parent.observations_seen().to_be_bytes());
-    h.update(parent.horizon_cap().to_be_bytes());
-    h.update((parent.expert_count() as u64).to_be_bytes());
-    h.update((parent.restart_state_count() as u64).to_be_bytes());
-    h.update(parent.manifest_sha256().as_bytes());
-    h.update(parent.policy_sha256().as_bytes());
-    h.update(parent.policy_trace_sha256().as_bytes());
-    h.update(parent.log_mixture_e_value().to_bits().to_be_bytes());
-    h.update(parent.log_threshold().to_bits().to_be_bytes());
-    h.update([u8::from(parent.is_quarantined())]);
-    let future = parent.future_start_mass();
-    h.update(future.numerator().to_be_bytes());
-    h.update(future.denominator().to_be_bytes());
-    hex(&h.finalize())
+    parent.state_sha256()
 }
 
 /// Digest the complete parent receipt payload after C058 has committed its
