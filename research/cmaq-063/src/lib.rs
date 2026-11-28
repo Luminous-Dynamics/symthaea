@@ -441,7 +441,7 @@ pub fn paired_stream_seed_hex(
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct PlannedReplicate {
-    pub schema_version: &'static str,
+    pub schema_version: String,
     pub manifest_sha256: String,
     pub experiment_id: String,
     pub execution_tier: ExecutionTier,
@@ -469,7 +469,7 @@ pub struct PlannedReplicate {
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 pub struct PlanSummary {
-    pub schema_version: &'static str,
+    pub schema_version: String,
     pub manifest_sha256: String,
     pub plan_sha256: String,
     pub planned_replicate_rows: u64,
@@ -530,7 +530,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
                 replicate_id,
             ).map_err(|error| error.to_string())?;
             let row = PlannedReplicate {
-                schema_version: PLAN_SCHEMA,
+                schema_version: PLAN_SCHEMA.to_string(),
                 manifest_sha256: manifest_sha256.clone(),
                 experiment_id: manifest.experiment_id.clone(),
                 execution_tier: manifest.execution_tier,
@@ -567,7 +567,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
     writer.flush().map_err(|error| format!("flush run plan: {error}"))?;
 
     Ok(PlanSummary {
-        schema_version: PLAN_SUMMARY_SCHEMA,
+        schema_version: PLAN_SUMMARY_SCHEMA.to_string(),
         manifest_sha256,
         plan_sha256: hex(&plan_hasher.finalize()),
         planned_replicate_rows,
