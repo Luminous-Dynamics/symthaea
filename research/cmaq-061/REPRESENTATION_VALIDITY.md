@@ -152,7 +152,7 @@ The Rust primitive now records:
 
 The pair-bound staging path recomputes both digests and rejects substitutions or mutation before preparing a next-version candidate. The receipt-bound commit path sends a typed request to the parent monitor and requires the response to echo the complete pair/encoder identity plus the staged next-version digest. The factor and parent evidence-trace digests must be valid SHA-256 values.
 
-The parent adapter is the trust boundary: it must construct the receipt only after durable factor/trace commit and obtain those digests from that committed record. The receipt type binds transaction identity but does not itself authenticate the parent or provide a cryptographic signature.
+The parent adapter is the trust boundary: it must construct the receipt only after the parent-state transition commits and obtain those digests from the committed state/record. The current C061→C058 adapter confirms an in-memory commit; it does not provide database durability or crash-safe checkpointing. The receipt type binds transaction identity but does not itself authenticate the parent or provide a cryptographic signature.
 
 The old boolean callback is retained for compatibility and isolated primitive tests. It is not the preferred integration contract for a parent e-process.
 
@@ -176,3 +176,16 @@ The C061 integration adapter feeds the original Z_t and the encoded response pai
 The C058 source was inspected: all factor/renewal/posterior calculations are staged before the child C057 `commit_prepared`; that method validates all fallible state preconditions before mutating; after it succeeds, C058 only assigns already-staged parent state. This is the basis for treating a returned C058 error as a guaranteed pre-commit rejection in the adapter. If that atomicity contract changes, the adapter must change too.
 
 The receipt is a content-binding/provenance contract, not a signature or independent authentication of GitHub/source code. The parent implementation remains in the same trust boundary.
+
+
+## 10. Persistence and crash-recovery boundary
+
+The current `EncoderRenewalMonitor` composes C061 with C058's in-memory state transition. C058 stages all fallible calculations before committing the C057 child state and then assigns the prepared renewal state. This supports a no-partial-return guarantee inside one live process, but it does not establish durable persistence.
+
+A deployment-grade adapter still needs a crash-safe transaction or recoverable prepare/commit protocol that persists:
+- C058 parent sequence, factor-batch digest, policy trace and checkpoint digest;
+- the exact source/context/raw/encoded pair identities;
+- previous and next encoder checkpoint/version digests;
+- the typed receipt and commit outcome.
+
+On any crash/ambiguous persistence result, the system must halt and reconcile both sides against the persisted event log/checkpoint before accepting another pair. A valid hash is content identity, not evidence of fsync, database commit, remote replication or independent authentication.
