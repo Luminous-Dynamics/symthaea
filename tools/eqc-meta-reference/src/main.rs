@@ -1,6 +1,6 @@
 use anyhow::{Context, bail};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::env;
@@ -147,7 +147,7 @@ struct CoverageSummary {
     covered_strata: usize,
     uncovered_strata: usize,
     unknown_strata: usize,
-    sampled_units_by_stratum: Vec<(String, u64)>,
+    sampled_units_by_stratum: Vec<(String, String, u64)>,
     uncovered_and_unknown_excluded_from_claim: bool,
 }
 
@@ -471,7 +471,7 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
         .sampling_frame
         .strata
         .iter()
-        .map(|stratum| (stratum.id.clone(), stratum.observed_units))
+        .map(|stratum| (stratum.id.clone(), stratum.class.clone(), stratum.observed_units))
         .collect::<Vec<_>>();
 
     let gates_passed = gates.iter().filter(|gate| gate.passed).count();
@@ -606,6 +606,7 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use serde_json::json;
 
     const FIXTURE: &str = include_str!("../../../docs/research/eqc-meta-evaluation-v0.1.json");
     const SCHEMA: &str = include_str!("../../../docs/research/eqc-meta-evaluation-v0.1.schema.json");
@@ -708,7 +709,8 @@ mod tests {
     #[test]
     fn duplicate_stratum_ids_are_rejected() {
         let mut value = fixture_value();
-        value["sampling_frame"]["strata"][1]["id"] = value["sampling_frame"]["strata"][0]["id"].clone();
+        let first_id = value["sampling_frame"]["strata"][0]["id"].clone();
+        value["sampling_frame"]["strata"][1]["id"] = first_id;
         let report = evaluate_value(value);
         assert_eq!(report.review_status, "NOT_REVIEW_READY");
     }
