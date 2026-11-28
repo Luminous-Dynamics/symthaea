@@ -74,7 +74,8 @@
               "scorer_substrate",
               "active_acquisition",
               "scenario_scorer",
-              "pareto_evaluator"
+              "pareto_evaluator",
+              "dataset_adapter"
             ]
           },
           "implementation_path": {
