@@ -13,6 +13,7 @@
 //!   rustc --edition=2024 scripts/research/sdcb_gaussian_threshold_enclosure.rs -o /tmp/sdcb-gaussian
 //!   /tmp/sdcb-gaussian
 
+#[cfg(test)]
 #[path = "sdcb_exponential_response.rs"]
 mod response;
 
