@@ -12,7 +12,7 @@ This module adds ContextExposureManifestV1, an independent selection verifier, a
 
 ## Protocol
 
-1. The existing #13153 action policy selects Ignore, Support or Dominate. The selection is bound to run, episode, subject, scope, purpose, audience, bitemporal validity, policy digest, authority receipt and the exact preference IDs.
+1. The existing #13153 action policy selects Ignore, Support or Dominate independently for each preference/query pair. One selection contains a canonically sorted decision record per considered preference, each bound to its own mode and (for Dominate) its own independent authorization receipt. The selection is bound to run, episode, subject, scope, purpose, audience, bitemporal validity, policy digest and selector authority receipt.
 2. The prompt assembler inventories every memory-origin span after all memory composition, summarization, profile injection and context formatting have completed. Every span maps to one or more source memory IDs, source receipts, lineage receipts, transformation-chain receipts and preference IDs.
 3. The manifest binds the complete inventory to the exact model-context bytes, provider-request bytes, model invocation, prompt-assembler build, provider-adapter build and prompt/provider capture receipts.
 4. The provider adapter captures the exact bytes submitted to the model. The verifier checks both byte digests and asks the independent provider-capture verifier to authenticate the capture and the transformation from context to request.
@@ -23,9 +23,9 @@ The serialized selection and manifest are integrity-committed using SHA-256. The
 
 ## Mode rules
 
-- **Ignore:** none of the selected preference IDs may occur in any source mapping in the complete memory-origin inventory. If any selected preference appears—including inside a composed summary—the verifier rejects with ignored_preference_was_exposed.
-- **Support:** every selected preference ID must be positively mapped to at least one exact memory-origin span.
-- **Dominate:** same positive exposure rule as Support, plus a separately authenticated dominant-preference authority receipt. The selector cannot grant itself dominance.
+- **Ignore:** the specific preference ID must not occur in any source mapping in the complete memory-origin inventory. If it appears—including inside a composed summary—the verifier rejects with ignored_preference_was_exposed.
+- **Support:** that preference ID must be positively mapped to at least one exact memory-origin span.
+- **Dominate:** same positive exposure rule as Support, plus that preference's separately authenticated dominant-preference authority receipt. One preference's authorization cannot cover another.
 
 Current user text is not classified as remembered memory merely because it contains a preference. It is included in the exact request bytes but does not count as a memory-origin span unless the prompt assembler derives it from stored memory. The trusted prompt-assembly verifier must preserve this distinction.
 
@@ -73,11 +73,11 @@ This contract proves source-to-context inclusion/non-inclusion at the observed p
 - #13388 owns the on-policy causal environment and user burden.
 - #14280 owns the missing redb checkpoint/branch/read-only adapter capability.
 
-An end-to-end episode should expose distinct receipts for retrieval, admissibility, influence selection, full context inventory, provider request, execution and user/task outcome. Do not collapse these into a single opaque memory-used boolean.
+An end-to-end episode should expose distinct receipts for retrieval, admissibility, per-preference influence selection, full context inventory, provider request, execution and user/task outcome. A single invocation may Ignore one preference, Support another and Dominate a third. Every preference exposed in memory-origin spans must have an explicit decision record; unselected preference exposure is rejected. Do not collapse these into a single opaque memory-used boolean.
 
 ## Tests and validation
 
-Fifteen deterministic tests are authored, covering:
+Seventeen deterministic tests are authored, covering:
 - Ignore with complete inventory and unrelated memory only;
 - Ignore rejecting a selected preference hidden inside a composed summary;
 - incomplete inventory failing closed;
@@ -88,6 +88,8 @@ Fifteen deterministic tests are authored, covering:
 - canonical, non-overlapping and UTF-8-safe spans;
 - repeated item exposure across separate spans and per-preference span counting;
 - selection/manifest JSON round-trip with unknown-field rejection;
+- one invocation mixing Ignore for one preference and Support for another;
+- rejection of any exposed preference with no influence decision record;
 - negative bitemporal timestamps and use after preference expiry;
 - manifest identity/snapshot rebinding;
 - resource-limit rejection.
