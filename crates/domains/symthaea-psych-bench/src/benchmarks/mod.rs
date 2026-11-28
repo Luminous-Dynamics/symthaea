@@ -26,6 +26,7 @@ pub mod mathematics;
 pub mod memory_agent;
 pub mod metacognition;
 pub mod motor;
+pub mod music_alignment;
 pub mod neuromod;
 pub mod preference_frontier;
 pub mod normative_integration;
