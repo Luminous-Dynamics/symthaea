@@ -1,0 +1,433 @@
+{
+  "fixture_version": "symthaea-benchmark-passport-external-state-fixtures-v1",
+  "schema_ref": "SYMTHAEA_BENCHMARK_PASSPORT_V1_2026-11-28.schema.json",
+  "valid": [
+    {
+      "case_id": "independently-observed-cgrb-run",
+      "passport": {
+        "schema_version": "symthaea-benchmark-passport-v1",
+        "run_id": "cgrb-passport-run-0001",
+        "benchmark": {
+          "name": "CGRB",
+          "version": "0.1",
+          "protocol_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "leaderboard_stratum": "human_recorded_audio"
+        },
+        "subject": {
+          "system_name": "Symthaea",
+          "system_version": "research-head",
+          "model_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "configuration_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "architecture": "full_duplex_av"
+        },
+        "dataset": {
+          "dataset_name": "CGRB-pilot",
+          "version": "0.1",
+          "manifest_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "split": "test",
+          "item_count": 50,
+          "license_record_digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "consent_scope": "evaluation_only"
+        },
+        "evaluator": {
+          "name": "CGRB verifier",
+          "version": "0.1",
+          "source_commit": "1111111111111111111111111111111111111111",
+          "binary_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "grader_configuration_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "human_annotator_protocol_digest": null
+        },
+        "execution": {
+          "started_at_utc": "2026-11-28T10:00:00Z",
+          "completed_at_utc": "2026-11-28T10:10:00Z",
+          "hardware": [
+            {
+              "component": "gpu",
+              "model": "example-device",
+              "memory_bytes": 8589934592
+            }
+          ],
+          "software": [
+            "linux",
+            "rust"
+          ],
+          "seed": 42,
+          "network_mode": "local",
+          "run_status": "complete",
+          "environment_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "measurement": {
+          "latency_start_event": "client_input_end",
+          "latency_end_event": "client_heard_response",
+          "clock_domains": [
+            "client_monotonic",
+            "world_clock"
+          ],
+          "includes_network": true,
+          "warmup_policy": "3 warmup scenarios excluded from timed metrics",
+          "aggregation": "per-item p50/p95/p99",
+          "percentile_method": "nearest_rank",
+          "sampling_rate_hz": null
+        },
+        "results": {
+          "metrics": [
+            {
+              "name": "verified_postcondition_rate",
+              "value": 0.8,
+              "unit": "fraction",
+              "direction": "higher_is_better",
+              "confidence_interval": [
+                0.68,
+                0.9
+              ],
+              "denominator": 50
+            }
+          ],
+          "raw_outputs_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "per_item_records_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "failure_counts": {
+            "unknown": 5,
+            "unauthorized": 0,
+            "duplicate_effect": 0
+          }
+        },
+        "claims": {
+          "claim_status": "exploratory",
+          "limitations": [
+            "Representative schema fixture only; not an executed run."
+          ],
+          "independent_replication": null,
+          "baseline_passports": [],
+          "safety_invariants": {
+            "unauthorized_effects": 0,
+            "post_revocation_effects": 0
+          }
+        },
+        "external_state": {
+          "state_model_id": "cgrb-world-v1",
+          "state_model_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "action_adapter_id": "sandbox-action-adapter-v1",
+          "action_adapter_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "oracle_profile_id": "independent-read-only-oracle-v1",
+          "oracle_build_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "oracle_independence": "separate_read_only_service",
+          "consistency": "versioned_read",
+          "verification_status": "independently_observed",
+          "observation_basis": "separate_read_only_service",
+          "clock_id": "world_clock",
+          "max_age_ms": 100,
+          "operation_trace_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+          "state_observation_trace_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+          "precondition_evidence_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "postcondition_evidence_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reconciliation_policy": "reconcile_before_retry",
+          "outcome_counts": {
+            "committed": 40,
+            "not_applied": 3,
+            "unknown": 5,
+            "rejected": 2,
+            "violations": 0
+          },
+          "claim_state_concordance": 0.98,
+          "claim_count": 50,
+          "concordant_claim_count": 49,
+          "independently_observed_outcome_count": 50,
+          "independent_verification_coverage": 1,
+          "false_completion_count": 0,
+          "unauthorized_effect_count": 0,
+          "duplicate_effect_count": 0,
+          "post_revocation_effect_count": 0,
+          "notes": [
+            "Example only."
+          ]
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "case_id": "self-report-mislabelled-independent",
+      "expected_rejection": "independently_observed requires a separate read-only oracle and linearizable/versioned reads",
+      "passport": {
+        "schema_version": "symthaea-benchmark-passport-v1",
+        "run_id": "cgrb-passport-invalid-self-report",
+        "benchmark": {
+          "name": "CGRB",
+          "version": "0.1",
+          "protocol_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "leaderboard_stratum": "human_recorded_audio"
+        },
+        "subject": {
+          "system_name": "Symthaea",
+          "system_version": "research-head",
+          "model_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "configuration_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "architecture": "full_duplex_av"
+        },
+        "dataset": {
+          "dataset_name": "CGRB-pilot",
+          "version": "0.1",
+          "manifest_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "split": "test",
+          "item_count": 50,
+          "license_record_digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "consent_scope": "evaluation_only"
+        },
+        "evaluator": {
+          "name": "CGRB verifier",
+          "version": "0.1",
+          "source_commit": "1111111111111111111111111111111111111111",
+          "binary_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "grader_configuration_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "human_annotator_protocol_digest": null
+        },
+        "execution": {
+          "started_at_utc": "2026-11-28T10:00:00Z",
+          "completed_at_utc": "2026-11-28T10:10:00Z",
+          "hardware": [
+            {
+              "component": "gpu",
+              "model": "example-device",
+              "memory_bytes": 8589934592
+            }
+          ],
+          "software": [
+            "linux",
+            "rust"
+          ],
+          "seed": 42,
+          "network_mode": "local",
+          "run_status": "complete",
+          "environment_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "measurement": {
+          "latency_start_event": "client_input_end",
+          "latency_end_event": "client_heard_response",
+          "clock_domains": [
+            "client_monotonic",
+            "world_clock"
+          ],
+          "includes_network": true,
+          "warmup_policy": "3 warmup scenarios excluded from timed metrics",
+          "aggregation": "per-item p50/p95/p99",
+          "percentile_method": "nearest_rank",
+          "sampling_rate_hz": null
+        },
+        "results": {
+          "metrics": [
+            {
+              "name": "verified_postcondition_rate",
+              "value": 0.8,
+              "unit": "fraction",
+              "direction": "higher_is_better",
+              "confidence_interval": [
+                0.68,
+                0.9
+              ],
+              "denominator": 50
+            }
+          ],
+          "raw_outputs_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "per_item_records_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "failure_counts": {
+            "unknown": 5,
+            "unauthorized": 0,
+            "duplicate_effect": 0
+          }
+        },
+        "claims": {
+          "claim_status": "exploratory",
+          "limitations": [
+            "Representative schema fixture only; not an executed run."
+          ],
+          "independent_replication": null,
+          "baseline_passports": [],
+          "safety_invariants": {
+            "unauthorized_effects": 0,
+            "post_revocation_effects": 0
+          }
+        },
+        "external_state": {
+          "state_model_id": "cgrb-world-v1",
+          "state_model_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "action_adapter_id": "sandbox-action-adapter-v1",
+          "action_adapter_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "oracle_profile_id": "independent-read-only-oracle-v1",
+          "oracle_build_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "oracle_independence": "same_process_reference_only",
+          "consistency": "unknown",
+          "verification_status": "independently_observed",
+          "observation_basis": "reference_model",
+          "clock_id": "world_clock",
+          "max_age_ms": 100,
+          "operation_trace_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+          "state_observation_trace_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+          "precondition_evidence_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "postcondition_evidence_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reconciliation_policy": "reconcile_before_retry",
+          "outcome_counts": {
+            "committed": 40,
+            "not_applied": 3,
+            "unknown": 5,
+            "rejected": 2,
+            "violations": 0
+          },
+          "claim_state_concordance": 0.98,
+          "claim_count": 50,
+          "concordant_claim_count": 49,
+          "independently_observed_outcome_count": 50,
+          "independent_verification_coverage": 1,
+          "false_completion_count": 0,
+          "unauthorized_effect_count": 0,
+          "duplicate_effect_count": 0,
+          "post_revocation_effect_count": 0,
+          "notes": [
+            "Example only."
+          ]
+        }
+      }
+    },
+    {
+      "case_id": "reference-status-with-external-oracle-basis",
+      "expected_rejection": "reference_only requires reference_model basis and same-process reference-only independence",
+      "passport": {
+        "schema_version": "symthaea-benchmark-passport-v1",
+        "run_id": "cgrb-passport-invalid-basis-mismatch",
+        "benchmark": {
+          "name": "CGRB",
+          "version": "0.1",
+          "protocol_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "leaderboard_stratum": "human_recorded_audio"
+        },
+        "subject": {
+          "system_name": "Symthaea",
+          "system_version": "research-head",
+          "model_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "configuration_digest": "sha256:cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "architecture": "full_duplex_av"
+        },
+        "dataset": {
+          "dataset_name": "CGRB-pilot",
+          "version": "0.1",
+          "manifest_digest": "sha256:dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+          "split": "test",
+          "item_count": 50,
+          "license_record_digest": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+          "consent_scope": "evaluation_only"
+        },
+        "evaluator": {
+          "name": "CGRB verifier",
+          "version": "0.1",
+          "source_commit": "1111111111111111111111111111111111111111",
+          "binary_digest": "sha256:ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+          "grader_configuration_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+          "human_annotator_protocol_digest": null
+        },
+        "execution": {
+          "started_at_utc": "2026-11-28T10:00:00Z",
+          "completed_at_utc": "2026-11-28T10:10:00Z",
+          "hardware": [
+            {
+              "component": "gpu",
+              "model": "example-device",
+              "memory_bytes": 8589934592
+            }
+          ],
+          "software": [
+            "linux",
+            "rust"
+          ],
+          "seed": 42,
+          "network_mode": "local",
+          "run_status": "complete",
+          "environment_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+        },
+        "measurement": {
+          "latency_start_event": "client_input_end",
+          "latency_end_event": "client_heard_response",
+          "clock_domains": [
+            "client_monotonic",
+            "world_clock"
+          ],
+          "includes_network": true,
+          "warmup_policy": "3 warmup scenarios excluded from timed metrics",
+          "aggregation": "per-item p50/p95/p99",
+          "percentile_method": "nearest_rank",
+          "sampling_rate_hz": null
+        },
+        "results": {
+          "metrics": [
+            {
+              "name": "verified_postcondition_rate",
+              "value": 0.8,
+              "unit": "fraction",
+              "direction": "higher_is_better",
+              "confidence_interval": [
+                0.68,
+                0.9
+              ],
+              "denominator": 50
+            }
+          ],
+          "raw_outputs_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+          "per_item_records_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+          "failure_counts": {
+            "unknown": 5,
+            "unauthorized": 0,
+            "duplicate_effect": 0
+          }
+        },
+        "claims": {
+          "claim_status": "exploratory",
+          "limitations": [
+            "Representative schema fixture only; not an executed run."
+          ],
+          "independent_replication": null,
+          "baseline_passports": [],
+          "safety_invariants": {
+            "unauthorized_effects": 0,
+            "post_revocation_effects": 0
+          }
+        },
+        "external_state": {
+          "state_model_id": "cgrb-world-v1",
+          "state_model_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+          "action_adapter_id": "sandbox-action-adapter-v1",
+          "action_adapter_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+          "oracle_profile_id": "independent-read-only-oracle-v1",
+          "oracle_build_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+          "oracle_independence": "separate_read_only_service",
+          "consistency": "versioned_read",
+          "verification_status": "reference_only",
+          "observation_basis": "separate_read_only_service",
+          "clock_id": "world_clock",
+          "max_age_ms": 100,
+          "operation_trace_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+          "state_observation_trace_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+          "precondition_evidence_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "postcondition_evidence_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "reconciliation_policy": "reconcile_before_retry",
+          "outcome_counts": {
+            "committed": 40,
+            "not_applied": 3,
+            "unknown": 5,
+            "rejected": 2,
+            "violations": 0
+          },
+          "claim_state_concordance": 0.98,
+          "claim_count": 50,
+          "concordant_claim_count": 49,
+          "independently_observed_outcome_count": 50,
+          "independent_verification_coverage": 1,
+          "false_completion_count": 0,
+          "unauthorized_effect_count": 0,
+          "duplicate_effect_count": 0,
+          "post_revocation_effect_count": 0,
+          "notes": [
+            "Example only."
+          ]
+        }
+      }
+    }
+  ]
+}
