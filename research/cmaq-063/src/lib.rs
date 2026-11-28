@@ -478,8 +478,9 @@ pub struct PlanSummary {
 }
 
 /// Write one deterministic JSONL row per arm/cell/independent replicate.
-/// Memory use is bounded independently of the number of rows. Every arm
-/// receives the same stream seed for a given (experiment, scenario, replicate).
+/// Memory use is bounded independently of the number of rows. For generated
+/// streams, every arm receives the same seed for a given (experiment, scenario,
+/// replicate); source-block rows instead bind the external block manifest.
 pub fn write_plan_jsonl<W: std::io::Write>(
     manifest: &QualificationManifest,
     mut writer: W,
@@ -510,7 +511,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
             .max()
             .unwrap_or(0);
         total.checked_add(max_replicates)
-    }).ok_or_else(|| "unique stream-key count overflow".to_string())?;
+    }).ok_or_else(|| "unique independent-unit key count overflow".to_string())?;
 
     let mut plan_hasher = Sha256::new();
     plan_hasher.update(PLAN_DOMAIN);
