@@ -217,6 +217,12 @@ A five-case synthetic fixture and unit tests are committed. It is a smoke baseli
 
 This is a decision/evaluation substrate, not a human preference model. Equivalent objective vectors do not prove that raters are indifferent; human judgments, ties, abstentions and consent/context metadata remain separate. Seven source-level unit tests are committed but have not been executed in this environment.
 
+## Music text–audio alignment metrics (experimental)
+
+`src/benchmarks/music_alignment.rs` scores continuous human relevance versus model predictions using Spearman ρ, tie-aware Kendall τ-b, Pearson r, MAE and RMSE. It also reports metrics separately per generator ID, so pooled scores cannot hide performance collapse on one generation family. Generator provenance is mandatory; small groups, duplicates and non-finite values fail closed.
+
+This is a scorer primitive only: no XACLE data adapter or empirical result is present, and the five source tests have not been executed.
+
 ## Dependencies
 
 This crate depends on:
