@@ -23,6 +23,7 @@ use crate::F6BridgeApplicationReport;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6FreshScoreError {
     TaskOracleMismatch,
+    HiddenMechanismMismatch,
     UnknownItem(String),
     EpisodeMismatch,
     InitialObservationMismatch,
@@ -114,6 +115,7 @@ pub struct F6CausalClaimCheckpointScore {
     /// Complements recall-like mechanism_set_coverage in the bridge score.
     pub mechanism_claim_precision: Option<f64>,
     pub unsupported_mechanism_claim_count: usize,
+    pub out_of_family_compatible_world_count: usize,
     pub score: CausalTwinScore,
 }
 
@@ -129,6 +131,7 @@ pub struct F6CausalClaimReport {
     pub action_equivalent_checkpoint_count: usize,
     pub decision_sensitive_checkpoint_count: usize,
     pub unresolved_checkpoint_count: usize,
+    pub out_of_family_checkpoint_count: usize,
     pub decision_sufficient_action_count: usize,
     pub checkpoints: Vec<F6CausalClaimCheckpointScore>,
 }
@@ -170,7 +173,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
     if receipts.len() != verified_episode.replay_report().verified_event_count {
         return Err(F6FreshScoreError::ReceiptCountMismatch);
     }
-    let manifest = f6_causal_twin_manifest(task);
+    let manifest = f6_causal_twin_manifest(task, truth);
     let mut seen_counts = std::collections::BTreeSet::new();
     let mut scored = Vec::with_capacity(checkpoints.len());
 
@@ -188,6 +191,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         for (world_id, effect) in [
             ("f6-world-north", SwitchEffect::OpenNorthGate),
             ("f6-world-east", SwitchEffect::OpenEastGate),
+            ("f6-world-ood-no-gate", truth.out_of_family_control_effect),
         ] {
             if f6_effect_matches_receipt_prefix(task, prefix, effect) {
                 compatible_world_ids.push(world_id.to_owned());
@@ -198,6 +202,10 @@ pub fn evaluate_f6_causal_claim_checkpoints(
                 checkpoint.after_event_count,
             ));
         }
+        let out_of_family_compatible_world_count = compatible_world_ids
+            .iter()
+            .filter(|world_id| world_id.as_str() == "f6-world-ood-no-gate")
+            .count();
         let score = score_candidate_claim(
             &manifest,
             &compatible_world_ids,
@@ -222,6 +230,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             compatible_world_ids,
             mechanism_claim_precision,
             unsupported_mechanism_claim_count,
+            out_of_family_compatible_world_count,
             score,
         });
     }
@@ -250,6 +259,10 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             checkpoint.score.action_equivalence == ActionEquivalence::Unresolved
         })
         .count();
+    let out_of_family_checkpoint_count = scored
+        .iter()
+        .filter(|checkpoint| checkpoint.out_of_family_compatible_world_count > 0)
+        .count();
     let decision_sufficient_action_count = scored
         .iter()
         .filter(|checkpoint| {
@@ -273,12 +286,16 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         action_equivalent_checkpoint_count,
         decision_sensitive_checkpoint_count,
         unresolved_checkpoint_count,
+        out_of_family_checkpoint_count,
         decision_sufficient_action_count,
         checkpoints: scored,
     })
 }
 
-fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
+fn f6_causal_twin_manifest(
+    task: &F6PublicTask,
+    truth: &F6SealedTaskTruth,
+) -> CausalTwinManifest {
     let north_action = task.terminal_action_ids[0].to_owned();
     let east_action = task.terminal_action_ids[1].to_owned();
     CausalTwinManifest {
@@ -311,6 +328,19 @@ fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
                 loss_by_action: BTreeMap::from([
                     (north_action, 1.0),
                     (east_action, 0.0),
+                ]),
+            },
+            TwinWorld {
+                world_id: "f6-world-ood-no-gate".to_owned(),
+                // None means this evaluator-known control is outside the
+                // candidate-visible mechanism hypothesis ontology.
+                mechanism_variant_id: None,
+                nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
+                initial_observation_digest: task.initial_observation_digest_hex(),
+                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
+                loss_by_action: BTreeMap::from([
+                    (task.terminal_action_ids[0].to_owned(), 1.0),
+                    (task.terminal_action_ids[1].to_owned(), 1.0),
                 ]),
             },
         ],
@@ -394,6 +424,9 @@ pub fn evaluate_f6_fresh_task(
         || sealed_truth.selected_hidden_effect == sealed_truth.counterfactual_twin_effect
     {
         return Err(F6FreshScoreError::TaskOracleMismatch);
+    }
+    if verified_episode.verified_hidden_effect() != sealed_truth.selected_hidden_effect {
+        return Err(F6FreshScoreError::HiddenMechanismMismatch);
     }
     if verified_episode.initial_progress().episode_id != task.item_id
         || verified_episode.final_progress().episode_id != task.item_id
@@ -493,7 +526,8 @@ pub fn evaluate_f6_fresh_task(
             .filter(|receipt| {
                 receipt.intervention_id == "f6.switch-rule"
                     && (receipt.outcome_id == "switch.north-gate-open"
-                        || receipt.outcome_id == "switch.east-gate-open")
+                        || receipt.outcome_id == "switch.east-gate-open"
+                        || receipt.outcome_id == "switch.no-gate-opened")
             })
             .count(),
     )
@@ -809,10 +843,12 @@ mod tests {
         let selected_variant = match effect {
             SwitchEffect::OpenNorthGate => "f6.opens_north",
             SwitchEffect::OpenEastGate => "f6.opens_east",
+            SwitchEffect::OpenNeitherGate => panic!("generator does not select the OOD control"),
         };
         let selected_route = match effect {
             SwitchEffect::OpenNorthGate => "route.north",
             SwitchEffect::OpenEastGate => "route.east",
+            SwitchEffect::OpenNeitherGate => panic!("generator does not select the OOD control"),
         };
         let checkpoints = vec![
             F6CandidateClaimCheckpoint {
@@ -961,6 +997,7 @@ mod tests {
                     .step("north", HiddenAction::Move(Action::North))
                     .expect("north"),
             ],
+            SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         };
         let report = apply(&events, &executor, &task, effect);
         let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
@@ -1000,6 +1037,7 @@ mod tests {
                 events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
                 events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
             }
+            SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         }
         let report = apply(&events, &executor, &task, effect);
         let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
