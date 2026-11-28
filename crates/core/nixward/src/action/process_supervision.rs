@@ -12,7 +12,7 @@ use std::process::Stdio;
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt};
 use tokio::process::Command;
-use tokio::task::JoinHandle;
+use tokio::task::{JoinError, JoinHandle};
 use tokio::time::timeout;
 
 /// Resource limits applied to each supervised direct child.
@@ -114,23 +114,59 @@ where
     })
 }
 
+/// Owns a reader task and aborts it if the supervising future is cancelled.
+struct AbortOnDropTask<T> {
+    handle: Option<JoinHandle<T>>,
+}
+
+impl<T> AbortOnDropTask<T> {
+    fn new(handle: JoinHandle<T>) -> Self {
+        Self {
+            handle: Some(handle),
+        }
+    }
+
+    async fn join(&mut self) -> Result<T, JoinError> {
+        self.handle
+            .as_mut()
+            .expect("reader task handle is present until joined")
+            .await
+    }
+
+    async fn abort_and_join(&mut self) {
+        if let Some(handle) = self.handle.as_mut() {
+            handle.abort();
+        }
+        if let Some(handle) = self.handle.take() {
+            let _ = handle.await;
+        }
+    }
+}
+
+impl<T> Drop for AbortOnDropTask<T> {
+    fn drop(&mut self) {
+        if let Some(handle) = self.handle.as_ref() {
+            handle.abort();
+        }
+    }
+}
+
 async fn finish_capture(
-    mut task: JoinHandle<io::Result<CapturedBytes>>,
+    mut task: AbortOnDropTask<io::Result<CapturedBytes>>,
     grace: Duration,
 ) -> Option<String> {
-    match timeout(grace, &mut task).await {
+    match timeout(grace, task.join()).await {
         Ok(Ok(Ok(output))) => Some(output.into_text()),
         _ => {
-            task.abort();
-            let _ = task.await;
+            task.abort_and_join().await;
             None
         }
     }
 }
 
 async fn finish_captures(
-    stdout_task: JoinHandle<io::Result<CapturedBytes>>,
-    stderr_task: JoinHandle<io::Result<CapturedBytes>>,
+    stdout_task: AbortOnDropTask<io::Result<CapturedBytes>>,
+    stderr_task: AbortOnDropTask<io::Result<CapturedBytes>>,
     grace: Duration,
 ) -> (String, String, bool) {
     let (stdout, stderr) = tokio::join!(
@@ -146,12 +182,13 @@ async fn finish_captures(
 }
 
 async fn abort_captures(
-    mut stdout_task: JoinHandle<io::Result<CapturedBytes>>,
-    mut stderr_task: JoinHandle<io::Result<CapturedBytes>>,
+    mut stdout_task: AbortOnDropTask<io::Result<CapturedBytes>>,
+    mut stderr_task: AbortOnDropTask<io::Result<CapturedBytes>>,
 ) {
-    stdout_task.abort();
-    stderr_task.abort();
-    let _ = tokio::join!(stdout_task, stderr_task);
+    tokio::join!(
+        stdout_task.abort_and_join(),
+        stderr_task.abort_and_join()
+    );
 }
 
 /// Spawn and supervise a command without invoking a shell implicitly.
@@ -188,8 +225,14 @@ pub async fn run_command(
 
     let stdout = child.stdout.take().expect("stdout was configured as piped");
     let stderr = child.stderr.take().expect("stderr was configured as piped");
-    let stdout_task = tokio::spawn(read_capped(stdout, limits.output_limit_bytes));
-    let stderr_task = tokio::spawn(read_capped(stderr, limits.output_limit_bytes));
+    let stdout_task = AbortOnDropTask::new(tokio::spawn(read_capped(
+        stdout,
+        limits.output_limit_bytes,
+    )));
+    let stderr_task = AbortOnDropTask::new(tokio::spawn(read_capped(
+        stderr,
+        limits.output_limit_bytes,
+    )));
 
     match timeout(timeout_limit, child.wait()).await {
         Ok(Ok(status)) => {

@@ -562,76 +562,32 @@ impl NixOSExecutor {
             }
             ProcessOutcome::Exited {
                 success: false,
+                exit_code,
+                stdout,
                 stderr,
-                ..
             } => {
-                let error = stderr;
-                warn!(error = %error, "Command exited unsuccessfully; attempting bounded rollback");
-
-                let exec_result = if let Some(rollback_cmd) = command.rollback_command() {
-                    let (rb_cmd, rb_args) = rollback_cmd.to_command();
-                    match run_command(&rb_cmd, &rb_args, self.process_limits).await {
-                        ProcessOutcome::Exited {
-                            success: true,
-                            stdout,
-                            ..
-                        } => ExecutionResult::RolledBack {
-                            error,
-                            rollback_output: stdout,
-                        },
-                        ProcessOutcome::Exited {
-                            success: false,
-                            stderr,
-                            exit_code,
-                            ..
-                        } => ExecutionResult::FailedNoRollback {
-                            error,
-                            rollback_error: Some(format!(
-                                "rollback exited with {exit_code:?}: {stderr}"
-                            )),
-                        },
-                        ProcessOutcome::SpawnFailed { error: rollback_error } => {
-                            ExecutionResult::FailedNoRollback {
-                                error,
-                                rollback_error: Some(rollback_error),
-                            }
-                        }
-                        ProcessOutcome::TimedOut {
-                            child_reaped,
-                            stdout,
-                            stderr,
-                            capture_complete,
-                            kill_error,
-                        } => ExecutionResult::OutcomeUnknown {
-                            reason: format!(
-                                "primary command failed; rollback timed out; child_reaped={child_reaped}; capture_complete={capture_complete}; kill_error={kill_error:?}"
-                            ),
-                            child_reaped,
-                            stdout,
-                            stderr,
-                        },
-                        ProcessOutcome::OutcomeUnknown {
-                            reason,
-                            child_reaped,
-                            stdout,
-                            stderr,
-                            ..
-                        } => ExecutionResult::OutcomeUnknown {
-                            reason: format!(
-                                "primary command failed; rollback outcome unknown: {reason}"
-                            ),
-                            child_reaped,
-                            stdout,
-                            stderr,
-                        },
-                    }
-                } else {
+                let exec_result = if safety == SafetyLevel::ReadOnly {
                     ExecutionResult::FailedNoRollback {
-                        error,
+                        error: format!("read-only command exited with {exit_code:?}: {stderr}"),
                         rollback_error: None,
                     }
+                } else {
+                    // A non-zero exit proves only that the process ended. It
+                    // does not prove that a mutating command had no effects.
+                    warn!(
+                        command = %cmd,
+                        exit_code = ?exit_code,
+                        "Mutating command exited unsuccessfully; host state requires reconciliation"
+                    );
+                    ExecutionResult::OutcomeUnknown {
+                        reason: format!(
+                            "mutating command exited with {exit_code:?}; partial effects cannot be ruled out"
+                        ),
+                        child_reaped: true,
+                        stdout,
+                        stderr,
+                    }
                 };
-
                 self.record_execution(&command, phi, &exec_result);
                 exec_result
             }
@@ -687,6 +643,7 @@ impl NixOSExecutor {
     /// a real gate elsewhere (e.g. an explicit human approval) — this
     /// function performs no safety check of its own.
     pub async fn execute_confirmed(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
+        let safety = command.safety_level();
         let (cmd, args) = command.to_command();
 
         info!(
@@ -721,10 +678,29 @@ impl NixOSExecutor {
                 stderr,
                 exit_code,
                 ..
-            } => ExecutionResult::FailedNoRollback {
-                error: format!("command exited with {exit_code:?}: {stderr}"),
-                rollback_error: None,
-            },
+            } => {
+                if safety == SafetyLevel::ReadOnly {
+                    ExecutionResult::FailedNoRollback {
+                        error: format!("read-only command exited with {exit_code:?}: {stderr}"),
+                        rollback_error: None,
+                    }
+                } else {
+                    warn!(
+                        command = %cmd,
+                        exit_code = ?exit_code,
+                        confirmed = true,
+                        "Confirmed mutation exited unsuccessfully; host state requires reconciliation"
+                    );
+                    ExecutionResult::OutcomeUnknown {
+                        reason: format!(
+                            "confirmed mutating command exited with {exit_code:?}; partial effects cannot be ruled out"
+                        ),
+                        child_reaped: true,
+                        stdout: String::new(),
+                        stderr,
+                    }
+                }
+            }
             ProcessOutcome::SpawnFailed { error } => ExecutionResult::FailedNoRollback {
                 error: format!("could not spawn command: {error}"),
                 rollback_error: None,
@@ -1288,6 +1264,53 @@ mod tests {
         assert!(matches!(result, ExecutionResult::TimedOut { .. }));
         assert_eq!(executor.history().len(), 1);
         assert_eq!(executor.success_rate(SafetyLevel::ReadOnly), Some(0.0));
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn nonzero_mutating_exit_requires_reconciliation() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "echo partial; exit 7".into()],
+            safety_level: SafetyLevel::UserModify,
+        };
+
+        let result = executor.execute_confirmed(command, 0.3).await;
+        assert!(matches!(
+            result,
+            ExecutionResult::OutcomeUnknown {
+                child_reaped: true,
+                ..
+            }
+        ));
+        assert_eq!(executor.success_rate(SafetyLevel::UserModify), Some(0.0));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn nonzero_read_only_exit_remains_a_known_failure() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "exit 7".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+
+        let result = executor.execute_confirmed(command, 0.2).await;
+        assert!(matches!(result, ExecutionResult::FailedNoRollback { .. }));
+        assert_eq!(executor.history().len(), 1);
     }
 
 }
