@@ -14,6 +14,7 @@ on:
     paths:
       - "research/symthaea-gamebench-f6-receipts-v0-1/**"
       - "research/symthaea-gamebench-v0-1/**"
+      - "research/symthaea-gamebench-transition-bridge-v0-1/**"
       - ".github/workflows/gamebench-f6-authenticated-events-v0-1.yml"
   workflow_dispatch:
 
