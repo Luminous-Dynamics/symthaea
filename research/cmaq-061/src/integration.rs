@@ -6,11 +6,6 @@
 
 use std::fmt;
 
-use cmaq_046_convex_target_approachability::BoxTarget;
-use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
-use cmaq_053_compositional_risk_budget::{FleetBudgetPlan, FleetScope, Rational};
-use cmaq_054_evidence_adaptive_kernel_family::KernelExpertConfig;
-use cmaq_056_typed_null_manifest::{KernelFamilyManifest, NullCalibration, TypedRiskPlan};
 use cmaq_058_exact_restart_renewal::{CapitalRestartRenewalMonitor, RenewalUpdate};
 use sha2::{Digest, Sha256};
 
@@ -21,7 +16,7 @@ use crate::{
 const RECEIPT_DOMAIN: &[u8] =
     b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-RECEIPT/V1\0";
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EncoderRenewalError {
     Encoder(EncoderError),
     ParentRejected(String),
@@ -267,6 +262,11 @@ fn hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cmaq_046_convex_target_approachability::BoxTarget;
+    use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
+    use cmaq_053_compositional_risk_budget::{FleetBudgetPlan, FleetScope, Rational};
+    use cmaq_054_evidence_adaptive_kernel_family::KernelExpertConfig;
+    use cmaq_056_typed_null_manifest::{KernelFamilyManifest, NullCalibration, TypedRiskPlan};
 
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
