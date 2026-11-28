@@ -320,6 +320,62 @@ impl EncoderRenewalMonitor {
         )
     }
 
+    /// Export a checkpoint that must be stored/signed outside the journal if
+    /// truncation of the final log tail is in the threat model.
+    pub fn create_journal_checkpoint(
+        &self,
+        journal: &JsonlEvidenceJournal,
+    ) -> Result<RenewalJournalCheckpoint, EncoderRenewalError> {
+        let parent_sequence = self.parent.observations_seen();
+        if parent_sequence != self.encoder.version()
+            || journal.record_count() != parent_sequence
+        {
+            return Err(EncoderRenewalError::ReplayMismatch(
+                "encoder, parent and journal sequence counts do not agree".into(),
+            ));
+        }
+        Ok(RenewalJournalCheckpoint {
+            schema_version: RENEWAL_CHECKPOINT_SCHEMA_VERSION.to_string(),
+            journal_record_count: journal.record_count(),
+            journal_head_sha256: journal.head_sha256().to_string(),
+            encoder_version: self.encoder.version(),
+            encoder_digest: self.encoder.digest().to_string(),
+            parent_sequence,
+            parent_state_sha256: parent_state_sha256(&self.parent),
+        })
+    }
+
+    /// Compare the current replayed state and reopened journal against an
+    /// externally pinned checkpoint. This detects a cleanly truncated tail
+    /// when the expected checkpoint is stored separately.
+    pub fn verify_journal_checkpoint(
+        &self,
+        checkpoint: &RenewalJournalCheckpoint,
+        journal: &JsonlEvidenceJournal,
+    ) -> Result<(), EncoderRenewalError> {
+        let actual = self.create_journal_checkpoint(journal)?;
+        if checkpoint.schema_version != RENEWAL_CHECKPOINT_SCHEMA_VERSION
+            || checkpoint != &actual
+        {
+            return Err(EncoderRenewalError::ReplayMismatch(
+                "replayed monitor/journal state differs from the pinned checkpoint".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    /// Replay the available journal and require exact agreement with an
+    /// externally retained checkpoint before declaring recovery complete.
+    pub fn replay_verified_checkpoint(
+        &mut self,
+        entries: &[EncoderRenewalJournalEntry],
+        checkpoint: &RenewalJournalCheckpoint,
+        journal: &JsonlEvidenceJournal,
+    ) -> Result<(), EncoderRenewalError> {
+        self.replay_verified(entries)?;
+        self.verify_journal_checkpoint(checkpoint, journal)
+    }
+
     /// Rebuild a fresh genesis monitor from a previously read journal.
     /// Each record is replayed through the current encoder and C058 code; the
     /// recomputed receipt must equal the stored receipt before replay advances.
@@ -491,6 +547,25 @@ impl EncoderRenewalMonitor {
             encoder_digest_after: self.encoder.digest().to_string(),
         })
     }
+}
+
+fn parent_state_sha256(parent: &CapitalRestartRenewalMonitor) -> String {
+    let mut h = Sha256::new();
+    h.update(b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-STATE/V1\\0");
+    h.update(parent.observations_seen().to_be_bytes());
+    h.update(parent.horizon_cap().to_be_bytes());
+    h.update((parent.expert_count() as u64).to_be_bytes());
+    h.update((parent.restart_state_count() as u64).to_be_bytes());
+    h.update(parent.manifest_sha256().as_bytes());
+    h.update(parent.policy_sha256().as_bytes());
+    h.update(parent.policy_trace_sha256().as_bytes());
+    h.update(parent.log_mixture_e_value().to_bits().to_be_bytes());
+    h.update(parent.log_threshold().to_bits().to_be_bytes());
+    h.update([u8::from(parent.is_quarantined())]);
+    let future = parent.future_start_mass();
+    h.update(future.numerator().to_be_bytes());
+    h.update(future.denominator().to_be_bytes());
+    hex(&h.finalize())
 }
 
 /// Digest the complete parent receipt payload after C058 has committed its
