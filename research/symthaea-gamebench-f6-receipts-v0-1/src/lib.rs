@@ -11,6 +11,16 @@ pub mod fresh_challenges;
 
 use std::collections::BTreeSet;
 
+use symthaea_gamebench_transition_bridge::{
+    EpisodeProgress as BridgeEpisodeProgress,
+    EnvironmentTransitionEvent as BridgeEnvironmentTransitionEvent,
+    InterventionContract as BridgeInterventionContract,
+    ProtocolError as BridgeProtocolError,
+    SideEffectClass as BridgeSideEffectClass,
+    TransitionReceipt as BridgeTransitionReceipt,
+    validate_and_apply_transition,
+};
+
 use blake3::Hasher;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use symthaea_gamebench::{
@@ -132,6 +142,8 @@ pub enum F6ReceiptError {
     ObservationResourceMismatch { sequence: u64 },
     EventCountMismatch { expected: usize, actual: usize },
     FinalHashMismatch,
+    InitialObservationMismatch,
+    TransitionBridge(BridgeProtocolError),
     GameStepRejected(String),
     UnsupportedSchema(u16),
     SequenceMismatch { expected: u64, actual: u64 },
@@ -155,6 +167,12 @@ impl std::fmt::Display for F6ReceiptError {
 
 impl std::error::Error for F6ReceiptError {}
 
+impl From<BridgeProtocolError> for F6ReceiptError {
+    fn from(value: BridgeProtocolError) -> Self {
+        Self::TransitionBridge(value)
+    }
+}
+
 /// Trusted verifier inputs loaded from the run manifest, not copied from
 /// candidate-controlled event data. Optional terminal checkpoints make truncation
 /// detectable when the canonical run ledger knows the complete episode extent.
@@ -163,6 +181,8 @@ pub struct F6VerificationContext {
     pub expected_run_id: String,
     pub expected_episode_id: String,
     pub expected_environment_source_revision: String,
+    /// Independently committed initial observation digest from the task/run manifest.
+    pub expected_initial_observation_digest: String,
     pub expected_event_count: Option<usize>,
     pub expected_final_event_hash: Option<[u8; 32]>,
 }
@@ -324,12 +344,21 @@ pub fn verify_f6_chain(
         "expected_environment_source_revision",
         &context.expected_environment_source_revision,
     )?;
+    require_nonempty(
+        "expected_initial_observation_digest",
+        &context.expected_initial_observation_digest,
+    )?;
     let mut previous_hash = ZERO_HASH;
     let mut expected_sequence = 0u64;
     let mut previous_remaining_resource: Option<u32> = None;
     let mut consumed_invocations = BTreeSet::new();
 
     for event in events {
+        if expected_sequence == 0
+            && event.before_observation_digest_hex() != context.expected_initial_observation_digest
+        {
+            return Err(F6ReceiptError::InitialObservationMismatch);
+        }
         if event.sequence != expected_sequence {
             return Err(F6ReceiptError::SequenceMismatch {
                 expected: expected_sequence,
@@ -481,6 +510,116 @@ pub fn verify_f6_replay_and_project(
     Ok(F6VerifiedTransitionBatch {
         replay_report,
         transitions,
+    })
+}
+
+/// Result of passing a replay-verified F6 event stream through the actual
+/// transition bridge. The bridge is the canonical authority for monotonic
+/// progress, invocation consumption, observation continuity and cost budgets.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6BridgeApplicationReport {
+    pub replay_report: F6ReplayReport,
+    pub initial_progress: BridgeEpisodeProgress,
+    pub final_progress: BridgeEpisodeProgress,
+    pub transition_receipts: Vec<BridgeTransitionReceipt>,
+}
+
+/// Authenticate and replay the complete F6 event stream first, then convert
+/// each verified transition into the concrete #14259 bridge type and apply it
+/// using validate_and_apply_transition. The initial observation digest is
+/// supplied by trusted run/task context, not inferred from candidate events.
+pub fn verify_replay_and_apply_f6_transition_bridge(
+    events: &[F6AuthenticatedEvent],
+    verifying_key: &VerifyingKey,
+    context: &F6VerificationContext,
+    evaluator_hidden_effect: SwitchEffect,
+    max_actions: u32,
+    initial_cost_budget_units: u64,
+) -> Result<F6BridgeApplicationReport, F6ReceiptError> {
+    let verified = verify_f6_replay_and_project(
+        events,
+        verifying_key,
+        context,
+        evaluator_hidden_effect,
+        max_actions,
+    )?;
+    let first = verified
+        .transitions()
+        .first()
+        .ok_or(F6ReceiptError::EmptyEventStream)?;
+    let initial_progress = BridgeEpisodeProgress {
+        episode_id: context.expected_episode_id.clone(),
+        current_step: 0,
+        current_observation_digest: context.expected_initial_observation_digest.clone(),
+        remaining_cost_units: initial_cost_budget_units,
+        consumed_invocation_ids: BTreeSet::new(),
+    };
+    let mut progress = initial_progress.clone();
+    let mut transition_receipts = Vec::with_capacity(verified.transitions().len());
+
+    for transition in verified.transitions() {
+        let allowed_outcome_ids: Vec<String> = match transition.action_id.as_str() {
+            "f6.use-switch" => vec![
+                "switch.north-gate-open".to_owned(),
+                "switch.east-gate-open".to_owned(),
+                "switch.unavailable".to_owned(),
+            ],
+            "f6.move.north" | "f6.move.east" | "f6.move.south" | "f6.move.west" => vec![
+                "move.goal-reached".to_owned(),
+                "move.action-limit".to_owned(),
+                "move.completed".to_owned(),
+                "move.blocked".to_owned(),
+            ],
+            _ => {
+                return Err(F6ReceiptError::EventInvariantViolation {
+                    sequence: transition.issued_at_step,
+                    reason: "transition bridge projection has an unknown F6 action",
+                });
+            }
+        };
+        let contract = BridgeInterventionContract {
+            episode_id: transition.episode_id.clone(),
+            intervention_id: transition.intervention_id.clone(),
+            action_id: transition.action_id.clone(),
+            side_effect_class: BridgeSideEffectClass::WorldMutating,
+            cost_ceiling_units: 1,
+            minimum_result_delay_steps: 1,
+            decision_deadline_step: u64::from(max_actions),
+            allowed_outcome_ids,
+        };
+        let event = BridgeEnvironmentTransitionEvent {
+            episode_id: transition.episode_id.clone(),
+            invocation_id: transition.invocation_id.clone(),
+            intervention_id: transition.intervention_id.clone(),
+            action_id: transition.action_id.clone(),
+            side_effect_class: BridgeSideEffectClass::WorldMutating,
+            issued_at_step: transition.issued_at_step,
+            applied_at_step: transition.applied_at_step,
+            observed_at_step: transition.observed_at_step,
+            before_observation_digest: transition.before_observation_digest.clone(),
+            after_observation_digest: transition.after_observation_digest.clone(),
+            outcome_id: transition.outcome_id.clone(),
+            actual_cost_units: transition.actual_cost_units,
+            environment_event_digest: transition.environment_event_digest.clone(),
+            transition_trace_digest: transition.transition_trace_digest.clone(),
+        };
+        let applied = validate_and_apply_transition(&contract, &progress, &event)?;
+        progress = applied.next_progress;
+        transition_receipts.push(applied.receipt);
+    }
+
+    if transition_receipts.len() != verified.replay_report().verified_event_count {
+        return Err(F6ReceiptError::EventInvariantViolation {
+            sequence: transition_receipts.len() as u64,
+            reason: "transition bridge receipt count differs from verified event count",
+        });
+    }
+
+    Ok(F6BridgeApplicationReport {
+        replay_report: verified.replay_report().clone(),
+        initial_progress,
+        final_progress: progress,
+        transition_receipts,
     })
 }
 
@@ -792,6 +931,7 @@ mod tests {
             expected_run_id: first.run_id.clone(),
             expected_episode_id: first.episode_id.clone(),
             expected_environment_source_revision: first.environment_source_revision.clone(),
+            expected_initial_observation_digest: first.before_observation_digest_hex(),
             expected_event_count: Some(events.len()),
             expected_final_event_hash: Some(last.event_hash),
         }
@@ -808,6 +948,105 @@ mod tests {
             "episode-1",
         )
         .expect("valid receipt executor")
+    }
+
+    fn successful_north_route_events(
+        executor: &mut F6ReceiptExecutor,
+    ) -> Vec<F6AuthenticatedEvent> {
+        vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch"),
+            executor
+                .step("north", HiddenAction::Move(Action::North))
+                .expect("move north"),
+            executor
+                .step("east", HiddenAction::Move(Action::East))
+                .expect("move east"),
+        ]
+    }
+
+    #[test]
+    fn concrete_transition_bridge_applies_only_authenticated_replayed_f6_events() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let events = successful_north_route_events(&mut executor);
+        let context = verification_context(&events);
+        let report = verify_replay_and_apply_f6_transition_bridge(
+            &events,
+            &executor.verifying_key(),
+            &context,
+            SwitchEffect::OpenNorthGate,
+            8,
+            8,
+        )
+        .expect("bridge applies replay-verified events");
+
+        assert_eq!(report.replay_report.final_status, TerminalStatus::Success);
+        assert_eq!(report.transition_receipts.len(), 3);
+        assert_eq!(report.initial_progress.current_step, 0);
+        assert_eq!(report.final_progress.current_step, 3);
+        assert_eq!(report.final_progress.remaining_cost_units, 5);
+        assert_eq!(
+            report.final_progress.current_observation_digest,
+            events[2].after_observation_digest_hex()
+        );
+        assert_eq!(
+            report.final_progress.consumed_invocation_ids,
+            BTreeSet::from([
+                "switch".to_owned(),
+                "north".to_owned(),
+                "east".to_owned(),
+            ])
+        );
+        assert_eq!(
+            report.transition_receipts[0].environment_event_digest,
+            events[0].event_digest_hex()
+        );
+    }
+
+    #[test]
+    fn bridge_rejects_cost_overrun_without_returning_partial_progress() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let events = successful_north_route_events(&mut executor);
+        let context = verification_context(&events);
+        assert!(matches!(
+            verify_replay_and_apply_f6_transition_bridge(
+                &events,
+                &executor.verifying_key(),
+                &context,
+                SwitchEffect::OpenNorthGate,
+                8,
+                2,
+            ),
+            Err(F6ReceiptError::TransitionBridge(
+                BridgeProtocolError::CostOverBudget {
+                    remaining: 0,
+                    actual: 1
+                }
+            ))
+        ));
+    }
+
+    #[test]
+    fn trusted_initial_observation_mismatch_fails_before_bridge_application() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let event = executor
+            .step("switch", HiddenAction::UseSwitch)
+            .expect("switch");
+        let events = std::slice::from_ref(&event);
+        let mut context = verification_context(events);
+        context.expected_initial_observation_digest = "attacker-selected-state".to_owned();
+        assert!(matches!(
+            verify_replay_and_apply_f6_transition_bridge(
+                events,
+                &executor.verifying_key(),
+                &context,
+                SwitchEffect::OpenNorthGate,
+                8,
+                8,
+            ),
+            Err(F6ReceiptError::InitialObservationMismatch)
+        ));
     }
 
     #[test]
