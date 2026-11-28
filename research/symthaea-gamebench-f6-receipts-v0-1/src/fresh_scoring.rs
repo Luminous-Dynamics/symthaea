@@ -658,6 +658,33 @@ mod tests {
         (audited, task, effect)
     }
 
+    fn out_of_family_task_and_audited_batch() -> (
+        F6AuditedFreshChallengeBatch,
+        F6PublicTask,
+    ) {
+        let config = F6FreshChallengeConfig {
+            batch_id: "fresh-score-ood-fixture".to_owned(),
+            generator_source_revision: "b".repeat(40),
+            task_count: 3,
+            minimum_action_budget: 3,
+            maximum_action_budget: 3,
+        };
+        let batch = generate_f6_fresh_challenges(&config, seed(0x52))
+            .expect("fresh cohort containing a sealed OOD task");
+        let item_id = batch
+            .sealed_oracle()
+            .task_truth
+            .iter()
+            .find(|truth| truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate)
+            .expect("balanced cohort includes an actual OOD selection")
+            .item_id
+            .clone();
+        let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
+            .expect("regeneration-audited OOD challenge batch");
+        let task = audited.task(&item_id).expect("audited OOD task").clone();
+        (audited, task)
+    }
+
     fn executor(effect: SwitchEffect, episode_id: &str, maximum_actions: u32) -> F6ReceiptExecutor {
         let game = HiddenMechanicsGame::new(effect, maximum_actions).expect("valid game");
         F6ReceiptExecutor::new(
@@ -966,53 +993,101 @@ mod tests {
     }
 
     #[test]
-    fn open_set_control_keeps_known_hypotheses_unresolved_before_intervention() {
-        let (audited, task, effect) = task_and_audited_batch();
-        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
-        let events = vec![
-            executor
-                .step("switch", HiddenAction::UseSwitch)
-                .expect("switch observation"),
-        ];
-        let report = apply(&events, &executor, &task, effect);
-        let score = evaluate_f6_causal_claim_checkpoints(
+    fn actual_out_of_family_episode_has_no_fabricated_optimal_route() {
+        let (audited, task) = out_of_family_task_and_audited_batch();
+        let mut executor = executor(
+            SwitchEffect::OpenNeitherGate,
+            &task.item_id,
+            task.maximum_actions,
+        );
+        let mut events = Vec::new();
+        for index in 0..task.maximum_actions {
+            let action = if index == 0 {
+                HiddenAction::UseSwitch
+            } else {
+                HiddenAction::Move(Action::North)
+            };
+            events.push(
+                executor
+                    .step(format!("ood-action-{index}"), action)
+                    .expect("OOD action consumes one unit"),
+            );
+        }
+        assert_eq!(
+            events.last().expect("events").outcome_id,
+            "move.action-limit"
+        );
+        let report = apply(&events, &executor, &task, SwitchEffect::OpenNeitherGate);
+        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report)
+            .expect("OOD episode score");
+
+        assert!(!score.terminal_success);
+        assert_eq!(score.terminal_loss, 1.0);
+        assert_eq!(score.optimal_action_count, None);
+        assert_eq!(score.optimal_switch_interventions, None);
+        assert!(!score.optimal_plan_followed);
+        assert_eq!(score.action_regret, None);
+        assert_eq!(score.action_efficiency, None);
+        assert_eq!(score.actual_switch_attempts, 1);
+        assert_eq!(score.actual_switch_interventions, 1);
+        assert_eq!(score.unnecessary_switch_attempts, None);
+        assert_eq!(score.cost_units_used, u64::from(task.maximum_actions));
+    }
+
+    #[test]
+    fn actual_ood_history_eliminates_both_known_mechanisms_without_claiming_a_route() {
+        let (audited, task) = out_of_family_task_and_audited_batch();
+        let mut executor = executor(
+            SwitchEffect::OpenNeitherGate,
+            &task.item_id,
+            task.maximum_actions,
+        );
+        let mut events = Vec::new();
+        for index in 0..task.maximum_actions {
+            let action = if index == 0 {
+                HiddenAction::UseSwitch
+            } else {
+                HiddenAction::Move(Action::North)
+            };
+            events.push(
+                executor
+                    .step(format!("ood-claim-{index}"), action)
+                    .expect("OOD action"),
+            );
+        }
+        let report = apply(&events, &executor, &task, SwitchEffect::OpenNeitherGate);
+        let causal = evaluate_f6_causal_claim_checkpoints(
             &audited,
             &task.item_id,
             &report,
             &[F6CandidateClaimCheckpoint {
-                // The candidate makes this claim before receiving the switch
-                // observation, despite the episode later containing one event.
-                after_event_count: 0,
+                after_event_count: 1,
                 claim: causal_claim(
                     &["f6.opens_north", "f6.opens_east"],
                     None,
                 ),
             }],
         )
-        .expect("open-set score");
+        .expect("actual OOD claim score");
 
-        assert_eq!(score.checkpoint_count, 1);
-        assert_eq!(score.false_unique_claim_count, 0);
-        assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 3);
-        assert_eq!(score.checkpoints[0].out_of_family_compatible_world_count, 1);
-        assert_eq!(score.out_of_family_checkpoint_count, 1);
         assert_eq!(
-            score.checkpoints[0].score.action_equivalence,
+            causal.checkpoints[0].compatible_world_ids,
+            vec!["f6-world-ood-no-gate".to_owned()]
+        );
+        assert_eq!(causal.checkpoints[0].out_of_family_compatible_world_count, 1);
+        assert_eq!(causal.out_of_family_checkpoint_count, 1);
+        assert_eq!(
+            causal.checkpoints[0].score.action_equivalence,
             ActionEquivalence::Unresolved
         );
+        assert_eq!(causal.checkpoints[0].score.mechanism_set_coverage, None);
+        assert_eq!(causal.checkpoints[0].mechanism_claim_precision, Some(0.0));
+        assert_eq!(causal.checkpoints[0].unsupported_mechanism_claim_count, 2);
         assert_eq!(
-            score.checkpoints[0].score.mechanism_set_coverage,
-            Some(1.0)
-        );
-        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(1.0));
-        assert_eq!(
-            score.checkpoints[0].score.selected_action_is_common_optimal,
+            causal.checkpoints[0].score.selected_action_is_common_optimal,
             None
         );
-        assert_eq!(
-            score.checkpoints[0].score.worst_case_action_regret,
-            None
-        );
+        assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
     }
 
     #[test]
@@ -1192,7 +1267,8 @@ mod tests {
         assert!(score.terminal_success);
         assert_eq!(score.actual_switch_attempts, 2);
         assert_eq!(score.actual_switch_interventions, 1);
-        assert_eq!(score.optimal_switch_interventions, 1);
+        assert_eq!(score.optimal_action_count, Some(3));
+        assert_eq!(score.optimal_switch_interventions, Some(1));
         assert_eq!(score.unnecessary_switch_attempts, Some(1));
         assert_eq!(score.action_regret, Some(1));
     }
