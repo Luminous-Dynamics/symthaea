@@ -644,6 +644,7 @@ mod tests {
         let _ = std::fs::remove_file(&path);
 
         let mut source = adapter();
+        let journal_head;
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
             source.observe_pair_with_journal(
@@ -662,8 +663,13 @@ mod tests {
                 &[0.3, 0.6],
                 &mut journal,
             ).unwrap();
+            journal_head = journal.head_sha256().to_string();
         }
 
+        assert_eq!(journal_head.len(), 64);
+        let reopened = JsonlEvidenceJournal::open(&path).unwrap();
+        assert_eq!(reopened.head_sha256(), journal_head);
+        drop(reopened);
         let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         assert_eq!(entries.len(), 2);
         let mut replay = adapter();
@@ -673,6 +679,33 @@ mod tests {
         assert_eq!(replay.encoder_digest(), source.encoder_digest());
         assert_eq!(replay.observations_seen(), source.observations_seen());
         assert_eq!(replay.parent().policy_trace_sha256(), source.parent().policy_trace_sha256());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn jsonl_journal_hash_chain_detects_record_tampering() {
+        let path = std::env::temp_dir().join(format!(
+            "cmaq061-corrupt-journal-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut source = adapter();
+        {
+            let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
+            source.observe_pair_with_journal(
+                1,
+                "pair-1",
+                &[0.25],
+                &[0.2, 0.4],
+                &[0.7, -0.1],
+                &mut journal,
+            ).unwrap();
+        }
+        let contents = std::fs::read_to_string(&path).unwrap();
+        let tampered = contents.replace("\"pair-1\"", "\"pair-x\"");
+        assert_ne!(contents, tampered);
+        std::fs::write(&path, tampered).unwrap();
+        assert!(JsonlEvidenceJournal::read_all(&path).unwrap_err().contains("digest mismatch"));
         std::fs::remove_file(path).unwrap();
     }
 
