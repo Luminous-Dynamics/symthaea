@@ -556,6 +556,21 @@ The canonical output is a set of viable alternatives, not a forced winner. A use
 
 This evaluator is compatible with the richer multi-objective contract in Melothaea issue #13235, but does not replace its listener/context/role/creative-phase, ties/abstentions, consent and sovereignty fields. It is an objective-vector comparison substrate. The current implementation has seven source-level tests for trade-offs, direction handling, hard constraints, frontier filtering and fail-closed validation. Tests are committed but **not executed**.
 
+## 8.5 Per-generator music-alignment metrics
+
+A music alignment scorer is now present at `crates/domains/symthaea-psych-bench/src/benchmarks/music_alignment.rs`, exported as `benchmarks::music_alignment`.
+
+For each human-annotated item and model score, it reports:
+- Spearman ρ using average ranks for ties;
+- Kendall τ-b with explicit tie correction;
+- Pearson r;
+- MAE and RMSE in the declared score units;
+- separate per-generator metrics alongside the pooled metric.
+
+It fails closed on empty or duplicate item IDs, missing generator provenance, non-finite scores, and generator groups too small to compute correlations. The per-generator view is important for XACLE-style unseen-generator evaluation: one pooled score cannot conceal that a model aligns well with some generation systems and poorly with others.
+
+The scorer currently has five source-level unit tests, all unexecuted. It is not an XACLE dataset adapter, does not parse the challenge's submission format, and reports no challenge result. A challenge adapter still needs a pinned versioned dataset manifest, exact test split, generator identifiers and score-target semantics, inference artifact, and the official submission schema. The 2026 baseline/test numbers remain previous-version references only.
+
 ## 9. Immediate engineering tickets
 
 | ID | Work item | Acceptance evidence |
