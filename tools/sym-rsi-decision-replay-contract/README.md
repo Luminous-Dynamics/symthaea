@@ -32,3 +32,5 @@ It does **not** reimplement #10921/#10947's Lab API, catalog, job lifecycle, res
 The replay and digital-twin backends are represented distinctly. No `live` backend is admitted by this v1 contract. The link checks SHA-256 consistency and exact reference equality, not cryptographic identity or execution isolation. They do not establish independent replay; that still requires #13818's separately controlled verifier service, authenticated receipts and OS/service isolation.
 
 Qualification is limited to this standalone harness and its deterministic tests. It does not establish a live AS-Bench request, completed campaign, official benchmark submission, scientific discovery, or Symthaea performance.
+
+The gate-receipt join also pins the same campaign result-manifest digest in both the discovery and learning evaluator records. A gate result computed from a different campaign manifest is rejected, preventing a superficially valid discovery receipt from being paired with a learning receipt from another run or split.
