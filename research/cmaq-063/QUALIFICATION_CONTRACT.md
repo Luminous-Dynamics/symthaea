@@ -244,3 +244,30 @@ The branch now contains `research/cmaq-063`, a Rust validator with:
 The lockfile, policy, runtime environment and scenario-configuration fields are required, not inferred from a label. The optional source-data manifest is included when a real-source adapter is used.
 
 This validator is a declaration/consistency gate only. It cannot establish that the declared artifact was actually executed, that the data blocks are independent, or that a method's conditional e-process assumptions hold. Actual execution receipts must be reconciled against these declarations before results enter C063's report.
+
+
+## 16. Multi-stream declaration guarantee registry
+
+For any comparison that turns per-stream evidence into multiple declarations, the benchmark registry must include a separate `guarantee_class` and its exact assumptions. The following are distinct and must not share one leaderboard:
+
+| Guarantee / objective | Meaning | Relevant CMAQ adapter |
+|---|---|---|
+| Anytime FWER / probability of any false alarm | Probability of ever rejecting any true stream null | Fixed-prior weighted adjusted-e-Bonferroni / Ville bounds |
+| FDR at a fixed time or arbitrary stopping | Expected false discovery proportion at a specified stopping rule | e-BH / e-PS under conditional increment assumptions |
+| SupFDR / FDR-sup | Expected supremum over time of FDP | Carefree A1/A2 adjusted-evidence procedures or proof-reviewed dynamic closure |
+| EOP | Error relative to expected monitoring patience under finite-ARL procedures | e-detector + e-BH / e-Bonferroni |
+| ARL0 | Expected time to a false alarm under no change | Conventional QCD operational metric; not a fixed-horizon Type-I bound |
+
+Relevant reusable programmes:
+- #9110: Carefree A1/A2 adjusted e-BH, naive running-max e-BH counterexample and FWER distinction.
+- #9171: online e-closure and compound e-value matched benchmark.
+- #9812/#9813: donation e-LOND with (O(\log t)) decisions under one newly arriving e-value per time step; not automatically repeated-evidence monitoring.
+- #9196/#9777: candidate projective SupFDR closures, still proof-gated.
+- #9848/#9894: evolving-evidence projective mergers and process-valued donations, with common-global-filtration and theorem obligations.
+- C065: domain adapter connecting conditional paired stream-monitor receipts and acquisition schedules to these procedures; it must not reimplement the general engines.
+
+Two external 2026 results materially affect this registry:
+- e-PS (Lin, Ma, Ren & Wei, arXiv:2609.26651) selects hypotheses/sensors using past average log e-value increments and applies e-BH; under conditionally valid increments it targets FDR at arbitrary stopping. It is a direct adaptive-acquisition comparator, not automatically a SupFDR or FWER baseline.
+- Dandapanthula & Ramdas (arXiv:2501.04130, revised October 2026) formulate EOP for finite-ARL multi-stream change detection and use e-detectors with e-BH/e-Bonferroni. Their result means C063 must never describe finite-ARL EOP as an anytime FWER guarantee.
+
+The report must state the actual target and stopping rule for each arm. A per-stream e-process alone does not make a multi-stream FDR claim; a valid FDR method does not automatically give FWER; raw running maxima are not interchangeable with adjusted e-values; and one-arrival online donation methods cannot be applied to repeatedly updating old hypotheses without a new theorem.
