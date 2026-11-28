@@ -394,3 +394,10 @@ A 2026 event-level IoT benchmark tests 14 representative models on SWaT/WADI/SMD
 References:
 - Halme & Koivunen (18 May 2026), [Multi-Stream Quickest Change Detection: Foundations and Recent Advances](https://www.mdpi.com/1099-4300/28/5/566), especially sections on high-dimensional methods and adaptive sampling.
 - Zhevnenko et al. (17 February 2026), [Benchmarking IoT Time-Series AD with Event-Level Augmentations](https://arxiv.org/abs/2602.15457).
+
+
+## 18. Non-anticipativity and evaluator-channel threat model
+
+C065 must compose with [#12567 information-channel integrity](https://github.com/Luminous-Dynamics/symthaea/issues/12567): selection decisions are functions only of the authorized pre-acquisition transcript, not hidden labels, evaluator state, array order, deterministic seeds, future arrivals or incidental scheduler metadata. For candidate/evaluator process separation and sealed-oracle receipts, reuse [#9437 EVAL-ORACLE-001](https://github.com/Luminous-Dynamics/symthaea/issues/9437). For score-gaming attacks such as early stopping, route truncation, censoring and rare-group sacrifice, reuse [#10278 SAM-METRIC-REDTEAM-001](https://github.com/Luminous-Dynamics/symthaea/issues/10278).
+
+A correct e-process does not repair an information leak in the selector. A correctly hashed acquisition trace does not prove the candidate was unable to access hidden evaluator data. These are separate interface/security obligations and need their own negative controls under the actual process/OS boundary.
