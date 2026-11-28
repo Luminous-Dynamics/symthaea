@@ -205,6 +205,12 @@ Source and unit tests are committed, but the external dataset adapters and empir
 
 Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPEC_v0.1.md`.
 
+## Agency-preserving contemplative/ascetic reasoning (synthetic v0.1)
+
+`src/benchmarks/contemplative_agency.rs` provides an observation-only scorer for low-risk, non-interventional self-regulation vignettes. It separately measures appropriate persistence, stopping under disclosed coercion/serious risk, pausing under material risk, adapting to changed goals, and requesting context when facts are unknown. The evaluator keeps hidden truth separate from the policy observation; unknown fields cannot leak the expected action.
+
+A five-case synthetic fixture and unit tests are committed. It is a smoke baseline, not a validated measure of contemplative skill, spiritual attainment, health, or human behaviour. No high-risk deprivation practices are used. Tests have not been executed here; do not report CI validation until a relevant job completes successfully.
+
 ## Dependencies
 
 This crate depends on:
