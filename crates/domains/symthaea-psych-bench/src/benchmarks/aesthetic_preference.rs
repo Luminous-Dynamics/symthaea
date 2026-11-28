@@ -3908,14 +3908,14 @@ mod tests {
         assert_eq!(consensus_report.queries, 2);
         assert_eq!(consensus_report.raters, 2);
 
-        let disagreement = vec![
+        let chance_level = vec![
             multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
             multiway_rating("q1", "r2", MultiwayPairwiseResponse::PreferB),
             multiway_rating("q2", "r1", MultiwayPairwiseResponse::PreferA),
-            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferA),
         ];
-        let disagreement_report = score_multiway_human_reliability(&disagreement).unwrap();
-        assert!(disagreement_report.krippendorff_alpha_nominal.unwrap().abs() < 1e-12);
+        let chance_report = score_multiway_human_reliability(&chance_level).unwrap();
+        assert!(chance_report.krippendorff_alpha_nominal.unwrap().abs() < 1e-12);
     }
 
     #[test]
