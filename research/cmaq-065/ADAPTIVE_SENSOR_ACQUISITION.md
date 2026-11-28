@@ -316,3 +316,24 @@ For each policy + declaration procedure pair, record:
 - achieved error, power/TPR, missed-stream rate, declaration delay and acquisition budget.
 
 Use the same generated sensor/source traces and fixed seeds across compatible policies. Where objectives are incompatible, maintain separate leaderboards rather than creating one false ranking.
+
+
+## 14. Matched-source, unequal-observation replay contract
+
+The benchmark must distinguish three evidence identities:
+
+1. **Common source stream** — the full source path available before any arm-specific acquisition or early stopping. Its digest is fixed across all policies, alpha settings and horizons for one scenario/replicate.
+2. **Consumed observation set** — the actual measurements each policy acquired and delivered to its detector. This digest is policy-dependent and may differ across adaptive policies.
+3. **Acquisition-decision trace** — the chronological selection/action receipts, including pre-observation context, selected stream/sensor, RNG/policy state, selection probability where applicable, availability, timestamp, cost and termination reason.
+
+The matched comparison is therefore **same source, not same sampled observations**. Requiring the consumed-data digest to match would erase the treatment being studied. Conversely, using only one seed/replicate ID without verifying the common source digest can hide arm-specific generator drift.
+
+C063's run-plan/receipt validator now supports this distinction:
+- `source_stream_sha256` must match across arms and across horizons for the same scenario/replicate;
+- `observed_data_sha256` is retained per arm without an equality requirement;
+- `acquisition_trace_sha256` is mandatory for fixed/adaptive acquisition, absent for full-stream mode;
+- observations consumed, first alarm and explicit termination reason are reconciled separately.
+
+For a selected stream, an acquisition trace should additionally preserve the previsible selection probability or deterministic selection rule, availability/missingness state, source-time index, arrival-time index, acquisition/action receipt and resource cost. The aggregate digest binds the exact trace bytes; it does not replace retaining the trace itself as a replayable artifact.
+
+A policy with no acquisition opportunity may produce a zero-observation interrupted receipt. This is a valid outcome, not a silent omission; it must count against coverage, blind-interval, missed-event and resource objectives. It cannot contribute a fabricated e-factor for an unobserved response.
