@@ -75,6 +75,8 @@ The following high-precision values are frozen as central-domain cross-checks (t
 
 A separate integer-arithmetic replay of the fixed-point recurrence enclosed all six references. The largest intermediate magnitude was 4.8876e36, below the signed i128 maximum 1.7014e38. Enclosure widths were 30 ticks at |z| ~= 0.747, 51 ticks at |z|=2 and 75 ticks at |z|=2.4. This is an authoring-runtime arithmetic replay, not Rust execution or hosted CI.
 
+A separate integer-arithmetic replay also traversed 4,801 standardized means from -2.4 to +2.4 at a 0.001 step. Both interval endpoints were monotone, and the lower/upper CDF intervals obeyed exact complement symmetry at every point. This is an authoring-runtime replay; the matching Rust regression is authored but remains unexecuted.
+
 ## Frozen synthetic operating points
 
 The reference probabilities below were independently computed at high precision and are used as enclosure known answers.
