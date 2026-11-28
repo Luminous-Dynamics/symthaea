@@ -580,6 +580,7 @@ pub fn verify_replay_and_apply_f6_transition_bridge(
             "f6.use-switch" => vec![
                 "switch.north-gate-open".to_owned(),
                 "switch.east-gate-open".to_owned(),
+                "switch.no-gate-opened".to_owned(),
                 "switch.unavailable".to_owned(),
             ],
             "f6.move.north" | "f6.move.east" | "f6.move.south" | "f6.move.west" => vec![
@@ -832,7 +833,7 @@ fn outcome_id(
             } else if observation.east_gate_open && !observation.north_gate_open {
                 "switch.east-gate-open"
             } else {
-                "switch.unexpected-gate-state"
+                "switch.no-gate-opened"
             }
         }
         HiddenAction::UseSwitch => "switch.unavailable",
