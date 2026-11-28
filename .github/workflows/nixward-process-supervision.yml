@@ -60,3 +60,4 @@ jobs:
         run: |
           cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::timeout_stops_plan_without_rollback_or_following_mutations
           cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::nonzero_mutation_exit_stops_plan_for_reconciliation
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::completed_step_indices_do_not_assume_a_completed_prefix
