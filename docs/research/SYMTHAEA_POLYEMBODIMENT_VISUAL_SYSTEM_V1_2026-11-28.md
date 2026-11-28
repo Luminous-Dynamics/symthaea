@@ -92,6 +92,22 @@ flowchart LR
 
 The semantic core must not acquire a renderer dependency. A renderer acknowledgement means only that the adapter accepted its submission. Only a qualified output observer may advance a receipt to Observed or Stopped.
 
+### Cross-form metamorphic invariance
+
+Treat a visual-form change as a metamorphic transformation over one canonical event, not as a new interaction.
+
+For each frozen semantic fixture, render all seven forms and test the 42 directed cross-form transitions (seven forms × six alternative target forms). The following must remain invariant:
+
+- event identity, sequence, semantic key, canonical cue digest, source identity, epistemic status, privacy class, and accessible meaning;
+- authority/grant identity, action scope, source clock domain, expiry, and authorized intensity;
+- evidence level and external lifecycle state.
+
+Only the explicitly presentation-scoped fields may vary: selected form, glyph, layout, material accents, composition, and permitted motion. A renderer must not create graph relations or infer confidence merely to improve composition.
+
+Run negative metamorphic cases for policy revocation, grant expiry, clock regression, stale scene revision, cue-digest mismatch, and a change from acknowledged to unknown. The visual form must not preserve stale content or visually upgrade the evidence state. Compare structured semantics exactly; compare screenshots with tolerances and perceptual checks across named hardware rather than expecting byte-identical GPU output.
+
+**Target:** 100% invariant-field preservation across all 42 directed form changes and all negative policy cases. This is a deterministic fixture gate, not proof of human comprehension; PCSC separately tests the interpretation a person takes from the rendered result.
+
 ## 5. Source audit at the 2026-11-28 research head
 
 At branch head `e03db7eb7cdd589eabf447292e1008f1ed7b42d3`:
