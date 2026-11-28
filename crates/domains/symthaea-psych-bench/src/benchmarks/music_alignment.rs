@@ -1,0 +1,402 @@
+// Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial licensing: see COMMERCIAL_LICENSE.md at repository root
+//! Continuous human-relevance scoring for music/text-audio alignment.
+//!
+//! Provides Spearman rho, tie-aware Kendall tau-b, Pearson r, MAE, and RMSE,
+//! with per-generation-system breakdowns. This is a metric/scorer substrate,
+//! not an XACLE dataset adapter or a model result. Generator IDs must come
+//! from verified provenance metadata, not inferred from audio content.
+//!
+//! Group-wise metrics are reported separately so a high pooled correlation
+//! cannot conceal failure on one synthesis family. This module does not claim
+//! that correlation measures overall musical quality or listener preference.
+
+use std::collections::{BTreeMap, HashSet};
+use std::fmt;
+
+/// One item with an independently obtained human relevance target and model
+/// prediction. Scores may use any common numeric scale; correlation is scale
+/// invariant, while MAE/RMSE remain in that declared scale.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentObservation {
+    pub item_id: String,
+    pub generator_id: String,
+    pub human_score: f64,
+    pub model_score: f64,
+}
+
+/// Ranking and point-error metrics for one population or generator group.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MusicAlignmentMetrics {
+    pub observations: usize,
+    /// Rank-order agreement; higher is better.
+    pub spearman_rho: f64,
+    /// Tie-corrected rank association; higher is better.
+    pub kendall_tau_b: f64,
+    /// Linear association; higher is better.
+    pub pearson_r: f64,
+    /// Mean absolute error in the declared score scale; lower is better.
+    pub mean_absolute_error: f64,
+    /// Root mean squared error in the declared score scale; lower is better.
+    pub root_mean_squared_error: f64,
+}
+
+/// Full alignment report, retaining per-generator performance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentReport {
+    pub overall: MusicAlignmentMetrics,
+    pub per_generator: BTreeMap<String, MusicAlignmentMetrics>,
+}
+
+/// Invalid inputs fail closed rather than dropping observations.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum MusicAlignmentError {
+    EmptyObservations,
+    EmptyItemId { index: usize },
+    EmptyGeneratorId { index: usize },
+    DuplicateItemId { item_id: String },
+    NonFiniteHumanScore { item_id: String },
+    NonFiniteModelScore { item_id: String },
+    TooFewObservations { group: String, count: usize },
+    ZeroVarianceHuman { group: String },
+    ZeroVarianceModel { group: String },
+}
+
+impl fmt::Display for MusicAlignmentError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyObservations => write!(f, "at least one music-alignment observation is required"),
+            Self::EmptyItemId { index } => write!(f, "item ID at row {index} must not be empty"),
+            Self::EmptyGeneratorId { index } => write!(f, "generator ID at row {index} must not be empty"),
+            Self::DuplicateItemId { item_id } => write!(f, "duplicate music-alignment item ID {item_id}"),
+            Self::NonFiniteHumanScore { item_id } => write!(f, "human score for {item_id} is not finite"),
+            Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
+            Self::TooFewObservations { group, count } => {
+                write!(f, "alignment group {group} has {count} observations; at least 2 are required")
+            }
+            Self::ZeroVarianceHuman { group } => {
+                write!(f, "human scores for alignment group {group} have zero variance")
+            }
+            Self::ZeroVarianceModel { group } => {
+                write!(f, "model scores for alignment group {group} have zero variance")
+            }
+        }
+    }
+}
+
+impl std::error::Error for MusicAlignmentError {}
+
+/// Score alignment overall and by verified generator ID.
+///
+/// Every item ID must be unique in the input. If an original track appears in
+/// multiple transformed variants, use distinct item IDs and a separate source
+/// family ID in a dataset split manifest; this scorer's generator_id is the
+/// grouping axis for per-generator reporting.
+pub fn score_music_alignment(
+    observations: &[MusicAlignmentObservation],
+) -> Result<MusicAlignmentReport, MusicAlignmentError> {
+    if observations.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut item_ids = HashSet::new();
+    let mut by_generator: BTreeMap<String, Vec<&MusicAlignmentObservation>> = BTreeMap::new();
+    for (index, observation) in observations.iter().enumerate() {
+        if observation.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index });
+        }
+        if observation.generator_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyGeneratorId { index });
+        }
+        if !observation.human_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteHumanScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !observation.model_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteModelScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !item_ids.insert(observation.item_id.clone()) {
+            return Err(MusicAlignmentError::DuplicateItemId {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        by_generator
+            .entry(observation.generator_id.clone())
+            .or_default()
+            .push(observation);
+    }
+
+    let overall = score_group("overall", observations)?;
+    let mut per_generator = BTreeMap::new();
+    for (generator_id, group) in by_generator {
+        let metrics = score_group(&generator_id, &group)?;
+        per_generator.insert(generator_id, metrics);
+    }
+
+    Ok(MusicAlignmentReport {
+        overall,
+        per_generator,
+    })
+}
+
+fn score_group(
+    group_id: &str,
+    observations: &[impl ObservationScores],
+) -> Result<MusicAlignmentMetrics, MusicAlignmentError> {
+    if observations.len() < 2 {
+        return Err(MusicAlignmentError::TooFewObservations {
+            group: group_id.to_owned(),
+            count: observations.len(),
+        });
+    }
+
+    let human: Vec<f64> = observations.iter().map(ObservationScores::human_score).collect();
+    let model: Vec<f64> = observations.iter().map(ObservationScores::model_score).collect();
+    let human_ranks = average_ranks(&human);
+    let model_ranks = average_ranks(&model);
+
+    let pearson_r = pearson(&human, &model).ok_or_else(|| {
+        MusicAlignmentError::ZeroVarianceHuman {
+            group: group_id.to_owned(),
+        }
+    })?;
+    let spearman_rho = pearson(&human_ranks, &model_ranks).ok_or_else(|| {
+        if human_ranks.iter().all(|value| *value == human_ranks[0]) {
+            MusicAlignmentError::ZeroVarianceHuman {
+                group: group_id.to_owned(),
+            }
+        } else {
+            MusicAlignmentError::ZeroVarianceModel {
+                group: group_id.to_owned(),
+            }
+        }
+    })?;
+    let kendall_tau_b = kendall_tau_b(&human, &model).ok_or_else(|| {
+        if human.iter().all(|value| *value == human[0]) {
+            MusicAlignmentError::ZeroVarianceHuman {
+                group: group_id.to_owned(),
+            }
+        } else {
+            MusicAlignmentError::ZeroVarianceModel {
+                group: group_id.to_owned(),
+            }
+        }
+    })?;
+
+    let absolute_error = human
+        .iter()
+        .zip(&model)
+        .map(|(target, prediction)| (target - prediction).abs())
+        .collect::<Vec<_>>();
+    let squared_error = human
+        .iter()
+        .zip(&model)
+        .map(|(target, prediction)| (target - prediction).powi(2))
+        .sum::<f64>();
+    let mean_absolute_error = absolute_error.iter().sum::<f64>() / observations.len() as f64;
+    let root_mean_squared_error = (squared_error / observations.len() as f64).sqrt();
+
+    Ok(MusicAlignmentMetrics {
+        observations: observations.len(),
+        spearman_rho,
+        kendall_tau_b,
+        pearson_r,
+        mean_absolute_error,
+        root_mean_squared_error,
+    })
+}
+
+trait ObservationScores {
+    fn human_score(&self) -> f64;
+    fn model_score(&self) -> f64;
+}
+
+impl ObservationScores for MusicAlignmentObservation {
+    fn human_score(&self) -> f64 {
+        self.human_score
+    }
+
+    fn model_score(&self) -> f64 {
+        self.model_score
+    }
+}
+
+fn average_ranks(values: &[f64]) -> Vec<f64> {
+    let mut order: Vec<usize> = (0..values.len()).collect();
+    order.sort_by(|left, right| values[*left].total_cmp(&values[*right]));
+
+    let mut ranks = vec![0.0; values.len()];
+    let mut start = 0;
+    while start < order.len() {
+        let mut end = start + 1;
+        while end < order.len() && values[order[start]] == values[order[end]] {
+            end += 1;
+        }
+        let average_rank = ((start + 1 + end) as f64) / 2.0;
+        for index in start..end {
+            ranks[order[index]] = average_rank;
+        }
+        start = end;
+    }
+    ranks
+}
+
+fn pearson(left: &[f64], right: &[f64]) -> Option<f64> {
+    if left.len() != right.len() || left.len() < 2 {
+        return None;
+    }
+    let left_mean = left.iter().sum::<f64>() / left.len() as f64;
+    let right_mean = right.iter().sum::<f64>() / right.len() as f64;
+    let mut covariance = 0.0;
+    let mut left_variance = 0.0;
+    let mut right_variance = 0.0;
+    for (left_value, right_value) in left.iter().zip(right) {
+        let left_delta = left_value - left_mean;
+        let right_delta = right_value - right_mean;
+        covariance += left_delta * right_delta;
+        left_variance += left_delta.powi(2);
+        right_variance += right_delta.powi(2);
+    }
+    let denominator = (left_variance * right_variance).sqrt();
+    (denominator > 1e-15).then_some(covariance / denominator)
+}
+
+/// Kendall's tau-b accounts for ties in either human or model scores.
+fn kendall_tau_b(left: &[f64], right: &[f64]) -> Option<f64> {
+    if left.len() != right.len() || left.len() < 2 {
+        return None;
+    }
+    let mut concordant = 0.0;
+    let mut discordant = 0.0;
+    let mut ties_left_only = 0.0;
+    let mut ties_right_only = 0.0;
+    for left_index in 0..left.len() {
+        for right_index in (left_index + 1)..left.len() {
+            let left_order = left[left_index].total_cmp(&left[right_index]);
+            let right_order = right[left_index].total_cmp(&right[right_index]);
+            match (left_order, right_order) {
+                (std::cmp::Ordering::Equal, std::cmp::Ordering::Equal) => {}
+                (std::cmp::Ordering::Equal, _) => ties_left_only += 1.0,
+                (_, std::cmp::Ordering::Equal) => ties_right_only += 1.0,
+                (left_order, right_order) if left_order == right_order => {
+                    concordant += 1.0
+                }
+                _ => discordant += 1.0,
+            }
+        }
+    }
+    let denominator = ((concordant + discordant + ties_left_only)
+        * (concordant + discordant + ties_right_only))
+        .sqrt();
+    (denominator > 1e-15).then_some((concordant - discordant) / denominator)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn observation(
+        item_id: &str,
+        generator_id: &str,
+        human_score: f64,
+        model_score: f64,
+    ) -> MusicAlignmentObservation {
+        MusicAlignmentObservation {
+            item_id: item_id.to_owned(),
+            generator_id: generator_id.to_owned(),
+            human_score,
+            model_score,
+        }
+    }
+
+    #[test]
+    fn perfect_and_inverse_rankings_are_separated() {
+        let perfect = vec![
+            observation("a", "g1", 0.1, 0.1),
+            observation("b", "g1", 0.5, 0.5),
+            observation("c", "g1", 0.9, 0.9),
+        ];
+        let perfect_metrics = score_music_alignment(&perfect).unwrap().overall;
+        assert!((perfect_metrics.spearman_rho - 1.0).abs() < 1e-12);
+        assert!((perfect_metrics.kendall_tau_b - 1.0).abs() < 1e-12);
+        assert!((perfect_metrics.pearson_r - 1.0).abs() < 1e-12);
+        assert!(perfect_metrics.mean_absolute_error.abs() < 1e-12);
+
+        let inverse = vec![
+            observation("a", "g1", 0.1, 0.9),
+            observation("b", "g1", 0.5, 0.5),
+            observation("c", "g1", 0.9, 0.1),
+        ];
+        let inverse_metrics = score_music_alignment(&inverse).unwrap().overall;
+        assert!((inverse_metrics.spearman_rho + 1.0).abs() < 1e-12);
+        assert!((inverse_metrics.kendall_tau_b + 1.0).abs() < 1e-12);
+        assert!((inverse_metrics.pearson_r + 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn kendall_tau_b_corrects_for_ties() {
+        let values = vec![
+            observation("a", "g1", 0.1, 0.1),
+            observation("b", "g1", 0.1, 0.4),
+            observation("c", "g1", 0.8, 0.8),
+            observation("d", "g1", 0.9, 0.8),
+        ];
+        let metrics = score_music_alignment(&values).unwrap().overall;
+        assert!(metrics.kendall_tau_b.is_finite());
+        assert!(metrics.kendall_tau_b > 0.0);
+        assert!(metrics.kendall_tau_b <= 1.0);
+    }
+
+    #[test]
+    fn per_generator_metrics_expose_group_disagreement() {
+        let values = vec![
+            observation("a1", "generator-a", 0.1, 0.1),
+            observation("a2", "generator-a", 0.5, 0.5),
+            observation("a3", "generator-a", 0.9, 0.9),
+            observation("b1", "generator-b", 0.1, 0.9),
+            observation("b2", "generator-b", 0.5, 0.5),
+            observation("b3", "generator-b", 0.9, 0.1),
+        ];
+        let report = score_music_alignment(&values).unwrap();
+        assert_eq!(report.overall.observations, 6);
+        assert_eq!(report.per_generator["generator-a"].spearman_rho, 1.0);
+        assert_eq!(report.per_generator["generator-b"].spearman_rho, -1.0);
+    }
+
+    #[test]
+    fn invalid_ids_duplicates_and_non_finite_scores_fail_closed() {
+        let duplicate = vec![
+            observation("same", "g1", 0.1, 0.1),
+            observation("same", "g1", 0.2, 0.2),
+        ];
+        assert!(matches!(
+            score_music_alignment(&duplicate),
+            Err(MusicAlignmentError::DuplicateItemId { .. })
+        ));
+        let non_finite = vec![
+            observation("a", "g1", 0.1, 0.1),
+            observation("b", "g1", 0.2, f64::NAN),
+        ];
+        assert!(matches!(
+            score_music_alignment(&non_finite),
+            Err(MusicAlignmentError::NonFiniteModelScore { .. })
+        ));
+    }
+
+    #[test]
+    fn insufficient_generator_group_fails_instead_of_disappearing() {
+        let values = vec![
+            observation("a1", "g1", 0.1, 0.1),
+            observation("a2", "g1", 0.2, 0.2),
+            observation("b1", "g2", 0.4, 0.4),
+        ];
+        assert!(matches!(
+            score_music_alignment(&values),
+            Err(MusicAlignmentError::TooFewObservations { .. })
+        ));
+    }
+}
