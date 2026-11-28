@@ -32,6 +32,9 @@ CGRB is a complementary integration benchmark, not a substitute or a claim of su
 
 ## 2.1 Expanded reference suite and persistent-memory boundary
 
+**DuplexLedger data-modality caveat:** its current v3.0.0 dataset card labels the released audio as synthetic speech. Its event-level transactional-memory and final-state findings are useful memory-system evidence, but they are not a human-recorded speech result. CGRB's human-speech track must retain a separate consented cohort and report source modality explicitly.
+
+
 CGRB should compose with, not replace, current full-duplex and agent benchmarks:
 
 - **Full-Duplex-Bench v3** (arXiv:2604.04847; benchmark profile verified November 2026) supplies a live tool-use reference: 100 human-recorded requests, 79 scenarios, 12 speakers, four domains, and one-to-three chained mock-API calls with disfluencies. Its paper reports GPT-Realtime Pass@1 0.60; the benchmark catalogue reports Gemini Live 3.1 at 4.25 s task latency. Preserve source and run provenance because the catalogue itself warns that independently sourced result tables are not comparable.
