@@ -43,8 +43,8 @@
     "integer_type": "checked i128",
     "normalization": "Machin pi interval, integer square-root intervals, directed reciprocal",
     "cdf": "Phi(z) = (1 + erf(z/sqrt(2))) / 2",
-    "erf_series": "alternating Maclaurin series through n=23 lower partial and n=24 upper partial",
-    "supported_domain": "absolute standardized mean <= 1; erf argument <= 0.708",
+    "erf_series": "alternating Maclaurin series through n=31 lower partial and n=32 upper partial; terms updated by x^2*(2n+1)/((n+1)*(2n+3))",
+    "supported_domain": "absolute standardized mean <= 2.4; erf argument <= 1.698",
     "libm_calls": false,
     "external_crates": false,
     "out_of_domain": "fail closed"
