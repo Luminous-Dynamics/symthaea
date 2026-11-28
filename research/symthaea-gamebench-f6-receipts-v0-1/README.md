@@ -45,7 +45,7 @@ The crate now directly depends on PR #14259's `symthaea-gamebench-transition-bri
 
 Twelve authored event-verification tests cover paired hidden worlds, public outcome separation, Ed25519 signatures, event-chain integrity, deterministic replay, bridge projection, wrong-key/wrong-mechanism rejection, tampering, transition-trace commitment binding, digest formatting, duplicate invocation rejection before mutation and in a signed stream, expected run/checkpoint binding, truncated-stream rejection, resource continuity, exact action-cost accounting, reordering and blocked actions. Eight additional challenge-generation tests are authored but not executed.
 
-**Authored is not executed.** Exact-head formatting, Rust 1.96 compilation, all 23 event/bridge and challenge-generation tests, strict Clippy, independent review, process isolation, durable event recovery, and the fresh-generation trust boundary remain pending. No benchmark result, SOTA claim, physical-safety claim or external qualification is made.
+**Authored is not executed.** Exact-head formatting, Rust 1.96 compilation, all 32 event/bridge, generator, and evaluator scoring tests, strict Clippy, independent review, process isolation, durable event recovery, and the fresh-generation trust boundary remain pending. No benchmark result, SOTA claim, physical-safety claim or external qualification is made.
 
 ## Run
 
@@ -76,3 +76,21 @@ Unsuccessful runs retain terminal loss 1 and undefined action regret; they are n
 Five scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, unknown-item rejection, and a paid unavailable second switch that must count as an attempt but not as a second successful intervention. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
 
 The integration workflow now runs formatting, tests and strict Clippy for both the transition bridge crate and the F6 receipts/scoring crate on the same PR head.
+
+## Evidence-conditioned causal claim evaluation
+
+The new causal-claim evaluator uses the same audited challenge bundle and opaque, bridge-applied episode report. A candidate may submit claims at selected public-history checkpoints, each bound to an exact authenticated event count.
+
+At every checkpoint the evaluator replays the receipt action prefix through both known F6 hidden mechanisms and retains only the worlds whose candidate-visible observation digests match the authenticated prefix. It then delegates mechanism/action claim scoring to the existing transition bridge's `score_candidate_claim` implementation.
+
+The report distinguishes:
+- false-unique mechanism claims (a singleton claim while multiple worlds remain compatible);
+- action-equivalent versus decision-sensitive uncertainty;
+- selected action's common-optimal status and per-world regret;
+- mechanism-set coverage (recall over compatible mechanisms);
+- mechanism-claim precision and unsupported mechanism claims (so retaining every hypothesis forever is not mistaken for good calibration);
+- the number of checkpoints where the selected action is decision-sufficient.
+
+This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The current F6 task family contains exactly two in-family mechanisms and no OOD mechanism; OOD detection must remain an explicit future extension, not an implied capability.
+
+Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 9 generator tests, and 8 score/causal-claim tests: 32 authored tests, all unexecuted.
