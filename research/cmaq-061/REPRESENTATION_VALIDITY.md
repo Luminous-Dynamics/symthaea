@@ -200,3 +200,10 @@ A fresh genesis `EncoderRenewalMonitor` can replay each journal record through t
 On an append error after C058's in-memory parent commit, the encoder quarantines and the combined monitor must be discarded. On a replay mismatch, the replayed parent may already have advanced in memory; the encoder is quarantined and that candidate monitor must also be discarded. Never continue from a partially reconstructed state.
 
 The JSONL implementation is local, single-writer and calls `sync_all`; it is not replicated consensus, a transactional database or a claim about every storage device's power-loss semantics. Replay currently requires the complete journal from the same genesis state. Checkpoint compaction, external head pinning and replicated storage are still required for a production multi-host deployment.
+
+
+### Hash-chained journal semantics
+
+The JSONL journal wraps each event in a domain-separated hash-chain envelope. Each record stores the previous record digest and its own digest. Opening and reading verifies the predecessor chain and each record digest. The current head can be exported for an external trusted checkpoint/signature.
+
+The chain detects tampering, reordering, insertion and deletion of interior records. It cannot detect a complete removal of the final tail unless the expected head/sequence has been pinned elsewhere. The implementation is single-writer; it is not a replicated log.
