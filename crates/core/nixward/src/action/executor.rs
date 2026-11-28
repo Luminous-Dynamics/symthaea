@@ -675,6 +675,7 @@ impl NixOSExecutor {
             },
             ProcessOutcome::Exited {
                 success: false,
+                stdout,
                 stderr,
                 exit_code,
                 ..
@@ -696,7 +697,7 @@ impl NixOSExecutor {
                             "confirmed mutating command exited with {exit_code:?}; partial effects cannot be ruled out"
                         ),
                         child_reaped: true,
-                        stdout: String::new(),
+                        stdout,
                         stderr,
                     }
                 }
@@ -1311,6 +1312,34 @@ mod tests {
         let result = executor.execute_confirmed(command, 0.2).await;
         assert!(matches!(result, ExecutionResult::FailedNoRollback { .. }));
         assert_eq!(executor.history().len(), 1);
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn execute_nonzero_mutating_exit_requires_reconciliation() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "echo partial; exit 8".into()],
+            safety_level: SafetyLevel::SystemModify,
+        };
+
+        let result = executor.execute(command, 0.4).await;
+        assert!(matches!(
+            result,
+            ExecutionResult::OutcomeUnknown {
+                child_reaped: true,
+                ..
+            }
+        ));
+        assert_eq!(executor.history().len(), 1);
+        assert_eq!(executor.success_rate(SafetyLevel::SystemModify), Some(0.0));
     }
 
 }

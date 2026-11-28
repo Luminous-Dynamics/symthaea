@@ -51,7 +51,8 @@ pub struct PlanExecutionResult {
     pub previewed_count: usize,
     /// Whether execution stopped because a child or its effects are uncertain.
     pub reconciliation_required: bool,
-    /// Number of steps rolled back (if any).
+    /// Number of rollback commands attempted (attempted does not mean
+    /// independently verified as restored).
     pub rolled_back_count: usize,
     /// Rollback failures: (step_index, error_description).
     pub rollback_failures: Vec<(usize, String)>,
