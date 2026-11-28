@@ -1378,6 +1378,17 @@ mod tests {
             PreferenceInfluenceSelectionV1::from_json_value(missing_nullable),
             Err(PreferenceExposureRejectV1::SerializationFailure)
         );
+
+        let dominated = selection(PreferenceInfluenceModeV1::Dominate);
+        let mut missing_dominance_receipt = dominated.to_json_value().unwrap();
+        missing_dominance_receipt["decisions"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("dominant_preference_authority_receipt_sha256");
+        assert_eq!(
+            PreferenceInfluenceSelectionV1::from_json_value(missing_dominance_receipt),
+            Err(PreferenceExposureRejectV1::SerializationFailure)
+        );
         assert_eq!(
             PreferenceInfluenceSelectionV1::from_json_value(unknown),
             Err(PreferenceExposureRejectV1::SerializationFailure)
