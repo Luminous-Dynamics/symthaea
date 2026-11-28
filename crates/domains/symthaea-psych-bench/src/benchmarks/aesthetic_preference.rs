@@ -1999,4 +1999,259 @@ mod tests {
             Err(AcquisitionError::DuplicateQueryId { .. })
         ));
     }
+
+    fn active_candidate(
+        query_id: &str,
+        item_a_id: &str,
+        item_b_id: &str,
+        item_a: f32,
+        item_b: f32,
+        observed_choice: PairwiseChoice,
+    ) -> ActivePreferenceCandidate {
+        ActivePreferenceCandidate {
+            query_id: query_id.to_owned(),
+            item_a_id: item_a_id.to_owned(),
+            item_b_id: item_b_id.to_owned(),
+            item_a: AestheticScore::uniform(item_a),
+            item_b: AestheticScore::uniform(item_b),
+            observed_choice,
+            confidence: 1.0,
+            cost_units: 1.0,
+        }
+    }
+
+    fn active_held_out(
+        query_id: &str,
+        item_a_id: &str,
+        item_b_id: &str,
+        item_a: f32,
+        item_b: f32,
+        observed_choice: PairwiseChoice,
+    ) -> ActivePreferenceHeldOutPair {
+        ActivePreferenceHeldOutPair {
+            query_id: query_id.to_owned(),
+            item_a_id: item_a_id.to_owned(),
+            item_b_id: item_b_id.to_owned(),
+            item_a: AestheticScore::uniform(item_a),
+            item_b: AestheticScore::uniform(item_b),
+            observed_choice,
+        }
+    }
+
+    #[test]
+    fn sequential_active_session_records_zero_to_n_query_checkpoints() {
+        let initial = TasteModelPairwiseAdapter::new();
+        let candidates = vec![
+            active_candidate("q1", "q1-a", "q1-b", 0.9, 0.1, PairwiseChoice::A),
+            active_candidate("q2", "q2-a", "q2-b", 0.2, 0.8, PairwiseChoice::B),
+            active_candidate("q3", "q3-a", "q3-b", 0.8, 0.2, PairwiseChoice::A),
+        ];
+        let held_out = vec![
+            active_held_out("h1", "h1-a", "h1-b", 0.9, 0.1, PairwiseChoice::A),
+            active_held_out("h2", "h2-a", "h2-b", 0.1, 0.9, PairwiseChoice::B),
+        ];
+        let result = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &candidates,
+            &held_out,
+            ActivePreferenceSessionConfig {
+                max_queries: 2,
+                max_cost_units: 2.0,
+                prior_precision: 1.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+        )
+        .unwrap();
+
+        assert_eq!(result.selected_queries.len(), 2);
+        assert_eq!(
+            result.checkpoints.iter().map(|point| point.queries_asked).collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert_eq!(result.total_cost_units, 2.0);
+        assert_eq!(initial.examples_seen(), 0, "the caller's population prior must not be mutated");
+        assert!(result.final_weights.iter().any(|weight| weight.abs() > 1e-6));
+        assert!(result.checkpoints.iter().all(|point| point.held_out_metrics.ratings == 2));
+    }
+
+    #[test]
+    fn active_session_stops_at_the_cost_budget() {
+        let initial = TasteModelPairwiseAdapter::new();
+        let candidates = vec![
+            active_candidate("q1", "q1-a", "q1-b", 0.9, 0.1, PairwiseChoice::A),
+            active_candidate("q2", "q2-a", "q2-b", 0.8, 0.2, PairwiseChoice::A),
+            active_candidate("q3", "q3-a", "q3-b", 0.7, 0.3, PairwiseChoice::A),
+        ];
+        let held_out = vec![active_held_out(
+            "h1",
+            "h1-a",
+            "h1-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        )];
+        let result = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &candidates,
+            &held_out,
+            ActivePreferenceSessionConfig {
+                max_queries: 3,
+                max_cost_units: 1.5,
+                prior_precision: 1.0,
+            },
+            AcquisitionStrategy::PredictiveEntropy,
+        )
+        .unwrap();
+
+        assert_eq!(result.selected_queries.len(), 1);
+        assert_eq!(result.total_cost_units, 1.0);
+        assert_eq!(result.remaining_cost_units, 0.5);
+        assert_eq!(result.checkpoints.len(), 2);
+    }
+
+    #[test]
+    fn held_out_labels_cannot_change_acquisition_order() {
+        let initial = TasteModelPairwiseAdapter::new();
+        let candidates = vec![
+            active_candidate("q1", "q1-a", "q1-b", 0.9, 0.1, PairwiseChoice::A),
+            active_candidate("q2", "q2-a", "q2-b", 0.1, 0.9, PairwiseChoice::B),
+            active_candidate("q3", "q3-a", "q3-b", 0.8, 0.2, PairwiseChoice::A),
+        ];
+        let held_out_a = vec![active_held_out(
+            "holdout",
+            "holdout-a",
+            "holdout-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        )];
+        let held_out_b = vec![active_held_out(
+            "holdout",
+            "holdout-a",
+            "holdout-b",
+            0.9,
+            0.1,
+            PairwiseChoice::B,
+        )];
+        let config = ActivePreferenceSessionConfig {
+            max_queries: 2,
+            max_cost_units: 2.0,
+            prior_precision: 1.0,
+        };
+
+        let result_a = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &candidates,
+            &held_out_a,
+            config,
+            AcquisitionStrategy::FisherDOptimal,
+        )
+        .unwrap();
+        let result_b = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &candidates,
+            &held_out_b,
+            config,
+            AcquisitionStrategy::FisherDOptimal,
+        )
+        .unwrap();
+
+        let order_a: Vec<_> = result_a
+            .selected_queries
+            .iter()
+            .map(|query| query.query_id.as_str())
+            .collect();
+        let order_b: Vec<_> = result_b
+            .selected_queries
+            .iter()
+            .map(|query| query.query_id.as_str())
+            .collect();
+        assert_eq!(order_a, order_b);
+        assert_ne!(
+            result_a.checkpoints[0].held_out_metrics.brier_score,
+            result_b.checkpoints[0].held_out_metrics.brier_score
+        );
+    }
+
+    #[test]
+    fn active_session_rejects_candidate_and_holdout_overlap() {
+        let initial = TasteModelPairwiseAdapter::new();
+        let candidates = vec![active_candidate(
+            "shared",
+            "item-a",
+            "item-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        )];
+        let held_out = vec![active_held_out(
+            "shared",
+            "item-a",
+            "item-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        )];
+        let result = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &candidates,
+            &held_out,
+            ActivePreferenceSessionConfig {
+                max_queries: 1,
+                max_cost_units: 1.0,
+                prior_precision: 1.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+        );
+        assert!(matches!(
+            result,
+            Err(ActivePreferenceSessionError::CandidateHeldOutOverlap { .. })
+        ));
+    }
+
+    #[test]
+    fn active_session_rejects_invalid_confidence_before_any_update() {
+        let initial = TasteModelPairwiseAdapter::new();
+        let mut candidate = active_candidate(
+            "q1",
+            "q1-a",
+            "q1-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        );
+        candidate.confidence = f32::NAN;
+        let held_out = vec![active_held_out(
+            "h1",
+            "h1-a",
+            "h1-b",
+            0.9,
+            0.1,
+            PairwiseChoice::A,
+        )];
+        let result = run_active_preference_session(
+            &initial,
+            "target-rater",
+            &[candidate],
+            &held_out,
+            ActivePreferenceSessionConfig {
+                max_queries: 1,
+                max_cost_units: 1.0,
+                prior_precision: 1.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+        );
+        assert!(matches!(
+            result,
+            Err(ActivePreferenceSessionError::InvalidConfidence { .. })
+        ));
+        assert_eq!(initial.examples_seen(), 0);
+    }
+
+
 }
