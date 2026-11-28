@@ -327,6 +327,350 @@ pub fn score_music_alignment(
 }
 
 
+/// Parse the XACLE 2027 development CSV as individual listener references.
+///
+/// Fixed column names follow the challenge's published development README:
+/// `wave_file_name`, `text`, `listener_id`, `model_id`, and `model_name`.
+/// The rating header is passed explicitly because the README describes its
+/// meaning but does not specify its literal CSV token. Scores remain individual
+/// 0..=10 listener labels; no averages or predictions are created here.
+pub fn parse_xacle_2027_development_csv<R: Read>(
+    reader: R,
+    columns: &Xacle2027DevelopmentColumns,
+) -> Result<Vec<Xacle2027DevelopmentReference>, MusicAlignmentError> {
+    if columns.human_score_column.trim().is_empty() {
+        return Err(MusicAlignmentError::Csv(
+            "XACLE human-score column name must not be empty".to_owned(),
+        ));
+    }
+
+    let mut csv_reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(false)
+        .from_reader(reader);
+    let headers = csv_reader
+        .headers()
+        .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?
+        .clone();
+    let find_column = |name: &str| {
+        headers.iter().position(|header| header == name).ok_or_else(|| {
+            MusicAlignmentError::MissingCsvColumn {
+                column: name.to_owned(),
+            }
+        })
+    };
+    let item_index = find_column("wave_file_name")?;
+    let text_index = find_column("text")?;
+    let rater_index = find_column("listener_id")?;
+    let generator_index = find_column("model_id")?;
+    let generator_name_index = find_column("model_name")?;
+    let score_index = find_column(&columns.human_score_column)?;
+
+    let mut rows = Vec::new();
+    let mut seen_pairs = HashSet::new();
+    let mut item_metadata: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    for (record_index, record) in csv_reader.records().enumerate() {
+        let row = record_index + 2;
+        let record =
+            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let required = |index: usize, name: &str| {
+            record
+                .get(index)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| MusicAlignmentError::EmptyCsvField {
+                    row,
+                    column: name.to_owned(),
+                })
+        };
+
+        let item_id = required(item_index, "wave_file_name")?.to_owned();
+        let text = required(text_index, "text")?.to_owned();
+        let rater_id = required(rater_index, "listener_id")?.to_owned();
+        let generator_id = required(generator_index, "model_id")?.to_owned();
+        let generator_name = required(generator_name_index, "model_name")?.to_owned();
+        let raw_score = required(score_index, &columns.human_score_column)?;
+        let human_score = raw_score.parse::<f64>().map_err(|_| {
+            MusicAlignmentError::InvalidCsvNumber {
+                row,
+                column: columns.human_score_column.clone(),
+                value: raw_score.to_owned(),
+            }
+        })?;
+        if !human_score.is_finite() {
+            return Err(MusicAlignmentError::InvalidCsvNumber {
+                row,
+                column: columns.human_score_column.clone(),
+                value: raw_score.to_owned(),
+            });
+        }
+        if !(0.0..=10.0).contains(&human_score) {
+            return Err(MusicAlignmentError::HumanScoreOutOfRange {
+                item_id,
+                value: human_score,
+            });
+        }
+        if !seen_pairs.insert((item_id.clone(), rater_id.clone())) {
+            return Err(MusicAlignmentError::DuplicateRaterItem {
+                item_id,
+                rater_id,
+            });
+        }
+
+        if let Some((known_text, known_generator, known_generator_name)) =
+            item_metadata.get(&item_id)
+        {
+            if known_text != &text {
+                return Err(MusicAlignmentError::InconsistentItemText {
+                    item_id: item_id.clone(),
+                });
+            }
+            if known_generator != &generator_id {
+                return Err(MusicAlignmentError::InconsistentItemGenerator {
+                    item_id: item_id.clone(),
+                });
+            }
+            if known_generator_name != &generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: item_id.clone(),
+                });
+            }
+        } else {
+            item_metadata.insert(
+                item_id.clone(),
+                (text.clone(), generator_id.clone(), generator_name.clone()),
+            );
+        }
+
+        rows.push(Xacle2027DevelopmentReference {
+            item_id,
+            text,
+            rater_id,
+            generator_id,
+            generator_name,
+            human_score,
+        });
+    }
+
+    if rows.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+    Ok(rows)
+}
+
+/// Join one item-level model prediction to every human listener row.
+///
+/// The prediction set must cover the development references exactly. This
+/// blocks missing/extra rows from changing the evaluation denominator.
+pub fn join_xacle_2027_predictions(
+    references: &[Xacle2027DevelopmentReference],
+    predictions: &[MusicItemPrediction],
+) -> Result<Xacle2027ScoredReference, MusicAlignmentError> {
+    if references.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut prediction_by_item = BTreeMap::new();
+    for prediction in predictions {
+        if prediction.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index: 0 });
+        }
+        if !prediction.model_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteModelScore {
+                item_id: prediction.item_id.clone(),
+            });
+        }
+        if prediction_by_item
+            .insert(prediction.item_id.clone(), prediction.model_score)
+            .is_some()
+        {
+            return Err(MusicAlignmentError::DuplicatePrediction {
+                item_id: prediction.item_id.clone(),
+            });
+        }
+    }
+
+    let reference_items: BTreeSet<String> =
+        references.iter().map(|row| row.item_id.clone()).collect();
+    for item_id in &reference_items {
+        if !prediction_by_item.contains_key(item_id) {
+            return Err(MusicAlignmentError::MissingPrediction {
+                item_id: item_id.clone(),
+            });
+        }
+    }
+    for item_id in prediction_by_item.keys() {
+        if !reference_items.contains(item_id) {
+            return Err(MusicAlignmentError::UnexpectedPrediction {
+                item_id: item_id.clone(),
+            });
+        }
+    }
+
+    let listener_rows = references
+        .iter()
+        .map(|row| MusicAlignmentRaterObservation {
+            item_id: row.item_id.clone(),
+            rater_id: row.rater_id.clone(),
+            generator_id: row.generator_id.clone(),
+            human_score: row.human_score,
+            model_score: prediction_by_item[&row.item_id],
+        })
+        .collect::<Vec<_>>();
+
+    let consensus_targets = score_music_alignment_consensus(&listener_rows)?
+        .targets
+        .into_iter()
+        .map(|target| MusicAlignmentObservation {
+            item_id: target.item_id,
+            generator_id: target.generator_id,
+            human_score: target.mean_human_score,
+            model_score: target.model_score,
+        })
+        .collect();
+
+    Ok(Xacle2027ScoredReference {
+        listener_rows,
+        consensus_targets,
+    })
+}
+
+/// Parse the blind XACLE evaluation CSV. The public 2027 dataset README defines
+/// exactly two fields: wave_file_name and text. No generator metadata, listener
+/// labels, or consensus scores are available to the predictor.
+pub fn parse_xacle_2027_evaluation_csv<R: Read>(
+    reader: R,
+) -> Result<Vec<Xacle2027EvaluationItem>, MusicAlignmentError> {
+    let mut csv_reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(false)
+        .from_reader(reader);
+    let headers = csv_reader
+        .headers()
+        .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?
+        .clone();
+    if headers.len() != 2 {
+        return Err(MusicAlignmentError::Csv(
+            "XACLE 2027 evaluation CSV must contain exactly wave_file_name and text".to_owned(),
+        ));
+    }
+    let item_index = headers
+        .iter()
+        .position(|header| header == "wave_file_name")
+        .ok_or_else(|| MusicAlignmentError::MissingCsvColumn {
+            column: "wave_file_name".to_owned(),
+        })?;
+    let text_index = headers
+        .iter()
+        .position(|header| header == "text")
+        .ok_or_else(|| MusicAlignmentError::MissingCsvColumn {
+            column: "text".to_owned(),
+        })?;
+
+    let mut items = Vec::new();
+    let mut seen = HashSet::new();
+    for (record_index, record) in csv_reader.records().enumerate() {
+        let row = record_index + 2;
+        let record =
+            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let required = |index: usize, name: &str| {
+            record
+                .get(index)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| MusicAlignmentError::EmptyCsvField {
+                    row,
+                    column: name.to_owned(),
+                })
+        };
+        let item_id = required(item_index, "wave_file_name")?.to_owned();
+        let text = required(text_index, "text")?.to_owned();
+        if !seen.insert(item_id.clone()) {
+            return Err(MusicAlignmentError::DuplicateItemId { item_id });
+        }
+        items.push(Xacle2027EvaluationItem { item_id, text });
+    }
+    if items.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+    Ok(items)
+}
+
+/// Render an item-ordered CSV payload for a future official submission
+/// adapter. Header names are caller-supplied because the public 2027 overview
+/// states CSV submission but does not publish exact prediction-column names.
+pub fn render_xacle_prediction_csv(
+    items: &[Xacle2027EvaluationItem],
+    predictions: &[MusicItemPrediction],
+    item_column: &str,
+    score_column: &str,
+) -> Result<String, MusicAlignmentError> {
+    if item_column.trim().is_empty()
+        || score_column.trim().is_empty()
+        || item_column == score_column
+    {
+        return Err(MusicAlignmentError::Csv(
+            "submission item and score column names must be non-empty and distinct".to_owned(),
+        ));
+    }
+    if items.is_empty() || predictions.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut predictions_by_item = BTreeMap::new();
+    for prediction in predictions {
+        if !prediction.model_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteModelScore {
+                item_id: prediction.item_id.clone(),
+            });
+        }
+        if predictions_by_item
+            .insert(prediction.item_id.clone(), prediction.model_score)
+            .is_some()
+        {
+            return Err(MusicAlignmentError::DuplicatePrediction {
+                item_id: prediction.item_id.clone(),
+            });
+        }
+    }
+
+    let mut item_ids = BTreeSet::new();
+    for item in items {
+        if !item_ids.insert(item.item_id.as_str()) {
+            return Err(MusicAlignmentError::DuplicateItemId {
+                item_id: item.item_id.clone(),
+            });
+        }
+        if !predictions_by_item.contains_key(&item.item_id) {
+            return Err(MusicAlignmentError::MissingPrediction {
+                item_id: item.item_id.clone(),
+            });
+        }
+    }
+    for item_id in predictions_by_item.keys() {
+        if !item_ids.contains(item_id.as_str()) {
+            return Err(MusicAlignmentError::UnexpectedPrediction {
+                item_id: item_id.clone(),
+            });
+        }
+    }
+
+    let mut writer = csv::WriterBuilder::new().from_writer(Vec::new());
+    writer
+        .write_record([item_column, score_column])
+        .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+    for item in items {
+        let score = predictions_by_item[&item.item_id].to_string();
+        writer
+            .write_record([item.item_id.as_str(), score.as_str()])
+            .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+    }
+    let bytes = writer
+        .into_inner()
+        .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+    String::from_utf8(bytes).map_err(|error| MusicAlignmentError::Csv(error.to_string()))
+}
+
 /// Parse long-form human listener ratings and item-level predictions from CSV.
 ///
 /// All five column names are explicit. The parser preserves every listener
