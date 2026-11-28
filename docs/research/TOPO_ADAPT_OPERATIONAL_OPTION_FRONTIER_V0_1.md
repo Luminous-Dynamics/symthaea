@@ -64,17 +64,18 @@ Do not infer independence from different action names or graph paths.
 
 For a fixed declared initial information-state distribution mu and matched budget/horizon, compare the post-decision continuation set with the pre-decision set.
 
-For exact policy classes, report the retained fraction:
+For a selected first decision a and delivered public successor observation y, define Desc_y(P_t(z), a) as the set of canonical continuation subtrees induced by viable policies in P_t(z) that choose a at the root and specify a continuation for y. Canonicalize these subtrees using the same history-to-decision equivalence rule used for P. Let P_{t+1}(z_y) be the post-decision viable continuation set under the actual public successor information state.
 
-FOR_t(a) = |P_{t+1}(z') intersect Lift(P_t(z), a)| / |Lift(P_t(z), a)|
+Then report:
 
-where Lift maps pre-decision policies through the selected first decision to their continuation subtrees and z' is the actual public successor information state. If the denominator is zero or the state mapping is undefined, report not_applicable, not zero.
+- retained_y = Desc_y(P_t(z), a) intersect P_{t+1}(z_y);
+- newly_enabled_y = P_{t+1}(z_y) minus Desc_y(P_t(z), a);
+- lost_y = Desc_y(P_t(z), a) minus P_{t+1}(z_y);
+- FOR_t(a,y) = |retained_y| / |Desc_y(P_t(z), a)|.
 
-Because policy sets may change after new information, also report:
-- options newly enabled;
-- continuation classes lost;
-- classes retained;
-- the observation/message event responsible for each change.
+The numerator and denominator now inhabit the same canonical continuation-policy universe. If the denominator is zero or the cross-state canonical mapping is undefined, report not_applicable/unknown, not zero. Publish the mapping algorithm and prove it preserves the declared policy-equivalence relation on tiny fixtures.
+
+Report the responsible observation/message event, resource debit and deadline for every set change. New information may enable options, while the action cost or delay may remove others; do not attribute both effects to information alone.
 
 Do not compare raw counts across different games or different policy classes. Aggregate only under a frozen common distribution and report per-family results.
 
