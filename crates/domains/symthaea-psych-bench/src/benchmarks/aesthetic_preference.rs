@@ -60,6 +60,8 @@ pub enum MultiwayPriorError {
     EmptyTrainingRatings,
     InvalidSmoothing(f64),
     EmptyQueryId,
+    EmptyRatingIdentifier { field: &'static str, index: usize },
+    DuplicateTrainingRating { query_id: String, rater_id: String },
 }
 
 impl fmt::Display for MultiwayPriorError {
@@ -68,6 +70,12 @@ impl fmt::Display for MultiwayPriorError {
             Self::EmptyTrainingRatings => write!(f, "class-prior fitting requires training ratings"),
             Self::InvalidSmoothing(value) => write!(f, "Laplace smoothing must be finite and positive, got {value}"),
             Self::EmptyQueryId => write!(f, "class-prior prediction query ID must not be empty"),
+            Self::EmptyRatingIdentifier { field, index } => {
+                write!(f, "class-prior training {field} at row {index} must not be empty")
+            }
+            Self::DuplicateTrainingRating { query_id, rater_id } => {
+                write!(f, "duplicate class-prior training response for query {query_id} by rater {rater_id}")
+            }
         }
     }
 }
@@ -86,7 +94,26 @@ pub fn fit_multiway_class_prior(
         return Err(MultiwayPriorError::InvalidSmoothing(smoothing));
     }
     let mut counts = [0usize; 5];
-    for rating in training_ratings {
+    let mut seen = HashSet::new();
+    for (index, rating) in training_ratings.iter().enumerate() {
+        if rating.query_id.trim().is_empty() {
+            return Err(MultiwayPriorError::EmptyRatingIdentifier {
+                field: "query_id",
+                index,
+            });
+        }
+        if rating.rater_id.trim().is_empty() {
+            return Err(MultiwayPriorError::EmptyRatingIdentifier {
+                field: "rater_id",
+                index,
+            });
+        }
+        if !seen.insert((rating.query_id.clone(), rating.rater_id.clone())) {
+            return Err(MultiwayPriorError::DuplicateTrainingRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
         counts[rating.response.index()] += 1;
     }
     let denominator = training_ratings.len() as f64 + 5.0 * smoothing;
@@ -4053,6 +4080,23 @@ mod tests {
         assert!(matches!(
             prior.predict(" "),
             Err(MultiwayPriorError::EmptyQueryId)
+        ));
+    }
+
+    #[test]
+    fn empirical_multiway_prior_rejects_duplicate_and_empty_training_keys() {
+        let duplicate = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::Tie),
+        ];
+        assert!(matches!(
+            fit_multiway_class_prior(&duplicate, 1.0),
+            Err(MultiwayPriorError::DuplicateTrainingRating { .. })
+        ));
+        let empty = vec![multiway_rating(" ", "r1", MultiwayPairwiseResponse::PreferA)];
+        assert!(matches!(
+            fit_multiway_class_prior(&empty, 1.0),
+            Err(MultiwayPriorError::EmptyRatingIdentifier { .. })
         ));
     }
 
