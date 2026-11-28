@@ -9,7 +9,7 @@ use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{HiddenAction, TerminalStatus};
 
-use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask, F6SealedTaskTruth};
+use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask};
 use crate::F6BridgeApplicationReport;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,7 +92,7 @@ pub fn evaluate_f6_fresh_task(
         return Err(F6FreshScoreError::InitialObservationMismatch);
     }
 
-    let receipts = &verified_episode.transition_receipts();
+    let receipts = verified_episode.transition_receipts();
     if receipts.len() != verified_episode.replay_report().verified_event_count {
         return Err(F6FreshScoreError::ReceiptCountMismatch);
     }
@@ -182,7 +182,7 @@ pub fn evaluate_f6_fresh_task(
         None
     };
     let cost_units_used = verified_episode
-        .initial_progress
+        .initial_progress()
         .remaining_cost_units
         .checked_sub(verified_episode.final_progress().remaining_cost_units)
         .ok_or(F6FreshScoreError::ResourceAccountingMismatch)?;
