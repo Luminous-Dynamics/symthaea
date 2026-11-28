@@ -26,7 +26,6 @@ const MAX_ERF_ARGUMENT: i128 = 708_000_000_000_000_000;
 enum Error {
     InvalidDecimal,
     InvalidInterval,
-    DivisionByZero,
     Overflow,
     NegativeSquareRoot,
     NonPositiveDenominator,
@@ -651,7 +650,7 @@ mod tests {
                 mean_b,
                 mean_a,
                 threshold,
-                parse_fixed("-0.1").unwrap(),
+                parse_fixed("0.5").unwrap(),
                 parse_fixed("-0.1").unwrap(),
                 constants,
             ),
