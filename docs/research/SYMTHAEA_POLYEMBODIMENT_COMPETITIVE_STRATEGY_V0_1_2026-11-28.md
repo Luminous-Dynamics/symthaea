@@ -272,8 +272,10 @@ Six Rust regression tests are authored for model-view non-leakage, evaluator-onl
 
 The deterministic world distinguishes keyed idempotency from true non-idempotent delivery: duplicate append with no version guard yields two effects; a state-version compare-and-set blocks the second effect and reports its rejection without erasing the first successful application. The aggregate receipt retains the original and final state versions. This is source-level fault simulation, not a network result.
 
-Latest CGRB source inventory: 21 deterministic-world regression tests, 23 state-outcome/read-only-oracle tests, and 6 model/evaluator projection tests. All 50 are authored, not executed. The in-memory world remains reference-only; the read-only oracle is a typed boundary whose actual independently operated service is not yet implemented or qualified.
+Latest CGRB source inventory: 21 deterministic-world tests, 23 state-outcome/read-only-oracle tests, 6 model/evaluator projection tests, and 7 pre-dispatch action-gate tests. All 57 are authored, not executed. The in-memory world remains reference-only; the read-only oracle is a typed boundary whose actual independently operated service is not yet implemented or qualified.
 
 A schema-gated `cgrb_project_scenario` Cargo target now emits only the allowlisted model projection plus a digest of the complete manifest. It is a first CLI handoff for the runner, not a full schema validator or scenario executor; the target is committed but not built or run.
+The new `cgrb_action_gate.rs` admission check composes model-visible action scope, host-supplied authority, world-action payload digest, idempotency class/key and the prepared state snapshot. It is exported from `symthaea-soma`, but remains a benchmark/reference gate, not a replacement for the production embodiment policy or a live connector.
+
 
 The strategy is not to beat all these systems in one aggregate leaderboard. It is to run matched adapters and improve on their weak dimensions while adding independently qualified external-state, output-stop and recovery evidence.
