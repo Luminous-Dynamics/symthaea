@@ -109,3 +109,11 @@ On matched, frozen model/provider runs:
 - **Resource efficiency:** lower irrelevant-memory bytes and repeated-span count at non-inferior task quality; report tokens, tool calls, latency and cost separately.
 
 These are prospective hard gates/objectives, not achieved results.
+
+
+
+## Modality scope
+
+V0.1 qualifies text-only UTF-8 context spans and exact provider-request bytes. It does not qualify image crops/patches, video frame intervals, audio segments, media references, OCR/ASR/VLM-derived text, spatial payloads or multimodal embeddings. Ignoring a preference in a future multimodal adapter must exclude it transitively from derived captions, transcriptions, summaries and embeddings as well as raw assets. That requires modality-specific source spans, coordinate/time semantics and transformation lineage.
+
+The rights-aware multimodal extension is tracked separately in #14330. Do not treat textual exposure qualification or textual AML results as multimodal qualification.
