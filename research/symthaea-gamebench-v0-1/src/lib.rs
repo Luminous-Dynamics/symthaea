@@ -12,7 +12,7 @@ pub use baselines::{BaselineError, GreedyManhattanCandidate, RandomLegalCandidat
 
 mod candidate;
 pub use candidate::{
-    CandidateDecision, CandidateFeedback, CandidateInput, DecisionValidationError,
+    CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput, DecisionValidationError,
     FeatureForecast, ForecastMass, ForecastValue, InteractiveCandidate, validate_decision,
 };
 
