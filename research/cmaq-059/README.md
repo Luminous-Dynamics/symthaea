@@ -186,3 +186,27 @@ The faithful SCPT update now reports, per neighborhood configuration:
 The matched runner exports these as `knn_distance_coordinates` and `knn_sort_comparisons`, separately from response-kernel evaluations. The counters are included in the chained SCPT trace. The full-scan count is the exact number of coordinate differences processed by the current Euclidean scan; sort comparisons count actual `sort_by` comparator calls and are implementation-specific, not a portable unit of hardware work.
 
 This does not yet count memory traffic or low-level floating-point instructions. Wall-clock latency remains the end-to-end supplement. Warm-up/calibration costs and sustained full-horizon null costs must be reported separately from live-to-alarm cost.
+
+
+## High-dimensional conditional-covariate runner
+
+The matched C058/SCPT executable now accepts:
+
+```bash
+cargo run --release --manifest-path research/cmaq-059/Cargo.toml --bin matched_mc -- \
+  --replicates 100 --horizon 256 --covariate-dimension 10
+```
+
+Supported covariate dimensions are 1 through 256. Every dimension is a separately named preregistered scenario cell (`<scenario-id>-d<dimension>`) with a distinct arm-independent seed schedule and dimension-specific output files. Raw outcomes, per-arm summaries, paired comparisons and null-family artifacts include the dimension identity, so one run cannot overwrite or silently pool another.
+
+The matched C058 family now contains 16 bounded product experts: eight independently seeded covariate Fourier projections crossed with two response-frequency views. Every expert retains a four-coordinate product feature target and prior weight 1/16. The number of experts and output-feature width remain fixed while covariate input dimension changes. This is a controlled family of random projections, not a claim that 16 projections form a characteristic kernel family or solve high-dimensional conditioning.
+
+The runner separately counts:
+- output/product feature coordinates (`feature_coordinates`);
+- scalar input-coordinate products used by Fourier dot products (`feature_map_input_coordinates`);
+- SCPT response-kernel evaluations;
+- SCPT historical KNN covariate-coordinate scans and distance-sort comparator calls.
+
+The new input-work counter is the exact `input_dimension × number_of_frequency_vectors` arithmetic input count per map application (including both response members and the shared covariate). It does not count trigonometric functions, cache/memory traffic, compiler vectorization or hardware energy. Report it alongside end-to-end latency and peak memory, not as a FLOP count.
+
+SCPT bandwidth calibration uses an independent, dimension-matched calibration stream. The calibration stream digest is recorded for each dimension. Confirmatory results still require the frozen 10,000-null / 5,000-alternative path grid, exact/simultaneous intervals, worst-family comparisons and review of all raw artifacts; the CI smoke run is not qualification.
