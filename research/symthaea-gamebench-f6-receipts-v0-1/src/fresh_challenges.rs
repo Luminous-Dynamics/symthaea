@@ -45,6 +45,10 @@ pub struct F6PublicTask {
     pub initial_observation: HiddenMechanicsObservation,
     pub maximum_actions: u32,
     pub legal_action_ids: [&'static str; 5],
+    /// Public hypothesis ontology; the selected mechanism remains sealed.
+    pub mechanism_hypothesis_ids: [&'static str; 2],
+    /// Public high-level terminal choices used for decision-regret scoring.
+    pub terminal_action_ids: [&'static str; 2],
     pub payload_digest: [u8; 32],
 }
 
@@ -280,6 +284,8 @@ pub fn generate_f6_fresh_challenges(
                 "f6.move.south",
                 "f6.move.west",
             ],
+            mechanism_hypothesis_ids: ["f6.opens_north", "f6.opens_east"],
+            terminal_action_ids: ["route.north", "route.east"],
             payload_digest: [0; 32],
         };
         public_task.payload_digest = public_task_digest(&public_task);
@@ -535,6 +541,12 @@ fn write_task_without_digest(bytes: &mut Vec<u8>, task: &F6PublicTask) {
     for action_id in task.legal_action_ids {
         write_string(bytes, action_id);
     }
+    for mechanism_id in task.mechanism_hypothesis_ids {
+        write_string(bytes, mechanism_id);
+    }
+    for terminal_action_id in task.terminal_action_ids {
+        write_string(bytes, terminal_action_id);
+    }
 }
 
 fn write_observation(bytes: &mut Vec<u8>, observation: HiddenMechanicsObservation) {
@@ -661,6 +673,21 @@ mod tests {
         assert!(!debug.contains("secret_seed"));
         assert!(!debug.contains("twin_pair"));
         assert!(batch.sealed_oracle.secret_seed.iter().any(|byte| *byte != 0));
+    }
+
+    #[test]
+    fn public_task_exposes_hypothesis_and_terminal_action_ontology_not_selected_truth() {
+        let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
+        for task in &batch.public_packet.tasks {
+            assert_eq!(
+                task.mechanism_hypothesis_ids,
+                ["f6.opens_north", "f6.opens_east"]
+            );
+            assert_eq!(task.terminal_action_ids, ["route.north", "route.east"]);
+        }
+        let public = format!("{:?}", batch.public_packet);
+        assert!(!public.contains("selected_hidden_effect"));
+        assert!(!public.contains("counterfactual_twin_effect"));
     }
 
     #[test]
