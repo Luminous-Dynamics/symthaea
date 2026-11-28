@@ -289,16 +289,17 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().collect::<Vec<_>>();
     let replicates = parse_argument(&args, "--replicates", 16)?;
     let horizon = parse_argument(&args, "--horizon", 128)?;
-    let covariate_dimension = parse_argument(&args, "--covariate-dimension", 1)?;
+    let covariate_dimension_arg = parse_argument(&args, "--covariate-dimension", 1)?;
     if replicates == 0 || replicates > 10_000
         || horizon == 0 || horizon > 1_024
-        || covariate_dimension == 0 || covariate_dimension > 256
+        || covariate_dimension_arg == 0 || covariate_dimension_arg > 256
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "replicates must be 1..=10000, horizon 1..=1024, covariate dimension 1..=256",
         ).into());
     }
+    let covariate_dimension = covariate_dimension_arg as usize;
     let experiment_id = format!("{EXPERIMENT_ID}-d{covariate_dimension}");
     let configurations = configs(covariate_dimension)?;
     let manifest = KernelFamilyManifest::build(&configurations, NullCalibration::direct_v1())?;
