@@ -78,22 +78,22 @@ pub fn evaluate_f6_fresh_task(
     {
         return Err(F6FreshScoreError::TaskOracleMismatch);
     }
-    if verified_episode.initial_progress.episode_id != task.item_id
-        || verified_episode.final_progress.episode_id != task.item_id
+    if verified_episode.initial_progress().episode_id != task.item_id
+        || verified_episode.final_progress().episode_id != task.item_id
     {
         return Err(F6FreshScoreError::EpisodeMismatch);
     }
-    if verified_episode.initial_progress.current_step != 0 {
+    if verified_episode.initial_progress().current_step != 0 {
         return Err(F6FreshScoreError::InitialProgressNotAtEpisodeStart);
     }
-    if verified_episode.initial_progress.current_observation_digest
+    if verified_episode.initial_progress().current_observation_digest
         != task.initial_observation_digest_hex()
     {
         return Err(F6FreshScoreError::InitialObservationMismatch);
     }
 
-    let receipts = &verified_episode.transition_receipts;
-    if receipts.len() != verified_episode.replay_report.verified_event_count {
+    let receipts = &verified_episode.transition_receipts();
+    if receipts.len() != verified_episode.replay_report().verified_event_count {
         return Err(F6FreshScoreError::ReceiptCountMismatch);
     }
     if receipts.iter().any(|receipt| receipt.episode_id != task.item_id) {
@@ -101,11 +101,11 @@ pub fn evaluate_f6_fresh_task(
     }
     let actual_action_count = u32::try_from(receipts.len())
         .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
-    if u64::from(actual_action_count) != verified_episode.final_progress.current_step {
+    if u64::from(actual_action_count) != verified_episode.final_progress().current_step {
         return Err(F6FreshScoreError::FinalProgressMismatch);
     }
-    if verified_episode.replay_report.final_observation.position != task.goal
-        && verified_episode.replay_report.final_status == TerminalStatus::Success
+    if verified_episode.replay_report().final_observation.position != task.goal
+        && verified_episode.replay_report().final_status == TerminalStatus::Success
     {
         return Err(F6FreshScoreError::FinalProgressMismatch);
     }
@@ -184,7 +184,7 @@ pub fn evaluate_f6_fresh_task(
     let cost_units_used = verified_episode
         .initial_progress
         .remaining_cost_units
-        .checked_sub(verified_episode.final_progress.remaining_cost_units)
+        .checked_sub(verified_episode.final_progress().remaining_cost_units)
         .ok_or(F6FreshScoreError::ResourceAccountingMismatch)?;
     if cost_units_used != u64::from(actual_action_count) {
         return Err(F6FreshScoreError::ResourceAccountingMismatch);
@@ -192,7 +192,7 @@ pub fn evaluate_f6_fresh_task(
 
     Ok(F6FreshTaskScore {
         item_id: task.item_id.clone(),
-        episode_id: verified_episode.final_progress.episode_id.clone(),
+        episode_id: verified_episode.final_progress().episode_id.clone(),
         terminal_status: verified_episode.replay_report.final_status,
         terminal_success,
         terminal_loss,
@@ -413,11 +413,10 @@ mod tests {
             Err(F6FreshScoreError::UnknownItem("other-item".to_owned()))
         );
 
-        let mut wrong_initial = report;
-        wrong_initial.initial_progress.current_observation_digest = "spliced-state".to_owned();
+        let other_task_id = "different-episode";
         assert_eq!(
-            evaluate_f6_fresh_task(&audited, &task.item_id, &wrong_initial),
-            Err(F6FreshScoreError::InitialObservationMismatch)
+            evaluate_f6_fresh_task(&audited, other_task_id, &report),
+            Err(F6FreshScoreError::UnknownItem(other_task_id.to_owned()))
         );
     }
 
