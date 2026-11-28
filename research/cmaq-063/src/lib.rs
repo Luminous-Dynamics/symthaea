@@ -39,6 +39,16 @@ pub enum ScenarioKind {
     NegativeControl,
 }
 
+/// Observation acquisition policy declared by an arm.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum AcquisitionMode {
+    #[default]
+    FullStream,
+    FixedSchedule,
+    AdaptiveSampling,
+}
+
 /// Error-control objective for one preregistered comparison table.
 /// Different classes are evaluated in separate manifests/leaderboards.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
@@ -76,6 +86,8 @@ pub struct ArmDeclaration {
     pub arm_id: String,
     pub method_family: String,
     pub guarantee_class: GuaranteeClass,
+    #[serde(default)]
+    pub acquisition_mode: AcquisitionMode,
     pub commit_sha: String,
     /// Dependency lockfile digest for the exact compiled method source.
     pub dependency_lock_sha256: String,
@@ -478,6 +490,7 @@ pub struct PlannedReplicate {
     pub execution_tier: ExecutionTier,
     pub independence_unit: IndependenceUnit,
     pub guarantee_class: GuaranteeClass,
+    pub acquisition_mode: AcquisitionMode,
     pub arm_id: String,
     pub method_family: String,
     pub code_commit_sha: String,
@@ -572,6 +585,7 @@ pub fn write_plan_jsonl<W: std::io::Write>(
                 execution_tier: manifest.execution_tier,
                 independence_unit: manifest.independence_unit,
                 guarantee_class: arm.guarantee_class,
+                acquisition_mode: arm.acquisition_mode,
                 arm_id: arm.arm_id.clone(),
                 method_family: arm.method_family.clone(),
                 code_commit_sha: arm.commit_sha.clone(),
@@ -632,6 +646,7 @@ pub struct ExecutionReceipt {
     pub experiment_id: String,
     pub arm_id: String,
     pub guarantee_class: GuaranteeClass,
+    pub acquisition_mode: AcquisitionMode,
     pub code_commit_sha: String,
     pub dependency_lock_sha256: String,
     pub runtime_environment_sha256: String,
@@ -650,8 +665,12 @@ pub struct ExecutionReceipt {
     pub independence_unit_id: String,
     /// Required for generated streams; absent for source-block replay.
     pub seed_sha256: Option<String>,
-    /// Digest of the exact input bytes actually delivered to this arm.
-    pub input_stream_sha256: String,
+    /// Digest of the complete common source stream before arm-specific sampling or early stopping.
+    pub source_stream_sha256: String,
+    /// Digest of the exact observations actually consumed by this monitor.
+    pub observed_data_sha256: String,
+    /// Required for fixed/adaptive acquisition, absent for full-stream acquisition.
+    pub acquisition_trace_sha256: Option<String>,
     /// Number of observations actually consumed by the monitor.
     pub observations_processed: u64,
     pub end_reason: ExecutionEndReason,
@@ -706,6 +725,13 @@ pub fn read_execution_receipts_jsonl<R: std::io::BufRead>(
 /// The run-plan digest is recomputed through a streaming sink; the receipts
 /// are retained only up to a fixed cap. This v1 verifier is bounded, but not
 /// yet an external-sort streaming verifier for multi-tens-of-millions of rows.
+fn arm_mode_requires_trace(mode: AcquisitionMode) -> bool {
+    matches!(
+        mode,
+        AcquisitionMode::FixedSchedule | AcquisitionMode::AdaptiveSampling
+    )
+}
+
 pub fn validate_execution_receipts(
     manifest: &QualificationManifest,
     plan_summary: &PlanSummary,
@@ -788,8 +814,28 @@ pub fn validate_execution_receipts(
         if receipt.experiment_id != manifest.experiment_id {
             issues.push(ManifestIssue::new("receipt_experiment", "receipt experiment ID does not match manifest"));
         }
-        if !valid_sha256(&receipt.input_stream_sha256) {
-            issues.push(ManifestIssue::new("input_stream_sha256", "invalid input stream digest"));
+        if !valid_sha256(&receipt.source_stream_sha256) {
+            issues.push(ManifestIssue::new("source_stream_sha256", "invalid common source stream digest"));
+        }
+        if !valid_sha256(&receipt.observed_data_sha256) {
+            issues.push(ManifestIssue::new("observed_data_sha256", "invalid consumed-observation digest"));
+        }
+        if receipt.acquisition_trace_sha256.as_deref().is_some_and(|value| !valid_sha256(value)) {
+            issues.push(ManifestIssue::new("acquisition_trace_sha256", "invalid acquisition trace digest"));
+        }
+        if arm_mode_requires_trace(receipt.acquisition_mode) && receipt.acquisition_trace_sha256.is_none() {
+            issues.push(ManifestIssue::new(
+                "acquisition_trace_required",
+                "fixed/adaptive acquisition requires an explicit acquisition-decision trace",
+            ));
+        }
+        if receipt.acquisition_mode == AcquisitionMode::FullStream
+            && receipt.acquisition_trace_sha256.is_some()
+        {
+            issues.push(ManifestIssue::new(
+                "unexpected_acquisition_trace",
+                "full-stream acquisition must not claim a sensor-selection trace",
+            ));
         }
         if !valid_sha256(&receipt.output_trace_sha256) {
             issues.push(ManifestIssue::new("output_trace_sha256", "invalid monitor trace digest"));
@@ -803,6 +849,7 @@ pub fn validate_execution_receipts(
             }
         };
         if receipt.guarantee_class != arm.guarantee_class
+            || receipt.acquisition_mode != arm.acquisition_mode
             || receipt.code_commit_sha != arm.commit_sha
             || receipt.dependency_lock_sha256 != arm.dependency_lock_sha256
             || receipt.runtime_environment_sha256 != arm.runtime_environment_sha256
@@ -932,7 +979,7 @@ pub fn validate_execution_receipts(
         );
         let stream_identity = (
             receipt.independence_unit_id.clone(),
-            receipt.input_stream_sha256.clone(),
+            receipt.source_stream_sha256.clone(),
         );
         if let Some(previous) = paired_streams.get(&stream_key) {
             if *previous != stream_identity {
@@ -1136,6 +1183,7 @@ mod tests {
                     experiment_id: manifest.experiment_id.clone(),
                     arm_id: arm.arm_id.clone(),
                     guarantee_class: arm.guarantee_class,
+                    acquisition_mode: arm.acquisition_mode,
                     code_commit_sha: arm.commit_sha.clone(),
                     dependency_lock_sha256: arm.dependency_lock_sha256.clone(),
                     runtime_environment_sha256: arm.runtime_environment_sha256.clone(),
@@ -1163,7 +1211,14 @@ mod tests {
                         ),
                         IndependenceUnit::SourceCommonCauseBlock => None,
                     },
-                    input_stream_sha256: format!("{:064x}", replicate_id + 1),
+                    source_stream_sha256: format!("{:064x}", replicate_id + 1),
+                    observed_data_sha256: format!("{:064x}", replicate_id + 20),
+                    acquisition_trace_sha256: match arm.acquisition_mode {
+                        AcquisitionMode::FullStream => None,
+                        AcquisitionMode::FixedSchedule | AcquisitionMode::AdaptiveSampling => {
+                            Some(format!("{:064x}", replicate_id + 30))
+                        }
+                    },
                     observations_processed: cell.horizon,
                     end_reason: ExecutionEndReason::HorizonComplete,
                     first_alarm_sequence: None,
