@@ -218,13 +218,6 @@ impl QualificationManifest {
             }
         }
 
-        if guarantee_classes.len() > 1 {
-            issues.push(ManifestIssue::new(
-                "mixed_guarantee_classes",
-                "one manifest must compare one shared error-control objective; split FWER/FDR/SupFDR/EOP/ARL0/fixed-horizon tables",
-            ));
-        }
-
         let guarantee_classes = self.arms.iter()
             .map(|arm| arm.guarantee_class)
             .collect::<HashSet<_>>();
