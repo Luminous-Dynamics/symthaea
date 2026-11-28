@@ -15,7 +15,7 @@ func TestFrozenScenarioManifest(t *testing.T){
  case "indeterminate-causal":in.Proofs[2].Status=ProofIndeterminate
  case "unexpected-role":p:=in.Proofs[0];p.Role="rogue";in.Proofs=append(in.Proofs,p)
  case "unknown-disposition":in.Proofs[0].Status="maybe"
- case "no-required-roles":in.RequiredRoles=nil
+ case "no-required-roles":in.RequiredRoles=nil;in.OptionalRoles=nil;in.Proofs=nil
  default:t.Fatalf("unknown mutation %q",tc.Mutation)
  };r:=Evaluate(in);if r.Disposition!=tc.Want{t.Fatalf("got %s want %s findings=%+v",r.Disposition,tc.Want,r.Findings)};if tc.Finding!=""&&!has(r,tc.Finding){t.Fatalf("missing %s: %+v",tc.Finding,r.Findings)}})}
 }
