@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 34,
+      "source_test_count": 38,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -73,7 +73,10 @@
         "multiway_query_macro_brier",
         "row_order_invariance",
         "symmetric_five_outcome_preference_model",
-        "option_swap_equivariance"
+        "option_swap_equivariance",
+        "multiway_predictive_entropy_per_cost",
+        "multiway_random_acquisition",
+        "five_outcome_model_swap_equivariance"
       ],
       "dataset_adapters": [],
       "pending": [
@@ -81,7 +84,10 @@
         "MADB and CMI-Pref/MIREX adapters",
         "listener/context/artist-held-out uncertainty",
         "external baseline comparison",
-        "extend native TasteModel update rule beyond binary A/B responses"
+        "extend native TasteModel update rule beyond binary A/B responses",
+        "multiway model calibration and proper-score evaluation on human held-out listeners",
+        "parameter-information acquisition beyond predictive entropy",
+        "live sequential multiway elicitation with response-conditioned refitting"
       ],
       "claim_eligibility": {
         "human_normative": false,
