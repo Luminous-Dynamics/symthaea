@@ -439,6 +439,142 @@ pub fn paired_stream_seed_hex(
     paired_stream_seed(experiment_id, scenario_id, replicate_id).map(|seed| hex(&seed))
 }
 
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct PlannedReplicate {
+    pub schema_version: &'static str,
+    pub manifest_sha256: String,
+    pub experiment_id: String,
+    pub execution_tier: ExecutionTier,
+    pub independence_unit: IndependenceUnit,
+    pub guarantee_class: GuaranteeClass,
+    pub arm_id: String,
+    pub method_family: String,
+    pub code_commit_sha: String,
+    pub dependency_lock_sha256: String,
+    pub runtime_environment_sha256: String,
+    pub policy_sha256: String,
+    pub arm_configuration_sha256: String,
+    pub scenario_id: String,
+    pub scenario_kind: ScenarioKind,
+    pub generator_sha256: String,
+    pub scenario_config_sha256: String,
+    pub source_data_manifest_sha256: Option<String>,
+    pub horizon: u64,
+    pub alpha: RationalAlpha,
+    pub replicate_id: u64,
+    /// Exact C059 V1 seed; algorithm-arm identity is absent.
+    pub stream_seed_sha256: String,
+    pub source_block_manifest_sha256: Option<String>,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct PlanSummary {
+    pub schema_version: &'static str,
+    pub manifest_sha256: String,
+    pub plan_sha256: String,
+    pub planned_replicate_rows: u64,
+    pub unique_stream_keys: u64,
+}
+
+/// Write one deterministic JSONL row per arm/cell/independent replicate.
+/// Memory use is bounded independently of the number of rows. Every arm
+/// receives the same stream seed for a given (experiment, scenario, replicate).
+pub fn write_plan_jsonl<W: std::io::Write>(
+    manifest: &QualificationManifest,
+    mut writer: W,
+) -> Result<PlanSummary, String> {
+    manifest.validate().map_err(|issues| {
+        issues.into_iter().map(|issue| issue.to_string()).collect::<Vec<_>>().join("\n")
+    })?;
+    const PLAN_SCHEMA: &str = "CMAQ-063-RUN-PLAN-ROW-V1";
+    const PLAN_SUMMARY_SCHEMA: &str = "CMAQ-063-RUN-PLAN-SUMMARY-V1";
+    const PLAN_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-063/RUN-PLAN/V1\\0";
+    const MAX_PLAN_ROWS: u64 = 50_000_000;
+
+    let planned_replicate_rows = manifest.cells.iter().try_fold(0_u64, |total, cell| {
+        total.checked_add(cell.replicates)
+    }).ok_or_else(|| "run-plan row count overflow".to_string())?;
+    if planned_replicate_rows > MAX_PLAN_ROWS {
+        return Err(format!(
+            "run plan has {planned_replicate_rows} rows; hard cap is {MAX_PLAN_ROWS}"
+        ));
+    }
+
+    let manifest_sha256 = manifest.manifest_sha256()
+        .map_err(|error| format!("manifest digest: {error}"))?;
+    let unique_stream_keys = manifest.scenarios.iter().try_fold(0_u64, |total, scenario| {
+        let max_replicates = manifest.cells.iter()
+            .filter(|cell| cell.scenario_id == scenario.scenario_id)
+            .map(|cell| cell.replicates)
+            .max()
+            .unwrap_or(0);
+        total.checked_add(max_replicates)
+    }).ok_or_else(|| "unique stream-key count overflow".to_string())?;
+
+    let mut plan_hasher = Sha256::new();
+    plan_hasher.update(PLAN_DOMAIN);
+    plan_hasher.update(manifest_sha256.as_bytes());
+
+    for cell in &manifest.cells {
+        let arm = manifest.arms.iter()
+            .find(|arm| arm.arm_id == cell.arm_id)
+            .ok_or_else(|| format!("unknown arm in validated cell: {}", cell.arm_id))?;
+        let scenario = manifest.scenarios.iter()
+            .find(|scenario| scenario.scenario_id == cell.scenario_id)
+            .ok_or_else(|| format!("unknown scenario in validated cell: {}", cell.scenario_id))?;
+
+        for replicate_id in 0..cell.replicates {
+            let stream_seed_sha256 = paired_stream_seed_hex(
+                &manifest.experiment_id,
+                &scenario.scenario_id,
+                replicate_id,
+            ).map_err(|error| error.to_string())?;
+            let row = PlannedReplicate {
+                schema_version: PLAN_SCHEMA,
+                manifest_sha256: manifest_sha256.clone(),
+                experiment_id: manifest.experiment_id.clone(),
+                execution_tier: manifest.execution_tier,
+                independence_unit: manifest.independence_unit,
+                guarantee_class: arm.guarantee_class,
+                arm_id: arm.arm_id.clone(),
+                method_family: arm.method_family.clone(),
+                code_commit_sha: arm.commit_sha.clone(),
+                dependency_lock_sha256: arm.dependency_lock_sha256.clone(),
+                runtime_environment_sha256: arm.runtime_environment_sha256.clone(),
+                policy_sha256: arm.policy_sha256.clone(),
+                arm_configuration_sha256: arm.configuration_sha256.clone(),
+                scenario_id: scenario.scenario_id.clone(),
+                scenario_kind: scenario.kind,
+                generator_sha256: scenario.generator_sha256.clone(),
+                scenario_config_sha256: scenario.scenario_config_sha256.clone(),
+                source_data_manifest_sha256: scenario.source_data_manifest_sha256.clone(),
+                horizon: cell.horizon,
+                alpha: cell.alpha.clone(),
+                replicate_id,
+                stream_seed_sha256,
+                source_block_manifest_sha256: manifest.source_block_manifest_sha256.clone(),
+            };
+            let row_bytes = serde_json::to_vec(&row)
+                .map_err(|error| format!("plan row serialization: {error}"))?;
+            plan_hasher.update((row_bytes.len() as u64).to_be_bytes());
+            plan_hasher.update(&row_bytes);
+            writer.write_all(&row_bytes)
+                .map_err(|error| format!("write run-plan row: {error}"))?;
+            writer.write_all(b"\n")
+                .map_err(|error| format!("write run-plan newline: {error}"))?;
+        }
+    }
+    writer.flush().map_err(|error| format!("flush run plan: {error}"))?;
+
+    Ok(PlanSummary {
+        schema_version: PLAN_SUMMARY_SCHEMA,
+        manifest_sha256,
+        plan_sha256: hex(&plan_hasher.finalize()),
+        planned_replicate_rows,
+        unique_stream_keys,
+    })
+}
+
 pub fn parse_and_validate(json: &str) -> Result<QualificationManifest, String> {
     let manifest: QualificationManifest =
         serde_json::from_str(json).map_err(|error| format!("manifest JSON: {error}"))?;
@@ -560,6 +696,55 @@ mod tests {
         assert!(paired_stream_seed(" contains spaces ", "scenario/id", 1).is_ok());
         assert!(paired_stream_seed("", "scenario", 1).is_err());
         assert!(paired_stream_seed("x".repeat(513).as_str(), "scenario", 1).is_err());
+    }
+
+    #[test]
+    fn run_plan_is_deterministic_and_reports_exact_rows() {
+        let manifest = smoke_manifest();
+        let mut first = Vec::new();
+        let summary_a = write_plan_jsonl(&manifest, &mut first).unwrap();
+        let mut second = Vec::new();
+        let summary_b = write_plan_jsonl(&manifest, &mut second).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(summary_a, summary_b);
+        assert_eq!(summary_a.planned_replicate_rows, 16);
+        assert_eq!(summary_a.unique_stream_keys, 16);
+        assert_eq!(first.split(|byte| *byte == b'\\n').filter(|row| !row.is_empty()).count(), 16);
+    }
+
+    #[test]
+    fn same_scenario_replicate_has_identical_seed_across_arms() {
+        let mut manifest = smoke_manifest();
+        manifest.arms.push(ArmDeclaration {
+            arm_id: "c057".into(),
+            method_family: "CMAQ-057".into(),
+            guarantee_class: GuaranteeClass::AnytimeFwer,
+            commit_sha: "f".repeat(40),
+            dependency_lock_sha256: "1".repeat(64),
+            runtime_environment_sha256: "2".repeat(64),
+            policy_sha256: "3".repeat(64),
+            configuration_sha256: "4".repeat(64),
+        });
+        let second_cell = manifest.cells[0].clone();
+        manifest.cells.push(QualificationCell {
+            arm_id: "c057".into(),
+            ..second_cell
+        });
+        let mut output = Vec::new();
+        let summary = write_plan_jsonl(&manifest, &mut output).unwrap();
+        assert_eq!(summary.planned_replicate_rows, 32);
+        let rows = output.split(|byte| *byte == b'\\n')
+            .filter(|row| !row.is_empty())
+            .map(|row| serde_json::from_slice::<PlannedReplicate>(row).unwrap())
+            .collect::<Vec<_>>();
+        for replicate in 0..16u64 {
+            assert_eq!(rows[replicate as usize].replicate_id, replicate);
+            assert_eq!(rows[(replicate + 16) as usize].replicate_id, replicate);
+            assert_eq!(
+                rows[replicate as usize].stream_seed_sha256,
+                rows[(replicate + 16) as usize].stream_seed_sha256
+            );
+        }
     }
 
     #[test]
