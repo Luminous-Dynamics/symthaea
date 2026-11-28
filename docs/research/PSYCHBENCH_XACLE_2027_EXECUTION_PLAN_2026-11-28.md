@@ -207,7 +207,7 @@ Do not claim SOTA based on a validation set, a single seed, a random row split, 
 
 | Work item | Status |
 |---|---|
-| Generic rater-preserving music scoring | Source implemented; tests written, not executed |
+| Generic rater-preserving music scoring | Source implemented; 27 source-level tests written, not executed |
 | Generator-balanced and leave-one-generator-out protocol | Source implemented; tests written, not executed |
 | XACLE 2027 development-reference CSV parser | Source implemented against public README schema; literal score header still needs verification |
 | Exact item-level prediction join | Source implemented; tests written, not executed |
