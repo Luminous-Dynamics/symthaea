@@ -9,7 +9,7 @@ use cmaq_059_finite_sample_calibration::scpt::ScptReferenceMonitor;
 
 fn main() -> Result<(), Box<dyn Error>> {
     println!(
-        "scenario,p,d,horizon,seed_sha256,stream_sha256,max_mean_gap,max_variance_gap,cov_x_01,cov_y_01,scpt_first_alarm,scpt_log_e"
+        "scenario,p,d,horizon,seed_sha256,scenario_config_sha256,stream_sha256,max_mean_gap,max_variance_gap,cov_x_01,cov_y_01,scpt_first_alarm,scpt_log_e"
     );
     for kind in [
         ScenarioKind::EqualConditionalJointNull,
@@ -52,12 +52,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
         println!(
-            "{},{},{},{},{},{},{:.8},{:.8},{:.8},{:.8},{},{:.8}",
+            "{},{},{},{},{},{},{},{:.8},{:.8},{:.8},{:.8},{},{:.8}",
             kind.id(),
             config.response_dimension,
             config.covariate_dimension,
             config.horizon,
             stream.seed_sha256,
+            stream.scenario_config_sha256,
             stream.stream_sha256,
             diagnostics.max_abs_marginal_mean_gap,
             diagnostics.max_abs_marginal_variance_gap,
