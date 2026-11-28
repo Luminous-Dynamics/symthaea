@@ -26,6 +26,30 @@ pub struct MusicAlignmentObservation {
     pub model_score: f64,
 }
 
+/// One individual listener's score for one item. The model prediction is
+/// item-level and therefore must remain identical across raters for that item.
+/// This preserves disagreement rather than replacing the human panel with an
+/// averaged consensus target.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentRaterObservation {
+    pub item_id: String,
+    pub rater_id: String,
+    pub generator_id: String,
+    pub human_score: f64,
+    pub model_score: f64,
+}
+
+/// Alignment report computed over individual listener×item observations.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentRaterReport {
+    pub items: usize,
+    pub raters: usize,
+    pub ratings: usize,
+    pub overall: MusicAlignmentMetrics,
+    pub generator_macro: MusicAlignmentGeneratorMacro,
+    pub per_generator: BTreeMap<String, MusicAlignmentMetrics>,
+}
+
 /// Ranking and point-error metrics for one population or generator group.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MusicAlignmentMetrics {
@@ -80,7 +104,11 @@ pub enum MusicAlignmentError {
     EmptyObservations,
     EmptyItemId { index: usize },
     EmptyGeneratorId { index: usize },
+    EmptyRaterId { index: usize },
     DuplicateItemId { item_id: String },
+    DuplicateRaterItem { item_id: String, rater_id: String },
+    InconsistentItemGenerator { item_id: String },
+    InconsistentItemPrediction { item_id: String },
     NonFiniteHumanScore { item_id: String },
     NonFiniteModelScore { item_id: String },
     TooFewObservations { group: String, count: usize },
@@ -95,7 +123,11 @@ impl fmt::Display for MusicAlignmentError {
             Self::EmptyObservations => write!(f, "at least one music-alignment observation is required"),
             Self::EmptyItemId { index } => write!(f, "item ID at row {index} must not be empty"),
             Self::EmptyGeneratorId { index } => write!(f, "generator ID at row {index} must not be empty"),
+            Self::EmptyRaterId { index } => write!(f, "rater ID at row {index} must not be empty"),
             Self::DuplicateItemId { item_id } => write!(f, "duplicate music-alignment item ID {item_id}"),
+            Self::DuplicateRaterItem { item_id, rater_id } => write!(f, "duplicate music-alignment rating for item {item_id} by rater {rater_id}"),
+            Self::InconsistentItemGenerator { item_id } => write!(f, "item {item_id} has conflicting generator IDs across rater rows"),
+            Self::InconsistentItemPrediction { item_id } => write!(f, "item {item_id} has conflicting model predictions across rater rows"),
             Self::NonFiniteHumanScore { item_id } => write!(f, "human score for {item_id} is not finite"),
             Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
             Self::TooFewObservations { group, count } => {
