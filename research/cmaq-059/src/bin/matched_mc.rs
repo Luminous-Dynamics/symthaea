@@ -300,7 +300,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         ).into());
     }
     let covariate_dimension = covariate_dimension_arg as usize;
-    let experiment_id = format!("{EXPERIMENT_ID}-d{covariate_dimension}");
+    // Keep the canonical experiment ID; dimension is part of scenario_id.
+    // This preserves exact C063/C059 V1 seed parity.
+    let experiment_id = EXPERIMENT_ID.to_string();
     let configurations = configs(covariate_dimension)?;
     let manifest = KernelFamilyManifest::build(&configurations, NullCalibration::direct_v1())?;
     let fleet = FleetBudgetPlan::new(
