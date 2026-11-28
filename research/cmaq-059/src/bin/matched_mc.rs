@@ -289,14 +289,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = std::env::args().collect::<Vec<_>>();
     let replicates = parse_argument(&args, "--replicates", 16)?;
     let horizon = parse_argument(&args, "--horizon", 128)?;
-    if replicates == 0 || replicates > 10_000 || horizon == 0 || horizon > 1_024 {
+    let covariate_dimension = parse_argument(&args, "--covariate-dimension", 1)?;
+    if replicates == 0 || replicates > 10_000
+        || horizon == 0 || horizon > 1_024
+        || covariate_dimension == 0 || covariate_dimension > 256
+    {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
-            "replicates must be 1..=10000 and horizon 1..=1024",
+            "replicates must be 1..=10000, horizon 1..=1024, covariate dimension 1..=256",
         ).into());
     }
-
-    let configurations = configs()?;
+    let experiment_id = format!("{EXPERIMENT_ID}-d{covariate_dimension}");
+    let configurations = configs(covariate_dimension)?;
     let manifest = KernelFamilyManifest::build(&configurations, NullCalibration::direct_v1())?;
     let fleet = FleetBudgetPlan::new(
         Rational::probability(1, 20)?,
@@ -306,32 +310,39 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (_, alpha_test) =
         alpha_and_plan(&fleet, &manifest, "matched-calibration-scope".into())?;
     let alpha = alpha_test.numerator() as f64 / alpha_test.denominator() as f64;
-    let (sigma, calibration_stream_sha256) = calibration_sigma()?;
+    let (sigma, calibration_stream_sha256) = calibration_sigma(covariate_dimension)?;
 
-    let raw_file = File::create("cmaq-059-matched-mc-raw.csv")?;
-    let summary_file = File::create("cmaq-059-matched-mc-summary.csv")?;
-    let paired_file = File::create("cmaq-059-matched-mc-paired-differences.csv")?;
+    let raw_file = File::create(format!(
+        "cmaq-059-matched-mc-raw-d{covariate_dimension}.csv"
+    ))?;
+    let summary_file = File::create(format!(
+        "cmaq-059-matched-mc-summary-d{covariate_dimension}.csv"
+    ))?;
+    let paired_file = File::create(format!(
+        "cmaq-059-matched-mc-paired-differences-d{covariate_dimension}.csv"
+    ))?;
     let mut raw = BufWriter::new(raw_file);
     let mut summary = BufWriter::new(summary_file);
     let mut paired = BufWriter::new(paired_file);
 
     writeln!(
         raw,
-        "experiment,scenario,replicate,arm,horizon,change_point,first_alarm,is_false_alarm,is_detection,restricted_delay,feature_coordinates,kernel_evaluations,knn_distance_coordinates,knn_sort_comparisons,update_latency_p99_ns,seed_sha256,stream_sha256"
+        "experiment,scenario,covariate_dimension,replicate,arm,horizon,change_point,first_alarm,is_false_alarm,is_detection,restricted_delay,feature_coordinates,feature_map_input_coordinates,kernel_evaluations,knn_distance_coordinates,knn_sort_comparisons,update_latency_p99_ns,seed_sha256,stream_sha256"
     )?;
     writeln!(
         summary,
-        "experiment,scenario,arm,horizon,replicates,alpha,false_alarms,false_alarm_rate,false_alarm_lower,false_alarm_upper,detections,early_alarms,unconditional_power,power_lower,power_upper,restricted_mean_delay,delay_p50,delay_p90,delay_p95,feature_coordinates_total,kernel_evaluations_total,knn_distance_coordinates_total,knn_sort_comparisons_total,update_latency_p50_ns,update_latency_p99_ns,bandwidth,bandwidth_calibration_stream_sha256"
+        "experiment,scenario,covariate_dimension,arm,horizon,replicates,alpha,false_alarms,false_alarm_rate,false_alarm_lower,false_alarm_upper,detections,early_alarms,unconditional_power,power_lower,power_upper,restricted_mean_delay,delay_p50,delay_p90,delay_p95,feature_coordinates_total,feature_map_input_coordinates_total,kernel_evaluations_total,knn_distance_coordinates_total,knn_sort_comparisons_total,update_latency_p50_ns,update_latency_p99_ns,bandwidth,bandwidth_calibration_stream_sha256"
     )?;
     writeln!(
         paired,
-        "experiment,scenario,metric,contrast,replicates,mean_difference,bootstrap_lower_95,bootstrap_upper_95,bootstrap_replicates"
+        "experiment,scenario,covariate_dimension,metric,contrast,replicates,mean_difference,bootstrap_lower_95,bootstrap_upper_95,bootstrap_replicates"
     )?;
 
     let scenarios = ScenarioKind::ALL;
     let mut null_family_cells = Vec::new();
     for kind in scenarios {
-        let config = scenario_config(kind, horizon);
+        let scenario_id = format!("{}-d{covariate_dimension}", kind.id());
+        let config = scenario_config(kind, horizon, covariate_dimension);
         let change_point = config.change_point;
         let mut c058_outcomes = Vec::with_capacity(replicates as usize);
         let mut scpt_outcomes = Vec::with_capacity(replicates as usize);
@@ -341,8 +352,13 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut false_alarms_scpt = 0_u64;
 
         for replicate in 0..replicates {
-            let stream = generate_stream(EXPERIMENT_ID, &config, replicate)?;
-            let stream_id = format!("{}-replicate-{replicate}", kind.id());
+            let stream = generate_stream_named(
+                &experiment_id,
+                &config,
+                &scenario_id,
+                replicate,
+            )?;
+            let stream_id = format!("{scenario_id}-replicate-{replicate}");
             let (risk_plan, _) = alpha_and_plan(&fleet, &manifest, stream_id)?;
             let mut c058 = CapitalRestartRenewalMonitor::new(
                 &risk_plan,
@@ -356,6 +372,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut c058_alarm = None;
             let mut scpt_alarm = None;
             let mut c058_coordinates = 0_u64;
+            let mut c058_map_input_coordinates = 0_u64;
             let mut scpt_kernel_evaluations = 0_u64;
             let mut scpt_knn_distance_coordinates = 0_u64;
             let mut scpt_knn_sort_comparisons = 0_u64;
@@ -363,7 +380,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut scpt_latencies = Vec::new();
 
             for observation in &stream.observations {
-                let pair_id = format!("{}-{}", kind.id(), observation.sequence);
+                let pair_id = format!("{}-{}", scenario_id, observation.sequence);
 
                 if c058_alarm.is_none() {
                     let start = Instant::now();
@@ -376,6 +393,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                     )?;
                     c058_latencies.push(start.elapsed().as_nanos().min(u64::MAX as u128) as u64);
                     c058_coordinates = c058_coordinates.saturating_add(coordinates_per_c058_pair(&configurations));
+                    c058_map_input_coordinates = c058_map_input_coordinates.saturating_add(
+                        feature_map_input_coordinates_per_c058_pair(&configurations)
+                    );
                     if update.quarantined { c058_alarm = Some(observation.sequence); }
                 }
 
@@ -410,6 +430,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 kernel_evaluations: 0,
                 knn_distance_coordinates: 0,
                 knn_sort_comparisons: 0,
+                feature_map_input_coordinates: c058_map_input_coordinates,
                 update_latencies_ns: c058_latencies,
                 update_latency_p99_ns: c058_p99,
             };
@@ -419,6 +440,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 kernel_evaluations: scpt_kernel_evaluations,
                 knn_distance_coordinates: scpt_knn_distance_coordinates,
                 knn_sort_comparisons: scpt_knn_sort_comparisons,
+                feature_map_input_coordinates: 0,
                 update_latencies_ns: scpt_latencies,
                 update_latency_p99_ns: scpt_p99,
             };
@@ -457,14 +479,15 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let latency_p99 = outcome.update_latency_p99_ns;
                 writeln!(
                     raw,
-                    "{EXPERIMENT_ID},{},{replicate},{},{horizon},{change_point},{},{},{},{},{},{},{},{},{},{},{}",
-                    kind.id(),
+                    "{experiment_id},{},{covariate_dimension},{replicate},{},{horizon},{change_point},{},{},{},{},{},{},{},{},{},{},{},{}",
+                    scenario_id,
                     arm.name(),
                     first_alarm,
                     is_false_alarm,
                     is_detection,
                     restricted_delay,
                     outcome.feature_coordinates,
+                    outcome.feature_map_input_coordinates,
                     outcome.kernel_evaluations,
                     outcome.knn_distance_coordinates,
                     outcome.knn_sort_comparisons,
@@ -487,10 +510,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
                 .collect::<Vec<_>>();
             let (mean, lower, upper) =
-                paired_bootstrap_mean_ci(&differences, kind.id(), "false-alarm-delta")?;
+                paired_bootstrap_mean_ci(&differences, &scenario_id, "false-alarm-delta")?;
             writeln!(
                 paired,
-                "{EXPERIMENT_ID},{},paired_false_alarm_rate_delta,C058-minus-SCPT,{replicates},{mean:.12},{lower:.12},{upper:.12},2000",
+                "{experiment_id},{scenario_id},{covariate_dimension},paired_false_alarm_rate_delta,C058-minus-SCPT,{replicates},{mean:.12},{lower:.12},{upper:.12},2000",
                 kind.id()
             )?;
         } else {
@@ -509,17 +532,17 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
                 .collect::<Vec<_>>();
             let (power_mean, power_lower, power_upper) =
-                paired_bootstrap_mean_ci(&detection_differences, kind.id(), "power-delta")?;
+                paired_bootstrap_mean_ci(&detection_differences, &scenario_id, "power-delta")?;
             let (delay_mean, delay_lower, delay_upper) =
-                paired_bootstrap_mean_ci(&delay_differences, kind.id(), "delay-delta")?;
+                paired_bootstrap_mean_ci(&delay_differences, &scenario_id, "delay-delta")?;
             writeln!(
                 paired,
-                "{EXPERIMENT_ID},{},unconditional_power_delta,C058-minus-SCPT,{replicates},{power_mean:.12},{power_lower:.12},{power_upper:.12},2000",
+                "{experiment_id},{scenario_id},{covariate_dimension},unconditional_power_delta,C058-minus-SCPT,{replicates},{power_mean:.12},{power_lower:.12},{power_upper:.12},2000",
                 kind.id()
             )?;
             writeln!(
                 paired,
-                "{EXPERIMENT_ID},{},restricted_delay_delta,C058-minus-SCPT,{replicates},{delay_mean:.12},{delay_lower:.12},{delay_upper:.12},2000",
+                "{experiment_id},{scenario_id},{covariate_dimension},restricted_delay_delta,C058-minus-SCPT,{replicates},{delay_mean:.12},{delay_lower:.12},{delay_upper:.12},2000",
                 kind.id()
             )?;
         }
@@ -532,6 +555,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 outcomes.iter().map(|x| x.feature_coordinates).sum::<u64>();
             let kernel_evaluations_total =
                 outcomes.iter().map(|x| x.kernel_evaluations).sum::<u64>();
+            let feature_map_input_coordinates_total =
+                outcomes.iter().map(|x| x.feature_map_input_coordinates).sum::<u64>();
             let knn_distance_coordinates_total =
                 outcomes.iter().map(|x| x.knn_distance_coordinates).sum::<u64>();
             let knn_sort_comparisons_total =
@@ -550,15 +575,16 @@ fn main() -> Result<(), Box<dyn Error>> {
                 };
                 let interval = clopper_pearson(false_alarms, replicates, 0.95)?;
                 null_family_cells.push(NullCalibrationCell {
-                    cell_id: format!("{}-H{horizon}-alpha-{}", kind.id(), alpha_test.numerator()),
+                    cell_id: format!("{scenario_id}-H{horizon}-alpha-{}", alpha_test.numerator()),
                     arm_id: arm.name().to_string(),
                     nominal_alpha: alpha,
                     false_alarms,
                     trials: replicates,
                 });
                 let fields = vec![
-                    EXPERIMENT_ID.to_string(),
-                    kind.id().to_string(),
+                    experiment_id.clone(),
+                    scenario_id.clone(),
+                    covariate_dimension.to_string(),
                     arm.name().to_string(),
                     horizon.to_string(),
                     replicates.to_string(),
@@ -571,6 +597,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     String::new(), String::new(), String::new(), String::new(),
                     String::new(),
                     feature_coordinates_total.to_string(),
+                    feature_map_input_coordinates_total.to_string(),
                     kernel_evaluations_total.to_string(),
                     knn_distance_coordinates_total.to_string(),
                     knn_sort_comparisons_total.to_string(),
@@ -587,8 +614,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 };
                 let detection = summarize_detection_trials(trials, 0.95)?;
                 let fields = vec![
-                    EXPERIMENT_ID.to_string(),
-                    kind.id().to_string(),
+                    experiment_id.clone(),
+                    scenario_id.clone(),
+                    covariate_dimension.to_string(),
                     arm.name().to_string(),
                     horizon.to_string(),
                     replicates.to_string(),
@@ -604,6 +632,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                     detection.restricted_delay_p90.to_string(),
                     detection.restricted_delay_p95.to_string(),
                     feature_coordinates_total.to_string(),
+                    feature_map_input_coordinates_total.to_string(),
                     kernel_evaluations_total.to_string(),
                     knn_distance_coordinates_total.to_string(),
                     knn_sort_comparisons_total.to_string(),
@@ -646,8 +675,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     paired.flush()?;
     family_writer.flush()?;
     eprintln!(
-        "completed experiment={} replicates={} horizon={} alpha={} sigma={} calibration_stream={}",
-        EXPERIMENT_ID, replicates, horizon, alpha, sigma, calibration_stream_sha256
+        "completed experiment={} dimension={} replicates={} horizon={} alpha={} sigma={} calibration_stream={}",
+        experiment_id, covariate_dimension, replicates, horizon, alpha, sigma, calibration_stream_sha256
     );
     Ok(())
 }
