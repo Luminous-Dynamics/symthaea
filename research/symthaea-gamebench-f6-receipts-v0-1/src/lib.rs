@@ -872,6 +872,9 @@ mod tests {
         second.before_observation.remaining_actions = 6;
         second.remaining_resource_before = 6;
         second.before_observation_digest = observation_digest(second.before_observation);
+        second.after_observation.remaining_actions = 5;
+        second.remaining_resource_after = 5;
+        second.after_observation_digest = observation_digest(second.after_observation);
         second.event_hash = hash_event(&second);
         second.signature = executor.signing_key.sign(&second.event_hash).to_bytes();
         let discontinuous_events = vec![first, second];
