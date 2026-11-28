@@ -1,0 +1,50 @@
+name: PsychBench Research Assurance
+
+on:
+  push:
+    branches:
+      - research/psychbench-vnext-2026-11
+    paths:
+      - "crates/domains/symthaea-psych-bench/**"
+      - "crates/domains/symthaea-aesthetic/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/psychbench-research-assurance.yml"
+  pull_request:
+    paths:
+      - "crates/domains/symthaea-psych-bench/**"
+      - "crates/domains/symthaea-aesthetic/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/psychbench-research-assurance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psychbench-research-assurance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  psychbench:
+    name: PsychBench format, tests and strict Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust with required components
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Format PsychBench crate
+        run: cargo fmt --package symthaea-psych-bench -- --check
+
+      - name: Run PsychBench tests
+        run: cargo test --package symthaea-psych-bench --no-default-features
+
+      - name: Run strict PsychBench Clippy
+        run: cargo clippy --package symthaea-psych-bench --all-targets --no-default-features -- -D warnings
