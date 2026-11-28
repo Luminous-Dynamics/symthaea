@@ -160,3 +160,53 @@ The comparison rule is therefore: same-null and same-filtration competitors belo
 - At H=1024, investigate a target of at least 10× lower p99 restart-bookkeeping time for C058 versus C055, measured on the same host and separately from factor generation.
 
 These are research targets. No SOTA, statistical qualification, physical safety, or deployment claim is permitted until faithful baselines, exact-head code, raw artifacts, and confidence intervals are independently reviewed.
+
+## Matched Monte Carlo runner
+
+`src/bin/matched_mc.rs` executes C058 and the SCPT reference on the same generated stream for every (scenario, replicate) pair. It uses a separate, independently seeded 50-observation calibration stream to estimate one fixed Gaussian bandwidth for the `SCPT-fixed-bandwidth` arm; the scored stream is not used to fit the bandwidth.
+
+The runner writes four machine-readable artifacts:
+
+1. `cmaq-059-matched-mc-raw.csv`: per-replicate first-alarm times, early/detection/miss classification, stream/seed digests, feature-coordinate or kernel-evaluation counts, and per-replicate p99 update latency.
+2. `cmaq-059-matched-mc-summary.csv`: pointwise exact false-alarm intervals for null cells; unconditional power and restricted-delay summaries for alternatives; operation counts and latency quantiles.
+3. `cmaq-059-matched-mc-null-family.csv`: one-sided simultaneous CP upper bounds over the frozen null arm × scenario family.
+4. `cmaq-059-matched-mc-paired-differences.csv`: deterministic paired bootstrap intervals for C058-minus-SCPT false-alarm rate, unconditional power, and restricted mean delay.
+
+The paired bootstrap resamples replicate indices, not time windows. Because each replicate's input stream is common to both arms, the comparison is paired by stream. External source data with common causes must resample by their source/common-cause block instead.
+
+The dedicated PR workflow executes only a **16-replicate × 128-observation smoke tranche** to verify the end-to-end runner and artifacts. Its intervals are intentionally not treated as precise calibration or benchmark results. Confirmatory qualification still requires the preregistered 10,000 independent full-horizon null paths and 5,000 alternative replicates per primary cell, or the separately preregistered larger precision tranche, plus faithful baseline review. The fixed-bandwidth SCPT arm is the main matched-horizon comparator; the paper-style first-50 warm-up variant remains a separate protocol.
+
+
+## SCPT KNN compute receipts
+
+The faithful SCPT update now reports, per neighborhood configuration:
+- number of historical covariate coordinates scanned during KNN distance computation;
+- number of comparator invocations used to sort the complete historical distance list.
+
+The matched runner exports these as `knn_distance_coordinates` and `knn_sort_comparisons`, separately from response-kernel evaluations. The counters are included in the chained SCPT trace. The full-scan count is the exact number of coordinate differences processed by the current Euclidean scan; sort comparisons count actual `sort_by` comparator calls and are implementation-specific, not a portable unit of hardware work.
+
+This does not yet count memory traffic or low-level floating-point instructions. Wall-clock latency remains the end-to-end supplement. Warm-up/calibration costs and sustained full-horizon null costs must be reported separately from live-to-alarm cost.
+
+
+## High-dimensional conditional-covariate runner
+
+The matched C058/SCPT executable now accepts:
+
+```bash
+cargo run --release --manifest-path research/cmaq-059/Cargo.toml --bin matched_mc -- \
+  --replicates 100 --horizon 256 --covariate-dimension 10
+```
+
+Supported covariate dimensions are 1 through 256. Every dimension is a separately named preregistered scenario cell (`<scenario-id>-d<dimension>`) with a distinct arm-independent seed schedule and dimension-specific output files. Raw outcomes, per-arm summaries, paired comparisons and null-family artifacts include the dimension identity, so one run cannot overwrite or silently pool another.
+
+The matched C058 family now contains 16 bounded product experts: eight independently seeded covariate Fourier projections crossed with two response-frequency views. Every expert retains a four-coordinate product feature target and prior weight 1/16. The number of experts and output-feature width remain fixed while covariate input dimension changes. Context frequencies are drawn from a deterministic Gaussian seed schedule and scaled by (1/\sqrt d), keeping projected phase variance on a comparable scale as standardized context dimension grows. Exact frequency arrays are content-digested into the map identity. This is a controlled family of random projections, not a claim that 16 projections form a characteristic kernel family or solve high-dimensional conditioning.
+
+The runner separately counts:
+- output/product feature coordinates (`feature_coordinates`);
+- scalar input-coordinate products used by Fourier dot products (`feature_map_input_coordinates`);
+- SCPT response-kernel evaluations;
+- SCPT historical KNN covariate-coordinate scans and distance-sort comparator calls.
+
+The new input-work counter is the exact `input_dimension × number_of_frequency_vectors` arithmetic input count per map application (including both response members and the shared covariate). It does not count trigonometric functions, cache/memory traffic, compiler vectorization or hardware energy. Report it alongside end-to-end latency and peak memory, not as a FLOP count.
+
+SCPT bandwidth calibration uses an independent, dimension-matched calibration stream. The calibration stream digest is recorded for each dimension. Confirmatory results still require the frozen 10,000-null / 5,000-alternative path grid, exact/simultaneous intervals, worst-family comparisons and review of all raw artifacts; the CI smoke run is not qualification.

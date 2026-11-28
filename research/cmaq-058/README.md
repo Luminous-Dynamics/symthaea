@@ -89,3 +89,8 @@ Initial horizons: 128, 256, 512 and 1,024. Use at least 10,000 independent full-
 The renewal recurrence is exact only when every start-time component for expert k uses the same per-time predictable factor f_(k,t). It restarts capital, not policy state. Every factor stream must still be a valid conditional e-process increment under the same null. A digest/trace binds content and ordering; it does not prove stochastic assumptions or source authenticity.
 
 No SOTA, Type-I calibration, physical-safety or deployment claim follows from the recurrence tests or smoke probe.
+
+
+## Complete renewal-state digest
+
+The crate exposes `CapitalRestartRenewalMonitor::state_sha256()`. It hashes the complete O(K) restart arrays, kernel identities/priors, mixture and start-prior state, quarantine status, and the shared C057 policy/manifest/trace identities. This allows parent state to be compared during C061 transaction recovery; it is a deterministic content digest, not a signature or stochastic-validity proof.
