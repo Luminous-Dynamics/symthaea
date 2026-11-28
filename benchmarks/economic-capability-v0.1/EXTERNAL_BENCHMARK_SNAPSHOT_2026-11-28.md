@@ -51,13 +51,19 @@ Scale/Reflection's September 22, 2026 SWE-Bench Pro V2 update has 642 public tas
 
 SWE Atlas complements issue-resolution benchmarks with three professional coding workflows: **Codebase Q&A (124 tasks), Test Writing (90 tasks), and Refactoring (70 tasks)**. Its evaluation combines programmatic checks with rubric-based assessment of test/refactor completeness, maintainability, reusable abstractions and codebase hygiene. It is therefore a different construct from patch-resolution benchmarks such as SWE-Bench Pro V2.
 
-The Scale leaderboard currently lists:
-- Claude Fable 5.2 via Claude Code (max): **80.55 ±4.80 overall**;
-- Claude Opus 5.5 via Claude Code (max): **77.45 ±5.05**;
-- GPT-6 Astra via Codex (max): **69.42 ±5.55**.
+The Scale leaderboard's November 28, 2026 snapshot reports the following overall and category-level results (percent, published uncertainty as shown):
+- **Overall:** Claude Fable 5.2 / Claude Code (max) **80.55 ±4.80**; GPT-6 Astra / Codex (max) **69.42 ±5.55**.
+- **Codebase Q&A:** Claude Fable 5.2 / Claude Code (max) **83.87 ±6.56**; GPT-6 Astra / Codex (max) **70.16 ±8.17**.
+- **Test Writing:** Claude Fable 5.1 / Claude Code (max) **78.89 ±8.60**; Claude Fable 5.2 **77.78 ±8.76**; GPT-6 Astra / Codex (max) **66.67 ±9.93**.
+- **Refactoring:** Claude Fable 5.2 / Claude Code (max) **80.00 ±9.61**; GPT-6 Astra / Codex (max) **71.43 ±10.85**.
+
+The leader differs by task family. In particular, the overall Fable 5.2 result must not be presented as its Codebase Q&A score or as a score on every category. GPT-6 Astra's overall result is 69.42, while its three category results are 70.16, 66.67 and 71.43 respectively.
 
 - Official benchmark/paper: https://labs.scale.com/papers/sweatlas
-- Official leaderboard: https://labs.scale.com/leaderboard/swe-atlas
+- Official overall leaderboard: https://labs.scale.com/leaderboard/swe-atlas
+- Codebase Q&A tab: https://labs.scale.com/leaderboard/swe-atlas?tab=qna
+- Test Writing tab: https://labs.scale.com/leaderboard/swe-atlas?tab=testwriting
+- Refactoring tab: https://labs.scale.com/leaderboard/swe-atlas?tab=refactoring
 - Snapshot: accessed 2026-11-28.
 - Interpretation for CEB: include all three workflows as separate sub-scores. Codebase comprehension, test adequacy, and semantics-preserving refactoring expose capability that an issue-resolve rate can miss. Do not add SWE Atlas scores to SWE-Bench Pro or treat rubric-based quality as the same metric as binary patch resolution.
 - Claim boundary: a leaderboard result depends on the published task set, harness and rubric. It does not establish production maintainability, security or long-horizon change safety without matched independent evaluation.
