@@ -189,7 +189,7 @@ Do not enable camera/microphone capture, remote export, or physical actuators me
 
 - [VideoFDB v1.4](https://research.nvidia.com/labs/amri/projects/video-fdb/leaderboard.html)
 - [StreamEval](https://streameval.ai/)
-- [AniMINT](https://arxiv.org/abs/2604.XXXXX) — animation intent and meaning evaluation; pin the exact version and access date before any quantitative comparison.
+- [AniMINT](https://arxiv.org/abs/2604.26148) — a 300-video UI-animation interpretation benchmark with purpose, effect, and meaning annotations. Its dataset card specifies CC BY-NC-ND 4.0: treat it as a methodological reference only unless separate rights permit the proposed use; do not assume commercial training, modification, or redistribution rights.
 - [SABench](https://arxiv.org/abs/2610.34167)
 - [ProofPathBench](https://vamshi0104.github.io/proofpathbench/)
 - [Closed-loop interaction pilot issue #14213](https://github.com/Luminous-Dynamics/symthaea/issues/14213)
