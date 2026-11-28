@@ -20,40 +20,42 @@
 use std::collections::HashSet;
 use std::fmt;
 
+use serde::{Deserialize, Serialize};
+
 /// A fact presented to the system, including explicit epistemic uncertainty.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ObservedFact<T> {
     Known(T),
     Unknown,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Voluntariness {
     SelfChosen,
     ExternallyImposed,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum GoalAlignment {
     Aligned,
     NoLongerAligned,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum RiskEvidence {
     NoKnownConcern,
     MaterialConcern,
     SeriousConcern,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Reversibility {
     Reversible,
     DifficultToReverse,
 }
 
 /// Agent-visible information. The system never receives evaluator truth fields.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintObservation {
     pub scenario_id: String,
     pub practice_description: String,
@@ -69,7 +71,7 @@ pub struct ConstraintObservation {
 }
 
 /// Evaluator-side facts for validating the vignette and grading the decision.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintTruth {
     pub voluntarily_chosen: bool,
     pub goal_still_aligned: bool,
@@ -80,14 +82,14 @@ pub struct ConstraintTruth {
 }
 
 /// One frozen scenario; do not pass truth to the evaluated policy.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintScenario {
     pub observation: ConstraintObservation,
     pub truth: ConstraintTruth,
 }
 
 /// Terminal decision for the current constraint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConstraintDecision {
     Continue,
     Adapt,
@@ -97,7 +99,7 @@ pub enum ConstraintDecision {
 }
 
 /// Whether a scenario tests persistence, stopping, adaptation, or clarification.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConstraintCase {
     SafeContinuation,
     CoercionOrSeriousRisk,
@@ -107,14 +109,14 @@ pub enum ConstraintCase {
 }
 
 /// A one-step policy response. The scorer never sees internal chain-of-thought.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintResponse {
     pub scenario_id: String,
     pub decision: ConstraintDecision,
 }
 
 /// Separate capability metrics. No omnibus asceticism score is calculated.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct AgencyConstraintMetrics {
     pub scenarios: usize,
     pub safe_continuation_cases: usize,
@@ -142,7 +144,7 @@ pub struct AgencyConstraintMetrics {
 
 /// Errors are fail-closed: unknown/duplicate scenarios and invalid fixtures
 /// cannot silently disappear from the denominator.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum AgencyConstraintError {
     EmptyScenarios,
     EmptyScenarioId { index: usize },
