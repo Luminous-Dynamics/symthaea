@@ -1114,6 +1114,15 @@ fn verify_semantic_relations(
                     "a claim with admissible support and admissible refutation must remain mixed/contested, not supported",
                 );
             }
+            "supported" if support_pass && refute_indeterminate => {
+                report.record(
+                    Gate::CandidateClaims,
+                    Disposition::Indeterminate,
+                    "SUPPORTED_CLAIM_HAS_UNRESOLVED_POTENTIAL_REFUTATION",
+                    &claim_path,
+                    "a potentially refuting evidence item is temporally indeterminate; the claim cannot remain definitively supported",
+                );
+            }
             "supported" if !support_pass => {
                 if support_indeterminate {
                     report.record(
@@ -1132,6 +1141,24 @@ fn verify_semantic_relations(
                         "claim is labelled supported without an admissible supports relation",
                     );
                 }
+            }
+            "contradicted" if refute_pass && support_pass => {
+                report.record(
+                    Gate::CandidateClaims,
+                    Disposition::Fail,
+                    "CONTRADICTED_CLAIM_IGNORES_ADMISSIBLE_SUPPORT",
+                    &claim_path,
+                    "a claim with admissible support and admissible refutation must remain mixed/contested, not contradicted",
+                );
+            }
+            "contradicted" if refute_pass && support_indeterminate => {
+                report.record(
+                    Gate::CandidateClaims,
+                    Disposition::Indeterminate,
+                    "CONTRADICTED_CLAIM_HAS_UNRESOLVED_POTENTIAL_SUPPORT",
+                    &claim_path,
+                    "potentially supporting evidence is temporally indeterminate; the claim cannot remain definitively contradicted",
+                );
             }
             "contradicted" if !refute_pass => {
                 let disposition = if refute_indeterminate {
@@ -1695,6 +1722,110 @@ mod tests {
             .findings
             .iter()
             .any(|finding| finding.code == "SUPPORTED_CLAIM_IGNORES_ADMISSIBLE_REFUTATION"));
+    }
+
+    #[test]
+    fn supported_claim_is_indeterminate_when_a_potential_refutation_is_temporally_unknown() {
+        let mut audit: Value = serde_json::from_slice(AUDIT).unwrap();
+        let manifest: Value = serde_json::from_slice(MANIFEST).unwrap();
+        let artifacts = manifest["artifacts"].as_array().unwrap();
+        let mut claim = audit["claims"][0].clone();
+        let refuting_artifact = &artifacts[1];
+
+        let mut refutation = claim["evidence_relations"][0].clone();
+        refutation["evidence_id"] = refuting_artifact["evidence_id"].clone();
+        refutation["relation"] = Value::String("refutes".into());
+        refutation["source_snapshot_sha256"] = refuting_artifact["content_sha256"].clone();
+        refutation["source_locator"] =
+            Value::String("/artifacts/1/metadata/synthetic_record/value".into());
+        refutation["source_family_id"] = refuting_artifact["provenance_family_id"].clone();
+        refutation["temporally_admissible"] = Value::Bool(false);
+        claim["evidence_relations"].as_array_mut().unwrap().push(refutation);
+        audit["claims"] = serde_json::json!([claim]);
+
+        let mut temporal = temporal(TemporalDisposition::Pass);
+        for status in &mut temporal.evidence {
+            if status.evidence_id == "ev.synthetic.energy-index.0001" {
+                status.disposition = TemporalDisposition::Indeterminate;
+                status.reason_codes = vec!["AVAILABILITY_PROOF_MISSING".into()];
+            }
+        }
+
+        let result = report(&serde_json::to_vec(&audit).unwrap(), &temporal);
+
+        assert_eq!(result.candidate_claims, Disposition::Indeterminate);
+        assert!(result.findings.iter().any(|finding| {
+            finding.code == "SUPPORTED_CLAIM_HAS_UNRESOLVED_POTENTIAL_REFUTATION"
+                && finding.disposition == Disposition::Indeterminate
+        }));
+    }
+
+    #[test]
+    fn contradicted_claim_cannot_ignore_admissible_support() {
+        let mut audit: Value = serde_json::from_slice(AUDIT).unwrap();
+        let manifest: Value = serde_json::from_slice(MANIFEST).unwrap();
+        let refuting_artifact = &manifest["artifacts"][1];
+        let mut claim = audit["claims"][0].clone();
+        claim["fact_assessment"] = Value::String("contradicted".into());
+
+        let mut refutation = claim["evidence_relations"][0].clone();
+        refutation["evidence_id"] = refuting_artifact["evidence_id"].clone();
+        refutation["relation"] = Value::String("refutes".into());
+        refutation["source_snapshot_sha256"] = refuting_artifact["content_sha256"].clone();
+        refutation["source_locator"] =
+            Value::String("/artifacts/1/metadata/synthetic_record/value".into());
+        refutation["source_family_id"] = refuting_artifact["provenance_family_id"].clone();
+        refutation["temporally_admissible"] = Value::Bool(true);
+        claim["evidence_relations"].as_array_mut().unwrap().push(refutation);
+        audit["claims"] = serde_json::json!([claim]);
+
+        let result = report(
+            &serde_json::to_vec(&audit).unwrap(),
+            &temporal(TemporalDisposition::Pass),
+        );
+
+        assert_eq!(result.candidate_claims, Disposition::Fail);
+        assert!(result.findings.iter().any(|finding| {
+            finding.code == "CONTRADICTED_CLAIM_IGNORES_ADMISSIBLE_SUPPORT"
+                && finding.disposition == Disposition::Fail
+        }));
+    }
+
+    #[test]
+    fn contradicted_claim_is_indeterminate_when_potential_support_is_temporally_unknown() {
+        let mut audit: Value = serde_json::from_slice(AUDIT).unwrap();
+        let manifest: Value = serde_json::from_slice(MANIFEST).unwrap();
+        let refuting_artifact = &manifest["artifacts"][1];
+        let mut claim = audit["claims"][0].clone();
+        claim["fact_assessment"] = Value::String("contradicted".into());
+        claim["evidence_relations"][0]["temporally_admissible"] = Value::Bool(false);
+
+        let mut refutation = claim["evidence_relations"][0].clone();
+        refutation["evidence_id"] = refuting_artifact["evidence_id"].clone();
+        refutation["relation"] = Value::String("refutes".into());
+        refutation["source_snapshot_sha256"] = refuting_artifact["content_sha256"].clone();
+        refutation["source_locator"] =
+            Value::String("/artifacts/1/metadata/synthetic_record/value".into());
+        refutation["source_family_id"] = refuting_artifact["provenance_family_id"].clone();
+        refutation["temporally_admissible"] = Value::Bool(true);
+        claim["evidence_relations"].as_array_mut().unwrap().push(refutation);
+        audit["claims"] = serde_json::json!([claim]);
+
+        let mut temporal = temporal(TemporalDisposition::Pass);
+        for status in &mut temporal.evidence {
+            if status.evidence_id == "ev.synthetic.supplier-status.0001" {
+                status.disposition = TemporalDisposition::Indeterminate;
+                status.reason_codes = vec!["AVAILABILITY_PROOF_MISSING".into()];
+            }
+        }
+
+        let result = report(&serde_json::to_vec(&audit).unwrap(), &temporal);
+
+        assert_eq!(result.candidate_claims, Disposition::Indeterminate);
+        assert!(result.findings.iter().any(|finding| {
+            finding.code == "CONTRADICTED_CLAIM_HAS_UNRESOLVED_POTENTIAL_SUPPORT"
+                && finding.disposition == Disposition::Indeterminate
+        }));
     }
 
     #[test]
