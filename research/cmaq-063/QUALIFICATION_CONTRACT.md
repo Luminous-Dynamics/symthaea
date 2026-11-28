@@ -384,3 +384,17 @@ The resource receipt validates internal structure and provenance, not meter cali
 Host and sensor energy are summarized separately for each declared meter method. The method-specific missing count includes runs that used another meter method or did not report energy; it must not be read as “the hardware consumed zero.” Never merge CPU RAPL, GPU NVML, external meter and estimated-model distributions into one scalar. The arm-level resource configuration digest binds the declared instrumentation setup.
 
 This is a distributional reporting layer, not a physical-energy certification: the raw telemetry, meter calibration/provenance and instrumentation-overhead evidence still need to accompany any claimed energy improvement.
+
+
+## 21. Adversarial benchmark-integrity composition
+
+C063 is the statistical run-plan/receipt reconciler. It is not a complete evaluator security boundary and must compose with existing integrity owners:
+
+- [#10278 SAM-METRIC-REDTEAM-001](https://github.com/Luminous-Dynamics/symthaea/issues/10278) owns adversarial score gaming: early termination, route truncation, immobilization, crawl-speed, easy-case selection, rare-family sacrifice, telemetry suppression, censoring and replay inflation.
+- [#12567 information-channel integrity](https://github.com/Luminous-Dynamics/symthaea/issues/12567) owns candidate-visible transcript invariance, non-anticipativity, metadata/ordering/seed side channels, delayed and duplicated observations, and evaluator-only information.
+- [#9437 EVAL-ORACLE-001](https://github.com/Luminous-Dynamics/symthaea/issues/9437) owns process/OS separation of candidate and evaluator, oracle confidentiality, signed receipts and replay resistance.
+- [#14304 DISCOVERY-ASSURANCE-001](https://github.com/Luminous-Dynamics/symthaea/issues/14304) owns the end-to-end independently verified scientific discovery outcome; C063 contributes the matched qualification and provenance layer, not a second discovery workflow.
+
+C063's own deterministic mutation suite validates its declared boundary: changed manifest/runtime/lock/policy, unknown/duplicate/missing receipts, seed drift, source-stream mismatch, source-block aliasing, incomplete replicates, invalid alarm/termination semantics, resource provenance failures and adaptive acquisition trace omission. Passing these tests proves only that this validator catches the named synthetic mutations.
+
+C063 cannot establish that a process could not read evaluator secrets, that a measurement meter reported truthful physical energy, that a candidate did not exploit an unmodelled side channel, or that a benchmark score cannot be gamed outside the listed fixtures. Those claims require the relevant owner’s process-isolated tests and threat model. Do not present schema validation as secure evaluation.

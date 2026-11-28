@@ -169,8 +169,25 @@ pub fn generate_stream(
     config: &ScenarioConfig,
     replicate_id: u64,
 ) -> Result<GeneratedStream, CalibrationError> {
+    generate_stream_named(experiment_id, config, config.kind.id(), replicate_id)
+}
+
+/// Generate a scenario with an explicit preregistered scenario identity.
+///
+/// Use this when one base scenario family has multiple registered parameter
+/// cells (for example covariate dimensions 10/50/100). The identity enters the
+/// arm-independent seed and stream digest, so different parameter cells do not
+/// accidentally reuse a seed while all arms within a cell still share streams.
+pub fn generate_stream_named(
+    experiment_id: &str,
+    config: &ScenarioConfig,
+    scenario_id: &str,
+    replicate_id: u64,
+) -> Result<GeneratedStream, CalibrationError> {
+    if scenario_id.trim().is_empty() || scenario_id.len() > 512 {
+        return Err(CalibrationError::InvalidScenarioConfig);
+    }
     config.validate()?;
-    let scenario_id = config.kind.id();
     let seed = paired_stream_seed(experiment_id, scenario_id, replicate_id)?;
     let seed_sha256 = seed_hex(&seed);
     let mut rng = ChaCha20Rng::from_seed(seed);
@@ -347,6 +364,43 @@ mod tests {
         assert_eq!(first.stream_sha256, repeated.stream_sha256);
         assert_ne!(first.stream_sha256, next.stream_sha256);
         assert_eq!(first.observations.len(), 128);
+    }
+
+    #[test]
+    fn named_high_dimensional_cells_have_distinct_reproducible_seeds() {
+        let mut config = ScenarioConfig::standard(ScenarioKind::EqualConditionalIid, 16);
+        for dimension in [10usize, 50, 100] {
+            config.covariate_dimension = dimension;
+            let scenario_id = format!("equal-conditional-iid-d{dimension}");
+            let first = generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                &scenario_id,
+                7,
+            ).unwrap();
+            let repeated = generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                &scenario_id,
+                7,
+            ).unwrap();
+            assert_eq!(first.seed_sha256, repeated.seed_sha256);
+            let expected_seed = paired_stream_seed(
+                "cmaq-059-high-dimensional-v1",
+                &scenario_id,
+                7,
+            ).unwrap();
+            assert_eq!(first.seed_sha256, hex(&expected_seed));
+            assert_eq!(first.stream_sha256, repeated.stream_sha256);
+            assert_eq!(first.scenario_id, scenario_id);
+            assert_eq!(first.observations[0].covariate.len(), dimension);
+            assert_ne!(first.seed_sha256, generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                "equal-conditional-iid-different",
+                7,
+            ).unwrap().seed_sha256);
+        }
     }
 
     #[test]
