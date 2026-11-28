@@ -14,6 +14,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::fmt;
+use std::io::Read;
 
 /// One item with an independently obtained human relevance target and model
 /// prediction. Scores may use any common numeric scale; correlation is scale
@@ -37,6 +38,18 @@ pub struct MusicAlignmentRaterObservation {
     pub generator_id: String,
     pub human_score: f64,
     pub model_score: f64,
+}
+
+/// Explicit long-form CSV column mapping for listener-level observations.
+/// The score scales are not rescaled: MAE/RMSE remain in the declared source
+/// scale and correlation metrics are scale invariant.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct MusicAlignmentCsvColumns {
+    pub item_id: String,
+    pub rater_id: String,
+    pub generator_id: String,
+    pub human_score: String,
+    pub model_score: String,
 }
 
 /// Alignment report computed over individual listener×item observations.
@@ -111,6 +124,10 @@ pub enum MusicAlignmentError {
     InconsistentItemPrediction { item_id: String },
     NonFiniteHumanScore { item_id: String },
     NonFiniteModelScore { item_id: String },
+    Csv(String),
+    MissingCsvColumn { column: String },
+    EmptyCsvField { row: usize, column: String },
+    InvalidCsvNumber { row: usize, column: String, value: String },
     TooFewObservations { group: String, count: usize },
     TooFewGenerators { count: usize },
     ZeroVarianceHuman { group: String },
@@ -130,6 +147,10 @@ impl fmt::Display for MusicAlignmentError {
             Self::InconsistentItemPrediction { item_id } => write!(f, "item {item_id} has conflicting model predictions across rater rows"),
             Self::NonFiniteHumanScore { item_id } => write!(f, "human score for {item_id} is not finite"),
             Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
+            Self::Csv(message) => write!(f, "music-alignment CSV parsing failed: {message}"),
+            Self::MissingCsvColumn { column } => write!(f, "music-alignment CSV is missing column {column}"),
+            Self::EmptyCsvField { row, column } => write!(f, "music-alignment CSV row {row} has an empty field {column}"),
+            Self::InvalidCsvNumber { row, column, value } => write!(f, "music-alignment CSV row {row} field {column} is not a finite number: {value}"),
             Self::TooFewObservations { group, count } => {
                 write!(f, "alignment group {group} has {count} observations; at least 2 are required")
             }
@@ -218,6 +239,101 @@ pub fn score_music_alignment(
     })
 }
 
+
+/// Parse long-form human listener ratings and item-level predictions from CSV.
+///
+/// All five column names are explicit. The parser preserves every listener
+/// row, keeps raw score scales, and rejects missing/empty fields, malformed or
+/// non-finite numbers. Dataset-specific licensing, generator identity
+/// verification, fold assignment and source metadata remain external.
+pub fn parse_music_alignment_rater_csv<R: Read>(
+    reader: R,
+    columns: &MusicAlignmentCsvColumns,
+) -> Result<Vec<MusicAlignmentRaterObservation>, MusicAlignmentError> {
+    let selected = [
+        columns.item_id.as_str(),
+        columns.rater_id.as_str(),
+        columns.generator_id.as_str(),
+        columns.human_score.as_str(),
+        columns.model_score.as_str(),
+    ];
+    let mut unique_columns = BTreeSet::new();
+    if selected.iter().any(|column| !unique_columns.insert(*column)) {
+        return Err(MusicAlignmentError::Csv(
+            "item, rater, generator, human-score and model-score columns must be distinct"
+                .to_owned(),
+        ));
+    }
+
+    let mut csv_reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(false)
+        .from_reader(reader);
+    let headers = csv_reader
+        .headers()
+        .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?
+        .clone();
+    let find_column = |name: &str| {
+        headers.iter().position(|header| header == name).ok_or_else(|| {
+            MusicAlignmentError::MissingCsvColumn {
+                column: name.to_owned(),
+            }
+        })
+    };
+    let item_index = find_column(&columns.item_id)?;
+    let rater_index = find_column(&columns.rater_id)?;
+    let generator_index = find_column(&columns.generator_id)?;
+    let human_index = find_column(&columns.human_score)?;
+    let model_index = find_column(&columns.model_score)?;
+
+    let mut observations = Vec::new();
+    for (record_index, record) in csv_reader.records().enumerate() {
+        let row = record_index + 2;
+        let record =
+            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let required = |index: usize, name: &str| {
+            record
+                .get(index)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| MusicAlignmentError::EmptyCsvField {
+                    row,
+                    column: name.to_owned(),
+                })
+        };
+        let parse_number = |index: usize, name: &str| {
+            let raw = required(index, name)?;
+            let parsed = raw.parse::<f64>().map_err(|_| {
+                MusicAlignmentError::InvalidCsvNumber {
+                    row,
+                    column: name.to_owned(),
+                    value: raw.to_owned(),
+                }
+            })?;
+            if !parsed.is_finite() {
+                return Err(MusicAlignmentError::InvalidCsvNumber {
+                    row,
+                    column: name.to_owned(),
+                    value: raw.to_owned(),
+                });
+            }
+            Ok(parsed)
+        };
+
+        observations.push(MusicAlignmentRaterObservation {
+            item_id: required(item_index, &columns.item_id)?.to_owned(),
+            rater_id: required(rater_index, &columns.rater_id)?.to_owned(),
+            generator_id: required(generator_index, &columns.generator_id)?.to_owned(),
+            human_score: parse_number(human_index, &columns.human_score)?,
+            model_score: parse_number(model_index, &columns.model_score)?,
+        });
+    }
+
+    if observations.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+    Ok(observations)
+}
 
 /// Score an item-level music-alignment predictor against every individual
 /// human listener rating. Do not average listener scores before calling this
@@ -653,6 +769,64 @@ mod tests {
         assert_eq!(report.overall.observations, 6);
         assert_eq!(report.per_generator["generator-a"].spearman_rho, 1.0);
         assert_eq!(report.per_generator["generator-b"].spearman_rho, -1.0);
+    }
+
+    fn music_csv_columns() -> MusicAlignmentCsvColumns {
+        MusicAlignmentCsvColumns {
+            item_id: "item_id".to_owned(),
+            rater_id: "listener_id".to_owned(),
+            generator_id: "generator_id".to_owned(),
+            human_score: "human_score".to_owned(),
+            model_score: "prediction".to_owned(),
+        }
+    }
+
+    #[test]
+    fn music_csv_adapter_preserves_all_listener_rows_and_score_scale() {
+        let csv = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,2,4.5\\ntrack-1,l2,gen-a,9,4.5\\ntrack-2,l1,gen-a,6,7.0\\n";
+        let rows = parse_music_alignment_rater_csv(csv.as_bytes(), &music_csv_columns()).unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0].human_score, 2.0);
+        assert_eq!(rows[1].human_score, 9.0);
+        assert_eq!(rows[0].model_score, 4.5);
+        assert_eq!(rows[1].model_score, 4.5);
+    }
+
+    #[test]
+    fn music_csv_adapter_rejects_missing_empty_and_non_finite_fields() {
+        let missing = "item_id,listener_id,human_score,prediction\\ntrack-1,l1,2,4.5\\n";
+        assert!(matches!(
+            parse_music_alignment_rater_csv(missing.as_bytes(), &music_csv_columns()),
+            Err(MusicAlignmentError::MissingCsvColumn { .. })
+        ));
+
+        let empty = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,,4.5\\n";
+        assert!(matches!(
+            parse_music_alignment_rater_csv(empty.as_bytes(), &music_csv_columns()),
+            Err(MusicAlignmentError::EmptyCsvField { .. })
+        ));
+
+        let non_finite = "item_id,listener_id,generator_id,human_score,prediction\\ntrack-1,l1,gen-a,NaN,4.5\\n";
+        assert!(matches!(
+            parse_music_alignment_rater_csv(non_finite.as_bytes(), &music_csv_columns()),
+            Err(MusicAlignmentError::InvalidCsvNumber { .. })
+        ));
+    }
+
+    #[test]
+    fn music_csv_adapter_rejects_duplicate_column_mappings() {
+        let columns = MusicAlignmentCsvColumns {
+            item_id: "id".to_owned(),
+            rater_id: "id".to_owned(),
+            generator_id: "generator".to_owned(),
+            human_score: "human".to_owned(),
+            model_score: "prediction".to_owned(),
+        };
+        let csv = "id,generator,human,prediction\\ntrack-1,gen-a,2,4.5\\n";
+        assert!(matches!(
+            parse_music_alignment_rater_csv(csv.as_bytes(), &columns),
+            Err(MusicAlignmentError::Csv(_))
+        ));
     }
 
     fn rater_observation(
