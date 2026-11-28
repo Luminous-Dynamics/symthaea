@@ -2622,6 +2622,150 @@ mod tests {
         assert!((probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
     }
 
+    fn multiway_candidate(
+        query_id: &str,
+        item_a: f32,
+        item_b: f32,
+        context_completeness: f64,
+        cost_units: f64,
+    ) -> MultiwayPreferenceQueryCandidate {
+        MultiwayPreferenceQueryCandidate {
+            query_id: query_id.to_owned(),
+            item_a_id: format!("{query_id}-a"),
+            item_b_id: format!("{query_id}-b"),
+            item_a: AestheticScore::uniform(item_a),
+            item_b: AestheticScore::uniform(item_b),
+            context_completeness,
+            cost_units,
+        }
+    }
+
+    #[test]
+    fn multiway_entropy_selector_prefers_ambiguous_context_per_cost() {
+        let model = trained_multiway_model();
+        let candidates = vec![
+            multiway_candidate("confident", 0.9, 0.1, 1.0, 1.0),
+            multiway_candidate("ambiguous", 0.9, 0.1, 0.5, 1.0),
+            multiway_candidate("neither", 0.1, 0.1, 1.0, 1.0),
+        ];
+        let result = select_multiway_preference_queries(
+            &model,
+            &candidates,
+            MultiwayAcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: 1.0,
+            },
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        )
+        .unwrap();
+        assert_eq!(result.selected[0].query_id, "ambiguous");
+        assert!(result.selected[0].response_entropy_nats > 0.5);
+        assert_probability_distribution(&result.selected[0].response_probabilities);
+    }
+
+    #[test]
+    fn multiway_entropy_selector_accounts_for_query_cost_and_limits() {
+        let model = trained_multiway_model();
+        let candidates = vec![
+            multiway_candidate("ambiguous-expensive", 0.9, 0.1, 0.5, 2.0),
+            multiway_candidate("clear-cheap", 0.9, 0.1, 1.0, 0.25),
+            multiway_candidate("tie-cheap", 0.8, 0.8, 1.0, 0.25),
+        ];
+        let result = select_multiway_preference_queries(
+            &model,
+            &candidates,
+            MultiwayAcquisitionBudget {
+                max_queries: 2,
+                max_cost_units: 0.5,
+            },
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        )
+        .unwrap();
+        assert_eq!(result.selected.len(), 2);
+        assert!(result.total_cost_units <= 0.5 + 1e-12);
+        assert!(result.remaining_cost_units >= 0.0);
+        assert!(result.selected.iter().all(|query| query.selection_score.is_finite()));
+    }
+
+    #[test]
+    fn multiway_random_selector_is_reproducible() {
+        let model = trained_multiway_model();
+        let candidates = vec![
+            multiway_candidate("q1", 0.9, 0.1, 1.0, 1.0),
+            multiway_candidate("q2", 0.1, 0.1, 1.0, 1.0),
+            multiway_candidate("q3", 0.9, 0.1, 0.5, 1.0),
+        ];
+        let budget = MultiwayAcquisitionBudget {
+            max_queries: 3,
+            max_cost_units: 3.0,
+        };
+        let first = select_multiway_preference_queries(
+            &model,
+            &candidates,
+            budget,
+            MultiwayAcquisitionStrategy::Random { seed: 2026 },
+        )
+        .unwrap();
+        let second = select_multiway_preference_queries(
+            &model,
+            &candidates,
+            budget,
+            MultiwayAcquisitionStrategy::Random { seed: 2026 },
+        )
+        .unwrap();
+        assert_eq!(
+            first.selected.iter().map(|query| &query.query_id).collect::<Vec<_>>(),
+            second.selected.iter().map(|query| &query.query_id).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn multiway_selector_rejects_invalid_candidates_and_budgets() {
+        let model = trained_multiway_model();
+        let valid = multiway_candidate("valid", 0.9, 0.1, 1.0, 1.0);
+        assert!(matches!(
+            select_multiway_preference_queries(
+                &model,
+                &[valid.clone(), valid],
+                MultiwayAcquisitionBudget {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+            ),
+            Err(MultiwayAcquisitionError::DuplicateQueryId { .. })
+        ));
+
+        let invalid_context = multiway_candidate("invalid-context", 0.9, 0.1, 1.2, 1.0);
+        assert!(matches!(
+            select_multiway_preference_queries(
+                &model,
+                &[invalid_context],
+                MultiwayAcquisitionBudget {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+            ),
+            Err(MultiwayAcquisitionError::Model(
+                MultiwayModelError::InvalidContextCompleteness(_)
+            ))
+        ));
+
+        assert!(matches!(
+            select_multiway_preference_queries(
+                &model,
+                &[],
+                MultiwayAcquisitionBudget {
+                    max_queries: 0,
+                    max_cost_units: 0.0,
+                },
+                MultiwayAcquisitionStrategy::Random { seed: 1 },
+            ),
+            Err(MultiwayAcquisitionError::InvalidBudget)
+        ));
+    }
+
     #[test]
     fn multiway_model_is_exactly_equivariant_to_swapping_a_and_b() {
         let model = trained_multiway_model();
