@@ -160,8 +160,8 @@ impl NixOSCommand {
             } => SafetyLevel::UserModify,
             Self::HomeManagerSwitch { .. } => SafetyLevel::UserModify,
 
-            Self::RebuildTest { .. } => SafetyLevel::SystemModify,
-            Self::RebuildBoot { .. } => SafetyLevel::SystemModify,
+            Self::RebuildTest { .. } => SafetyLevel::SystemCritical,
+            Self::RebuildBoot { .. } => SafetyLevel::SystemCritical,
 
             Self::RebuildSwitch { .. } => SafetyLevel::SystemCritical,
 
@@ -1100,7 +1100,7 @@ mod tests {
         for level in [
             SafetyLevel::ReadOnly,
             SafetyLevel::UserModify,
-            SafetyLevel::SystemModify,
+            SafetyLevel::SystemCritical,
             SafetyLevel::SystemCritical,
             SafetyLevel::Destructive,
         ] {
@@ -1327,7 +1327,7 @@ mod tests {
         let command = NixOSCommand::Custom {
             command: "sh".into(),
             args: vec!["-c".into(), "echo partial; exit 8".into()],
-            safety_level: SafetyLevel::SystemModify,
+            safety_level: SafetyLevel::SystemCritical,
         };
 
         let result = executor.execute(command, 0.4).await;
@@ -1339,7 +1339,7 @@ mod tests {
             }
         ));
         assert_eq!(executor.history().len(), 1);
-        assert_eq!(executor.success_rate(SafetyLevel::SystemModify), Some(0.0));
+        assert_eq!(executor.success_rate(SafetyLevel::SystemCritical), Some(0.0));
     }
 
 }
