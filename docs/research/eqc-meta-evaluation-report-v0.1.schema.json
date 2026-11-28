@@ -1,0 +1,235 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/eqc-meta-evaluation-report-v0.1.schema.json",
+  "title": "EQC Meta-Evaluation Report v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "evaluation_mode",
+    "benchmark_id",
+    "benchmark_version",
+    "candidate_id",
+    "candidate_revision",
+    "input_sha256",
+    "review_status",
+    "qualified",
+    "gates_passed",
+    "gates_total",
+    "gates",
+    "coverage",
+    "holdouts",
+    "reported_outcomes",
+    "review_requirements"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luminous.eqc.meta-evaluation-report.v0.1"
+    },
+    "evaluation_mode": {
+      "const": "CONTRACT_VALIDATION_ONLY_NOT_EXTERNAL_AUDIT"
+    },
+    "benchmark_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "benchmark_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candidate_revision": {
+      "type": "string",
+      "pattern": "^(?:[a-f0-9]{40}|[a-f0-9]{64})$"
+    },
+    "input_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "review_status": {
+      "enum": [
+        "CONTRACT_VALID_FOR_EXTERNAL_REVIEW",
+        "NOT_REVIEW_READY"
+      ]
+    },
+    "qualified": {
+      "const": false
+    },
+    "gates_passed": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "gates_total": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "gates": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "passed",
+          "observed",
+          "requirement"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "observed": {
+            "type": "string"
+          },
+          "requirement": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declared_strata",
+        "covered_strata",
+        "uncovered_strata",
+        "unknown_strata",
+        "sampled_units_by_stratum",
+        "uncovered_and_unknown_excluded_from_claim"
+      ],
+      "properties": {
+        "declared_strata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "covered_strata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "uncovered_strata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unknown_strata": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sampled_units_by_stratum": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "prefixItems": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "integer",
+                "minimum": 0
+              }
+            ],
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "uncovered_and_unknown_excluded_from_claim": {
+          "type": "boolean"
+        }
+      }
+    },
+    "holdouts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "declared_holdouts",
+        "holdout_kinds",
+        "no_train_test_overlap",
+        "candidate_labels_hidden",
+        "manifest_digests_differ",
+        "independence_status"
+      ],
+      "properties": {
+        "declared_holdouts": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "holdout_kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "source",
+              "time",
+              "environment",
+              "mechanism"
+            ]
+          }
+        },
+        "no_train_test_overlap": {
+          "type": "boolean"
+        },
+        "candidate_labels_hidden": {
+          "type": "boolean"
+        },
+        "manifest_digests_differ": {
+          "type": "boolean"
+        },
+        "independence_status": {
+          "const": "UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED"
+        }
+      }
+    },
+    "reported_outcomes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "episodes_total_reported",
+        "task_successes_reported",
+        "qualified_successes_reported",
+        "false_qualified_observed",
+        "source_status"
+      ],
+      "properties": {
+        "episodes_total_reported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "task_successes_reported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "qualified_successes_reported": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "false_qualified_observed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_status": {
+          "const": "UNVERIFIED_INPUT_REPORT_NOT_AN_ATTESTED_MEASUREMENT"
+        }
+      }
+    },
+    "review_requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}
