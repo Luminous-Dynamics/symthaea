@@ -82,6 +82,44 @@
     "hosted_ci_qualified": false,
     "independent_high_precision_reference_check": true,
     "physical_sensor_experiment": false,
-    "metrological_traceability": false
-  }
+    "metrological_traceability": false,
+    "fixed_point_integer_replay": {
+      "method": "separate authoring-runtime integer implementation of the fixed-point interval recurrence",
+      "references_enclosed": 6,
+      "maximum_intermediate_absolute_value": "4887522071561416501285281374238570300",
+      "signed_i128_max": "170141183460469231731687303715884105727",
+      "cdf_enclosure_width_fixed_point_units": {
+        "abs_z_approximately_0.747": 30,
+        "abs_z_2": 51,
+        "abs_z_2_4": 75
+      },
+      "rust_source_executed": false
+    }
+  },
+  "cdf_reference_grid": [
+    {
+      "z": "0.747161619347982710970892648257",
+      "phi": "0.77251699568382277212982419548632039468583243522374"
+    },
+    {
+      "z": "-0.747161619347982710970892648257",
+      "phi": "0.22748300431617722787017580451367960531416756477626"
+    },
+    {
+      "z": "2",
+      "phi": "0.97724986805182079279971736283346656252822377629832156601633399987"
+    },
+    {
+      "z": "-2",
+      "phi": "0.02275013194817920720028263716653343747177622370167843398366600013"
+    },
+    {
+      "z": "2.4",
+      "phi": "0.99180246407540387055561305967893076006037074243166025407799805291"
+    },
+    {
+      "z": "-2.4",
+      "phi": "0.008197535924596129444386940321069239939629257568339745922001947087"
+    }
+  ]
 }
