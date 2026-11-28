@@ -84,6 +84,7 @@ pub enum MusicAlignmentError {
     NonFiniteHumanScore { item_id: String },
     NonFiniteModelScore { item_id: String },
     TooFewObservations { group: String, count: usize },
+    TooFewGenerators { count: usize },
     ZeroVarianceHuman { group: String },
     ZeroVarianceModel { group: String },
 }
@@ -99,6 +100,9 @@ impl fmt::Display for MusicAlignmentError {
             Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
             Self::TooFewObservations { group, count } => {
                 write!(f, "alignment group {group} has {count} observations; at least 2 are required")
+            }
+            Self::TooFewGenerators { count } => {
+                write!(f, "generator-held-out evaluation needs at least 2 generators, got {count}")
             }
             Self::ZeroVarianceHuman { group } => {
                 write!(f, "human scores for alignment group {group} have zero variance")
@@ -162,8 +166,22 @@ pub fn score_music_alignment(
         per_generator.insert(generator_id, metrics);
     }
 
+    let generator_count = per_generator.len();
+    let generator_macro = MusicAlignmentGeneratorMacro {
+        generators: generator_count,
+        mean_spearman_rho: per_generator.values().map(|m| m.spearman_rho).sum::<f64>() / generator_count as f64,
+        mean_kendall_tau_b: per_generator.values().map(|m| m.kendall_tau_b).sum::<f64>() / generator_count as f64,
+        mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>() / generator_count as f64,
+        mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>() / generator_count as f64,
+        mean_root_mean_squared_error: per_generator.values().map(|m| m.root_mean_squared_error).sum::<f64>() / generator_count as f64,
+        worst_generator_spearman_rho: per_generator.values()
+            .map(|m| m.spearman_rho)
+            .fold(f64::INFINITY, f64::min),
+    };
+
     Ok(MusicAlignmentReport {
         overall,
+        generator_macro,
         per_generator,
     })
 }
