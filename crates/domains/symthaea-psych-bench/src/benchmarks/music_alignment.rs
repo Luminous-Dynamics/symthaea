@@ -210,6 +210,7 @@ pub enum MusicAlignmentError {
     InconsistentItemText { item_id: String },
     InconsistentGeneratorName { item_id: String },
     HumanScoreOutOfRange { item_id: String, value: f64 },
+    HumanScoreNotInteger { item_id: String, value: f64 },
     DuplicatePrediction { item_id: String },
     MissingPrediction { item_id: String },
     UnexpectedPrediction { item_id: String },
@@ -239,6 +240,7 @@ impl fmt::Display for MusicAlignmentError {
             Self::InconsistentItemText { item_id } => write!(f, "item {item_id} has conflicting text metadata across listener rows"),
             Self::InconsistentGeneratorName { item_id } => write!(f, "item {item_id} has conflicting generator names across listener rows"),
             Self::HumanScoreOutOfRange { item_id, value } => write!(f, "XACLE 11-point score for {item_id} must be in [0, 10], got {value}"),
+            Self::HumanScoreNotInteger { item_id, value } => write!(f, "XACLE individual listener score for {item_id} must be an integer category, got {value}"),
             Self::DuplicatePrediction { item_id } => write!(f, "duplicate item-level model prediction for {item_id}"),
             Self::MissingPrediction { item_id } => write!(f, "missing item-level model prediction for {item_id}"),
             Self::UnexpectedPrediction { item_id } => write!(f, "model prediction has no matching development item {item_id}"),
@@ -349,9 +351,19 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     reader: R,
     columns: &Xacle2027DevelopmentColumns,
 ) -> Result<Vec<Xacle2027DevelopmentReference>, MusicAlignmentError> {
-    if columns.human_score_column.trim().is_empty() {
+    const METADATA_COLUMNS: [&str; 5] = [
+        "wave_file_name",
+        "text",
+        "listener_id",
+        "model_id",
+        "model_name",
+    ];
+    if columns.human_score_column.trim().is_empty()
+        || METADATA_COLUMNS.contains(&columns.human_score_column.as_str())
+    {
         return Err(MusicAlignmentError::Csv(
-            "XACLE human-score column name must not be empty".to_owned(),
+            "XACLE human-score column must be non-empty and distinct from metadata columns"
+                .to_owned(),
         ));
     }
 
@@ -363,6 +375,14 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
         .headers()
         .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?
         .clone();
+
+    let mut unique_headers = HashSet::new();
+    if headers.iter().any(|header| !unique_headers.insert(header)) {
+        return Err(MusicAlignmentError::Csv(
+            "XACLE development CSV contains duplicate header names".to_owned(),
+        ));
+    }
+
     let find_column = |name: &str| {
         headers.iter().position(|header| header == name).ok_or_else(|| {
             MusicAlignmentError::MissingCsvColumn {
@@ -381,7 +401,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     let mut seen_pairs = HashSet::new();
     let mut item_metadata: BTreeMap<String, (String, String, String)> = BTreeMap::new();
     let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
-    let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
+
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
         let record =
@@ -410,6 +430,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
                 value: raw_score.to_owned(),
             }
         })?;
+
         if !human_score.is_finite() {
             return Err(MusicAlignmentError::InvalidCsvNumber {
                 row,
@@ -423,21 +444,17 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
                 value: human_score,
             });
         }
+        if human_score.fract().abs() > 1e-9 {
+            return Err(MusicAlignmentError::HumanScoreNotInteger {
+                item_id,
+                value: human_score,
+            });
+        }
         if !seen_pairs.insert((item_id.clone(), rater_id.clone())) {
             return Err(MusicAlignmentError::DuplicateRaterItem {
                 item_id,
                 rater_id,
             });
-        }
-
-        if let Some(known_name) = generator_names.get(&generator_id) {
-            if known_name != &generator_name {
-                return Err(MusicAlignmentError::InconsistentGeneratorName {
-                    item_id: item_id.clone(),
-                });
-            }
-        } else {
-            generator_names.insert(generator_id.clone(), generator_name.clone());
         }
 
         if let Some(known_name) = generator_names.get(&generator_id) {
@@ -491,10 +508,6 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     Ok(rows)
 }
 
-/// Join one item-level model prediction to every human listener row.
-///
-/// The prediction set must cover the development references exactly. This
-/// blocks missing/extra rows from changing the evaluation denominator.
 pub fn join_xacle_2027_predictions(
     references: &[Xacle2027DevelopmentReference],
     predictions: &[MusicItemPrediction],
@@ -525,8 +538,9 @@ pub fn join_xacle_2027_predictions(
 
     let mut reference_items = BTreeSet::new();
     let mut seen_pairs = HashSet::new();
-    let mut metadata: BTreeMap<String, (String, String, f64, usize)> = BTreeMap::new();
-    let mut listener_rows = Vec::with_capacity(references.len());
+    let mut item_metadata: BTreeMap<String, (String, String, String, f64, usize)> =
+        BTreeMap::new();
+    let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
 
     for (index, reference) in references.iter().enumerate() {
         if reference.item_id.trim().is_empty() {
@@ -561,6 +575,12 @@ pub fn join_xacle_2027_predictions(
                 value: reference.human_score,
             });
         }
+        if reference.human_score.fract().abs() > 1e-9 {
+            return Err(MusicAlignmentError::HumanScoreNotInteger {
+                item_id: reference.item_id.clone(),
+                value: reference.human_score,
+            });
+        }
         if !seen_pairs.insert((reference.item_id.clone(), reference.rater_id.clone())) {
             return Err(MusicAlignmentError::DuplicateRaterItem {
                 item_id: reference.item_id.clone(),
@@ -569,8 +589,21 @@ pub fn join_xacle_2027_predictions(
         }
         reference_items.insert(reference.item_id.clone());
 
+        if let Some(known_name) = generator_names.get(&reference.generator_id) {
+            if known_name != &reference.generator_name {
+                return Err(MusicAlignmentError::InconsistentGeneratorName {
+                    item_id: reference.item_id.clone(),
+                });
+            }
+        } else {
+            generator_names.insert(
+                reference.generator_id.clone(),
+                reference.generator_name.clone(),
+            );
+        }
+
         if let Some((text, generator_id, generator_name, score_sum, count)) =
-            metadata.get_mut(&reference.item_id)
+            item_metadata.get_mut(&reference.item_id)
         {
             if text.as_str() != reference.text.as_str() {
                 return Err(MusicAlignmentError::InconsistentItemText {
@@ -590,7 +623,7 @@ pub fn join_xacle_2027_predictions(
             *score_sum += reference.human_score;
             *count += 1;
         } else {
-            metadata.insert(
+            item_metadata.insert(
                 reference.item_id.clone(),
                 (
                     reference.text.clone(),
@@ -601,14 +634,6 @@ pub fn join_xacle_2027_predictions(
                 ),
             );
         }
-
-        listener_rows.push(MusicAlignmentRaterObservation {
-            item_id: reference.item_id.clone(),
-            rater_id: reference.rater_id.clone(),
-            generator_id: reference.generator_id.clone(),
-            human_score: reference.human_score,
-            model_score: 0.0, // replaced after exact item-level prediction validation below
-        });
     }
 
     for item_id in &reference_items {
@@ -626,11 +651,18 @@ pub fn join_xacle_2027_predictions(
         }
     }
 
-    for row in &mut listener_rows {
-        row.model_score = prediction_by_item[&row.item_id];
-    }
+    let listener_rows = references
+        .iter()
+        .map(|reference| MusicAlignmentRaterObservation {
+            item_id: reference.item_id.clone(),
+            rater_id: reference.rater_id.clone(),
+            generator_id: reference.generator_id.clone(),
+            human_score: reference.human_score,
+            model_score: prediction_by_item[&reference.item_id],
+        })
+        .collect::<Vec<_>>();
 
-    let consensus_targets = metadata
+    let consensus_targets = item_metadata
         .into_iter()
         .map(|(item_id, (_text, generator_id, generator_name, score_sum, listener_count))| {
             Xacle2027ConsensusTarget {
