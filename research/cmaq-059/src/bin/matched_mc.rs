@@ -108,7 +108,7 @@ fn configs(covariate_dimension: usize) -> Result<Vec<KernelExpertConfig>, Box<dy
             .map(|_| rng.sample(StandardNormal))
             .collect();
         let map_digest = frequency_digest(
-            b"LUMINOUS-DYNAMICS/CMAQ-059/COVARIATE-RFF-MAP/V1\\0",
+            b"LUMINOUS-DYNAMICS/CMAQ-059/COVARIATE-RFF-MAP/V1\0",
             &frequency,
         );
         let source_digest = hex_digest(&seed);
