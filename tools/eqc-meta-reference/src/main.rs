@@ -842,7 +842,8 @@ mod tests {
     #[test]
     fn source_time_environment_and_mechanism_holdouts_are_all_required() {
         let mut value = fixture_value();
-        value["sampling_frame"]["holdouts"][3] = value["sampling_frame"]["holdouts"][0].clone();
+        let source_holdout = value["sampling_frame"]["holdouts"][0].clone();
+        value["sampling_frame"]["holdouts"][3] = source_holdout;
         let report = evaluate_value(value);
         assert_eq!(report.review_status, "NOT_REVIEW_READY");
     }
