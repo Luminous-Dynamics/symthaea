@@ -785,9 +785,10 @@ mod tests {
             _selection: &PreferenceInfluenceSelectionV1,
             decision: &PreferenceInfluenceDecisionV1,
         ) -> Result<(), PreferenceExposureRejectV1> {
+            let expected = format!("dominance-authority:{}", decision.preference_id);
             if self.dominance_authorized
                 && decision.dominant_preference_authority_receipt_sha256
-                    == Some(digest_bytes(b"dominance-authority"))
+                    == Some(digest_bytes(expected.as_bytes()))
             {
                 Ok(())
             } else {
@@ -866,7 +867,7 @@ mod tests {
                 preference_id: "pref:outreach".into(),
                 mode,
                 dominant_preference_authority_receipt_sha256: (mode == PreferenceInfluenceModeV1::Dominate)
-                    .then(|| digest(b"dominance-authority")),
+                    .then(|| digest(b"dominance-authority:pref:outreach")),
             }],
             canonical_sha256: String::new(),
         }
@@ -1140,6 +1141,42 @@ mod tests {
         };
         assert_eq!(
             verify_preference_exposure_v1(&selection, &manifest, context, request, &verifier),
+            Err(PreferenceExposureRejectV1::DominanceAuthorityRejected)
+        );
+    }
+
+    #[test]
+    fn dominance_authority_is_bound_to_one_preference_and_cannot_be_reused() {
+        let mut selection = selection(PreferenceInfluenceModeV1::Ignore);
+        selection.decisions = vec![
+            PreferenceInfluenceDecisionV1 {
+                preference_id: "pref:alpha".into(),
+                mode: PreferenceInfluenceModeV1::Dominate,
+                dominant_preference_authority_receipt_sha256: Some(
+                    digest(b"dominance-authority:pref:alpha")
+                ),
+            },
+            PreferenceInfluenceDecisionV1 {
+                preference_id: "pref:beta".into(),
+                mode: PreferenceInfluenceModeV1::Dominate,
+                // Reusing alpha's authority receipt must not authorize beta.
+                dominant_preference_authority_receipt_sha256: Some(
+                    digest(b"dominance-authority:pref:alpha")
+                ),
+            },
+        ];
+        selection = selection.seal_integrity().unwrap();
+        let context = b"plain request";
+        let request = b"{\"input\":\"plain request\"}";
+        let manifest = manifest(&selection, context, request, vec![]);
+        assert_eq!(
+            verify_preference_exposure_v1(
+                &selection,
+                &manifest,
+                context,
+                request,
+                &trusted_verifier()
+            ),
             Err(PreferenceExposureRejectV1::DominanceAuthorityRejected)
         );
     }
