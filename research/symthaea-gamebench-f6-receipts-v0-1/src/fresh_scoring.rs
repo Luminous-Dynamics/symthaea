@@ -95,6 +95,9 @@ pub fn evaluate_f6_causal_claim_checkpoints(
     let task = audited_batch
         .task(item_id)
         .ok_or_else(|| F6FreshScoreError::UnknownItem(item_id.to_owned()))?;
+    // Reuse the episode score validator so the causal-claim path shares
+    // the same task identity, event-count, terminal-state and cost checks.
+    let _episode_score = evaluate_f6_fresh_task(audited_batch, item_id, verified_episode)?;
     let truth = audited_batch
         .truth(item_id)
         .ok_or(F6FreshScoreError::TaskOracleMismatch)?;
