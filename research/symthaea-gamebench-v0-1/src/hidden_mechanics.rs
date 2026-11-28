@@ -13,6 +13,8 @@ use crate::{Action, Position, TerminalStatus};
 pub enum SwitchEffect {
     OpenNorthGate,
     OpenEastGate,
+    /// Out-of-family control: the switch is consumed but neither known gate opens.
+    OpenNeitherGate,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -150,6 +152,7 @@ impl HiddenMechanicsGame {
                 match self.hidden_effect {
                     SwitchEffect::OpenNorthGate => self.state.north_gate_open = true,
                     SwitchEffect::OpenEastGate => self.state.east_gate_open = true,
+                    SwitchEffect::OpenNeitherGate => {}
                 }
                 self.state.switch_used = true;
                 rule_intervened = true;
@@ -230,6 +233,26 @@ mod tests {
     }
 
     #[test]
+    fn out_of_family_switch_consumes_the_intervention_without_opening_either_gate() {
+        let mut game = HiddenMechanicsGame::new(SwitchEffect::OpenNeitherGate, 5)
+            .expect("valid out-of-family world");
+        let initial = game.observe();
+        let transition = game
+            .step(HiddenAction::UseSwitch)
+            .expect("no-gate switch still consumes an action");
+
+        assert_eq!(initial, HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 5)
+            .expect("known world")
+            .observe());
+        assert!(transition.rule_intervened);
+        assert!(!transition.observation.north_gate_open);
+        assert!(!transition.observation.east_gate_open);
+        assert!(!transition.observation.switch_available);
+        assert_eq!(transition.state.elapsed_actions, 1);
+        assert_eq!(transition.observation.remaining_actions, 4);
+    }
+
+    #[test]
     fn no_probe_control_does_not_allow_entry_through_closed_gate() {
         let mut game = HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 4).expect("world");
         let result = game
@@ -275,6 +298,7 @@ mod tests {
         let debug = format!("{game:?}");
         assert!(!debug.contains("OpenNorthGate"));
         assert!(!debug.contains("OpenEastGate"));
+        assert!(!debug.contains("OpenNeitherGate"));
     }
 
     #[test]
