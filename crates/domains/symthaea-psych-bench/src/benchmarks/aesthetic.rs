@@ -13,7 +13,7 @@
 //! (participant/rater and item), e.g. with a two-way cluster bootstrap. Treating
 //! every rating as independent will generally understate uncertainty.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::fmt;
 use std::io::Read;
 
