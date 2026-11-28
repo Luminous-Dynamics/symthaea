@@ -59,3 +59,8 @@ MON058-FAULT-MATRIX-v0.1.json defines 12 positive, negative and indeterminate co
 ## Follow-up
 
 MON-059 (#14371) adds a real Kafka consumer-group process, database-commit/offset-commit crash tests, rebalance/fencing controls, and reconciliation of Debezium transaction metadata into MON-056 typed partition/source cuts. MON-051 (#14286) owns the preregistered matched cross-vendor experiment.
+
+
+## Follow-up
+
+MON-059 (#14371) adds a real Kafka consumer-group process, database-commit/offset-commit crash tests, rebalance/fencing controls, and reconciliation of Debezium transaction metadata into MON-056 typed partition/source cuts. MON-051 (#14286) owns the preregistered matched cross-vendor experiment.
