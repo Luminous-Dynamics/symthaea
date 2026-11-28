@@ -69,7 +69,7 @@ The new `src/dsec.rs` module adds a prior-free, finite-support cost frontier ove
 - An empty frontier is explicitly infeasible. Zero-cost stop policies remain on the frontier when the current information is already decision-sufficient.
 - The frontier is evaluator-only; complete policy trees and support sets are not candidate-visible and do not authorize physical interventions.
 
-Six DSEC Rust tests are authored for zero-probe action equivalence, decision-sensitive intervention, terminal-decision tie preservation, exact versus epsilon stopping, incomparable resource vectors, and explicit infeasibility. These tests and the changed sequential enumerator are not yet executed. The DSEC enumerator is bounded by the existing exhaustive-policy work cap and can grow exponentially; it is a tiny-world reference, not a scalable general planner.
+Seven DSEC Rust tests are authored for zero-probe action equivalence, decision-sensitive intervention, terminal-decision tie preservation, exact versus epsilon stopping, incomparable resource vectors, and explicit infeasibility. These tests and the changed sequential enumerator are not yet executed. The DSEC enumerator is bounded by the existing exhaustive-policy work cap and can grow exponentially; it is a tiny-world reference, not a scalable general planner.
 
 The metric is named DSEC for this benchmark proposal; the research claim is not that decision-aware experimental design is new. The intended contribution is an executable finite-support, state-changing-intervention frontier with independently enumerated policy alternatives and component-wise worst-case resource costs.
 
