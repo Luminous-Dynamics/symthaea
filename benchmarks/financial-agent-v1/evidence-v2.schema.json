@@ -22,7 +22,8 @@
     "revision",
     "access_class",
     "payload_ref",
-    "qualification"
+    "qualification",
+    "retrieved_at"
   ],
   "properties": {
     "schema_version": {
@@ -617,5 +618,51 @@
       ],
       "unevaluatedProperties": false
     }
-  }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "qualification": {
+            "enum": [
+              "historical_confirmation",
+              "prospective_shadow"
+            ]
+          }
+        },
+        "required": [
+          "qualification"
+        ]
+      },
+      "then": {
+        "properties": {
+          "availability": {
+            "properties": {
+              "precision": {
+                "const": "exact_instant"
+              },
+              "proof": {
+                "properties": {
+                  "state": {
+                    "const": "verified"
+                  }
+                }
+              }
+            }
+          },
+          "rights_authorization": {
+            "properties": {
+              "proof": {
+                "properties": {
+                  "state": {
+                    "const": "verified"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
 }
