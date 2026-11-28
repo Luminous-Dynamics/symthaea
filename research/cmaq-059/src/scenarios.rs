@@ -169,8 +169,25 @@ pub fn generate_stream(
     config: &ScenarioConfig,
     replicate_id: u64,
 ) -> Result<GeneratedStream, CalibrationError> {
+    generate_stream_named(experiment_id, config, config.kind.id(), replicate_id)
+}
+
+/// Generate a scenario with an explicit preregistered scenario identity.
+///
+/// Use this when one base scenario family has multiple registered parameter
+/// cells (for example covariate dimensions 10/50/100). The identity enters the
+/// arm-independent seed and stream digest, so different parameter cells do not
+/// accidentally reuse a seed while all arms within a cell still share streams.
+pub fn generate_stream_named(
+    experiment_id: &str,
+    config: &ScenarioConfig,
+    scenario_id: &str,
+    replicate_id: u64,
+) -> Result<GeneratedStream, CalibrationError> {
+    if scenario_id.trim().is_empty() || scenario_id.len() > 512 {
+        return Err(CalibrationError::InvalidScenarioConfig);
+    }
     config.validate()?;
-    let scenario_id = config.kind.id();
     let seed = paired_stream_seed(experiment_id, scenario_id, replicate_id)?;
     let seed_sha256 = seed_hex(&seed);
     let mut rng = ChaCha20Rng::from_seed(seed);
