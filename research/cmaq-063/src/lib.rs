@@ -61,6 +61,10 @@ pub struct ArmDeclaration {
     pub arm_id: String,
     pub method_family: String,
     pub commit_sha: String,
+    /// Dependency lockfile digest for the exact compiled method source.
+    pub dependency_lock_sha256: String,
+    /// Content digest of the method's fixed/adaptive policy configuration.
+    pub policy_sha256: String,
     pub configuration_sha256: String,
 }
 
@@ -70,6 +74,10 @@ pub struct ScenarioDeclaration {
     pub scenario_id: String,
     pub kind: ScenarioKind,
     pub generator_sha256: String,
+    /// Digest of the exact scenario parameters, DGP and PRNG configuration.
+    pub scenario_config_sha256: String,
+    /// Optional external data/source manifest; null for generated scenarios.
+    pub source_data_manifest_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -167,6 +175,18 @@ impl QualificationManifest {
             if !valid_git_sha(&arm.commit_sha) {
                 issues.push(ManifestIssue::new("commit_sha", format!("invalid code commit SHA for {}", arm.arm_id)));
             }
+            if !valid_sha256(&arm.dependency_lock_sha256) {
+                issues.push(ManifestIssue::new(
+                    "dependency_lock_sha256",
+                    format!("invalid dependency lockfile digest for {}", arm.arm_id),
+                ));
+            }
+            if !valid_sha256(&arm.policy_sha256) {
+                issues.push(ManifestIssue::new(
+                    "policy_sha256",
+                    format!("invalid policy digest for {}", arm.arm_id),
+                ));
+            }
             if !valid_sha256(&arm.configuration_sha256) {
                 issues.push(ManifestIssue::new("configuration_sha256", format!("invalid configuration digest for {}", arm.arm_id)));
             }
@@ -186,6 +206,18 @@ impl QualificationManifest {
                 issues.push(ManifestIssue::new(
                     "generator_sha256",
                     format!("invalid generator digest for {}", scenario.scenario_id),
+                ));
+            }
+            if !valid_sha256(&scenario.scenario_config_sha256) {
+                issues.push(ManifestIssue::new(
+                    "scenario_config_sha256",
+                    format!("invalid scenario configuration digest for {}", scenario.scenario_id),
+                ));
+            }
+            if scenario.source_data_manifest_sha256.as_deref().is_some_and(|value| !valid_sha256(value)) {
+                issues.push(ManifestIssue::new(
+                    "source_data_manifest_sha256",
+                    format!("invalid source data manifest digest for {}", scenario.scenario_id),
                 ));
             }
         }
@@ -395,12 +427,16 @@ mod tests {
                 arm_id: "c058".into(),
                 method_family: "CMAQ-058".into(),
                 commit_sha: "a".repeat(40),
+                dependency_lock_sha256: "c".repeat(64),
+                policy_sha256: "d".repeat(64),
                 configuration_sha256: "b".repeat(64),
             }],
             scenarios: vec![ScenarioDeclaration {
                 scenario_id: "equal-conditional-iid".into(),
                 kind: ScenarioKind::Null,
                 generator_sha256: "c".repeat(64),
+                scenario_config_sha256: "e".repeat(64),
+                source_data_manifest_sha256: None,
             }],
             horizons: vec![128],
             alphas: vec![RationalAlpha { numerator: 1, denominator: 20 }],
@@ -448,6 +484,26 @@ mod tests {
         let mut changed_seed_contract = manifest.clone();
         changed_seed_contract.stream_seed_contract.includes_arm_identity = true;
         assert_ne!(changed_seed_contract.manifest_sha256().unwrap(), original);
+    }
+
+    #[test]
+    fn dependency_policy_and_scenario_config_digests_are_required() {
+        let mut manifest = smoke_manifest();
+        manifest.arms[0].dependency_lock_sha256 = "not-a-digest".into();
+        manifest.arms[0].policy_sha256.clear();
+        manifest.scenarios[0].scenario_config_sha256 = "also-not-a-digest".into();
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "dependency_lock_sha256"));
+        assert!(errors.iter().any(|error| error.code == "policy_sha256"));
+        assert!(errors.iter().any(|error| error.code == "scenario_config_sha256"));
+    }
+
+    #[test]
+    fn invalid_external_source_manifest_digest_is_rejected() {
+        let mut manifest = smoke_manifest();
+        manifest.scenarios[0].source_data_manifest_sha256 = Some("bad".into());
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "source_data_manifest_sha256"));
     }
 
     #[test]
