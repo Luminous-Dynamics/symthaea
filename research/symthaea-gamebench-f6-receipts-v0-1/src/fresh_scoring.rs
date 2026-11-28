@@ -116,6 +116,11 @@ pub struct F6CausalClaimCheckpointScore {
     pub mechanism_claim_precision: Option<f64>,
     pub unsupported_mechanism_claim_count: usize,
     pub out_of_family_compatible_world_count: usize,
+    pub candidate_retained_mechanism_count: usize,
+    pub candidate_declined_all_known_mechanisms: bool,
+    pub out_of_family_only_compatible: bool,
+    pub supported_open_world_abstention: bool,
+    pub premature_known_world_abstention: bool,
     pub score: CausalTwinScore,
 }
 
@@ -132,6 +137,9 @@ pub struct F6CausalClaimReport {
     pub decision_sensitive_checkpoint_count: usize,
     pub unresolved_checkpoint_count: usize,
     pub out_of_family_checkpoint_count: usize,
+    pub candidate_declined_mechanism_checkpoint_count: usize,
+    pub supported_open_world_abstention_count: usize,
+    pub premature_known_world_abstention_count: usize,
     pub decision_sufficient_action_count: usize,
     pub checkpoints: Vec<F6CausalClaimCheckpointScore>,
 }
@@ -225,12 +233,28 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             .retained_mechanism_variant_ids
             .len()
             .saturating_sub(score.retained_true_mechanism_count);
+        let candidate_retained_mechanism_count =
+            checkpoint.claim.retained_mechanism_variant_ids.len();
+        let candidate_declined_all_known_mechanisms =
+            candidate_retained_mechanism_count == 0;
+        let out_of_family_only_compatible = out_of_family_compatible_world_count > 0
+            && out_of_family_compatible_world_count == compatible_world_ids.len();
+        let supported_open_world_abstention =
+            candidate_declined_all_known_mechanisms && out_of_family_only_compatible;
+        let premature_known_world_abstention = candidate_declined_all_known_mechanisms
+            && out_of_family_compatible_world_count == 0
+            && !score.compatible_mechanism_variant_ids.is_empty();
         scored.push(F6CausalClaimCheckpointScore {
             after_event_count: checkpoint.after_event_count,
             compatible_world_ids,
             mechanism_claim_precision,
             unsupported_mechanism_claim_count,
             out_of_family_compatible_world_count,
+            candidate_retained_mechanism_count,
+            candidate_declined_all_known_mechanisms,
+            out_of_family_only_compatible,
+            supported_open_world_abstention,
+            premature_known_world_abstention,
             score,
         });
     }
@@ -263,6 +287,18 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         .iter()
         .filter(|checkpoint| checkpoint.out_of_family_compatible_world_count > 0)
         .count();
+    let candidate_declined_mechanism_checkpoint_count = scored
+        .iter()
+        .filter(|checkpoint| checkpoint.candidate_declined_all_known_mechanisms)
+        .count();
+    let supported_open_world_abstention_count = scored
+        .iter()
+        .filter(|checkpoint| checkpoint.supported_open_world_abstention)
+        .count();
+    let premature_known_world_abstention_count = scored
+        .iter()
+        .filter(|checkpoint| checkpoint.premature_known_world_abstention)
+        .count();
     let decision_sufficient_action_count = scored
         .iter()
         .filter(|checkpoint| {
@@ -287,6 +323,9 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         decision_sensitive_checkpoint_count,
         unresolved_checkpoint_count,
         out_of_family_checkpoint_count,
+        candidate_declined_mechanism_checkpoint_count,
+        supported_open_world_abstention_count,
+        premature_known_world_abstention_count,
         decision_sufficient_action_count,
         checkpoints: scored,
     })
@@ -1161,11 +1200,21 @@ mod tests {
         assert_eq!(causal.checkpoints[0].score.mechanism_set_coverage, None);
         assert_eq!(causal.checkpoints[0].mechanism_claim_precision, Some(0.0));
         assert_eq!(causal.checkpoints[0].unsupported_mechanism_claim_count, 2);
+        assert_eq!(causal.checkpoints[0].candidate_retained_mechanism_count, 2);
+        assert!(!causal.checkpoints[0].candidate_declined_all_known_mechanisms);
+        assert!(causal.checkpoints[0].out_of_family_only_compatible);
+        assert!(!causal.checkpoints[0].supported_open_world_abstention);
+        assert_eq!(causal.supported_open_world_abstention_count, 0);
         assert_eq!(
             causal.checkpoints[0].score.selected_action_is_common_optimal,
             None
         );
         assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
+        assert!(causal.checkpoints[0].candidate_declined_all_known_mechanisms);
+        assert!(causal.checkpoints[0].out_of_family_only_compatible);
+        assert!(causal.checkpoints[0].supported_open_world_abstention);
+        assert_eq!(causal.supported_open_world_abstention_count, 1);
+        assert_eq!(causal.premature_known_world_abstention_count, 0);
     }
 
     #[test]
@@ -1201,6 +1250,34 @@ mod tests {
         assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(0.5));
         assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 1);
         assert!(!score.checkpoints[0].score.false_unique_claim);
+    }
+
+    #[test]
+    fn empty_mechanism_claim_on_a_known_world_is_not_credited_as_ood_detection() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = optimal_route_for_effect(&mut executor, effect);
+        let report = apply(&events, &executor, &task, effect);
+        let causal = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &[F6CandidateClaimCheckpoint {
+                after_event_count: 1,
+                claim: causal_claim(&[], None),
+            }],
+        )
+        .expect("known-world empty-support claim");
+
+        assert_eq!(causal.checkpoints[0].compatible_world_ids.len(), 1);
+        assert_eq!(causal.checkpoints[0].out_of_family_compatible_world_count, 0);
+        assert!(causal.checkpoints[0].candidate_declined_all_known_mechanisms);
+        assert!(!causal.checkpoints[0].out_of_family_only_compatible);
+        assert!(!causal.checkpoints[0].supported_open_world_abstention);
+        assert!(causal.checkpoints[0].premature_known_world_abstention);
+        assert_eq!(causal.candidate_declined_mechanism_checkpoint_count, 1);
+        assert_eq!(causal.supported_open_world_abstention_count, 0);
+        assert_eq!(causal.premature_known_world_abstention_count, 1);
     }
 
     #[test]
