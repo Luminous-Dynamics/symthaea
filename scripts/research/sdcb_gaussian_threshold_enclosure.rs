@@ -491,7 +491,7 @@ mod tests {
     fn assert_contains_decimal(enclosure: Iv, expected: &str) {
         let reference = parse_fixed(expected).expect("valid reference decimal");
         assert!(
-            enclosure.lo <= reference.hi && reference.lo <= enclosure.hi,
+            enclosure.lo <= reference.lo && reference.hi <= enclosure.hi,
             "enclosure {enclosure} did not contain reference {reference}"
         );
     }
