@@ -10,9 +10,9 @@
 use std::collections::BTreeSet;
 
 use blake3::Hasher;
-use ed25519_dalek::{Signature, Signer, SigningKey, Verifier, VerifyingKey};
+use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use symthaea_gamebench::{
-    HiddenAction, HiddenMechanicsError, HiddenMechanicsGame, HiddenMechanicsObservation,
+    HiddenAction, HiddenMechanicsGame, HiddenMechanicsObservation,
     HiddenMechanicsTransition, SwitchEffect, TerminalStatus,
 };
 
@@ -101,6 +101,9 @@ pub enum F6ReceiptError {
     EmptyIdentifier(&'static str),
     DuplicateInvocation(String),
     SequenceExhausted,
+    SequenceOutOfRange(u64),
+    ResourceContinuityMismatch { sequence: u64 },
+    ObservationResourceMismatch { sequence: u64 },
     GameStepRejected(String),
     UnsupportedSchema(u16),
     SequenceMismatch { expected: u64, actual: u64 },
@@ -203,17 +206,17 @@ impl F6ReceiptExecutor {
             .step(action)
             .map_err(|error| F6ReceiptError::GameStepRejected(error.to_string()))?;
 
-        let mut event = build_event(
-            &self.environment_source_revision,
-            &self.run_id,
-            &self.episode_id,
-            self.next_sequence,
-            &invocation_id,
+        let mut event = build_event(F6EventContext {
+            environment_source_revision: &self.environment_source_revision,
+            run_id: &self.run_id,
+            episode_id: &self.episode_id,
+            sequence: self.next_sequence,
+            invocation_id: &invocation_id,
             action,
-            self.previous_event_hash,
+            previous_event_hash: self.previous_event_hash,
             before,
             transition,
-        );
+        });
         event.event_hash = hash_event(&event);
         event.signature = self.signing_key.sign(&event.event_hash).to_bytes();
 
@@ -235,6 +238,8 @@ pub fn verify_f6_chain(
     let mut expected_run: Option<&str> = None;
     let mut expected_episode: Option<&str> = None;
     let mut expected_revision: Option<&str> = None;
+    let mut previous_remaining_resource: Option<u32> = None;
+    let mut consumed_invocations = BTreeSet::new();
 
     for event in events {
         if event.sequence != expected_sequence {
@@ -277,6 +282,19 @@ pub fn verify_f6_chain(
         }
 
         verify_event(event, verifying_key)?;
+        if !consumed_invocations.insert(event.invocation_id.as_str()) {
+            return Err(F6ReceiptError::DuplicateInvocation(
+                event.invocation_id.clone(),
+            ));
+        }
+        if previous_remaining_resource
+            .is_some_and(|remaining| remaining != event.remaining_resource_before)
+        {
+            return Err(F6ReceiptError::ResourceContinuityMismatch {
+                sequence: event.sequence,
+            });
+        }
+        previous_remaining_resource = Some(event.remaining_resource_after);
         previous_hash = event.event_hash;
         expected_sequence = expected_sequence
             .checked_add(1)
@@ -305,17 +323,17 @@ pub fn verify_f6_replay(
             .map_err(|_| F6ReceiptError::ReplayMismatch {
                 sequence: event.sequence,
             })?;
-        let expected = build_event(
-            &event.environment_source_revision,
-            &event.run_id,
-            &event.episode_id,
-            event.sequence,
-            &event.invocation_id,
-            event.action,
+        let expected = build_event(F6EventContext {
+            environment_source_revision: &event.environment_source_revision,
+            run_id: &event.run_id,
+            episode_id: &event.episode_id,
+            sequence: event.sequence,
+            invocation_id: &event.invocation_id,
+            action: event.action,
             previous_event_hash,
             before,
             transition,
-        );
+        });
         if expected.canonical_bytes() != event.canonical_bytes() {
             return Err(F6ReceiptError::ReplayMismatch {
                 sequence: event.sequence,
@@ -365,12 +383,22 @@ fn verify_event(
             reason: "unsupported side-effect class",
         });
     }
-    if event.applied_at_step != event.issued_at_step
-        || event.observed_at_step != event.issued_at_step.saturating_add(1)
+    let expected_step = u32::try_from(event.sequence)
+        .map_err(|_| F6ReceiptError::SequenceOutOfRange(event.sequence))?;
+    if event.issued_at_step != expected_step
+        || event.applied_at_step != expected_step
+        || event.observed_at_step != expected_step.saturating_add(1)
     {
         return Err(F6ReceiptError::EventInvariantViolation {
             sequence: event.sequence,
-            reason: "F6 action timing is not the expected single-step transition",
+            reason: "F6 logical step does not match event sequence",
+        });
+    }
+    if event.before_observation.remaining_actions != event.remaining_resource_before
+        || event.after_observation.remaining_actions != event.remaining_resource_after
+    {
+        return Err(F6ReceiptError::ObservationResourceMismatch {
+            sequence: event.sequence,
         });
     }
     if event.resource_unit != "action"
@@ -409,17 +437,30 @@ fn verify_event(
         })
 }
 
-fn build_event(
-    environment_source_revision: &str,
-    run_id: &str,
-    episode_id: &str,
+struct F6EventContext<'a> {
+    environment_source_revision: &'a str,
+    run_id: &'a str,
+    episode_id: &'a str,
     sequence: u64,
-    invocation_id: &str,
+    invocation_id: &'a str,
     action: HiddenAction,
     previous_event_hash: [u8; 32],
     before: HiddenMechanicsObservation,
     transition: HiddenMechanicsTransition,
-) -> F6AuthenticatedEvent {
+}
+
+fn build_event(context: F6EventContext<'_>) -> F6AuthenticatedEvent {
+    let F6EventContext {
+        environment_source_revision,
+        run_id,
+        episode_id,
+        sequence,
+        invocation_id,
+        action,
+        previous_event_hash,
+        before,
+        transition,
+    } = context;
     let (action_id, intervention_id) = action_identity(action);
     F6AuthenticatedEvent {
         schema_version: F6_EVENT_SCHEMA_VERSION,
