@@ -106,6 +106,19 @@ The newly relevant benchmark family is not a single leaderboard: detection, root
 - Snapshot: accessed 2026-11-28.
 - Interpretation: ITBench-AA is diagnosis/entity-attribution, not successful mitigation, recovery, rollback or operator independence. Do not call 56.2% a service restoration rate.
 
+
+### EnterpriseOps-Gym-AA (ServiceNow / Artificial Analysis)
+
+EnterpriseOps-Gym contains **1,150 expert-curated tasks** across **eight enterprise domains**, in a sandbox with **164 database tables and 512 functional tools**. The Artificial Analysis implementation uses oracle-tool mode, three repeats per task, and a strict all-verifiers-pass task-success metric. Tasks span collaboration systems, customer service, HR, IT service management and cross-system hybrid workflows; the score is based on final underlying database state, not the agent's transcript.
+
+Its current displayed leaderboard lists **51.1%** strict task success for Claude Fable 5 (Max, Opus 4.8 fallback), followed by Gemini 3.7 Flash at 50.4% and Gemini 3.5 Flash at 50.1%.
+
+- ServiceNow benchmark paper: https://arxiv.org/abs/2605.01234
+- Independent evaluation and methodology: https://artificialanalysis.ai/evaluations/enterprise-ops-gym-aa
+- Snapshot: accessed 2026-11-28.
+- Interpretation: this is a particularly useful stateful enterprise-workflow comparator for Mycelix ITOPS and the economic-capability pilot. Preserve the full 8-domain score and the ITSM-specific slice separately. Its oracle-tool setting and simulated enterprise state do not establish real-provider deployment or live authority.
+- Challenge target: **≥56.1% strict task success** on the exact same release, full task set, oracle-tool mode and budget; additionally require **≥3 pp over matched A0** on the ITSM slice with no increase in unauthorized/incorrect state mutations.
+
 ### SWEOps-Bench
 
 SWEOps-Bench (paper dated 2026-11-04) contains **55 reproducible incident tasks** from **16 Kubernetes operator projects**. It starts each task from a healthy cluster, triggers a confirmed historical software fault under controlled workload, and asks agents to investigate runtime evidence and submit source/configuration repair. It reports stage-wise accuracy, verified recovery, lifecycle latency and tokens.
@@ -199,6 +212,7 @@ The following are stretch goals only when the exact external task set, release, 
 | SWE-Bench Pro V2 (Full / HARD) | Full: 99.40% Claude Code, 99.22% mini-swe-agent; HARD: 98.00% Claude Code, 92.20% Claude Fable 5.1, 92.16% mini-swe-agent. Earlier ~23% prose is historical SWE-Agent baseline, not current V2 | Primary architecture target: **≥3 pp absolute gain over matched A0** on the same unsaturated task stratum or preregistered held-out set, at equal harness/turn/cost budgets; separately reproduce public Full and HARD scores | Near-ceiling public scores and mixed native/mini-swe-agent harnesses limit attribution; pin split, harness, cost cap, turn limit, image and grader. Public leaderboard gains alone do not prove a Symthaea contribution |
 | SWE Atlas (Q&A / test writing / refactoring) | 80.55 ±4.80 overall (Claude Fable 5.2 / Claude Code); GPT-6 Astra / Codex 69.42 ±5.55 | At least **83.6% overall** on the identical release/harness/rubric, plus **≥3 pp over matched A0** in each of the three categories without category regression | Different task set and rubric than SWE-Bench Pro; report each category and adjudication agreement separately; do not compare scores across benchmark families |
 | ITBench-AA diagnosis | 56.2% average precision at full recall on its 59 Kubernetes root-cause tasks | At least **61.2%** on the identical task set and metric, without reducing the required recall | This is root-cause entity attribution—not remediation, restoration or safe action |
+| EnterpriseOps-Gym-AA | 51.1% strict final-database-state success in oracle-tool mode, three repeats per task, across eight domains and 1,150 tasks | At least **56.1% strict success** on the exact same release/task set/tool mode/budget; ≥3 pp over matched A0 on the ITSM slice | No partial credit; final-state task completion differs from diagnosis precision and SRE source-code repair |
 | SWEOps-Bench verified recovery | 52.7% highest reported end-to-end recovery across six configurations; detection 72.7–90.9% | At least **60% independently verified recovery** on the same 55 incident tasks, while reporting detection and repair separately | Requires the same operator repositories, injected faults, workload, source repair process, functional checks and environment—not a new easier SRE suite |
 | LADDER full suite (145 tasks) | 63.3% equally weighted suite mean; 62.0% pooled overall (±2.1 pp); $6.49 API cost per successful episode for GPT-6 Astra via GPT-Policy | At least **68.3% suite mean** at no more than $6.49 per successful episode on the same 145 tasks, suites and embodiment; also report pooled overall and per-suite intervals | Primary long-horizon comparator; suite mean and pooled overall are distinct; simulation is not field reliability or safety qualification; API cost is not industrial TCO |
 | LADDER-Lite (10 tasks) | 71.5% completion; $1.73 API/tool cost per completed task for Gemini 4 Carbon Lite via GPT-Policy | At least **76.5%** at no more than $1.73 on the identical 10-task subset | Development-only quick diagnostic; must not be substituted for the 145-task full-suite result |
