@@ -19,9 +19,9 @@ This is at-least-once delivery plus idempotent-effect assurance, not universal e
 
 ## Source evidence
 
-The prepare script adds a textual source_xid to ledger rows, creates an outbox table with a foreign key to the business event, creates a dedicated logical publication and grants the connector read access. The seed script inserts ledger rows and outbox records in one explicit source transaction. The transaction ID is persisted on both sides.
+The prepare script adds a textual source_xid to ledger rows using PostgreSQL pg_current_xact_id() (xid8), creates an outbox table with a foreign key to the business event, creates a dedicated logical publication and grants the connector read access. The seed script inserts ledger rows and outbox records in one explicit source transaction. The xid8 value is persisted on both sides and identifies the top-level transaction. It is a source-side durable join key; it is not the same representation as Debezium's transaction metadata ID, which includes the PostgreSQL transaction ID and an LSN.
 
-The payload includes stable event identity, batch, account, integer-cent delta and effect key. The CDC verifier compares a source-generated manifest to topic readback, reporting exact duplicate deliveries separately while rejecting missing, extra, conflicting and mismatched events. The current batch profile expects one source transaction ID.
+The payload includes stable event identity, batch, account, integer-cent delta and effect key. The CDC verifier compares a source-generated manifest to topic readback, reporting exact duplicate deliveries separately while rejecting missing, extra, conflicting and mismatched events. The current batch profile expects one source xid8. Although the connector requests Debezium transaction metadata, v0.1 does not yet consume and reconcile its BEGIN/END topic or per-event total_order; this is explicitly deferred to MON-059. Debezium only provides transaction metadata for transactions that occur after the connector is deployed, so the first snapshot is not a historical transaction-boundary witness.
 
 ## Consumer evidence
 
@@ -54,3 +54,8 @@ v0.1 does not establish real Kafka group commits, offset acknowledgement, rebala
 ## Fault corpus and validation
 
 MON058-FAULT-MATRIX-v0.1.json defines 12 positive, negative and indeterminate control seeds. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
+
+
+## Follow-up
+
+MON-059 (#14371) adds a real Kafka consumer-group process, database-commit/offset-commit crash tests, rebalance/fencing controls, and reconciliation of Debezium transaction metadata into MON-056 typed partition/source cuts. MON-051 (#14286) owns the preregistered matched cross-vendor experiment.
