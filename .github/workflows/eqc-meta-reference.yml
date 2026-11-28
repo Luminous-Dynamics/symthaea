@@ -81,6 +81,7 @@ jobs:
             .gates_passed == .gates_total and
             .coverage.uncovered_strata == 1 and
             .coverage.unknown_strata == 1 and
+            (.holdouts.holdout_kinds | length) == 4 and
             .holdouts.independence_status == "UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED"
           ' "$RUNNER_TEMP/eqc-meta-evaluation-report.json" >/dev/null
           cat "$RUNNER_TEMP/eqc-meta-evaluation-report.json"
