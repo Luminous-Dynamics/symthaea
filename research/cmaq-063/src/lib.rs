@@ -497,6 +497,10 @@ mod tests {
         let mut changed_scenario = manifest.clone();
         changed_scenario.scenarios[0].scenario_config_sha256 = "f".repeat(64);
         assert_ne!(changed_scenario.manifest_sha256().unwrap(), original);
+
+        let mut changed_runtime = manifest.clone();
+        changed_runtime.arms[0].runtime_environment_sha256 = "1".repeat(64);
+        assert_ne!(changed_runtime.manifest_sha256().unwrap(), original);
     }
 
     #[test]
