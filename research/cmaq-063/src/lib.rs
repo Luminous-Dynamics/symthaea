@@ -326,7 +326,7 @@ impl QualificationManifest {
         }
 
         let mut observed_cells = HashSet::new();
-        let mut paired_replicate_counts: HashMap<(String, u64, RationalAlpha), u64> =
+        let mut paired_replicate_counts: HashMap<(String, u64), u64> =
             HashMap::new();
         for cell in &self.cells {
             if !arm_ids.contains(cell.arm_id.as_str()) {
@@ -353,21 +353,15 @@ impl QualificationManifest {
             if cell.replicates == 0 {
                 issues.push(ManifestIssue::new("replicates_zero", "cell replicate count must be positive"));
             }
-            let paired_key = (
-                cell.scenario_id.clone(),
-                cell.horizon,
-                cell.alpha.clone(),
-            );
+            let paired_key = (cell.scenario_id.clone(), cell.horizon);
             if let Some(previous) = paired_replicate_counts.get(&paired_key) {
                 if *previous != cell.replicates {
                     issues.push(ManifestIssue::new(
                         "unmatched_replicate_counts",
                         format!(
-                            "paired arms for scenario/horizon/alpha {}/{}/{}:{} require identical replicate counts ({} vs {})",
+                            "all arms and alpha levels for scenario/horizon {}/{} require identical replicate counts ({} vs {})",
                             cell.scenario_id,
                             cell.horizon,
-                            cell.alpha.numerator,
-                            cell.alpha.denominator,
                             previous,
                             cell.replicates,
                         ),
