@@ -937,7 +937,7 @@ pub fn ca_ocrc_risk_gap_bound_v1(
     let feedback = (policy.tracking_capacity as f64 + 1.0) / (f_max * horizon as f64);
     let x = ell / policy.tracking_capacity as f64;
     let capacity = if x > 0.0 {
-        (-policy.tracking_capacity as f64 * h_function(x)).exp()
+        (-(policy.tracking_capacity as f64) * h_function(x)).exp()
     } else {
         0.0
     };
@@ -969,7 +969,7 @@ pub fn optimize_ca_ocrc_proxy_policy_v1(
     let objective = |p: f64| {
         let x = maximum_delay as f64 * p / capacity as f64;
         let saturation = if x > 0.0 {
-            (-capacity as f64 * h_function(x)).exp()
+            (-(capacity as f64) * h_function(x)).exp()
         } else {
             0.0
         };
