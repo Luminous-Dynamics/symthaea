@@ -8,6 +8,8 @@
       "arm_id": "c058",
       "method_family": "CMAQ-058",
       "commit_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "dependency_lock_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "policy_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
       "configuration_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
     }
   ],
@@ -15,7 +17,9 @@
     {
       "scenario_id": "equal-conditional-iid",
       "kind": "null",
-      "generator_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+      "generator_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "scenario_config_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "source_data_manifest_sha256": null
     }
   ],
   "horizons": [128],
