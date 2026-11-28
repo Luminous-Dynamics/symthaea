@@ -292,3 +292,26 @@ The programme should be considered unsuccessful or materially revised if any of 
 - Benefits disappear on sealed compositions, OOD mechanisms or multi-step interventions.
 
 A negative result is useful: it narrows the causal capability claim and prevents the benchmark from rewarding a story unsupported by evidence.
+
+
+## 19. Selection bias, intervention timing, and randomized exploration
+
+The generator must not assume that intervention assignment is independent of the data-selection process. The ICLR 2025 work [When Selection Meets Intervention](https://proceedings.iclr.cc/paper_files/paper/2025/file/9edce07129d2ec4c511a8783eb3d81b5-Paper-Conference.pdf) argues that selection into an experiment and the timing/location of intervention can alter the resulting statistical patterns. Add benchmark families where:
+- only a selected subset of world states/units is eligible for intervention;
+- eligibility depends on observed history and may induce collider/selection effects;
+- delayed outcomes are censored or observed only after a policy-dependent interval;
+- the same physical intervention applied before versus after a state transition has different causal semantics;
+- intervention availability changes after prior action or observation.
+
+These are not merely nuisance variations; they change the identification and decision problem. The task manifest must declare the sampling/eligibility process and the exact intervention-time semantics.
+
+Also retain a resource-matched **random legal exploration** arm and consider randomized audit probes. The 2026 agent-based study [Against theory-motivated experimentation](https://journals.sagepub.com/doi/10.1177/26339137261421577) reports that random experiment choice can yield more informative and predictive theories than theory-driven strategies in its modeled scientific community. This is not evidence that random exploration universally dominates active design; it is a warning that adaptive, theory-guided data collection can reinforce selective attention or self-confirming hypotheses.
+
+Therefore:
+- compare no-probe, random legal intervention, structured coverage/randomization, entropy-greedy, cost-aware entropy, EVSI where justified, and robust DSEC-oriented policies at matched action/cost/risk budgets;
+- report support coverage, mechanism-family coverage, selection propensity/eligibility, and outcome censoring;
+- include a randomized-audit arm that probes outside the candidate's current favored hypotheses under a declared safety envelope;
+- distinguish random exploration's diagnostic role from its deployment suitability;
+- test for self-confirming loops where each chosen intervention makes disconfirming worlds less observable.
+
+A method should not be called superior merely because it gathers more information from the portion of the world it already expects to inspect.
