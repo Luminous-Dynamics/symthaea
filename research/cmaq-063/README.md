@@ -152,3 +152,29 @@ The verifier now checks common source identity across horizons as well as arms. 
 For `source_common_cause_block` designs, the independent-unit key is the pinned source-data manifest + source-block manifest + replicate/block index. It is not scenario ID + replicate ID. If several scenario definitions reuse the same physical source blocks, the plan and receipt summary count each block only once. The receipt validator requires the same canonical block ID for the same global source key and rejects a block ID reused for different replicate indices. Generated full-horizon streams continue to use scenario ID + replicate ID because their seed includes the scenario ID.
 
 This prevents multi-scenario variants, repeated windows or alternate labels from inflating the nominal independent sample size.
+
+
+## Resource receipts and SOTA comparison
+
+Each arm pins `resource_measurement_config_sha256`; every execution receipt carries the same digest and a strict `ResourceReceipt`. The resource receipt separates:
+- setup, warm-up, live and teardown wall time;
+- optional CPU time, peak memory, bytes ingested and transmitted;
+- optional sensor observations and wakeups;
+- optional host energy and sensor energy, each paired with an explicit measurement method (`cpu_rapl`, `gpu_nvml`, `external_power_meter`, or `estimated_model`);
+- named algorithm-specific work counters with explicit units (e.g. feature coordinates, kernel evaluations, KNN distance coordinates, sort comparisons, policy decisions).
+
+Missing telemetry remains `None`, not measured zero. An energy number without its measurement method is rejected. Estimated energy remains explicitly identified as model-estimated and must not be pooled with hardware-metered energy without a separate label. Fixed/adaptive acquisition requires sensor observation and wakeup counters.
+
+### Fair SOTA comparison protocol
+
+Do not rank methods on a single accuracy, delay or FLOP figure. Report a Pareto surface over:
+- achieved statistical error objective and its confidence bound (FWER, FDR, SupFDR, EOP, ARL0 or fixed-horizon Type-I — one declared class per leaderboard);
+- event recall/power and restricted/worst-group detection delay;
+- live and end-to-end latency (including setup/warm-up as a separate column);
+- CPU time, peak memory, algorithm work counters and bytes;
+- sensor observations, wakeups, maximum blind interval and measured energy;
+- provenance completeness and replayability.
+
+For QCD baselines, preserve each published objective: ARL0-constrained WADD/CADD is not silently scored as anytime FWER. For adaptive acquisition, compare at both matched achieved false-alarm behavior and matched sensor/resource budget. Compare the policy + evidence update pair, not just the scheduler. Where a baseline cannot support a requested guarantee, mark it incompatible rather than relabelling its empirical alert rate.
+
+The resource receipt validates internal structure and provenance, not meter calibration or hardware truth. The resource configuration digest must bind meter model, sampling interval, calibration date, power boundary, inclusion/exclusion rules, runtime instrumentation and overhead protocol. Publish raw telemetry and meter certificates alongside aggregate results.
