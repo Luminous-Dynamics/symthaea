@@ -1,0 +1,16 @@
+{
+ "version":"MON-056-v0.1","graph_complete":true,"cut_known":true,
+ "cuts":{
+  "pg:timeline-4":{"epoch":"timeline-4","start_inclusive":0,"end_exclusive":110,"known":true},
+  "kafka:orders-3:0":{"epoch":"topic-epoch-9","start_inclusive":0,"end_exclusive":51,"known":true}
+ },
+ "nodes":[
+  {"id":"db-commit-1","stream_id":"pg:timeline-4","stream_epoch":"timeline-4","position":100,"atomic_group":"tx-1","kind":"postgres-commit","timestamp_unix_nanos":100000},
+  {"id":"outbox-1","stream_id":"pg:timeline-4","stream_epoch":"timeline-4","position":101,"atomic_group":"tx-1","kind":"outbox-row","timestamp_unix_nanos":100100},
+  {"id":"cdc-1","stream_id":"kafka:orders-3:0","stream_epoch":"topic-epoch-9","position":50,"atomic_group":"tx-1","kind":"cdc-record","timestamp_unix_nanos":100200}
+ ],
+ "edges":[
+  {"predecessor":"db-commit-1","successor":"outbox-1","kind":"same-db-transaction","required":true},
+  {"predecessor":"outbox-1","successor":"cdc-1","kind":"cdc-publication","required":true}
+ ]
+}

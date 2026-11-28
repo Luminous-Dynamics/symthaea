@@ -1,0 +1,16 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema",
+ "$id":"https://luminousdynamics.org/schemas/mon056-input-v0.1.schema.json",
+ "title":"MON-056 Causal Recovery Cut Input","type":"object","additionalProperties":false,
+ "required":["version","graph_complete","cut_known","cuts","nodes","edges"],
+ "properties":{
+  "version":{"const":"MON-056-v0.1"},"graph_complete":{"type":"boolean"},"cut_known":{"type":"boolean"},
+  "cuts":{"type":"object","minProperties":1,"additionalProperties":{"$ref":"#/$defs/streamCut"}},
+  "nodes":{"type":"array","items":{"$ref":"#/$defs/node"}},"edges":{"type":"array","items":{"$ref":"#/$defs/edge"}}
+ },
+ "$defs":{
+  "streamCut":{"type":"object","additionalProperties":false,"required":["epoch","start_inclusive","end_exclusive","known"],"properties":{"epoch":{"type":"string"},"start_inclusive":{"type":"integer","minimum":0},"end_exclusive":{"type":"integer","minimum":0},"known":{"type":"boolean"}}},
+  "node":{"type":"object","additionalProperties":false,"required":["id","stream_id","stream_epoch","position","kind"],"properties":{"id":{"type":"string","minLength":1},"stream_id":{"type":"string","minLength":1},"stream_epoch":{"type":"string"},"position":{"type":"integer","minimum":0},"atomic_group":{"type":"string"},"kind":{"type":"string","minLength":1},"timestamp_unix_nanos":{"type":"integer"}}},
+  "edge":{"type":"object","additionalProperties":false,"required":["predecessor","successor","kind","required"],"properties":{"predecessor":{"type":"string","minLength":1},"successor":{"type":"string","minLength":1},"kind":{"type":"string","minLength":1},"required":{"type":"boolean"},"satisfied_by_base":{"type":"boolean"}}}
+ }
+}
