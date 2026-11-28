@@ -1093,6 +1093,7 @@ EOF
         };
 
         checks = {
+          nixward-benchmark-private-db-vm = import ./nix/tests/nixward-benchmark-private-db-vm.nix { inherit pkgs; };
           installer-iso-security = import ./nix/tests/installer-iso-security.nix { inherit pkgs; };
           eval-api-security = import ./nix/tests/eval-api-security.nix { inherit pkgs; };
           eval-service-module = import ./nix/tests/eval-service-module.nix { inherit pkgs; };
