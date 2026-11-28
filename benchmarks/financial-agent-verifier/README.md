@@ -47,6 +47,8 @@ The verifier checks relation family IDs against the manifest's `provenance_famil
 
 Fact assessment and trace support remain separate. A true-but-uncited claim is not converted into a supported trace. A supported fact requires an admissible relation of the correct polarity. Mixed/contested, insufficient, stale and not-evaluable dispositions remain distinct.
 
+Counterevidence is handled symmetrically: an admissible refutation prevents a claim from remaining `supported`; a possible refutation whose temporal disposition is INDETERMINATE also prevents definitive support. A claim cannot remain `contradicted` when admissible support exists, and a possible support with INDETERMINATE temporal status keeps the contradiction claim INDETERMINATE. The verifier does not silently resolve uncertainty in favour of either polarity.
+
 The verifier does not grant action authority. Proposal-versus-authorization and provider write controls remain owned by the Mycelix authority/effect contracts; no broker, order or provider write surface is added here. Financial research quality is not alpha, investment advice, portfolio return, or permission to act.
 
 ## Determinism and safety
