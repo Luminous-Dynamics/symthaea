@@ -1340,7 +1340,7 @@ mod tests {
 
     #[test]
     fn xacle_2027_development_adapter_preserves_raters_and_model_provenance() {
-        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A sunny beach,l1,model-a,Generator A,2\\na.wav,A sunny beach,l2,model-a,Generator A,9\\nb.wav,A piano solo,l1,model-a,Generator A,4\\nb.wav,A piano solo,l2,model-a,Generator A,8\\n";
+        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A sunny beach,l1,model-a,Generator A,2\na.wav,A sunny beach,l2,model-a,Generator A,9\nb.wav,A piano solo,l1,model-a,Generator A,4\nb.wav,A piano solo,l2,model-a,Generator A,8\n";
         let references =
             parse_xacle_2027_development_csv(csv.as_bytes(), &xacle_dev_columns()).unwrap();
         assert_eq!(references.len(), 4);
@@ -1372,13 +1372,13 @@ mod tests {
 
     #[test]
     fn xacle_2027_development_adapter_rejects_wrong_scale_and_metadata_drift() {
-        let out_of_range = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,11\\na.wav,A song,l2,model-a,Generator A,9\\n";
+        let out_of_range = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,11\na.wav,A song,l2,model-a,Generator A,9\n";
         assert!(matches!(
             parse_xacle_2027_development_csv(out_of_range.as_bytes(), &xacle_dev_columns()),
             Err(MusicAlignmentError::HumanScoreOutOfRange { .. })
         ));
 
-        let drift = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,2\\na.wav,A song,l2,model-b,Generator B,9\\n";
+        let drift = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,2\na.wav,A song,l2,model-b,Generator B,9\n";
         assert!(matches!(
             parse_xacle_2027_development_csv(drift.as_bytes(), &xacle_dev_columns()),
             Err(MusicAlignmentError::InconsistentItemGenerator { .. })
@@ -1387,7 +1387,7 @@ mod tests {
 
     #[test]
     fn xacle_join_fails_closed_on_missing_duplicate_and_extra_predictions() {
-        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\\na.wav,A song,l1,model-a,Generator A,2\\na.wav,A song,l2,model-a,Generator A,9\\nb.wav,A piano,l1,model-a,Generator A,4\\nb.wav,A piano,l2,model-a,Generator A,8\\n";
+        let csv = "wave_file_name,text,listener_id,model_id,model_name,score\na.wav,A song,l1,model-a,Generator A,2\na.wav,A song,l2,model-a,Generator A,9\nb.wav,A piano,l1,model-a,Generator A,4\nb.wav,A piano,l2,model-a,Generator A,8\n";
         let references =
             parse_xacle_2027_development_csv(csv.as_bytes(), &xacle_dev_columns()).unwrap();
 
@@ -1441,7 +1441,7 @@ mod tests {
 
     #[test]
     fn xacle_2027_blind_evaluation_parser_and_submission_writer_preserve_item_order() {
-        let csv = "wave_file_name,text\\n13500.wav,A guitar riff\\n13501.wav,Rain on a roof\\n";
+        let csv = "wave_file_name,text\n13500.wav,A guitar riff\n13501.wav,Rain on a roof\n";
         let items = parse_xacle_2027_evaluation_csv(csv.as_bytes()).unwrap();
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].item_id, "13500.wav");
@@ -1465,10 +1465,10 @@ mod tests {
         .unwrap();
         assert_eq!(
             payload,
-            "wave_file_name,predicted_score\\n13500.wav,6.5\\n13501.wav,7.25\\n"
+            "wave_file_name,predicted_score\n13500.wav,6.5\n13501.wav,7.25\n"
         );
 
-        let labels_leaked = "wave_file_name,text,model_id\\n13500.wav,A guitar riff,model-a\\n";
+        let labels_leaked = "wave_file_name,text,model_id\n13500.wav,A guitar riff,model-a\n";
         assert!(matches!(
             parse_xacle_2027_evaluation_csv(labels_leaked.as_bytes()),
             Err(MusicAlignmentError::Csv(_))
