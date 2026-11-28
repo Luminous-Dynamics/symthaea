@@ -56,6 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           jq empty docs/research/eqc-meta-evaluation-v0.1.schema.json
+          jq empty docs/research/eqc-meta-evaluation-report-v0.1.schema.json
           jq empty docs/research/eqc-meta-evaluation-v0.1.json
 
       - name: Check formatting
@@ -73,6 +74,7 @@ jobs:
           cargo run --locked --manifest-path tools/eqc-meta-reference/Cargo.toml -- \
             --input docs/research/eqc-meta-evaluation-v0.1.json \
             --schema docs/research/eqc-meta-evaluation-v0.1.schema.json \
+            --report-schema docs/research/eqc-meta-evaluation-report-v0.1.schema.json \
             --out "$RUNNER_TEMP/eqc-meta-evaluation-report.json"
           jq -e '
             .evaluation_mode == "CONTRACT_VALIDATION_ONLY_NOT_EXTERNAL_AUDIT" and
