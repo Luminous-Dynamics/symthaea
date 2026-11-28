@@ -30,13 +30,11 @@
       ],
       "dataset_adapters": [],
       "pending": [
-        "participant/item-clustered uncertainty",
+        "personalized and multiway outcome uncertainty estimates",
         "continuous-score adapter",
-        "registry-driven runner integration",
         "MSC/PAMELA/poetry dataset-specific adapters and pinned splits",
-        "registry-driven runner integration",
-        "two-way uncertainty for personalized and multiway outcomes",
-        "continuous-score adapter and dataset-specific pinned adapters"
+        "two-way clustered uncertainty for personalized outcomes",
+        "registry-driven runner integration"
       ],
       "claim_eligibility": {
         "human_normative": false,
