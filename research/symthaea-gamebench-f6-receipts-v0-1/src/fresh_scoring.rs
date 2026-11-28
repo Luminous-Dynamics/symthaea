@@ -637,6 +637,56 @@ mod tests {
     }
 
     #[test]
+    fn candidate_epistemic_hook_is_captured_as_an_event_count_checkpoint() {
+        struct ClaimingCandidate;
+        impl InteractiveCandidate<(), u8> for ClaimingCandidate {
+            type Error = std::convert::Infallible;
+
+            fn reset(&mut self) -> Result<(), Self::Error> {
+                Ok(())
+            }
+
+            fn decide(
+                &mut self,
+                input: crate::CandidateInput<'_, (), u8>,
+            ) -> Result<crate::CandidateDecision<u8>, Self::Error> {
+                Ok(crate::CandidateDecision {
+                    action: *input.legal_actions.first().unwrap_or(&0),
+                    confidence: None,
+                    forecasts: Vec::new(),
+                })
+            }
+
+            fn observe_transition(
+                &mut self,
+                _feedback: crate::CandidateFeedback<'_, (), u8>,
+            ) -> Result<(), Self::Error> {
+                Ok(())
+            }
+
+            fn epistemic_claim(&self) -> Option<CandidateEpistemicClaim> {
+                Some(CandidateEpistemicClaim {
+                    retained_mechanism_variant_ids: vec!["f6.opens_north".to_owned()],
+                    selected_action_id: Some("route.north".to_owned()),
+                })
+            }
+        }
+
+        let candidate = ClaimingCandidate;
+        let checkpoint = capture_f6_candidate_claim_checkpoint(&candidate, 1)
+            .expect("candidate emitted a claim");
+        assert_eq!(checkpoint.after_event_count, 1);
+        assert_eq!(
+            checkpoint.claim.retained_mechanism_variant_ids,
+            vec!["f6.opens_north".to_owned()]
+        );
+        assert_eq!(
+            checkpoint.claim.selected_action_id,
+            Some("route.north".to_owned())
+        );
+    }
+
+    #[test]
     fn false_unique_claim_is_detected_before_intervention_then_resolves_after_evidence() {
         let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
