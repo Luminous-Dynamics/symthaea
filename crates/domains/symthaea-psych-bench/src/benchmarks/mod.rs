@@ -4,6 +4,8 @@
 //! Psychological benchmark implementations.
 
 pub mod affect;
+pub mod aesthetic;
+pub mod aesthetic_preference;
 pub mod architecture;
 pub mod attention;
 pub mod binding;
@@ -14,6 +16,8 @@ pub mod coding;
 pub mod cogbench;
 pub mod consciousness;
 pub mod creativity;
+pub mod contemplative_agency;
+pub mod cognitive_ecology;
 pub mod executive;
 pub mod inhibition;
 pub mod institutional_reasoning;
@@ -22,7 +26,9 @@ pub mod mathematics;
 pub mod memory_agent;
 pub mod metacognition;
 pub mod motor;
+pub mod music_alignment;
 pub mod neuromod;
+pub mod preference_frontier;
 pub mod normative_integration;
 pub mod qualia_confidence;
 pub mod reasoning;
@@ -35,6 +41,7 @@ pub mod sustained_attention;
 pub mod tombench;
 pub mod ual;
 pub mod worm;
+pub mod xacle_2027;
 
 // Science benchmarks: always-on modules (ode_chaos, chemistry) +
 // feature-gated modules (nuclear_physics, materials_design).
