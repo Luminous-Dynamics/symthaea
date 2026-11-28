@@ -193,9 +193,8 @@ impl EncoderRenewalMonitor {
         &self.parent
     }
 
-    /// Encode the exact context/response tuple with one frozen encoder,
-    /// stage the next encoder version, commit the current pair through C058,
-    /// and only then accept the parent-bound receipt and advance the encoder.
+    /// In-memory convenience path. For crash recovery, prefer
+    /// `observe_pair_with_journal` and retain its JSONL event log.
     pub fn observe_pair(
         &mut self,
         sequence: u64,
@@ -203,6 +202,72 @@ impl EncoderRenewalMonitor {
         context: &[f64],
         raw_x: &[f64],
         raw_y: &[f64],
+    ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
+        self.observe_pair_inner(sequence, pair_id, context, raw_x, raw_y, None, None)
+    }
+
+    /// Commit one pair and append its exact inputs plus parent receipt to a
+    /// journal before allowing the encoder version to advance.
+    pub fn observe_pair_with_journal<J: EvidenceJournal>(
+        &mut self,
+        sequence: u64,
+        pair_id: &str,
+        context: &[f64],
+        raw_x: &[f64],
+        raw_y: &[f64],
+        journal: &mut J,
+    ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
+        self.observe_pair_inner(
+            sequence,
+            pair_id,
+            context,
+            raw_x,
+            raw_y,
+            Some(journal),
+            None,
+        )
+    }
+
+    /// Rebuild a fresh genesis monitor from a previously read journal.
+    /// Each record is replayed through the current encoder and C058 code; the
+    /// recomputed receipt must equal the stored receipt before replay advances.
+    pub fn replay_verified(
+        &mut self,
+        entries: &[EncoderRenewalJournalEntry],
+    ) -> Result<(), EncoderRenewalError> {
+        for entry in entries {
+            if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION
+                || entry.sequence != self.observations_seen().saturating_add(1)
+                || entry.encoder_version_before != self.encoder_version()
+                || entry.encoder_digest_before != self.encoder_digest()
+            {
+                return Err(EncoderRenewalError::ReplayMismatch(format!(
+                    "journal state identity mismatch at sequence {}",
+                    entry.sequence
+                )));
+            }
+            self.observe_pair_inner(
+                entry.sequence,
+                &entry.pair_id,
+                &entry.context,
+                &entry.raw_x,
+                &entry.raw_y,
+                None,
+                Some(&entry.receipt),
+            )?;
+        }
+        Ok(())
+    }
+
+    fn observe_pair_inner(
+        &mut self,
+        sequence: u64,
+        pair_id: &str,
+        context: &[f64],
+        raw_x: &[f64],
+        raw_y: &[f64],
+        mut journal: Option<&mut dyn EvidenceJournal>,
+        expected_receipt: Option<&EvidenceCommitReceipt>,
     ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
         if self.parent.is_quarantined() {
             return Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined));
@@ -227,6 +292,8 @@ impl EncoderRenewalMonitor {
         let parent = &mut self.parent;
         let mut committed_parent: Option<RenewalUpdate> = None;
         let mut parent_rejection: Option<String> = None;
+        let mut journal_error: Option<String> = None;
+        let mut replay_error: Option<String> = None;
 
         let receipt_result = self.encoder.commit_after_evidence_receipt(
             prepared,
@@ -240,10 +307,9 @@ impl EncoderRenewalMonitor {
                 ) {
                     Ok(update) => update,
                     Err(error) => {
-                        // C058 performs every fallible validation/calculation
-                        // before its child-policy commit. After that commit it
-                        // only assigns already-staged parent state, so an Err
-                        // from observe_pair is a guaranteed no-commit result.
+                        // C058 validates and stages every fallible operation
+                        // before committing its child policy; after that it
+                        // performs only already-staged in-memory assignments.
                         parent_rejection = Some(error.to_string());
                         return Err(EncoderError::EvidenceCommitRejected);
                     }
@@ -256,6 +322,35 @@ impl EncoderRenewalMonitor {
                     factor_digest,
                     evidence_trace_digest,
                 )?;
+
+                if let Some(expected) = expected_receipt {
+                    if expected != &receipt {
+                        replay_error = Some(format!(
+                            "recomputed parent receipt differs at sequence {}",
+                            sequence
+                        ));
+                        return Err(EncoderError::EvidenceReceiptMismatch);
+                    }
+                }
+
+                if let Some(journal_writer) = journal.as_deref_mut() {
+                    let entry = EncoderRenewalJournalEntry {
+                        schema_version: RENEWAL_JOURNAL_SCHEMA_VERSION.to_string(),
+                        sequence,
+                        pair_id: pair_id.to_string(),
+                        context: context.to_vec(),
+                        raw_x: raw_x.to_vec(),
+                        raw_y: raw_y.to_vec(),
+                        encoder_version_before,
+                        encoder_digest_before: encoder_digest_before.clone(),
+                        receipt: receipt.clone(),
+                    };
+                    if let Err(error) = journal_writer.append(&entry) {
+                        journal_error = Some(error);
+                        return Err(EncoderError::PersistenceOutcomeUncertain);
+                    }
+                }
+
                 committed_parent = Some(renewal);
                 Ok(receipt)
             },
@@ -268,6 +363,18 @@ impl EncoderRenewalMonitor {
                     parent_rejection.unwrap_or_else(|| {
                         "C058 rejected the transaction before committing".to_string()
                     }),
+                ));
+            }
+            Err(EncoderError::PersistenceOutcomeUncertain) => {
+                return Err(EncoderRenewalError::JournalWriteFailed(
+                    journal_error.unwrap_or_else(|| {
+                        "journal append outcome is uncertain".to_string()
+                    }),
+                ));
+            }
+            Err(EncoderError::EvidenceReceiptMismatch) if replay_error.is_some() => {
+                return Err(EncoderRenewalError::ReplayMismatch(
+                    replay_error.unwrap_or_else(|| "receipt mismatch during replay".to_string()),
                 ));
             }
             Err(error) => return Err(EncoderRenewalError::Encoder(error)),
