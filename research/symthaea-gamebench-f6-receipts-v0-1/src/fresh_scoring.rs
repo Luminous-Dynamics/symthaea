@@ -60,6 +60,10 @@ pub struct F6CausalClaimCheckpointScore {
     /// Derived by replaying each hidden world against the actual observed
     /// transition digests, never from the candidate's claimed support.
     pub compatible_world_ids: Vec<String>,
+    /// Fraction of candidate-retained mechanisms that remain compatible.
+    /// Complements recall-like mechanism_set_coverage in the bridge score.
+    pub mechanism_claim_precision: Option<f64>,
+    pub unsupported_mechanism_claim_count: usize,
     pub score: CausalTwinScore,
 }
 
@@ -147,9 +151,24 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             &checkpoint.claim,
         )
         .map_err(F6FreshScoreError::TransitionBridge)?;
+        let mechanism_claim_precision = if checkpoint.claim.retained_mechanism_variant_ids.is_empty() {
+            None
+        } else {
+            Some(
+                score.retained_true_mechanism_count as f64
+                    / checkpoint.claim.retained_mechanism_variant_ids.len() as f64,
+            )
+        };
+        let unsupported_mechanism_claim_count = checkpoint
+            .claim
+            .retained_mechanism_variant_ids
+            .len()
+            .saturating_sub(score.retained_true_mechanism_count);
         scored.push(F6CausalClaimCheckpointScore {
             after_event_count: checkpoint.after_event_count,
             compatible_world_ids,
+            mechanism_claim_precision,
+            unsupported_mechanism_claim_count,
             score,
         });
     }
@@ -637,6 +656,8 @@ mod tests {
             score.checkpoints[0].score.action_equivalence,
             ActionEquivalence::DecisionSensitive
         );
+        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(0.5));
+        assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 1);
         assert_eq!(
             score.checkpoints[1].compatible_world_ids.len(),
             1
@@ -650,6 +671,8 @@ mod tests {
             score.checkpoints[1].score.selected_action_is_common_optimal,
             Some(true)
         );
+        assert_eq!(score.checkpoints[1].mechanism_claim_precision, Some(1.0));
+        assert_eq!(score.checkpoints[1].unsupported_mechanism_claim_count, 0);
         assert_eq!(score.decision_sufficient_action_count, 1);
     }
 
@@ -681,8 +704,10 @@ mod tests {
         assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 1);
         assert_eq!(
             score.checkpoints[0].score.mechanism_set_coverage,
-            Some(0.0)
+            Some(1.0)
         );
+        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(0.5));
+        assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 1);
         assert!(!score.checkpoints[0].score.false_unique_claim);
     }
 
