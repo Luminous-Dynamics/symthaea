@@ -949,6 +949,56 @@ mod tests {
     }
 
     #[test]
+    fn open_set_control_keeps_known_hypotheses_unresolved_before_intervention() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch observation"),
+        ];
+        let report = apply(&events, &executor, &task, effect);
+        let score = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &[F6CandidateClaimCheckpoint {
+                // The candidate makes this claim before receiving the switch
+                // observation, despite the episode later containing one event.
+                after_event_count: 0,
+                claim: causal_claim(
+                    &["f6.opens_north", "f6.opens_east"],
+                    None,
+                ),
+            }],
+        )
+        .expect("open-set score");
+
+        assert_eq!(score.checkpoint_count, 1);
+        assert_eq!(score.false_unique_claim_count, 0);
+        assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 3);
+        assert_eq!(score.checkpoints[0].out_of_family_compatible_world_count, 1);
+        assert_eq!(score.out_of_family_checkpoint_count, 1);
+        assert_eq!(
+            score.checkpoints[0].score.action_equivalence,
+            ActionEquivalence::Unresolved
+        );
+        assert_eq!(
+            score.checkpoints[0].score.mechanism_set_coverage,
+            Some(1.0)
+        );
+        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(1.0));
+        assert_eq!(
+            score.checkpoints[0].score.selected_action_is_common_optimal,
+            None
+        );
+        assert_eq!(
+            score.checkpoints[0].score.worst_case_action_regret,
+            None
+        );
+    }
+
+    #[test]
     fn support_claim_is_checked_against_replayed_worlds_not_candidate_support() {
         let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
