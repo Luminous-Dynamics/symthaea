@@ -201,7 +201,7 @@ The active acquisition policies are:
 
 The Fisher selector is a Laplace/Fisher approximation, not exact Bayesian expected information gain. Batch planning does not condition on the human's actual response; a sequential experiment must collect each response, refit the TasteModel, and update covariance before asking the next question. Cost units are internal until calibrated to user effort.
 
-Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation.
+Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation. The module also includes `run_active_preference_session`, an offline sequential replay harness that chooses one comparison, only then reads the evaluator-held answer, updates the target-user TasteModel, and records held-out metrics at query counts 0…N. A test verifies that changing held-out labels cannot change acquisition order. The preference module currently contains 24 source-level tests.
 
 Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPEC_v0.1.md`.
 
