@@ -636,6 +636,23 @@ mod tests {
     }
 
     #[test]
+    fn manifest_entry_point_rejects_locked_dataset_development_use() {
+        let mut manifest = admitted_manifest();
+        manifest.tracks[0].split = crate::beat_benchmark::BeatDatasetSplit::Development;
+        manifest.tracks[0].purpose = crate::beat_benchmark::BeatDatasetPurpose::Development;
+        let result = score_mirex_valid_segments_from_manifest(
+            &manifest,
+            &"a".repeat(64),
+            "gtzan-0001",
+            &[5_000, 6_000, 7_000, 10_000, 11_000, 12_000],
+            &[5_000, 7_000, 10_000, 12_000],
+            &"b".repeat(64),
+            config(MirexSegmentBeatTrimPolicy::NoTrim),
+        );
+        assert_eq!(result.unwrap_err(), MirexValidSegmentError::BenchmarkManifestRejected);
+    }
+
+    #[test]
     fn manifest_entry_point_rejects_exploratory_only_overlap_evidence() {
         let mut manifest = admitted_manifest();
         manifest.tracks[0].overlap_audit =
