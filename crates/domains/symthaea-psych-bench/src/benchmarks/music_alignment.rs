@@ -219,6 +219,115 @@ pub fn score_music_alignment(
 }
 
 
+/// Score an item-level music-alignment predictor against every individual
+/// human listener rating. Do not average listener scores before calling this
+/// function: rating-level disagreements remain separate observations.
+///
+/// The same item may occur once per rater. Its verified generator ID and model
+/// prediction must be consistent across all its listener rows.
+pub fn score_music_alignment_rater_rows(
+    observations: &[MusicAlignmentRaterObservation],
+) -> Result<MusicAlignmentRaterReport, MusicAlignmentError> {
+    if observations.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut seen_pairs = HashSet::new();
+    let mut item_metadata: BTreeMap<String, (String, f64)> = BTreeMap::new();
+    let mut rater_ids = BTreeSet::new();
+    let mut by_generator: BTreeMap<String, Vec<MusicAlignmentRaterObservation>> =
+        BTreeMap::new();
+
+    for (index, observation) in observations.iter().enumerate() {
+        if observation.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index });
+        }
+        if observation.rater_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyRaterId { index });
+        }
+        if observation.generator_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyGeneratorId { index });
+        }
+        if !observation.human_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteHumanScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !observation.model_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteModelScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !seen_pairs.insert((observation.item_id.clone(), observation.rater_id.clone())) {
+            return Err(MusicAlignmentError::DuplicateRaterItem {
+                item_id: observation.item_id.clone(),
+                rater_id: observation.rater_id.clone(),
+            });
+        }
+
+        if let Some((generator_id, model_score)) = item_metadata.get(&observation.item_id) {
+            if generator_id != &observation.generator_id {
+                return Err(MusicAlignmentError::InconsistentItemGenerator {
+                    item_id: observation.item_id.clone(),
+                });
+            }
+            if (model_score - observation.model_score).abs() > 1e-12 {
+                return Err(MusicAlignmentError::InconsistentItemPrediction {
+                    item_id: observation.item_id.clone(),
+                });
+            }
+        } else {
+            item_metadata.insert(
+                observation.item_id.clone(),
+                (observation.generator_id.clone(), observation.model_score),
+            );
+        }
+
+        rater_ids.insert(observation.rater_id.clone());
+        by_generator
+            .entry(observation.generator_id.clone())
+            .or_default()
+            .push(observation.clone());
+    }
+
+    let overall = score_group("all_listener_ratings", observations)?;
+    let mut per_generator = BTreeMap::new();
+    for (generator_id, group) in by_generator {
+        per_generator.insert(generator_id.clone(), score_group(&generator_id, &group)?);
+    }
+
+    let generator_count = per_generator.len();
+    let generator_macro = MusicAlignmentGeneratorMacro {
+        generators: generator_count,
+        mean_spearman_rho: per_generator.values().map(|m| m.spearman_rho).sum::<f64>()
+            / generator_count as f64,
+        mean_kendall_tau_b: per_generator.values().map(|m| m.kendall_tau_b).sum::<f64>()
+            / generator_count as f64,
+        mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>()
+            / generator_count as f64,
+        mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>()
+            / generator_count as f64,
+        mean_root_mean_squared_error: per_generator
+            .values()
+            .map(|m| m.root_mean_squared_error)
+            .sum::<f64>()
+            / generator_count as f64,
+        worst_generator_spearman_rho: per_generator
+            .values()
+            .map(|m| m.spearman_rho)
+            .fold(f64::INFINITY, f64::min),
+    };
+
+    Ok(MusicAlignmentRaterReport {
+        items: item_metadata.len(),
+        raters: rater_ids.len(),
+        ratings: observations.len(),
+        overall,
+        generator_macro,
+        per_generator,
+    })
+}
+
 /// Construct one fold per generator. Every sample from the held-out synthesis
 /// system goes to test, while every other generator goes to train. This is the
 /// direct protocol for evaluating generalization to unseen generation systems.
@@ -387,6 +496,16 @@ impl ObservationScores for MusicAlignmentObservation {
     }
 }
 
+impl ObservationScores for MusicAlignmentRaterObservation {
+    fn human_score(&self) -> f64 {
+        self.human_score
+    }
+
+    fn model_score(&self) -> f64 {
+        self.model_score
+    }
+}
+
 fn is_constant(values: &[f64]) -> bool {
     values
         .first()
@@ -534,6 +653,86 @@ mod tests {
         assert_eq!(report.overall.observations, 6);
         assert_eq!(report.per_generator["generator-a"].spearman_rho, 1.0);
         assert_eq!(report.per_generator["generator-b"].spearman_rho, -1.0);
+    }
+
+    fn rater_observation(
+        item_id: &str,
+        rater_id: &str,
+        generator_id: &str,
+        human_score: f64,
+        model_score: f64,
+    ) -> MusicAlignmentRaterObservation {
+        MusicAlignmentRaterObservation {
+            item_id: item_id.to_owned(),
+            rater_id: rater_id.to_owned(),
+            generator_id: generator_id.to_owned(),
+            human_score,
+            model_score,
+        }
+    }
+
+    #[test]
+    fn rater_level_scorer_preserves_listener_disagreement() {
+        let rows = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r2", "gen-a", 9.0, 5.0),
+            rater_observation("item-b", "r1", "gen-a", 4.0, 6.0),
+            rater_observation("item-b", "r2", "gen-a", 8.0, 6.0),
+        ];
+        let report = score_music_alignment_rater_rows(&rows).unwrap();
+        assert_eq!(report.items, 2);
+        assert_eq!(report.raters, 2);
+        assert_eq!(report.ratings, 4);
+        assert_eq!(report.overall.observations, 4);
+        assert_eq!(report.per_generator["gen-a"].observations, 4);
+    }
+
+    #[test]
+    fn rater_level_scorer_rejects_duplicate_and_inconsistent_item_rows() {
+        let duplicate = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r1", "gen-a", 2.0, 5.0),
+        ];
+        assert!(matches!(
+            score_music_alignment_rater_rows(&duplicate),
+            Err(MusicAlignmentError::DuplicateRaterItem { .. })
+        ));
+
+        let conflicting_generator = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r2", "gen-b", 2.0, 5.0),
+        ];
+        assert!(matches!(
+            score_music_alignment_rater_rows(&conflicting_generator),
+            Err(MusicAlignmentError::InconsistentItemGenerator { .. })
+        ));
+
+        let conflicting_prediction = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r2", "gen-a", 2.0, 6.0),
+        ];
+        assert!(matches!(
+            score_music_alignment_rater_rows(&conflicting_prediction),
+            Err(MusicAlignmentError::InconsistentItemPrediction { .. })
+        ));
+    }
+
+    #[test]
+    fn rater_level_scorer_rejects_single_listener_and_non_finite_rows() {
+        let one_row = vec![rater_observation("item-a", "r1", "gen-a", 1.0, 5.0)];
+        assert!(matches!(
+            score_music_alignment_rater_rows(&one_row),
+            Err(MusicAlignmentError::TooFewObservations { .. })
+        ));
+
+        let non_finite = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-b", "r2", "gen-a", f64::NAN, 6.0),
+        ];
+        assert!(matches!(
+            score_music_alignment_rater_rows(&non_finite),
+            Err(MusicAlignmentError::NonFiniteHumanScore { .. })
+        ));
     }
 
     #[test]
