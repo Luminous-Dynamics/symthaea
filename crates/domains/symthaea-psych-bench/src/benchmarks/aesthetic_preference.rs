@@ -2339,6 +2339,233 @@ mod tests {
         ]
     }
 
+    fn trained_multiway_model() -> MultiwayPreferenceModel {
+        let mut model = MultiwayPreferenceModel::new(MultiwayPreferenceConfig {
+            learning_rate: 0.05,
+            l2: 1e-3,
+        })
+        .unwrap();
+        let high = AestheticScore::uniform(0.9);
+        let low = AestheticScore::uniform(0.1);
+        let balanced = AestheticScore::uniform(0.8);
+        let sparse = AestheticScore::uniform(0.1);
+
+        for _ in 0..400 {
+            model
+                .train_pairwise(
+                    &high,
+                    &low,
+                    MultiwayPairwiseResponse::PreferA,
+                    1.0,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+            model
+                .train_pairwise(
+                    &low,
+                    &high,
+                    MultiwayPairwiseResponse::PreferB,
+                    1.0,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+            model
+                .train_pairwise(
+                    &balanced,
+                    &balanced,
+                    MultiwayPairwiseResponse::Tie,
+                    1.0,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+            model
+                .train_pairwise(
+                    &sparse,
+                    &sparse,
+                    MultiwayPairwiseResponse::Neither,
+                    1.0,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+            model
+                .train_pairwise(
+                    &high,
+                    &low,
+                    MultiwayPairwiseResponse::InsufficientContext,
+                    0.0,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+        }
+        model
+    }
+
+    fn assert_probability_distribution(probabilities: &[f64; 5]) {
+        assert!(probabilities.iter().all(|value| value.is_finite() && *value >= 0.0));
+        assert!((probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn multiway_model_is_exactly_equivariant_to_swapping_a_and_b() {
+        let model = trained_multiway_model();
+        let item_a = AestheticScore::uniform(0.9);
+        let item_b = AestheticScore::uniform(0.2);
+        let forward = model
+            .predict("swap-query", &item_a, &item_b, 0.85)
+            .unwrap();
+        let reverse = model
+            .predict("swap-query", &item_b, &item_a, 0.85)
+            .unwrap();
+
+        assert_probability_distribution(&forward.probabilities);
+        assert_probability_distribution(&reverse.probabilities);
+        assert!((forward.probabilities[0] - reverse.probabilities[1]).abs() < 1e-12);
+        assert!((forward.probabilities[1] - reverse.probabilities[0]).abs() < 1e-12);
+        for index in 2..5 {
+            assert!((forward.probabilities[index] - reverse.probabilities[index]).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn multiway_model_learns_preference_tie_neither_and_missing_context() {
+        let model = trained_multiway_model();
+        let high = AestheticScore::uniform(0.9);
+        let low = AestheticScore::uniform(0.1);
+        let balanced = AestheticScore::uniform(0.8);
+        let sparse = AestheticScore::uniform(0.1);
+
+        let cases = [
+            (&high, &low, 1.0, MultiwayPairwiseResponse::PreferA),
+            (&low, &high, 1.0, MultiwayPairwiseResponse::PreferB),
+            (&balanced, &balanced, 1.0, MultiwayPairwiseResponse::Tie),
+            (&sparse, &sparse, 1.0, MultiwayPairwiseResponse::Neither),
+            (&high, &low, 0.0, MultiwayPairwiseResponse::InsufficientContext),
+        ];
+
+        for (index, (item_a, item_b, context, expected)) in cases.iter().enumerate() {
+            let prediction = model
+                .predict(
+                    &format!("class-{index}"),
+                    item_a,
+                    item_b,
+                    *context,
+                )
+                .unwrap();
+            assert_probability_distribution(&prediction.probabilities);
+            let predicted_class = prediction
+                .probabilities
+                .iter()
+                .enumerate()
+                .max_by(|left, right| left.1.total_cmp(right.1))
+                .map(|(class, _)| class)
+                .unwrap();
+            assert_eq!(predicted_class, expected.index());
+            assert!(prediction.probabilities[predicted_class] > 0.8);
+        }
+    }
+
+    #[test]
+    fn multiway_model_preserves_provenance_and_exact_rater_identity() {
+        let mut model = MultiwayPreferenceModel::new(MultiwayPreferenceConfig::default()).unwrap();
+        let high = AestheticScore::uniform(0.9);
+        let low = AestheticScore::uniform(0.1);
+        model
+            .train_pairwise(
+                &high,
+                &low,
+                MultiwayPairwiseResponse::PreferA,
+                1.0,
+                1.0,
+                PreferenceSource::Human,
+            )
+            .unwrap();
+        model
+            .train_pairwise(
+                &low,
+                &high,
+                MultiwayPairwiseResponse::PreferB,
+                1.0,
+                0.5,
+                PreferenceSource::Analyst,
+            )
+            .unwrap();
+
+        assert_eq!(model.examples_seen(), 2);
+        assert_eq!(model.source_count(PreferenceSource::Human), 1);
+        assert_eq!(model.source_count(PreferenceSource::Analyst), 1);
+        assert_eq!(model.source_count(PreferenceSource::SelfCritic), 0);
+
+        let personalized = model
+            .predict_for_rater("query-1", "listener-42", &high, &low, 1.0)
+            .unwrap();
+        assert_eq!(personalized.rater_id, "listener-42");
+        let population = model.predict("query-1", &high, &low, 1.0).unwrap();
+        assert_eq!(personalized.probabilities, population.probabilities);
+    }
+
+    #[test]
+    fn multiway_model_rejects_invalid_training_and_prediction_inputs() {
+        assert!(matches!(
+            MultiwayPreferenceModel::new(MultiwayPreferenceConfig {
+                learning_rate: f64::NAN,
+                l2: 0.0,
+            }),
+            Err(MultiwayModelError::InvalidLearningRate(_))
+        ));
+        assert!(matches!(
+            MultiwayPreferenceModel::new(MultiwayPreferenceConfig {
+                learning_rate: 0.05,
+                l2: -1.0,
+            }),
+            Err(MultiwayModelError::InvalidL2(_))
+        ));
+
+        let mut model = MultiwayPreferenceModel::new(MultiwayPreferenceConfig::default()).unwrap();
+        let valid = AestheticScore::uniform(0.5);
+        let mut invalid = AestheticScore::uniform(0.5);
+        invalid.harmony = f32::NAN;
+        assert!(matches!(
+            model.train_pairwise(
+                &invalid,
+                &valid,
+                MultiwayPairwiseResponse::PreferA,
+                1.0,
+                1.0,
+                PreferenceSource::Human
+            ),
+            Err(MultiwayModelError::InvalidAestheticScore(_))
+        ));
+        assert!(matches!(
+            model.train_pairwise(
+                &valid,
+                &valid,
+                MultiwayPairwiseResponse::PreferA,
+                1.0,
+                1.1,
+                PreferenceSource::Human
+            ),
+            Err(MultiwayModelError::InvalidConfidence(_))
+        ));
+        assert!(matches!(
+            model.predict("q", &valid, &valid, f64::NAN),
+            Err(MultiwayModelError::InvalidContextCompleteness(_))
+        ));
+        assert!(matches!(
+            model.predict_for_rater("", "r1", &valid, &valid, 1.0),
+            Err(MultiwayModelError::EmptyQueryId)
+        ));
+        assert!(matches!(
+            model.predict_for_rater("q", " ", &valid, &valid, 1.0),
+            Err(MultiwayModelError::EmptyRaterId)
+        ));
+        assert_eq!(model.examples_seen(), 0);
+    }
+
     #[test]
     fn native_taste_model_adapter_learns_pairwise_human_preference() {
         let mut adapter = TasteModelPairwiseAdapter::new();
