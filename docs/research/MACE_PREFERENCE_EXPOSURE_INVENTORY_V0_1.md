@@ -34,6 +34,7 @@ Current user text is not classified as remembered memory merely because it conta
 A memory item can be repeated in different spans. This is not treated as a duplicate: VerifiedPreferenceExposureV1::preference_span_count reports the number of distinct spans containing each preference. That supports metrics for:
 
 - repeated preference exposure per model invocation;
+- exact per-preference context-byte attribution (not a substitute for provider tokenizer token counts);
 - source item fan-out through summaries/templates;
 - irrelevant-memory token/byte share;
 - selected-but-unexposed and unselected-but-exposed preferences;
