@@ -76,7 +76,7 @@
     }
   ],
   "validation": {
-    "rust_tests_authored": 8,
+    "rust_tests_authored": 9,
     "rust_compiled": false,
     "rust_tests_executed": false,
     "hosted_ci_qualified": false,
@@ -94,6 +94,19 @@
         "abs_z_2_4": 75
       },
       "rust_source_executed": false
+    },
+    "integer_replay_grid": {
+      "points": 4801,
+      "range": "[-2.4,2.4]",
+      "step": "0.001",
+      "checks": [
+        "monotone_lower_bound",
+        "monotone_upper_bound",
+        "Phi(-z)=1-Phi(z) interval symmetry"
+      ],
+      "result": "all passed in separate authoring-runtime integer-arithmetic replay",
+      "rust_grid_test_authored": true,
+      "rust_execution": false
     }
   },
   "cdf_reference_grid": [
