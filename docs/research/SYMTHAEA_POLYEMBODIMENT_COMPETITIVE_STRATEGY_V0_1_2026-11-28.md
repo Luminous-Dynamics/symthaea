@@ -285,6 +285,12 @@ The new `cgrb_action_gate.rs` admission check composes model-visible action scop
 The strategy is not to beat all these systems in one aggregate leaderboard. It is to run matched adapters and improve on their weak dimensions while adding independently qualified external-state, output-stop and recovery evidence.
 
 
+## Polyembodiment metamorphic qualification
+
+A core differentiator should be **meaning-preserving metamorphic transformation**: take the same frozen event, evidence, permission and output lifecycle, then render it through every form. The 42 directed changes among seven forms must preserve event identity, canonical cue digest, source, epistemic status, privacy, actor/recipient, grant scope, clock, expiry, and evidence level. Presentation geometry and material may change; semantics may not.
+
+This supplies a deterministic bridge between the existing cross-form continuity planner, scene-graph adapter, PCSC human study, and Benchmark Passport. It also makes visual-form switching a meaningful adversarial test: revocation, expiry, clock drift, stale frames, and a newly unknown external outcome must remove or downgrade output consistently in every form.
+
 ## Directly adjacent external-state recovery study — 2026-11-28 audit
 
 A close new reference is Song Xu, [“Idempotency Is Not Recovery: A Fault-Injection Study of Language-Model Agent Tool Actions”](https://arxiv.org/abs/2611.23353) (arXiv preprint, submitted 2026-11-17; versioned source should be rechecked before quantitative comparison).
