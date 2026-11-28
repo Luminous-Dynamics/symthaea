@@ -101,6 +101,10 @@ pub struct MultiwayPairwiseMetrics {
     pub accuracy: f64,
     /// Mean recall over response classes present in the evaluation sample.
     pub class_balanced_accuracy: Option<f64>,
+    /// Ten-bin one-vs-rest expected calibration error for each response class.
+    pub classwise_ece_10_bin: [f64; 5],
+    /// Unweighted mean of the five classwise ECE values; secondary diagnostic.
+    pub mean_classwise_ece_10_bin: f64,
     pub query_macro_brier_score: f64,
     pub query_macro_log_loss: f64,
     pub query_macro_accuracy: f64,
@@ -1595,6 +1599,7 @@ pub fn score_multiway_population(
     let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut response_counts = [0usize; 5];
     let mut confusion_matrix = [[0usize; 5]; 5];
+    let mut calibration = MultiwayCalibrationAccumulator::default();
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -1622,6 +1627,7 @@ pub fn score_multiway_population(
         log_loss_sum += log_loss;
         correct += if predicted_index == response_index { 1 } else { 0 };
         confusion_matrix[response_index][predicted_index] += 1;
+        calibration.observe(&probabilities, response_index);
 
         let sums = query_sums
             .entry(rating.query_id.clone())
@@ -1646,6 +1652,7 @@ pub fn score_multiway_population(
         rater_ids.len(),
         response_counts,
         confusion_matrix,
+        calibration,
         brier_sum,
         log_loss_sum,
         correct,
@@ -1690,6 +1697,7 @@ pub fn score_multiway_personalized(
     let mut query_sums: HashMap<String, (f64, f64, usize, usize)> = HashMap::new();
     let mut response_counts = [0usize; 5];
     let mut confusion_matrix = [[0usize; 5]; 5];
+    let mut calibration = MultiwayCalibrationAccumulator::default();
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
@@ -1719,6 +1727,7 @@ pub fn score_multiway_personalized(
         log_loss_sum += log_loss;
         correct += if predicted_index == response_index { 1 } else { 0 };
         confusion_matrix[response_index][predicted_index] += 1;
+        calibration.observe(&probabilities, response_index);
 
         let sums = query_sums
             .entry(rating.query_id.clone())
@@ -1744,6 +1753,7 @@ pub fn score_multiway_personalized(
         rater_ids.len(),
         response_counts,
         confusion_matrix,
+        calibration,
         brier_sum,
         log_loss_sum,
         correct,
@@ -1794,6 +1804,48 @@ fn validate_multiway_probabilities(
     Ok(())
 }
 
+#[derive(Debug, Clone, Copy, Default)]
+struct MultiwayCalibrationBin {
+    count: usize,
+    probability_sum: f64,
+    positive_count: usize,
+}
+
+#[derive(Debug, Clone, Copy, Default)]
+struct MultiwayCalibrationAccumulator {
+    bins: [[MultiwayCalibrationBin; 10]; 5],
+}
+
+impl MultiwayCalibrationAccumulator {
+    fn observe(&mut self, probabilities: &[f64; 5], response_index: usize) {
+        for class_index in 0..5 {
+            let bin_index = ((probabilities[class_index] * 10.0).floor() as usize).min(9);
+            let bin = &mut self.bins[class_index][bin_index];
+            bin.count += 1;
+            bin.probability_sum += probabilities[class_index];
+            if class_index == response_index {
+                bin.positive_count += 1;
+            }
+        }
+    }
+
+    fn classwise_ece(&self, total_responses: usize) -> [f64; 5] {
+        std::array::from_fn(|class_index| {
+            self.bins[class_index]
+                .iter()
+                .filter(|bin| bin.count > 0)
+                .map(|bin| {
+                    let count = bin.count as f64;
+                    let mean_probability = bin.probability_sum / count;
+                    let observed_frequency = bin.positive_count as f64 / count;
+                    count / total_responses as f64
+                        * (mean_probability - observed_frequency).abs()
+                })
+                .sum()
+        })
+    }
+}
+
 fn multiway_response_scores(
     probabilities: &[f64; 5],
     response_index: usize,
@@ -1823,6 +1875,7 @@ fn aggregate_multiway_metrics(
     raters: usize,
     response_counts: [usize; 5],
     confusion_matrix: [[usize; 5]; 5],
+    calibration: MultiwayCalibrationAccumulator,
     brier_sum: f64,
     log_loss_sum: f64,
     correct: usize,
@@ -1851,6 +1904,9 @@ fn aggregate_multiway_metrics(
     }
     let class_balanced_accuracy = (observed_class_count > 0)
         .then_some(class_recall_sum / observed_class_count as f64);
+    let classwise_ece_10_bin = calibration.classwise_ece(responses);
+    let mean_classwise_ece_10_bin =
+        classwise_ece_10_bin.iter().sum::<f64>() / classwise_ece_10_bin.len() as f64;
 
     MultiwayPairwiseMetrics {
         queries,
@@ -1860,6 +1916,8 @@ fn aggregate_multiway_metrics(
         log_loss: log_loss_sum / responses as f64,
         accuracy: correct as f64 / responses as f64,
         class_balanced_accuracy,
+        classwise_ece_10_bin,
+        mean_classwise_ece_10_bin,
         query_macro_brier_score: macro_brier,
         query_macro_log_loss: macro_log_loss,
         query_macro_accuracy: macro_accuracy,
@@ -3743,6 +3801,68 @@ mod tests {
         let metrics = score_multiway_personalized(&ratings, &predictions).unwrap();
         assert_eq!(metrics.accuracy, 1.0);
         assert_eq!(metrics.response_counts, [1, 0, 1, 0, 0]);
+    }
+
+    #[test]
+    fn multiway_classwise_calibration_error_is_zero_for_correct_one_hot_predictions() {
+        let responses = [
+            MultiwayPairwiseResponse::PreferA,
+            MultiwayPairwiseResponse::PreferB,
+            MultiwayPairwiseResponse::Tie,
+            MultiwayPairwiseResponse::Neither,
+            MultiwayPairwiseResponse::InsufficientContext,
+        ];
+        let predictions = [
+            [1.0, 0.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 0.0, 1.0],
+        ];
+        let ratings = responses
+            .iter()
+            .enumerate()
+            .map(|(index, response)| {
+                multiway_rating(&format!("q-{index}"), &format!("r-{index}"), *response)
+            })
+            .collect::<Vec<_>>();
+        let predictions = predictions
+            .iter()
+            .enumerate()
+            .map(|(index, probabilities)| PopulationMultiwayPrediction {
+                query_id: format!("q-{index}"),
+                probabilities: *probabilities,
+            })
+            .collect::<Vec<_>>();
+        let metrics = score_multiway_population(&ratings, &predictions).unwrap();
+        assert!(metrics.classwise_ece_10_bin.iter().all(|value| value.abs() < 1e-12));
+        assert!(metrics.mean_classwise_ece_10_bin.abs() < 1e-12);
+    }
+
+    #[test]
+    fn multiway_classwise_calibration_error_detects_overconfidence() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q3", "r3", MultiwayPairwiseResponse::Tie),
+        ];
+        let predictions = vec![
+            PopulationMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                probabilities: [0.95, 0.02, 0.01, 0.01, 0.01],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q2".to_owned(),
+                probabilities: [0.95, 0.02, 0.01, 0.01, 0.01],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q3".to_owned(),
+                probabilities: [0.95, 0.02, 0.01, 0.01, 0.01],
+            },
+        ];
+        let metrics = score_multiway_population(&ratings, &predictions).unwrap();
+        assert!(metrics.mean_classwise_ece_10_bin > 0.05);
+        assert!(metrics.classwise_ece_10_bin[0] > 0.5);
     }
 
     #[test]
