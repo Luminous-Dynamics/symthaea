@@ -64,6 +64,30 @@
         "holdout_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
         "train_test_overlap_units": 0,
         "candidate_can_read_labels": false
+      },
+      {
+        "id": "holdout.time-2027-q1",
+        "kind": "time",
+        "training_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "holdout_manifest_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "train_test_overlap_units": 0,
+        "candidate_can_read_labels": false
+      },
+      {
+        "id": "holdout.environment-arm64",
+        "kind": "environment",
+        "training_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "holdout_manifest_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "train_test_overlap_units": 0,
+        "candidate_can_read_labels": false
+      },
+      {
+        "id": "holdout.mechanism-common-cause",
+        "kind": "mechanism",
+        "training_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "holdout_manifest_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "train_test_overlap_units": 0,
+        "candidate_can_read_labels": false
       }
     ]
   },
