@@ -1,0 +1,221 @@
+# TOPO-ADAPT: operational future-option frontier v0.1
+
+**Status:** research specification; no implementation or empirical result claimed  
+**Parent:** #14123 — TOPO-ADAPT-001  
+**Composes:** #14249 / PR #14290 exact finite-state viability; #14318 belief-state viability and sensing; #14349 decentralized operational viability; #14205 sequential replay; #14247 communication switching  
+**Related prior art:** #11291 observation-constrained future-option preservation (SAM domain); #11349 observation-conditioned policy-tree recoverability. Reuse their formal/evidence patterns where applicable; do not duplicate their domain runtime.
+
+## 1. Research question
+
+A binary viable/non-viable label hides how much operational flexibility remains. Two information states may both be viable while one has many distinct, affordable recovery continuations and the other has exactly one brittle continuation.
+
+This specification adds a measurement layer to the exact viability and decentralized-viability work:
+
+> How much distinct, admissible, affordable and executable future capability remains, and how quickly does that capability disappear as information, resources, deadlines, topology or coordination conditions deteriorate?
+
+The object of study is not the number of graph paths. It is the set of continuation policies that the declared controller class can actually execute under the declared information and authority constraints.
+
+## 2. Formal objects
+
+Let an operational information state at time t be z_t. It includes only information available to the relevant controller: current belief/information set, delivered messages, public resource ledgers, current time/deadlines and valid authority state. Hidden physical state and evaluator-only labels are excluded.
+
+For a finite-horizon game G and controller class Pi, define:
+
+- V_t(z): true iff there exists a policy in Pi that preserves all declared admissibility constraints for every admitted disturbance through the horizon.
+- A_t(z): the set of admissible first decisions for which at least one policy continuation in Pi remains viable.
+- P_t(z): the set of viable continuation policy trees rooted at z, with policy equivalence defined below.
+- R_t(z, q, d): the set of viable policies that reach target capability envelope q within deadline d while preserving intermediate admissibility.
+
+For decentralized controllers, Pi must be implementable from each agent's local observation/action history and messages actually delivered before the decision deadline. The centralized controller class is a separately labelled information-rich upper bound. A centralized policy is not a decentralized witness.
+
+### Policy equivalence
+
+Do not count syntactically different policy trees as different options when they induce the same observable action and message behavior on every admitted history. Canonicalize policy trees by their history-to-decision mapping over the finite admitted game. Preserve distinctions that alter any of:
+- first action or intervention;
+- sensing/request choice;
+- recipient, payload class or message timing;
+- successor-observation contingent decision;
+- authority/lease requirement;
+- resource debit or recovery outcome.
+
+On tiny exact games, enumerate canonical policy trees and compare them with an independent history-tree reference. On larger approximate systems, report lower/upper bounds or a clearly labelled sampled diversity estimate; never present a sampled count as an exact option count.
+
+## 3. Measures (keep dimensions separate)
+
+### 3.1 Viable-action breadth
+
+Report |A_t(z)| and the identities of all actions with exact continuation witnesses. Also report the number of distinct successor observation branches each action must handle. This is a local branching diagnostic, not a complete measure of future flexibility.
+
+### 3.2 Continuation-option breadth
+
+Report the number of canonical viable policy-tree equivalence classes |P_t(z)| on admitted tiny games. Publish the policy equivalence rule, horizon and cap. If enumeration reaches a cap, return a lower bound plus capped/unknown; never return the partial count as exact.
+
+### 3.3 Recovery-option diversity
+
+Partition R_t(z,q,d) by recovery mechanism class (e.g. reroute, repair, reserve activation, load shedding, alternate supplier, controlled shutdown/restart). The domain supplies the class mapping before evaluation. Report:
+- number of represented mechanism classes;
+- minimum cost and minimum time per class;
+- whether classes are genuinely independent or share a declared common dependency;
+- the fraction of classes surviving each ablation/disturbance family.
+
+Do not infer independence from different action names or graph paths.
+
+### 3.4 Future-option retention
+
+For a fixed declared initial information-state distribution mu and matched budget/horizon, compare the post-decision continuation set with the pre-decision set.
+
+For exact policy classes, report the retained fraction:
+
+FOR_t(a) = |P_{t+1}(z') intersect Lift(P_t(z), a)| / |Lift(P_t(z), a)|
+
+where Lift maps pre-decision policies through the selected first decision to their continuation subtrees and z' is the actual public successor information state. If the denominator is zero or the state mapping is undefined, report not_applicable, not zero.
+
+Because policy sets may change after new information, also report:
+- options newly enabled;
+- continuation classes lost;
+- classes retained;
+- the observation/message event responsible for each change.
+
+Do not compare raw counts across different games or different policy classes. Aggregate only under a frozen common distribution and report per-family results.
+
+### 3.5 Viability margin as a vector
+
+Do not collapse heterogeneous margins into an arbitrary scalar. For each information state, calculate the largest separately admissible degradation along each declared axis while viability remains true:
+
+- resource margin: additional debit or reserve reduction tolerated;
+- deadline margin: maximum delay tolerated before the recovery deadline;
+- observation margin: additional ambiguity / observation aliasing tolerated;
+- communication margin: maximum delivery delay, loss or bandwidth reduction tolerated;
+- disturbance margin: largest admitted disturbance-set expansion under a specified nested expansion operator;
+- topology margin: number/cost of additional edge/node failures tolerated under a specified failure-set ordering;
+- authority margin: remaining lease/authorization validity before action becomes inadmissible;
+- model margin: distance to the nearest declared support/assumption boundary, only where a defensible metric exists.
+
+Every axis needs a monotone perturbation operator and a frozen search procedure. If monotonicity does not hold, report the full response curve or Pareto surface instead of a single margin. Unknown is not zero. Different units must not be summed.
+
+### 3.6 Option-loss lead time
+
+Measure the first time at which:
+1. the viable continuation set becomes empty (TTEV);
+2. recovery-option diversity falls below a predeclared minimum;
+3. the final independent recovery mechanism disappears;
+4. a physical service constraint is violated.
+
+These are distinct events. Report their ordering and time differences. A loss-of-option warning is useful only if it precedes the relevant failure with enough actionable lead time. Do not call an option count a warning if the controller cannot act on it.
+
+## 4. Information and coordination value
+
+For a sensing or communication request m, compute the change in the viable continuation set under each delivered public outcome y:
+
+DeltaP(m,y) = P(z_y) - P(z_before)
+
+Report separately:
+- options newly enabled;
+- options removed by resource/latency costs;
+- options preserved by timely delivery;
+- outcome branches in which the message is lost, late, stale or invalid;
+- message and sensing resource costs;
+- whether the request changes the viable first-action set A, not merely belief entropy.
+
+A request is decision-relevant only if at least one admitted outcome changes a declared feasible action, viable continuation, recovery deadline or safety disposition. Information that reduces entropy without changing any of these is not assigned positive viability value.
+
+The value-of-information comparison must include the complete lifecycle cost: sensing, transmission, retries, wakeups, compute, synchronization delay, authority checks and the opportunity cost of consuming recovery reserves.
+
+## 5. Exact v0.1 benchmark protocol
+
+Start with finite deterministic/adversarial games only. Probability-weighted and stochastic variants require separate versions and calibrated models.
+
+### Required paired game families
+
+1. Same service and same binary viability, but different viable-action breadth.
+2. Same viable-action breadth, but different continuation-option breadth.
+3. Several syntactically distinct paths that share one common failure dependency; do not overcount recovery diversity.
+4. Multiple genuinely independent recovery mechanisms with matched service and cost.
+5. A cheap sensing request that separates states before the last safe decision.
+6. A high-entropy observation that changes no viable action.
+7. A low-entropy observation that restores a critical recovery option.
+8. A message that arrives after the commitment deadline.
+9. A stale message that was valid when sent but invalid at receipt.
+10. Communication that restores one option but consumes the only repair reserve.
+11. A topology with high current flow but zero viable continuation.
+12. A temporarily degraded topology with multiple affordable recoveries.
+13. Two decentralized agents whose local actions are individually feasible but jointly incompatible.
+14. A centralized viable state that is not decentralized viable without a timely information request.
+15. A model-support boundary where an approximate method must abstain.
+16. A disturbance-set expansion that removes the last recovery option before service falls.
+17. An authority lease expiry that invalidates an otherwise physically feasible action.
+18. Permutation, hidden-label and evaluator-noninterference controls.
+
+### Required baseline arms
+
+- current max-flow/min-cut and structural graph metrics;
+- greedy immediate-service restoration;
+- minimum-cost repair and reserve-route heuristics;
+- exact #14290 memoryless observation-policy oracle;
+- exact #14318 belief/history-conditioned oracle when implemented;
+- centralized full-information DP (upper bound only);
+- decentralized no-communication policy;
+- periodic synchronization;
+- threshold/event-triggered communication;
+- ask-type decision-focused communication;
+- finite-horizon MPC / robust MILP where the model can be matched;
+- clairvoyant disturbance-aware policy (upper bound only).
+
+All arms must share the same action set, disturbance support, observation rights, deadline, resource vector and terminal reserve. Report solver wall time and compute limits. Do not compare methods under different information or resource budgets.
+
+## 6. Required reporting vector
+
+Every benchmark run reports, without hiding trade-offs:
+- service delivered, service deficit area and worst-group service;
+- exact binary viability and exact false-viable/false-unviable counts on reference games;
+- viable-action breadth and witness identities;
+- exact or bounded continuation-option breadth;
+- recovery mechanism diversity and shared dependencies;
+- minimum recovery time, cost and deadline slack;
+- viability-margin vector and perturbation definitions;
+- TTEV, option-loss lead time and physical service-failure time;
+- sensing and communication cost, bytes, delivery latency, loss, retry and staleness;
+- resource vector including protected terminal reserve;
+- policy abstention, unsupported/capped/unknown dispositions;
+- decision regret and matched-cost Pareto frontiers;
+- per-family, per-seed and held-out graph-family results.
+
+Never replace unknown, capped, censored or unmeasured values with zero. Keep exact adversarial labels separate from probabilistic estimates.
+
+## 7. Hypotheses and falsifiers
+
+- H1 — option breadth adds predictive information: among states with equal current service and equal binary viability, continuation-option/recovery diversity predicts robustness to subsequent admissible perturbations.
+- H2 — option margins give earlier warning: at least one margin axis or option-loss event identifies impending loss of recoverability earlier than current service metrics, with actionable lead time.
+- H3 — decision-focused information preserves options: at matched full resource cost, targeted sensing/asking preserves more viable continuation classes than periodic or entropy-greedy information acquisition.
+- H4 — decentralized option accounting exposes hidden infeasibility: local-action compatibility and delivered-message constraints explain a measurable portion of the centralized/decentralized gap.
+- H0 — no incremental value: option-breadth and margin measures add no predictive or decision value over existing viability, recoverability, service and resource measures under held-out graph families.
+
+A hypothesis is not supported by correlation on the same fixtures used to define the measure. Use held-out graph generators, disturbance families and preregistered thresholds.
+
+## 8. Promotion gates (prospective, not achieved)
+
+1. Exact canonical policy-tree enumeration agrees 100% with an independently written history-tree reference on all admitted tiny games.
+2. Policy-equivalence canonicalization is permutation invariant and mutation tested.
+3. No hidden state, future disturbance, undelivered message or evaluator label reaches a candidate policy.
+4. Every message/sensing event has send/acquisition, delivery, expiry, resource and provenance accounting.
+5. Capped enumeration returns explicit capped/unknown, never an exact partial count.
+6. Viability-margin perturbation operators are documented and independently tested for monotonicity; non-monotone axes use response curves.
+7. Option-loss warning lead time is evaluated against physical service failure on frozen positive and negative controls.
+8. All comparisons are paired at matched information, compute and complete resource cost.
+9. Any claimed improvement is reproduced on at least three held-out graph families with confidence intervals and preregistered effect criteria.
+10. No SOTA or industrial-safety claim follows from synthetic benchmark performance alone.
+
+## 9. Execution order
+
+1. Keep #14290 and #14346 as exact correctness work; do not add option metrics to their recurrence.
+2. Implement #14318's exact belief/history information-state oracle and independent reference.
+3. Implement #14349's centralized/decentralized policy-tree comparison, delivered-message semantics and TTEV.
+4. Add this specification's exact option-class enumerator only for tiny games, behind explicit state/policy caps.
+5. Add the 18 paired fixtures and negative controls.
+6. Add matched sensing/communication baselines.
+7. Freeze graph-family splits, benchmark manifests and metric estimands before approximate learning.
+8. Transfer the metric contract to one domain only after a named physical/service model and evidence source are available.
+
+## 10. Claim boundary
+
+This document is a research specification. It contains no implementation, compiled code, executed tests, empirical result, calibrated probability, physical validation or industrial qualification. It does not establish superiority over published methods. Its purpose is to make future-option preservation measurable and falsifiable while composing with the existing exact, belief-state and decentralized work rather than duplicating them.
