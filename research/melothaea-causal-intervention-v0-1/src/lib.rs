@@ -125,23 +125,66 @@ impl fmt::Display for InterventionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidJson(reason) => write!(formatter, "invalid intervention JSON: {reason}"),
-            Self::UnsupportedVersion => write!(formatter, "unsupported intervention schema version"),
-            Self::InvalidDigest(field) => write!(formatter, "{field} must be a lowercase SHA-256 digest"),
+            Self::UnsupportedVersion => {
+                write!(formatter, "unsupported intervention schema version")
+            }
+            Self::InvalidDigest(field) => {
+                write!(formatter, "{field} must be a lowercase SHA-256 digest")
+            }
             Self::EmptyIdentifier(field) => write!(formatter, "{field} must not be empty"),
-            Self::NonDeterministicCase => write!(formatter, "benchmark interventions must declare deterministic execution"),
-            Self::ReferenceLeakage => write!(formatter, "reference annotation must remain hidden from the model"),
-            Self::EmptySupport => write!(formatter, "intervention sample support must be a non-empty half-open interval"),
-            Self::SupportExceedsInput => write!(formatter, "intervention support exceeds the input audio frame count"),
-            Self::InvalidSampleGeometry => write!(formatter, "input/output sample geometry is invalid"),
-            Self::ManifestReceiptIdentityMismatch => write!(formatter, "manifest and receipt case/pair identities differ"),
-            Self::ManifestDigestMismatch => write!(formatter, "receipt does not bind the exact manifest bytes"),
-            Self::InputArtifactMismatch => write!(formatter, "receipt input digest does not match the supplied source bytes"),
-            Self::OutputArtifactMismatch => write!(formatter, "receipt output digest does not match the supplied output bytes"),
-            Self::ParameterBindingMismatch => write!(formatter, "receipt parameter digest differs from the manifest"),
-            Self::ImplementationBindingMismatch => write!(formatter, "receipt implementation digest differs from the manifest"),
-            Self::SeedBindingMismatch => write!(formatter, "receipt seed differs from the manifest"),
-            Self::ScopeBindingMismatch => write!(formatter, "receipt applied scope differs from the declared source support"),
-            Self::ShamMustPreserveTarget => write!(formatter, "sham controls must declare an invariant target property"),
+            Self::NonDeterministicCase => write!(
+                formatter,
+                "benchmark interventions must declare deterministic execution"
+            ),
+            Self::ReferenceLeakage => write!(
+                formatter,
+                "reference annotation must remain hidden from the model"
+            ),
+            Self::EmptySupport => write!(
+                formatter,
+                "intervention sample support must be a non-empty half-open interval"
+            ),
+            Self::SupportExceedsInput => write!(
+                formatter,
+                "intervention support exceeds the input audio frame count"
+            ),
+            Self::InvalidSampleGeometry => {
+                write!(formatter, "input/output sample geometry is invalid")
+            }
+            Self::ManifestReceiptIdentityMismatch => write!(
+                formatter,
+                "manifest and receipt case/pair identities differ"
+            ),
+            Self::ManifestDigestMismatch => {
+                write!(formatter, "receipt does not bind the exact manifest bytes")
+            }
+            Self::InputArtifactMismatch => write!(
+                formatter,
+                "receipt input digest does not match the supplied source bytes"
+            ),
+            Self::OutputArtifactMismatch => write!(
+                formatter,
+                "receipt output digest does not match the supplied output bytes"
+            ),
+            Self::ParameterBindingMismatch => write!(
+                formatter,
+                "receipt parameter digest differs from the manifest"
+            ),
+            Self::ImplementationBindingMismatch => write!(
+                formatter,
+                "receipt implementation digest differs from the manifest"
+            ),
+            Self::SeedBindingMismatch => {
+                write!(formatter, "receipt seed differs from the manifest")
+            }
+            Self::ScopeBindingMismatch => write!(
+                formatter,
+                "receipt applied scope differs from the declared source support"
+            ),
+            Self::ShamMustPreserveTarget => write!(
+                formatter,
+                "sham controls must declare an invariant target property"
+            ),
         }
     }
 }
@@ -176,13 +219,34 @@ fn validate_manifest(manifest: &InterventionManifestV1) -> Result<(), Interventi
         return Err(InterventionError::UnsupportedVersion);
     }
     for (value, field) in [
-        (manifest.source_work_lineage_sha256.as_str(), "source_work_lineage_sha256"),
-        (manifest.performer_session_cluster_sha256.as_str(), "performer_session_cluster_sha256"),
-        (manifest.baseline_audio_sha256.as_str(), "baseline_audio_sha256"),
-        (manifest.parameter_manifest_sha256.as_str(), "parameter_manifest_sha256"),
-        (manifest.implementation_sha256.as_str(), "implementation_sha256"),
-        (manifest.reference_annotation_sha256.as_str(), "reference_annotation_sha256"),
-        (manifest.rights_manifest_sha256.as_str(), "rights_manifest_sha256"),
+        (
+            manifest.source_work_lineage_sha256.as_str(),
+            "source_work_lineage_sha256",
+        ),
+        (
+            manifest.performer_session_cluster_sha256.as_str(),
+            "performer_session_cluster_sha256",
+        ),
+        (
+            manifest.baseline_audio_sha256.as_str(),
+            "baseline_audio_sha256",
+        ),
+        (
+            manifest.parameter_manifest_sha256.as_str(),
+            "parameter_manifest_sha256",
+        ),
+        (
+            manifest.implementation_sha256.as_str(),
+            "implementation_sha256",
+        ),
+        (
+            manifest.reference_annotation_sha256.as_str(),
+            "reference_annotation_sha256",
+        ),
+        (
+            manifest.rights_manifest_sha256.as_str(),
+            "rights_manifest_sha256",
+        ),
     ] {
         if !valid_digest(value) {
             return Err(InterventionError::InvalidDigest(field));
@@ -245,9 +309,18 @@ pub fn validate_intervention_pair(
         (receipt.manifest_sha256.as_str(), "manifest_sha256"),
         (receipt.input_audio_sha256.as_str(), "input_audio_sha256"),
         (receipt.output_audio_sha256.as_str(), "output_audio_sha256"),
-        (receipt.parameter_manifest_sha256.as_str(), "parameter_manifest_sha256"),
-        (receipt.implementation_sha256.as_str(), "implementation_sha256"),
-        (receipt.execution_environment_sha256.as_str(), "execution_environment_sha256"),
+        (
+            receipt.parameter_manifest_sha256.as_str(),
+            "parameter_manifest_sha256",
+        ),
+        (
+            receipt.implementation_sha256.as_str(),
+            "implementation_sha256",
+        ),
+        (
+            receipt.execution_environment_sha256.as_str(),
+            "execution_environment_sha256",
+        ),
     ] {
         if !valid_digest(value) {
             return Err(InterventionError::InvalidDigest(field));
@@ -309,8 +382,8 @@ pub fn validate_intervention_pair(
 #[cfg(test)]
 mod tests {
     use super::{
-        validate_intervention_pair, ExpectedEffect, InterventionError, InterventionFactor,
-        InterventionManifestV1, InterventionReceiptV1, EvaluationSplit, SampleSupport,
+        EvaluationSplit, ExpectedEffect, InterventionError, InterventionFactor,
+        InterventionManifestV1, InterventionReceiptV1, SampleSupport, validate_intervention_pair,
     };
     use serde_json::to_vec;
     use sha2::{Digest, Sha256};
