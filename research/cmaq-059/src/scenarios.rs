@@ -385,6 +385,12 @@ mod tests {
                 7,
             ).unwrap();
             assert_eq!(first.seed_sha256, repeated.seed_sha256);
+            let expected_seed = paired_stream_seed(
+                "cmaq-059-high-dimensional-v1",
+                &scenario_id,
+                7,
+            ).unwrap();
+            assert_eq!(first.seed_sha256, hex(&expected_seed));
             assert_eq!(first.stream_sha256, repeated.stream_sha256);
             assert_eq!(first.scenario_id, scenario_id);
             assert_eq!(first.observations[0].covariate.len(), dimension);
