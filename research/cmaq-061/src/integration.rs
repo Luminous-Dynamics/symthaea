@@ -38,7 +38,31 @@ pub struct EncoderRenewalJournalEntry {
 }
 
 pub const RENEWAL_JOURNAL_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-JOURNAL-V1";
+const RENEWAL_JOURNAL_RECORD_DOMAIN: &[u8] =
+    b"LUMINOUS-DYNAMICS/CMAQ-061/RENEWAL-JOURNAL-RECORD/V1\\0";
+const ZERO_JOURNAL_HEAD: &str =
+    "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_RENEWAL_JOURNAL_ROWS: u64 = 5_000_000;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct JournalEnvelope {
+    schema_version: String,
+    previous_record_sha256: String,
+    record_sha256: String,
+    entry: EncoderRenewalJournalEntry,
+}
+
+fn journal_record_sha256(envelope: &JournalEnvelope) -> Result<String, String> {
+    let mut unsigned = envelope.clone();
+    unsigned.record_sha256.clear();
+    let bytes = serde_json::to_vec(&unsigned)
+        .map_err(|error| format!("serialize unsigned journal envelope: {error}"))?;
+    let mut hasher = Sha256::new();
+    hasher.update(RENEWAL_JOURNAL_RECORD_DOMAIN);
+    hasher.update(bytes);
+    Ok(hex(&hasher.finalize()))
+}
 
 /// Append-only journal abstraction. Implementations must return an error for
 /// any outcome they cannot confirm; the caller then quarantines the combined
@@ -50,38 +74,74 @@ pub trait EvidenceJournal {
 /// Single-writer JSONL journal. Each record is flushed and sync_all'd before
 /// returning success. This is local-filesystem durability, not a replicated
 /// log or a multi-writer transaction coordinator.
-#[derive(Clone, Debug)]
+#[derive(Debug)]
 pub struct JsonlEvidenceJournal {
     path: PathBuf,
+    head_sha256: String,
 }
 
 impl JsonlEvidenceJournal {
+    /// Open a single-writer journal and verify its entire existing hash chain.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
         let path = path.as_ref().to_path_buf();
+        let head_sha256 = if path.exists() {
+            let envelopes = Self::read_envelopes(&path).map_err(|error| {
+                std::io::Error::new(std::io::ErrorKind::InvalidData, error)
+            })?;
+            envelopes.last()
+                .map(|record| record.record_sha256.clone())
+                .unwrap_or_else(|| ZERO_JOURNAL_HEAD.to_string())
+        } else {
+            ZERO_JOURNAL_HEAD.to_string()
+        };
         OpenOptions::new().create(true).append(true).open(&path)?;
-        Ok(Self { path })
+        Ok(Self { path, head_sha256 })
     }
 
-    pub fn read_all(path: impl AsRef<Path>) -> Result<Vec<EncoderRenewalJournalEntry>, String> {
+    /// The current chain head should be pinned in a separate trusted checkpoint
+    /// or signed run manifest if truncation of the final journal tail must be detected.
+    pub fn head_sha256(&self) -> &str {
+        &self.head_sha256
+    }
+
+    fn read_envelopes(path: &Path) -> Result<Vec<JournalEnvelope>, String> {
         let file = File::open(path).map_err(|error| format!("open renewal journal: {error}"))?;
         let reader = BufReader::new(file);
-        let mut entries = Vec::new();
+        let mut envelopes = Vec::new();
+        let mut expected_previous = ZERO_JOURNAL_HEAD.to_string();
         for (line_index, line) in reader.lines().enumerate() {
             let line = line.map_err(|error| format!("read journal line {}: {error}", line_index + 1))?;
             if line.trim().is_empty() {
                 return Err(format!("blank renewal journal line {}", line_index + 1));
             }
-            if entries.len() as u64 >= MAX_RENEWAL_JOURNAL_ROWS {
+            if envelopes.len() as u64 >= MAX_RENEWAL_JOURNAL_ROWS {
                 return Err(format!("renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"));
             }
-            let entry = serde_json::from_str::<EncoderRenewalJournalEntry>(&line)
+            let envelope = serde_json::from_str::<JournalEnvelope>(&line)
                 .map_err(|error| format!("journal line {}: {error}", line_index + 1))?;
-            if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
+            if envelope.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION
+                || envelope.entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION
+            {
                 return Err(format!("unexpected renewal journal schema on line {}", line_index + 1));
             }
-            entries.push(entry);
+            if envelope.previous_record_sha256 != expected_previous {
+                return Err(format!("renewal journal chain predecessor mismatch on line {}", line_index + 1));
+            }
+            let actual_digest = journal_record_sha256(&envelope)?;
+            if actual_digest != envelope.record_sha256 {
+                return Err(format!("renewal journal record digest mismatch on line {}", line_index + 1));
+            }
+            expected_previous = envelope.record_sha256.clone();
+            envelopes.push(envelope);
         }
-        Ok(entries)
+        Ok(envelopes)
+    }
+
+    pub fn read_all(path: impl AsRef<Path>) -> Result<Vec<EncoderRenewalJournalEntry>, String> {
+        Ok(Self::read_envelopes(path.as_ref())?
+            .into_iter()
+            .map(|envelope| envelope.entry)
+            .collect())
     }
 }
 
@@ -90,19 +150,28 @@ impl EvidenceJournal for JsonlEvidenceJournal {
         if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
             return Err("refusing to append an unknown renewal journal schema".into());
         }
+        let mut envelope = JournalEnvelope {
+            schema_version: RENEWAL_JOURNAL_SCHEMA_VERSION.to_string(),
+            previous_record_sha256: self.head_sha256.clone(),
+            record_sha256: String::new(),
+            entry: entry.clone(),
+        };
+        envelope.record_sha256 = journal_record_sha256(&envelope)?;
+
         let mut file = OpenOptions::new()
             .create(true)
             .append(true)
             .open(&self.path)
             .map_err(|error| format!("open renewal journal for append: {error}"))?;
-        serde_json::to_writer(&mut file, entry)
-            .map_err(|error| format!("serialize renewal journal entry: {error}"))?;
-        file.write_all(b"\n")
+        serde_json::to_writer(&mut file, &envelope)
+            .map_err(|error| format!("serialize renewal journal envelope: {error}"))?;
+        file.write_all(b"\\n")
             .map_err(|error| format!("append renewal journal newline: {error}"))?;
         file.flush()
             .map_err(|error| format!("flush renewal journal: {error}"))?;
         file.sync_all()
             .map_err(|error| format!("sync renewal journal: {error}"))?;
+        self.head_sha256 = envelope.record_sha256;
         Ok(())
     }
 }
