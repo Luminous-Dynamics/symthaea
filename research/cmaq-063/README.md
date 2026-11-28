@@ -47,3 +47,16 @@ The validator checks declarations and internal consistency. It does **not** prov
 - that a method is SOTA, calibrated or deployable.
 
 Runtime adapters must produce receipts containing the actual code/configuration/lockfile/runtime digests and stream digests, then reconcile them against the validated manifest before aggregate claims are admitted.
+
+
+## Paired-stream seed parity with C059
+
+The crate exports `paired_stream_seed` / `paired_stream_seed_hex` using the exact C059 V1 domain separator, length-prefixed experiment/scenario IDs and big-endian replicate ID. The algorithm-arm identifier is structurally absent.
+
+A known-answer test pins:
+- experiment: `cmaq063-smoke`;
+- scenario: `equal-conditional-iid`;
+- replicate: `17`;
+- SHA-256 seed: `e4d7b4df9f2e0d138388469aa46d84f7a8db56fcbc10486a0d6022a0e7f9fc3c`.
+
+This test is intended to prevent C063 from silently drifting away from C059's matched-stream contract. The seed digest is not proof of replicate independence.
