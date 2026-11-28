@@ -632,7 +632,7 @@ pub struct ExecutionReceiptSummary {
 pub const EXECUTION_RECEIPT_SCHEMA_VERSION: &str = "CMAQ-063-EXECUTION-RECEIPT-V1";
 pub const EXECUTION_RECEIPT_SUMMARY_SCHEMA_VERSION: &str =
     "CMAQ-063-EXECUTION-RECEIPT-SUMMARY-V1";
-const MAX_EXECUTION_RECEIPTS: u64 = 5_000_000;
+pub const MAX_EXECUTION_RECEIPTS: u64 = 5_000_000;
 
 /// Reconcile actual run receipts against the exact manifest and deterministic
 /// run plan. This rejects missing/duplicate executions, code/runtime/config
@@ -708,6 +708,7 @@ pub fn validate_execution_receipts(
         HashMap::new();
     let mut paired_streams: HashMap<(String, u64, u64), (String, String)> = HashMap::new();
     let mut independent_units: HashMap<(String, u64), String> = HashMap::new();
+    let mut source_unit_owners: HashMap<(String, String), u64> = HashMap::new();
 
     for receipt in receipts {
         if receipt.schema_version != EXECUTION_RECEIPT_SCHEMA_VERSION {
@@ -839,6 +840,23 @@ pub fn validate_execution_receipts(
                         "source-block replay must not invent a PRNG seed",
                     ));
                 }
+            }
+        }
+
+        if manifest.independence_unit == IndependenceUnit::SourceCommonCauseBlock {
+            let owner_key = (
+                receipt.scenario_id.clone(),
+                receipt.independence_unit_id.clone(),
+            );
+            if let Some(previous_replicate) = source_unit_owners.get(&owner_key) {
+                if *previous_replicate != receipt.replicate_id {
+                    issues.push(ManifestIssue::new(
+                        "independence_unit_alias",
+                        "one source/common-cause block identity was reused for multiple replicate indices",
+                    ));
+                }
+            } else {
+                source_unit_owners.insert(owner_key, receipt.replicate_id);
             }
         }
 
