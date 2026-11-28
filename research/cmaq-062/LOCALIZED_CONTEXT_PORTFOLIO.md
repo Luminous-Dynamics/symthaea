@@ -135,3 +135,12 @@ The segment tree is intentional. Replacing a time-varying set of active-node con
 - The node inventory is fixed before the confirmatory stream. Region discovery must occur on a separate calibration set or be introduced through another proved predictable construction.
 - The local feature bank is currently fixed Fourier features; online learned bounded encoders are the separate C061 track.
 - The probe is deterministic wiring only. It does not establish empirical Type-I calibration, sparse-shift power, or SOTA performance.
+
+
+### Router and failure-atomicity instrumentation
+
+The executable update now reports `router_membership_tests` separately from `total_feature_coordinates_evaluated` and segment-tree work. The current router intentionally remains a linear scan over siblings; observed comparisons expose its cost rather than overstating the asymptotic bound.
+
+Deterministic generated tests build a 32-cell partition from a fixed-seed pseudo-random boundary generator, check exact half-open boundary ownership against a direct interval oracle, and compare router comparison counts. Separate negative tests snapshot node wealth, selected counts, mixture tree, sequence, and trace and verify that invalid sequence, nonfinite input, and duplicate pair IDs leave all state unchanged.
+
+These tests are reproducible property-style checks, not a substitute for a formal proof review or the full confirmatory Monte Carlo grid.
