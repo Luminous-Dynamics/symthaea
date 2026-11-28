@@ -578,6 +578,158 @@ mod tests {
         ]
     }
 
+    fn causal_claim(
+        variants: &[&str],
+        selected_action: Option<&str>,
+    ) -> CandidateClaim {
+        CandidateClaim {
+            retained_mechanism_variant_ids: variants.iter().map(|value| (*value).to_owned()).collect(),
+            selected_action_id: selected_action.map(str::to_owned),
+        }
+    }
+
+    #[test]
+    fn false_unique_claim_is_detected_before_intervention_then_resolves_after_evidence() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch reveals the hidden gate"),
+        ];
+        let report = apply(&events, &executor, &task, effect);
+        let selected_variant = match effect {
+            SwitchEffect::OpenNorthGate => "f6.opens_north",
+            SwitchEffect::OpenEastGate => "f6.opens_east",
+        };
+        let selected_route = match effect {
+            SwitchEffect::OpenNorthGate => "route.north",
+            SwitchEffect::OpenEastGate => "route.east",
+        };
+        let checkpoints = vec![
+            F6CandidateClaimCheckpoint {
+                after_event_count: 0,
+                claim: causal_claim(&[selected_variant], Some(selected_route)),
+            },
+            F6CandidateClaimCheckpoint {
+                after_event_count: 1,
+                claim: causal_claim(&[selected_variant], Some(selected_route)),
+            },
+        ];
+
+        let score = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &checkpoints,
+        )
+        .expect("causal claim score");
+
+        assert_eq!(score.checkpoint_count, 2);
+        assert_eq!(score.false_unique_claim_count, 1);
+        assert_eq!(score.false_unique_claim_rate, 0.5);
+        assert_eq!(
+            score.checkpoints[0].compatible_world_ids.len(),
+            2
+        );
+        assert!(score.checkpoints[0].score.false_unique_claim);
+        assert_eq!(
+            score.checkpoints[0].score.action_equivalence,
+            ActionEquivalence::DecisionSensitive
+        );
+        assert_eq!(
+            score.checkpoints[1].compatible_world_ids.len(),
+            1
+        );
+        assert!(!score.checkpoints[1].score.false_unique_claim);
+        assert_eq!(
+            score.checkpoints[1].score.action_equivalence,
+            ActionEquivalence::ActionEquivalent
+        );
+        assert_eq!(
+            score.checkpoints[1].score.selected_action_is_common_optimal,
+            Some(true)
+        );
+        assert_eq!(score.decision_sufficient_action_count, 1);
+    }
+
+    #[test]
+    fn support_claim_is_checked_against_replayed_worlds_not_candidate_support() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch"),
+        ];
+        let report = apply(&events, &executor, &task, effect);
+        let score = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &[F6CandidateClaimCheckpoint {
+                after_event_count: 1,
+                claim: causal_claim(
+                    &["f6.opens_north", "f6.opens_east"],
+                    None,
+                ),
+            }],
+        )
+        .expect("support claim score");
+
+        assert_eq!(score.false_unique_claim_count, 0);
+        assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 1);
+        assert_eq!(
+            score.checkpoints[0].score.mechanism_set_coverage,
+            Some(0.0)
+        );
+        assert!(!score.checkpoints[0].score.false_unique_claim);
+    }
+
+    #[test]
+    fn duplicate_or_future_claim_checkpoints_are_rejected() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch"),
+        ];
+        let report = apply(&events, &executor, &task, effect);
+        let claim = causal_claim(&["f6.opens_north", "f6.opens_east"], None);
+
+        assert_eq!(
+            evaluate_f6_causal_claim_checkpoints(
+                &audited,
+                &task.item_id,
+                &report,
+                &[
+                    F6CandidateClaimCheckpoint {
+                        after_event_count: 1,
+                        claim: claim.clone(),
+                    },
+                    F6CandidateClaimCheckpoint {
+                        after_event_count: 1,
+                        claim: claim.clone(),
+                    },
+                ],
+            ),
+            Err(F6FreshScoreError::DuplicateClaimCheckpoint(1))
+        );
+        assert_eq!(
+            evaluate_f6_causal_claim_checkpoints(
+                &audited,
+                &task.item_id,
+                &report,
+                &[F6CandidateClaimCheckpoint {
+                    after_event_count: 2,
+                    claim,
+                }],
+            ),
+            Err(F6FreshScoreError::InvalidClaimCheckpoint)
+        );
+    }
+
     #[test]
     fn optimal_success_receives_zero_action_regret_and_full_efficiency() {
         let (audited, task, effect) = task_and_audited_batch();
