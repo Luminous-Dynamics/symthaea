@@ -210,7 +210,7 @@ Add ablations removing one assurance mechanism at a time: authority enforcement,
 ### 7.1 Current benchmark lessons (version-pinned snapshots)
 
 - **SWE-Bench Pro V2:** the September 22, 2026 release reports 642 public tasks across 11 repositories after invalid tasks were removed. It documents a two-sided reference/empty-patch gate, restricted agent network access and pristine-image re-grading. EQC should adopt these validity practices, then extend the object of evaluation beyond patch acceptance.
-- **OSWorld 2.0:** the official full-set leaderboard currently reports binary end-to-end workflow accuracy, partial completion and step budgets; the top displayed result is 44.33% at the 500-step setting. This shows why full completion, partial progress and budget must remain separate.
+- **OSWorld 2.0:** the current official page describes 108 long-horizon professional tasks across seven domains; the displayed best result is 20.6% binary full-task completion with 54.8% partial score at a 500-step budget. Median human operation time is about 1.6 hours. This shows why full completion, partial progress, task horizon and budget must remain separate.
 - **MLCommons AILuminate Safety 1.2.1:** its October 2026 result release uses a fixed reference scale and a purpose-built evaluator checked against human judgments. Its published scope is single-turn English text across 12 hazard categories; EQC should reuse the evaluator-governance lesson without overextending that scope.
 - **Engineering VVUQ:** NASA-STD-7009B and ASME VVUQ publications provide established credibility, verification, validation and uncertainty frameworks. EQC must map to these rather than rename or replace discipline-specific engineering standards.
 
