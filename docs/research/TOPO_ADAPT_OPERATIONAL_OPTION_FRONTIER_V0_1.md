@@ -185,7 +185,47 @@ Every benchmark run reports, without hiding trade-offs:
 
 Never replace unknown, capped, censored or unmeasured values with zero. Keep exact adversarial labels separate from probabilistic estimates.
 
-## 7. Hypotheses and falsifiers
+## 7. Industry and state-of-the-art comparison
+
+The synthetic exact game is a correctness instrument, not an industrial benchmark by itself. Comparison must proceed through matched model classes and named domain adapters.
+
+### Research baselines
+
+- **Belief-space safety:** reproduce the layered goal/information/safety separation in Vahs, Verhagen and Tumova (2026), including BCLF/BCBF-style information and safety contracts where the model assumptions can be matched. Compare safety, task completion, information cost and runtime separately.
+- **Selective certification:** reproduce the DEPLOY-RL estimand and its Deploy/No-Deploy/Abstain contract before comparing false-go values. Its published false-go/coverage values are protocol-specific and are not interchangeable with an adversarial exact false-viable label or a 10^-4 risk target.
+- **Ask-type coordination:** reproduce Trombetta et al. (2026) where the protocol and implementation are available. Match message cost, delivery delay, local information, task objective and communication opportunities. A simplified heuristic must be labelled an adaptation, not a reproduction.
+- **Dec-POMDP planning:** use the MADP Toolbox and its supported discrete multi-agent decision-process algorithms as a comparator family on matched finite Dec-POMDP instances. Preserve exact small-instance brute-force/JESP-style references where feasible. Do not compare our robust adversarial game directly with a stochastic Dec-POMDP without publishing the model conversion and objective differences.
+- **Operations research:** compare exact DP with robust MILP / mixed-integer formulations on instances where the state, action, disturbance and information constraints can be represented equivalently. Report solver, version, hardware, optimality gap, time limit and feasibility status. Commercial solvers are strong baselines, not strawmen.
+
+### Industrial transfer: water distribution as a first candidate
+
+Use established water-network benchmark models rather than inventing a synthetic-to-real mapping:
+- University of Exeter Centre for Water Systems benchmark library, including operation and design/resilience cases: https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/
+- EPANET-compatible benchmark problem library (44 cases described in the 2025 technical note): https://doi.org/10.1590/2318-0331.302520240134
+- BWSN, C-Town and Anytown benchmark families where the published model and scenario contracts are available.
+- DHALSIM as a cyber-physical co-simulation comparator for hydraulic process simulation plus network/host emulation, where its implementation and benchmark configuration can be reproduced: https://doi.org/10.1061/JWRMD5.WRENG-5853
+
+The adapter must preserve hydraulic feasibility and service semantics (pressure, flow, storage, pump/valve limits, water quality where modelled), while explicitly modelling telemetry age, communication loss/delay, controller authority and action execution. A max-flow graph abstraction is not a hydraulic model. First establish the simulator's baseline outputs against its reference cases; only then compare viability policies.
+
+### Industrial assurance boundary
+
+IEC 61508 and sector-specific IEC 62061 establish functional-safety lifecycle requirements for safety-related control systems; they are not benchmark algorithms and cannot be replaced by a viability score or a research certificate. Use them as a lifecycle/assurance mapping: hazard and safety-function definition, requirements traceability, verification, validation, modification control and operational evidence. The current specification supports research evidence generation only and does not claim compliance or certification.
+
+### Fair comparison contract
+
+Every published comparison must disclose:
+- identical model, initial conditions, disturbance support and service constraints;
+- identical observation rights, communication assumptions and action authority;
+- complete lifecycle resource accounting, including sensing, messages, compute, actuation and reserve;
+- hardware, software versions, solver configuration, runtime and optimality gap;
+- exact/adversarial versus stochastic/probabilistic assumptions;
+- train/calibration/test separation and graph-family holdouts;
+- full service–viability–recovery–cost Pareto frontiers, not one composite score;
+- failure cases, unsupported states, abstentions and censored runs.
+
+The defensible competitive claim is not "better than industry" in general. It is a specific measured advantage on a matched task and contract, with exact correctness on the admitted reference games and independent domain validation.
+
+## 8. Hypotheses and falsifiers
 
 - H1 — option breadth adds predictive information: among states with equal current service and equal binary viability, continuation-option/recovery diversity predicts robustness to subsequent admissible perturbations.
 - H2 — option margins give earlier warning: at least one margin axis or option-loss event identifies impending loss of recoverability earlier than current service metrics, with actionable lead time.
@@ -195,7 +235,7 @@ Never replace unknown, capped, censored or unmeasured values with zero. Keep exa
 
 A hypothesis is not supported by correlation on the same fixtures used to define the measure. Use held-out graph generators, disturbance families and preregistered thresholds.
 
-## 8. Promotion gates (prospective, not achieved)
+## 9. Promotion gates (prospective, not achieved)
 
 1. Exact canonical policy-tree enumeration agrees 100% with an independently written history-tree reference on all admitted tiny games.
 2. Policy-equivalence canonicalization is permutation invariant and mutation tested.
@@ -208,7 +248,7 @@ A hypothesis is not supported by correlation on the same fixtures used to define
 9. Any claimed improvement is reproduced on at least three held-out graph families with confidence intervals and preregistered effect criteria.
 10. No SOTA or industrial-safety claim follows from synthetic benchmark performance alone.
 
-## 9. Execution order
+## 10. Execution order
 
 1. Keep #14290 and #14346 as exact correctness work; do not add option metrics to their recurrence.
 2. Implement #14318's exact belief/history information-state oracle and independent reference.
@@ -219,6 +259,6 @@ A hypothesis is not supported by correlation on the same fixtures used to define
 7. Freeze graph-family splits, benchmark manifests and metric estimands before approximate learning.
 8. Transfer the metric contract to one domain only after a named physical/service model and evidence source are available.
 
-## 10. Claim boundary
+## 11. Claim boundary
 
 This document is a research specification. It contains no implementation, compiled code, executed tests, empirical result, calibrated probability, physical validation or industrial qualification. It does not establish superiority over published methods. Its purpose is to make future-option preservation measurable and falsifiable while composing with the existing exact, belief-state and decentralized work rather than duplicating them.
