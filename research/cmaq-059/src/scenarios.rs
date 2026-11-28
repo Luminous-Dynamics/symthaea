@@ -367,6 +367,37 @@ mod tests {
     }
 
     #[test]
+    fn named_high_dimensional_cells_have_distinct_reproducible_seeds() {
+        let mut config = ScenarioConfig::standard(ScenarioKind::EqualConditionalIid, 16);
+        for dimension in [10usize, 50, 100] {
+            config.covariate_dimension = dimension;
+            let scenario_id = format!("equal-conditional-iid-d{dimension}");
+            let first = generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                &scenario_id,
+                7,
+            ).unwrap();
+            let repeated = generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                &scenario_id,
+                7,
+            ).unwrap();
+            assert_eq!(first.seed_sha256, repeated.seed_sha256);
+            assert_eq!(first.stream_sha256, repeated.stream_sha256);
+            assert_eq!(first.scenario_id, scenario_id);
+            assert_eq!(first.observations[0].covariate.len(), dimension);
+            assert_ne!(first.seed_sha256, generate_stream_named(
+                "cmaq-059-high-dimensional-v1",
+                &config,
+                "equal-conditional-iid-different",
+                7,
+            ).unwrap().seed_sha256);
+        }
+    }
+
+    #[test]
     fn generated_null_scenarios_are_finite_and_identified_as_null() {
         for kind in [
             ScenarioKind::EqualConditionalIid,
