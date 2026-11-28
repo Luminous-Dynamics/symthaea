@@ -286,3 +286,18 @@ The Rust manifest validator now requires a `guarantee_class` for every arm and r
 - `empirical_alert_rate`.
 
 A confirmatory leaderboard is therefore restricted to one common error-control objective. The same detector may appear in multiple separately frozen manifests when it is evaluated under distinct declaration procedures, stopping rules or error criteria. The class is a declared contract, not proof that the method meets it; the report must still carry its theorem/protocol assumptions, stopping rule and achieved calibration.
+
+
+## 18. Manifest-driven replicate plan
+
+The validator now also streams a deterministic JSONL execution plan from the validated manifest. Each row binds the manifest digest, guarantee class, arm/source/dependency/runtime/policy/configuration digests, scenario generator/DGP/source digests, horizon/alpha, independent replicate/block index, and C059 V1 seed when the independent unit is a generated full-horizon replicate.
+
+The plan writer:
+- rejects manifests that fail validation;
+- checks total planned rows with overflow protection and a hard 50-million-row ceiling;
+- writes rows incrementally rather than materializing the confirmatory grid in memory;
+- computes a domain-separated plan digest over the manifest identity and exact serialized rows;
+- reports total rows and unique scenario/independent-unit keys;
+- sets `stream_seed_sha256=null` for source/common-cause blocks rather than inventing generator seeds for external observations.
+
+The plan is still only an execution schedule. A runner adapter must generate/retrieve each stream, verify its actual digest against the manifest/source-block receipt, execute the registered monitor, and emit output rows with the same identities. The smoke workflow uploads the plan and summary as artifacts but is not a qualification result.
