@@ -19,4 +19,8 @@ path = "src/bin/validate_fixture.rs"
 name = "plan_manifest"
 path = "src/bin/plan_manifest.rs"
 
+[[bin]]
+name = "validate_receipts"
+path = "src/bin/validate_receipts.rs"
+
 [workspace]
