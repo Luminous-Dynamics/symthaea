@@ -376,6 +376,44 @@ impl QualificationManifest {
     }
 }
 
+/// Derive a paired stream seed using the exact C059 V1 contract.
+/// Arm identity is intentionally absent; all arms with the same experiment,
+/// scenario and replicate receive identical underlying stream bytes.
+pub fn paired_stream_seed(
+    experiment_id: &str,
+    scenario_id: &str,
+    replicate_id: u64,
+) -> Result<[u8; 32], ManifestIssue> {
+    if !valid_identifier(experiment_id) {
+        return Err(ManifestIssue::new("experiment_id", "invalid seed experiment identifier"));
+    }
+    if !valid_identifier(scenario_id) {
+        return Err(ManifestIssue::new("scenario_id", "invalid seed scenario identifier"));
+    }
+
+    const DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-059/PAIRED-STREAM-SEED/V1\\0";
+    let mut hasher = Sha256::new();
+    hasher.update(DOMAIN);
+    hasher.update((experiment_id.len() as u64).to_be_bytes());
+    hasher.update(experiment_id.as_bytes());
+    hasher.update((scenario_id.len() as u64).to_be_bytes());
+    hasher.update(scenario_id.as_bytes());
+    hasher.update(replicate_id.to_be_bytes());
+
+    let digest = hasher.finalize();
+    let mut seed = [0_u8; 32];
+    seed.copy_from_slice(&digest);
+    Ok(seed)
+}
+
+pub fn paired_stream_seed_hex(
+    experiment_id: &str,
+    scenario_id: &str,
+    replicate_id: u64,
+) -> Result<String, ManifestIssue> {
+    paired_stream_seed(experiment_id, scenario_id, replicate_id).map(|seed| hex(&seed))
+}
+
 pub fn parse_and_validate(json: &str) -> Result<QualificationManifest, String> {
     let manifest: QualificationManifest =
         serde_json::from_str(json).map_err(|error| format!("manifest JSON: {error}"))?;
@@ -467,6 +505,23 @@ mod tests {
             },
             source_block_manifest_sha256: None,
         }
+    }
+
+    #[test]
+    fn paired_stream_seed_matches_c059_known_answer_and_is_arm_independent() {
+        let seed = paired_stream_seed_hex("cmaq063-smoke", "equal-conditional-iid", 17).unwrap();
+        assert_eq!(
+            seed,
+            "e4d7b4df9f2e0d138388469aa46d84f7a8db56fcbc10486a0d6022a0e7f9fc3c"
+        );
+        assert_eq!(
+            paired_stream_seed_hex("cmaq063-smoke", "equal-conditional-iid", 17).unwrap(),
+            seed
+        );
+        assert_ne!(
+            paired_stream_seed_hex("cmaq063-smoke", "equal-conditional-iid", 18).unwrap(),
+            seed
+        );
     }
 
     #[test]
