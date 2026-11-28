@@ -424,6 +424,218 @@ fn stable_softmax(logits: [f64; 5]) -> [f64; 5] {
     probabilities
 }
 
+
+/// One candidate comparison for five-outcome active preference elicitation.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiwayPreferenceQueryCandidate {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub item_a: AestheticScore,
+    pub item_b: AestheticScore,
+    pub context_completeness: f64,
+    pub cost_units: f64,
+}
+
+/// Initial five-outcome acquisition baselines.
+///
+/// PredictiveEntropyPerCost ranks questions by normalized entropy of the
+/// five-outcome response distribution divided by declared interaction cost.
+/// Random is a deterministic content-independent comparator. This is not
+/// parameter expected information gain: it does not integrate over a posterior
+/// or model how the answer changes parameter uncertainty.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MultiwayAcquisitionStrategy {
+    PredictiveEntropyPerCost,
+    Random { seed: u64 },
+}
+
+/// Interaction-count and interaction-cost limits for multiway acquisition.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MultiwayAcquisitionBudget {
+    pub max_queries: usize,
+    pub max_cost_units: f64,
+}
+
+/// Selected multiway comparison, including the model's response uncertainty.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelectedMultiwayPreferenceQuery {
+    pub rank: usize,
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub response_probabilities: [f64; 5],
+    pub response_entropy_nats: f64,
+    pub selection_score: f64,
+    pub cost_units: f64,
+}
+
+/// Multiway query selection trace with explicit budget accounting.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MultiwayAcquisitionResult {
+    pub strategy: MultiwayAcquisitionStrategy,
+    pub selected: Vec<SelectedMultiwayPreferenceQuery>,
+    pub queries_considered: usize,
+    pub total_cost_units: f64,
+    pub remaining_cost_units: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum MultiwayAcquisitionError {
+    InvalidBudget,
+    EmptyQueryId { index: usize },
+    EmptyItemId { index: usize },
+    SameItem { query_id: String },
+    DuplicateQueryId { query_id: String },
+    InvalidCost { query_id: String, cost_units: f64 },
+    Model(MultiwayModelError),
+}
+
+impl fmt::Display for MultiwayAcquisitionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidBudget => write!(f, "multiway query budget must have positive count and finite positive cost"),
+            Self::EmptyQueryId { index } => write!(f, "multiway candidate query ID at index {index} is empty"),
+            Self::EmptyItemId { index } => write!(f, "multiway candidate item ID at index {index} is empty"),
+            Self::SameItem { query_id } => write!(f, "multiway query {query_id} compares an item with itself"),
+            Self::DuplicateQueryId { query_id } => write!(f, "duplicate multiway query ID {query_id}"),
+            Self::InvalidCost { query_id, cost_units } => {
+                write!(f, "multiway query {query_id} has invalid cost {cost_units}")
+            }
+            Self::Model(error) => write!(f, "multiway query prediction failed: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for MultiwayAcquisitionError {}
+
+impl From<MultiwayModelError> for MultiwayAcquisitionError {
+    fn from(value: MultiwayModelError) -> Self {
+        Self::Model(value)
+    }
+}
+
+/// Greedily select five-outcome comparisons under count and interaction-cost
+/// budgets. Predictive entropy is normalized by ln(5), then divided by cost.
+/// Candidate answers are not needed for selection and never enter this API.
+///
+/// This is a static batch baseline: for a sequential human interaction loop,
+/// collect one response, update/refit the model, then call the selector again.
+pub fn select_multiway_preference_queries(
+    model: &MultiwayPreferenceModel,
+    candidates: &[MultiwayPreferenceQueryCandidate],
+    budget: MultiwayAcquisitionBudget,
+    strategy: MultiwayAcquisitionStrategy,
+) -> Result<MultiwayAcquisitionResult, MultiwayAcquisitionError> {
+    if budget.max_queries == 0
+        || !budget.max_cost_units.is_finite()
+        || budget.max_cost_units <= 0.0
+    {
+        return Err(MultiwayAcquisitionError::InvalidBudget);
+    }
+
+    let mut seen = HashSet::new();
+    let mut ranked = Vec::with_capacity(candidates.len());
+    for (index, candidate) in candidates.iter().enumerate() {
+        if candidate.query_id.trim().is_empty() {
+            return Err(MultiwayAcquisitionError::EmptyQueryId { index });
+        }
+        if candidate.item_a_id.trim().is_empty() || candidate.item_b_id.trim().is_empty() {
+            return Err(MultiwayAcquisitionError::EmptyItemId { index });
+        }
+        if candidate.item_a_id == candidate.item_b_id {
+            return Err(MultiwayAcquisitionError::SameItem {
+                query_id: candidate.query_id.clone(),
+            });
+        }
+        if !candidate.cost_units.is_finite() || candidate.cost_units <= 0.0 {
+            return Err(MultiwayAcquisitionError::InvalidCost {
+                query_id: candidate.query_id.clone(),
+                cost_units: candidate.cost_units,
+            });
+        }
+        if !seen.insert(candidate.query_id.clone()) {
+            return Err(MultiwayAcquisitionError::DuplicateQueryId {
+                query_id: candidate.query_id.clone(),
+            });
+        }
+
+        let prediction = model.predict(
+            &candidate.query_id,
+            &candidate.item_a,
+            &candidate.item_b,
+            candidate.context_completeness,
+        )?;
+        let entropy = categorical_entropy(&prediction.probabilities);
+        let normalized_entropy = entropy / 5.0_f64.ln();
+        let score = match strategy {
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost => {
+                normalized_entropy / candidate.cost_units
+            }
+            MultiwayAcquisitionStrategy::Random { .. } => 0.0,
+        };
+        let random_key = match strategy {
+            MultiwayAcquisitionStrategy::Random { seed } => {
+                splitmix64(seed ^ stable_hash(&candidate.query_id))
+            }
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost => 0,
+        };
+        ranked.push((index, prediction.probabilities, entropy, score, random_key));
+    }
+
+    ranked.sort_by(|left, right| {
+        if matches!(strategy, MultiwayAcquisitionStrategy::Random { .. }) {
+            return left
+                .4
+                .cmp(&right.4)
+                .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id));
+        }
+        right
+            .3
+            .total_cmp(&left.3)
+            .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id))
+    });
+
+    let mut selected = Vec::new();
+    let mut total_cost = 0.0;
+    for (index, probabilities, entropy, score, _) in ranked {
+        if selected.len() >= budget.max_queries {
+            break;
+        }
+        let candidate = &candidates[index];
+        if total_cost + candidate.cost_units > budget.max_cost_units + 1e-12 {
+            continue;
+        }
+        total_cost += candidate.cost_units;
+        selected.push(SelectedMultiwayPreferenceQuery {
+            rank: selected.len() + 1,
+            query_id: candidate.query_id.clone(),
+            item_a_id: candidate.item_a_id.clone(),
+            item_b_id: candidate.item_b_id.clone(),
+            response_probabilities: probabilities,
+            response_entropy_nats: entropy,
+            selection_score: score,
+            cost_units: candidate.cost_units,
+        });
+    }
+
+    Ok(MultiwayAcquisitionResult {
+        strategy,
+        selected,
+        queries_considered: candidates.len(),
+        total_cost_units: total_cost,
+        remaining_cost_units: (budget.max_cost_units - total_cost).max(0.0),
+    })
+}
+
+fn categorical_entropy(probabilities: &[f64; 5]) -> f64 {
+    probabilities
+        .iter()
+        .filter(|probability| **probability > 0.0)
+        .map(|probability| -probability * probability.ln())
+        .sum()
+}
+
 fn multiway_source_index(source: PreferenceSource) -> usize {
     match source {
         PreferenceSource::Human => 0,
