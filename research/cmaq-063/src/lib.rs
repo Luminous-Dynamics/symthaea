@@ -1321,6 +1321,23 @@ mod tests {
     }
 
     #[test]
+    fn adaptive_arms_may_consume_different_subsets_of_the_same_source_stream() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.arms[1].acquisition_mode = AcquisitionMode::AdaptiveSampling;
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+
+        // Same full source bytes, different selected observations and policy traces.
+        receipts[2].observed_data_sha256 = "a".repeat(64);
+        receipts[2].observations_processed = 3;
+        receipts[2].end_reason = ExecutionEndReason::ResourceBudgetStopped;
+        receipts[2].acquisition_trace_sha256 = Some("b".repeat(64));
+
+        let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
+        assert_eq!(summary.paired_source_stream_count, 2);
+    }
+
+    #[test]
     fn execution_receipts_reject_arm_dependent_input_streams() {
         let manifest = two_arm_manifest_with_two_replicates();
         let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
