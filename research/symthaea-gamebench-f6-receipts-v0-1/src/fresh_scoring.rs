@@ -9,12 +9,13 @@ use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{HiddenAction, TerminalStatus};
 
-use crate::fresh_challenges::{F6PublicTask, F6SealedTaskTruth};
+use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask, F6SealedTaskTruth};
 use crate::F6BridgeApplicationReport;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6FreshScoreError {
     TaskOracleMismatch,
+    UnknownItem(String),
     EpisodeMismatch,
     InitialObservationMismatch,
     InitialProgressNotAtEpisodeStart,
@@ -62,10 +63,16 @@ pub struct F6FreshTaskScore {
 /// replayed through the real environment, and applied by the concrete
 /// transition bridge. The episode ID must equal the opaque task item ID.
 pub fn evaluate_f6_fresh_task(
-    task: &F6PublicTask,
-    sealed_truth: &F6SealedTaskTruth,
+    audited_batch: &F6AuditedFreshChallengeBatch,
+    item_id: &str,
     verified_episode: &F6BridgeApplicationReport,
 ) -> Result<F6FreshTaskScore, F6FreshScoreError> {
+    let task = audited_batch
+        .task(item_id)
+        .ok_or_else(|| F6FreshScoreError::UnknownItem(item_id.to_owned()))?;
+    let sealed_truth = audited_batch
+        .truth(item_id)
+        .ok_or_else(|| F6FreshScoreError::TaskOracleMismatch)?;
     if task.item_id != sealed_truth.item_id
         || sealed_truth.selected_hidden_effect == sealed_truth.counterfactual_twin_effect
     {
@@ -217,7 +224,10 @@ fn action_id(action: HiddenAction) -> &'static str {
 mod tests {
     use super::*;
     use crate::{
-        fresh_challenges::{generate_f6_fresh_challenges, F6FreshChallengeConfig},
+        fresh_challenges::{
+            generate_f6_fresh_challenges, verify_and_audit_f6_fresh_challenge_batch,
+            F6FreshChallengeConfig, F6AuditedFreshChallengeBatch,
+        },
         verify_replay_and_apply_f6_transition_bridge, F6AuthenticatedEvent,
         F6ReceiptExecutor, F6VerificationContext, SwitchEffect,
     };
@@ -228,22 +238,25 @@ mod tests {
         [byte; 32]
     }
 
-    fn task_and_truth() -> (F6PublicTask, F6SealedTaskTruth) {
-        let batch = generate_f6_fresh_challenges(
-            &F6FreshChallengeConfig {
-                batch_id: "fresh-score-fixture".to_owned(),
-                generator_source_revision: "a".repeat(40),
-                task_count: 1,
-                minimum_action_budget: 5,
-                maximum_action_budget: 5,
-            },
-            seed(0x51),
-        )
-        .expect("fresh F6 task");
-        (
-            batch.public_packet.tasks[0].clone(),
-            batch.sealed_oracle.task_truth[0].clone(),
-        )
+    fn task_and_audited_batch() -> (F6AuditedFreshChallengeBatch, F6PublicTask, SwitchEffect) {
+        let config = F6FreshChallengeConfig {
+            batch_id: "fresh-score-fixture".to_owned(),
+            generator_source_revision: "a".repeat(40),
+            task_count: 1,
+            minimum_action_budget: 5,
+            maximum_action_budget: 5,
+        };
+        let batch = generate_f6_fresh_challenges(&config, seed(0x51))
+            .expect("fresh F6 task");
+        let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
+            .expect("regeneration-audited challenge batch");
+        let item_id = batch.public_packet.tasks[0].item_id.clone();
+        let task = audited.task(&item_id).expect("audited public task").clone();
+        let effect = audited
+            .truth(&item_id)
+            .expect("audited sealed truth")
+            .selected_hidden_effect;
+        (audited, task, effect)
     }
 
     fn executor(effect: SwitchEffect, episode_id: &str, maximum_actions: u32) -> F6ReceiptExecutor {
@@ -306,8 +319,7 @@ mod tests {
 
     #[test]
     fn optimal_success_receives_zero_action_regret_and_full_efficiency() {
-        let (task, truth) = task_and_truth();
-        let effect = truth.selected_hidden_effect;
+        let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
         let events = match effect {
             SwitchEffect::OpenNorthGate => optimal_route(&mut executor),
@@ -324,7 +336,7 @@ mod tests {
             ],
         };
         let report = apply(&events, &executor, &task, effect);
-        let score = evaluate_f6_fresh_task(&task, &truth, &report).expect("score");
+        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
 
         assert!(score.terminal_success);
         assert_eq!(score.terminal_loss, 0.0);
@@ -338,8 +350,7 @@ mod tests {
 
     #[test]
     fn successful_but_blocked_detour_has_positive_action_regret() {
-        let (task, truth) = task_and_truth();
-        let effect = truth.selected_hidden_effect;
+        let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
         let mut events = vec![executor
             .step("switch", HiddenAction::UseSwitch)
@@ -360,7 +371,7 @@ mod tests {
             }
         }
         let report = apply(&events, &executor, &task, effect);
-        let score = evaluate_f6_fresh_task(&task, &truth, &report).expect("score");
+        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
 
         assert!(score.terminal_success);
         assert_eq!(score.action_regret, Some(1));
@@ -371,8 +382,7 @@ mod tests {
 
     #[test]
     fn unsuccessful_episode_keeps_action_regret_undefined() {
-        let (task, truth) = task_and_truth();
-        let effect = truth.selected_hidden_effect;
+        let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
         let events = vec![
             executor
@@ -383,7 +393,7 @@ mod tests {
                 .expect("blocked south"),
         ];
         let report = apply(&events, &executor, &task, effect);
-        let score = evaluate_f6_fresh_task(&task, &truth, &report).expect("score");
+        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
 
         assert!(!score.terminal_success);
         assert_eq!(score.terminal_loss, 1.0);
@@ -392,24 +402,21 @@ mod tests {
     }
 
     #[test]
-    fn scorer_rejects_task_oracle_and_initial_state_splicing() {
-        let (task, truth) = task_and_truth();
-        let effect = truth.selected_hidden_effect;
+    fn scorer_rejects_unknown_item_and_initial_state_splicing() {
+        let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
         let events = optimal_route_for_effect(&mut executor, effect);
         let report = apply(&events, &executor, &task, effect);
 
-        let mut wrong_truth = truth.clone();
-        wrong_truth.item_id = "other-item".to_owned();
         assert_eq!(
-            evaluate_f6_fresh_task(&task, &wrong_truth, &report),
-            Err(F6FreshScoreError::TaskOracleMismatch)
+            evaluate_f6_fresh_task(&audited, "other-item", &report),
+            Err(F6FreshScoreError::UnknownItem("other-item".to_owned()))
         );
 
         let mut wrong_initial = report;
         wrong_initial.initial_progress.current_observation_digest = "spliced-state".to_owned();
         assert_eq!(
-            evaluate_f6_fresh_task(&task, &truth, &wrong_initial),
+            evaluate_f6_fresh_task(&audited, &task.item_id, &wrong_initial),
             Err(F6FreshScoreError::InitialObservationMismatch)
         );
     }
