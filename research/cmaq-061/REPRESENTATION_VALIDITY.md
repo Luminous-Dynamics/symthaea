@@ -155,3 +155,8 @@ The pair-bound staging path recomputes both digests and rejects substitutions or
 The parent adapter is the trust boundary: it must construct the receipt only after durable factor/trace commit and obtain those digests from that committed record. The receipt type binds transaction identity but does not itself authenticate the parent or provide a cryptographic signature.
 
 The old boolean callback is retained for compatibility and isolated primitive tests. It is not the preferred integration contract for a parent e-process.
+
+
+If the parent callback returns an ambiguous error or a mismatched receipt, the encoder enters a fail-closed quarantine state. It does not advance its version and refuses later pair encoding, update staging or commits. The parent may have already durably committed a factor, so continuing with an old encoder could create a divergent monitor state. Reconciliation must compare parent evidence sequence/trace and encoder version/digest, then restore a common checkpoint before resuming.
+
+Only the explicit `EvidenceCommitRejected` outcome means the parent guarantees that no mutation occurred; other callback errors are treated as uncertain and quarantine the encoder.
