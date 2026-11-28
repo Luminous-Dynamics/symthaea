@@ -16,7 +16,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 5,
+      "source_test_count": 10,
       "test_execution_status": "not_executed",
       "metric_families": [
         "multiclass_brier",
