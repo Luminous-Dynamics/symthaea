@@ -119,3 +119,12 @@ This is local single-writer filesystem journaling, not a replicated consensus lo
 Every JSONL event is wrapped in a versioned envelope containing the previous record SHA-256 and a domain-separated digest of the envelope with its digest field cleared. `JsonlEvidenceJournal::open` and `read_all` verify the entire chain, and `head_sha256()` exposes the latest chain head for an external trusted checkpoint or signature.
 
 This detects modification, reordering, insertion and deletion of interior records. A complete truncation of the final tail cannot be detected from the remaining file alone; pin the expected journal head/sequence in a separate signed run manifest, remote checkpoint or independent audit store. The journal is single-writer; concurrent writers are not supported.
+
+
+### Externally pinned recovery checkpoint
+
+The journal now exports `RenewalJournalCheckpoint`, containing the record count and hash-chain head plus the encoder version/digest, C058 parent sequence and full C058 state digest. The C058 state digest covers the kernel prior inventory, restart wealth arrays, cumulative factor wealth, inverse-prefix sums, future-start mass, mixture wealth/threshold, quarantine state and child C057 manifest/policy/trace identities.
+
+Use `create_journal_checkpoint` after a successful journaled run and retain its serialized bytes in a separately trusted location (signed manifest, remote append-only store or independent audit domain). Recovery should read the journal, replay from the exact genesis configuration using `replay_verified_checkpoint`, and only resume when both replayed monitor state and the reopened journal head/count match the external checkpoint.
+
+A journal whose final line has been removed can still be internally hash-chain-consistent. The external checkpoint is what detects that tail truncation. Checkpoint mismatch quarantines the partially replayed combined monitor. The checkpoint itself is content-bound but not signed by this crate; the caller supplies the independent signature/custody mechanism.
