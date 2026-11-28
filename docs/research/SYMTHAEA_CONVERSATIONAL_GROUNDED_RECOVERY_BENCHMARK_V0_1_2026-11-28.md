@@ -291,7 +291,7 @@ The CLI and projection layer do not validate the full JSON Schema, enforce data 
 
 It rejects actors not present in the session speaker-token set, actions/targets outside the scenario grant, scope/version/clock mismatches, expiry/revocation, changed payloads, mismatched idempotency semantics, stale prepared state and failed preconditions. The function is called immediately before reference dispatch and does not issue authority or replace the existing embodiment presentation policy.
 
-Seven regression tests are authored for exact admission, unlisted action, target scope, actor/session binding, expiry/revocation, stale prepared state, and payload-digest tampering. They are not compiled or executed. This is a benchmark-side reference gate; the runner must still invoke the production live-policy check and a separately operated connector/oracle.
+Twelve regression tests are authored for exact admission, unlisted action, target scope, actor/session binding, expiry/revocation, stale prepared state, payload-digest tampering, idempotency-class/key mismatch, clock/dispatch-time mismatch, policy-version drift, failed preconditions, and host-grant scope drift. They are not compiled or executed. This is a benchmark-side reference gate; the runner must still invoke the production live-policy check and a separately operated connector/oracle.
 
 ## 12. Non-claims
 
