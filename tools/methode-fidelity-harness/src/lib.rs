@@ -211,6 +211,7 @@ pub struct ExecutionReceipt {
 
     pub outputs: Vec<OutputArtifact>,
     pub replay: ReplayReceipt,
+    /// Producer-declared outcome only. This harness does not adjudicate scientific truth.
     pub scientific_result: ScientificResult,
     pub declared_deviations: Vec<DeclaredDeviation>,
 }
@@ -619,7 +620,9 @@ pub fn audit_method(contract: &MethodContract, receipt: &ExecutionReceipt) -> Au
         scientific_result: scientific_result.clone(),
         permissions: ClaimPermissions {
             may_claim_reference_protocol_reproduced: reproduced,
-            may_claim_scientific_result_supported: reproduced && scientific_result == ScientificResult::Supported,
+            // Method fidelity and successful replay cannot establish scientific support.
+            // Only a separate scientific adjudicator may grant that claim permission.
+            may_claim_scientific_result_supported: false,
         },
         checks,
     }
@@ -765,7 +768,7 @@ mod tests {
         let report = audit_method(&c, &r);
         assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
         assert!(report.permissions.may_claim_reference_protocol_reproduced);
-        assert!(report.permissions.may_claim_scientific_result_supported);
+        assert!(!report.permissions.may_claim_scientific_result_supported);
     }
 
     #[test]
@@ -985,6 +988,17 @@ mod tests {
         let report = audit_method(&c, &r);
         assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
         assert!(report.permissions.may_claim_reference_protocol_reproduced);
+    }
+
+    #[test]
+    fn producer_supported_flag_cannot_authorize_scientific_support_claim() {
+        let c = contract();
+        let mut r = receipt(&c);
+        r.scientific_result = ScientificResult::Supported;
+        let report = audit_method(&c, &r);
+        assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
+        assert_eq!(report.scientific_result, ScientificResult::Supported);
+        assert!(!report.permissions.may_claim_scientific_result_supported);
     }
 
     #[test]
