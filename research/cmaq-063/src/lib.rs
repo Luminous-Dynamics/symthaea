@@ -1876,11 +1876,14 @@ mod tests {
     fn dependency_policy_and_scenario_config_digests_are_required() {
         let mut manifest = smoke_manifest();
         manifest.arms[0].dependency_lock_sha256 = "not-a-digest".into();
+        manifest.arms[0].runtime_environment_sha256 = "not-a-runtime-digest".into();
+        manifest.arms[0].resource_measurement_config_sha256 = "not-a-resource-digest".into();
         manifest.arms[0].policy_sha256.clear();
         manifest.scenarios[0].scenario_config_sha256 = "also-not-a-digest".into();
         let errors = manifest.validate().unwrap_err();
         assert!(errors.iter().any(|error| error.code == "dependency_lock_sha256"));
         assert!(errors.iter().any(|error| error.code == "runtime_environment_sha256"));
+        assert!(errors.iter().any(|error| error.code == "resource_measurement_config_sha256"));
         assert!(errors.iter().any(|error| error.code == "policy_sha256"));
         assert!(errors.iter().any(|error| error.code == "scenario_config_sha256"));
     }
