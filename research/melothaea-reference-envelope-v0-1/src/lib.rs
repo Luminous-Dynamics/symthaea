@@ -424,7 +424,6 @@ pub fn validate_reference_bundle(
     if bundle.case.sample_rate_hz == 0
         || bundle.case.channel_count == 0
         || bundle.case.sample_count == 0
-        || u64::from(bundle.case.sample_count as u32) > MAX_SAFE_JSON_INTEGER
         || bundle.case.sample_count > MAX_SAFE_JSON_INTEGER
     {
         return Err(ReferenceError::InvalidClock);
@@ -532,7 +531,7 @@ pub fn validate_reference_bundle(
             .unwrap_or_default();
         for annotation_id in &entry.annotation_ids {
             if !annotation_ids.contains(annotation_id.as_str())
-                || !observed.iter().any(|annotation| annotation.annotation_id == *annotation_id)
+                || !observed.iter().any(|annotation| annotation.annotation_id.as_str() == annotation_id.as_str())
             {
                 return Err(ReferenceError::AnnotationReferenceMismatch);
             }
