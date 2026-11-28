@@ -39,11 +39,13 @@
       "properties": {
         "start_sample": {
           "type": "integer",
-          "minimum": 0
+          "minimum": 0,
+          "maximum": 9007199254740991
         },
         "end_sample": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "low_frequency_hz": {
           "type": "number",
@@ -139,7 +141,8 @@
         },
         "sample_count": {
           "type": "integer",
-          "minimum": 1
+          "minimum": 1,
+          "maximum": 9007199254740991
         },
         "rights_manifest_sha256": {
           "$ref": "#/$defs/sha256"
