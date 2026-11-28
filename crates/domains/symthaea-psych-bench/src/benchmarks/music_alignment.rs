@@ -95,6 +95,8 @@ pub struct MusicAlignmentMetrics {
     pub pearson_r: f64,
     /// Mean absolute error in the declared score scale; lower is better.
     pub mean_absolute_error: f64,
+    /// Mean squared error in the declared score scale squared; lower is better.
+    pub mean_squared_error: f64,
     /// Root mean squared error in the declared score scale; lower is better.
     pub root_mean_squared_error: f64,
 }
@@ -109,6 +111,7 @@ pub struct MusicAlignmentGeneratorMacro {
     pub mean_kendall_tau_b: f64,
     pub mean_pearson_r: f64,
     pub mean_absolute_error: f64,
+    pub mean_squared_error: f64,
     pub mean_root_mean_squared_error: f64,
     pub worst_generator_spearman_rho: f64,
 }
@@ -246,6 +249,7 @@ pub fn score_music_alignment(
         mean_kendall_tau_b: per_generator.values().map(|m| m.kendall_tau_b).sum::<f64>() / generator_count as f64,
         mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>() / generator_count as f64,
         mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>() / generator_count as f64,
+        mean_squared_error: per_generator.values().map(|m| m.mean_squared_error).sum::<f64>() / generator_count as f64,
         mean_root_mean_squared_error: per_generator.values().map(|m| m.root_mean_squared_error).sum::<f64>() / generator_count as f64,
         worst_generator_spearman_rho: per_generator.values()
             .map(|m| m.spearman_rho)
@@ -442,6 +446,8 @@ pub fn score_music_alignment_rater_rows(
         mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>()
             / generator_count as f64,
         mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>()
+            / generator_count as f64,
+        mean_squared_error: per_generator.values().map(|m| m.mean_squared_error).sum::<f64>()
             / generator_count as f64,
         mean_root_mean_squared_error: per_generator
             .values()
@@ -661,7 +667,8 @@ fn score_group(
         .map(|(target, prediction)| (target - prediction).powi(2))
         .sum::<f64>();
     let mean_absolute_error = absolute_error.iter().sum::<f64>() / observations.len() as f64;
-    let root_mean_squared_error = (squared_error / observations.len() as f64).sqrt();
+    let mean_squared_error = squared_error / observations.len() as f64;
+    let root_mean_squared_error = mean_squared_error.sqrt();
 
     Ok(MusicAlignmentMetrics {
         observations: observations.len(),
@@ -669,6 +676,7 @@ fn score_group(
         kendall_tau_b,
         pearson_r,
         mean_absolute_error,
+        mean_squared_error,
         root_mean_squared_error,
     })
 }
@@ -805,6 +813,8 @@ mod tests {
         assert!((perfect_metrics.kendall_tau_b - 1.0).abs() < 1e-12);
         assert!((perfect_metrics.pearson_r - 1.0).abs() < 1e-12);
         assert!(perfect_metrics.mean_absolute_error.abs() < 1e-12);
+        assert!(perfect_metrics.mean_squared_error.abs() < 1e-12);
+        assert!(perfect_metrics.root_mean_squared_error.abs() < 1e-12);
 
         let inverse = vec![
             observation("a", "g1", 0.1, 0.9),
@@ -815,6 +825,18 @@ mod tests {
         assert!((inverse_metrics.spearman_rho + 1.0).abs() < 1e-12);
         assert!((inverse_metrics.kendall_tau_b + 1.0).abs() < 1e-12);
         assert!((inverse_metrics.pearson_r + 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn mean_squared_error_is_reported_separately_from_root_mse() {
+        let values = vec![
+            observation("a", "g1", 0.0, 1.0),
+            observation("b", "g1", 0.0, 2.0),
+        ];
+        let metrics = score_music_alignment(&values).unwrap().overall;
+        assert!((metrics.mean_squared_error - 2.5).abs() < 1e-12);
+        assert!((metrics.root_mean_squared_error - 2.5_f64.sqrt()).abs() < 1e-12);
+        assert!((metrics.root_mean_squared_error.powi(2) - metrics.mean_squared_error).abs() < 1e-12);
     }
 
     #[test]
