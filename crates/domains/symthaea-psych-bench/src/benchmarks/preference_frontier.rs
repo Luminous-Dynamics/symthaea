@@ -288,16 +288,19 @@ pub fn pareto_frontier(
         if !feasible.contains(&candidate.candidate_id) {
             continue;
         }
-        let dominated = candidates.iter().any(|other| {
+        let mut dominated = false;
+        for other in candidates {
             if other.candidate_id == candidate.candidate_id
                 || !feasible.contains(&other.candidate_id)
             {
-                return false;
+                continue;
             }
-            compare_candidates(objectives, other, candidate, tolerance)
-                .map(|result| result.relation == ParetoRelation::LeftDominates)
-                .unwrap_or(false)
-        });
+            let comparison = compare_candidates(objectives, other, candidate, tolerance)?;
+            if comparison.relation == ParetoRelation::LeftDominates {
+                dominated = true;
+                break;
+            }
+        }
         if !dominated {
             frontier.push(candidate.candidate_id.clone());
         }
