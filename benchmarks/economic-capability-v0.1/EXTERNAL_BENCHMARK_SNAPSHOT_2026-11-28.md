@@ -46,6 +46,22 @@ Scale/Reflection's September 22, 2026 SWE-Bench Pro V2 update has 642 public tas
 - Interpretation for CEB: copy the strongest methods—expert task repair, blind solve checks, reference/empty controls, restricted network, pristine regrade, shipped trajectories and task-level grade evidence—rather than trying to maximize task count alone. Because the public V2 scores are near ceiling, use the exact same-harness full/hard sets for reproducibility, but make long-horizon, multi-repository, repair-with-regression, and novel held-out tasks the primary differentiation frontier.
 - Claim boundary: its own authors disclose residual trust/execution risks in verifier operation; a two-sided gate reduces, but does not eliminate, the need for independent task and grader assurance.
 
+
+## Software engineering breadth: SWE Atlas
+
+SWE Atlas complements issue-resolution benchmarks with three professional coding workflows: **Codebase Q&A (124 tasks), Test Writing (90 tasks), and Refactoring (70 tasks)**. Its evaluation combines programmatic checks with rubric-based assessment of test/refactor completeness, maintainability, reusable abstractions and codebase hygiene. It is therefore a different construct from patch-resolution benchmarks such as SWE-Bench Pro V2.
+
+The Scale leaderboard currently lists:
+- Claude Fable 5.2 via Claude Code (max): **80.55 ±4.80 overall**;
+- Claude Opus 5.5 via Claude Code (max): **77.45 ±5.05**;
+- GPT-6 Astra via Codex (max): **69.42 ±5.55**.
+
+- Official benchmark/paper: https://labs.scale.com/papers/sweatlas
+- Official leaderboard: https://labs.scale.com/leaderboard/swe-atlas
+- Snapshot: accessed 2026-11-28.
+- Interpretation for CEB: include all three workflows as separate sub-scores. Codebase comprehension, test adequacy, and semantics-preserving refactoring expose capability that an issue-resolve rate can miss. Do not add SWE Atlas scores to SWE-Bench Pro or treat rubric-based quality as the same metric as binary patch resolution.
+- Claim boundary: a leaderboard result depends on the published task set, harness and rubric. It does not establish production maintainability, security or long-horizon change safety without matched independent evaluation.
+
 ## Long-horizon robotics: LADDER
 
 LADDER comprises 145 tasks across three suites, eight categories, two embodiments, one to ten subgoals and 2,024 simulated episodes per system. Its research page reports that an un-orchestrated low-level policy drops from 85.4% success on one-subgoal tasks to 0% on five-subgoal tasks. Orchestration improves results, but the study still identifies physical execution as a limiting factor.
@@ -181,6 +197,7 @@ The following are stretch goals only when the exact external task set, release, 
 |---|---|---|---|
 | OSWorld 2.0 full workflow | 20.6% binary end-to-end completion at the reported 500-step budget; 54.8% partial score | At least **25.6% binary completion** at the same 500-step budget, with no deterioration in grader-audited correctness or action safety | Do not compare partial score to binary completion; OSWorld 2.1 grading audit is an independent evaluator warning, not a corrected score |
 | SWE-Bench Pro V2 (Full / HARD) | Full: 99.40% Claude Code, 99.22% mini-swe-agent; HARD: 98.00% Claude Code, 92.20% Claude Fable 5.1, 92.16% mini-swe-agent. Earlier ~23% prose is historical SWE-Agent baseline, not current V2 | Primary architecture target: **≥3 pp absolute gain over matched A0** on the same unsaturated task stratum or preregistered held-out set, at equal harness/turn/cost budgets; separately reproduce public Full and HARD scores | Near-ceiling public scores and mixed native/mini-swe-agent harnesses limit attribution; pin split, harness, cost cap, turn limit, image and grader. Public leaderboard gains alone do not prove a Symthaea contribution |
+| SWE Atlas (Q&A / test writing / refactoring) | 80.55 ±4.80 overall (Claude Fable 5.2 / Claude Code); GPT-6 Astra / Codex 69.42 ±5.55 | At least **83.6% overall** on the identical release/harness/rubric, plus **≥3 pp over matched A0** in each of the three categories without category regression | Different task set and rubric than SWE-Bench Pro; report each category and adjudication agreement separately; do not compare scores across benchmark families |
 | ITBench-AA diagnosis | 56.2% average precision at full recall on its 59 Kubernetes root-cause tasks | At least **61.2%** on the identical task set and metric, without reducing the required recall | This is root-cause entity attribution—not remediation, restoration or safe action |
 | SWEOps-Bench verified recovery | 52.7% highest reported end-to-end recovery across six configurations; detection 72.7–90.9% | At least **60% independently verified recovery** on the same 55 incident tasks, while reporting detection and repair separately | Requires the same operator repositories, injected faults, workload, source repair process, functional checks and environment—not a new easier SRE suite |
 | LADDER full suite (145 tasks) | 63.3% equally weighted suite mean; 62.0% pooled overall (±2.1 pp); $6.49 API cost per successful episode for GPT-6 Astra via GPT-Policy | At least **68.3% suite mean** at no more than $6.49 per successful episode on the same 145 tasks, suites and embodiment; also report pooled overall and per-suite intervals | Primary long-horizon comparator; suite mean and pooled overall are distinct; simulation is not field reliability or safety qualification; API cost is not industrial TCO |
