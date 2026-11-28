@@ -37,6 +37,21 @@ The naive result incorrectly divides the shared reference contribution by two. A
 
 The same structure appears when a VM prediction and a physical-metrology result share raw sensor channels, an upstream calibration, a feature transform or a process-state estimate. Model agreement is not independent corroboration unless the dependency contract supports that conclusion.
 
+## 2.1 Frozen analytic known-answer fixture
+
+The machine-readable fixture is [SEMI_MEUB_KNOWN_ANSWERS_V0_1.json](SEMI_MEUB_KNOWN_ANSWERS_V0_1.json). It uses two gauges with independent gauge-specific repeatability variances of 1 nm², but a shared reference-standard offset with variance 4 nm².
+
+For the mean of the two readings:
+
+```text
+Var(mean) = Var(shared reference) + Var(mean of independent gauge errors)
+          = 4 + (1/4 × 1) + (1/4 × 1)
+          = 4.5 nm²
+u(mean) = sqrt(4.5) = 2.1213203436 nm
+```
+
+The naive independent-gauge calculation divides the entire gauge variance, including the shared reference contribution, by two and obtains 2.5 nm² (1.5811388301 nm). It understates standard uncertainty by 25.4644%. This is a synthetic analytical known answer, not a measured instrument result.
+
 ## 3. Non-goals and reuse boundaries
 
 MEUB is not:
