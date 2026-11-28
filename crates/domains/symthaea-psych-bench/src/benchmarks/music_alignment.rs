@@ -52,6 +52,57 @@ pub struct MusicAlignmentCsvColumns {
     pub model_score: String,
 }
 
+/// XACLE 2027 development-reference row before model predictions are joined.
+/// Generator IDs/names are provided in development metadata; they must not be
+/// inferred for the blind evaluation set.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Xacle2027DevelopmentReference {
+    pub item_id: String,
+    pub text: String,
+    pub rater_id: String,
+    pub generator_id: String,
+    pub generator_name: String,
+    /// Original individual listener score on the 0..=10 scale.
+    pub human_score: f64,
+}
+
+/// Column binding for the XACLE 2027 development CSV. The public README fixes
+/// metadata columns but does not publish the exact rating-header token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Xacle2027DevelopmentColumns {
+    pub human_score_column: String,
+}
+
+impl Xacle2027DevelopmentColumns {
+    pub fn new(human_score_column: impl Into<String>) -> Self {
+        Self {
+            human_score_column: human_score_column.into(),
+        }
+    }
+}
+
+/// One item-level model prediction to join to listener references.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicItemPrediction {
+    pub item_id: String,
+    pub model_score: f64,
+}
+
+/// Joined listener-level observations and separate per-item consensus targets.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Xacle2027ScoredReference {
+    pub listener_rows: Vec<MusicAlignmentRaterObservation>,
+    pub consensus_targets: Vec<MusicAlignmentObservation>,
+}
+
+/// Blind evaluation inputs expose item ID and text only, not human labels or
+/// generation-system metadata.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Xacle2027EvaluationItem {
+    pub item_id: String,
+    pub text: String,
+}
+
 /// Alignment report computed over individual listener×item observations.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MusicAlignmentRaterReport {
@@ -135,7 +186,7 @@ pub struct MusicAlignmentGeneratorFold {
 }
 
 /// Invalid inputs fail closed rather than dropping observations.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum MusicAlignmentError {
     EmptyObservations,
     EmptyItemId { index: usize },
@@ -145,6 +196,12 @@ pub enum MusicAlignmentError {
     DuplicateRaterItem { item_id: String, rater_id: String },
     InconsistentItemGenerator { item_id: String },
     InconsistentItemPrediction { item_id: String },
+    InconsistentItemText { item_id: String },
+    InconsistentGeneratorName { item_id: String },
+    HumanScoreOutOfRange { item_id: String, value: f64 },
+    DuplicatePrediction { item_id: String },
+    MissingPrediction { item_id: String },
+    UnexpectedPrediction { item_id: String },
     NonFiniteHumanScore { item_id: String },
     NonFiniteModelScore { item_id: String },
     Csv(String),
@@ -168,6 +225,12 @@ impl fmt::Display for MusicAlignmentError {
             Self::DuplicateRaterItem { item_id, rater_id } => write!(f, "duplicate music-alignment rating for item {item_id} by rater {rater_id}"),
             Self::InconsistentItemGenerator { item_id } => write!(f, "item {item_id} has conflicting generator IDs across rater rows"),
             Self::InconsistentItemPrediction { item_id } => write!(f, "item {item_id} has conflicting model predictions across rater rows"),
+            Self::InconsistentItemText { item_id } => write!(f, "item {item_id} has conflicting text metadata across listener rows"),
+            Self::InconsistentGeneratorName { item_id } => write!(f, "item {item_id} has conflicting generator names across listener rows"),
+            Self::HumanScoreOutOfRange { item_id, value } => write!(f, "XACLE 11-point score for {item_id} must be in [0, 10], got {value}"),
+            Self::DuplicatePrediction { item_id } => write!(f, "duplicate item-level model prediction for {item_id}"),
+            Self::MissingPrediction { item_id } => write!(f, "missing item-level model prediction for {item_id}"),
+            Self::UnexpectedPrediction { item_id } => write!(f, "model prediction has no matching development item {item_id}"),
             Self::NonFiniteHumanScore { item_id } => write!(f, "human score for {item_id} is not finite"),
             Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
             Self::Csv(message) => write!(f, "music-alignment CSV parsing failed: {message}"),
