@@ -15,6 +15,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::io::Read;
 
 /// One human ordinal rating for one item by one rater.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +24,18 @@ pub struct OrdinalRating {
     pub rater_id: String,
     /// Zero-based ordinal category in [0, category_count).
     pub category: usize,
+}
+
+/// Explicit header mapping for a long-form rating export.
+///
+/// The rating offset is supplied by the dataset adapter (commonly 0 for
+/// zero-based ratings or 1 for one-based ratings). It is never guessed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OrdinalCsvColumns {
+    pub item_id: String,
+    pub rater_id: String,
+    pub rating: String,
+    pub rating_offset: usize,
 }
 
 /// One population-level predicted distribution for an item.
@@ -112,6 +125,17 @@ pub enum OrdinalScoringError {
         value: f64,
     },
     ProbabilityMassMismatch { item_id: String, sum: f64 },
+    Csv(String),
+    MissingCsvColumn { column: String },
+    DuplicateCsvColumnSelection,
+    EmptyCsvField { row: usize, column: String },
+    InvalidCsvInteger { row: usize, column: String, value: String },
+    CsvRatingOutOfRange {
+        row: usize,
+        value: usize,
+        rating_offset: usize,
+        category_count: usize,
+    },
 }
 
 impl fmt::Display for OrdinalScoringError {
@@ -175,6 +199,29 @@ impl fmt::Display for OrdinalScoringError {
                 f,
                 "probabilities for item {item_id} sum to {sum}, expected 1"
             ),
+            Self::Csv(message) => write!(f, "CSV parsing failed: {message}"),
+            Self::MissingCsvColumn { column } => {
+                write!(f, "CSV is missing required column {column}")
+            }
+            Self::DuplicateCsvColumnSelection => {
+                write!(f, "item, rater and rating column names must be distinct")
+            }
+            Self::EmptyCsvField { row, column } => {
+                write!(f, "CSV row {row} has an empty required field {column}")
+            }
+            Self::InvalidCsvInteger { row, column, value } => write!(
+                f,
+                "CSV row {row} field {column} is not an integer: {value}"
+            ),
+            Self::CsvRatingOutOfRange {
+                row,
+                value,
+                rating_offset,
+                category_count,
+            } => write!(
+                f,
+                "CSV row {row} rating {value} with offset {rating_offset} is outside {category_count} categories"
+            ),
         }
     }
 }
@@ -183,6 +230,114 @@ impl std::error::Error for OrdinalScoringError {}
 
 const PROBABILITY_SUM_TOLERANCE: f64 = 1e-6;
 const LOG_LOSS_FLOOR: f64 = 1e-15;
+
+/// Read a canonical long-form item/rater/ordinal-rating CSV.
+///
+/// This adapter deliberately does not assume a provider's column names,
+/// rating scale origin, missing-value semantics, or participant identifiers.
+/// Those are supplied explicitly in `columns`. Each input row is preserved as
+/// one rater-item observation. Empty fields, duplicate rater-item keys,
+/// malformed integers, and categories outside the declared scale fail closed.
+///
+/// The returned category is always zero-based. Dataset-specific joins,
+/// exclusions, licence metadata, participant folds, and stimulus grouping
+/// remain the responsibility of the dataset adapter that calls this parser.
+pub fn parse_ordinal_ratings_csv<R: Read>(
+    reader: R,
+    columns: &OrdinalCsvColumns,
+    category_count: usize,
+) -> Result<Vec<OrdinalRating>, OrdinalScoringError> {
+    if category_count < 2 {
+        return Err(OrdinalScoringError::TooFewCategories { category_count });
+    }
+    if columns.item_id == columns.rater_id
+        || columns.item_id == columns.rating
+        || columns.rater_id == columns.rating
+    {
+        return Err(OrdinalScoringError::DuplicateCsvColumnSelection);
+    }
+
+    let mut csv_reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(false)
+        .from_reader(reader);
+    let headers = csv_reader
+        .headers()
+        .map_err(|error| OrdinalScoringError::Csv(error.to_string()))?
+        .clone();
+
+    let find_column = |name: &str| {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .ok_or_else(|| OrdinalScoringError::MissingCsvColumn {
+                column: name.to_owned(),
+            })
+    };
+    let item_index = find_column(&columns.item_id)?;
+    let rater_index = find_column(&columns.rater_id)?;
+    let rating_index = find_column(&columns.rating)?;
+
+    let mut ratings = Vec::new();
+    let mut seen = HashSet::new();
+    for (record_index, record) in csv_reader.records().enumerate() {
+        let row = record_index + 2; // one-based CSV row including the header
+        let record =
+            record.map_err(|error| OrdinalScoringError::Csv(error.to_string()))?;
+        let required_field = |index: usize, name: &str| {
+            record
+                .get(index)
+                .map(str::trim)
+                .filter(|value| !value.is_empty())
+                .ok_or_else(|| OrdinalScoringError::EmptyCsvField {
+                    row,
+                    column: name.to_owned(),
+                })
+        };
+
+        let item_id = required_field(item_index, &columns.item_id)?.to_owned();
+        let rater_id = required_field(rater_index, &columns.rater_id)?.to_owned();
+        let rating_raw = required_field(rating_index, &columns.rating)?;
+        let rating_value = rating_raw.parse::<usize>().map_err(|_| {
+            OrdinalScoringError::InvalidCsvInteger {
+                row,
+                column: columns.rating.clone(),
+                value: rating_raw.to_owned(),
+            }
+        })?;
+        let category = rating_value.checked_sub(columns.rating_offset).ok_or_else(|| {
+            OrdinalScoringError::CsvRatingOutOfRange {
+                row,
+                value: rating_value,
+                rating_offset: columns.rating_offset,
+                category_count,
+            }
+        })?;
+        if category >= category_count {
+            return Err(OrdinalScoringError::CsvRatingOutOfRange {
+                row,
+                value: rating_value,
+                rating_offset: columns.rating_offset,
+                category_count,
+            });
+        }
+
+        if !seen.insert((item_id.clone(), rater_id.clone())) {
+            return Err(OrdinalScoringError::DuplicateRating { item_id, rater_id });
+        }
+        ratings.push(OrdinalRating {
+            item_id,
+            rater_id,
+            category,
+        });
+    }
+
+    if ratings.is_empty() {
+        return Err(OrdinalScoringError::EmptyRatings);
+    }
+    Ok(ratings)
+}
+
 
 /// Score population-level ordinal distributions against all observed ratings.
 ///
@@ -464,6 +619,92 @@ mod tests {
             rater_id: rater.to_owned(),
             category,
         }
+    }
+
+    fn csv_columns(rating_offset: usize) -> OrdinalCsvColumns {
+        OrdinalCsvColumns {
+            item_id: "item_id".to_owned(),
+            rater_id: "rater_id".to_owned(),
+            rating: "rating".to_owned(),
+            rating_offset,
+        }
+    }
+
+    #[test]
+    fn csv_adapter_preserves_rows_and_explicitly_converts_one_based_ratings() {
+        let csv = "item_id,rater_id,rating\\npoem-a,r1,1\\npoem-a,r2,5\\npoem-b,r1,3\\n";
+        let ratings =
+            parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(1), 5).unwrap();
+        assert_eq!(ratings.len(), 3);
+        assert_eq!(ratings[0], rating("poem-a", "r1", 0));
+        assert_eq!(ratings[1], rating("poem-a", "r2", 4));
+        assert_eq!(ratings[2], rating("poem-b", "r1", 2));
+    }
+
+    #[test]
+    fn csv_adapter_supports_zero_based_ratings_without_guessing() {
+        let csv = "item_id,rater_id,rating\\nimage-a,user-1,0\\nimage-b,user-1,4\\n";
+        let ratings =
+            parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(0), 5).unwrap();
+        assert_eq!(ratings[0].category, 0);
+        assert_eq!(ratings[1].category, 4);
+    }
+
+    #[test]
+    fn csv_adapter_rejects_missing_columns_and_duplicate_keys() {
+        let missing = "item_id,rating\\nimage-a,3\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(missing.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::MissingCsvColumn { .. })
+        ));
+
+        let duplicate = "item_id,rater_id,rating\\nimage-a,user-1,3\\nimage-a,user-1,4\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(duplicate.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::DuplicateRating { .. })
+        ));
+    }
+
+    #[test]
+    fn csv_adapter_rejects_empty_malformed_and_out_of_range_values() {
+        let empty = "item_id,rater_id,rating\\nimage-a,,3\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(empty.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::EmptyCsvField { .. })
+        ));
+
+        let malformed = "item_id,rater_id,rating\\nimage-a,user-1,three\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(malformed.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::InvalidCsvInteger { .. })
+        ));
+
+        let out_of_range = "item_id,rater_id,rating\\nimage-a,user-1,6\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(out_of_range.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::CsvRatingOutOfRange { .. })
+        ));
+    }
+
+    #[test]
+    fn csv_adapter_rejects_ambiguous_column_selection_and_empty_files() {
+        let duplicate_columns = OrdinalCsvColumns {
+            item_id: "id".to_owned(),
+            rater_id: "id".to_owned(),
+            rating: "rating".to_owned(),
+            rating_offset: 0,
+        };
+        let csv = "id,rating\\nx,3\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(csv.as_bytes(), &duplicate_columns, 5),
+            Err(OrdinalScoringError::DuplicateCsvColumnSelection)
+        ));
+
+        let empty = "item_id,rater_id,rating\\n";
+        assert!(matches!(
+            parse_ordinal_ratings_csv(empty.as_bytes(), &csv_columns(1), 5),
+            Err(OrdinalScoringError::EmptyRatings)
+        ));
     }
 
     #[test]
