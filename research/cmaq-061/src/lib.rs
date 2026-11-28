@@ -21,6 +21,9 @@ pub enum EncoderError {
     StaleTransaction,
     AlreadyCommitted,
     EvidenceCommitRejected,
+    UnboundEvidenceTransaction,
+    EvidenceReceiptMismatch,
+    InvalidEvidenceDigest,
 }
 impl fmt::Display for EncoderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -31,11 +34,65 @@ impl std::error::Error for EncoderError {}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct EncodedPair {
+    pub sequence: u64,
     pub version: u64,
     pub encoder_digest: String,
+    /// Digest of the exact ordered raw X/Y pair and sequence.
+    pub pair_sha256: String,
+    /// Digest of the encoder version and exact encoded pair outputs.
+    pub encoded_pair_sha256: String,
     pub x: Vec<f64>,
     pub y: Vec<f64>,
     pub difference: Vec<f64>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EvidenceCommitRequest {
+    pub sequence: u64,
+    pub pair_sha256: String,
+    pub encoded_pair_sha256: String,
+    pub encoder_version: u64,
+    pub encoder_digest: String,
+    pub next_encoder_digest: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EvidenceCommitReceipt {
+    pub sequence: u64,
+    pub pair_sha256: String,
+    pub encoded_pair_sha256: String,
+    pub encoder_version: u64,
+    pub encoder_digest: String,
+    pub next_encoder_digest: String,
+    pub factor_sha256: String,
+    pub evidence_trace_sha256: String,
+}
+
+impl EvidenceCommitReceipt {
+    /// Construct a typed receipt only after the parent monitor has durably
+    /// committed the factor. The adapter must source both output digests from
+    /// that committed evidence record, not compute them speculatively.
+    pub fn from_request(
+        request: &EvidenceCommitRequest,
+        factor_sha256: impl Into<String>,
+        evidence_trace_sha256: impl Into<String>,
+    ) -> Result<Self, EncoderError> {
+        let factor_sha256 = factor_sha256.into();
+        let evidence_trace_sha256 = evidence_trace_sha256.into();
+        if !valid_sha256(&factor_sha256) || !valid_sha256(&evidence_trace_sha256) {
+            return Err(EncoderError::InvalidEvidenceDigest);
+        }
+        Ok(Self {
+            sequence: request.sequence,
+            pair_sha256: request.pair_sha256.clone(),
+            encoded_pair_sha256: request.encoded_pair_sha256.clone(),
+            encoder_version: request.encoder_version,
+            encoder_digest: request.encoder_digest.clone(),
+            next_encoder_digest: request.next_encoder_digest.clone(),
+            factor_sha256,
+            evidence_trace_sha256,
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -45,6 +102,8 @@ pub struct PreparedEncoderUpdate {
     next_weights: Vec<Vec<f64>>,
     next_digest: String,
     pair_sequence: u64,
+    pair_sha256: Option<String>,
+    encoded_pair_sha256: Option<String>,
 }
 
 #[derive(Clone, Debug)]
@@ -97,12 +156,25 @@ impl PredictableEncoder {
         if self.last_sequence.is_some_and(|last| sequence <= last) {
             return Err(EncoderError::StaleTransaction);
         }
+        let pair_sha256 = digest_pair(sequence, x, y);
         let encoded_x = self.encode_one(x);
         let encoded_y = self.encode_one(y);
-        let difference = encoded_y.iter().zip(&encoded_x).map(|(a, b)| a - b).collect();
+        let difference = encoded_y.iter().zip(&encoded_x).map(|(a, b)| a - b).collect::<Vec<_>>();
+        let encoded_pair_sha256 = digest_encoded_pair(
+            sequence,
+            self.version,
+            &self.digest,
+            &pair_sha256,
+            &encoded_x,
+            &encoded_y,
+            &difference,
+        );
         Ok(EncodedPair {
+            sequence,
             version: self.version,
             encoder_digest: self.digest.clone(),
+            pair_sha256,
+            encoded_pair_sha256,
             x: encoded_x,
             y: encoded_y,
             difference,
@@ -156,12 +228,115 @@ impl PredictableEncoder {
             next_weights: next,
             next_digest,
             pair_sequence: sequence,
+            pair_sha256: None,
+            encoded_pair_sha256: None,
         })
     }
 
-    /// Commit the parent evidence transaction first, then advance the encoder.
-    /// The callback is invoked only after the prepared update is validated; a
-    /// rejected evidence commit leaves the encoder version unchanged.
+    /// Stage an update bound to the exact EncodedPair receipt. The raw pair is
+    /// re-digested and the encoded payload is re-verified before any update is
+    /// prepared; substitutions, reordering or stale encoder versions fail.
+    pub fn prepare_next_version_for_pair(
+        &self,
+        pair: &EncodedPair,
+        raw_x: &[f64],
+        raw_y: &[f64],
+        learning_rate: f64,
+        max_parameter_step: f64,
+    ) -> Result<PreparedEncoderUpdate, EncoderError> {
+        if pair.version != self.version || pair.encoder_digest != self.digest
+            || pair.sequence == 0
+            || self.last_sequence.is_some_and(|last| pair.sequence <= last)
+        {
+            return Err(EncoderError::StaleTransaction);
+        }
+        if raw_x.len() != self.input_dimension() || raw_y.len() != self.input_dimension() {
+            return Err(EncoderError::InvalidDimensions);
+        }
+        if raw_x.iter().chain(raw_y).any(|v| !v.is_finite()) {
+            return Err(EncoderError::NonFiniteInput);
+        }
+        let actual_pair_sha256 = digest_pair(pair.sequence, raw_x, raw_y);
+        if actual_pair_sha256 != pair.pair_sha256 {
+            return Err(EncoderError::EvidenceReceiptMismatch);
+        }
+        let actual_encoded_sha256 = digest_encoded_pair(
+            pair.sequence,
+            pair.version,
+            &pair.encoder_digest,
+            &pair.pair_sha256,
+            &pair.x,
+            &pair.y,
+            &pair.difference,
+        );
+        if actual_encoded_sha256 != pair.encoded_pair_sha256 {
+            return Err(EncoderError::EvidenceReceiptMismatch);
+        }
+        let mut prepared = self.prepare_next_version(
+            pair.sequence,
+            raw_x,
+            raw_y,
+            learning_rate,
+            max_parameter_step,
+        )?;
+        prepared.pair_sha256 = Some(pair.pair_sha256.clone());
+        prepared.encoded_pair_sha256 = Some(pair.encoded_pair_sha256.clone());
+        Ok(prepared)
+    }
+
+    /// Ask the parent e-process to commit the exact pair/factor and require a
+    /// receipt echoing every transaction identity before advancing the encoder.
+    /// The receipt is a binding contract, not a cryptographic signature: the
+    /// parent adapter remains responsible for returning it only after durable
+    /// evidence commit and for sourcing factor/trace digests from that record.
+    pub fn commit_after_evidence_receipt<F>(
+        &mut self,
+        prepared: PreparedEncoderUpdate,
+        commit_evidence: F,
+    ) -> Result<EvidenceCommitReceipt, EncoderError>
+    where
+        F: FnOnce(&EvidenceCommitRequest) -> Result<EvidenceCommitReceipt, EncoderError>,
+    {
+        if prepared.base_version != self.version || prepared.base_digest != self.digest
+            || self.last_sequence.is_some_and(|last| prepared.pair_sequence <= last)
+        {
+            return Err(EncoderError::StaleTransaction);
+        }
+        let pair_sha256 = prepared.pair_sha256.as_ref()
+            .ok_or(EncoderError::UnboundEvidenceTransaction)?;
+        let encoded_pair_sha256 = prepared.encoded_pair_sha256.as_ref()
+            .ok_or(EncoderError::UnboundEvidenceTransaction)?;
+        let next_version = self.version.checked_add(1).ok_or(EncoderError::StaleTransaction)?;
+        let request = EvidenceCommitRequest {
+            sequence: prepared.pair_sequence,
+            pair_sha256: pair_sha256.clone(),
+            encoded_pair_sha256: encoded_pair_sha256.clone(),
+            encoder_version: self.version,
+            encoder_digest: self.digest.clone(),
+            next_encoder_digest: prepared.next_digest.clone(),
+        };
+        let receipt = commit_evidence(&request)?;
+        if receipt.sequence != request.sequence
+            || receipt.pair_sha256 != request.pair_sha256
+            || receipt.encoded_pair_sha256 != request.encoded_pair_sha256
+            || receipt.encoder_version != request.encoder_version
+            || receipt.encoder_digest != request.encoder_digest
+            || receipt.next_encoder_digest != request.next_encoder_digest
+            || !valid_sha256(&receipt.factor_sha256)
+            || !valid_sha256(&receipt.evidence_trace_sha256)
+        {
+            return Err(EncoderError::EvidenceReceiptMismatch);
+        }
+        self.weights = prepared.next_weights;
+        self.digest = prepared.next_digest;
+        self.version = next_version;
+        self.last_sequence = Some(prepared.pair_sequence);
+        Ok(receipt)
+    }
+
+    /// Legacy ordering callback. Parent integrations should use the
+    /// receipt-bound method above; this method does not bind a committed factor
+    /// to the exact raw/encoded pair.
     pub fn commit_after_evidence<F>(
         &mut self,
         prepared: PreparedEncoderUpdate,
@@ -203,6 +378,49 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b).map(|(x, y)| x * y).sum()
 }
 
+const PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/RAW-PAIR/V1\\0";
+const ENCODED_PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/ENCODED-PAIR/V1\\0";
+
+fn digest_pair(sequence: u64, x: &[f64], y: &[f64]) -> String {
+    let mut h = Sha256::new();
+    h.update(PAIR_DOMAIN);
+    h.update(sequence.to_be_bytes());
+    h.update((x.len() as u64).to_be_bytes());
+    h.update((y.len() as u64).to_be_bytes());
+    for value in x.iter().chain(y) {
+        h.update(canonical(*value).to_be_bytes());
+    }
+    format!("{:x}", h.finalize())
+}
+
+fn digest_encoded_pair(
+    sequence: u64,
+    version: u64,
+    encoder_digest: &str,
+    pair_sha256: &str,
+    x: &[f64],
+    y: &[f64],
+    difference: &[f64],
+) -> String {
+    let mut h = Sha256::new();
+    h.update(ENCODED_PAIR_DOMAIN);
+    h.update(sequence.to_be_bytes());
+    h.update(version.to_be_bytes());
+    h.update(encoder_digest.as_bytes());
+    h.update(pair_sha256.as_bytes());
+    for values in [x, y, difference] {
+        h.update((values.len() as u64).to_be_bytes());
+        for value in values {
+            h.update(canonical(*value).to_be_bytes());
+        }
+    }
+    format!("{:x}", h.finalize())
+}
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
 fn digest_weights(weights: &[Vec<f64>], norm_bound: f64) -> String {
     let mut h = Sha256::new();
     h.update(DOMAIN);
@@ -224,6 +442,90 @@ fn canonical(value: f64) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn typed_receipt_binds_exact_pair_encoder_and_parent_evidence() {
+        let mut encoder = encoder();
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair(7, &x, &y).unwrap();
+        let prepared = encoder.prepare_next_version_for_pair(
+            &pair, &x, &y, 0.01, 0.001,
+        ).unwrap();
+        let old_digest = encoder.digest().to_string();
+        let receipt = encoder.commit_after_evidence_receipt(prepared, |request| {
+            assert_eq!(request.sequence, 7);
+            assert_eq!(request.pair_sha256, pair.pair_sha256);
+            assert_eq!(request.encoded_pair_sha256, pair.encoded_pair_sha256);
+            assert_eq!(request.encoder_version, pair.version);
+            assert_eq!(request.encoder_digest, old_digest);
+            EvidenceCommitReceipt::from_request(
+                request,
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            )
+        }).unwrap();
+        assert_eq!(receipt.sequence, 7);
+        assert_eq!(encoder.version(), 1);
+        assert_ne!(encoder.digest(), old_digest);
+    }
+
+    #[test]
+    fn raw_pair_substitution_and_encoded_pair_tampering_are_rejected() {
+        let encoder = encoder();
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair(1, &x, &y).unwrap();
+        assert!(matches!(
+            encoder.prepare_next_version_for_pair(&pair, &x, &[0.7, -0.2], 0.01, 0.001),
+            Err(EncoderError::EvidenceReceiptMismatch)
+        ));
+        let mut tampered = pair.clone();
+        tampered.x[0] += 0.01;
+        assert!(matches!(
+            encoder.prepare_next_version_for_pair(&tampered, &x, &y, 0.01, 0.001),
+            Err(EncoderError::EvidenceReceiptMismatch)
+        ));
+    }
+
+    #[test]
+    fn mismatched_parent_receipt_does_not_advance_encoder() {
+        let mut encoder = encoder();
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair(1, &x, &y).unwrap();
+        let prepared = encoder.prepare_next_version_for_pair(
+            &pair, &x, &y, 0.01, 0.001,
+        ).unwrap();
+        let old_digest = encoder.digest().to_string();
+        let result = encoder.commit_after_evidence_receipt(prepared, |request| {
+            let mut wrong = request.clone();
+            wrong.sequence += 1;
+            EvidenceCommitReceipt::from_request(
+                &wrong,
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            )
+        });
+        assert!(matches!(result, Err(EncoderError::EvidenceReceiptMismatch)));
+        assert_eq!(encoder.version(), 0);
+        assert_eq!(encoder.digest(), old_digest);
+    }
+
+    #[test]
+    fn unbound_update_cannot_use_receipt_commit_path() {
+        let mut encoder = encoder();
+        let prepared = encoder.prepare_next_version(
+            1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001,
+        ).unwrap();
+        let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
+            unreachable!("unbound updates must be rejected before the parent callback")
+        });
+        assert!(matches!(result, Err(EncoderError::UnboundEvidenceTransaction)));
+        assert_eq!(encoder.version(), 0);
+    }
+
+
 
     fn encoder() -> PredictableEncoder {
         PredictableEncoder::new(vec![vec![0.5, -0.25], vec![0.1, 0.8]], 1.0).unwrap()
