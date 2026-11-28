@@ -75,3 +75,21 @@ Every arm declares one `guarantee_class`. All arms in one manifest must share th
 - `empirical_alert_rate`.
 
 This prevents a leaderboard from silently treating an anytime FWER procedure, an arbitrary-stopping FDR procedure, an EOP/finite-ARL procedure, an ARL0-tuned QCD baseline and a fixed-horizon or empirical alert policy as equivalent. Run separate frozen manifests when studying different guarantee classes. The class label records the declared objective; it does not prove that the method actually meets it.
+
+
+## Deterministic run-plan generation
+
+The crate now emits one JSONL row per arm × scenario × horizon × alpha × independent replicate:
+
+```bash
+cargo run --manifest-path research/cmaq-063/Cargo.toml --bin plan_manifest -- \
+  research/cmaq-063/fixtures/minimal-smoke.json cmaq-063-plan.jsonl
+```
+
+Each row carries the manifest digest, guarantee class, exact code/lockfile/runtime/policy/configuration identities, generator/DGP/source digests, horizon/alpha, replicate ID, independence-unit declaration and the exact C059 V1 stream-seed digest.
+
+The seed key remains exactly `(experiment_id, scenario_id, replicate_id)`; algorithm arm, horizon and alpha do not enter it. This makes the same scenario/replicate stream reusable across arms and registered horizons, provided the generator consumes a common prefix consistently. If a scenario needs horizon-specific generation semantics, that distinction must be in the scenario ID/configuration and preregistered accordingly.
+
+The JSONL writer is streaming and has a fail-closed maximum of 50 million rows. A domain-separated plan digest binds the manifest digest and every serialized row. The summary reports planned rows and the number of unique scenario/replicate seed keys. Deterministic tests verify byte-identical replay and arm-independent seed equality.
+
+The CI smoke fixture now generates and uploads both the JSONL plan and machine-readable plan summary. This demonstrates plan construction only; it does not execute detectors or qualify their statistical behavior.
