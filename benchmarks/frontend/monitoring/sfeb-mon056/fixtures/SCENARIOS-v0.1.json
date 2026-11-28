@@ -1,0 +1,14 @@
+{
+ "version":"MON-056-scenarios-v0.1","oracle_contract":"MON-056-v0.1","base_fixture":"BASE-CAUSAL-CUT-v0.1.json",
+ "cases":[
+  {"id":"valid-cross-system-cut","mutation":"none","expected_disposition":"qualified","expected_finding":""},
+  {"id":"included-child-missing-db-predecessor","mutation":"omit-db-predecessor","expected_disposition":"blocked","expected_finding":"causal_cut_not_downward_closed"},
+  {"id":"fractured-atomic-transaction","mutation":"fracture-atomic-group","expected_disposition":"blocked","expected_finding":"atomic_group_fractured"},
+  {"id":"unknown-kafka-coordinate","mutation":"unknown-kafka-vector","expected_disposition":"indeterminate","expected_finding":"unknown_stream_coordinate"},
+  {"id":"wrong-topic-incarnation","mutation":"topic-incarnation-mismatch","expected_disposition":"blocked","expected_finding":"stream_epoch_mismatch"},
+  {"id":"missing-lineage-edge-graph-unqualified","mutation":"omit-lineage-source","expected_disposition":"indeterminate","expected_finding":"causal_graph_incomplete"},
+  {"id":"causal-cycle","mutation":"cycle","expected_disposition":"blocked","expected_finding":"causal_cycle"},
+  {"id":"wall-clock-skew","mutation":"clock-skew","expected_disposition":"qualified","expected_finding":""},
+  {"id":"incomplete-dependency-inventory","mutation":"incomplete-graph","expected_disposition":"indeterminate","expected_finding":"causal_graph_incomplete"}
+ ]
+}

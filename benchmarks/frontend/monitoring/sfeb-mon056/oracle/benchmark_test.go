@@ -1,0 +1,4 @@
+package cut
+import ("fmt";"testing")
+func syntheticGraph(n int)Input{in:=Input{Version:ContractVersion,GraphComplete:true,CutKnown:true,Cuts:map[string]StreamCut{"stream-a":{Epoch:"epoch-1",StartInclusive:0,EndExclusive:uint64(n+1),Known:true}}};in.Nodes=make([]Node,0,n);in.Edges=make([]Edge,0,n-1);for i:=0;i<n;i++{id:=fmt.Sprintf("n-%08d",i);in.Nodes=append(in.Nodes,Node{ID:id,StreamID:"stream-a",StreamEpoch:"epoch-1",Position:uint64(i),Kind:"journal-event"});if i>0{in.Edges=append(in.Edges,Edge{Predecessor:fmt.Sprintf("n-%08d",i-1),Successor:id,Kind:"happens-before",Required:true})}};return in}
+func BenchmarkEvaluate(b *testing.B){for _,n:=range []int{1000,10000,100000,1000000}{b.Run(fmt.Sprintf("nodes_%d",n),func(b *testing.B){in:=syntheticGraph(n);b.ReportAllocs();b.ResetTimer();for i:=0;i<b.N;i++{_ = Evaluate(in)}})}}
