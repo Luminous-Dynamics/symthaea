@@ -165,7 +165,7 @@ func Evaluate(in Input) Result {
 		}
 		r.Roles=append(r.Roles,rr)
 	}
-	if leaseComplete&&minExpiry>0{r.MinimumExpiresAtUnix=minExpiry}
+	if leaseComplete&&minExpiry>0&&!blocked&&!unknown{r.MinimumExpiresAtUnix=minExpiry}
 	sort.Slice(r.Roles,func(i,j int)bool{return r.Roles[i].Role<r.Roles[j].Role})
 	sort.Slice(r.Findings,func(i,j int)bool{a,b:=r.Findings[i],r.Findings[j];if a.Code!=b.Code{return a.Code<b.Code};if a.Subject!=b.Subject{return a.Subject<b.Subject};return a.Detail<b.Detail})
 	if blocked{r.Disposition=Blocked}else if unknown{r.Disposition=Indeterminate}
