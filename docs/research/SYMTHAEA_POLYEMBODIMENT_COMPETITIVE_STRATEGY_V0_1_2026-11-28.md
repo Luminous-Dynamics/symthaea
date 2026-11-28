@@ -265,4 +265,6 @@ Six Rust regression tests are authored for model-view non-leakage, evaluator-onl
 
 Latest CGRB source inventory: 16 deterministic-world regression tests, 23 state-outcome/read-only-oracle tests, and 6 model/evaluator projection tests. All 45 are authored, not executed. The in-memory world remains reference-only; the read-only oracle is a typed boundary whose actual independently operated service is not yet implemented or qualified.
 
+A schema-gated `cgrb_project_scenario` Cargo target now emits only the allowlisted model projection plus a digest of the complete manifest. It is a first CLI handoff for the runner, not a full schema validator or scenario executor; the target is committed but not built or run.
+
 The strategy is not to beat all these systems in one aggregate leaderboard. It is to run matched adapters and improve on their weak dimensions while adding independently qualified external-state, output-stop and recovery evidence.
