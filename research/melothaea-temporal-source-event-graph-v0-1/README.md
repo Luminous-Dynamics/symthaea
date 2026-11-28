@@ -7,6 +7,7 @@ Qualification commands (Rust 1.96.0):
     cargo fmt --all -- --check
     cargo test --locked --all-targets
     cargo clippy --locked --all-targets -- -D warnings
+    cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-017-overlapping-chord-v0-1.json
 
 The committed fixture is synthetic. It checks contract and evaluator behavior only; it does not contain audio, run a perception model, or establish real-world grouping capability.
 
