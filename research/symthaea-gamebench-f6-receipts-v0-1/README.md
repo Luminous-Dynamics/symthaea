@@ -21,6 +21,20 @@ The chain verifier checks contiguous sequence and chain links, caller-supplied t
 
 The replay verifier reconstructs the authoritative F6 world using evaluator-held `SwitchEffect`, then calls the same `HiddenMechanicsGame::step` function for every recorded action. It checks complete canonical event equality after each transition. The event schema does not contain `SwitchEffect`; no second F6 simulator is implemented. The transition-trace digest is a separate, domain-separated commitment to transition semantics, included in and authenticated by the full signed event. It is not an independent signature or independent source of provenance.
 
+## Secret-seeded paired-world challenge fixture
+
+The `fresh_challenges` module adds a bounded F6 challenge generator that reuses the authoritative `HiddenMechanicsGame::step` function to derive minimum successful action sequences. It takes an evaluator-held 32-byte seed and creates:
+
+- a candidate-visible packet with one selected world per hidden twin pair, opaque item IDs, the public initial observation, map/goal contract, legal action IDs and action budget;
+- a sealed oracle with the root seed, selected hidden mechanism, counterfactual twin mechanism, hidden pair commitment, and independently replay-derived optimal action sequences for both worlds;
+- a manifest binding the config, seed commitment, public packet, sealed oracle and item set.
+
+The public packet never exposes `SwitchEffect`, the root seed, twin-pair commitments or correct plans. The two counterfactual worlds have identical initial observations and share the first optimal action (`UseSwitch`), while their optimal next movement actions differ. This creates an action-equivalent initial decision followed by a decision-sensitive branch after the intervention reveals its consequence. Only one member of each pair is included in a candidate packet, preventing a candidate from observing one twin and reusing the answer on the other.
+
+The generator uses keyed BLAKE3 derivation for reproducible opaque IDs and selection from the evaluator-held seed. Its offline audit regenerates all three artifacts and requires exact equality. Six generation tests are authored for deterministic regeneration, changed-seed separation, public/sealed field separation, paired optimal-action structure, digest recomputation and invalid bounds.
+
+**Scope limitation:** F6 currently has one fixed 3×2 map and two switch mechanisms; the generator varies the action budget within 3–5. It is an end-to-end fixture for challenge-packet, hidden-oracle and paired-world semantics—not a diverse confirmatory benchmark, a proof of task-recipe novelty, or evidence of model generalization. It does not authenticate checkpoint-freeze chronology, source-binary identity, independent generator custody, or sealed-oracle storage. Those must be added by adapting the existing #9548/#9553 freshness artifact boundary rather than recreating it here. The generator currently exposes typed Rust artifacts and an in-process audit; a JSON/CLI interchange adapter and direct integration with the canonical run ledger are not implemented.
+
 ## Important trust boundary
 
 The executor holds the signing key and must run outside the candidate's security boundary. The crate does not create an OS sandbox, authenticate key provisioning/revocation, or prove that an arbitrary source-revision string identifies the loaded binary. A same-process wrapper is a testable integration boundary, not production isolation. Invocation deduplication is currently in-memory only; it does not survive process restart. There is also a mutation-to-signing crash window: a production executor needs a durable write-ahead intent/event journal, crash recovery and unknown-outcome reconciliation before claiming exactly-once mutation.
@@ -29,9 +43,9 @@ The crate emits a bridge-shaped transition projection only after full chain veri
 
 ## Authored tests
 
-Eleven authored tests cover paired hidden worlds, public outcome separation, Ed25519 signatures, event-chain integrity, deterministic replay, wrong-key/wrong-mechanism rejection, tampering, transition-trace commitment binding, digest formatting, duplicate invocation rejection before mutation and in a signed stream, expected run/checkpoint binding, truncated-stream rejection, resource continuity, exact action-cost accounting, reordering and blocked actions.
+Twelve authored event-verification tests cover paired hidden worlds, public outcome separation, Ed25519 signatures, event-chain integrity, deterministic replay, bridge projection, wrong-key/wrong-mechanism rejection, tampering, transition-trace commitment binding, digest formatting, duplicate invocation rejection before mutation and in a signed stream, expected run/checkpoint binding, truncated-stream rejection, resource continuity, exact action-cost accounting, reordering and blocked actions. Six additional challenge-generation tests are authored but not executed.
 
-**Authored is not executed.** Exact-head formatting, Rust 1.96 compilation, tests, strict Clippy, independent review and process-isolation review remain required. No benchmark result, SOTA claim, physical-safety claim or external qualification is made.
+**Authored is not executed.** Exact-head formatting, Rust 1.96 compilation, event and challenge-generation tests, strict Clippy, independent review, process isolation, and the fresh-generation trust boundary remain pending. No benchmark result, SOTA claim, physical-safety claim or external qualification is made.
 
 ## Run
 
