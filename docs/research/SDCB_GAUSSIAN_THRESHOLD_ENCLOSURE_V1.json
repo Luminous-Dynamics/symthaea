@@ -1,0 +1,138 @@
+{
+  "schema_version": "sdcb-gaussian-threshold-enclosure-v1",
+  "title": "Fixed-point Gaussian threshold probability enclosure with persistent episode offset",
+  "status": "authored-not-compiled-not-ci-qualified;synthetic-gaussian-noise-fixture",
+  "provenance": {
+    "parent_issue": 14311,
+    "response_spec_pr": 14003,
+    "response_source_commit": "32ed97333ce383ab4c604ee558bb642341872f3e",
+    "response_source_blob_sha": "f43f284b57c8573b501291b92343d83b4b05e57b",
+    "noisy_channel_issue": 14306,
+    "noisy_channel_pr": 14310,
+    "finite_family_minimax_issue": 14185,
+    "finite_family_minimax_pr": 14218,
+    "tv_ball_pr": 14225,
+    "nuisance_trajectory_issue": 14230
+  },
+  "claim_scope": {
+    "response_means": "analytic values from the frozen #14003 sensor-inlet step-response model; not empirical measurements",
+    "noise": "synthetic additive Gaussian observation noise",
+    "offset": "one persistent episode-level offset b, fixed for the complete episode",
+    "physical_qualification": false,
+    "metrological_traceability": false,
+    "sota_superiority": false
+  },
+  "model": {
+    "event": "X = 1[Y > threshold]",
+    "probability": "Phi((mean + b - threshold) / sigma)",
+    "null_world": "world_b_physical_fast_sensor_slow",
+    "alternative_world": "world_a_physical_slow_sensor_fast",
+    "mean_null": "0.117503097415404597135107856771",
+    "mean_alternative": "0.864664716763387308106000505028",
+    "threshold": "0.4910839070893959526205541808995",
+    "sigma": "0.5",
+    "offset_contract": "b is fixed for the full episode; |b| <= B; no per-observation redrawing or iid marginalization"
+  },
+  "structural_threshold_boundary": {
+    "formula": "(mean_alternative - mean_null) / 2",
+    "value": "0.3735808096739913554854463241285",
+    "interpretation": "worst-case threshold-event probability endpoints touch at the midpoint boundary; this is not full-continuous-law non-identifiability"
+  },
+  "numerical_method": {
+    "representation": "signed fixed-point interval with scale 10^18",
+    "integer_type": "checked i128",
+    "normalization": "Machin pi interval, integer square-root intervals, directed reciprocal",
+    "cdf": "Phi(z) = (1 + erf(z/sqrt(2))) / 2",
+    "erf_series": "alternating Maclaurin series through n=31 lower partial and n=32 upper partial; terms updated by x^2*(2n+1)/((n+1)*(2n+3))",
+    "supported_domain": "absolute standardized mean <= 2.4; erf argument <= 1.698",
+    "libm_calls": false,
+    "external_crates": false,
+    "out_of_domain": "fail closed"
+  },
+  "high_precision_reference_points": [
+    {
+      "offset_radius": "0",
+      "worst_null_probability": "0.22748300431617722787017580451367960531416756477626",
+      "worst_alternative_probability": "0.77251699568382277212982419548632039468583243522374",
+      "expected_relation": "separated"
+    },
+    {
+      "offset_radius": "0.1",
+      "worst_null_probability": "0.29213385087412270010943348139936339222593681263059",
+      "worst_alternative_probability": "0.70786614912587729989056651860063660777406318736941",
+      "expected_relation": "separated"
+    },
+    {
+      "offset_radius": "0.373580809673991355",
+      "worst_null_probability": "0.5",
+      "worst_alternative_probability": "0.5",
+      "expected_relation": "overlap_or_unresolved"
+    },
+    {
+      "offset_radius": "0.4",
+      "worst_null_probability": "0.52106965956983127521350408784489610536169586319413",
+      "worst_alternative_probability": "0.47893034043016872478649591215510389463830413680587",
+      "expected_relation": "overlap_or_unresolved"
+    }
+  ],
+  "validation": {
+    "rust_tests_authored": 9,
+    "rust_compiled": false,
+    "rust_tests_executed": false,
+    "hosted_ci_qualified": false,
+    "independent_high_precision_reference_check": true,
+    "physical_sensor_experiment": false,
+    "metrological_traceability": false,
+    "fixed_point_integer_replay": {
+      "method": "separate authoring-runtime integer implementation of the fixed-point interval recurrence",
+      "references_enclosed": 6,
+      "maximum_intermediate_absolute_value": "4887522071561416501285281374238570300",
+      "signed_i128_max": "170141183460469231731687303715884105727",
+      "cdf_enclosure_width_fixed_point_units": {
+        "abs_z_approximately_0.747": 30,
+        "abs_z_2": 51,
+        "abs_z_2_4": 75
+      },
+      "rust_source_executed": false
+    },
+    "integer_replay_grid": {
+      "points": 4801,
+      "range": "[-2.4,2.4]",
+      "step": "0.001",
+      "checks": [
+        "monotone_lower_bound",
+        "monotone_upper_bound",
+        "Phi(-z)=1-Phi(z) interval symmetry"
+      ],
+      "result": "all passed in separate authoring-runtime integer-arithmetic replay",
+      "rust_grid_test_authored": true,
+      "rust_execution": false
+    }
+  },
+  "cdf_reference_grid": [
+    {
+      "z": "0.747161619347982710970892648257",
+      "phi": "0.77251699568382277212982419548632039468583243522374"
+    },
+    {
+      "z": "-0.747161619347982710970892648257",
+      "phi": "0.22748300431617722787017580451367960531416756477626"
+    },
+    {
+      "z": "2",
+      "phi": "0.97724986805182079279971736283346656252822377629832156601633399987"
+    },
+    {
+      "z": "-2",
+      "phi": "0.02275013194817920720028263716653343747177622370167843398366600013"
+    },
+    {
+      "z": "2.4",
+      "phi": "0.99180246407540387055561305967893076006037074243166025407799805291"
+    },
+    {
+      "z": "-2.4",
+      "phi": "0.008197535924596129444386940321069239939629257568339745922001947087"
+    }
+  ]
+}
