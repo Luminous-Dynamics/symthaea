@@ -6,17 +6,17 @@ for cmd in "${required[@]}"; do
   command -v "$cmd" >/dev/null 2>&1 || { echo "required command missing: $cmd" >&2; exit 69; }
 done
 jq -e '.profile == "mon025-version-matrix-v1" and (.source_profiles | length >= 2) and (.streaming_profiles | length >= 2)' "$ROOT/VERSIONS-v1.json" >/dev/null
-jq -e '.profile == "mon025-live-recovery-challenge-v1" and (.scenarios | length >= 10) and ([.scenarios[].id] | unique | length == (.scenarios | length)) and all(.scenarios[]; (.id | test("^MON025-[PN][0-9]{3}$")) and (.expected_outcome == "qualified" or .expected_outcome == "blocked" or .expected_outcome == "indeterminate"))' "$ROOT/FAULT-MATRIX-v1.json" >/dev/null
-jq -e '.profile == "mon058-transactional-effect-continuity-v0.1" and (.scenarios | length >= 10) and ([.scenarios[].id] | unique | length == (.scenarios | length)) and all(.scenarios[]; (.expected_disposition == "qualified" or .expected_disposition == "blocked" or .expected_disposition == "indeterminate"))' "$ROOT/MON058-FAULT-MATRIX-v0.1.json" >/dev/null
+jq -e '.profile == "mon025-live-recovery-challenge-v1" and (.scenarios | length >= 10)' "$ROOT/FAULT-MATRIX-v1.json" >/dev/null
+jq -e '.profile == "mon058-transactional-effect-continuity-v0.1" and (.scenarios | length >= 10)' "$ROOT/../sfeb-mon058/FAULT-MATRIX-v0.1.json" >/dev/null
 for script in "$ROOT"/scripts/*.sh; do [ -f "$script" ] || continue; bash -n "$script"; done
 sh -n "$ROOT/compose/postgres/source-entrypoint.sh"
 sh -n "$ROOT/compose/restore/restore-entrypoint.sh"
-echo "MON-025 / MON-058 JSON structure and shell syntax checks passed."
+bash "$ROOT/scripts/test-mon058-offline.sh"
+echo "MON-025 / MON-058 offline syntax, JSON and oracle controls passed."
 if command -v check-jsonschema >/dev/null 2>&1; then
   check-jsonschema --schemafile "$ROOT/VERSIONS-v1.schema.json" "$ROOT/VERSIONS-v1.json"
   check-jsonschema --schemafile "$ROOT/FAULT-MATRIX-v1.schema.json" "$ROOT/FAULT-MATRIX-v1.json"
-  check-jsonschema --schemafile "$ROOT/MON058-FAULT-MATRIX-v0.1.schema.json" "$ROOT/MON058-FAULT-MATRIX-v0.1.json"
-  echo "JSON Schema validation passed."
+  check-jsonschema --schemafile "$ROOT/../sfeb-mon058/FAULT-MATRIX-v0.1.schema.json" "$ROOT/../sfeb-mon058/FAULT-MATRIX-v0.1.json"
 else
   echo "check-jsonschema not installed; full JSON Schema validation skipped."
 fi

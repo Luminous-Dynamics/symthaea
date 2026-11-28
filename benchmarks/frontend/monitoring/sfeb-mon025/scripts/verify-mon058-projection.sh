@@ -14,7 +14,7 @@ set -a; . "$ENV_FILE"; set +a
 : "${MON058_CONSUMER_DB_PASSWORD:?Set MON058_CONSUMER_DB_PASSWORD in .env}"
 USER="${MON058_CONSUMER_DB_USER:-mon058_consumer}"
 DB="${MON058_CONSUMER_DB:-mon058_consumer}"
-export COMPOSE_PROFILES="pg$MAJOR"
+export COMPOSE_PROFILES="pg$MAJOR,mon058"
 expected="$("${DC[@]}" exec -T -e PGPASSWORD="$MON025_DB_PASSWORD" "postgres$MAJOR" \
   psql -X -q -A -t -h 127.0.0.1 -U "${MON025_DB_USER:-mon025}" -d "${MON025_DB_NAME:-mon025}" \
   -v ON_ERROR_STOP=1 -v batch_id="$BATCH_ID" -c "
@@ -32,6 +32,7 @@ actual="$("${DC[@]}" exec -T -e PGPASSWORD="$MON058_CONSUMER_DB_PASSWORD" consum
       'inbox_count',(SELECT count(*) FROM public.consumer_inbox WHERE batch_id=:'batch_id'),
       'effect_count',(SELECT count(*) FROM public.effect_journal WHERE batch_id=:'batch_id')
     )::text")"
+mkdir -p "$ROOT/out"
 jq -n --argjson expected "$expected" --argjson actual "$actual" '
   {expected:$expected,actual:$actual,
    equal:($expected.projection==$actual.projection and

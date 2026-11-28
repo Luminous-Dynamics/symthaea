@@ -8,6 +8,17 @@ BATCH_ID="${1:-}" RAW="${2:-}"
 case "$BATCH_ID" in *[!A-Za-z0-9_-]*|'') echo "usage: $0 BATCH_ID OUTBOX-EVENTS.jsonl" >&2; exit 64 ;; esac
 [ -s "$RAW" ] || { echo "raw CDC JSONL file required" >&2; exit 66; }
 [ -f "$ENV_FILE" ] || { echo ".env is required" >&2; exit 66; }
+REPORT="$(dirname "$RAW")/outbox-cdc-report.json"
+SUMS="$(dirname "$RAW")/MON058-CDC-SHA256SUMS"
+[ -s "$REPORT" ] && [ -s "$SUMS" ] || {
+  echo "source/CDC report and checksum receipt must accompany the raw capture" >&2; exit 66;
+}
+(
+  cd "$(dirname "$RAW")"
+  sha256sum --check "$(basename "$SUMS")"
+  jq -e '.equal == true and .source_ledger_count == .source_outbox_count
+    and .expected_count > 0' "$(basename "$REPORT")" >/dev/null
+)
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
 : "${MON058_CONSUMER_DB_PASSWORD:?Set MON058_CONSUMER_DB_PASSWORD in .env}"

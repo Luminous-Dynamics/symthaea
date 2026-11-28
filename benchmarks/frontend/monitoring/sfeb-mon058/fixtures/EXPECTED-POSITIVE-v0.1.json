@@ -1,0 +1,8 @@
+{
+  "ledger_count":2,"outbox_count":2,"ledger_without_outbox_count":0,
+  "ledger_source_xids":["9001"],"outbox_source_xids":["9001"],
+  "events":[
+    {"event_id":"mon058:offline:000001","batch_id":"offline","source_xid":"9001","event_type":"ledger.entry.created","payload":{"event_id":"mon058:offline:000001","batch_id":"offline","account_id":"account-1","delta_cents":1250,"effect_key":"mon058:mon058:offline:000001"}},
+    {"event_id":"mon058:offline:000002","batch_id":"offline","source_xid":"9001","event_type":"ledger.entry.created","payload":{"event_id":"mon058:offline:000002","batch_id":"offline","account_id":"account-2","delta_cents":-250,"effect_key":"mon058:mon058:offline:000002"}}
+  ]
+}

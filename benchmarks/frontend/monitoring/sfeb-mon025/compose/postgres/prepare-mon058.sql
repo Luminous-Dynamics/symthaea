@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS public.outbox_events (
     created_at timestamptz NOT NULL DEFAULT clock_timestamp()
 );
 CREATE INDEX IF NOT EXISTS outbox_events_batch_idx ON public.outbox_events (batch_id, event_id);
-CREATE PUBLICATION mon058_pub FOR TABLE public.ledger, public.outbox_events;
+SELECT 'CREATE PUBLICATION mon058_pub FOR TABLE public.ledger, public.outbox_events'
+WHERE NOT EXISTS (SELECT 1 FROM pg_publication WHERE pubname = 'mon058_pub')
+\gexec
+ALTER PUBLICATION mon058_pub SET TABLE public.ledger, public.outbox_events;
 GRANT SELECT ON public.ledger, public.outbox_events TO :"connector_user";
 COMMIT;
