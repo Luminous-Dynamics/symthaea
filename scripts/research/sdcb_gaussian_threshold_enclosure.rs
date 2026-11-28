@@ -1,6 +1,6 @@
 //! Fixed-point outward enclosures for Gaussian threshold probabilities.
 //!
-//! This module certifies the declared SDCB M0 domain |z| <= 1 using integer
+//! This module certifies the declared SDCB M0 domain |z| <= 2.4 using integer
 //! arithmetic, an alternating erf series, a Machin-formula pi enclosure and
 //! integer square roots. It contains no libm calls and fails closed outside
 //! its declared domain. The physical response means are analytic fixture
