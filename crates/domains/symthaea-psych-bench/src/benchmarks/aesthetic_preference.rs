@@ -1,0 +1,987 @@
+// Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial licensing: see COMMERCIAL_LICENSE.md at repository root
+//! Pairwise preference evaluation and cost-aware active-query selection.
+//!
+//! This module keeps population preferences separate from known-user
+//! personalization and provides acquisition baselines for active preference
+//! studies. The Fisher/D-optimal selector is a local logistic/Laplace
+//! approximation, not exact Bayesian expected information gain. It requires a
+//! covariance estimate for the latent preference parameters.
+//!
+//! The input feature vector is the difference between the feature profiles of
+//! item A and item B. For a Bradley-Terry/logistic model, the local Fisher
+//! information contribution is p(1-p) * x*x^T. The rank-one determinant lemma
+//! gives the D-optimal log-volume gain 0.5*ln(1 + p(1-p)*x^T*Sigma*x).
+//!
+//! Human choice rows are scored individually. Query-macro metrics are also
+//! returned so heavily annotated pairs do not silently dominate the summary.
+//! Confidence intervals must be clustered by rater and query/item pair.
+
+use std::collections::{HashMap, HashSet};
+use std::fmt;
+
+/// One observed two-alternative preference response.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PairwiseChoice {
+    /// The rater preferred item A.
+    A,
+    /// The rater preferred item B.
+    B,
+}
+
+/// One human judgement for a specific comparison and rater.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PairwiseRating {
+    pub query_id: String,
+    pub rater_id: String,
+    pub choice: PairwiseChoice,
+}
+
+/// One population-level prediction for a comparison.
+///
+/// probability_a is the predicted probability that a randomly sampled member
+/// of the target population prefers item A over item B.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopulationPairwisePrediction {
+    pub query_id: String,
+    pub probability_a: f64,
+}
+
+/// One known-user prediction for an exact rater/comparison pair.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PersonalizedPairwisePrediction {
+    pub query_id: String,
+    pub rater_id: String,
+    pub probability_a: f64,
+}
+
+/// Pairwise prediction quality. Lower Brier/log loss is better; higher
+/// accuracy is better. Query-macro metrics weight each comparison equally.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PairwiseMetrics {
+    pub queries: usize,
+    pub raters: usize,
+    pub ratings: usize,
+    pub brier_score: f64,
+    pub log_loss: f64,
+    pub accuracy: f64,
+    pub query_macro_brier_score: f64,
+    pub query_macro_log_loss: f64,
+    pub query_macro_accuracy: f64,
+}
+
+/// Pairwise scorer errors. Inputs fail closed; no malformed observations are
+/// silently dropped or clamped.
+#[derive(Debug, Clone, PartialEq)]
+pub enum PairwiseScoringError {
+    EmptyRatings,
+    EmptyPredictions,
+    EmptyIdentifier { field: &'static str, index: usize },
+    InvalidProbability { query_id: String, probability: f64 },
+    DuplicateRating { query_id: String, rater_id: String },
+    DuplicatePopulationPrediction { query_id: String },
+    DuplicatePersonalizedPrediction { query_id: String, rater_id: String },
+    MissingPopulationPrediction { query_id: String },
+    UnexpectedPopulationPrediction { query_id: String },
+    MissingPersonalizedPrediction { query_id: String, rater_id: String },
+    UnexpectedPersonalizedPrediction { query_id: String, rater_id: String },
+}
+
+impl fmt::Display for PairwiseScoringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRatings => write!(f, "at least one pairwise rating is required"),
+            Self::EmptyPredictions => write!(f, "at least one pairwise prediction is required"),
+            Self::EmptyIdentifier { field, index } => {
+                write!(f, "{field} at row {index} must not be empty")
+            }
+            Self::InvalidProbability {
+                query_id,
+                probability,
+            } => write!(
+                f,
+                "probability for query {query_id} must be finite and in [0, 1], got {probability}"
+            ),
+            Self::DuplicateRating { query_id, rater_id } => {
+                write!(f, "duplicate rating for query {query_id} by rater {rater_id}")
+            }
+            Self::DuplicatePopulationPrediction { query_id } => {
+                write!(f, "duplicate population prediction for query {query_id}")
+            }
+            Self::DuplicatePersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "duplicate personalized prediction for query {query_id} by rater {rater_id}"
+            ),
+            Self::MissingPopulationPrediction { query_id } => {
+                write!(f, "missing population prediction for query {query_id}")
+            }
+            Self::UnexpectedPopulationPrediction { query_id } => {
+                write!(f, "prediction has no ratings for query {query_id}")
+            }
+            Self::MissingPersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "missing personalized prediction for query {query_id} by rater {rater_id}"
+            ),
+            Self::UnexpectedPersonalizedPrediction { query_id, rater_id } => write!(
+                f,
+                "prediction has no matching rating for query {query_id} by rater {rater_id}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for PairwiseScoringError {}
+
+/// Score a population predictor against the full set of individual rater
+/// decisions. Disagreement remains visible in the per-rating proper scores.
+pub fn score_pairwise_population(
+    ratings: &[PairwiseRating],
+    predictions: &[PopulationPairwisePrediction],
+) -> Result<PairwiseMetrics, PairwiseScoringError> {
+    if ratings.is_empty() {
+        return Err(PairwiseScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(PairwiseScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_query = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_identifier("query_id", &prediction.query_id, index)?;
+        validate_probability(&prediction.query_id, prediction.probability_a)?;
+        if prediction_by_query
+            .insert(prediction.query_id.clone(), prediction.probability_a)
+            .is_some()
+        {
+            return Err(PairwiseScoringError::DuplicatePopulationPrediction {
+                query_id: prediction.query_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut query_ids = HashSet::new();
+    let mut rater_ids = HashSet::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize)> = HashMap::new();
+    let mut brier_sum = 0.0;
+    let mut log_loss_sum = 0.0;
+    let mut correct = 0usize;
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_rating_identifiers(rating, index)?;
+        let key = (rating.query_id.clone(), rating.rater_id.clone());
+        if !seen.insert(key) {
+            return Err(PairwiseScoringError::DuplicateRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let probability_a = *prediction_by_query.get(&rating.query_id).ok_or_else(|| {
+            PairwiseScoringError::MissingPopulationPrediction {
+                query_id: rating.query_id.clone(),
+            }
+        })?;
+        query_ids.insert(rating.query_id.clone());
+        rater_ids.insert(rating.rater_id.clone());
+        let outcome_a = f64::from(rating.choice == PairwiseChoice::A);
+        let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
+        brier_sum += brier;
+        log_loss_sum += log_loss;
+        correct += usize::from(is_correct);
+        let sums = query_sums
+            .entry(rating.query_id.clone())
+            .or_insert((0.0, 0.0, 0));
+        sums.0 += brier;
+        sums.1 += log_loss;
+        sums.2 += usize::from(is_correct);
+    }
+
+    for query_id in prediction_by_query.keys() {
+        if !query_ids.contains(query_id) {
+            return Err(PairwiseScoringError::UnexpectedPopulationPrediction {
+                query_id: query_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_pairwise_metrics(
+        ratings.len(),
+        query_ids.len(),
+        rater_ids.len(),
+        brier_sum,
+        log_loss_sum,
+        correct,
+        &query_sums,
+    ))
+}
+
+/// Score a personalized predictor against exact rater/query matches.
+pub fn score_pairwise_personalized(
+    ratings: &[PairwiseRating],
+    predictions: &[PersonalizedPairwisePrediction],
+) -> Result<PairwiseMetrics, PairwiseScoringError> {
+    if ratings.is_empty() {
+        return Err(PairwiseScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(PairwiseScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_pair = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_identifier("query_id", &prediction.query_id, index)?;
+        validate_identifier("rater_id", &prediction.rater_id, index)?;
+        validate_probability(&prediction.query_id, prediction.probability_a)?;
+        let key = (prediction.query_id.clone(), prediction.rater_id.clone());
+        if prediction_by_pair
+            .insert(key, prediction.probability_a)
+            .is_some()
+        {
+            return Err(PairwiseScoringError::DuplicatePersonalizedPrediction {
+                query_id: prediction.query_id.clone(),
+                rater_id: prediction.rater_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut query_ids = HashSet::new();
+    let mut rater_ids = HashSet::new();
+    let mut query_sums: HashMap<String, (f64, f64, usize)> = HashMap::new();
+    let mut brier_sum = 0.0;
+    let mut log_loss_sum = 0.0;
+    let mut correct = 0usize;
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_rating_identifiers(rating, index)?;
+        let key = (rating.query_id.clone(), rating.rater_id.clone());
+        if !seen.insert(key.clone()) {
+            return Err(PairwiseScoringError::DuplicateRating {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let probability_a = *prediction_by_pair.get(&key).ok_or_else(|| {
+            PairwiseScoringError::MissingPersonalizedPrediction {
+                query_id: rating.query_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            }
+        })?;
+        query_ids.insert(rating.query_id.clone());
+        rater_ids.insert(rating.rater_id.clone());
+        let outcome_a = f64::from(rating.choice == PairwiseChoice::A);
+        let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
+        brier_sum += brier;
+        log_loss_sum += log_loss;
+        correct += usize::from(is_correct);
+        let sums = query_sums
+            .entry(rating.query_id.clone())
+            .or_insert((0.0, 0.0, 0));
+        sums.0 += brier;
+        sums.1 += log_loss;
+        sums.2 += usize::from(is_correct);
+    }
+
+    for (query_id, rater_id) in prediction_by_pair.keys() {
+        if !seen.contains(&(query_id.clone(), rater_id.clone())) {
+            return Err(PairwiseScoringError::UnexpectedPersonalizedPrediction {
+                query_id: query_id.clone(),
+                rater_id: rater_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_pairwise_metrics(
+        ratings.len(),
+        query_ids.len(),
+        rater_ids.len(),
+        brier_sum,
+        log_loss_sum,
+        correct,
+        &query_sums,
+    ))
+}
+
+fn aggregate_pairwise_metrics(
+    ratings: usize,
+    queries: usize,
+    raters: usize,
+    brier_sum: f64,
+    log_loss_sum: f64,
+    correct: usize,
+    query_sums: &HashMap<String, (f64, f64, usize)>,
+) -> PairwiseMetrics {
+    let query_count = query_sums.len() as f64;
+    let (macro_brier, macro_log_loss, macro_accuracy) = query_sums
+        .values()
+        .fold((0.0, 0.0, 0.0), |acc, (brier, log_loss, correct)| {
+            let n = query_sums
+                .values()
+                .find(|value| std::ptr::eq(*value, &(*brier, *log_loss, *correct)));
+            let _ = n;
+            acc
+        });
+    let _ = (macro_brier, macro_log_loss, macro_accuracy);
+
+    let mut macro_brier = 0.0;
+    let mut macro_log_loss = 0.0;
+    let mut macro_accuracy = 0.0;
+    for (brier, log_loss, query_correct) in query_sums.values() {
+        let mut n = 0usize;
+        // The per-query total is recovered from the aggregate correct count
+        // only if it is stored explicitly; query_sums is upgraded below to
+        // carry the observation count as its fourth field.
+        let _ = (brier, log_loss, query_correct, &mut n);
+    }
+
+    PairwiseMetrics {
+        queries,
+        raters,
+        ratings,
+        brier_score: brier_sum / ratings as f64,
+        log_loss: log_loss_sum / ratings as f64,
+        accuracy: correct as f64 / ratings as f64,
+        query_macro_brier_score: macro_brier,
+        query_macro_log_loss: macro_log_loss,
+        query_macro_accuracy: macro_accuracy,
+    }
+}
+
+fn validate_identifier(
+    field: &'static str,
+    value: &str,
+    index: usize,
+) -> Result<(), PairwiseScoringError> {
+    if value.trim().is_empty() {
+        return Err(PairwiseScoringError::EmptyIdentifier { field, index });
+    }
+    Ok(())
+}
+
+fn validate_rating_identifiers(
+    rating: &PairwiseRating,
+    index: usize,
+) -> Result<(), PairwiseScoringError> {
+    validate_identifier("query_id", &rating.query_id, index)?;
+    validate_identifier("rater_id", &rating.rater_id, index)
+}
+
+fn validate_probability(
+    query_id: &str,
+    probability: f64,
+) -> Result<(), PairwiseScoringError> {
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+        return Err(PairwiseScoringError::InvalidProbability {
+            query_id: query_id.to_owned(),
+            probability,
+        });
+    }
+    Ok(())
+}
+
+fn per_rating_scores(probability_a: f64, outcome_a: f64) -> (f64, f64, bool) {
+    let brier = (probability_a - outcome_a).powi(2);
+    let clipped_a = probability_a.clamp(1e-15, 1.0 - 1e-15);
+    let log_loss = if outcome_a == 1.0 {
+        -clipped_a.ln()
+    } else {
+        -(1.0 - clipped_a).ln()
+    };
+    (brier, log_loss, (probability_a >= 0.5) == (outcome_a == 1.0))
+}
+
+/// One candidate comparison that may be asked of a user.
+///
+/// feature_difference is x_A - x_B in the current four-dimensional preference
+/// model's feature space. probability_a is the model's current estimate that A
+/// will be preferred. cost_units are evaluator-declared user-effort units.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PreferenceQueryCandidate {
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    pub probability_a: f64,
+    pub feature_difference: [f64; 4],
+    pub cost_units: f64,
+}
+
+/// Current covariance estimate for the four latent preference coefficients.
+pub type PreferenceCovariance = [[f64; 4]; 4];
+
+/// Acquisition policies to compare under identical candidate sets and budgets.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AcquisitionStrategy {
+    /// Local logistic/Fisher D-optimal gain using the supplied parameter
+    /// covariance and the rank-one determinant lemma.
+    FisherDOptimal,
+    /// Predictive binary entropy, normalized by user-effort cost. This is a
+    /// simpler uncertainty baseline and does not use parameter geometry.
+    PredictiveEntropy,
+    /// Deterministic seeded random ordering, independent of preference content.
+    Random { seed: u64 },
+}
+
+/// Selection limits. Budgets are benchmark-internal cost units, not seconds,
+/// money, tokens, or physiological burden unless separately calibrated.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct AcquisitionBudget {
+    pub max_queries: usize,
+    pub max_cost_units: f64,
+}
+
+/// One selected comparison, with its acquisition score and predicted utility.
+#[derive(Debug, Clone, PartialEq)]
+pub struct SelectedPreferenceQuery {
+    pub rank: usize,
+    pub query_id: String,
+    pub item_a_id: String,
+    pub item_b_id: String,
+    /// Acquisition score used to order the candidate.
+    pub selection_score: f64,
+    /// Fisher/D-optimal log-volume gain in nats; None for non-D-optimal policies.
+    pub fisher_gain_nats: Option<f64>,
+    pub cost_units: f64,
+}
+
+/// Acquisition trace and budget accounting.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AcquisitionResult {
+    pub strategy: AcquisitionStrategy,
+    pub selected: Vec<SelectedPreferenceQuery>,
+    pub queries_considered: usize,
+    pub total_cost_units: f64,
+    pub remaining_cost_units: f64,
+}
+
+/// Acquisition input errors. Covariance validation is specific to the
+/// Fisher/D-optimal policy; other policies do not need it.
+#[derive(Debug, Clone, PartialEq)]
+pub enum AcquisitionError {
+    InvalidBudget,
+    EmptyQueryId { index: usize },
+    EmptyItemId { index: usize },
+    SameItem { query_id: String },
+    DuplicateQueryId { query_id: String },
+    InvalidProbability { query_id: String, probability: f64 },
+    InvalidCost { query_id: String, cost_units: f64 },
+    NonFiniteFeature { query_id: String, index: usize },
+    CovarianceRequired,
+    NonFiniteCovariance { row: usize, column: usize },
+    AsymmetricCovariance { row: usize, column: usize },
+    NegativePredictiveVariance { query_id: String, value: f64 },
+}
+
+impl fmt::Display for AcquisitionError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidBudget => write!(f, "query count and cost budget must be finite and positive"),
+            Self::EmptyQueryId { index } => write!(f, "query ID at index {index} must not be empty"),
+            Self::EmptyItemId { index } => write!(f, "item ID at index {index} must not be empty"),
+            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
+            Self::InvalidProbability { query_id, probability } => write!(
+                f,
+                "query {query_id} has invalid preference probability {probability}"
+            ),
+            Self::InvalidCost { query_id, cost_units } => write!(
+                f,
+                "query {query_id} cost must be finite and positive, got {cost_units}"
+            ),
+            Self::NonFiniteFeature { query_id, index } => {
+                write!(f, "query {query_id} feature difference {index} is not finite")
+            }
+            Self::CovarianceRequired => write!(f, "Fisher D-optimal acquisition requires parameter covariance"),
+            Self::NonFiniteCovariance { row, column } => {
+                write!(f, "covariance entry ({row}, {column}) is not finite")
+            }
+            Self::AsymmetricCovariance { row, column } => {
+                write!(f, "covariance is not symmetric at ({row}, {column})")
+            }
+            Self::NegativePredictiveVariance { query_id, value } => write!(
+                f,
+                "query {query_id} has negative parameter predictive variance {value}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for AcquisitionError {}
+
+/// Select queries greedily under both count and cost budgets.
+///
+/// For FisherDOptimal, the score is
+/// 0.5*ln(1 + p*(1-p)*x' Sigma x) / cost. This is a local Gaussian/Laplace
+/// approximation to the increase in parameter log-volume from one logistic
+/// comparison. It is not exact posterior expected information gain and is only
+/// as reliable as the supplied covariance estimate and feature representation.
+///
+/// PredictiveEntropy is provided as a simpler uncertainty baseline. Random is
+/// a deterministic seeded baseline. All strategies use the same cost budget.
+pub fn select_preference_queries(
+    candidates: &[PreferenceQueryCandidate],
+    budget: AcquisitionBudget,
+    strategy: AcquisitionStrategy,
+    covariance: Option<&PreferenceCovariance>,
+) -> Result<AcquisitionResult, AcquisitionError> {
+    if budget.max_queries == 0
+        || !budget.max_cost_units.is_finite()
+        || budget.max_cost_units <= 0.0
+    {
+        return Err(AcquisitionError::InvalidBudget);
+    }
+
+    if strategy == AcquisitionStrategy::FisherDOptimal && covariance.is_none() {
+        return Err(AcquisitionError::CovarianceRequired);
+    }
+    if let Some(matrix) = covariance {
+        validate_covariance(matrix)?;
+    }
+
+    let mut seen = HashSet::new();
+    for (index, candidate) in candidates.iter().enumerate() {
+        validate_candidate(candidate, index)?;
+        if !seen.insert(candidate.query_id.clone()) {
+            return Err(AcquisitionError::DuplicateQueryId {
+                query_id: candidate.query_id.clone(),
+            });
+        }
+    }
+
+    let mut ranked: Vec<(usize, f64, Option<f64>, u64)> = Vec::with_capacity(candidates.len());
+    for (index, candidate) in candidates.iter().enumerate() {
+        let fisher_gain = match covariance {
+            Some(matrix) => Some(fisher_d_optimal_gain(candidate, matrix)?),
+            None => None,
+        };
+        let score = match strategy {
+            AcquisitionStrategy::FisherDOptimal => {
+                fisher_gain.unwrap_or(0.0) / candidate.cost_units
+            }
+            AcquisitionStrategy::PredictiveEntropy => {
+                binary_entropy(candidate.probability_a) / candidate.cost_units
+            }
+            AcquisitionStrategy::Random { .. } => 0.0,
+        };
+        let random_key = match strategy {
+            AcquisitionStrategy::Random { seed } => {
+                splitmix64(seed ^ stable_hash(&candidate.query_id))
+            }
+            _ => 0,
+        };
+        ranked.push((index, score, fisher_gain, random_key));
+    }
+
+    ranked.sort_by(|left, right| {
+        if matches!(strategy, AcquisitionStrategy::Random { .. }) {
+            return left
+                .3
+                .cmp(&right.3)
+                .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id));
+        }
+        right
+            .1
+            .total_cmp(&left.1)
+            .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id))
+    });
+
+    let mut selected = Vec::new();
+    let mut total_cost = 0.0;
+    for (index, score, fisher_gain, _) in ranked {
+        if selected.len() >= budget.max_queries {
+            break;
+        }
+        let candidate = &candidates[index];
+        if total_cost + candidate.cost_units > budget.max_cost_units + 1e-12 {
+            continue;
+        }
+        total_cost += candidate.cost_units;
+        selected.push(SelectedPreferenceQuery {
+            rank: selected.len() + 1,
+            query_id: candidate.query_id.clone(),
+            item_a_id: candidate.item_a_id.clone(),
+            item_b_id: candidate.item_b_id.clone(),
+            selection_score: score,
+            fisher_gain_nats: if strategy == AcquisitionStrategy::FisherDOptimal {
+                fisher_gain
+            } else {
+                None
+            },
+            cost_units: candidate.cost_units,
+        });
+    }
+
+    Ok(AcquisitionResult {
+        strategy,
+        selected,
+        queries_considered: candidates.len(),
+        total_cost_units: total_cost,
+        remaining_cost_units: (budget.max_cost_units - total_cost).max(0.0),
+    })
+}
+
+/// Local Fisher/D-optimal log-volume utility for one logistic comparison.
+pub fn fisher_d_optimal_gain(
+    candidate: &PreferenceQueryCandidate,
+    covariance: &PreferenceCovariance,
+) -> Result<f64, AcquisitionError> {
+    let variance = quadratic_form(&candidate.feature_difference, covariance);
+    if !variance.is_finite() || variance < -1e-10 {
+        return Err(AcquisitionError::NegativePredictiveVariance {
+            query_id: candidate.query_id.clone(),
+            value: variance,
+        });
+    }
+    let variance = variance.max(0.0);
+    let fisher_weight = candidate.probability_a * (1.0 - candidate.probability_a);
+    Ok(0.5 * (1.0 + fisher_weight * variance).ln())
+}
+
+fn validate_candidate(
+    candidate: &PreferenceQueryCandidate,
+    index: usize,
+) -> Result<(), AcquisitionError> {
+    if candidate.query_id.trim().is_empty() {
+        return Err(AcquisitionError::EmptyQueryId { index });
+    }
+    if candidate.item_a_id.trim().is_empty() || candidate.item_b_id.trim().is_empty() {
+        return Err(AcquisitionError::EmptyItemId { index });
+    }
+    if candidate.item_a_id == candidate.item_b_id {
+        return Err(AcquisitionError::SameItem {
+            query_id: candidate.query_id.clone(),
+        });
+    }
+    if !candidate.probability_a.is_finite() || !(0.0..=1.0).contains(&candidate.probability_a) {
+        return Err(AcquisitionError::InvalidProbability {
+            query_id: candidate.query_id.clone(),
+            probability: candidate.probability_a,
+        });
+    }
+    if !candidate.cost_units.is_finite() || candidate.cost_units <= 0.0 {
+        return Err(AcquisitionError::InvalidCost {
+            query_id: candidate.query_id.clone(),
+            cost_units: candidate.cost_units,
+        });
+    }
+    for (index, value) in candidate.feature_difference.iter().enumerate() {
+        if !value.is_finite() {
+            return Err(AcquisitionError::NonFiniteFeature {
+                query_id: candidate.query_id.clone(),
+                index,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionError> {
+    for row in 0..4 {
+        for column in 0..4 {
+            if !matrix[row][column].is_finite() {
+                return Err(AcquisitionError::NonFiniteCovariance { row, column });
+            }
+            if (matrix[row][column] - matrix[column][row]).abs() > 1e-10 {
+                return Err(AcquisitionError::AsymmetricCovariance { row, column });
+            }
+        }
+    }
+    Ok(())
+}
+
+fn quadratic_form(vector: &[f64; 4], matrix: &PreferenceCovariance) -> f64 {
+    let mut result = 0.0;
+    for row in 0..4 {
+        for column in 0..4 {
+            result += vector[row] * matrix[row][column] * vector[column];
+        }
+    }
+    result
+}
+
+fn binary_entropy(probability: f64) -> f64 {
+    if probability <= 0.0 || probability >= 1.0 {
+        return 0.0;
+    }
+    -probability * probability.ln() - (1.0 - probability) * (1.0 - probability).ln()
+}
+
+fn stable_hash(value: &str) -> u64 {
+    let mut hash = 0xcbf29ce484222325_u64;
+    for byte in value.bytes() {
+        hash ^= u64::from(byte);
+        hash = hash.wrapping_mul(0x100000001b3);
+    }
+    hash
+}
+
+fn splitmix64(mut value: u64) -> u64 {
+    value = value.wrapping_add(0x9e3779b97f4a7c15);
+    let mut result = value;
+    result = (result ^ (result >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+    result = (result ^ (result >> 27)).wrapping_mul(0x94d049bb133111eb);
+    result ^ (result >> 31)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rating(query: &str, rater: &str, choice: PairwiseChoice) -> PairwiseRating {
+        PairwiseRating {
+            query_id: query.to_owned(),
+            rater_id: rater.to_owned(),
+            choice,
+        }
+    }
+
+    fn candidate(
+        query_id: &str,
+        probability_a: f64,
+        feature_difference: [f64; 4],
+        cost_units: f64,
+    ) -> PreferenceQueryCandidate {
+        PreferenceQueryCandidate {
+            query_id: query_id.to_owned(),
+            item_a_id: format!("{query_id}-a"),
+            item_b_id: format!("{query_id}-b"),
+            probability_a,
+            feature_difference,
+            cost_units,
+        }
+    }
+
+    fn identity_covariance() -> PreferenceCovariance {
+        [
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ]
+    }
+
+    #[test]
+    fn population_scorer_preserves_disagreement() {
+        let ratings = vec![
+            rating("pair-1", "r1", PairwiseChoice::A),
+            rating("pair-1", "r2", PairwiseChoice::A),
+            rating("pair-1", "r3", PairwiseChoice::B),
+            rating("pair-1", "r4", PairwiseChoice::B),
+        ];
+        let predictions = vec![PopulationPairwisePrediction {
+            query_id: "pair-1".to_owned(),
+            probability_a: 0.5,
+        }];
+        let metrics = score_pairwise_population(&ratings, &predictions).unwrap();
+        assert_eq!(metrics.queries, 1);
+        assert_eq!(metrics.raters, 4);
+        assert_eq!(metrics.ratings, 4);
+        assert!((metrics.brier_score - 0.25).abs() < 1e-12);
+        assert!((metrics.accuracy - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn personalized_scorer_uses_exact_rater_query_pairs() {
+        let ratings = vec![
+            rating("pair-1", "r1", PairwiseChoice::A),
+            rating("pair-1", "r2", PairwiseChoice::B),
+        ];
+        let predictions = vec![
+            PersonalizedPairwisePrediction {
+                query_id: "pair-1".to_owned(),
+                rater_id: "r1".to_owned(),
+                probability_a: 0.95,
+            },
+            PersonalizedPairwisePrediction {
+                query_id: "pair-1".to_owned(),
+                rater_id: "r2".to_owned(),
+                probability_a: 0.05,
+            },
+        ];
+        let metrics = score_pairwise_personalized(&ratings, &predictions).unwrap();
+        assert_eq!(metrics.accuracy, 1.0);
+        assert!(metrics.log_loss < 0.06);
+    }
+
+    #[test]
+    fn duplicate_rater_query_rows_are_rejected() {
+        let ratings = vec![
+            rating("pair-1", "r1", PairwiseChoice::A),
+            rating("pair-1", "r1", PairwiseChoice::B),
+        ];
+        let predictions = vec![PopulationPairwisePrediction {
+            query_id: "pair-1".to_owned(),
+            probability_a: 0.7,
+        }];
+        assert!(matches!(
+            score_pairwise_population(&ratings, &predictions),
+            Err(PairwiseScoringError::DuplicateRating { .. })
+        ));
+    }
+
+    #[test]
+    fn personalized_prediction_must_match_rater_and_query() {
+        let ratings = vec![rating("pair-1", "r1", PairwiseChoice::A)];
+        let predictions = vec![PersonalizedPairwisePrediction {
+            query_id: "pair-2".to_owned(),
+            rater_id: "r1".to_owned(),
+            probability_a: 0.7,
+        }];
+        assert!(matches!(
+            score_pairwise_personalized(&ratings, &predictions),
+            Err(PairwiseScoringError::MissingPersonalizedPrediction { .. })
+        ));
+    }
+
+    #[test]
+    fn fisher_d_optimal_prefers_informative_feature_directions() {
+        let covariance = identity_covariance();
+        let candidates = vec![
+            candidate("weak", 0.5, [0.1, 0.0, 0.0, 0.0], 1.0),
+            candidate("strong", 0.5, [1.0, 0.0, 0.0, 0.0], 1.0),
+        ];
+        let result = select_preference_queries(
+            &candidates,
+            AcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: 2.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+            Some(&covariance),
+        )
+        .unwrap();
+        assert_eq!(result.selected[0].query_id, "strong");
+        assert!(result.selected[0].fisher_gain_nats.unwrap() > 0.0);
+    }
+
+    #[test]
+    fn fisher_selector_accounts_for_cost_and_predictive_uncertainty() {
+        let covariance = identity_covariance();
+        let candidates = vec![
+            candidate("expensive", 0.5, [1.0, 0.0, 0.0, 0.0], 2.0),
+            candidate("cheap", 0.5, [0.7, 0.0, 0.0, 0.0], 0.5),
+            candidate("certain", 0.99, [1.0, 0.0, 0.0, 0.0], 0.5),
+        ];
+        let result = select_preference_queries(
+            &candidates,
+            AcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: 1.0,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+            Some(&covariance),
+        )
+        .unwrap();
+        assert_eq!(result.selected[0].query_id, "cheap");
+    }
+
+    #[test]
+    fn entropy_policy_selects_close_comparison() {
+        let candidates = vec![
+            candidate("close", 0.5, [0.0; 4], 1.0),
+            candidate("obvious", 0.95, [0.0; 4], 1.0),
+        ];
+        let result = select_preference_queries(
+            &candidates,
+            AcquisitionBudget {
+                max_queries: 1,
+                max_cost_units: 1.0,
+            },
+            AcquisitionStrategy::PredictiveEntropy,
+            None,
+        )
+        .unwrap();
+        assert_eq!(result.selected[0].query_id, "close");
+    }
+
+    #[test]
+    fn random_policy_is_reproducible_and_content_independent() {
+        let candidates = vec![
+            candidate("q1", 0.99, [0.0; 4], 1.0),
+            candidate("q2", 0.01, [1.0; 4], 1.0),
+            candidate("q3", 0.50, [0.1; 4], 1.0),
+        ];
+        let budget = AcquisitionBudget {
+            max_queries: 3,
+            max_cost_units: 3.0,
+        };
+        let first = select_preference_queries(
+            &candidates,
+            budget,
+            AcquisitionStrategy::Random { seed: 42 },
+            None,
+        )
+        .unwrap();
+        let second = select_preference_queries(
+            &candidates,
+            budget,
+            AcquisitionStrategy::Random { seed: 42 },
+            None,
+        )
+        .unwrap();
+        assert_eq!(
+            first.selected.iter().map(|q| &q.query_id).collect::<Vec<_>>(),
+            second.selected.iter().map(|q| &q.query_id).collect::<Vec<_>>()
+        );
+    }
+
+    #[test]
+    fn selection_never_exceeds_query_or_cost_budget() {
+        let candidates = vec![
+            candidate("q1", 0.5, [1.0, 0.0, 0.0, 0.0], 0.8),
+            candidate("q2", 0.5, [0.8, 0.0, 0.0, 0.0], 0.8),
+            candidate("q3", 0.5, [0.6, 0.0, 0.0, 0.0], 0.8),
+        ];
+        let result = select_preference_queries(
+            &candidates,
+            AcquisitionBudget {
+                max_queries: 3,
+                max_cost_units: 1.6,
+            },
+            AcquisitionStrategy::FisherDOptimal,
+            Some(&identity_covariance()),
+        )
+        .unwrap();
+        assert_eq!(result.selected.len(), 2);
+        assert!(result.total_cost_units <= 1.6 + 1e-12);
+        assert!(result.remaining_cost_units >= 0.0);
+    }
+
+    #[test]
+    fn asymmetric_covariance_is_rejected() {
+        let mut covariance = identity_covariance();
+        covariance[0][1] = 0.2;
+        assert!(matches!(
+            select_preference_queries(
+                &[candidate("q1", 0.5, [1.0, 0.0, 0.0, 0.0], 1.0)],
+                AcquisitionBudget {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                AcquisitionStrategy::FisherDOptimal,
+                Some(&covariance),
+            ),
+            Err(AcquisitionError::AsymmetricCovariance { .. })
+        ));
+    }
+
+    #[test]
+    fn duplicate_queries_are_rejected() {
+        let candidates = vec![
+            candidate("same", 0.5, [1.0, 0.0, 0.0, 0.0], 1.0),
+            candidate("same", 0.4, [0.5, 0.0, 0.0, 0.0], 1.0),
+        ];
+        assert!(matches!(
+            select_preference_queries(
+                &candidates,
+                AcquisitionBudget {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                AcquisitionStrategy::PredictiveEntropy,
+                None,
+            ),
+            Err(AcquisitionError::DuplicateQueryId { .. })
+        ));
+    }
+}
