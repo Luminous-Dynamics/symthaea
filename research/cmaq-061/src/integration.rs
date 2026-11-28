@@ -758,7 +758,6 @@ mod tests {
         assert_eq!(journal_head.len(), 64);
         let reopened = JsonlEvidenceJournal::open(&path).unwrap();
         assert_eq!(reopened.head_sha256(), journal_head);
-        drop(reopened);
         let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         assert_eq!(entries.len(), 2);
         let mut replay = adapter();
