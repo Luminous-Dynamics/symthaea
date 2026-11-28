@@ -1,0 +1,45 @@
+name: NixWard benchmark VM oracle
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "flake.nix"
+      - "flake.lock"
+      - "nix/tests/nixward-benchmark-private-db-vm.nix"
+      - "research/nixward-benchmark-v0.1/**"
+      - ".github/workflows/nixward-benchmark-private-db-vm.yml"
+  push:
+    branches:
+      - "research/nixward-private-db-vm-oracle-v0-1-20261128"
+    paths:
+      - "flake.nix"
+      - "nix/tests/nixward-benchmark-private-db-vm.nix"
+      - "research/nixward-benchmark-v0.1/**"
+      - ".github/workflows/nixward-benchmark-private-db-vm.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixward-benchmark-vm-oracle-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  private-db-vm-oracle:
+    name: private-db-vm-oracle
+    runs-on: [self-hosted, nixos]
+    timeout-minutes: 60
+    steps:
+      - name: Checkout exact revision
+        uses: actions/checkout@v4
+      - name: Record Nix runner identity
+        run: |
+          nix --version
+          nix eval --raw .#nixosConfigurations.default.config.system.nixos.label 2>/dev/null || true
+      - name: Build and execute the two-node NixOS VM oracle
+        run: |
+          nix --extra-experimental-features "nix-command flakes" build \
+            .#checks.x86_64-linux.nixward-benchmark-private-db-vm \
+            --no-link --print-build-logs
