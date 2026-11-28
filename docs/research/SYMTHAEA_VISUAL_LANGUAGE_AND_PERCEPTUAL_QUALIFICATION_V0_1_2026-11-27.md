@@ -18,22 +18,23 @@ This gives Symthaea a researchable distinction from conventional avatar pipeline
 
 ## 2. Source audit and current visual gap
 
-The current source already provides a useful foundation:
+The source-level picture at the 2026-11-28 research head has advanced beyond the earlier generic-primitive diagnosis:
 
-- The scene compiler declares seven forms: Living Constellation, Puppet Theatre, Mycelial Being, Swarm, Living Instrument, Hearth Companion, and Cognitive Mandala.
-- Each frame carries a canonical-cue digest, semantic key, epistemic status, privacy class, source identity, accessibility description, authorized intensity, motion mode, and effective expiry.
-- The Bevy adapter checks the live permit and source clock, supports source/target scene groups, applies explicit alpha blending, and removes output on authorization loss.
-- The renderer acknowledgement is correctly limited to ECS acceptance; it does not claim that pixels were shown.
+- The isolated Bevy renderer now defines explicit silhouettes for 18 `SceneGlyph` variants in `mesh_for_glyph`.
+- `visual_grammar.rs` provides deterministic, form-specific, role-aware composition anchors.
+- `scene_graph_layout.rs` and `scene_graph_adapter.rs` provide a separate typed SceneGraphV2 path for explicit nodes and relations.
+- The renderer rechecks the live presentation policy and host-supplied source clock; its acknowledgement remains limited to ECS acceptance.
 
-There is a specific presentation-quality gap in the current adapter source:
+The remaining visual gaps are now:
 
-- Several semantically distinct connection glyphs (Filament, PuppetThread, Hypha, ParticleTrail, StringLine, HearthArc, RadialLine) map to the same rectangular mesh.
-- Orbit, Marker, and LabelAnchor map to the same circle.
-- Most node glyphs map to the same circle; only a small subset receives a different polygon.
-- Elements are placed by their array index around a generic ring, with only Core placed at the origin. This does not yet provide topology-aware or form-specific composition.
-- The renderer has role colours, but shape, geometry, spatial grammar, hierarchy, and accessibility need to carry more of the meaning independently of colour.
+- The simple `SceneElement` role layout is not itself a topology solver. Use SceneGraphV2 only for explicit, validated relations; do not invent semantic edges for aesthetic composition.
+- Distinct glyphs do not by themselves establish a cohesive visual identity. Scale, negative space, layering, typography, materials, transitions, and each form's own composition grammar still need rendered review.
+- No qualified screenshots, deterministic screenshot regression suite, or human legibility study has been recorded at this head.
+- The host accessibility tree and assistive-technology experience remain unqualified.
+- No independent compositor observer yet establishes that a frame was actually presented or stopped.
+- The isolated Bevy adapter remains source-level until its locked build, runtime, and hardware measurements are recorded.
 
-This is not a criticism of the permission architecture. It is a clear next renderer increment: improve the visual grammar without changing the canonical cue or authorization boundary.
+The new companion protocol, [Polyembodiment Visual System v1](SYMTHAEA_POLYEMBODIMENT_VISUAL_SYSTEM_V1_2026-11-28.md), adds a visual-system specification and the Perceptual Claim–State Concordance (PCSC) evaluation dimension. These are proposed design and evaluation work, not measured results.
 
 ## 3. Visual language principles
 
