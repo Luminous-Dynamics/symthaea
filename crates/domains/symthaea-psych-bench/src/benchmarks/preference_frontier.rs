@@ -536,7 +536,10 @@ mod tests {
             candidate("infeasible", &[("coherence", 0.2), ("novelty", 1.0)]),
         ];
         let result = pareto_frontier(&objectives, &candidates, 1e-9).unwrap();
-        assert_eq!(result.frontier_candidate_ids, vec!["frontier-a", "frontier-b"]);
+        assert_eq!(
+            result.frontier_candidate_ids,
+            vec!["frontier-a".to_owned(), "frontier-b".to_owned()]
+        );
         assert_eq!(result.infeasible_candidate_ids, vec!["infeasible"]);
         assert!(result.feasible_candidate_ids.contains(&"dominated".to_owned()));
     }
