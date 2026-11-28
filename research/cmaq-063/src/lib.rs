@@ -7,7 +7,7 @@
 //! This crate validates the declared grid and provenance contract; it does not
 //! establish statistical validity of any monitor or generated stream.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -580,6 +580,366 @@ pub fn write_plan_jsonl<W: std::io::Write>(
     })
 }
 
+/// Actual monitor execution provenance. One receipt is required for every
+/// preregistered arm/cell/replicate in the frozen run plan.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ExecutionReceipt {
+    pub schema_version: String,
+    pub manifest_sha256: String,
+    pub plan_sha256: String,
+    pub experiment_id: String,
+    pub arm_id: String,
+    pub guarantee_class: GuaranteeClass,
+    pub code_commit_sha: String,
+    pub dependency_lock_sha256: String,
+    pub runtime_environment_sha256: String,
+    pub policy_sha256: String,
+    pub arm_configuration_sha256: String,
+    pub scenario_id: String,
+    pub generator_sha256: String,
+    pub scenario_config_sha256: String,
+    pub source_data_manifest_sha256: Option<String>,
+    pub horizon: u64,
+    pub alpha: RationalAlpha,
+    pub replicate_id: u64,
+    /// "replicate-{id}" for generated full-horizon trials; externally sourced
+    /// block identity for source/common-cause-block trials.
+    pub independence_unit_id: String,
+    /// Required for generated streams; absent for source-block replay.
+    pub seed_sha256: Option<String>,
+    /// Digest of the exact input bytes actually delivered to this arm.
+    pub input_stream_sha256: String,
+    /// Number of observations actually consumed by the monitor.
+    pub observations_processed: u64,
+    /// First stopping/alarm sequence, inclusive. None means full horizon consumed.
+    pub first_alarm_sequence: Option<u64>,
+    /// Digest of the complete monitor/evidence trace for this replicate.
+    pub output_trace_sha256: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+pub struct ExecutionReceiptSummary {
+    pub schema_version: String,
+    pub manifest_sha256: String,
+    pub plan_sha256: String,
+    pub execution_receipt_count: u64,
+    pub paired_input_stream_count: u64,
+    pub independent_unit_count: u64,
+}
+
+pub const EXECUTION_RECEIPT_SCHEMA_VERSION: &str = "CMAQ-063-EXECUTION-RECEIPT-V1";
+pub const EXECUTION_RECEIPT_SUMMARY_SCHEMA_VERSION: &str =
+    "CMAQ-063-EXECUTION-RECEIPT-SUMMARY-V1";
+const MAX_EXECUTION_RECEIPTS: u64 = 5_000_000;
+
+/// Reconcile actual run receipts against the exact manifest and deterministic
+/// run plan. This rejects missing/duplicate executions, code/runtime/config
+/// drift, arm-dependent seed derivation, and any cross-arm input-byte mismatch.
+///
+/// The run-plan digest is recomputed through a streaming sink; the receipts
+/// are retained only up to a fixed cap. This v1 verifier is bounded, but not
+/// yet an external-sort streaming verifier for multi-tens-of-millions of rows.
+pub fn validate_execution_receipts(
+    manifest: &QualificationManifest,
+    plan_summary: &PlanSummary,
+    receipts: &[ExecutionReceipt],
+) -> Result<ExecutionReceiptSummary, Vec<ManifestIssue>> {
+    let mut issues = Vec::new();
+    if let Err(mut manifest_issues) = manifest.validate() {
+        issues.append(&mut manifest_issues);
+        return Err(issues);
+    }
+
+    let expected_plan = match write_plan_jsonl(manifest, std::io::sink()) {
+        Ok(summary) => summary,
+        Err(error) => {
+            issues.push(ManifestIssue::new("run_plan", error));
+            return Err(issues);
+        }
+    };
+    if plan_summary.schema_version != expected_plan.schema_version
+        || plan_summary.manifest_sha256 != expected_plan.manifest_sha256
+        || plan_summary.plan_sha256 != expected_plan.plan_sha256
+        || plan_summary.planned_replicate_rows != expected_plan.planned_replicate_rows
+        || plan_summary.unique_independent_unit_keys != expected_plan.unique_independent_unit_keys
+    {
+        issues.push(ManifestIssue::new(
+            "plan_summary_mismatch",
+            "supplied run-plan summary does not match the deterministic plan regenerated from the manifest",
+        ));
+    }
+    if receipts.len() as u64 > MAX_EXECUTION_RECEIPTS {
+        issues.push(ManifestIssue::new(
+            "receipt_cap",
+            format!(
+                "{} receipts exceed the v1 in-memory validation cap of {}",
+                receipts.len(), MAX_EXECUTION_RECEIPTS
+            ),
+        ));
+        return Err(issues);
+    }
+    if receipts.len() as u64 != expected_plan.planned_replicate_rows {
+        issues.push(ManifestIssue::new(
+            "receipt_count",
+            format!(
+                "expected {} execution receipts, found {}",
+                expected_plan.planned_replicate_rows,
+                receipts.len()
+            ),
+        ));
+    }
+
+    let manifest_sha256 = expected_plan.manifest_sha256.clone();
+    let plan_sha256 = expected_plan.plan_sha256.clone();
+    let arms = manifest.arms.iter().map(|arm| (arm.arm_id.as_str(), arm))
+        .collect::<HashMap<_, _>>();
+    let scenarios = manifest.scenarios.iter()
+        .map(|scenario| (scenario.scenario_id.as_str(), scenario))
+        .collect::<HashMap<_, _>>();
+    let cells = manifest.cells.iter().map(|cell| {
+        ((cell.arm_id.as_str(), cell.scenario_id.as_str(), cell.horizon, cell.alpha.clone()), cell)
+    }).collect::<HashMap<_, _>>();
+
+    let mut seen = HashSet::new();
+    let mut cell_replicates: HashMap<(String, String, u64, RationalAlpha), HashSet<u64>> =
+        HashMap::new();
+    let mut paired_streams: HashMap<(String, u64, u64), (String, String)> = HashMap::new();
+    let mut independent_units: HashMap<(String, u64), String> = HashMap::new();
+
+    for receipt in receipts {
+        if receipt.schema_version != EXECUTION_RECEIPT_SCHEMA_VERSION {
+            issues.push(ManifestIssue::new("receipt_schema", "unexpected execution receipt schema"));
+        }
+        if receipt.manifest_sha256 != manifest_sha256 {
+            issues.push(ManifestIssue::new("receipt_manifest", "receipt is bound to a different manifest"));
+        }
+        if receipt.plan_sha256 != plan_sha256 {
+            issues.push(ManifestIssue::new("receipt_plan", "receipt is bound to a different run plan"));
+        }
+        if receipt.experiment_id != manifest.experiment_id {
+            issues.push(ManifestIssue::new("receipt_experiment", "receipt experiment ID does not match manifest"));
+        }
+        if !valid_sha256(&receipt.input_stream_sha256) {
+            issues.push(ManifestIssue::new("input_stream_sha256", "invalid input stream digest"));
+        }
+        if !valid_sha256(&receipt.output_trace_sha256) {
+            issues.push(ManifestIssue::new("output_trace_sha256", "invalid monitor trace digest"));
+        }
+
+        let arm = match arms.get(receipt.arm_id.as_str()) {
+            Some(arm) => *arm,
+            None => {
+                issues.push(ManifestIssue::new("receipt_unknown_arm", format!("unknown arm {}", receipt.arm_id)));
+                continue;
+            }
+        };
+        if receipt.guarantee_class != arm.guarantee_class
+            || receipt.code_commit_sha != arm.commit_sha
+            || receipt.dependency_lock_sha256 != arm.dependency_lock_sha256
+            || receipt.runtime_environment_sha256 != arm.runtime_environment_sha256
+            || receipt.policy_sha256 != arm.policy_sha256
+            || receipt.arm_configuration_sha256 != arm.configuration_sha256
+        {
+            issues.push(ManifestIssue::new(
+                "receipt_arm_provenance",
+                format!("actual code/lock/runtime/policy/configuration differs from manifest for arm {}", receipt.arm_id),
+            ));
+        }
+
+        let scenario = match scenarios.get(receipt.scenario_id.as_str()) {
+            Some(scenario) => *scenario,
+            None => {
+                issues.push(ManifestIssue::new(
+                    "receipt_unknown_scenario",
+                    format!("unknown scenario {}", receipt.scenario_id),
+                ));
+                continue;
+            }
+        };
+        if receipt.generator_sha256 != scenario.generator_sha256
+            || receipt.scenario_config_sha256 != scenario.scenario_config_sha256
+            || receipt.source_data_manifest_sha256 != scenario.source_data_manifest_sha256
+        {
+            issues.push(ManifestIssue::new(
+                "receipt_scenario_provenance",
+                format!("actual generator/config/source manifest differs for scenario {}", receipt.scenario_id),
+            ));
+        }
+
+        let cell_key = (
+            receipt.arm_id.as_str(),
+            receipt.scenario_id.as_str(),
+            receipt.horizon,
+            receipt.alpha.clone(),
+        );
+        if !cells.contains_key(&cell_key) {
+            issues.push(ManifestIssue::new(
+                "receipt_undeclared_cell",
+                format!("receipt references undeclared arm/scenario/horizon/alpha cell: {cell_key:?}"),
+            ));
+            continue;
+        }
+
+        let receipt_key = (
+            receipt.arm_id.clone(),
+            receipt.scenario_id.clone(),
+            receipt.horizon,
+            receipt.alpha.clone(),
+            receipt.replicate_id,
+        );
+        if !seen.insert(receipt_key) {
+            issues.push(ManifestIssue::new(
+                "receipt_duplicate",
+                "duplicate arm/scenario/horizon/alpha/replicate execution receipt",
+            ));
+        }
+        cell_replicates.entry((
+            receipt.arm_id.clone(),
+            receipt.scenario_id.clone(),
+            receipt.horizon,
+            receipt.alpha.clone(),
+        )).or_default().insert(receipt.replicate_id);
+
+        match manifest.independence_unit {
+            IndependenceUnit::FullHorizonReplicate => {
+                let expected_unit = format!("replicate-{}", receipt.replicate_id);
+                if receipt.independence_unit_id != expected_unit {
+                    issues.push(ManifestIssue::new(
+                        "receipt_independence_unit",
+                        format!("expected {expected_unit} for generated replicate"),
+                    ));
+                }
+                let expected_seed = paired_stream_seed_hex(
+                    &manifest.experiment_id,
+                    &receipt.scenario_id,
+                    receipt.replicate_id,
+                );
+                match (expected_seed, receipt.seed_sha256.as_deref()) {
+                    (Ok(expected), Some(actual)) if expected == actual => {}
+                    _ => issues.push(ManifestIssue::new(
+                        "receipt_seed",
+                        "generated replicate seed does not match the C059 arm-independent seed contract",
+                    )),
+                }
+            }
+            IndependenceUnit::SourceCommonCauseBlock => {
+                if !valid_identifier(&receipt.independence_unit_id) {
+                    issues.push(ManifestIssue::new(
+                        "receipt_independence_unit",
+                        "source/common-cause block identity is invalid or empty",
+                    ));
+                }
+                if receipt.seed_sha256.is_some() {
+                    issues.push(ManifestIssue::new(
+                        "receipt_source_seed",
+                        "source-block replay must not invent a PRNG seed",
+                    ));
+                }
+            }
+        }
+
+        let stream_key = (
+            receipt.scenario_id.clone(),
+            receipt.horizon,
+            receipt.replicate_id,
+        );
+        let stream_identity = (
+            receipt.independence_unit_id.clone(),
+            receipt.input_stream_sha256.clone(),
+        );
+        if let Some(previous) = paired_streams.get(&stream_key) {
+            if *previous != stream_identity {
+                issues.push(ManifestIssue::new(
+                    "cross_arm_stream_mismatch",
+                    format!(
+                        "scenario/horizon/replicate {}/{}/{} did not receive identical input bytes and independent-unit identity",
+                        receipt.scenario_id, receipt.horizon, receipt.replicate_id
+                    ),
+                ));
+            }
+        } else {
+            paired_streams.insert(stream_key, stream_identity);
+        }
+
+        let unit_key = (receipt.scenario_id.clone(), receipt.replicate_id);
+        if let Some(previous) = independent_units.get(&unit_key) {
+            if previous != &receipt.independence_unit_id {
+                issues.push(ManifestIssue::new(
+                    "independence_unit_mismatch",
+                    "the same scenario/replicate was assigned different independent-unit identities across horizons or arms",
+                ));
+            }
+        } else {
+            independent_units.insert(unit_key, receipt.independence_unit_id.clone());
+        }
+
+        if receipt.horizon == 0 || receipt.observations_processed == 0
+            || receipt.observations_processed > receipt.horizon
+        {
+            issues.push(ManifestIssue::new(
+                "receipt_observation_count",
+                "observations processed must lie in 1..=horizon",
+            ));
+        }
+        match receipt.first_alarm_sequence {
+            Some(sequence)
+                if sequence == 0
+                    || sequence > receipt.horizon
+                    || receipt.observations_processed != sequence =>
+            {
+                issues.push(ManifestIssue::new(
+                    "receipt_alarm_sequence",
+                    "a stopped run must consume exactly through its first alarm sequence",
+                ));
+            }
+            None if receipt.observations_processed != receipt.horizon => {
+                issues.push(ManifestIssue::new(
+                    "receipt_incomplete_no_alarm",
+                    "a run with no alarm must consume the complete declared horizon",
+                ));
+            }
+            _ => {}
+        }
+    }
+
+    for cell in &manifest.cells {
+        let key = (
+            cell.arm_id.clone(),
+            cell.scenario_id.clone(),
+            cell.horizon,
+            cell.alpha.clone(),
+        );
+        let observed = cell_replicates.get(&key).cloned().unwrap_or_default();
+        if observed.len() as u64 != cell.replicates
+            || (0..cell.replicates).any(|replicate| !observed.contains(&replicate))
+        {
+            issues.push(ManifestIssue::new(
+                "receipt_cell_coverage",
+                format!(
+                    "cell {}/{}/H{}/alpha {}/{} has {} receipts; expected exactly replicate IDs 0..{}",
+                    cell.arm_id, cell.scenario_id, cell.horizon,
+                    cell.alpha.numerator, cell.alpha.denominator,
+                    observed.len(), cell.replicates
+                ),
+            ));
+        }
+    }
+
+    if issues.is_empty() {
+        Ok(ExecutionReceiptSummary {
+            schema_version: EXECUTION_RECEIPT_SUMMARY_SCHEMA_VERSION.to_string(),
+            manifest_sha256,
+            plan_sha256,
+            execution_receipt_count: receipts.len() as u64,
+            paired_input_stream_count: paired_streams.len() as u64,
+            independent_unit_count: independent_units.len() as u64,
+        })
+    } else {
+        Err(issues)
+    }
+}
+
 pub fn parse_and_validate(json: &str) -> Result<QualificationManifest, String> {
     let manifest: QualificationManifest =
         serde_json::from_str(json).map_err(|error| format!("manifest JSON: {error}"))?;
@@ -633,6 +993,119 @@ fn hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn two_arm_manifest_with_two_replicates() -> QualificationManifest {
+        let mut manifest = smoke_manifest();
+        manifest.cells[0].replicates = 2;
+        manifest.arms.push(ArmDeclaration {
+            arm_id: "c057".into(),
+            method_family: "CMAQ-057".into(),
+            guarantee_class: GuaranteeClass::AnytimeFwer,
+            commit_sha: "f".repeat(40),
+            dependency_lock_sha256: "1".repeat(64),
+            runtime_environment_sha256: "2".repeat(64),
+            policy_sha256: "3".repeat(64),
+            configuration_sha256: "4".repeat(64),
+        });
+        let second = manifest.cells[0].clone();
+        manifest.cells.push(QualificationCell { arm_id: "c057".into(), ..second });
+        manifest
+    }
+
+    fn execution_receipts(
+        manifest: &QualificationManifest,
+        plan: &PlanSummary,
+    ) -> Vec<ExecutionReceipt> {
+        let arm_by_id = manifest.arms.iter()
+            .map(|arm| (arm.arm_id.as_str(), arm))
+            .collect::<HashMap<_, _>>();
+        let scenario = &manifest.scenarios[0];
+        let mut receipts = Vec::new();
+        for cell in &manifest.cells {
+            let arm = arm_by_id[cell.arm_id.as_str()];
+            for replicate_id in 0..cell.replicates {
+                receipts.push(ExecutionReceipt {
+                    schema_version: EXECUTION_RECEIPT_SCHEMA_VERSION.into(),
+                    manifest_sha256: plan.manifest_sha256.clone(),
+                    plan_sha256: plan.plan_sha256.clone(),
+                    experiment_id: manifest.experiment_id.clone(),
+                    arm_id: arm.arm_id.clone(),
+                    guarantee_class: arm.guarantee_class,
+                    code_commit_sha: arm.commit_sha.clone(),
+                    dependency_lock_sha256: arm.dependency_lock_sha256.clone(),
+                    runtime_environment_sha256: arm.runtime_environment_sha256.clone(),
+                    policy_sha256: arm.policy_sha256.clone(),
+                    arm_configuration_sha256: arm.configuration_sha256.clone(),
+                    scenario_id: scenario.scenario_id.clone(),
+                    generator_sha256: scenario.generator_sha256.clone(),
+                    scenario_config_sha256: scenario.scenario_config_sha256.clone(),
+                    source_data_manifest_sha256: scenario.source_data_manifest_sha256.clone(),
+                    horizon: cell.horizon,
+                    alpha: cell.alpha.clone(),
+                    replicate_id,
+                    independence_unit_id: format!("replicate-{replicate_id}"),
+                    seed_sha256: Some(
+                        paired_stream_seed_hex(
+                            &manifest.experiment_id,
+                            &scenario.scenario_id,
+                            replicate_id,
+                        ).unwrap()
+                    ),
+                    input_stream_sha256: format!("{:064x}", replicate_id + 1),
+                    observations_processed: cell.horizon,
+                    first_alarm_sequence: None,
+                    output_trace_sha256: format!("{:064x}", replicate_id + 10),
+                });
+            }
+        }
+        receipts
+    }
+
+    #[test]
+    fn execution_receipts_reconcile_exact_artifacts_and_paired_streams() {
+        let manifest = two_arm_manifest_with_two_replicates();
+        let mut plan_bytes = Vec::new();
+        let plan = write_plan_jsonl(&manifest, &mut plan_bytes).unwrap();
+        let receipts = execution_receipts(&manifest, &plan);
+        let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
+        assert_eq!(summary.execution_receipt_count, 4);
+        assert_eq!(summary.paired_input_stream_count, 2);
+        assert_eq!(summary.independent_unit_count, 2);
+    }
+
+    #[test]
+    fn execution_receipts_reject_arm_dependent_input_streams() {
+        let manifest = two_arm_manifest_with_two_replicates();
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        receipts[2].input_stream_sha256 = "a".repeat(64);
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "cross_arm_stream_mismatch"));
+    }
+
+    #[test]
+    fn execution_receipts_reject_actual_runtime_drift_and_missing_replicates() {
+        let manifest = two_arm_manifest_with_two_replicates();
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        receipts[0].runtime_environment_sha256 = "a".repeat(64);
+        receipts.pop();
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "receipt_arm_provenance"));
+        assert!(errors.iter().any(|error| error.code == "receipt_count"));
+        assert!(errors.iter().any(|error| error.code == "receipt_cell_coverage"));
+    }
+
+    #[test]
+    fn execution_receipts_enforce_stop_sequence_and_full_horizon_accounting() {
+        let manifest = smoke_manifest();
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        receipts[0].observations_processed = 32;
+        receipts[0].first_alarm_sequence = Some(31);
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "receipt_alarm_sequence"));
+    }
 
     fn smoke_manifest() -> QualificationManifest {
         QualificationManifest {
