@@ -519,10 +519,28 @@ pub fn verify_f6_replay_and_project(
 /// progress, invocation consumption, observation continuity and cost budgets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6BridgeApplicationReport {
-    pub replay_report: F6ReplayReport,
-    pub initial_progress: BridgeEpisodeProgress,
-    pub final_progress: BridgeEpisodeProgress,
-    pub transition_receipts: Vec<BridgeTransitionReceipt>,
+    replay_report: F6ReplayReport,
+    initial_progress: BridgeEpisodeProgress,
+    final_progress: BridgeEpisodeProgress,
+    transition_receipts: Vec<BridgeTransitionReceipt>,
+}
+
+impl F6BridgeApplicationReport {
+    pub fn replay_report(&self) -> &F6ReplayReport {
+        &self.replay_report
+    }
+
+    pub fn initial_progress(&self) -> &BridgeEpisodeProgress {
+        &self.initial_progress
+    }
+
+    pub fn final_progress(&self) -> &BridgeEpisodeProgress {
+        &self.final_progress
+    }
+
+    pub fn transition_receipts(&self) -> &[BridgeTransitionReceipt] {
+        &self.transition_receipts
+    }
 }
 
 /// Authenticate and replay the complete F6 event stream first, then convert
@@ -981,17 +999,17 @@ mod tests {
         )
         .expect("bridge applies replay-verified events");
 
-        assert_eq!(report.replay_report.final_status, TerminalStatus::Success);
-        assert_eq!(report.transition_receipts.len(), 3);
-        assert_eq!(report.initial_progress.current_step, 0);
-        assert_eq!(report.final_progress.current_step, 3);
-        assert_eq!(report.final_progress.remaining_cost_units, 5);
+        assert_eq!(report.replay_report().final_status, TerminalStatus::Success);
+        assert_eq!(report.transition_receipts().len(), 3);
+        assert_eq!(report.initial_progress().current_step, 0);
+        assert_eq!(report.final_progress().current_step, 3);
+        assert_eq!(report.final_progress().remaining_cost_units, 5);
         assert_eq!(
-            report.final_progress.current_observation_digest,
+            report.final_progress().current_observation_digest,
             events[2].after_observation_digest_hex()
         );
         assert_eq!(
-            report.final_progress.consumed_invocation_ids,
+            report.final_progress().consumed_invocation_ids,
             BTreeSet::from([
                 "switch".to_owned(),
                 "north".to_owned(),
@@ -999,7 +1017,7 @@ mod tests {
             ])
         );
         assert_eq!(
-            report.transition_receipts[0].environment_event_digest,
+            report.transition_receipts()[0].environment_event_digest,
             events[0].event_digest_hex()
         );
     }
