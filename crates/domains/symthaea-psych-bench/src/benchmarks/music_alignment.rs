@@ -249,8 +249,8 @@ fn average_ranks(values: &[f64]) -> Vec<f64> {
             end += 1;
         }
         let average_rank = ((start + 1 + end) as f64) / 2.0;
-        for index in start..end {
-            ranks[order[index]] = average_rank;
+        for &ordered_index in order.iter().take(end).skip(start) {
+            ranks[ordered_index] = average_rank;
         }
         start = end;
     }
@@ -278,6 +278,7 @@ fn pearson(left: &[f64], right: &[f64]) -> Option<f64> {
 }
 
 /// Kendall's tau-b accounts for ties in either human or model scores.
+#[allow(clippy::needless_range_loop)]
 fn kendall_tau_b(left: &[f64], right: &[f64]) -> Option<f64> {
     if left.len() != right.len() || left.len() < 2 {
         return None;
