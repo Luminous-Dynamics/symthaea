@@ -37,9 +37,9 @@ fn put_u64(hasher: &mut Sha256, value: u64) {
     hasher.update(value.to_be_bytes());
 }
 
-fn digest_hex(hasher: Sha256) -> String {
-    hasher
-        .finalize()
+fn digest_hex(output: impl AsRef<[u8]>) -> String {
+    output
+        .as_ref()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect()
@@ -233,7 +233,7 @@ fn selection_digest(selection: &PreferenceInfluenceSelectionV1) -> String {
             None => hasher.update([0]),
         }
     }
-    digest_hex(hasher)
+    digest_hex(hasher.finalize())
 }
 
 fn validate_selection_fields(
@@ -421,7 +421,7 @@ fn manifest_digest(manifest: &ContextExposureManifestV1) -> String {
             put_text(&mut hasher, &source.transformation_chain_sha256);
         }
     }
-    digest_hex(hasher)
+    digest_hex(hasher.finalize())
 }
 
 impl ContextExposureManifestV1 {
