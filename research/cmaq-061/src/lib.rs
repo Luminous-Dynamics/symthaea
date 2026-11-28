@@ -1,3 +1,5 @@
+pub mod integration;
+
 #![forbid(unsafe_code)]
 
 //! Bounded, previsible unary encoders for sequential conditional paired tests.
