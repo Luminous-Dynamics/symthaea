@@ -80,6 +80,7 @@ event contract.
 - [Benchmark license manifest fixtures](SYMTHAEA_BENCHMARK_LICENSE_MANIFEST_FIXTURES_V1_2026-11-27.json)
 - [Rust benchmark license manifest gate](../../crates/domains/symthaea-soma/src/benchmark_license_gate.rs)
 - [Visual language and perceptual qualification](SYMTHAEA_VISUAL_LANGUAGE_AND_PERCEPTUAL_QUALIFICATION_V0_1_2026-11-27.md)
+- [Polyembodiment Visual System v1 — seven grammars, lifecycle semantics, and PCSC](SYMTHAEA_POLYEMBODIMENT_VISUAL_SYSTEM_V1_2026-11-28.md)
 - [Explicit scene relationship graph v2](SYMTHAEA_SCENE_RELATIONSHIP_GRAPH_V0_1_2026-11-27.md)
 - [Scene graph v2 JSON Schema](SYMTHAEA_SCENE_GRAPH_SCHEMA_V2_2026-11-27.json)
 - [Scene graph v2 fixtures](SYMTHAEA_SCENE_GRAPH_FIXTURES_V2_2026-11-27.json)
