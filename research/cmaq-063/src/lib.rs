@@ -1088,14 +1088,20 @@ mod tests {
                     horizon: cell.horizon,
                     alpha: cell.alpha.clone(),
                     replicate_id,
-                    independence_unit_id: format!("replicate-{replicate_id}"),
-                    seed_sha256: Some(
-                        paired_stream_seed_hex(
-                            &manifest.experiment_id,
-                            &scenario.scenario_id,
-                            replicate_id,
-                        ).unwrap()
-                    ),
+                    independence_unit_id: match manifest.independence_unit {
+                        IndependenceUnit::FullHorizonReplicate => format!("replicate-{replicate_id}"),
+                        IndependenceUnit::SourceCommonCauseBlock => format!("source-block-{replicate_id}"),
+                    },
+                    seed_sha256: match manifest.independence_unit {
+                        IndependenceUnit::FullHorizonReplicate => Some(
+                            paired_stream_seed_hex(
+                                &manifest.experiment_id,
+                                &scenario.scenario_id,
+                                replicate_id,
+                            ).unwrap()
+                        ),
+                        IndependenceUnit::SourceCommonCauseBlock => None,
+                    },
                     input_stream_sha256: format!("{:064x}", replicate_id + 1),
                     observations_processed: cell.horizon,
                     first_alarm_sequence: None,
@@ -1123,6 +1129,47 @@ mod tests {
         assert_eq!(summary.execution_receipt_count, 4);
         assert_eq!(summary.paired_input_stream_count, 2);
         assert_eq!(summary.independent_unit_count, 2);
+    }
+
+    #[test]
+    fn source_block_execution_receipts_bind_block_manifest_without_prng_seed() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("a".repeat(64));
+        manifest.scenarios[0].source_data_manifest_sha256 = Some("b".repeat(64));
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let receipts = execution_receipts(&manifest, &plan);
+        assert!(receipts.iter().all(|receipt| receipt.seed_sha256.is_none()));
+        let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
+        assert_eq!(summary.independent_unit_count, 2);
+    }
+
+    #[test]
+    fn one_source_block_cannot_be_counted_as_two_independent_replicates() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("a".repeat(64));
+        manifest.scenarios[0].source_data_manifest_sha256 = Some("b".repeat(64));
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        for receipt in receipts.iter_mut().filter(|receipt| receipt.replicate_id == 1) {
+            receipt.independence_unit_id = "source-block-0".into();
+        }
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "independence_unit_alias"));
+    }
+
+    #[test]
+    fn receipt_with_different_source_block_manifest_is_rejected() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("a".repeat(64));
+        manifest.scenarios[0].source_data_manifest_sha256 = Some("b".repeat(64));
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        receipts[0].source_block_manifest_sha256 = Some("c".repeat(64));
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "receipt_scenario_provenance"));
     }
 
     #[test]
