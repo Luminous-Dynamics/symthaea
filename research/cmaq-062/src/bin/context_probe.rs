@@ -72,12 +72,13 @@ fn run(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
             &observation.y,
         )?;
         println!(
-            "{label},{},{},{:.12},{:.12},{},{},{}",
+            "{label},{},{},{:.12},{:.12},{},{},{},{}",
             update.sequence,
             update.active_path.join(";"),
             update.log_mixture_e_value,
             update.log_threshold,
             update.total_feature_coordinates_evaluated,
+            update.router_membership_tests,
             update.quarantined,
             update.trace_sha256,
         );
@@ -94,7 +95,7 @@ fn run(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("scenario,sequence,active_path,log_mixture_e,log_threshold,feature_coordinates,quarantined,trace_sha256");
+    println!("scenario,sequence,active_path,log_mixture_e,log_threshold,feature_coordinates,router_membership_tests,quarantined,trace_sha256");
     run(ScenarioKind::EqualConditionalIid, "equal-conditional-iid")?;
     run(ScenarioKind::SparseConditionalShift, "sparse-conditional-shift")?;
     run(
