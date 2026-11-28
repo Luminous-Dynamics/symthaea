@@ -1,0 +1,66 @@
+name: Cargo workspace lockfile base/head control
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/workspace-lockfile-control.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workspace-lockfile-control-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  base-control:
+    name: Pinned Rust 1.96 base lock resolution
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact PR base SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+      - name: Resolve complete base workspace without changing lockfile
+        run: cargo metadata --locked --format-version 1 > /tmp/base-metadata.json
+      - name: Report base lockfile and workspace identity
+        run: |
+          sha256sum Cargo.lock
+          python - <<'PY'
+          import json
+          with open("/tmp/base-metadata.json", encoding="utf-8") as stream:
+              metadata = json.load(stream)
+          print(f"base workspace packages: {len(metadata['packages'])}")
+          print(f"base workspace members: {len(metadata['workspace_members'])}")
+          PY
+
+  head-candidate:
+    name: Pinned Rust 1.96 candidate lock resolution
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout exact PR head SHA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+      - name: Resolve complete candidate workspace without changing lockfile
+        run: cargo metadata --locked --format-version 1 > /tmp/head-metadata.json
+      - name: Report candidate lockfile and workspace identity
+        run: |
+          sha256sum Cargo.lock
+          python - <<'PY'
+          import json
+          with open("/tmp/head-metadata.json", encoding="utf-8") as stream:
+              metadata = json.load(stream)
+          print(f"candidate workspace packages: {len(metadata['packages'])}")
+          print(f"candidate workspace members: {len(metadata['workspace_members'])}")
+          PY
