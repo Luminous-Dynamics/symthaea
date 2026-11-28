@@ -48,12 +48,12 @@ The crate now exposes an additive receipt-bound path:
 
 Tests cover raw-pair substitution, encoded-payload tampering, mismatched parent receipts, and attempts to use the receipt path with an unbound update. The older boolean callback remains as a compatibility/testing path; parent integrations should use the typed receipt method.
 
-The receipt is an identity-binding contract, not a digital signature. The parent adapter must only return it after the evidence record is durably committed, and must source factor/trace digests from that committed record.
+The receipt is an identity-binding contract, not a digital signature. The parent adapter must only return it after the parent-state transition commits, and must source factor/trace digests from that committed state. The C061→C058 adapter currently confirms an in-memory C058 state transition; it does not persist a database record or crash-safe checkpoint. Durable restart/recovery requires a separate persistence adapter.
 
 
 ### Uncertain parent outcome
 
-The receipt-bound path now quarantines the encoder if the parent callback returns an ambiguous error or a receipt that does not echo the exact request. This is necessary because the parent may already have durably committed the evidence before returning a malformed/mismatched receipt. The encoder remains at its previous version and refuses further encode/stage/commit calls until an explicit reconciliation process restores a shared checkpoint.
+The receipt-bound path now quarantines the encoder if the parent callback returns an ambiguous error or a receipt that does not echo the exact request. This is necessary because the parent may already have committed its in-memory evidence state before returning a malformed/mismatched receipt. The encoder remains at its previous version and refuses further encode/stage/commit calls until an explicit reconciliation process restores a shared checkpoint.
 
 Only `EvidenceCommitRejected` is treated as an explicit no-commit result that does not quarantine. Parent adapters must use that variant only when they can guarantee that no evidence mutation occurred.
 
@@ -68,6 +68,20 @@ The existing `encode_pair` and `prepare_next_version_for_pair` remain compatibil
 
 The new `integration` module provides `EncoderRenewalMonitor`, a concrete C061-to-C058 adapter. It applies the frozen encoder to X/Y, sends the original context and encoded responses through the C058 capital-renewal process, binds the returned factor-batch digest and a parent update digest into an `EvidenceCommitReceipt`, and advances the encoder only after the receipt matches. The receipt trace covers C058 policy/manifest identity, policy trace, factor batch, global mixture state, restart prior/posterior state, kernel wealth/posteriors and per-expert factors.
 
-C058's code stages its child C057 policy and all restart/posterior calculations before calling `commit_prepared`; that method checks every fallible precondition before mutating, and then C058 performs only already-staged assignments. Therefore a returned C058 error is treated as an explicit pre-commit rejection. Any other adapter error after a possible parent commit is treated as uncertain by the encoder's receipt path and quarantines it.
+C058's code stages its child C057 policy and all restart/posterior calculations before calling `commit_prepared`; that method checks every fallible precondition before mutating, and then C058 performs only already-staged in-memory assignments. Therefore a returned C058 error is treated as an explicit pre-commit rejection for this implementation. The adapter does not claim crash-safe durability. Any other adapter error after a possible parent commit is treated as uncertain by the encoder's receipt path and quarantines it.
 
 Integration tests exercise a successful C058 commit and encoder advance, plus a rejected pair ID that leaves both parent and encoder at sequence zero. These are source-level tests awaiting exact-head Rust validation; they are not a compiled/pass claim.
+
+
+### Persistence boundary and crash recovery
+
+The C061→C058 adapter currently demonstrates an in-process two-state commit protocol: C058 commits its staged monitor state, then returns a content-bound receipt, after which C061 advances the encoder. This is **not** a durable transaction. It does not write an append-only event log, database transaction, fsync'd checkpoint, or remote replicated record.
+
+For production, an external persistence adapter must atomically record (or provide a recoverable prepare/commit protocol for):
+- parent sequence and factor-batch/evidence-trace digest;
+- source/context/raw/encoded pair identities;
+- previous and next encoder version/digests;
+- C058 policy/manifest and mixture state checkpoint digest;
+- the receipt itself.
+
+After a crash or ambiguous write result, the combined monitor must remain halted until persisted parent sequence/trace and encoder checkpoint version/digest are reconciled. Never infer that an in-memory receipt is durable merely because its SHA-256 fields are well-formed.
