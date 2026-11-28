@@ -198,7 +198,9 @@ The same model supports a first active-query baseline: `select_multiway_preferen
 
 A symmetry-constrained multinomial `MultiwayPreferenceModel` now learns the five outcomes from pairwise feature evidence. Its architecture guarantees that swapping A/B swaps the directional classes but leaves Tie/Neither/InsufficientContext unchanged; this property is tested after training. Its predictions remain uncalibrated until checked on held-out human labels.
 
-A separate five-outcome evaluator scores **Prefer A / Prefer B / Tie / Neither / Insufficient Context** for both population and exact-rater predictions. It retains response counts and row-/query-macro proper scores; the binary TasteModel remains a baseline, not a substitute for this richer response contract. The module now has 38 source-level tests, including query-density/row-order controls, symmetry-constrained five-outcome model tests and multiway acquisition baselines (not executed).
+Five-way reports now include response counts, a truth×prediction confusion matrix and class-balanced accuracy over present classes, in addition to micro/query-macro proper scores. This prevents a common response such as Prefer A from concealing failures on Tie, Neither or Insufficient Context.
+
+A separate five-outcome evaluator scores **Prefer A / Prefer B / Tie / Neither / Insufficient Context** for both population and exact-rater predictions. It retains response counts and row-/query-macro proper scores; the binary TasteModel remains a baseline, not a substitute for this richer response contract. The module now has 44 source-level tests, including multiway confusion-matrix and minority-class controls (not executed).
 
 The active acquisition policies are:
 - `FisherDOptimal`: local logistic/Fisher D-optimal gain using the four native preference dimensions (order, complexity, harmony, Birkhoff), with a greedy expected covariance update to reduce redundant questions in a batch.
