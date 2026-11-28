@@ -52,27 +52,76 @@ impl fmt::Display for EvsiError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyIdentifier(field) => write!(formatter, "{field} must not be empty"),
-            Self::DuplicateIdentifier(field) => write!(formatter, "{field} identifiers must be unique"),
-            Self::InvalidDigest => write!(formatter, "likelihood model identity must be lowercase SHA-256"),
-            Self::InvalidProbability(field) => write!(formatter, "{field} must be finite, normalized and in [0, 1]"),
-            Self::ProbabilityDimensionMismatch => write!(formatter, "prior probabilities do not match the hypothesis set"),
-            Self::LikelihoodDimensionMismatch => write!(formatter, "outcome likelihoods do not match the hypothesis set"),
-            Self::LossDimensionMismatch => write!(formatter, "decision loss vectors do not match the hypothesis set"),
+            Self::DuplicateIdentifier(field) => {
+                write!(formatter, "{field} identifiers must be unique")
+            }
+            Self::InvalidDigest => write!(
+                formatter,
+                "likelihood model identity must be lowercase SHA-256"
+            ),
+            Self::InvalidProbability(field) => write!(
+                formatter,
+                "{field} must be finite, normalized and in [0, 1]"
+            ),
+            Self::ProbabilityDimensionMismatch => write!(
+                formatter,
+                "prior probabilities do not match the hypothesis set"
+            ),
+            Self::LikelihoodDimensionMismatch => write!(
+                formatter,
+                "outcome likelihoods do not match the hypothesis set"
+            ),
+            Self::LossDimensionMismatch => write!(
+                formatter,
+                "decision loss vectors do not match the hypothesis set"
+            ),
             Self::EmptyHypothesisSet => write!(formatter, "at least one hypothesis is required"),
             Self::EmptyDecisionSet => write!(formatter, "at least one decision is required"),
-            Self::EmptyActionOutcomeSet => write!(formatter, "every measurement action requires at least one outcome"),
-            Self::TooManyElements(field) => write!(formatter, "{field} exceeds the bounded policy limit"),
-            Self::InvalidCost => write!(formatter, "measurement cost must be finite and strictly positive"),
-            Self::InvalidBudget => write!(formatter, "resource budget must be finite and non-negative"),
-            Self::InvalidCostWeight => write!(formatter, "cost-to-risk weight must be finite and non-negative"),
-            Self::InvalidLoss => write!(formatter, "decision losses must be finite and non-negative"),
-            Self::InvalidLikelihoodModel => write!(formatter, "measurement likelihoods are not a complete probability model"),
-            Self::LikelihoodTableDigestMismatch => write!(formatter, "measurement likelihood table digest does not match the supplied probabilities"),
+            Self::EmptyActionOutcomeSet => write!(
+                formatter,
+                "every measurement action requires at least one outcome"
+            ),
+            Self::TooManyElements(field) => {
+                write!(formatter, "{field} exceeds the bounded policy limit")
+            }
+            Self::InvalidCost => write!(
+                formatter,
+                "measurement cost must be finite and strictly positive"
+            ),
+            Self::InvalidBudget => {
+                write!(formatter, "resource budget must be finite and non-negative")
+            }
+            Self::InvalidCostWeight => write!(
+                formatter,
+                "cost-to-risk weight must be finite and non-negative"
+            ),
+            Self::InvalidLoss => {
+                write!(formatter, "decision losses must be finite and non-negative")
+            }
+            Self::InvalidLikelihoodModel => write!(
+                formatter,
+                "measurement likelihoods are not a complete probability model"
+            ),
+            Self::LikelihoodTableDigestMismatch => write!(
+                formatter,
+                "measurement likelihood table digest does not match the supplied probabilities"
+            ),
             Self::ActionNotAdmissible => write!(formatter, "measurement action is not admissible"),
-            Self::UnknownOutcome => write!(formatter, "observed outcome is not part of the selected action"),
-            Self::ZeroProbabilityOutcome => write!(formatter, "observed outcome has zero probability under the supplied prior"),
-            Self::NumericalOverflow => write!(formatter, "EVSI arithmetic overflowed or became non-finite"),
-            Self::NegativeEvsiBeyondTolerance => write!(formatter, "expected posterior risk exceeds current Bayes risk beyond numerical tolerance"),
+            Self::UnknownOutcome => write!(
+                formatter,
+                "observed outcome is not part of the selected action"
+            ),
+            Self::ZeroProbabilityOutcome => write!(
+                formatter,
+                "observed outcome has zero probability under the supplied prior"
+            ),
+            Self::NumericalOverflow => {
+                write!(formatter, "EVSI arithmetic overflowed or became non-finite")
+            }
+            Self::NegativeEvsiBeyondTolerance => write!(
+                formatter,
+                "expected posterior risk exceeds current Bayes risk beyond numerical tolerance"
+            ),
         }
     }
 }
@@ -206,11 +255,8 @@ fn valid_digest(value: &str) -> bool {
 }
 
 /// SHA-256 over the exact compact JSON encoding of the ordered likelihood table.
-pub fn likelihood_table_sha256(
-    outcomes: &[ObservationOutcomeV1],
-) -> Result<String, EvsiError> {
-    let encoded =
-        serde_json::to_vec(outcomes).map_err(|_| EvsiError::InvalidLikelihoodModel)?;
+pub fn likelihood_table_sha256(outcomes: &[ObservationOutcomeV1]) -> Result<String, EvsiError> {
+    let encoded = serde_json::to_vec(outcomes).map_err(|_| EvsiError::InvalidLikelihoodModel)?;
     Ok(format!("{:x}", Sha256::digest(encoded)))
 }
 
@@ -260,7 +306,9 @@ fn validate_decisions(
         return Err(EvsiError::TooManyElements("decisions"));
     }
     validate_unique(
-        decisions.iter().map(|decision| decision.decision_id.as_str()),
+        decisions
+            .iter()
+            .map(|decision| decision.decision_id.as_str()),
         "decision_id",
     )?;
     for decision in decisions {
@@ -278,10 +326,7 @@ fn validate_decisions(
     Ok(())
 }
 
-fn validate_action(
-    action: &MeasurementActionV1,
-    hypothesis_count: usize,
-) -> Result<(), EvsiError> {
+fn validate_action(action: &MeasurementActionV1, hypothesis_count: usize) -> Result<(), EvsiError> {
     validate_identifier(&action.action_id, "action_id")?;
     if !valid_digest(&action.likelihood_table_sha256) {
         return Err(EvsiError::InvalidDigest);
@@ -296,7 +341,10 @@ fn validate_action(
         return Err(EvsiError::TooManyElements("action outcomes"));
     }
     validate_unique(
-        action.outcomes.iter().map(|outcome| outcome.outcome_id.as_str()),
+        action
+            .outcomes
+            .iter()
+            .map(|outcome| outcome.outcome_id.as_str()),
         "outcome_id",
     )?;
 
@@ -312,9 +360,10 @@ fn validate_action(
             column_totals[index] += likelihood;
         }
     }
-    if column_totals.iter().any(|total| {
-        !total.is_finite() || (*total - 1.0).abs() > PROBABILITY_TOLERANCE
-    }) {
+    if column_totals
+        .iter()
+        .any(|total| !total.is_finite() || (*total - 1.0).abs() > PROBABILITY_TOLERANCE)
+    {
         return Err(EvsiError::InvalidLikelihoodModel);
     }
     if action.likelihood_table_sha256 != likelihood_table_sha256(&action.outcomes)? {
@@ -323,10 +372,7 @@ fn validate_action(
     Ok(())
 }
 
-fn bayes_risk(
-    probabilities: &[f64],
-    decisions: &[DecisionLossV1],
-) -> Result<f64, EvsiError> {
+fn bayes_risk(probabilities: &[f64], decisions: &[DecisionLossV1]) -> Result<f64, EvsiError> {
     let minimum = decisions
         .iter()
         .map(|decision| {
@@ -392,9 +438,7 @@ fn estimate_action(
         });
     }
 
-    if !marginal_total.is_finite()
-        || (marginal_total - 1.0).abs() > PROBABILITY_TOLERANCE
-    {
+    if !marginal_total.is_finite() || (marginal_total - 1.0).abs() > PROBABILITY_TOLERANCE {
         return Err(EvsiError::InvalidLikelihoodModel);
     }
     if !expected_posterior_risk.is_finite() {
@@ -442,7 +486,10 @@ pub fn select_next_measurement(
         return Err(EvsiError::TooManyElements("measurement actions"));
     }
     validate_unique(
-        request.actions.iter().map(|action| action.action_id.as_str()),
+        request
+            .actions
+            .iter()
+            .map(|action| action.action_id.as_str()),
         "action_id",
     )?;
     for action in &request.actions {
@@ -452,9 +499,7 @@ pub fn select_next_measurement(
     if !request.policy.resource_budget.is_finite() || request.policy.resource_budget < 0.0 {
         return Err(EvsiError::InvalidBudget);
     }
-    if !request.policy.cost_to_risk_weight.is_finite()
-        || request.policy.cost_to_risk_weight < 0.0
-    {
+    if !request.policy.cost_to_risk_weight.is_finite() || request.policy.cost_to_risk_weight < 0.0 {
         return Err(EvsiError::InvalidCostWeight);
     }
 
@@ -485,9 +530,10 @@ pub fn select_next_measurement(
         Some(NoActionReason::NoCandidates)
     } else if !request.actions.iter().any(|action| action.admissible) {
         Some(NoActionReason::NoAdmissibleActions)
-    } else if !estimates.iter().any(|estimate| {
-        estimate.admissible && estimate.within_budget
-    }) {
+    } else if !estimates
+        .iter()
+        .any(|estimate| estimate.admissible && estimate.within_budget)
+    {
         Some(NoActionReason::BudgetExhausted)
     } else if !estimates.iter().any(|estimate| {
         estimate.admissible
@@ -570,18 +616,15 @@ pub fn posterior_after_observation(
 #[cfg(test)]
 mod tests {
     use super::{
-        posterior_after_observation, select_next_measurement, ActiveAnalysisRequestV1,
-        DecisionLossV1, EvsiError, MeasurementActionV1, NoActionReason,
-        ObservationOutcomeV1, PolicyConfigV1, PriorBeliefV1,
+        ActiveAnalysisRequestV1, DecisionLossV1, EvsiError, MeasurementActionV1, NoActionReason,
+        ObservationOutcomeV1, PolicyConfigV1, PriorBeliefV1, posterior_after_observation,
+        select_next_measurement,
     };
 
     fn prior() -> PriorBeliefV1 {
         PriorBeliefV1 {
             prior_id: "two-cause-equal-prior".to_owned(),
-            hypothesis_ids: vec![
-                "musical-change".to_owned(),
-                "room-change".to_owned(),
-            ],
+            hypothesis_ids: vec!["musical-change".to_owned(), "room-change".to_owned()],
             probabilities: vec![0.5, 0.5],
         }
     }
@@ -639,12 +682,7 @@ mod tests {
 
     #[test]
     fn cost_aware_evsi_prefers_more_efficient_measurement() {
-        let weak = action(
-            "longer-context-window",
-            0.1,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
+        let weak = action("longer-context-window", 0.1, true, [[0.9, 0.1], [0.1, 0.9]]);
         let perfect = action(
             "expensive-stereo-source-probe",
             0.8,
@@ -657,9 +695,11 @@ mod tests {
             report.chosen_action_id.as_deref(),
             Some("longer-context-window")
         );
-        let selected = report.estimates.iter().find(|item| {
-            item.action_id == "longer-context-window"
-        }).unwrap();
+        let selected = report
+            .estimates
+            .iter()
+            .find(|item| item.action_id == "longer-context-window")
+            .unwrap();
         assert!((selected.current_bayes_risk - 0.5).abs() < 1.0e-12);
         assert!((selected.expected_posterior_bayes_risk - 0.1).abs() < 1.0e-12);
         assert!((selected.evsi - 0.4).abs() < 1.0e-12);
@@ -668,29 +708,16 @@ mod tests {
     #[test]
     fn posterior_is_updated_only_from_a_named_observed_outcome() {
         let prior = prior();
-        let action = action(
-            "context-view",
-            0.2,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
-        let posterior = posterior_after_observation(
-            &prior,
-            &action,
-            "supports-musical-change",
-        ).unwrap();
+        let action = action("context-view", 0.2, true, [[0.9, 0.1], [0.1, 0.9]]);
+        let posterior =
+            posterior_after_observation(&prior, &action, "supports-musical-change").unwrap();
         assert!((posterior[0] - 0.9).abs() < 1.0e-12);
         assert!((posterior[1] - 0.1).abs() < 1.0e-12);
     }
 
     #[test]
     fn zero_information_action_has_no_positive_net_value() {
-        let no_information = action(
-            "redundant-view",
-            0.1,
-            true,
-            [[0.5, 0.5], [0.5, 0.5]],
-        );
+        let no_information = action("redundant-view", 0.1, true, [[0.5, 0.5], [0.5, 0.5]]);
         let report = select_next_measurement(&request(vec![no_information])).unwrap();
         assert_eq!(report.chosen_action_id, None);
         assert_eq!(
@@ -710,10 +737,7 @@ mod tests {
         request.policy.in_domain = false;
         let report = select_next_measurement(&request).unwrap();
         assert_eq!(report.chosen_action_id, None);
-        assert_eq!(
-            report.no_action_reason,
-            Some(NoActionReason::OutOfDomain)
-        );
+        assert_eq!(report.no_action_reason, Some(NoActionReason::OutOfDomain));
     }
 
     #[test]
@@ -745,12 +769,7 @@ mod tests {
 
     #[test]
     fn incomplete_likelihood_distribution_rejects() {
-        let mut invalid = action(
-            "bad-calibrator",
-            0.2,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
+        let mut invalid = action("bad-calibrator", 0.2, true, [[0.9, 0.1], [0.1, 0.9]]);
         invalid.outcomes[1].likelihood_by_hypothesis[0] = 0.2;
         assert_eq!(
             select_next_measurement(&request(vec![invalid])),
@@ -760,12 +779,7 @@ mod tests {
 
     #[test]
     fn duplicate_outcome_identifiers_reject() {
-        let mut invalid = action(
-            "duplicate-outcome",
-            0.2,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
+        let mut invalid = action("duplicate-outcome", 0.2, true, [[0.9, 0.1], [0.1, 0.9]]);
         invalid.outcomes[1].outcome_id = invalid.outcomes[0].outcome_id.clone();
         assert_eq!(
             select_next_measurement(&request(vec![invalid])),
@@ -796,18 +810,9 @@ mod tests {
             hypothesis_ids: vec!["a".to_owned(), "b".to_owned()],
             probabilities: vec![1.0, 0.0],
         };
-        let action = action(
-            "partition-test",
-            0.1,
-            true,
-            [[1.0, 0.0], [0.0, 1.0]],
-        );
+        let action = action("partition-test", 0.1, true, [[1.0, 0.0], [0.0, 1.0]]);
         assert_eq!(
-            posterior_after_observation(
-                &prior,
-                &action,
-                "supports-room-change",
-            ),
+            posterior_after_observation(&prior, &action, "supports-room-change",),
             Err(EvsiError::ZeroProbabilityOutcome)
         );
     }
@@ -827,18 +832,8 @@ mod tests {
 
     #[test]
     fn ties_are_broken_by_action_identifier_not_input_order() {
-        let alpha = action(
-            "alpha",
-            0.1,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
-        let beta = action(
-            "beta",
-            0.1,
-            true,
-            [[0.9, 0.1], [0.1, 0.9]],
-        );
+        let alpha = action("alpha", 0.1, true, [[0.9, 0.1], [0.1, 0.9]]);
+        let beta = action("beta", 0.1, true, [[0.9, 0.1], [0.1, 0.9]]);
         let report = select_next_measurement(&request(vec![beta, alpha])).unwrap();
         assert_eq!(report.chosen_action_id.as_deref(), Some("alpha"));
     }
