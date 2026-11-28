@@ -412,9 +412,11 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
         .filter(|stratum| stratum.disposition == StratumDisposition::Unknown)
         .count();
 
+    let uncovered_unknown_excluded = (uncovered == 0
+        || input.scope.uncovered_strata_excluded_from_claim)
+        && (unknown == 0 || input.scope.unknown_strata_excluded_from_claim);
     let scope_bounded = !input.scope.universal_claim
-        && (uncovered == 0 || input.scope.uncovered_strata_excluded_from_claim)
-        && (unknown == 0 || input.scope.unknown_strata_excluded_from_claim)
+        && uncovered_unknown_excluded
         && !input.scope.population_description.trim().is_empty()
         && !input.scope.claim_statement.trim().is_empty();
     push_gate(
@@ -438,12 +440,27 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
         .holdouts
         .iter()
         .all(|holdout| holdout_ids.insert(holdout.id.clone()));
+    let no_train_test_overlap = input
+        .sampling_frame
+        .holdouts
+        .iter()
+        .all(|holdout| holdout.train_test_overlap_units == 0);
+    let candidate_labels_hidden = input
+        .sampling_frame
+        .holdouts
+        .iter()
+        .all(|holdout| !holdout.candidate_can_read_labels);
+    let manifest_digests_differ = input
+        .sampling_frame
+        .holdouts
+        .iter()
+        .all(|holdout| holdout.training_manifest_sha256 != holdout.holdout_manifest_sha256);
     let holdouts_valid = !input.sampling_frame.holdouts.is_empty()
+        && no_train_test_overlap
+        && candidate_labels_hidden
+        && manifest_digests_differ
         && input.sampling_frame.holdouts.iter().all(|holdout| {
-            holdout.train_test_overlap_units == 0
-                && !holdout.candidate_can_read_labels
-                && holdout.training_manifest_sha256 != holdout.holdout_manifest_sha256
-                && valid_sha256(&holdout.training_manifest_sha256)
+            valid_sha256(&holdout.training_manifest_sha256)
                 && valid_sha256(&holdout.holdout_manifest_sha256)
         });
     push_gate(
@@ -501,22 +518,14 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             uncovered_strata: uncovered,
             unknown_strata: unknown,
             sampled_units_by_stratum,
-            uncovered_and_unknown_excluded_from_claim: scope_bounded,
+            uncovered_and_unknown_excluded_from_claim: uncovered_unknown_excluded,
         },
         holdouts: HoldoutSummary {
             declared_holdouts: input.sampling_frame.holdouts.len(),
             holdout_kinds,
-            no_train_test_overlap: holdouts_valid,
-            candidate_labels_hidden: input
-                .sampling_frame
-                .holdouts
-                .iter()
-                .all(|holdout| !holdout.candidate_can_read_labels),
-            manifest_digests_differ: input
-                .sampling_frame
-                .holdouts
-                .iter()
-                .all(|holdout| holdout.training_manifest_sha256 != holdout.holdout_manifest_sha256),
+            no_train_test_overlap,
+            candidate_labels_hidden,
+            manifest_digests_differ,
             independence_status: "UNVERIFIED_BY_THIS_EVALUATOR_EXTERNAL_AUDIT_REQUIRED",
         },
         reported_outcomes: OutcomeSummary {
