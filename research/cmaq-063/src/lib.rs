@@ -14,6 +14,8 @@ use sha2::{Digest, Sha256};
 
 pub const MANIFEST_SCHEMA_VERSION: &str = "CMAQ-063-MANIFEST-V1";
 pub const SEED_SCHEMA_VERSION: &str = "CMAQ-059-PAIRED-STREAM-SEED-V1";
+const MANIFEST_DIGEST_DOMAIN: &[u8] =
+    b"LUMINOUS-DYNAMICS/CMAQ-063/FROZEN-MANIFEST/V1\\0";
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
 #[serde(rename_all = "snake_case")]
@@ -327,7 +329,10 @@ impl QualificationManifest {
     /// the digest. The digest is not a signature or proof of source authenticity.
     pub fn manifest_sha256(&self) -> Result<String, serde_json::Error> {
         let bytes = serde_json::to_vec(self)?;
-        Ok(hex(&Sha256::digest(bytes)))
+        let mut hasher = Sha256::new();
+        hasher.update(MANIFEST_DIGEST_DOMAIN);
+        hasher.update(bytes);
+        Ok(hex(&hasher.finalize()))
     }
 }
 
@@ -424,7 +429,25 @@ mod tests {
         let manifest = smoke_manifest();
         assert!(manifest.validate().is_ok());
         assert_eq!(manifest.manifest_sha256().unwrap(), manifest.manifest_sha256().unwrap());
-        assert!(manifest.manifest_sha256().unwrap().len() == 64);
+        assert_eq!(manifest.manifest_sha256().unwrap().len(), 64);
+    }
+
+    #[test]
+    fn any_preregistered_identity_change_changes_the_manifest_digest() {
+        let manifest = smoke_manifest();
+        let original = manifest.manifest_sha256().unwrap();
+
+        let mut changed_code = manifest.clone();
+        changed_code.arms[0].commit_sha = "e".repeat(40);
+        assert_ne!(changed_code.manifest_sha256().unwrap(), original);
+
+        let mut changed_grid = manifest.clone();
+        changed_grid.horizons[0] = 256;
+        assert_ne!(changed_grid.manifest_sha256().unwrap(), original);
+
+        let mut changed_seed_contract = manifest.clone();
+        changed_seed_contract.stream_seed_contract.includes_arm_identity = true;
+        assert_ne!(changed_seed_contract.manifest_sha256().unwrap(), original);
     }
 
     #[test]
