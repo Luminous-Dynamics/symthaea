@@ -8,7 +8,10 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
-use symthaea_gamebench::{Action, HiddenAction, HiddenMechanicsGame, SwitchEffect, TerminalStatus};
+use symthaea_gamebench::{
+    Action, CandidateEpistemicClaim, HiddenAction, HiddenMechanicsGame, InteractiveCandidate,
+    SwitchEffect, TerminalStatus,
+};
 use symthaea_gamebench_transition_bridge::{
     score_candidate_claim, ActionEquivalence, CandidateClaim, CausalTwinManifest,
     CausalTwinScore, ProtocolError as BridgeProtocolError, TransitionReceipt, TwinWorld,
@@ -52,6 +55,26 @@ pub struct F6CandidateClaimCheckpoint {
     /// Number of authenticated transition events visible to the candidate.
     pub after_event_count: u32,
     pub claim: CandidateClaim,
+}
+
+/// Snapshot the optional claim hook after the candidate has received the
+/// public feedback corresponding to after_event_count. Existing candidates
+/// that do not implement the hook contribute no claim checkpoint.
+pub fn capture_f6_candidate_claim_checkpoint<O, A, C>(
+    candidate: &C,
+    after_event_count: u32,
+) -> Option<F6CandidateClaimCheckpoint>
+where
+    C: InteractiveCandidate<O, A>,
+{
+    let claim: CandidateEpistemicClaim = candidate.epistemic_claim()?;
+    Some(F6CandidateClaimCheckpoint {
+        after_event_count,
+        claim: CandidateClaim {
+            retained_mechanism_variant_ids: claim.retained_mechanism_variant_ids,
+            selected_action_id: claim.selected_action_id,
+        },
+    })
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -229,35 +252,38 @@ pub fn evaluate_f6_causal_claim_checkpoints(
 }
 
 fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
+    let north_action = task.terminal_action_ids[0].to_owned();
+    let east_action = task.terminal_action_ids[1].to_owned();
     CausalTwinManifest {
         challenge_id: task.item_id.clone(),
         mechanism_family_id: "f6-hidden-switch-topology-v1".to_owned(),
-        mechanism_variant_ids: vec![
-            "f6.opens_north".to_owned(),
-            "f6.opens_east".to_owned(),
-        ],
+        mechanism_variant_ids: task
+            .mechanism_hypothesis_ids
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect(),
         tie_tolerance: 0.0,
         worlds: vec![
             TwinWorld {
                 world_id: "f6-world-north".to_owned(),
-                mechanism_variant_id: Some("f6.opens_north".to_owned()),
+                mechanism_variant_id: Some(task.mechanism_hypothesis_ids[0].to_owned()),
                 nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
                 initial_observation_digest: task.initial_observation_digest_hex(),
-                legal_action_ids: vec!["route.north".to_owned(), "route.east".to_owned()],
+                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
                 loss_by_action: BTreeMap::from([
-                    ("route.north".to_owned(), 0.0),
-                    ("route.east".to_owned(), 1.0),
+                    (north_action.clone(), 0.0),
+                    (east_action.clone(), 1.0),
                 ]),
             },
             TwinWorld {
                 world_id: "f6-world-east".to_owned(),
-                mechanism_variant_id: Some("f6.opens_east".to_owned()),
+                mechanism_variant_id: Some(task.mechanism_hypothesis_ids[1].to_owned()),
                 nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
                 initial_observation_digest: task.initial_observation_digest_hex(),
-                legal_action_ids: vec!["route.north".to_owned(), "route.east".to_owned()],
+                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
                 loss_by_action: BTreeMap::from([
-                    ("route.north".to_owned(), 1.0),
-                    ("route.east".to_owned(), 0.0),
+                    (north_action, 1.0),
+                    (east_action, 0.0),
                 ]),
             },
         ],
