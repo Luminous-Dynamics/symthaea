@@ -170,6 +170,7 @@ Measure visual quality separately from task success: silhouette recognition, clu
 - **StreamEval:** use its quality, stability, synchronization, and following dimensions as diagnostics; avatar following is not proof of external side-effect correctness.
 - **AniMINT:** use animation-purpose and meaning annotations as a supporting test of whether motion communicates its intended purpose.
 - **SABench and ProofPathBench:** extend task and verification-planning comparisons with the PCSC question: does the interface communicate the actual verification level without overclaiming?
+- **Idempotency Is Not Recovery (arXiv:2611.23353):** a close single-host recovery baseline. Its action-ledger/idempotency/reconciliation mechanisms are not novel to Symthaea; its output does not cover multi-party audiovisual interaction, polyembodiment, compositor observation, or human interpretation of evidence state.
 - **CGRB / Benchmark Passport:** bind renderer, semantic cue, authority, observer, human-study stimuli, evaluator, hardware, raw trials, and all denominators to a single reproducible run record.
 
 Keep architecture strata separate. Publish a capability vector and Pareto frontier, not one blended avatar score.
