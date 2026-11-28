@@ -57,6 +57,22 @@ The new `src/sequential.rs` module adds a finite-horizon, prior-free policy-tree
 
 This module is a tiny-world reference oracle, not the production research policy, a general scheduler, a Bayesian EVSI implementation, or an experiment execution authority. It shares only the declared model semantics; the exhaustive enumerator separately constructs the full contingent policy-tree choice set rather than calling the dynamic-programming recurrence.
 
+## Decision-Sufficient Experiment Cost (DSEC) frontier
+
+The new `src/dsec.rs` module adds a prior-free, finite-support cost frontier over the existing sequential-policy enumerator:
+
+- Exact sufficiency requires the selected terminal decision to be optimal in every evaluator-compatible state on every reachable branch.
+- Epsilon sufficiency bounds the maximum per-state terminal regret at every leaf; the epsilon is declared by the task.
+- Every terminal decision alternative is retained by the exhaustive enumerator. This matters when the minimax tie-break selects a decision that is not the common optimal action, even though another equal-minimax terminal decision is optimal across the whole support.
+- DSEC uses the existing dynamic programme and the independent exhaustive enumerator, checks their best worst-case terminal loss agrees, then evaluates the exhaustive policy set for decision sufficiency.
+- The resulting frontier keeps component-wise non-dominated worst-case resource vectors and exact terminal-path receipts. It never converts time, energy, experiment units or compute into a synthetic scalar.
+- An empty frontier is explicitly infeasible. Zero-cost stop policies remain on the frontier when the current information is already decision-sufficient.
+- The frontier is evaluator-only; complete policy trees and support sets are not candidate-visible and do not authorize physical interventions.
+
+Six DSEC Rust tests are authored for zero-probe action equivalence, decision-sensitive intervention, terminal-decision tie preservation, exact versus epsilon stopping, incomparable resource vectors, and explicit infeasibility. These tests and the changed sequential enumerator are not yet executed. The DSEC enumerator is bounded by the existing exhaustive-policy work cap and can grow exponentially; it is a tiny-world reference, not a scalable general planner.
+
+The metric is named DSEC for this benchmark proposal; the research claim is not that decision-aware experimental design is new. The intended contribution is an executable finite-support, state-changing-intervention frontier with independently enumerated policy alternatives and component-wise worst-case resource costs.
+
 ## Run
 
 ~~~bash
