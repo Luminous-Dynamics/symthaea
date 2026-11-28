@@ -194,3 +194,36 @@ Queued, skipped, pending, cancelled or absent workflows are not passes. A missin
 - ICML 2026 Workshop, *Anytime-Valid Two-Sample Testing over Kernel Families* — relevant kernel-family mixture construction; null/filtration must be checked before any primary comparison.
 
 This document is a preregistration and integration contract. It is not evidence that its targets have been met.
+
+
+## 13. Quickest-detection and acquisition-cost sidecar
+
+The primary CMAQ qualification remains an anytime-valid Type-I/false-alarm protocol under the direct conditional paired null. Quickest-change-detection (QCD) literature also commonly evaluates average run length to false alarm (ARL0) and worst-case/conditional average detection delay (e.g. Lorden WADD and Pollak CADD). These are important operational/statistical criteria but are **not interchangeable**:
+
+- Fixed-horizon Type-I probability answers whether the probability of any false alarm by a registered horizon is at most alpha.
+- ARL0 is the expected time to false alarm under no change.
+- WADD/CADD characterize delay after a change under their stated model and filtration.
+- False alerts per hour/event are operational rates and depend on exposure and eventization.
+
+Where a baseline supports these quantities, report them in a sidecar with the exact assumptions and censoring conventions. Do not label ARL0 as a finite-horizon Type-I guarantee or claim that a calibrated ARL transfers to a different process.
+
+For every acquisition-constrained baseline, additionally report:
+- ASN0: expected number of observations acquired per time step under no change;
+- ASN1 / post-change observations acquired before detection;
+- total sensor-observations and wall-clock delay;
+- maximum blind interval and worst-stream delay;
+- communication/energy/acquisition spend and budget violations.
+
+A candidate must be compared at both (a) matched achieved false-alarm behavior and (b) matched acquisition budget. A common nominal budget is not sufficient: achieved false-alarm rates and achieved acquisition may differ. Report the operating points and their uncertainty rather than collapsing them into a single ranking.
+
+## 14. Real-source external-validity protocol
+
+The real-data event track is separate from synthetic exact-null qualification.
+
+Pinned candidate sources:
+- SKAB v0.9: public multivariate water-circulation testbed traces with multiple sensor channels and collective-change labels. Use run IDs as independent split/resampling units; do not random-split rows or windows.
+- Tennessee Eastman Process (TEP): pin one redistribution and a complete fault/run manifest; retain every registered fault scenario and hold out runs or time blocks.
+
+Real labels support event recall, localization, lead time, false alerts per hour/run, operator burden and missingness coverage. They do not establish the direct conditional paired-equality null or independently prove anytime Type-I validity. Any construction of sensor pairs must explain their conditional pairing semantics rather than assuming colocated channels are exchangeable.
+
+For industrial event evaluation, prohibit point adjustment that credits an alarm anywhere in a long anomalous segment as perfect detection. Report event-level recall, first-alarm delay, false-alert count, alert duration/fragmentation and missed-event cost with frozen thresholds and partitions.
