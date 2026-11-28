@@ -40,7 +40,7 @@ pub struct EncoderRenewalJournalEntry {
 pub const RENEWAL_JOURNAL_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-JOURNAL-V1";
 pub const RENEWAL_CHECKPOINT_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-CHECKPOINT-V1";
 const RENEWAL_JOURNAL_RECORD_DOMAIN: &[u8] =
-    b"LUMINOUS-DYNAMICS/CMAQ-061/RENEWAL-JOURNAL-RECORD/V1\\0";
+    b"LUMINOUS-DYNAMICS/CMAQ-061/RENEWAL-JOURNAL-RECORD/V1\0";
 const ZERO_JOURNAL_HEAD: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_RENEWAL_JOURNAL_ROWS: u64 = 5_000_000;
@@ -373,7 +373,11 @@ impl EncoderRenewalMonitor {
         journal: &JsonlEvidenceJournal,
     ) -> Result<(), EncoderRenewalError> {
         self.replay_verified(entries)?;
-        self.verify_journal_checkpoint(checkpoint, journal)
+        if let Err(error) = self.verify_journal_checkpoint(checkpoint, journal) {
+            self.encoder.quarantined = true;
+            return Err(error);
+        }
+        Ok(())
     }
 
     /// Rebuild a fresh genesis monitor from a previously read journal.
@@ -551,7 +555,7 @@ impl EncoderRenewalMonitor {
 
 fn parent_state_sha256(parent: &CapitalRestartRenewalMonitor) -> String {
     let mut h = Sha256::new();
-    h.update(b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-STATE/V1\\0");
+    h.update(b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-STATE/V1\0");
     h.update(parent.observations_seen().to_be_bytes());
     h.update(parent.horizon_cap().to_be_bytes());
     h.update((parent.expert_count() as u64).to_be_bytes());
@@ -743,6 +747,7 @@ mod tests {
 
         let mut source = adapter();
         let journal_head;
+        let checkpoint;
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
             source.observe_pair_with_journal(
@@ -762,6 +767,7 @@ mod tests {
                 &mut journal,
             ).unwrap();
             journal_head = journal.head_sha256().to_string();
+            checkpoint = source.create_journal_checkpoint(&journal).unwrap();
         }
 
         assert_eq!(journal_head.len(), 64);
@@ -771,12 +777,50 @@ mod tests {
         let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         assert_eq!(entries.len(), 2);
         let mut replay = adapter();
-        replay.replay_verified(&entries).unwrap();
+        replay.replay_verified_checkpoint(&entries, &checkpoint, &reopened).unwrap();
 
         assert_eq!(replay.encoder_version(), source.encoder_version());
         assert_eq!(replay.encoder_digest(), source.encoder_digest());
         assert_eq!(replay.observations_seen(), source.observations_seen());
         assert_eq!(replay.parent().policy_trace_sha256(), source.parent().policy_trace_sha256());
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn external_checkpoint_detects_clean_truncation_of_final_journal_tail() {
+        let path = std::env::temp_dir().join(format!(
+            "cmaq061-truncated-journal-{}.jsonl",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_file(&path);
+        let mut source = adapter();
+        let checkpoint;
+        {
+            let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
+            source.observe_pair_with_journal(
+                1, "pair-1", &[0.25], &[0.2, 0.4], &[0.7, -0.1], &mut journal,
+            ).unwrap();
+            source.observe_pair_with_journal(
+                2, "pair-2", &[-0.5], &[0.1, -0.2], &[0.3, 0.6], &mut journal,
+            ).unwrap();
+            checkpoint = source.create_journal_checkpoint(&journal).unwrap();
+        }
+
+        let contents = std::fs::read_to_string(&path).unwrap();
+        let mut records = contents.lines().collect::<Vec<_>>();
+        assert_eq!(records.len(), 2);
+        records.pop();
+        std::fs::write(&path, format!("{}\n", records.join("\n"))).unwrap();
+
+        let truncated = JsonlEvidenceJournal::open(&path).unwrap();
+        assert_eq!(truncated.record_count(), 1);
+        let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
+        let mut replay = adapter();
+        let result = replay.replay_verified_checkpoint(&entries, &checkpoint, &truncated);
+        assert!(matches!(result, Err(EncoderRenewalError::ReplayMismatch(_))));
+        assert_eq!(replay.observations_seen(), 1);
+        assert_eq!(replay.encoder_version(), 1);
+        assert!(replay.is_quarantined());
         std::fs::remove_file(path).unwrap();
     }
 
