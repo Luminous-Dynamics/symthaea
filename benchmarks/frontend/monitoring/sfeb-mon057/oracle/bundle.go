@@ -105,7 +105,7 @@ func Evaluate(in Input) Result {
 		if p.Role==""{add("empty_proof_role","","A proof must declare a role.",false);continue}
 		if !required[p.Role]&&!optional[p.Role]{
 			r.UnexpectedRoles=append(r.UnexpectedRoles,p.Role)
-			add("unexpected_proof_role",p.Role,"Proof role is neither a required nor explicitly optional role.",true)
+			add("unexpected_proof_role",p.Role,"Proof role is neither a required nor explicitly optional role.",false)
 		}
 		if counts[p.Role]>1{add("duplicate_proof_role",p.Role,"Exactly one proof per declared role is permitted.",true)}
 		proofsByRole[p.Role]=p
