@@ -73,7 +73,7 @@ The new `fresh_scoring` module scores only (1) an `F6AuditedFreshChallengeBatch`
 
 Unsuccessful runs retain terminal loss 1 and undefined action regret; they are not assigned a misleading negative or zero regret merely because they stopped early. The score contains no hidden mechanism ID or counterfactual plan. Each score binds the audited challenge-manifest digest, public-packet digest and final authenticated event-chain hash.
 
-Five scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, unknown-item rejection, and a paid unavailable second switch that must count as an attempt but not as a second successful intervention. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
+Six scoring tests are authored for optimal completion, successful but wasteful detours, failed episodes, unknown-item rejection, and a paid unavailable second switch that must count as an attempt but not as a second successful intervention. The scorecard's task/oracle join and bridge report are opaque to external callers; task and initial-state binding are checked before scoring. The combined source now contains fifteen event/bridge tests, four scorecard tests, and eight challenge-generator tests: 27 authored tests, all unexecuted.
 
 The integration workflow now runs formatting, tests and strict Clippy for both the transition bridge crate and the F6 receipts/scoring crate on the same PR head.
 
@@ -93,7 +93,7 @@ The report distinguishes:
 
 This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The current F6 task family contains exactly two in-family mechanisms and no OOD mechanism; OOD detection must remain an explicit future extension, not an implied capability.
 
-Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 11 generator tests, and 10 score/causal-claim tests: 36 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
+Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 11 generator tests, and 11 score/causal-claim tests: 37 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
 
 The generator's keyed item IDs and hidden twin-pair commitments are bound to both the evaluator-held seed and the canonical configuration digest. Reusing the same seed with a different batch/config therefore does not silently reuse item identities; a regression test covers this case.
 
