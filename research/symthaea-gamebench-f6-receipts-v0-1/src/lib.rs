@@ -165,6 +165,46 @@ pub struct F6VerificationContext {
     pub expected_final_event_hash: Option<[u8; 32]>,
 }
 
+/// Shape-compatible projection for PR #14259's domain transition contract.
+/// It is emitted only by verify_f6_replay_and_project after signature, chain,
+/// trusted-context and deterministic replay checks succeed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6TransitionBridgeProjection {
+    pub episode_id: String,
+    pub invocation_id: String,
+    pub intervention_id: String,
+    pub action_id: String,
+    pub side_effect_class: F6SideEffectClass,
+    pub issued_at_step: u64,
+    pub applied_at_step: u64,
+    pub observed_at_step: u64,
+    pub before_observation_digest: String,
+    pub after_observation_digest: String,
+    pub outcome_id: String,
+    pub actual_cost_units: u64,
+    pub environment_event_digest: String,
+    pub transition_trace_digest: String,
+}
+
+/// A verified batch contains the replay report and bridge-ready public
+/// transition projections. Private fields prevent unverified construction
+/// through the public API; this is still not a process-security boundary.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6VerifiedTransitionBatch {
+    replay_report: F6ReplayReport,
+    transitions: Vec<F6TransitionBridgeProjection>,
+}
+
+impl F6VerifiedTransitionBatch {
+    pub fn replay_report(&self) -> &F6ReplayReport {
+        &self.replay_report
+    }
+
+    pub fn transitions(&self) -> &[F6TransitionBridgeProjection] {
+        &self.transitions
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6ReplayReport {
     pub verified_event_count: usize,
@@ -396,6 +436,49 @@ pub fn verify_f6_replay(
         final_observation: game.observe(),
         final_status: game.status(),
         final_event_hash: previous_event_hash,
+    })
+}
+
+/// Verify the full event chain against trusted run context, replay every
+/// action through the authoritative F6 implementation, and only then emit
+/// projections matching the transition bridge's field contract.
+pub fn verify_f6_replay_and_project(
+    events: &[F6AuthenticatedEvent],
+    verifying_key: &VerifyingKey,
+    context: &F6VerificationContext,
+    evaluator_hidden_effect: SwitchEffect,
+    max_actions: u32,
+) -> Result<F6VerifiedTransitionBatch, F6ReceiptError> {
+    let replay_report = verify_f6_replay(
+        events,
+        verifying_key,
+        context,
+        evaluator_hidden_effect,
+        max_actions,
+    )?;
+    let transitions = events
+        .iter()
+        .map(|event| F6TransitionBridgeProjection {
+            episode_id: event.episode_id.clone(),
+            invocation_id: event.invocation_id.clone(),
+            intervention_id: event.intervention_id.clone(),
+            action_id: event.action_id.clone(),
+            side_effect_class: event.side_effect_class,
+            issued_at_step: u64::from(event.issued_at_step),
+            applied_at_step: u64::from(event.applied_at_step),
+            observed_at_step: u64::from(event.observed_at_step),
+            before_observation_digest: event.before_observation_digest_hex(),
+            after_observation_digest: event.after_observation_digest_hex(),
+            outcome_id: event.outcome_id.clone(),
+            actual_cost_units: event.actual_cost_units,
+            environment_event_digest: event.event_digest_hex(),
+            transition_trace_digest: event.transition_trace_digest_hex(),
+        })
+        .collect();
+
+    Ok(F6VerifiedTransitionBatch {
+        replay_report,
+        transitions,
     })
 }
 
@@ -774,6 +857,38 @@ mod tests {
         assert_eq!(replay.final_status, TerminalStatus::Success);
         assert_eq!(replay.final_observation.position, Position::new(2, 0));
         assert_eq!(replay.final_event_hash, events[2].event_hash);
+    }
+
+    #[test]
+    fn verified_replay_emits_bridge_compatible_transition_projection() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let event = executor
+            .step("switch", HiddenAction::UseSwitch)
+            .expect("switch");
+        let events = std::slice::from_ref(&event);
+        let context = verification_context(events);
+        let batch = verify_f6_replay_and_project(
+            events,
+            &executor.verifying_key(),
+            &context,
+            SwitchEffect::OpenNorthGate,
+            8,
+        )
+        .expect("verified transition projection");
+        assert_eq!(batch.replay_report().verified_event_count, 1);
+        assert_eq!(batch.transitions().len(), 1);
+        let transition = &batch.transitions()[0];
+        assert_eq!(transition.episode_id, "episode-1");
+        assert_eq!(transition.invocation_id, "switch");
+        assert_eq!(transition.action_id, "f6.use-switch");
+        assert_eq!(transition.intervention_id, "f6.switch-rule");
+        assert_eq!(transition.issued_at_step, 0);
+        assert_eq!(transition.applied_at_step, 0);
+        assert_eq!(transition.observed_at_step, 1);
+        assert_eq!(transition.outcome_id, "switch.north-gate-open");
+        assert_eq!(transition.actual_cost_units, 1);
+        assert_eq!(transition.environment_event_digest.len(), 64);
+        assert_eq!(transition.transition_trace_digest.len(), 64);
     }
 
     #[test]
