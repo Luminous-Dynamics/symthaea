@@ -555,6 +555,7 @@ pub struct VerifiedPreferenceExposureV1 {
     decisions: BTreeMap<String, PreferenceInfluenceModeV1>,
     exposed_preference_ids: BTreeSet<String>,
     preference_span_counts: BTreeMap<String, u64>,
+    preference_exposed_bytes: BTreeMap<String, u64>,
 }
 
 impl VerifiedPreferenceExposureV1 {
@@ -582,6 +583,13 @@ impl VerifiedPreferenceExposureV1 {
     /// appearances of one source item in separate spans count separately.
     pub fn preference_span_count(&self, preference_id: &str) -> u64 {
         self.preference_span_counts.get(preference_id).copied().unwrap_or(0)
+    }
+
+    /// Sum of exact UTF-8 context bytes attributed to this preference over
+    /// distinct spans. Multiple preferences mapped to one span each receive
+    /// that span's bytes, so per-preference values are not additive totals.
+    pub fn preference_exposed_bytes(&self, preference_id: &str) -> u64 {
+        self.preference_exposed_bytes.get(preference_id).copied().unwrap_or(0)
     }
 }
 
@@ -652,6 +660,7 @@ pub fn verify_preference_exposure_v1<V: ContextExposureVerifierV1>(
     let mut span_ids = BTreeSet::new();
     let mut exposed_preference_ids = BTreeSet::new();
     let mut preference_span_counts = BTreeMap::<String, u64>::new();
+    let mut preference_exposed_bytes = BTreeMap::<String, u64>::new();
 
     for span in &manifest.memory_spans {
         if !nonempty(&span.span_id, 128)
@@ -723,8 +732,16 @@ pub fn verify_preference_exposure_v1<V: ContextExposureVerifierV1>(
                 .verify_memory_source(source, selection)
                 .map_err(|_| PreferenceExposureRejectV1::SourceMappingRejected)?;
         }
+        let span_bytes = (span.byte_end - span.byte_start) as u64;
         for preference_id in span_preference_ids {
-            *preference_span_counts.entry(preference_id).or_default() += 1;
+            let span_count = preference_span_counts.entry(preference_id.clone()).or_default();
+            *span_count = span_count
+                .checked_add(1)
+                .ok_or(PreferenceExposureRejectV1::ResourceLimitExceeded)?;
+            let exposed_bytes = preference_exposed_bytes.entry(preference_id).or_default();
+            *exposed_bytes = exposed_bytes
+                .checked_add(span_bytes)
+                .ok_or(PreferenceExposureRejectV1::ResourceLimitExceeded)?;
         }
     }
 
@@ -767,6 +784,7 @@ pub fn verify_preference_exposure_v1<V: ContextExposureVerifierV1>(
         decisions,
         exposed_preference_ids,
         preference_span_counts,
+        preference_exposed_bytes,
     })
 }
 
@@ -1358,6 +1376,10 @@ mod tests {
         ).unwrap();
         assert!(verified.preference_was_exposed("pref:outreach"));
         assert_eq!(verified.preference_span_count("pref:outreach"), 2);
+        assert_eq!(
+            verified.preference_exposed_bytes("pref:outreach"),
+            (b"first mention".len() + b"repeated mention".len()) as u64
+        );
     }
 
     #[test]
