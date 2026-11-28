@@ -128,3 +128,20 @@ The end-reason field distinguishes horizon completion, immediate alarm stop, res
 The receipt JSONL reader/verifier has a v1 in-memory cap of 5,000,000 rows. The plan writer itself is streaming up to 50,000,000 rows. Larger confirmatory campaigns need a future external-sort/streaming receipt reconciler rather than increasing the in-memory cap.
 
 A validated receipt proves internal consistency of the declared/run-reported identities. It cannot independently attest that a runtime reported truthfully, that a digest corresponds to the actual physical sensor bytes, that source blocks are statistically independent, or that the method's theorem assumptions hold. Those require independent execution attestation, data custody and proof review.
+
+
+## Adaptive-acquisition receipt semantics
+
+The run plan now declares `acquisition_mode` per arm:
+- `full_stream`: the monitor consumes the complete source stream; no acquisition-selection digest is expected.
+- `fixed_schedule`: the monitor consumes a preregistered fixed subset/schedule; the receipt must include an acquisition trace digest.
+- `adaptive_sampling`: the monitor consumes a policy-selected subset; the receipt must include an acquisition-decision trace digest.
+
+Each execution receipt distinguishes three data identities:
+1. `source_stream_sha256`: the full common source stream before arm-specific sampling or early stopping. It must be identical across arms, alphas and horizons for the same scenario/replicate.
+2. `observed_data_sha256`: the exact observations actually consumed by the monitor. This may differ between fixed/adaptive policies and is **not** forced to match across arms.
+3. `acquisition_trace_sha256`: the policy-selection and action receipt digest. It is mandatory for fixed/adaptive acquisition and absent for full-stream mode.
+
+The receipt also records the observation count, first alarm, and end reason. An acquisition outage or resource stop before the first observation may legitimately report zero consumed observations; a horizon-complete or alarm-stopped run may not. The verifier requires a stopped-at-alarm policy's first alarm to coincide with its final consumed observation, while a policy that continues monitoring after first declaration can report the first alarm separately.
+
+The verifier now checks common source identity across horizons as well as arms. This prevents one policy/horizon from silently receiving a different source realization while preserving the same replicate ID. It intentionally does not require equal observed subsets: that would invalidate the experiment being conducted in an adaptive-acquisition benchmark.
