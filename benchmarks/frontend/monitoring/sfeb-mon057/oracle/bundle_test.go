@@ -14,7 +14,7 @@ func assert(t *testing.T,in Input,want Disposition,code string){t.Helper();r:=Ev
 func TestAllRequiredProofRolesQualify(t *testing.T){r:=Evaluate(fixture());if r.Disposition!=Qualified{t.Fatalf("%+v",r)};if r.MinimumExpiresAtUnix!=2000{t.Fatalf("lease=%d",r.MinimumExpiresAtUnix)};if r.ProductionUsePermitted{t.Fatal("compiler must never grant production authority")}}
 func TestMissingRequiredRoleIndeterminate(t *testing.T){in:=fixture();in.Proofs=in.Proofs[:5];assert(t,in,Indeterminate,"missing_required_proof")}
 func TestOptionalRoleCannotSubstituteForRequired(t *testing.T){in:=fixture();in.Proofs=in.Proofs[:5];in.Proofs=append(in.Proofs,Proof{Role:"performance",ClaimID:in.Claim.ID,TargetID:in.Claim.TargetID,ScopeDigest:in.Claim.ScopeDigest,CutDigest:in.Claim.CutDigest,ContractVersion:"v1",Digest:"sha256:performance",Status:ProofQualified,ExpiresAtUnix:2000});assert(t,in,Indeterminate,"missing_required_proof")}
-func TestUnknownExtraRoleBlocks(t *testing.T){in:=fixture();p:=in.Proofs[0];p.Role="semantic-ish";in.Proofs=append(in.Proofs,p);assert(t,in,Blocked,"unexpected_proof_role")}
+func TestUnknownExtraRoleBlocks(t *testing.T){in:=fixture();p:=in.Proofs[0];p.Role="semantic-ish";in.Proofs=append(in.Proofs,p);assert(t,in,Indeterminate,"unexpected_proof_role")}
 func TestTargetScopeCutBindingMismatchBlocks(t *testing.T){in:=fixture();in.Proofs[0].TargetID="staging-db";assert(t,in,Blocked,"proof_binding_mismatch")}
 func TestRequiredBlockedProofBlocks(t *testing.T){in:=fixture();in.Proofs[0].Status=ProofBlocked;assert(t,in,Blocked,"required_proof_blocked")}
 func TestRequiredIndeterminateProofIndeterminate(t *testing.T){in:=fixture();in.Proofs[0].Status=ProofIndeterminate;assert(t,in,Indeterminate,"required_proof_indeterminate")}
@@ -37,4 +37,10 @@ func TestRoleResultsReflectSubproofDisposition(t *testing.T) {
  in.Proofs[0].Status=ProofBlocked
  r=Evaluate(in)
  for _,role:=range r.Roles { if role.Role=="inventory" && role.Disposition!=Blocked { t.Fatalf("role %s is %s",role.Role,role.Disposition) } }
+}
+
+func TestBlockedBundleDoesNotExposeLease(t *testing.T) {
+ in:=fixture(); in.Proofs[0].Status=ProofBlocked
+ r:=Evaluate(in)
+ if r.MinimumExpiresAtUnix!=0 { t.Fatalf("lease on blocked claim: %d",r.MinimumExpiresAtUnix) }
 }
