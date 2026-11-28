@@ -611,6 +611,16 @@ pub fn write_plan_jsonl<W: std::io::Write>(
 
 /// Actual monitor execution provenance. One receipt is required for every
 /// preregistered arm/cell/replicate in the frozen run plan.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionEndReason {
+    HorizonComplete,
+    AlarmStopped,
+    ResourceBudgetStopped,
+    AcquisitionUnavailable,
+    PolicyQuarantined,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ExecutionReceipt {
@@ -642,7 +652,8 @@ pub struct ExecutionReceipt {
     pub input_stream_sha256: String,
     /// Number of observations actually consumed by the monitor.
     pub observations_processed: u64,
-    /// First stopping/alarm sequence, inclusive. None means full horizon consumed.
+    pub end_reason: ExecutionEndReason,
+    /// First alarm/declaration sequence, inclusive. A run may continue after it.
     pub first_alarm_sequence: Option<u64>,
     /// Digest of the complete monitor/evidence trace for this replicate.
     pub output_trace_sha256: String,
@@ -955,21 +966,29 @@ pub fn validate_execution_receipts(
                 "observations processed must lie in 1..=horizon",
             ));
         }
-        match receipt.first_alarm_sequence {
-            Some(sequence)
-                if sequence == 0
-                    || sequence > receipt.horizon
-                    || receipt.observations_processed != sequence =>
+        if receipt.first_alarm_sequence.is_some_and(|sequence| {
+            sequence == 0 || sequence > receipt.observations_processed
+        }) {
+            issues.push(ManifestIssue::new(
+                "receipt_alarm_sequence",
+                "first alarm must occur within the observations actually consumed",
+            ));
+        }
+        match receipt.end_reason {
+            ExecutionEndReason::HorizonComplete
+                if receipt.observations_processed != receipt.horizon =>
             {
                 issues.push(ManifestIssue::new(
-                    "receipt_alarm_sequence",
-                    "a stopped run must consume exactly through its first alarm sequence",
+                    "receipt_incomplete_horizon",
+                    "horizon_complete requires exactly the declared number of observations",
                 ));
             }
-            None if receipt.observations_processed != receipt.horizon => {
+            ExecutionEndReason::AlarmStopped
+                if receipt.first_alarm_sequence != Some(receipt.observations_processed) =>
+            {
                 issues.push(ManifestIssue::new(
-                    "receipt_incomplete_no_alarm",
-                    "a run with no alarm must consume the complete declared horizon",
+                    "receipt_alarm_stop",
+                    "alarm_stopped requires the first alarm to be the final consumed observation",
                 ));
             }
             _ => {}
@@ -1133,6 +1152,7 @@ mod tests {
                     },
                     input_stream_sha256: format!("{:064x}", replicate_id + 1),
                     observations_processed: cell.horizon,
+                    end_reason: ExecutionEndReason::HorizonComplete,
                     first_alarm_sequence: None,
                     output_trace_sha256: format!("{:064x}", replicate_id + 10),
                 });
@@ -1225,12 +1245,24 @@ mod tests {
     }
 
     #[test]
-    fn execution_receipts_enforce_stop_sequence_and_full_horizon_accounting() {
+    fn execution_receipts_distinguish_first_alarm_from_termination() {
         let manifest = smoke_manifest();
         let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
         let mut receipts = execution_receipts(&manifest, &plan);
-        receipts[0].observations_processed = 32;
+
+        // A multi-declaration monitor may continue sampling after its first alarm.
         receipts[0].first_alarm_sequence = Some(31);
+        assert!(validate_execution_receipts(&manifest, &plan, &receipts).is_ok());
+
+        // A monitor which explicitly stops at its first alarm must stop there.
+        receipts[0].observations_processed = 32;
+        receipts[0].end_reason = ExecutionEndReason::AlarmStopped;
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "receipt_alarm_stop"));
+
+        // A receipt may not claim an alarm after the last observation actually consumed.
+        receipts[0].end_reason = ExecutionEndReason::ResourceBudgetStopped;
+        receipts[0].first_alarm_sequence = Some(33);
         let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
         assert!(errors.iter().any(|error| error.code == "receipt_alarm_sequence"));
     }
