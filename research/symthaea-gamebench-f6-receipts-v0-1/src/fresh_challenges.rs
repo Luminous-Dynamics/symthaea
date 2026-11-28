@@ -36,7 +36,7 @@ pub struct F6FreshChallengeConfig {
     pub maximum_action_budget: u32,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6PublicTask {
     pub item_id: String,
     pub grid_width: u16,
