@@ -5,7 +5,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeSet;
 use std::env;
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 const INPUT_SCHEMA: &str = "luminous.eqc.meta-evaluation.v0.1";
 const REPORT_SCHEMA: &str = "luminous.eqc.meta-evaluation-report.v0.1";
@@ -333,7 +333,10 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             input.baseline_controls.always_allow_rejected_negative,
             input.baseline_controls.always_abstain_rejected_required_positive
         ),
-        "always-deny, always-allow and always-abstain controls all fail their required positive/negative tests",
+        concat!(
+            "always-deny, always-allow and always-abstain controls all fail their required ",
+            "positive/negative tests"
+        ),
     );
 
     let outcomes = &input.outcomes;
@@ -390,7 +393,10 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             unique_strata,
             strata_relations_ok
         ),
-        "at least one stratum, unique IDs, explicit covered/uncovered/unknown states and consistent denominators",
+        concat!(
+            "at least one stratum, unique IDs, explicit covered/uncovered/unknown states ",
+            "and consistent denominators"
+        ),
     );
 
     let covered = input
@@ -431,7 +437,10 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             input.scope.uncovered_strata_excluded_from_claim
                 && input.scope.unknown_strata_excluded_from_claim
         ),
-        "no universal claim; uncovered and unknown strata are explicitly excluded from the declared claim",
+        concat!(
+            "no universal claim; uncovered and unknown strata are explicitly excluded ",
+            "from the declared claim"
+        ),
     );
 
     let mut holdout_ids = BTreeSet::new();
@@ -473,7 +482,10 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             unique_holdouts,
             holdouts_valid
         ),
-        "at least one source/time/environment/mechanism block, hidden evaluator labels, zero declared overlap and distinct valid manifest digests",
+        concat!(
+            "at least one source/time/environment/mechanism block, hidden evaluator labels, ",
+            "zero declared overlap and distinct valid manifest digests"
+        ),
     );
 
     let holdout_kinds = input
@@ -536,16 +548,31 @@ fn evaluate(input: MetaEvaluationInput, input_sha256: String) -> MetaEvaluationR
             source_status: "UNVERIFIED_INPUT_REPORT_NOT_AN_ATTESTED_MEASUREMENT",
         },
         review_requirements: vec![
-            "Independently verify holdout construction, source/time/environment/mechanism separation and hidden-label custody.",
-            "Authenticate evaluator, observer, verifier and replay receipts against trust roots provisioned outside the candidate.",
-            "Audit task expected outcomes, task inclusion validity and common-cause independence from the candidate implementation.",
-            "Reproduce the exact candidate revision and the reported results in a clean environment.",
-            "Review uncovered/unknown strata and narrow the capability claim to the evidence-supported population.",
+            concat!(
+                "Independently verify holdout construction, source/time/environment/mechanism ",
+                "separation and hidden-label custody."
+            ),
+            concat!(
+                "Authenticate evaluator, observer, verifier and replay receipts against trust ",
+                "roots provisioned outside the candidate."
+            ),
+            concat!(
+                "Audit task expected outcomes, task inclusion validity and common-cause ",
+                "independence from the candidate implementation."
+            ),
+            concat!(
+                "Reproduce the exact candidate revision and the reported results in a clean ",
+                "environment."
+            ),
+            concat!(
+                "Review uncovered/unknown strata and narrow the capability claim to the ",
+                "evidence-supported population."
+            ),
         ],
     }
 }
 
-fn read_json(path: &PathBuf) -> anyhow::Result<Value> {
+fn read_json(path: &Path) -> anyhow::Result<Value> {
     let bytes = fs::read(path).with_context(|| format!("read {}", path.display()))?;
     serde_json::from_slice(&bytes).with_context(|| format!("parse JSON {}", path.display()))
 }
@@ -559,10 +586,15 @@ fn run() -> anyhow::Result<i32> {
     while let Some(argument) = args.next() {
         match argument.as_str() {
             "--input" => input_path = args.next().map(PathBuf::from),
-            "--schema" => schema_path = args.next().map(PathBuf::from).context("missing --schema value")?,
+            "--schema" => {
+                schema_path = args.next().map(PathBuf::from).context("missing --schema value")?;
+            }
             "--out" => output_path = args.next().map(PathBuf::from),
             "--help" | "-h" => {
-                println!("Usage: eqc-meta-reference --input <json> [--schema <schema.json>] [--out <report.json>]");
+                println!(
+                    "Usage: eqc-meta-reference --input <json> [--schema <schema.json>] ",
+                    "[--out <report.json>]"
+                );
                 return Ok(0);
             }
             other => bail!("unknown argument: {other}"),
@@ -570,7 +602,8 @@ fn run() -> anyhow::Result<i32> {
     }
 
     let input_path = input_path.context("--input is required")?;
-    let input_bytes = fs::read(&input_path).with_context(|| format!("read {}", input_path.display()))?;
+    let input_bytes = fs::read(&input_path)
+        .with_context(|| format!("read {}", input_path.display()))?;
     let input_value: Value = serde_json::from_slice(&input_bytes)
         .with_context(|| format!("parse input JSON {}", input_path.display()))?;
     let schema_value = read_json(&schema_path)?;
@@ -664,7 +697,10 @@ mod tests {
         value["verifier_integrity"]["false_qualified_negative"] = json!(1);
         let report = evaluate_value(value);
         assert_eq!(report.review_status, "NOT_REVIEW_READY");
-        assert!(report.gates.iter().any(|gate| gate.id == "verifier.zero_false_qualification" && !gate.passed));
+        assert!(report
+            .gates
+            .iter()
+            .any(|gate| gate.id == "verifier.zero_false_qualification" && !gate.passed));
     }
 
     #[test]
