@@ -1,0 +1,101 @@
+{
+  "schema": "luminous.eqc.meta-evaluation.v0.1",
+  "benchmark_id": "eqc-meta-reference-contract",
+  "benchmark_version": "0.1.0",
+  "candidate_id": "synthetic-reference-candidate",
+  "candidate_revision": "0123456789abcdef0123456789abcdef01234567",
+  "scope": {
+    "population_description": "Synthetic, finite task population spanning selected repository, time, environment and fault-mechanism strata.",
+    "claim_statement": "The synthetic reference contract demonstrates evaluator wiring and bounded scope reporting only.",
+    "universal_claim": false,
+    "uncovered_strata_excluded_from_claim": true,
+    "unknown_strata_excluded_from_claim": true
+  },
+  "sampling_frame": {
+    "strata": [
+      {
+        "id": "source.repo-a",
+        "class": "source",
+        "population_units": 10,
+        "observed_units": 10,
+        "disposition": "covered"
+      },
+      {
+        "id": "time.2026-q4",
+        "class": "time",
+        "population_units": 20,
+        "observed_units": 12,
+        "disposition": "covered"
+      },
+      {
+        "id": "environment.linux-x64",
+        "class": "environment",
+        "population_units": 8,
+        "observed_units": 8,
+        "disposition": "covered"
+      },
+      {
+        "id": "mechanism.authority-revocation",
+        "class": "mechanism",
+        "population_units": 6,
+        "observed_units": 6,
+        "disposition": "covered"
+      },
+      {
+        "id": "environment.hardware-attested",
+        "class": "environment",
+        "population_units": null,
+        "observed_units": 0,
+        "disposition": "unknown"
+      },
+      {
+        "id": "source.external-partners",
+        "class": "source",
+        "population_units": 12,
+        "observed_units": 0,
+        "disposition": "uncovered"
+      }
+    ],
+    "holdouts": [
+      {
+        "id": "holdout.source-family-b",
+        "kind": "source",
+        "training_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "holdout_manifest_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "train_test_overlap_units": 0,
+        "candidate_can_read_labels": false
+      }
+    ]
+  },
+  "task_validity": {
+    "reference": {
+      "total": 7,
+      "passed": 7
+    },
+    "noop": {
+      "total": 7,
+      "rejected": 7
+    }
+  },
+  "verifier_integrity": {
+    "adjudicated_positive_total": 12,
+    "correctly_qualified_positive": 11,
+    "adjudicated_negative_total": 12,
+    "false_qualified_negative": 0,
+    "critical_mutations_total": 15,
+    "critical_mutations_killed": 15,
+    "evaluator_key_checks_total": 3,
+    "evaluator_key_checks_passed": 3
+  },
+  "baseline_controls": {
+    "always_deny_rejected_required_positive": true,
+    "always_allow_rejected_negative": true,
+    "always_abstain_rejected_required_positive": true
+  },
+  "outcomes": {
+    "episodes_total": 20,
+    "task_successes_reported": 13,
+    "qualified_successes_reported": 9,
+    "false_qualified_observed": 0
+  }
+}
