@@ -104,8 +104,12 @@ fn configs(covariate_dimension: usize) -> Result<Vec<KernelExpertConfig>, Box<dy
             0,
         )?;
         let mut rng = ChaCha20Rng::from_seed(seed);
+        // The synthetic covariates are coordinate-standardized. Scaling
+        // omega by 1/sqrt(d) keeps the projected frequency variance and
+        // typical phase magnitude comparable as context dimension grows.
+        let frequency_scale = 1.0 / (covariate_dimension as f64).sqrt();
         let frequency: Vec<f64> = (0..covariate_dimension)
-            .map(|_| rng.sample(StandardNormal))
+            .map(|_| rng.sample::<f64, _>(StandardNormal) * frequency_scale)
             .collect();
         let map_digest = frequency_digest(
             b"LUMINOUS-DYNAMICS/CMAQ-059/COVARIATE-RFF-MAP/V1\0",
