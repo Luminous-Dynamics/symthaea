@@ -38,11 +38,24 @@ pub struct EncoderRenewalJournalEntry {
 }
 
 pub const RENEWAL_JOURNAL_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-JOURNAL-V1";
+pub const RENEWAL_CHECKPOINT_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-CHECKPOINT-V1";
 const RENEWAL_JOURNAL_RECORD_DOMAIN: &[u8] =
     b"LUMINOUS-DYNAMICS/CMAQ-061/RENEWAL-JOURNAL-RECORD/V1\\0";
 const ZERO_JOURNAL_HEAD: &str =
     "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_RENEWAL_JOURNAL_ROWS: u64 = 5_000_000;
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct RenewalJournalCheckpoint {
+    pub schema_version: String,
+    pub journal_record_count: u64,
+    pub journal_head_sha256: String,
+    pub encoder_version: u64,
+    pub encoder_digest: String,
+    pub parent_sequence: u64,
+    pub parent_state_sha256: String,
+}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -78,30 +91,36 @@ pub trait EvidenceJournal {
 pub struct JsonlEvidenceJournal {
     path: PathBuf,
     head_sha256: String,
+    record_count: u64,
 }
 
 impl JsonlEvidenceJournal {
     /// Open a single-writer journal and verify its entire existing hash chain.
     pub fn open(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
         let path = path.as_ref().to_path_buf();
-        let head_sha256 = if path.exists() {
+        let (head_sha256, record_count) = if path.exists() {
             let envelopes = Self::read_envelopes(&path).map_err(|error| {
                 std::io::Error::new(std::io::ErrorKind::InvalidData, error)
             })?;
-            envelopes.last()
+            let head = envelopes.last()
                 .map(|record| record.record_sha256.clone())
-                .unwrap_or_else(|| ZERO_JOURNAL_HEAD.to_string())
+                .unwrap_or_else(|| ZERO_JOURNAL_HEAD.to_string());
+            (head, envelopes.len() as u64)
         } else {
-            ZERO_JOURNAL_HEAD.to_string()
+            (ZERO_JOURNAL_HEAD.to_string(), 0)
         };
         OpenOptions::new().create(true).append(true).open(&path)?;
-        Ok(Self { path, head_sha256 })
+        Ok(Self { path, head_sha256, record_count })
     }
 
     /// The current chain head should be pinned in a separate trusted checkpoint
     /// or signed run manifest if truncation of the final journal tail must be detected.
     pub fn head_sha256(&self) -> &str {
         &self.head_sha256
+    }
+
+    pub fn record_count(&self) -> u64 {
+        self.record_count
     }
 
     fn read_envelopes(path: &Path) -> Result<Vec<JournalEnvelope>, String> {
@@ -147,6 +166,9 @@ impl JsonlEvidenceJournal {
 
 impl EvidenceJournal for JsonlEvidenceJournal {
     fn append(&mut self, entry: &EncoderRenewalJournalEntry) -> Result<(), String> {
+        if self.record_count >= MAX_RENEWAL_JOURNAL_ROWS {
+            return Err(format!("renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"));
+        }
         if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
             return Err("refusing to append an unknown renewal journal schema".into());
         }
@@ -172,6 +194,7 @@ impl EvidenceJournal for JsonlEvidenceJournal {
         file.sync_all()
             .map_err(|error| format!("sync renewal journal: {error}"))?;
         self.head_sha256 = envelope.record_sha256;
+        self.record_count = self.record_count.saturating_add(1);
         Ok(())
     }
 }
