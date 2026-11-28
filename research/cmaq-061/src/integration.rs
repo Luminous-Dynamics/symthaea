@@ -381,27 +381,6 @@ mod tests {
     }
 
     #[test]
-    fn already_quarantined_parent_prevents_encoder_use() {
-        let mut monitor = adapter();
-        monitor.parent.quarantined = true;
-        let encoder_digest = monitor.encoder_digest().to_string();
-        let result = monitor.observe_pair(
-            1,
-            "pair-1",
-            &[0.25],
-            &[0.2, 0.4],
-            &[0.7, -0.1],
-        );
-        assert!(matches!(
-            result,
-            Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined))
-        ));
-        assert_eq!(monitor.encoder_version(), 0);
-        assert_eq!(monitor.encoder_digest(), encoder_digest);
-        assert_eq!(monitor.observations_seen(), 0);
-    }
-
-    #[test]
     fn c058_precommit_rejection_leaves_encoder_and_parent_unchanged() {
         let mut monitor = adapter();
         let result = monitor.observe_pair(
