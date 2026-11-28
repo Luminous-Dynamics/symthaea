@@ -337,3 +337,20 @@ C063's run-plan/receipt validator now supports this distinction:
 For a selected stream, an acquisition trace should additionally preserve the previsible selection probability or deterministic selection rule, availability/missingness state, source-time index, arrival-time index, acquisition/action receipt and resource cost. The aggregate digest binds the exact trace bytes; it does not replace retaining the trace itself as a replayable artifact.
 
 A policy with no acquisition opportunity may produce a zero-observation interrupted receipt. This is a valid outcome, not a silent omission; it must count against coverage, blind-interval, missed-event and resource objectives. It cannot contribute a fabricated e-factor for an unobserved response.
+
+
+## 15. Resource measurement and Pareto comparison
+
+C065 should use C063's `ResourceReceipt` rather than inventing another cost ledger. Every fixed/adaptive acquisition policy must supply sensor-observation and sensor-wakeup counts, plus its acquisition trace. The arm's resource-measurement configuration is pinned in the experiment manifest.
+
+Report separately:
+- setup, warm-up, live acquisition/detection and teardown wall time;
+- CPU time, peak memory, ingested/transmitted bytes;
+- sensor observations, wakeups and maximum blind interval;
+- host energy and sensor energy with explicit meter provenance;
+- algorithm-specific work counters and units (for example, router comparisons, KNN distance coordinates, kernel evaluations, policy decisions);
+- unmeasured values as missing, never as zero.
+
+Use a Pareto frontier over achieved error guarantee, delay/power, acquisition budget, energy, latency and memory. Hardware-metered energy, CPU/GPU counters and model-estimated energy are different evidence classes and must not be blended. Pin meter model, power boundary, sample cadence, calibration date, thermal state, instrumentation overhead and Nix/runtime digest. Publish raw resource traces and meter certificates.
+
+The candidate wins only when it improves the registered operational objective at matched achieved error and matched acquisition/resource budget, without worsening worst-stream coverage or blind intervals. A lower sample count with unmeasured wakeups/energy is not a qualified energy saving.
