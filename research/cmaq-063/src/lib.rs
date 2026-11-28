@@ -686,7 +686,7 @@ pub struct ExecutionReceiptSummary {
     pub manifest_sha256: String,
     pub plan_sha256: String,
     pub execution_receipt_count: u64,
-    pub paired_input_stream_count: u64,
+    pub paired_source_stream_count: u64,
     pub independent_unit_count: u64,
 }
 
@@ -798,6 +798,7 @@ pub fn validate_execution_receipts(
     let mut cell_replicates: HashMap<(String, String, u64, RationalAlpha), HashSet<u64>> =
         HashMap::new();
     let mut paired_streams: HashMap<(String, u64, u64), (String, String)> = HashMap::new();
+    let mut source_streams: HashMap<(String, u64), (String, String)> = HashMap::new();
     let mut independent_units: HashMap<(String, u64), String> = HashMap::new();
     let mut source_unit_owners: HashMap<(String, String), u64> = HashMap::new();
 
@@ -995,7 +996,23 @@ pub fn validate_execution_receipts(
             paired_streams.insert(stream_key, stream_identity);
         }
 
-        let unit_key = (receipt.scenario_id.clone(), receipt.replicate_id);
+        let source_key = (receipt.scenario_id.clone(), receipt.replicate_id);
+        let source_identity = (
+            receipt.independence_unit_id.clone(),
+            receipt.source_stream_sha256.clone(),
+        );
+        if let Some(previous) = source_streams.get(&source_key) {
+            if *previous != source_identity {
+                issues.push(ManifestIssue::new(
+                    "cross_horizon_source_stream_mismatch",
+                    "the same scenario/replicate must retain one common source stream digest across all horizons and arms",
+                ));
+            }
+        } else {
+            source_streams.insert(source_key.clone(), source_identity);
+        }
+
+        let unit_key = source_key;
         if let Some(previous) = independent_units.get(&unit_key) {
             if previous != &receipt.independence_unit_id {
                 issues.push(ManifestIssue::new(
@@ -1007,12 +1024,13 @@ pub fn validate_execution_receipts(
             independent_units.insert(unit_key, receipt.independence_unit_id.clone());
         }
 
-        if receipt.horizon == 0 || receipt.observations_processed == 0
-            || receipt.observations_processed > receipt.horizon
+        if receipt.horizon == 0 || receipt.observations_processed > receipt.horizon
+            || (receipt.observations_processed == 0
+                && matches!(receipt.end_reason, ExecutionEndReason::HorizonComplete | ExecutionEndReason::AlarmStopped))
         {
             issues.push(ManifestIssue::new(
                 "receipt_observation_count",
-                "observations processed must lie in 1..=horizon",
+                "observations processed must be in 1..=horizon for completed/alarm-stopped runs, or 0..=horizon for interrupted runs",
             ));
         }
         if receipt.first_alarm_sequence.is_some_and(|sequence| {
@@ -1084,7 +1102,7 @@ pub fn validate_execution_receipts(
             manifest_sha256,
             plan_sha256,
             execution_receipt_count: receipts.len() as u64,
-            paired_input_stream_count: paired_streams.len() as u64,
+            paired_source_stream_count: source_streams.len() as u64,
             independent_unit_count: independent_units.len() as u64,
         })
     } else {
@@ -1245,7 +1263,7 @@ mod tests {
         let receipts = execution_receipts(&manifest, &plan);
         let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
         assert_eq!(summary.execution_receipt_count, 4);
-        assert_eq!(summary.paired_input_stream_count, 2);
+        assert_eq!(summary.paired_source_stream_count, 2);
         assert_eq!(summary.independent_unit_count, 2);
     }
 
@@ -1323,6 +1341,37 @@ mod tests {
         assert!(errors.iter().any(|error| error.code == "receipt_arm_provenance"));
         assert!(errors.iter().any(|error| error.code == "receipt_count"));
         assert!(errors.iter().any(|error| error.code == "receipt_cell_coverage"));
+    }
+
+    #[test]
+    fn common_source_stream_digest_must_match_across_horizons() {
+        let mut manifest = smoke_manifest();
+        manifest.horizons = vec![64, 128];
+        manifest.cells.push(QualificationCell {
+            arm_id: "c058".into(),
+            scenario_id: "equal-conditional-iid".into(),
+            horizon: 64,
+            alpha: RationalAlpha { numerator: 1, denominator: 20 },
+            replicates: 16,
+        });
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        for receipt in receipts.iter_mut().filter(|receipt| receipt.horizon == 64) {
+            receipt.source_stream_sha256 = "a".repeat(64);
+        }
+        let errors = validate_execution_receipts(&manifest, &plan, &receipts).unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "cross_horizon_source_stream_mismatch"));
+    }
+
+    #[test]
+    fn acquisition_unavailable_before_first_sample_is_a_valid_interrupted_receipt() {
+        let manifest = smoke_manifest();
+        let plan = write_plan_jsonl(&manifest, std::io::sink()).unwrap();
+        let mut receipts = execution_receipts(&manifest, &plan);
+        receipts[0].observations_processed = 0;
+        receipts[0].end_reason = ExecutionEndReason::AcquisitionUnavailable;
+        let summary = validate_execution_receipts(&manifest, &plan, &receipts).unwrap();
+        assert_eq!(summary.execution_receipt_count, 16);
     }
 
     #[test]
