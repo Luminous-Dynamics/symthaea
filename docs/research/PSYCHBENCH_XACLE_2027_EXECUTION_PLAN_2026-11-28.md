@@ -63,7 +63,7 @@ The research branch `research/psychbench-vnext-2026-11` now includes in `benchma
 4. `score_music_alignment_consensus`: separate item-mean evaluation path for official-style aggregate scoring.
 5. `parse_xacle_2027_evaluation_csv`: accepts exactly the two published blind-evaluation columns and rejects extra label/provenance fields.
 6. `render_xacle_prediction_csv`: writes predictions in evaluation-item order and requires caller-supplied output column headers. The official 2027 page says CSV but does not publish the exact header contract.
-7. Leave-one-generator-out folds, generator-balanced macro reporting, worst-generator SRCC, SRCC, Kendall tau-b, Pearson/LCC, MAE, MSE and RMSE.
+7. Leave-one-generator-out folds constructed directly from raw `model_id` reference rows before predictions exist; generator-balanced macro reporting, worst-generator SRCC, SRCC, Kendall tau-b, Pearson/LCC, MAE, MSE and RMSE.
 
 The generic grouped split machinery and the XACLE-specific metadata parser are separate: XACLE `model_id` is the held-out generation-system unit. If the source contains prompt variants, exact prompt IDs or a frozen text-family mapping must also be used to prevent semantically near-identical prompts crossing validation folds.
 
