@@ -16,12 +16,16 @@ SUMS="$(dirname "$RAW")/MON058-CDC-SHA256SUMS"
 (
   cd "$(dirname "$RAW")"
   sha256sum --check "$(basename "$SUMS")"
-  jq -e '.equal == true and .source_ledger_count == .source_outbox_count
-    and .expected_count > 0' "$(basename "$REPORT")" >/dev/null
+  jq -e --arg batch "$BATCH_ID" '.equal == true and .batch_id == $batch
+    and .source_ledger_count == .source_outbox_count and .expected_count > 0' \
+    "$(basename "$REPORT")" >/dev/null
 )
 # shellcheck disable=SC1090
 set -a; . "$ENV_FILE"; set +a
 : "${MON058_CONSUMER_DB_PASSWORD:?Set MON058_CONSUMER_DB_PASSWORD in .env}"
+case "$MON058_CONSUMER_DB_PASSWORD" in change-this-*|disabled-*)
+  echo "replace the MON-058 local-only consumer password placeholder in .env" >&2; exit 64 ;;
+esac
 export COMPOSE_PROFILES="mon058"
 USER="${MON058_CONSUMER_DB_USER:-mon058_consumer}"
 DB="${MON058_CONSUMER_DB:-mon058_consumer}"

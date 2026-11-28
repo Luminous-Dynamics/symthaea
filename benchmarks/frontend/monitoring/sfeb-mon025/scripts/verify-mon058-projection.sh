@@ -12,6 +12,9 @@ case "$BATCH_ID" in *[!A-Za-z0-9_-]*|'') echo "invalid batch ID" >&2; exit 64 ;;
 set -a; . "$ENV_FILE"; set +a
 : "${MON025_DB_PASSWORD:?Set MON025_DB_PASSWORD in .env}"
 : "${MON058_CONSUMER_DB_PASSWORD:?Set MON058_CONSUMER_DB_PASSWORD in .env}"
+case "$MON058_CONSUMER_DB_PASSWORD" in change-this-*|disabled-*)
+  echo "replace the MON-058 local-only consumer password placeholder in .env" >&2; exit 64 ;;
+esac
 USER="${MON058_CONSUMER_DB_USER:-mon058_consumer}"
 DB="${MON058_CONSUMER_DB:-mon058_consumer}"
 export COMPOSE_PROFILES="pg$MAJOR,mon058"

@@ -18,6 +18,7 @@
 | ($source.ledger_source_xids // []) as $ledger_xids
 | ($source.outbox_source_xids // []) as $outbox_xids
 | {
+    batch_id:$batch,
     source_ledger_count:($source.ledger_count // 0),
     source_outbox_count:($source.outbox_count // 0),
     source_ledger_without_outbox_count:($source.ledger_without_outbox_count // 0),
