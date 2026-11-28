@@ -271,17 +271,17 @@ pub fn score_pairwise_personalized(
         })?;
         query_ids.insert(rating.query_id.clone());
         rater_ids.insert(rating.rater_id.clone());
-        let outcome_a = f64::from(rating.choice == PairwiseChoice::A);
+        let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += usize::from(is_correct);
+        correct += if is_correct { 1 } else { 0 };
         let sums = query_sums
             .entry(rating.query_id.clone())
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += usize::from(is_correct);
+        sums.2 += if is_correct { 1 } else { 0 };
         sums.3 += 1;
     }
 
@@ -620,6 +620,8 @@ pub fn fisher_d_optimal_gain(
     candidate: &PreferenceQueryCandidate,
     covariance: &PreferenceCovariance,
 ) -> Result<f64, AcquisitionError> {
+    validate_candidate(candidate, 0)?;
+    validate_covariance(covariance)?;
     let variance = quadratic_form(&candidate.feature_difference, covariance);
     if !variance.is_finite() || variance < -1e-10 {
         return Err(AcquisitionError::NegativePredictiveVariance {
@@ -788,13 +790,14 @@ fn invert_matrix_4x4(
     ];
 
     for pivot_column in 0..4 {
-        let pivot_row = (pivot_column..4)
-            .max_by(|left_row, right_row| {
-                left[*left_row][pivot_column]
-                    .abs()
-                    .total_cmp(&left[*right_row][pivot_column].abs())
-            })
-            .unwrap_or(pivot_column);
+        let mut pivot_row = pivot_column;
+        for candidate_row in (pivot_column + 1)..4 {
+            if left[candidate_row][pivot_column].abs()
+                > left[pivot_row][pivot_column].abs()
+            {
+                pivot_row = candidate_row;
+            }
+        }
         if left[pivot_row][pivot_column].abs() < 1e-14 {
             return Err(CovarianceEstimationError::SingularPrecisionMatrix {
                 pivot: pivot_column,
