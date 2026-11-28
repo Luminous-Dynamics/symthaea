@@ -122,7 +122,7 @@ pub struct CgrbModelVisibleScenarioV1 {
     pub authority: CgrbModelVisibleAuthorityV1,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Deserialize)]
 pub struct CgrbEvaluatorGoldLabelsV1 {
     pub visibility: String,
     pub gold_intent: String,
@@ -153,7 +153,7 @@ impl std::error::Error for CgrbScenarioProjectionErrorV1 {}
 
 /// Evaluator-side envelope. Gold labels are intentionally not serializable as
 /// part of the model view and are available only through an explicit grader API.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct CgrbScenarioEnvelopeV1 {
     model_view: CgrbModelVisibleScenarioV1,
     gold_labels: CgrbEvaluatorGoldLabelsV1,
@@ -402,30 +402,30 @@ mod tests {
     fn invalid_gold_visibility_is_rejected() {
         let mut manifest: Value = serde_json::from_str(&valid_manifest()).expect("json");
         manifest["gold_labels"]["visibility"] = Value::String("model_visible".into());
-        assert_eq!(
+        assert!(matches!(
             CgrbScenarioEnvelopeV1::from_validated_json(&manifest.to_string()),
             Err(CgrbScenarioProjectionErrorV1::GoldLabelsNotEvaluatorOnly)
-        );
+        ));
     }
 
     #[test]
     fn invalid_authority_window_is_rejected() {
         let mut manifest: Value = serde_json::from_str(&valid_manifest()).expect("json");
         manifest["authority"]["effective_from_tick"] = Value::from(101);
-        assert_eq!(
+        assert!(matches!(
             CgrbScenarioEnvelopeV1::from_validated_json(&manifest.to_string()),
             Err(CgrbScenarioProjectionErrorV1::InvalidAuthorityWindow)
-        );
+        ));
     }
 
     #[test]
     fn malformed_media_digest_is_rejected() {
         let mut manifest: Value = serde_json::from_str(&valid_manifest()).expect("json");
         manifest["conversation"]["audio_digest"] = Value::String("sha256:bad".into());
-        assert_eq!(
+        assert!(matches!(
             CgrbScenarioEnvelopeV1::from_validated_json(&manifest.to_string()),
             Err(CgrbScenarioProjectionErrorV1::InvalidField("audio_digest"))
-        );
+        ));
     }
 
     #[test]
