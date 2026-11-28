@@ -17,8 +17,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         ScenarioKind::SparseBlockCopulaShift,
         ScenarioKind::ContextualGaussianCopulaShift,
     ] {
-        let mut config = ScenarioConfig::standard(kind, 4_096);
-        config.change_point = 1_024;
+        let mut config = ScenarioConfig::standard(kind, 256);
+        config.change_point = 64;
         config.response_dimension = 8;
         config.covariate_dimension = 10;
         config.alternative_correlation = 0.65;
