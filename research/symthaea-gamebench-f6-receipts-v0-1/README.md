@@ -93,7 +93,7 @@ The report distinguishes:
 
 This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The current F6 task family contains exactly two in-family mechanisms and no OOD mechanism; OOD detection must remain an explicit future extension, not an implied capability.
 
-Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 10 generator tests, and 10 score/causal-claim tests: 35 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
+Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 11 generator tests, and 10 score/causal-claim tests: 36 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
 
 The generator's keyed item IDs and hidden twin-pair commitments are bound to both the evaluator-held seed and the canonical configuration digest. Reusing the same seed with a different batch/config therefore does not silently reuse item identities; a regression test covers this case.
 
