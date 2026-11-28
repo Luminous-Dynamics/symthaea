@@ -14,6 +14,7 @@ pub mod gc_manager;
 pub mod generation_manager;
 pub mod phi_gate;
 pub mod plan_executor;
+pub mod process_supervision;
 pub mod service_manager;
 
 pub use config_writer::{ConfigPatch, ConfigWriter, WriteResult};
@@ -26,4 +27,5 @@ pub use gc_manager::{GcAnalysis, GcManager, GcRecommendation};
 pub use generation_manager::{Generation, GenerationDiff, GenerationManager};
 pub use phi_gate::{classify_command_destructiveness, get_nixos_rollback};
 pub use plan_executor::{PlanExecutionResult, PlanExecutor, PlanStep, StepStatus};
+pub use process_supervision::{ProcessLimits, ProcessOutcome, run_command};
 pub use service_manager::{ServiceManager, ServiceStatus};
