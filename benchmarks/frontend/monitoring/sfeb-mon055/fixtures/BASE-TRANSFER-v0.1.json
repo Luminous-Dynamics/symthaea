@@ -1,0 +1,26 @@
+{
+  "version": "MON-055-v0.1",
+  "cut_known": true,
+  "cut_commit_sequence": 7,
+  "inventory_complete": true,
+  "source_transactions": [{
+    "transaction_id": "tx-transfer",
+    "commit_sequence": 7,
+    "state": "committed",
+    "events": [
+      {"event_id":"e-debit","transaction_id":"tx-transfer","commit_sequence":7,"partition":0,"offset":10,"account_id":"alice","delta_cents":-2500,"effect_key":"fx-transfer","requires_delivery":true},
+      {"event_id":"e-credit","transaction_id":"tx-transfer","commit_sequence":7,"partition":1,"offset":20,"account_id":"bob","delta_cents":2500,"effect_key":"fx-transfer-credit","requires_delivery":false}
+    ]
+  }],
+  "captured_events": [
+    {"event_id":"e-debit","transaction_id":"tx-transfer","commit_sequence":7,"partition":0,"offset":10,"account_id":"alice","delta_cents":-2500,"effect_key":"fx-transfer","requires_delivery":true},
+    {"event_id":"e-credit","transaction_id":"tx-transfer","commit_sequence":7,"partition":1,"offset":20,"account_id":"bob","delta_cents":2500,"effect_key":"fx-transfer-credit","requires_delivery":false}
+  ],
+  "partitions": [
+    {"partition":0,"known":true,"required_end_exclusive":11,"captured_end_exclusive":11},
+    {"partition":1,"known":true,"required_end_exclusive":21,"captured_end_exclusive":21}
+  ],
+  "initial_balances_cents": {"alice":10000,"bob":500},
+  "projected_balances_cents": {"alice":7500,"bob":3000},
+  "effects": [{"effect_key":"fx-transfer","applied_count":1,"outbox_present":true,"inbox_present":true}]
+}

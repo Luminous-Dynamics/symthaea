@@ -1,0 +1,27 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.org/schemas/mon055-input-v0.1.schema.json",
+  "title":"MON-055 Semantic Recovery Input","type":"object","additionalProperties":false,
+  "required":["version","cut_known","cut_commit_sequence","inventory_complete","source_transactions","captured_events","partitions","initial_balances_cents","projected_balances_cents","effects"],
+  "properties":{
+    "version":{"const":"MON-055-v0.1"},"cut_known":{"type":"boolean"},"cut_commit_sequence":{"type":"integer","minimum":0},
+    "inventory_complete":{"type":"boolean"},"source_transactions":{"type":"array","items":{"$ref":"#/$defs/transaction"}},
+    "captured_events":{"type":"array","items":{"$ref":"#/$defs/event"}},"partitions":{"type":"array","items":{"$ref":"#/$defs/partition"}},
+    "initial_balances_cents":{"type":"object","additionalProperties":{"type":"integer"}},
+    "projected_balances_cents":{"type":"object","additionalProperties":{"type":"integer"}},
+    "effects":{"type":"array","items":{"$ref":"#/$defs/effect"}}
+  },
+  "$defs":{
+    "event":{"type":"object","additionalProperties":false,"required":["event_id","transaction_id","commit_sequence","partition","offset","account_id","delta_cents","effect_key","requires_delivery"],"properties":{
+      "event_id":{"type":"string","minLength":1},"transaction_id":{"type":"string","minLength":1},"commit_sequence":{"type":"integer","minimum":0},
+      "partition":{"type":"integer","minimum":0},"offset":{"type":"integer","minimum":0},"account_id":{"type":"string","minLength":1},
+      "delta_cents":{"type":"integer"},"effect_key":{"type":"string","minLength":1},"requires_delivery":{"type":"boolean"}}},
+    "transaction":{"type":"object","additionalProperties":false,"required":["transaction_id","commit_sequence","state","events"],"properties":{
+      "transaction_id":{"type":"string","minLength":1},"commit_sequence":{"type":"integer","minimum":0},"state":{"enum":["committed","aborted","uncommitted"]},
+      "events":{"type":"array","items":{"$ref":"#/$defs/event"}}}},
+    "partition":{"type":"object","additionalProperties":false,"required":["partition","known","required_end_exclusive","captured_end_exclusive"],"properties":{
+      "partition":{"type":"integer","minimum":0},"known":{"type":"boolean"},"required_end_exclusive":{"type":"integer","minimum":0},"captured_end_exclusive":{"type":"integer","minimum":0}}},
+    "effect":{"type":"object","additionalProperties":false,"required":["effect_key","applied_count","outbox_present","inbox_present"],"properties":{
+      "effect_key":{"type":"string","minLength":1},"applied_count":{"type":"integer","minimum":0},"outbox_present":{"type":"boolean"},"inbox_present":{"type":"boolean"}}}
+  }
+}
