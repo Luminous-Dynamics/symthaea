@@ -2190,6 +2190,58 @@ mod tests {
     }
 
     #[test]
+    fn multiway_query_macro_scores_prevent_dense_queries_from_dominating() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q2", "r1", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q2", "r2", MultiwayPairwiseResponse::PreferB),
+            multiway_rating("q2", "r3", MultiwayPairwiseResponse::PreferB),
+        ];
+        let predictions = vec![
+            PopulationMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                probabilities: [0.6, 0.1, 0.1, 0.1, 0.1],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q2".to_owned(),
+                probabilities: [0.6, 0.1, 0.1, 0.1, 0.1],
+            },
+        ];
+        let metrics = score_multiway_population(&ratings, &predictions).unwrap();
+        assert!((metrics.brier_score - 0.95).abs() < 1e-12);
+        assert!((metrics.query_macro_brier_score - 0.70).abs() < 1e-12);
+        assert!((metrics.accuracy - 0.25).abs() < 1e-12);
+        assert!((metrics.query_macro_accuracy - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn multiway_scoring_is_invariant_to_rating_and_prediction_row_order() {
+        let ratings = vec![
+            multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferA),
+            multiway_rating("q1", "r2", MultiwayPairwiseResponse::Tie),
+            multiway_rating("q2", "r1", MultiwayPairwiseResponse::Neither),
+        ];
+        let predictions = vec![
+            PopulationMultiwayPrediction {
+                query_id: "q1".to_owned(),
+                probabilities: [0.4, 0.1, 0.4, 0.05, 0.05],
+            },
+            PopulationMultiwayPrediction {
+                query_id: "q2".to_owned(),
+                probabilities: [0.05, 0.05, 0.05, 0.8, 0.05],
+            },
+        ];
+        let first = score_multiway_population(&ratings, &predictions).unwrap();
+        let mut reordered_ratings = ratings.clone();
+        reordered_ratings.reverse();
+        let mut reordered_predictions = predictions.clone();
+        reordered_predictions.reverse();
+        let second =
+            score_multiway_population(&reordered_ratings, &reordered_predictions).unwrap();
+        assert_eq!(first, second);
+    }
+
+    #[test]
     fn multiway_scorer_rejects_missing_and_extra_personalized_predictions() {
         let ratings = vec![multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferB)];
         let missing = vec![PersonalizedMultiwayPrediction {
