@@ -31,7 +31,7 @@ The `fresh_challenges` module adds a bounded F6 challenge generator that reuses 
 
 The public packet never exposes `SwitchEffect`, the root seed, twin-pair commitments or correct plans. The two counterfactual worlds have identical initial observations and share the first optimal action (`UseSwitch`), while their optimal next movement actions differ. This creates an action-equivalent initial decision followed by a decision-sensitive branch after the intervention reveals its consequence. Only one member of each pair is included in a candidate packet, preventing a candidate from observing one twin and reusing the answer on the other.
 
-The generator uses keyed BLAKE3 derivation for reproducible opaque IDs and selection from the evaluator-held seed. Its offline audit regenerates all three artifacts and requires exact equality. Nine generation tests are authored for deterministic regeneration, changed-seed separation, public/sealed field separation, paired optimal-action structure, initial-state equivalence, digest recomputation, artifact-tampering rejection and invalid bounds.
+The generator uses keyed BLAKE3 derivation for reproducible opaque IDs and selection from the evaluator-held seed. Its offline audit regenerates all three artifacts and requires exact equality. Ten generation tests are authored for deterministic regeneration, changed-seed separation, public/sealed field separation, paired optimal-action structure, initial-state equivalence, digest recomputation, artifact-tampering rejection and invalid bounds.
 
 **Scope limitation:** F6 currently has one fixed 3×2 map and two switch mechanisms; the generator varies the action budget within 3–5. It is an end-to-end fixture for challenge-packet, hidden-oracle and paired-world semantics—not a diverse confirmatory benchmark, a proof of task-recipe novelty, or evidence of model generalization. It does not authenticate checkpoint-freeze chronology, source-binary identity, independent generator custody, or sealed-oracle storage. Those must be added by adapting the existing #9548/#9553 freshness artifact boundary rather than recreating it here. The generator currently exposes typed Rust artifacts and an in-process audit; a JSON/CLI interchange adapter and direct integration with the canonical run ledger are not implemented.
 
@@ -93,6 +93,18 @@ The report distinguishes:
 
 This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The current F6 task family contains exactly two in-family mechanisms and no OOD mechanism; OOD detection must remain an explicit future extension, not an implied capability.
 
-Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 9 generator tests, and 8 score/causal-claim tests: 32 authored tests, all unexecuted.
+Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 10 generator tests, and 10 score/causal-claim tests: 35 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
 
 The generator's keyed item IDs and hidden twin-pair commitments are bound to both the evaluator-held seed and the canonical configuration digest. Reusing the same seed with a different batch/config therefore does not silently reuse item identities; a regression test covers this case.
+
+## Candidate-side epistemic claim interface
+
+The GameBench environment crate now exposes two backward-compatible candidate hooks:
+- `set_public_task_ontology` receives the public mechanism-hypothesis and terminal-action IDs before the first decision; the default implementation is a no-op.
+- `epistemic_claim` returns an optional per-history mechanism set and terminal-action commitment; the default is no claim.
+
+The F6 adapter exposes `configure_f6_candidate` to provide only the task's public hypothesis/route ontology and `capture_f6_candidate_claim_checkpoint` to snapshot the optional claim with the exact authenticated event count. The evaluator can then call `evaluate_f6_causal_claim_checkpoints`, which independently replays both hidden mechanisms for every claimed history prefix.
+
+The public F6 task ontology declares `f6.opens_north` / `f6.opens_east` and `route.north` / `route.east`. These are hypotheses and terminal-action labels, not the selected truth. Existing candidate implementations compile without changes because both hooks have safe defaults.
+
+The focused workflow now formats, tests and runs strict Clippy for all three relevant crates: the GameBench environment/candidate API, the transition bridge, and F6 receipt/generator/scoring crate.
