@@ -211,6 +211,12 @@ Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPE
 
 A five-case synthetic fixture and unit tests are committed. It is a smoke baseline, not a validated measure of contemplative skill, spiritual attainment, health, or human behaviour. No high-risk deprivation practices are used. Tests have not been executed here; do not report CI validation until a relevant job completes successfully.
 
+## Multi-objective preference frontiers (experimental)
+
+`src/benchmarks/preference_frontier.rs` provides context-defined objective vectors and a Pareto-frontier evaluator. Callers declare objective IDs, bounds, direction, and optional hard-constraint thresholds. The scorer returns dominance, equivalence on declared objectives, incomparability, or feasibility status; it never blends the vector into a universal score. The frontier builder returns feasible non-dominated options.
+
+This is a decision/evaluation substrate, not a human preference model. Equivalent objective vectors do not prove that raters are indifferent; human judgments, ties, abstentions and consent/context metadata remain separate. Seven source-level unit tests are committed but have not been executed in this environment.
+
 ## Dependencies
 
 This crate depends on:
