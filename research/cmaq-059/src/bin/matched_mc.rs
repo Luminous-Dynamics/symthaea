@@ -55,6 +55,8 @@ struct ArmOutcome {
     first_alarm: Option<u64>,
     feature_coordinates: u64,
     kernel_evaluations: u64,
+    knn_distance_coordinates: u64,
+    knn_sort_comparisons: u64,
     update_latencies_ns: Vec<u64>,
     update_latency_p99_ns: u64,
 }
@@ -237,11 +239,11 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     writeln!(
         raw,
-        "experiment,scenario,replicate,arm,horizon,change_point,first_alarm,is_false_alarm,is_detection,restricted_delay,feature_coordinates,kernel_evaluations,update_latency_p99_ns,seed_sha256,stream_sha256"
+        "experiment,scenario,replicate,arm,horizon,change_point,first_alarm,is_false_alarm,is_detection,restricted_delay,feature_coordinates,kernel_evaluations,knn_distance_coordinates,knn_sort_comparisons,update_latency_p99_ns,seed_sha256,stream_sha256"
     )?;
     writeln!(
         summary,
-        "experiment,scenario,arm,horizon,replicates,alpha,false_alarms,false_alarm_rate,false_alarm_lower,false_alarm_upper,detections,early_alarms,unconditional_power,power_lower,power_upper,restricted_mean_delay,delay_p50,delay_p90,delay_p95,feature_coordinates_total,kernel_evaluations_total,update_latency_p50_ns,update_latency_p99_ns,bandwidth,bandwidth_calibration_stream_sha256"
+        "experiment,scenario,arm,horizon,replicates,alpha,false_alarms,false_alarm_rate,false_alarm_lower,false_alarm_upper,detections,early_alarms,unconditional_power,power_lower,power_upper,restricted_mean_delay,delay_p50,delay_p90,delay_p95,feature_coordinates_total,kernel_evaluations_total,knn_distance_coordinates_total,knn_sort_comparisons_total,update_latency_p50_ns,update_latency_p99_ns,bandwidth,bandwidth_calibration_stream_sha256"
     )?;
     writeln!(
         paired,
@@ -277,6 +279,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             let mut scpt_alarm = None;
             let mut c058_coordinates = 0_u64;
             let mut scpt_kernel_evaluations = 0_u64;
+            let mut scpt_knn_distance_coordinates = 0_u64;
+            let mut scpt_knn_sort_comparisons = 0_u64;
             let mut c058_latencies = Vec::new();
             let mut scpt_latencies = Vec::new();
 
@@ -311,6 +315,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                         let k = configuration.neighbor_count as u64;
                         scpt_kernel_evaluations = scpt_kernel_evaluations
                             .saturating_add(4_u64.saturating_mul(k.saturating_add(k.saturating_mul(k))));
+                        scpt_knn_distance_coordinates = scpt_knn_distance_coordinates
+                            .saturating_add(configuration.distance_coordinates_evaluated as u64);
+                        scpt_knn_sort_comparisons = scpt_knn_sort_comparisons
+                            .saturating_add(configuration.sort_comparisons as u64);
                     }
                     if update.quarantined { scpt_alarm = Some(observation.sequence); }
                 }
@@ -322,6 +330,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 first_alarm: c058_alarm,
                 feature_coordinates: c058_coordinates,
                 kernel_evaluations: 0,
+                knn_distance_coordinates: 0,
+                knn_sort_comparisons: 0,
                 update_latencies_ns: c058_latencies,
                 update_latency_p99_ns: c058_p99,
             };
@@ -329,6 +339,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                 first_alarm: scpt_alarm,
                 feature_coordinates: 0,
                 kernel_evaluations: scpt_kernel_evaluations,
+                knn_distance_coordinates: scpt_knn_distance_coordinates,
+                knn_sort_comparisons: scpt_knn_sort_comparisons,
                 update_latencies_ns: scpt_latencies,
                 update_latency_p99_ns: scpt_p99,
             };
@@ -367,7 +379,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 let latency_p99 = outcome.update_latency_p99_ns;
                 writeln!(
                     raw,
-                    "{EXPERIMENT_ID},{},{replicate},{},{horizon},{change_point},{},{},{},{},{},{},{},{},{}",
+                    "{EXPERIMENT_ID},{},{replicate},{},{horizon},{change_point},{},{},{},{},{},{},{},{},{},{},{}",
                     kind.id(),
                     arm.name(),
                     first_alarm,
@@ -376,6 +388,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                     restricted_delay,
                     outcome.feature_coordinates,
                     outcome.kernel_evaluations,
+                    outcome.knn_distance_coordinates,
+                    outcome.knn_sort_comparisons,
                     latency_p99,
                     stream.seed_sha256,
                     stream.stream_sha256,
@@ -440,6 +454,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                 outcomes.iter().map(|x| x.feature_coordinates).sum::<u64>();
             let kernel_evaluations_total =
                 outcomes.iter().map(|x| x.kernel_evaluations).sum::<u64>();
+            let knn_distance_coordinates_total =
+                outcomes.iter().map(|x| x.knn_distance_coordinates).sum::<u64>();
+            let knn_sort_comparisons_total =
+                outcomes.iter().map(|x| x.knn_sort_comparisons).sum::<u64>();
             let mut latencies = outcomes.iter()
                 .flat_map(|x| x.update_latencies_ns.iter().copied())
                 .collect::<Vec<_>>();
@@ -476,6 +494,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                     String::new(),
                     feature_coordinates_total.to_string(),
                     kernel_evaluations_total.to_string(),
+                    knn_distance_coordinates_total.to_string(),
+                    knn_sort_comparisons_total.to_string(),
                     latency_p50.to_string(),
                     latency_p99.to_string(),
                     format!("{sigma:.12}"),
@@ -507,6 +527,8 @@ fn main() -> Result<(), Box<dyn Error>> {
                     detection.restricted_delay_p95.to_string(),
                     feature_coordinates_total.to_string(),
                     kernel_evaluations_total.to_string(),
+                    knn_distance_coordinates_total.to_string(),
+                    knn_sort_comparisons_total.to_string(),
                     latency_p50.to_string(),
                     latency_p99.to_string(),
                     format!("{sigma:.12}"),
