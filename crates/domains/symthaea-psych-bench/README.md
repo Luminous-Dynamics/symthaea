@@ -192,7 +192,7 @@ support have been registered.
 
 The experimental aesthetic scorers live in:
 - `src/benchmarks/aesthetic.rs`: population ordinal distributions and known-user ordinal predictions. A strict long-form CSV adapter accepts explicit item/rater/rating columns and a 0-based or 1-based scale offset. It also provides deterministic participant-held-out, stimulus-group-held-out and crossed participant×stimulus splits. Supply parent stimulus-group IDs so transformed variants remain in the same fold; inconsistent mappings fail closed. The module currently contains 14 source-level tests (not executed).
-- `src/benchmarks/aesthetic_preference.rs`: binary pairwise population/personalized scoring, an adapter for the native `symthaea-aesthetic::TasteModel`, covariance estimation, and cost-aware active query selection.
+- `src/benchmarks/aesthetic_preference.rs`: binary pairwise population/personalized scoring, an adapter for the native `symthaea-aesthetic::TasteModel`, covariance estimation, and cost-aware active query selection. It also provides a separate five-outcome (A/B/tie/neither/insufficient-context) scorer; the native TasteModel update remains binary.
 
 The active acquisition policies are:
 - `FisherDOptimal`: local logistic/Fisher D-optimal gain using the four native preference dimensions (order, complexity, harmony, Birkhoff), with a greedy expected covariance update to reduce redundant questions in a batch.
@@ -201,7 +201,7 @@ The active acquisition policies are:
 
 The Fisher selector is a Laplace/Fisher approximation, not exact Bayesian expected information gain. Batch planning does not condition on the human's actual response; a sequential experiment must collect each response, refit the TasteModel, and update covariance before asking the next question. Cost units are internal until calibrated to user effort.
 
-Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation. The module also includes `run_active_preference_session`, an offline sequential replay harness that chooses one comparison, only then reads the evaluator-held answer, updates the target-user TasteModel, and records held-out metrics at query counts 0…N. A test verifies that changing held-out labels cannot change acquisition order. The preference module currently contains 24 source-level tests.
+Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation. The module also includes `run_active_preference_session`, an offline sequential replay harness that chooses one comparison, only then reads the evaluator-held answer, updates the target-user TasteModel, and records held-out metrics at query counts 0…N. A test verifies that changing held-out labels cannot change acquisition order. The preference module currently contains 28 source-level tests.
 
 Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPEC_v0.1.md`.
 
