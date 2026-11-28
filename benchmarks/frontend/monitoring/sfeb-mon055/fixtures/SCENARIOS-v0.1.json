@@ -1,0 +1,28 @@
+{
+  "version": "MON-055-scenarios-v0.1",
+  "oracle_contract": "MON-055-v0.1",
+  "base_fixture": "BASE-TRANSFER-v0.1.json",
+  "cases": [
+    {"id":"positive-transfer","mutation":"none","expected_disposition":"qualified","expected_finding":""},
+    {"id":"missing-committed-event","mutation":"drop-one-captured-event","expected_disposition":"blocked","expected_finding":"missing_committed_event"},
+    {"id":"duplicate-transport-delivery","mutation":"duplicate-one-captured-event","expected_disposition":"blocked","expected_finding":"duplicate_captured_event"},
+    {"id":"partial-transaction","mutation":"drop-one-captured-event","expected_disposition":"blocked","expected_finding":"transaction_not_closed"},
+    {"id":"uncommitted-event-included","mutation":"include-uncommitted-event","expected_disposition":"blocked","expected_finding":"uncommitted_transaction_included"},
+    {"id":"aborted-event-included","mutation":"include-aborted-event","expected_disposition":"blocked","expected_finding":"aborted_transaction_included"},
+    {"id":"post-cut-event-included","mutation":"include-post-cut-event","expected_disposition":"blocked","expected_finding":"post_cut_event_included"},
+    {"id":"truncated-partition","mutation":"truncate-partition-one","expected_disposition":"blocked","expected_finding":"partition_capture_truncated"},
+    {"id":"unknown-partition-boundary","mutation":"unknown-partition-zero","expected_disposition":"indeterminate","expected_finding":"unknown_partition_boundary"},
+    {"id":"unknown-commit-cut","mutation":"unknown-cut","expected_disposition":"indeterminate","expected_finding":"unknown_recovery_cut"},
+    {"id":"incomplete-source-inventory","mutation":"incomplete-inventory","expected_disposition":"indeterminate","expected_finding":"source_inventory_incomplete"},
+    {"id":"mutated-event-payload","mutation":"mutate-captured-amount","expected_disposition":"blocked","expected_finding":"event_payload_or_binding_mismatch"},
+    {"id":"incorrect-account-projection","mutation":"mutate-projected-balance","expected_disposition":"blocked","expected_finding":"business_projection_mismatch"},
+    {"id":"ghost-projection-account","mutation":"add-ghost-account","expected_disposition":"blocked","expected_finding":"business_projection_mismatch"},
+    {"id":"duplicate-business-effect","mutation":"duplicate-effect-application","expected_disposition":"blocked","expected_finding":"effect_not_exactly_once"},
+    {"id":"missing-inbox-proof","mutation":"remove-inbox-proof","expected_disposition":"blocked","expected_finding":"missing_inbox_evidence"},
+    {"id":"ghost-business-effect","mutation":"add-ghost-effect","expected_disposition":"blocked","expected_finding":"ghost_effect_application"},
+    {"id":"per-partition-order-regression","mutation":"reverse-partition-zero","expected_disposition":"blocked","expected_finding":"partition_order_regression"},
+    {"id":"event-beyond-capture-end","mutation":"move-captured-event-past-end","expected_disposition":"blocked","expected_finding":"captured_event_outside_capture_boundary"},
+    {"id":"unsupported-contract-version","mutation":"change-contract-version","expected_disposition":"indeterminate","expected_finding":"contract_version_mismatch"},
+    {"id":"unknown-does-not-hide-corruption","mutation":"unknown-cut-and-drop-event","expected_disposition":"blocked","expected_finding":"missing_committed_event"}
+  ]
+}
