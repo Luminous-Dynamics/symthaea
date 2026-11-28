@@ -227,3 +227,20 @@ Pinned candidate sources:
 Real labels support event recall, localization, lead time, false alerts per hour/run, operator burden and missingness coverage. They do not establish the direct conditional paired-equality null or independently prove anytime Type-I validity. Any construction of sensor pairs must explain their conditional pairing semantics rather than assuming colocated channels are exchangeable.
 
 For industrial event evaluation, prohibit point adjustment that credits an alarm anywhere in a long anomalous segment as perfect detection. Report event-level recall, first-alarm delay, false-alert count, alert duration/fragmentation and missed-event cost with frozen thresholds and partitions.
+
+
+## 15. Executable manifest validator — current implementation increment
+
+The branch now contains `research/cmaq-063`, a Rust validator with:
+- strict `CMAQ-063-MANIFEST-V1` deserialization (`deny_unknown_fields`);
+- exact complete Cartesian-grid validation and duplicate/unknown-cell rejection;
+- arm code SHA, dependency-lock, runtime-environment, policy and configuration digests;
+- scenario generator-code, DGP/configuration and optional source-data manifest digests;
+- exact rational alpha validation and confirmatory minimum independent-unit counts;
+- source/common-cause-block digest requirements and arm-independent paired-stream seed contract;
+- domain-separated SHA-256 of the complete manifest;
+- deterministic negative tests and a minimal smoke fixture.
+
+The lockfile, policy, runtime environment and scenario-configuration fields are required, not inferred from a label. The optional source-data manifest is included when a real-source adapter is used.
+
+This validator is a declaration/consistency gate only. It cannot establish that the declared artifact was actually executed, that the data blocks are independent, or that a method's conditional e-process assumptions hold. Actual execution receipts must be reconciled against these declarations before results enter C063's report.
