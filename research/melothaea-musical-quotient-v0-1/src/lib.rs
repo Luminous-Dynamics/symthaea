@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 pub const PITCH_CLASS_COUNT: u8 = 12;
 
 /// Runtime search pruning is deliberately disabled in this first adapter.
-pub const RUNTIME_PRUNING_AUTHORIZED_V0_1: bool = false;
+pub fn runtime_pruning_authorized_v0_1() -> bool {
+    false
+}
 
 /// A validated pitch class in C12.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -809,6 +811,6 @@ mod tests {
 
     #[test]
     fn v0_never_authorizes_production_pruning() {
-        assert!(!RUNTIME_PRUNING_AUTHORIZED_V0_1);
+        assert!(!runtime_pruning_authorized_v0_1());
     }
 }
