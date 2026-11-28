@@ -103,12 +103,14 @@ impl std::error::Error for TasteModelAdapterError {}
 #[derive(Debug, Clone)]
 pub struct TasteModelPairwiseAdapter {
     model: TasteModel,
+    covariance_observations: Vec<PreferenceCovarianceObservation>,
 }
 
 impl TasteModelPairwiseAdapter {
     pub fn new() -> Self {
         Self {
             model: TasteModel::new(),
+            covariance_observations: Vec::new(),
         }
     }
 
@@ -127,6 +129,12 @@ impl TasteModelPairwiseAdapter {
             return Err(TasteModelAdapterError::InvalidConfidence(confidence));
         }
 
+        let feature_difference = [
+            f64::from(item_a.order - item_b.order),
+            f64::from(item_a.complexity - item_b.complexity),
+            f64::from(item_a.harmony - item_b.harmony),
+            f64::from(item_a.birkhoff - item_b.birkhoff),
+        ];
         match choice {
             PairwiseChoice::A => {
                 self.model
@@ -137,6 +145,11 @@ impl TasteModelPairwiseAdapter {
                     .train_pairwise(item_b, item_a, confidence, source);
             }
         }
+        self.covariance_observations
+            .push(PreferenceCovarianceObservation {
+                feature_difference,
+                confidence_weight: f64::from(confidence),
+            });
         Ok(())
     }
 
@@ -177,6 +190,24 @@ impl TasteModelPairwiseAdapter {
             query_id: query_id.to_owned(),
             probability_a: f64::from(probability_a),
         })
+    }
+
+    /// Estimate the local preference-parameter covariance from the
+    /// adapter's own pairwise training history and current TasteModel weights.
+    pub fn estimate_covariance(
+        &self,
+        prior_precision: f64,
+    ) -> Result<PreferenceCovariance, CovarianceEstimationError> {
+        let weights = self.model.weights().map(f64::from);
+        estimate_preference_covariance(
+            &weights,
+            &self.covariance_observations,
+            prior_precision,
+        )
+    }
+
+    pub fn covariance_observations(&self) -> usize {
+        self.covariance_observations.len()
     }
 
     pub fn examples_seen(&self) -> usize {
@@ -1204,6 +1235,28 @@ mod tests {
         assert!(prediction.probability_a > 0.9);
         assert_eq!(adapter.source_count(PreferenceSource::Human), 100);
         assert_eq!(adapter.source_count(PreferenceSource::SelfCritic), 0);
+    }
+
+    #[test]
+    fn taste_model_adapter_estimates_covariance_from_its_training_history() {
+        let mut adapter = TasteModelPairwiseAdapter::new();
+        let preferred = AestheticScore::uniform(0.9);
+        let rejected = AestheticScore::uniform(0.1);
+        for _ in 0..10 {
+            adapter
+                .train_pairwise(
+                    &preferred,
+                    &rejected,
+                    PairwiseChoice::A,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+        }
+        assert_eq!(adapter.covariance_observations(), 10);
+        let covariance = adapter.estimate_covariance(1.0).unwrap();
+        assert!(covariance[0][0] < 1.0);
+        assert!(covariance[1][1] < 1.0);
     }
 
     #[test]
