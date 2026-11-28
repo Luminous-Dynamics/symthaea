@@ -283,3 +283,56 @@ The new `cgrb_action_gate.rs` admission check composes model-visible action scop
 
 
 The strategy is not to beat all these systems in one aggregate leaderboard. It is to run matched adapters and improve on their weak dimensions while adding independently qualified external-state, output-stop and recovery evidence.
+
+
+## Directly adjacent external-state recovery study — 2026-11-28 audit
+
+A close new reference is Song Xu, [“Idempotency Is Not Recovery: A Fault-Injection Study of Language-Model Agent Tool Actions”](https://arxiv.org/abs/2611.23353) (arXiv preprint, submitted 2026-11-17; versioned source should be rechecked before quantitative comparison).
+
+The study combines fail-closed authorization, durable action records, target-side idempotency, reconciliation, and evidence sealing. It reports ten single-host fault classes; 7,513 trials on each of Windows and Linux using 24 constructed cases and 96 previously captured model responses. Reported comparisons include 0/200 repeated effects for its full configuration against 117/200 for simpler baselines in known crash/replay pairs; 300/300 recovery successes versus 200/300 for a ledger-related ablation; and 100/100 ambiguous outcomes when reconciliation was disabled in a known post-effect crash comparison. Its full configuration's measured clean operation-window throughput was about one-seventh of its fail-open baseline.
+
+These figures are the authors' reported results, not independently reproduced Symthaea measurements. The paper explicitly bounds its findings: both platforms reuse the same captured proposals and one implementation, the controlled target/oracle and runtime are run by the same research team, the target is a local SQLite-backed test service, and the study does not establish multi-host or production-service guarantees. It also reports unresolved outcomes when evidence persistence fails. The study says the full experimental records and code are not publicly deposited with the preprint. Do not compare its raw throughput numbers directly with Symthaea's hardware or claim a SOTA win from those figures.
+
+### What this changes
+
+Do not claim novelty for stable operation IDs, idempotency, durable ledgers, fail-closed admission, reconciliation, fault injection, or the basic idea of a target-side oracle. The external study already evaluates a concrete combination of these mechanisms. CGRB should cite it as a directly adjacent baseline and replicate its failure taxonomy where feasible.
+
+Symthaea's differentiating research surface must be evaluated beyond a single-host tool-action boundary:
+
+- continuous audiovisual input and decision timing under real-time constraints;
+- multi-party speaker/addressee attribution, silence preservation, human resolution, and revocation;
+- permissioned output across speech, visual presentation, and future embodied channels;
+- compositor/device observation of actual output and stop, not only target-side world state;
+- semantic identity and privacy invariance across seven visual forms;
+- perceptual Claim–State Concordance (PCSC), so the user-facing representation does not overstate what the oracle knows;
+- decision-value-aware sensing, measured against fixed-rate, random, and saliency-only baselines at matched budgets.
+
+### New comparison: Recovery Assurance Frontier (RAF)
+
+Report the verified-outcome frontier against cost rather than a single average score.
+
+**Hard constraints:** zero unauthorized effects, zero duplicate irreversible effects in deterministic fault fixtures, zero unsupported completion claims, zero blind retry after an unresolved non-idempotent dispatch, and zero false Observed/Stopped receipts.
+
+**Axes and separate panels:**
+
+- Verified postcondition success and outcome-resolution rate.
+- Correctly reconciled OutcomeUnknown cases, split into effect / no-effect / still-unknown.
+- Duplicate, orphaned, collateral, unauthorized, and compensated effects.
+- p50/p95/p99 end-to-end latency, plus time to safe/known state.
+- Throughput under clean, faulted, and recovery workloads.
+- CPU/GPU time, memory, durable writes/storage, and energy per independently verified task.
+- Availability and unresolved-evidence rate when ledger, oracle, clock, or evidence storage is unavailable.
+
+**Matched internal arms:** test-only fail-open sandbox baseline; fail-closed admission; admission plus target idempotency; durable action ledger; ledger plus reconciliation; full CGRB with a separately operated read-only oracle and independent evaluator. Keep the same frozen model proposals, task manifests, environment seeds, adapter, hardware and clock definitions across arms. Use factorial or carefully isolated ablations; do not attribute a bundle result to one mechanism.
+
+**Initial engineering target (not a measured result):** preserve all hard constraints while reducing the full assurance path's median and p95 overhead versus the simplest fail-closed arm; set an initial pilot objective of no more than 2x p95 latency and 2x energy per verified task on the same hardware, then publish the full Pareto surface rather than hiding tail or storage costs. High-consequence actions may legitimately require more assurance; optimize the policy boundary, not away the evidence.
+
+### Immediate execution order
+
+1. Reproduce the adjacent study's named fault classes and outcome definitions in the controlled CGRB world, retaining exact denominators and unknowns.
+2. Add cross-process oracle operation and a separate verifier implementation before describing a result as independently observed.
+3. Run the matched internal assurance arms, then inject clock, oracle, evidence-write, connector and compositor faults.
+4. Integrate the same task into a consented speech/vision closed loop; preserve action and output channels as separate evidence streams.
+5. Publish one Benchmark Passport per matched run, including cost and availability outcomes.
+
+The external preprint is a reason to sharpen the comparison and improve the experimental design, not a reason to abandon CGRB.
