@@ -92,4 +92,7 @@ The seed key remains exactly `(experiment_id, scenario_id, replicate_id)`; algor
 
 The JSONL writer is streaming and has a fail-closed maximum of 50 million rows. A domain-separated plan digest binds the manifest digest and every serialized row. The summary reports planned rows and the number of unique scenario/replicate seed keys. Deterministic tests verify byte-identical replay and arm-independent seed equality.
 
+For a source/common-cause-block manifest, plan rows set `stream_seed_sha256` to null and bind the pinned source-block manifest digest instead. The plan summary reports `unique_independent_unit_keys`; it does not invent a PRNG seed for externally observed blocks. Generated full-horizon replicates receive the C059 V1 seed.
+
+
 The CI smoke fixture now generates and uploads both the JSONL plan and machine-readable plan summary. This demonstrates plan construction only; it does not execute detectors or qualify their statistical behavior.
