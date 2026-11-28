@@ -1,0 +1,15 @@
+# MEL-HEAR-017 temporal source/event graph evaluator v0.1
+
+Standalone Rust evaluator for evidence-bound temporal source/event graphs.
+
+Qualification commands (Rust 1.96.0):
+
+    cargo fmt --all -- --check
+    cargo test --locked --all-targets
+    cargo clippy --locked --all-targets -- -D warnings
+
+The committed fixture is synthetic. It checks contract and evaluator behavior only; it does not contain audio, run a perception model, or establish real-world grouping capability.
+
+V0.1 matches component and event nodes by sample-time support IoU using maximum-weight bipartite assignment. Frequency support is validated against Nyquist but is not part of the matching score. Source nodes are matched from mapped component membership. Relation scoring uses typed endpoints and source/component/event witnesses. Reference records are evaluator-only and must never be sent to the model.
+
+The report separates component discovery, event discovery, source association, relation edges, event composition, event continuation and identifiability. Stem reconstruction scores are deliberately outside this evaluator.
