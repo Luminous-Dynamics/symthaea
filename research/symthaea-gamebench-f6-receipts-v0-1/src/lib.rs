@@ -63,6 +63,26 @@ pub struct F6AuthenticatedEvent {
 }
 
 impl F6AuthenticatedEvent {
+    /// Hexadecimal representation for the domain-specific transition adapter.
+    /// This is the full signed event commitment, not an independent signature.
+    pub fn event_digest_hex(&self) -> String {
+        bytes_to_hex(&self.event_hash)
+    }
+
+    /// A distinct commitment to transition semantics inside the signed event.
+    /// Its authenticity still derives from the enclosing event signature.
+    pub fn transition_trace_digest_hex(&self) -> String {
+        bytes_to_hex(&self.transition_trace_digest)
+    }
+
+    pub fn before_observation_digest_hex(&self) -> String {
+        bytes_to_hex(&self.before_observation_digest)
+    }
+
+    pub fn after_observation_digest_hex(&self) -> String {
+        bytes_to_hex(&self.after_observation_digest)
+    }
+
     /// Versioned canonical binary encoding. No Debug/JSON serialization is used.
     /// Option-like fields are not present in v1; every field has one exact encoding.
     pub fn canonical_bytes(&self) -> Vec<u8> {
@@ -605,6 +625,16 @@ fn status_tag(status: TerminalStatus) -> u8 {
     }
 }
 
+fn bytes_to_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(HEX[usize::from(byte >> 4)] as char);
+        output.push(HEX[usize::from(byte & 0x0f)] as char);
+    }
+    output
+}
+
 fn write_string(bytes: &mut Vec<u8>, value: &str) {
     bytes.extend_from_slice(&(value.len() as u64).to_be_bytes());
     bytes.extend_from_slice(value.as_bytes());
@@ -785,9 +815,10 @@ mod tests {
             ),
             Err(F6ReceiptError::EventHashMismatch { sequence: 0 })
                 | Err(F6ReceiptError::EventInvariantViolation { sequence: 0, .. })
+                | Err(F6ReceiptError::TransitionTraceDigestMismatch { sequence: 0 })
         ));
 
-        let mut bad_observation = event;
+        let mut bad_observation = event.clone();
         bad_observation.after_observation.north_gate_open = false;
         let bad_observation_events = vec![bad_observation];
         let bad_observation_context = verification_context(&bad_observation_events);
@@ -798,6 +829,45 @@ mod tests {
                 &bad_observation_context,
             ),
             Err(F6ReceiptError::ObservationDigestMismatch { sequence: 0 })
+        ));
+    }
+
+    #[test]
+    fn transition_trace_commitment_and_adapter_digests_are_stable_hex() {
+        let mut executor = executor(SwitchEffect::OpenNorthGate);
+        let event = executor
+            .step("switch", HiddenAction::UseSwitch)
+            .expect("switch");
+
+        assert_eq!(event.event_digest_hex().len(), 64);
+        assert_eq!(event.transition_trace_digest_hex().len(), 64);
+        assert_eq!(event.before_observation_digest_hex().len(), 64);
+        assert_eq!(event.after_observation_digest_hex().len(), 64);
+        assert_ne!(
+            event.event_digest_hex(),
+            event.transition_trace_digest_hex()
+        );
+        assert!(event.event_digest_hex().bytes().all(|byte| {
+            byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
+        }));
+
+        // Even a holder of the signing key cannot silently rewrite transition
+        // semantics while leaving the transition-specific commitment unchanged.
+        let mut altered_trace = event;
+        altered_trace.moved = true;
+        altered_trace.event_hash = hash_event(&altered_trace);
+        altered_trace.signature = executor
+            .signing_key
+            .sign(&altered_trace.event_hash)
+            .to_bytes();
+        let events = std::slice::from_ref(&altered_trace);
+        assert!(matches!(
+            verify_f6_chain(
+                events,
+                &executor.verifying_key(),
+                &verification_context(events),
+            ),
+            Err(F6ReceiptError::TransitionTraceDigestMismatch { sequence: 0 })
         ));
     }
 
