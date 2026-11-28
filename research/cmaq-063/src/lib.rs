@@ -183,9 +183,7 @@ impl QualificationManifest {
         }
 
         let mut arm_ids = HashSet::new();
-        let mut guarantee_classes = HashSet::new();
         for arm in &self.arms {
-            guarantee_classes.insert(arm.guarantee_class);
             if !valid_identifier(&arm.arm_id) || !arm_ids.insert(arm.arm_id.as_str()) {
                 issues.push(ManifestIssue::new("arm_id", format!("invalid or duplicate arm ID: {}", arm.arm_id)));
             }
@@ -230,6 +228,17 @@ impl QualificationManifest {
 
         let mut scenario_ids = HashSet::new();
         for scenario in &self.scenarios {
+            if self.independence_unit == IndependenceUnit::SourceCommonCauseBlock
+                && scenario.source_data_manifest_sha256.is_none()
+            {
+                issues.push(ManifestIssue::new(
+                    "source_data_manifest_required",
+                    format!(
+                        "source/common-cause scenario {} must pin an external data/source manifest",
+                        scenario.scenario_id
+                    ),
+                ));
+            }
             if !valid_identifier(&scenario.scenario_id)
                 || !scenario_ids.insert(scenario.scenario_id.as_str())
             {
@@ -1011,6 +1020,17 @@ pub fn validate_execution_receipts(
         }
     }
 
+    if independent_units.len() as u64 != expected_plan.unique_independent_unit_keys {
+        issues.push(ManifestIssue::new(
+            "independent_unit_count_mismatch",
+            format!(
+                "receipt set contains {} independent units; plan requires {}",
+                independent_units.len(),
+                expected_plan.unique_independent_unit_keys
+            ),
+        ));
+    }
+
     if issues.is_empty() {
         Ok(ExecutionReceiptSummary {
             schema_version: EXECUTION_RECEIPT_SUMMARY_SCHEMA_VERSION.to_string(),
@@ -1493,6 +1513,15 @@ mod tests {
         manifest.scenarios[0].source_data_manifest_sha256 = Some("bad".into());
         let errors = manifest.validate().unwrap_err();
         assert!(errors.iter().any(|error| error.code == "source_data_manifest_sha256"));
+    }
+
+    #[test]
+    fn source_block_mode_requires_external_source_manifest_per_scenario() {
+        let mut manifest = two_arm_manifest_with_two_replicates();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        manifest.source_block_manifest_sha256 = Some("a".repeat(64));
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "source_data_manifest_required"));
     }
 
     #[test]
