@@ -892,10 +892,13 @@ fn enumerate_node(
 ) -> Result<Vec<EnumeratedPolicy>, SequentialOracleError> {
     bump_enumeration(work)?;
 
-    let mut stop_value = f64::INFINITY;
-    let mut stop_decision: Option<String> = None;
+    // Preserve every terminal decision, not only the minimax representative.
+    // The minimax API below still chooses the same first minimum-loss decision,
+    // but decision-sufficiency analysis must see tied alternatives: a common
+    // optimal action can otherwise disappear behind a lexicographic tie-break.
     let mut ordered_decisions = problem.decision_ids.clone();
     ordered_decisions.sort();
+    let mut all_policies = Vec::with_capacity(ordered_decisions.len());
     for decision_id in &ordered_decisions {
         let mut worst = 0.0_f64;
         for state_id in possible_states {
@@ -910,25 +913,18 @@ fn enumerate_node(
                 })?;
             worst = worst.max(loss);
         }
-        let is_better = match &stop_decision {
-            None => true,
-            Some(current_id) => {
-                worst < stop_value || (worst == stop_value && decision_id < current_id)
-            }
-        };
-        if is_better {
-            stop_value = worst;
-            stop_decision = Some(decision_id.clone());
-        }
+        bump_enumeration(work)?;
+        all_policies.push(EnumeratedPolicy {
+            loss: worst,
+            policy: SequentialPolicyNode::Stop {
+                decision_id: decision_id.clone(),
+                worst_case_terminal_loss: worst,
+            },
+        });
     }
-    let stop_decision = stop_decision.ok_or(SequentialOracleError::EmptyDecisionSet)?;
-    let mut all_policies = vec![EnumeratedPolicy {
-        loss: stop_value,
-        policy: SequentialPolicyNode::Stop {
-            decision_id: stop_decision,
-            worst_case_terminal_loss: stop_value,
-        },
-    }];
+    if all_policies.is_empty() {
+        return Err(SequentialOracleError::EmptyDecisionSet);
+    }
     if actions_left == 0 {
         return Ok(all_policies);
     }
@@ -1006,6 +1002,49 @@ fn enumerate_node(
         }
     }
     Ok(all_policies)
+}
+
+/// Enumerate every complete bounded contingent policy, retaining every
+/// terminal decision at each leaf (including tied alternatives).
+///
+/// This is evaluator-only and can grow exponentially. It reuses the existing
+/// independently structured exhaustive policy-tree enumerator; it does not
+/// introduce a second planner or expose policy/support to candidates.
+pub fn enumerate_sequential_policy_candidates(
+    problem: &SequentialRobustProblem,
+) -> Result<Vec<SequentialPolicyValue>, SequentialOracleError> {
+    validate(problem)?;
+    let mut possible_states = problem.state_ids.clone();
+    possible_states.sort();
+    let (current_minimax_loss, _) = terminal_minimax(problem, &possible_states)?;
+    let mut work = 0;
+    let policies = enumerate_node(
+        problem,
+        &possible_states,
+        &problem.initial_protocol_state_id,
+        &problem.resource_budget,
+        problem.current_step,
+        problem.maximum_actions,
+        &mut work,
+    )?;
+    let explored_nodes = work;
+    let mut values = Vec::with_capacity(policies.len());
+    for candidate in policies {
+        let terminal_resource_paths =
+            terminal_resource_paths(problem, &candidate.policy, &possible_states)?;
+        values.push(SequentialPolicyValue {
+            current_minimax_loss,
+            current_risk_gate_passed: current_minimax_loss
+                <= problem.maximum_worst_case_loss + VALUE_TOLERANCE,
+            worst_case_terminal_loss: candidate.loss,
+            policy_terminal_risk_gate_passed: candidate.loss
+                <= problem.maximum_worst_case_loss + VALUE_TOLERANCE,
+            terminal_resource_paths,
+            explored_nodes,
+            policy: candidate.policy,
+        });
+    }
+    Ok(values)
 }
 
 /// Exhaustive policy-tree oracle for tiny finite worlds. It is intentionally
