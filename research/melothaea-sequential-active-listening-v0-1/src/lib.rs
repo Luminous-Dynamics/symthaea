@@ -350,13 +350,12 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
             });
         }
         canonical_outcomes.sort_by(|a, b| a.id.cmp(&b.id));
-        for (index, hypothesis_id) in hypothesis_ids.iter().enumerate() {
+        for (index, _hypothesis_id) in hypothesis_ids.iter().enumerate() {
             let total: f64 = canonical_outcomes
                 .iter()
                 .map(|outcome| outcome.likelihoods[index])
                 .sum();
             if (total - 1.0).abs() > EPS {
-                let _ = hypothesis_id;
                 return Err(PlannerError::IncompleteLikelihoodTable);
             }
         }
