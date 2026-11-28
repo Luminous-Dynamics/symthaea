@@ -8,14 +8,16 @@ use cmaq_063_unified_qualification::{parse_and_validate, write_plan_jsonl};
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
-    let manifest_path = args.next().ok_or(
-        "usage: plan_manifest <manifest.json> <plan.jsonl>"
-    )?;
-    let plan_path = args.next().ok_or(
-        "usage: plan_manifest <manifest.json> <plan.jsonl>"
-    )?;
+    let usage = || {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "usage: plan_manifest <manifest.json> <plan.jsonl>",
+        )
+    };
+    let manifest_path = args.next().ok_or_else(usage)?;
+    let plan_path = args.next().ok_or_else(usage)?;
     if args.next().is_some() {
-        return Err("usage: plan_manifest <manifest.json> <plan.jsonl>".into());
+        return Err(usage().into());
     }
 
     let json = fs::read_to_string(&manifest_path)?;
