@@ -76,6 +76,8 @@ pub struct F6SealedTaskTruth {
     pub twin_pair_commitment: [u8; 32],
     pub selected_hidden_effect: SwitchEffect,
     pub counterfactual_twin_effect: SwitchEffect,
+    /// Evaluator-only out-of-family alternative, omitted from the public hypothesis ontology.
+    pub out_of_family_control_effect: SwitchEffect,
     pub selected_optimal_action_sequences: Vec<Vec<HiddenAction>>,
     pub twin_optimal_action_sequences: Vec<Vec<HiddenAction>>,
 }
@@ -324,6 +326,7 @@ pub fn generate_f6_fresh_challenges(
             twin_pair_commitment: pair_commitment,
             selected_hidden_effect: selected_effect,
             counterfactual_twin_effect: twin_effect,
+            out_of_family_control_effect: SwitchEffect::OpenNeitherGate,
             selected_optimal_action_sequences: selected_plans,
             twin_optimal_action_sequences: twin_plans,
         });
@@ -529,6 +532,7 @@ fn sealed_oracle_digest(oracle: &F6SealedOracle) -> [u8; 32] {
         bytes.extend_from_slice(&truth.twin_pair_commitment);
         bytes.push(effect_tag(truth.selected_hidden_effect));
         bytes.push(effect_tag(truth.counterfactual_twin_effect));
+        bytes.push(effect_tag(truth.out_of_family_control_effect));
         write_sequences(&mut bytes, &truth.selected_optimal_action_sequences);
         write_sequences(&mut bytes, &truth.twin_optimal_action_sequences);
     }
@@ -788,6 +792,27 @@ mod tests {
             bad_oracle.sealed_oracle.task_truth[0].counterfactual_twin_effect;
         assert_eq!(
             audit_f6_fresh_challenge_batch(&config, &bad_oracle),
+            Err(F6FreshGenerationError::RegenerationMismatch)
+        );
+    }
+
+    #[test]
+    fn sealed_out_of_family_control_is_committed_but_absent_from_public_ontology() {
+        let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
+        for truth in &batch.sealed_oracle.task_truth {
+            assert_eq!(
+                truth.out_of_family_control_effect,
+                SwitchEffect::OpenNeitherGate
+            );
+        }
+        let public = format!("{:?}", batch.public_packet);
+        assert!(!public.contains("OpenNeitherGate"));
+        assert!(!public.contains("no-gate"));
+        let mut tampered = batch.clone();
+        tampered.sealed_oracle.task_truth[0].out_of_family_control_effect =
+            SwitchEffect::OpenNorthGate;
+        assert_eq!(
+            audit_f6_fresh_challenge_batch(&config(), &tampered),
             Err(F6FreshGenerationError::RegenerationMismatch)
         );
     }
