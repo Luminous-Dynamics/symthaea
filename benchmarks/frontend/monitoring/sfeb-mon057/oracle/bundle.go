@@ -137,6 +137,7 @@ func Evaluate(in Input) Result {
 			continue
 		}
 		rr.ProofDigest=p.Digest;rr.ExpiresAtUnix=p.ExpiresAtUnix
+		switch p.Status { case ProofQualified: rr.Disposition=Qualified; case ProofBlocked: rr.Disposition=Blocked; case ProofIndeterminate: rr.Disposition=Indeterminate; default: rr.Disposition=Indeterminate }
 		if p.ContractVersion==""||p.Digest==""{
 			rr.Disposition=Indeterminate;rr.Findings=append(rr.Findings,"missing_proof_identity")
 			if isRequired{leaseComplete=false}
