@@ -36,3 +36,16 @@ Deterministic tests cover same-map use, pair-order sign symmetry, pair-order-inv
 No local Rust compiler was available during authoring. The exact-head workflow runs formatting, tests, and strict Clippy. Before integrating with CMAQ-057/058, add an end-to-end test that commits evidence first, then commits the encoder version, and a negative control that intentionally uses the next version on the current pair and is rejected by the transaction coordinator.
 
 The next benchmark should compare fixed Fourier, fixed random neural, and previsible-adaptive encoders on identical streams. Report null calibration, power, restricted delay, clipping rate, feature compute, update cost, memory, and worst-family regressions. Do not claim SOTA based on this API or synthetic wiring tests.
+
+
+## Pair-bound evidence receipts
+
+The crate now exposes an additive receipt-bound path:
+
+1. `encode_pair` binds sequence, ordered raw-pair digest, encoder version/digest and the exact encoded payload digest.
+2. `prepare_next_version_for_pair` revalidates the raw and encoded payloads before staging the next version.
+3. `commit_after_evidence_receipt` sends a typed request to the parent evidence adapter and advances only when the returned receipt echoes sequence, raw/encoded pair digests, current encoder identity and staged next-version digest, and contains valid factor/trace SHA-256 digests.
+
+Tests cover raw-pair substitution, encoded-payload tampering, mismatched parent receipts, and attempts to use the receipt path with an unbound update. The older boolean callback remains as a compatibility/testing path; parent integrations should use the typed receipt method.
+
+The receipt is an identity-binding contract, not a digital signature. The parent adapter must only return it after the evidence record is durably committed, and must source factor/trace digests from that committed record.
