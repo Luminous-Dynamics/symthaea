@@ -170,7 +170,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 17,
+      "source_test_count": 18,
       "test_execution_status": "not_executed",
       "metric_families": [
         "spearman_rho",
@@ -190,7 +190,9 @@
         "rater_preserving_csv_ingestion",
         "consensus_target_spearman",
         "consensus_target_mae_rmse",
-        "per_item_listener_count"
+        "per_item_listener_count",
+        "mean_squared_error",
+        "generator_macro_mean_squared_error"
       ],
       "dataset_adapters": [],
       "pending": [
