@@ -19,8 +19,8 @@ mod response;
 use std::fmt;
 
 const SCALE: i128 = 1_000_000_000_000_000_000;
-const MAX_ABS_Z: i128 = SCALE;
-const MAX_ERF_ARGUMENT: i128 = 708_000_000_000_000_000;
+const MAX_ABS_Z: i128 = 2_400_000_000_000_000_000;
+const MAX_ERF_ARGUMENT: i128 = 1_698_000_000_000_000_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Error {
@@ -332,25 +332,24 @@ fn normal_constants() -> Exact<NormalConstants> {
     })
 }
 
-/// Enclose erf(x) for 0 <= x <= 0.708. Its alternating-series terms decrease
-/// throughout this interval. The 24-term partial sum is a lower bound; the
-/// 25-term partial sum is an upper bound.
+/// Enclose erf(x) for 0 <= x <= 1.698. The ratio of consecutive term
+/// magnitudes is x^2*(2n+1)/((n+1)*(2n+3)), which is < 1 throughout this
+/// domain. The partial sum through n=31 is a lower bound and through n=32
+/// is an upper bound. Terms are updated by a ratio recurrence to avoid
+/// overflow from directly forming large powers and factorials.
 fn erf_nonnegative(x: Iv, inverse_sqrt_pi: Iv) -> Exact<Iv> {
     if x.lo < 0 || x.hi > MAX_ERF_ARGUMENT {
         return Err(Error::ErfArgumentOutOfRange);
     }
     let x_squared = x.mul(x)?;
-    let mut power = x;
-    let mut factorial = 1_i128;
+    let mut term = x;
     let mut lower_sum = 0_i128;
     let mut upper_sum = 0_i128;
 
-    for n in 0_i128..=24 {
+    for n in 0_i128..=32 {
         let odd = n.checked_mul(2).and_then(|v| v.checked_add(1)).ok_or(Error::Overflow)?;
-        let denominator = factorial.checked_mul(odd).ok_or(Error::Overflow)?;
-        let term = power.div_int(denominator)?;
 
-        if n <= 23 {
+        if n <= 31 {
             lower_sum = if n % 2 == 0 {
                 lower_sum.checked_add(term.lo).ok_or(Error::Overflow)?
             } else {
@@ -363,9 +362,14 @@ fn erf_nonnegative(x: Iv, inverse_sqrt_pi: Iv) -> Exact<Iv> {
             upper_sum.checked_sub(term.lo).ok_or(Error::Overflow)?
         };
 
-        if n < 24 {
-            power = power.mul(x_squared)?;
-            factorial = factorial.checked_mul(n + 1).ok_or(Error::Overflow)?;
+        if n < 32 {
+            let ratio_denominator = (n + 1)
+                .checked_mul(odd + 2)
+                .ok_or(Error::Overflow)?;
+            term = term
+                .mul(x_squared)?
+                .scale_int(odd)?
+                .div_int(ratio_denominator)?;
         }
     }
 
@@ -521,6 +525,22 @@ mod tests {
         let constants = normal_constants().unwrap();
         let positive_z = parse_fixed("0.747161619347982710970892648257").unwrap();
         let negative_z = parse_fixed("-0.747161619347982710970892648257").unwrap();
+        assert_contains_decimal(
+            normal_cdf_enclose(parse_fixed("2").unwrap(), constants).unwrap(),
+            "0.97724986805182079279971736283346656252822377629832",
+        );
+        assert_contains_decimal(
+            normal_cdf_enclose(parse_fixed("-2").unwrap(), constants).unwrap(),
+            "0.02275013194817920720028263716653343747177622370168",
+        );
+        assert_contains_decimal(
+            normal_cdf_enclose(parse_fixed("2.4").unwrap(), constants).unwrap(),
+            "0.99180246407540387055561305967893076006037074243166",
+        );
+        assert_contains_decimal(
+            normal_cdf_enclose(parse_fixed("-2.4").unwrap(), constants).unwrap(),
+            "0.00819753592459612944438694032106923993962925756834",
+        );
         assert_contains_decimal(
             normal_cdf_enclose(positive_z, constants).unwrap(),
             "0.77251699568382277212982419548632039468583243522374",
