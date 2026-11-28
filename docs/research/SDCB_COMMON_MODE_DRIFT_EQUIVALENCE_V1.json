@@ -20,22 +20,55 @@
     "sota_superiority": false
   },
   "challenge_a": {
-    "latent_path": [100, 110, 90, 105],
+    "latent_path": [
+      100,
+      110,
+      90,
+      105
+    ],
     "constant_shift": 5,
-    "channel_gains": [2, 3, 5],
+    "channel_gains": [
+      2,
+      3,
+      5
+    ],
     "world_process_shift": {
       "latent": "x_t + d",
-      "sensor_offsets": [0, 0, 0]
+      "sensor_offsets": [
+        0,
+        0,
+        0
+      ]
     },
     "world_common_sensor_mode": {
       "latent": "x_t",
-      "sensor_offsets_normalized": [5, 5, 5]
+      "sensor_offsets_normalized": [
+        5,
+        5,
+        5
+      ]
     },
     "expected_sensor_path_both_worlds": [
-      [210, 315, 525],
-      [230, 345, 575],
-      [190, 285, 475],
-      [220, 330, 550]
+      [
+        210,
+        315,
+        525
+      ],
+      [
+        230,
+        345,
+        575
+      ],
+      [
+        190,
+        285,
+        475
+      ],
+      [
+        220,
+        330,
+        550
+      ]
     ],
     "expected_relation": "exactly_equal",
     "required_disposition": "OBSERVATIONAL_EQUIVALENCE_CAUSAL_UNKNOWN",
@@ -55,20 +88,57 @@
   "challenge_b": {
     "latent_world_a": 100,
     "latent_world_b": 105,
-    "channel_gains": [2, 3, 5],
-    "world_two_sensor_faults_offsets": [5, 5, 0],
-    "world_one_sensor_fault_offsets": [0, 0, -5],
-    "expected_observation_both_worlds": [[210, 315, 500]],
+    "channel_gains": [
+      2,
+      3,
+      5
+    ],
+    "world_two_sensor_faults_offsets": [
+      5,
+      5,
+      0
+    ],
+    "world_one_sensor_fault_offsets": [
+      0,
+      0,
+      -5
+    ],
+    "expected_observation_both_worlds": [
+      [
+        210,
+        315,
+        500
+      ]
+    ],
     "expected_relation": "exactly_equal",
     "required_disposition": "FAULT_SOURCE_UNKNOWN_WITHOUT_FAULT_MODEL_OR_ANCHOR"
   },
   "local_fault_negative_control": {
-    "latent_path": [100, 100],
-    "gains": [2, 3, 5],
-    "offsets": [0, 5, 0],
+    "latent_path": [
+      100,
+      100
+    ],
+    "gains": [
+      2,
+      3,
+      5
+    ],
+    "offsets": [
+      0,
+      5,
+      0
+    ],
     "expected_sensor_path": [
-      [200, 315, 500],
-      [200, 315, 500]
+      [
+        200,
+        315,
+        500
+      ],
+      [
+        200,
+        315,
+        500
+      ]
     ],
     "relation_to_common_process_shift": "different"
   },
@@ -77,7 +147,16 @@
     "rust_compiled": false,
     "rust_tests_executed": false,
     "hosted_ci_qualified": false,
-    "independent_exact_integer_replay": "pending",
-    "physical_sensor_experiment": false
+    "independent_exact_integer_replay": "completed in separate authoring-runtime integer replay",
+    "physical_sensor_experiment": false,
+    "replay_results": {
+      "process_shift_equals_common_sensor_mode": true,
+      "independent_reference_overlap": {
+        "radius_1": false,
+        "radius_3": true
+      },
+      "two_sensor_faults_equal_one_sensor_fault": true,
+      "isolated_sensor_fault_distinct_from_common_process_shift": true
+    }
   }
 }
