@@ -101,6 +101,13 @@ impl ScenarioConfig {
         Ok(())
     }
 
+    pub fn sha256(&self) -> String {
+        let mut hasher = Sha256::new();
+        hasher.update(b"LUMINOUS-DYNAMICS/CMAQ-066/SCENARIO-CONFIG/V1\\0");
+        self.encode(&mut hasher);
+        hex(&hasher.finalize())
+    }
+
     fn encode(&self, hasher: &mut Sha256) {
         hasher.update(self.kind.id().as_bytes());
         hasher.update((self.response_dimension as u64).to_be_bytes());
@@ -151,6 +158,7 @@ pub struct GeneratedStream {
     pub replicate_id: u64,
     pub seed_sha256: String,
     pub stream_sha256: String,
+    pub scenario_config_sha256: String,
     pub config: ScenarioConfig,
     pub observations: Vec<PairedObservation>,
 }
@@ -160,7 +168,14 @@ pub fn generate_stream(
     config: &ScenarioConfig,
     replicate_id: u64,
 ) -> Result<GeneratedStream, ScenarioError> {
-    generate_stream_named(experiment_id, config, config.kind.id(), replicate_id)
+    let scenario_id = format!(
+        "{}-p{}-d{}-{}",
+        config.kind.id(),
+        config.response_dimension,
+        config.covariate_dimension,
+        &config.sha256()[..12],
+    );
+    generate_stream_named(experiment_id, config, &scenario_id, replicate_id)
 }
 
 pub fn generate_stream_named(
@@ -193,7 +208,8 @@ pub fn generate_stream_named(
     hasher.update(scenario_id.as_bytes());
     hasher.update(replicate_id.to_be_bytes());
     hasher.update(&seed);
-    config.encode(&mut hasher);
+    let scenario_config_sha256 = config.sha256();
+    hasher.update(scenario_config_sha256.as_bytes());
 
     for sequence in 1..=config.horizon {
         let covariate = standard_normal_vector(&mut rng, config.covariate_dimension);
@@ -242,6 +258,7 @@ pub fn generate_stream_named(
         replicate_id,
         seed_sha256,
         stream_sha256: hex(&hasher.finalize()),
+        scenario_config_sha256,
         config: config.clone(),
         observations,
     })
@@ -466,6 +483,26 @@ pub fn marginal_diagnostics(stream: &GeneratedStream) -> MarginalDiagnostics {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parameter_changes_alter_config_identity_and_default_seed() {
+        let mut config = ScenarioConfig::standard(ScenarioKind::GaussianCopulaShift, 64);
+        config.response_dimension = 4;
+        let first = generate_stream(
+            "cmaq-066-config-binding-v1",
+            &config,
+            1,
+        ).unwrap();
+        config.response_dimension = 8;
+        let second = generate_stream(
+            "cmaq-066-config-binding-v1",
+            &config,
+            1,
+        ).unwrap();
+        assert_ne!(first.scenario_config_sha256, second.scenario_config_sha256);
+        assert_ne!(first.scenario_id, second.scenario_id);
+        assert_ne!(first.seed_sha256, second.seed_sha256);
+    }
 
     #[test]
     fn named_stream_seed_matches_c059_v1_and_replays_byte_identity() {
