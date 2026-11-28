@@ -205,9 +205,11 @@ The active acquisition policies are:
 - `PredictiveEntropy`: uncertainty-only comparator.
 - `Random { seed }`: reproducible baseline.
 
+The five-outcome model also has a cost-aware active selector using normalized response entropy per interaction cost, compared with a seeded random baseline. Its offline sequential replay reveals one human response only after query selection, updates the target model and scores a disjoint five-outcome holdout at query counts 0…N. The replay enforces pair-level train/holdout separation even when A/B order is reversed. Predictive response entropy is not parameter expected information gain; a live interface must supply the actual participant response and refit after every turn.
+
 The Fisher selector is a Laplace/Fisher approximation, not exact Bayesian expected information gain. Batch planning does not condition on the human's actual response; a sequential experiment must collect each response, refit the TasteModel, and update covariance before asking the next question. Cost units are internal until calibrated to user effort.
 
-Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation. The module also includes `run_active_preference_session`, an offline sequential replay harness that chooses one comparison, only then reads the evaluator-held answer, updates the target-user TasteModel, and records held-out metrics at query counts 0…N. A test verifies that changing held-out labels cannot change acquisition order. The preference module currently contains 28 source-level tests.
+Source and unit tests are committed, but the external dataset adapters and empirical PAM∃LA/HCB/MADB/poetry runs remain pending. The tests have not been executed in this environment; check CI rather than treating source presence as validation. The module also includes `run_active_preference_session`, an offline sequential replay harness that chooses one comparison, only then reads the evaluator-held answer, updates the target-user TasteModel, and records held-out metrics at query counts 0…N. A test verifies that changing held-out labels cannot change acquisition order. The preference module currently contains 43 source-level tests.
 
 Research contract: `docs/research/PSYCHBENCH_AESTHETIC_CONTEMPLATIVE_ASCETIC_SPEC_v0.1.md`.
 
