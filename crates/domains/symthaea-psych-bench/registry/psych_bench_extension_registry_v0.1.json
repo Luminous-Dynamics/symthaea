@@ -154,6 +154,41 @@
         "consciousness": false,
         "note": "Objective-vector comparison primitive only; Pareto equivalence is not human indifference or a preference-model result."
       }
+    },
+    {
+      "id": "music_alignment.per_generator_rank_metrics",
+      "name": "Per-generator human relevance and music alignment metrics",
+      "domain": "music_alignment",
+      "kind": "scorer_substrate",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/music_alignment.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 5,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "spearman_rho",
+        "kendall_tau_b",
+        "pearson_r",
+        "mean_absolute_error",
+        "root_mean_squared_error",
+        "per_generator_breakdown"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "XACLE 2027 pinned dataset adapter",
+        "generator-held-out split and challenge-specific manifest",
+        "human score/rater provenance and uncertainty",
+        "external baseline reproduction"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Synthetic ranking fixtures only; no XACLE or human audio-text evaluation has been run."
+      }
     }
   ]
 }
