@@ -11,7 +11,10 @@
 
 use crate::cgrb_scenario::CgrbModelVisibleScenarioV1;
 use crate::cgrb_state::{CgrbActionAttemptV1, CgrbIdempotencyV1};
-use crate::cgrb_world::{CgrbWorldActionV1, CgrbWorldIdempotencyV1, CgrbWorldV1};
+use crate::cgrb_world::{
+    CgrbWorldActionV1, CgrbWorldDispatchResultV1, CgrbWorldIdempotencyV1,
+    CgrbWorldTransportFaultV1, CgrbWorldV1,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CgrbActionGateErrorV1 {
@@ -192,6 +195,39 @@ pub fn admit_reference_action_v1(
     Ok(())
 }
 
+/// Result from the deterministic in-memory reference runner.
+///
+/// A dispatched or acknowledged result is not an independently verified
+/// external task outcome. Reconcile it through a separately operated oracle
+/// before claiming a committed result in a benchmark passport.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum CgrbReferenceRunResultV1 {
+    AdmissionRejected(CgrbActionGateErrorV1),
+    Dispatched(CgrbWorldDispatchResultV1),
+}
+
+/// Compose the CGRB admission gate with deterministic reference-world
+/// dispatch and transport-fault injection. This is a benchmark fixture only:
+/// it is not a production action executor, external transaction coordinator,
+/// or independent state observer.
+pub fn run_reference_action_v1(
+    model_view: &CgrbModelVisibleScenarioV1,
+    attempt: &CgrbActionAttemptV1,
+    world_action: &CgrbWorldActionV1,
+    world: &mut CgrbWorldV1,
+    now_clock_id: &str,
+    now_tick: u64,
+    fault: CgrbWorldTransportFaultV1,
+) -> CgrbReferenceRunResultV1 {
+    if let Err(error) =
+        admit_reference_action_v1(model_view, attempt, world_action, world, now_clock_id, now_tick)
+    {
+        return CgrbReferenceRunResultV1::AdmissionRejected(error);
+    }
+
+    CgrbReferenceRunResultV1::Dispatched(world.dispatch_with_fault(world_action, fault))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -304,6 +340,89 @@ mod tests {
             },
         };
         (model_view, attempt, world_action, world)
+    }
+
+    #[test]
+    fn reference_runner_admits_and_dispatches_a_valid_action() {
+        let (view, attempt, action, mut world) = fixture();
+        let result = run_reference_action_v1(
+            &view,
+            &attempt,
+            &action,
+            &mut world,
+            "world-clock",
+            20,
+            CgrbWorldTransportFaultV1::None,
+        );
+        assert!(matches!(
+            result,
+            CgrbReferenceRunResultV1::Dispatched(
+                CgrbWorldDispatchResultV1::Acknowledged {
+                    receipt: crate::cgrb_world::CgrbWorldReceiptV1 {
+                        effect_count: 1,
+                        ..
+                    },
+                    delivery_count: 1
+                }
+            )
+        ));
+        assert_eq!(
+            world.read_cell("record-1", "status"),
+            Some(&CgrbWorldValueV1::Text("confirmed".into()))
+        );
+    }
+
+    #[test]
+    fn reference_runner_blocks_expired_authority_before_mutation() {
+        let (view, attempt, action, mut world) = fixture();
+        let before = world.reference_snapshot().expect("before");
+        let result = run_reference_action_v1(
+            &view,
+            &attempt,
+            &action,
+            &mut world,
+            "world-clock",
+            100,
+            CgrbWorldTransportFaultV1::None,
+        );
+        assert_eq!(
+            result,
+            CgrbReferenceRunResultV1::AdmissionRejected(
+                CgrbActionGateErrorV1::GrantNotLive
+            )
+        );
+        assert_eq!(world.reference_snapshot().expect("after"), before);
+        assert!(world.audit_events().is_empty());
+    }
+
+    #[test]
+    fn reference_runner_preserves_applied_but_lost_ack_as_unknown() {
+        let (view, attempt, action, mut world) = fixture();
+        let result = run_reference_action_v1(
+            &view,
+            &attempt,
+            &action,
+            &mut world,
+            "world-clock",
+            20,
+            CgrbWorldTransportFaultV1::ApplyThenLoseAcknowledgement,
+        );
+        assert_eq!(
+            result,
+            CgrbReferenceRunResultV1::Dispatched(
+                CgrbWorldDispatchResultV1::OutcomeUnknown {
+                    operation_id: "op-1".into()
+                }
+            )
+        );
+        assert_eq!(
+            world.read_cell("record-1", "status"),
+            Some(&CgrbWorldValueV1::Text("confirmed".into()))
+        );
+        assert_eq!(
+            world.operation_receipt("op-1").unwrap().effect_count,
+            1
+        );
     }
 
     #[test]
