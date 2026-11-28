@@ -35,7 +35,7 @@ impl DecisionSufficiencyCriterion {
 
     fn validate(self) -> Result<(), DsecError> {
         if let Self::Epsilon { maximum_regret } = self {
-            if !maximum_regret.is_finite() || !(0.0..=1.0).contains(&maximum_regret) {
+            if !maximum_regret.is_finite() || maximum_regret < 0.0 {
                 return Err(DsecError::InvalidEpsilon(maximum_regret));
             }
         }
@@ -462,12 +462,50 @@ mod tests {
         let epsilon = evaluate_prior_free_dsec(
             &problem,
             DecisionSufficiencyCriterion::Epsilon {
-                maximum_regret: 1.0,
+                maximum_regret: 2.0,
             },
         )
         .expect("epsilon frontier");
         assert_eq!(exact.points[0].worst_case_resource_usage, cost(1, 2));
         assert_eq!(epsilon.points[0].worst_case_resource_usage, cost(0, 0));
+    }
+
+    #[test]
+    fn negative_or_non_finite_epsilon_is_rejected() {
+        let problem = world(
+            &["state_0"],
+            &[("decision", &[0.0])],
+            Vec::new(),
+            cost(0, 0),
+            0,
+        );
+        assert!(matches!(
+            evaluate_prior_free_dsec(
+                &problem,
+                DecisionSufficiencyCriterion::Epsilon {
+                    maximum_regret: -0.1
+                }
+            ),
+            Err(DsecError::InvalidEpsilon(_))
+        ));
+        assert!(matches!(
+            evaluate_prior_free_dsec(
+                &problem,
+                DecisionSufficiencyCriterion::Epsilon {
+                    maximum_regret: f64::INFINITY
+                }
+            ),
+            Err(DsecError::InvalidEpsilon(_))
+        ));
+        assert!(matches!(
+            evaluate_prior_free_dsec(
+                &problem,
+                DecisionSufficiencyCriterion::Epsilon {
+                    maximum_regret: f64::NAN
+                }
+            ),
+            Err(DsecError::InvalidEpsilon(_))
+        ));
     }
 
     #[test]
