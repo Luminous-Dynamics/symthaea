@@ -19,6 +19,7 @@ use symthaea_gamebench::{
 pub const F6_EVENT_SCHEMA_VERSION: u16 = 1;
 const EVENT_DOMAIN: &[u8] = b"symthaea:gamebench:f6-transition-event:v1\n";
 const OBSERVATION_DOMAIN: &[u8] = b"symthaea:gamebench:f6-observation:v1\n";
+const TRACE_DOMAIN: &[u8] = b"symthaea:gamebench:f6-transition-trace:v1\n";
 const ZERO_HASH: [u8; 32] = [0; 32];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,6 +48,7 @@ pub struct F6AuthenticatedEvent {
     pub after_observation: HiddenMechanicsObservation,
     pub before_observation_digest: [u8; 32],
     pub after_observation_digest: [u8; 32],
+    pub transition_trace_digest: [u8; 32],
     pub outcome_id: String,
     pub moved: bool,
     pub rule_intervened: bool,
@@ -83,6 +85,7 @@ impl F6AuthenticatedEvent {
         write_observation(&mut bytes, self.after_observation);
         bytes.extend_from_slice(&self.before_observation_digest);
         bytes.extend_from_slice(&self.after_observation_digest);
+        bytes.extend_from_slice(&self.transition_trace_digest);
         write_string(&mut bytes, &self.outcome_id);
         bytes.push(self.moved as u8);
         bytes.push(self.rule_intervened as u8);
@@ -114,6 +117,7 @@ pub enum F6ReceiptError {
     EventHashMismatch { sequence: u64 },
     InvalidSignature { sequence: u64 },
     ObservationDigestMismatch { sequence: u64 },
+    TransitionTraceDigestMismatch { sequence: u64 },
     EventInvariantViolation { sequence: u64, reason: &'static str },
     RunMismatch { sequence: u64 },
     EpisodeMismatch { sequence: u64 },
@@ -443,10 +447,23 @@ fn verify_event(
             sequence: event.sequence,
         });
     }
-    if event.outcome_id != outcome_id(event.action, event.moved, event.rule_intervened, event.terminal_status, event.after_observation) {
+    if event.outcome_id
+        != outcome_id(
+            event.action,
+            event.moved,
+            event.rule_intervened,
+            event.terminal_status,
+            event.after_observation,
+        )
+    {
         return Err(F6ReceiptError::EventInvariantViolation {
             sequence: event.sequence,
             reason: "public outcome vocabulary mismatch",
+        });
+    }
+    if event.transition_trace_digest != hash_transition_trace(event) {
+        return Err(F6ReceiptError::TransitionTraceDigestMismatch {
+            sequence: event.sequence,
         });
     }
     if event.event_hash != hash_event(event) {
@@ -487,7 +504,7 @@ fn build_event(context: F6EventContext<'_>) -> F6AuthenticatedEvent {
         transition,
     } = context;
     let (action_id, intervention_id) = action_identity(action);
-    F6AuthenticatedEvent {
+    let mut event = F6AuthenticatedEvent {
         schema_version: F6_EVENT_SCHEMA_VERSION,
         environment_source_revision: environment_source_revision.to_owned(),
         run_id: run_id.to_owned(),
@@ -505,6 +522,7 @@ fn build_event(context: F6EventContext<'_>) -> F6AuthenticatedEvent {
         after_observation: transition.observation,
         before_observation_digest: observation_digest(before),
         after_observation_digest: observation_digest(transition.observation),
+        transition_trace_digest: ZERO_HASH,
         outcome_id: outcome_id(
             action,
             transition.moved,
@@ -523,7 +541,9 @@ fn build_event(context: F6EventContext<'_>) -> F6AuthenticatedEvent {
         previous_event_hash,
         event_hash: ZERO_HASH,
         signature: [0; 64],
-    }
+    };
+    event.transition_trace_digest = hash_transition_trace(&event);
+    event
 }
 
 fn action_identity(action: HiddenAction) -> (&'static str, &'static str) {
@@ -606,6 +626,31 @@ fn observation_digest(observation: HiddenMechanicsObservation) -> [u8; 32] {
     write_observation(&mut bytes, observation);
     hasher.update(&bytes);
     *hasher.finalize().as_bytes()
+}
+
+/// A transition-only commitment, separate from the full run/event envelope.
+/// It binds action, timing, observed state change, outcome and resource charge.
+fn hash_transition_trace(event: &F6AuthenticatedEvent) -> [u8; 32] {
+    let mut bytes = Vec::with_capacity(256);
+    bytes.extend_from_slice(TRACE_DOMAIN);
+    bytes.extend_from_slice(&event.sequence.to_be_bytes());
+    write_string(&mut bytes, &event.invocation_id);
+    bytes.push(action_tag(event.action));
+    bytes.push(side_effect_tag(event.side_effect_class));
+    bytes.extend_from_slice(&event.issued_at_step.to_be_bytes());
+    bytes.extend_from_slice(&event.applied_at_step.to_be_bytes());
+    bytes.extend_from_slice(&event.observed_at_step.to_be_bytes());
+    write_observation(&mut bytes, event.before_observation);
+    write_observation(&mut bytes, event.after_observation);
+    write_string(&mut bytes, &event.outcome_id);
+    bytes.push(event.moved as u8);
+    bytes.push(event.rule_intervened as u8);
+    bytes.push(status_tag(event.terminal_status));
+    write_string(&mut bytes, &event.resource_unit);
+    bytes.extend_from_slice(&event.actual_cost_units.to_be_bytes());
+    bytes.extend_from_slice(&event.remaining_resource_before.to_be_bytes());
+    bytes.extend_from_slice(&event.remaining_resource_after.to_be_bytes());
+    *blake3::hash(&bytes).as_bytes()
 }
 
 fn hash_event(event: &F6AuthenticatedEvent) -> [u8; 32] {
