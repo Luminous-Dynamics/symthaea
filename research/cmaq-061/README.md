@@ -85,3 +85,30 @@ For production, an external persistence adapter must atomically record (or provi
 - the receipt itself.
 
 After a crash or ambiguous write result, the combined monitor must remain halted until persisted parent sequence/trace and encoder checkpoint version/digest are reconciled. Never infer that an in-memory receipt is durable merely because its SHA-256 fields are well-formed.
+
+
+## Replayable C058 evidence journal
+
+The integration module now includes:
+- `EvidenceJournal`, an append-only journal adapter contract;
+- `JsonlEvidenceJournal`, a single-writer JSONL implementation that serializes each transaction, flushes and calls `sync_all` before returning success;
+- `EncoderRenewalJournalEntry`, retaining the exact raw context, ordered X/Y pair, encoder pre-state identity and typed C058 receipt;
+- `JsonlEvidenceJournal::read_all` for strict bounded parsing;
+- `EncoderRenewalMonitor::observe_pair_with_journal` to persist the parent receipt before advancing the encoder;
+- `EncoderRenewalMonitor::replay_verified` to rebuild a fresh genesis monitor by re-running the encoder and C058 and requiring exact receipt equality.
+
+Example:
+
+```rust
+let mut journal = JsonlEvidenceJournal::open("evidence.jsonl")?;
+monitor.observe_pair_with_journal(
+    sequence, pair_id, context, raw_x, raw_y, &mut journal
+)?;
+let entries = JsonlEvidenceJournal::read_all("evidence.jsonl")?;
+let mut recovered = EncoderRenewalMonitor::new(genesis_encoder, genesis_parent, rate, step)?;
+recovered.replay_verified(&entries)?;
+```
+
+If append/flush/sync reports an uncertain outcome after C058 has committed in memory, C061 quarantines the encoder. The combined monitor must not be reused; recover by constructing fresh genesis state and replaying the journal. A mismatched journal receipt similarly quarantines replay.
+
+This is local single-writer filesystem journaling, not a replicated consensus log, database transaction, or hardware-independent durability guarantee. The current replay path starts from the same registered genesis encoder/C058 configuration and replays the complete journal; checkpoint compaction and replicated journal storage remain future work.
