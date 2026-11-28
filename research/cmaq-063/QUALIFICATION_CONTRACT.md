@@ -327,3 +327,18 @@ The receipt verifier enforces:
 The `validate_receipts` CLI takes the manifest, the run-plan summary and execution-receipts JSONL. It recomputes the expected plan digest from the frozen manifest before examining receipts. The verifier currently supports at most 5,000,000 receipt rows in memory; the plan writer remains streaming to 50,000,000 rows. A later high-scale implementation should use external sorting or a deterministic per-cell streaming merge rather than removing the cap.
 
 An internally valid receipt is not an independent hardware attestation or proof of data-source authenticity. Independent custody, runtime measurement, common-cause analysis and conditional e-factor review remain separate qualification obligations.
+
+
+## 20. Adaptive acquisition: common source versus observed subset
+
+C063 distinguishes the full source stream from the data actually consumed by a policy:
+
+- The common `source_stream_sha256` is the digest of the full available stream before arm-specific acquisition or stopping. It must match across all arms, alpha levels and horizons for the same scenario/replicate.
+- The `observed_data_sha256` binds the exact sample subset actually consumed. It is expected to differ between adaptive acquisition policies and must not be constrained to be equal.
+- `acquisition_trace_sha256` binds selection decisions/action receipts. It is mandatory when `acquisition_mode=fixed_schedule` or `adaptive_sampling`; it must be absent for `full_stream`.
+
+This creates the correct matched-source, unequal-observation comparison for C065. The policy pair (acquisition schedule, evidence update) is compared on the same underlying source path, while sensor selection is allowed to differ. Report sample count, coverage, blind intervals, acquisition cost, detection time and output trace independently.
+
+An interruption before the first sample is a legitimate execution with zero consumed observations when its end reason is `acquisition_unavailable`, `resource_budget_stopped` or `policy_quarantined`. A horizon-complete or alarm-stopped run must have consumed at least one observation. The first alarm sequence is bounded by the consumed observation count. `alarm_stopped` requires the first alarm to be the final consumed observation; continuing after first declaration is allowed for multi-declaration methods and is recorded with another end reason.
+
+The common source digest is checked across horizons, arms and alpha levels, not only within a single cell. The observed-data digest is deliberately not compared across arms.
