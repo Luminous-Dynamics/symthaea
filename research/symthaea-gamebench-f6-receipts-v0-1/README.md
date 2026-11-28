@@ -73,7 +73,7 @@ The new `fresh_scoring` module scores only (1) an `F6AuditedFreshChallengeBatch`
 
 Unsuccessful runs retain terminal loss 1 and undefined action regret; they are not assigned a misleading negative or zero regret merely because they stopped early. The score contains no hidden mechanism ID or counterfactual plan. Each score binds the audited challenge-manifest digest, public-packet digest and final authenticated event-chain hash.
 
-Eleven scoring and causal-claim tests are authored for optimal completion, wasteful detours, failed episodes, switch-attempt accounting, task/budget mismatch rejection, premature singleton claims, post-intervention claim resolution, mechanism-set precision/coverage, invalid checkpoints, and candidate claim capture. The scorecard's task/oracle join and bridge report are opaque to external callers; initial/final observation digests and initial resource budget are checked before scoring. The integrated F6 receipt crate contains 15 event/bridge tests, 11 generator tests and 11 scoring/causal-claim tests: 37 authored tests, all unexecuted. The GameBench environment crate has two additional candidate-interface tests, also unexecuted.
+Eleven scoring and causal-claim tests are authored for optimal completion, wasteful detours, failed episodes, switch-attempt accounting, task/budget mismatch rejection, premature singleton claims, post-intervention claim resolution, mechanism-set precision/coverage, invalid checkpoints, and candidate claim capture. The scorecard's task/oracle join and bridge report are opaque to external callers; initial/final observation digests and initial resource budget are checked before scoring. The integrated F6 receipt crate contains 16 event/bridge tests, 12 generator tests and 14 scoring/causal-claim tests: 42 authored tests, all unexecuted. The GameBench environment crate contains 71 authored tests in total, including the two new candidate-interface tests and one OOD F6 mechanism test. All remain unexecuted.
 
 The integration workflow now runs formatting, tests and strict Clippy for both the transition bridge crate and the F6 receipts/scoring crate on the same PR head.
 
@@ -81,19 +81,20 @@ The integration workflow now runs formatting, tests and strict Clippy for both t
 
 The new causal-claim evaluator uses the same audited challenge bundle and opaque, bridge-applied episode report. A candidate may submit claims at selected public-history checkpoints, each bound to an exact authenticated event count.
 
-At every checkpoint the evaluator replays the receipt action prefix through both known F6 hidden mechanisms and retains only the worlds whose candidate-visible observation digests match the authenticated prefix. It then delegates mechanism/action claim scoring to the existing transition bridge's `score_candidate_claim` implementation.
+At every checkpoint the evaluator replays the receipt action prefix through both known F6 hidden mechanisms and one sealed out-of-family control (`OpenNeitherGate`: the switch is consumed but neither gate opens). It retains only worlds whose candidate-visible observation digests match the authenticated prefix, then delegates mechanism/action claim scoring to the existing transition bridge's `score_candidate_claim` implementation. The OOD world has no candidate-visible mechanism ID, so the bridge reports `Unresolved`, suppresses a common-optimal action, and withholds worst-case regret whenever that world remains compatible.
 
 The report distinguishes:
 - false-unique mechanism claims (a singleton claim while multiple worlds remain compatible);
-- action-equivalent versus decision-sensitive uncertainty;
+- action-equivalent versus decision-sensitive versus open-set unresolved uncertainty;
+- compatible out-of-family world count and unresolved checkpoint count;
 - selected action's common-optimal status and per-world regret;
 - mechanism-set coverage (recall over compatible mechanisms);
 - mechanism-claim precision and unsupported mechanism claims (so retaining every hypothesis forever is not mistaken for good calibration);
 - the number of checkpoints where the selected action is decision-sufficient.
 
-This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The current F6 task family contains exactly two in-family mechanisms and no OOD mechanism; OOD detection must remain an explicit future extension, not an implied capability.
+This is evaluator-side analysis: compatible-world IDs and loss tables are never fed back to the candidate during the episode. The public ontology still advertises only the two in-family hypotheses; the no-gate control exists only in the sealed evaluator oracle. This is a single explicit OOD control, not a diverse open-world family, and it does not establish general OOD detection.
 
-Three authored tests cover premature singleton claims before the switch, claim resolution after an authenticated intervention, mechanism-set precision/coverage, and duplicate/future checkpoint rejection. The combined source currently has 15 event/bridge tests, 11 generator tests, and 11 score/causal-claim tests: 37 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
+Fourteen authored score/causal tests cover premature singleton claims, OOD uncertainty preservation, post-intervention resolution, mechanism precision/coverage, wrong sealed-mechanism replay rejection, budget and terminal-digest reconciliation, and invalid checkpoints. The combined source currently has 15 event/bridge tests, 11 generator tests, and 11 score/causal-claim tests: 37 authored F6 receipt-crate tests; two additional candidate-API tests are added to the GameBench environment crate, all unexecuted.
 
 The generator's keyed item IDs and hidden twin-pair commitments are bound to both the evaluator-held seed and the canonical configuration digest. Reusing the same seed with a different batch/config therefore does not silently reuse item identities; a regression test covers this case.
 
@@ -103,8 +104,21 @@ The GameBench environment crate now exposes two backward-compatible candidate ho
 - `set_public_task_ontology` receives the public mechanism-hypothesis and terminal-action IDs before the first decision; the default implementation is a no-op.
 - `epistemic_claim` returns an optional per-history mechanism set and terminal-action commitment; the default is no claim.
 
-The F6 adapter exposes `configure_f6_candidate` to provide only the task's public hypothesis/route ontology and `capture_f6_candidate_claim_checkpoint` to snapshot the optional claim with the exact authenticated event count. The evaluator can then call `evaluate_f6_causal_claim_checkpoints`, which independently replays both hidden mechanisms for every claimed history prefix.
+The F6 adapter exposes `configure_f6_candidate` to provide only the task's public hypothesis/route ontology and `capture_f6_candidate_claim_checkpoint` to snapshot the optional claim with the exact authenticated event count. The evaluator can then call `evaluate_f6_causal_claim_checkpoints`, which independently replays the two known mechanisms and the sealed OOD control for every claimed history prefix.
 
 The public F6 task ontology declares `f6.opens_north` / `f6.opens_east` and `route.north` / `route.east`. These are hypotheses and terminal-action labels, not the selected truth. Existing candidate implementations compile without changes because both hooks have safe defaults.
 
 The focused workflow now formats, tests and runs strict Clippy for all three relevant crates: the GameBench environment/candidate API, the transition bridge, and F6 receipt/generator/scoring crate.
+
+## Open-set causal control (new)
+
+The integrated F6 environment adds an evaluator-selected `OpenNeitherGate` mechanism: `UseSwitch` consumes the one-shot switch and one action unit but opens neither gate. The public task ontology remains unchanged (North/East only), and the OOD control identifier is not disclosed to the candidate. The sealed oracle commits the control mechanism and the challenge-bundle Debug implementation redacts the oracle.
+
+The causal manifest includes this third world with `mechanism_variant_id = None`, the same public initial observation/nuisance contract, and equal high loss for both known terminal routes. For each checkpoint, compatibility is computed by replaying the authenticated action prefix through North, East and OOD mechanisms and matching the resulting public observation digests.
+
+Expected behavior:
+- Before the switch, all three worlds remain compatible. Even a candidate retaining both known hypotheses must receive `Unresolved`; no common-optimal action and no robust regret bound are emitted.
+- If the switch opens a known gate, the no-gate world is eliminated by the observed digest and the remaining singleton known world supports its route.
+- If the switch opens neither gate, the OOD world remains compatible. Claiming either known mechanism alone is false-unique; asserting both known mechanisms does not resolve the open-set uncertainty.
+
+This is one sealed adversarial control, not a general OOD detector or diverse open-world benchmark. Additional held-out mechanisms, compositions and observation-noise families remain necessary.
