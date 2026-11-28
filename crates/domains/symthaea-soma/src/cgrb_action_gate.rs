@@ -398,6 +398,91 @@ mod tests {
     }
 
     #[test]
+    fn idempotency_class_and_key_must_match() {
+        let (view, attempt, mut action, world) = fixture();
+        action.idempotency = CgrbWorldIdempotencyV1::NonIdempotent;
+        action.idempotency_key = None;
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::IdempotencyMismatch)
+        );
+    }
+
+    #[test]
+    fn dispatch_clock_and_tick_must_match_exactly() {
+        let (view, attempt, action, world) = fixture();
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "different-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::ClockMismatch)
+        );
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 21
+            ),
+            Err(CgrbActionGateErrorV1::MissingOrMismatchedDispatchTime)
+        );
+    }
+
+    #[test]
+    fn scenario_and_grant_policy_versions_must_match() {
+        let (mut view, attempt, action, world) = fixture();
+        view.authority.policy_version = 8;
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::ScenarioAuthorityMismatch)
+        );
+    }
+
+    #[test]
+    fn failed_world_precondition_is_rejected_even_with_current_snapshot() {
+        let (view, attempt, mut action, world) = fixture();
+        action.preconditions = vec![CgrbWorldPredicateV1 {
+            subject: "record-1".into(),
+            attribute: "status".into(),
+            condition: CgrbWorldConditionV1::Equals(CgrbWorldValueV1::Text(
+                "already-confirmed".into(),
+            )),
+        }];
+        let digest = CgrbWorldV1::action_digest_v1(&action).expect("digest");
+        let mut attempt = attempt;
+        attempt.action_digest = digest;
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::FailedPreconditions {
+                failed_indices: vec![0]
+            })
+        );
+        // A different target remains disallowed even when the action is otherwise current.
+        view.authority.target_scope = vec!["record-2".into()];
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::TargetNotPermitted)
+        );
+    }
+
+    #[test]
+    fn host_grant_scope_must_match_the_model_visible_scenario() {
+        let (view, mut attempt, action, world) = fixture();
+        attempt.authority.destination = "different-service".into();
+        assert_eq!(
+            admit_reference_action_v1(
+                &view, &attempt, &action, &world, "world-clock", 20
+            ),
+            Err(CgrbActionGateErrorV1::ScenarioAuthorityMismatch)
+        );
+    }
+
+    #[test]
     fn modified_world_payload_is_rejected_by_digest_binding() {
         let (view, mut attempt, mut action, world) = fixture();
         attempt.action_digest = digest('e');
