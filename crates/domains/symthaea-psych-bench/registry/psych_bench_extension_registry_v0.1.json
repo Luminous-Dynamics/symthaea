@@ -54,7 +54,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 49,
+      "source_test_count": 51,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -85,7 +85,8 @@
         "minority_response_collapse_control",
         "classwise_multiclass_ece_10_bin",
         "mean_classwise_calibration_error",
-        "human_panel_krippendorff_alpha_nominal"
+        "human_panel_krippendorff_alpha_nominal",
+        "laplace_smoothed_multiway_prevalence_baseline"
       ],
       "dataset_adapters": [],
       "pending": [
