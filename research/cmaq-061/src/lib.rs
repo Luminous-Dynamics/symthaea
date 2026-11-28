@@ -8,6 +8,7 @@
 
 pub mod integration;
 
+use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::fmt;
 
@@ -27,6 +28,7 @@ pub enum EncoderError {
     UnboundEvidenceTransaction,
     EvidenceReceiptMismatch,
     InvalidEvidenceDigest,
+    PersistenceOutcomeUncertain,
 }
 impl fmt::Display for EncoderError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -62,7 +64,8 @@ pub struct EvidenceCommitRequest {
     pub next_encoder_digest: String,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
 pub struct EvidenceCommitReceipt {
     pub sequence: u64,
     pub context_sha256: String,
