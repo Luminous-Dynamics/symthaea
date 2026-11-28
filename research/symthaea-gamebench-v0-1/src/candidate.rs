@@ -49,6 +49,14 @@ pub struct CandidateEpistemicClaim {
     pub selected_action_id: Option<String>,
 }
 
+/// Candidate-visible task ontology. It contains only declared hypothesis and
+/// terminal-action identifiers, never the selected hidden mechanism or loss table.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CandidateTaskOntology {
+    pub mechanism_hypothesis_ids: Vec<String>,
+    pub terminal_action_ids: Vec<String>,
+}
+
 #[derive(Debug)]
 pub struct CandidateInput<'a, O, A> {
     pub observation: &'a O,
@@ -86,8 +94,16 @@ pub trait InteractiveCandidate<O, A> {
         feedback: CandidateFeedback<'_, O, A>,
     ) -> Result<(), Self::Error>;
 
-    /// Optional per-history epistemic/action claim. Existing candidates remain
-    /// source-compatible and default to no claim; evaluators snapshot this only
+    /// Supply the public task ontology before the first decision. Existing
+    /// candidates remain source-compatible because this initializer is optional.
+    fn set_public_task_ontology(
+        &mut self,
+        _ontology: &CandidateTaskOntology,
+    ) -> Result<(), Self::Error> {
+        Ok(())
+    }
+
+    /// Optional per-history epistemic/action claim. Evaluators snapshot this only
     /// after the candidate has received the corresponding public feedback.
     fn epistemic_claim(&self) -> Option<CandidateEpistemicClaim> {
         None
