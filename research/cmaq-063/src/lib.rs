@@ -1,0 +1,488 @@
+#![forbid(unsafe_code)]
+
+//! Frozen, fail-closed experiment manifests for the CMAQ qualification track.
+//!
+//! The manifest identity is the SHA-256 digest of the exact serialized struct
+//! payload. Array order is therefore part of the preregistration identity.
+//! This crate validates the declared grid and provenance contract; it does not
+//! establish statistical validity of any monitor or generated stream.
+
+use std::collections::HashSet;
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+
+pub const MANIFEST_SCHEMA_VERSION: &str = "CMAQ-063-MANIFEST-V1";
+pub const SEED_SCHEMA_VERSION: &str = "CMAQ-059-PAIRED-STREAM-SEED-V1";
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ExecutionTier {
+    Smoke,
+    Confirmatory,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum IndependenceUnit {
+    FullHorizonReplicate,
+    SourceCommonCauseBlock,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ScenarioKind {
+    Null,
+    Alternative,
+    NegativeControl,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq, Hash)]
+#[serde(deny_unknown_fields)]
+pub struct RationalAlpha {
+    pub numerator: u64,
+    pub denominator: u64,
+}
+
+impl RationalAlpha {
+    pub fn validate(&self) -> bool {
+        self.numerator > 0
+            && self.denominator > 1
+            && self.numerator < self.denominator
+            && gcd(self.numerator, self.denominator) == 1
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ArmDeclaration {
+    pub arm_id: String,
+    pub method_family: String,
+    pub commit_sha: String,
+    pub configuration_sha256: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct ScenarioDeclaration {
+    pub scenario_id: String,
+    pub kind: ScenarioKind,
+    pub generator_sha256: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct QualificationCell {
+    pub arm_id: String,
+    pub scenario_id: String,
+    pub horizon: u64,
+    pub alpha: RationalAlpha,
+    pub replicates: u64,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct StreamSeedContract {
+    pub schema_version: String,
+    pub key_fields: Vec<String>,
+    pub includes_arm_identity: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct QualificationManifest {
+    pub schema_version: String,
+    pub experiment_id: String,
+    pub execution_tier: ExecutionTier,
+    pub independence_unit: IndependenceUnit,
+    pub arms: Vec<ArmDeclaration>,
+    pub scenarios: Vec<ScenarioDeclaration>,
+    pub horizons: Vec<u64>,
+    pub alphas: Vec<RationalAlpha>,
+    pub cells: Vec<QualificationCell>,
+    pub stream_seed_contract: StreamSeedContract,
+    pub source_block_manifest_sha256: Option<String>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ManifestIssue {
+    pub code: String,
+    pub detail: String,
+}
+
+impl ManifestIssue {
+    fn new(code: &str, detail: impl Into<String>) -> Self {
+        Self { code: code.to_string(), detail: detail.into() }
+    }
+}
+
+impl std::fmt::Display for ManifestIssue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.code, self.detail)
+    }
+}
+
+impl QualificationManifest {
+    /// Validates identifiers, immutable provenance, independent-unit semantics,
+    /// seed coupling, and completeness of the declared Cartesian experiment grid.
+    pub fn validate(&self) -> Result<(), Vec<ManifestIssue>> {
+        let mut issues = Vec::new();
+
+        if self.schema_version != MANIFEST_SCHEMA_VERSION {
+            issues.push(ManifestIssue::new(
+                "schema_version",
+                format!("expected {MANIFEST_SCHEMA_VERSION}, got {}", self.schema_version),
+            ));
+        }
+        if !valid_identifier(&self.experiment_id) {
+            issues.push(ManifestIssue::new("experiment_id", "invalid or empty experiment identifier"));
+        }
+
+        if self.arms.is_empty() {
+            issues.push(ManifestIssue::new("arms_empty", "at least one arm is required"));
+        }
+        if self.scenarios.is_empty() {
+            issues.push(ManifestIssue::new("scenarios_empty", "at least one scenario is required"));
+        }
+        if self.horizons.is_empty() {
+            issues.push(ManifestIssue::new("horizons_empty", "at least one horizon is required"));
+        }
+        if self.alphas.is_empty() {
+            issues.push(ManifestIssue::new("alphas_empty", "at least one alpha is required"));
+        }
+        if self.cells.is_empty() {
+            issues.push(ManifestIssue::new("cells_empty", "the frozen comparison grid is empty"));
+        }
+
+        let mut arm_ids = HashSet::new();
+        for arm in &self.arms {
+            if !valid_identifier(&arm.arm_id) || !arm_ids.insert(arm.arm_id.as_str()) {
+                issues.push(ManifestIssue::new("arm_id", format!("invalid or duplicate arm ID: {}", arm.arm_id)));
+            }
+            if !valid_identifier(&arm.method_family) {
+                issues.push(ManifestIssue::new("method_family", format!("invalid method family for {}", arm.arm_id)));
+            }
+            if !valid_git_sha(&arm.commit_sha) {
+                issues.push(ManifestIssue::new("commit_sha", format!("invalid code commit SHA for {}", arm.arm_id)));
+            }
+            if !valid_sha256(&arm.configuration_sha256) {
+                issues.push(ManifestIssue::new("configuration_sha256", format!("invalid configuration digest for {}", arm.arm_id)));
+            }
+        }
+
+        let mut scenario_ids = HashSet::new();
+        for scenario in &self.scenarios {
+            if !valid_identifier(&scenario.scenario_id)
+                || !scenario_ids.insert(scenario.scenario_id.as_str())
+            {
+                issues.push(ManifestIssue::new(
+                    "scenario_id",
+                    format!("invalid or duplicate scenario ID: {}", scenario.scenario_id),
+                ));
+            }
+            if !valid_sha256(&scenario.generator_sha256) {
+                issues.push(ManifestIssue::new(
+                    "generator_sha256",
+                    format!("invalid generator digest for {}", scenario.scenario_id),
+                ));
+            }
+        }
+
+        let mut horizon_set = HashSet::new();
+        for horizon in &self.horizons {
+            if *horizon == 0 || !horizon_set.insert(*horizon) {
+                issues.push(ManifestIssue::new("horizon", format!("zero or duplicate horizon: {horizon}")));
+            }
+        }
+
+        let mut alpha_set = HashSet::new();
+        for alpha in &self.alphas {
+            if !alpha.validate() || !alpha_set.insert(alpha.clone()) {
+                issues.push(ManifestIssue::new(
+                    "alpha",
+                    format!("invalid, non-reduced, or duplicate alpha: {}/{}", alpha.numerator, alpha.denominator),
+                ));
+            }
+        }
+
+        if self.stream_seed_contract.schema_version != SEED_SCHEMA_VERSION {
+            issues.push(ManifestIssue::new(
+                "seed_schema",
+                format!("expected {SEED_SCHEMA_VERSION}"),
+            ));
+        }
+        let expected_seed_fields = vec![
+            "experiment_id".to_string(),
+            "scenario_id".to_string(),
+            "replicate_id".to_string(),
+        ];
+        if self.stream_seed_contract.key_fields != expected_seed_fields {
+            issues.push(ManifestIssue::new(
+                "seed_key_fields",
+                "seed identity must be exactly (experiment_id, scenario_id, replicate_id) in this order",
+            ));
+        }
+        if self.stream_seed_contract.includes_arm_identity {
+            issues.push(ManifestIssue::new(
+                "arm_coupled_seed",
+                "algorithm arm identity must not enter the paired-stream seed",
+            ));
+        }
+
+        match self.independence_unit {
+            IndependenceUnit::FullHorizonReplicate => {
+                if self.source_block_manifest_sha256.is_some() {
+                    issues.push(ManifestIssue::new(
+                        "source_block_digest",
+                        "full-horizon replicate mode must not attach a source-block manifest digest",
+                    ));
+                }
+            }
+            IndependenceUnit::SourceCommonCauseBlock => {
+                if !self.source_block_manifest_sha256.as_deref().is_some_and(valid_sha256) {
+                    issues.push(ManifestIssue::new(
+                        "source_block_digest",
+                        "source/common-cause block mode requires a valid SHA-256 manifest digest",
+                    ));
+                }
+            }
+        }
+
+        let mut observed_cells = HashSet::new();
+        for cell in &self.cells {
+            if !arm_ids.contains(cell.arm_id.as_str()) {
+                issues.push(ManifestIssue::new("unknown_arm", format!("cell references unknown arm {}", cell.arm_id)));
+            }
+            if !scenario_ids.contains(cell.scenario_id.as_str()) {
+                issues.push(ManifestIssue::new(
+                    "unknown_scenario",
+                    format!("cell references unknown scenario {}", cell.scenario_id),
+                ));
+            }
+            if !horizon_set.contains(&cell.horizon) {
+                issues.push(ManifestIssue::new(
+                    "undeclared_horizon",
+                    format!("cell references undeclared horizon {}", cell.horizon),
+                ));
+            }
+            if !alpha_set.contains(&cell.alpha) {
+                issues.push(ManifestIssue::new(
+                    "undeclared_alpha",
+                    format!("cell references undeclared alpha {}/{}", cell.alpha.numerator, cell.alpha.denominator),
+                ));
+            }
+            if cell.replicates == 0 {
+                issues.push(ManifestIssue::new("replicates_zero", "cell replicate count must be positive"));
+            }
+
+            let identity = (
+                cell.arm_id.as_str(),
+                cell.scenario_id.as_str(),
+                cell.horizon,
+                cell.alpha.clone(),
+            );
+            if !observed_cells.insert(identity) {
+                issues.push(ManifestIssue::new("duplicate_cell", "duplicate arm/scenario/horizon/alpha cell"));
+            }
+
+            if self.execution_tier == ExecutionTier::Confirmatory {
+                let min_replicates = match self.scenarios.iter().find(|s| s.scenario_id == cell.scenario_id).map(|s| s.kind) {
+                    Some(ScenarioKind::Null) => 10_000,
+                    Some(ScenarioKind::Alternative) => 5_000,
+                    Some(ScenarioKind::NegativeControl) => 1,
+                    None => 1,
+                };
+                if cell.replicates < min_replicates {
+                    issues.push(ManifestIssue::new(
+                        "confirmatory_replicates",
+                        format!(
+                            "cell {}/{} requires at least {min_replicates} independent units; got {}",
+                            cell.arm_id, cell.scenario_id, cell.replicates
+                        ),
+                    ));
+                }
+            }
+        }
+
+        let expected_count = self.arms.len()
+            .checked_mul(self.scenarios.len())
+            .and_then(|n| n.checked_mul(self.horizons.len()))
+            .and_then(|n| n.checked_mul(self.alphas.len()));
+        if let Some(expected_count) = expected_count {
+            if observed_cells.len() != expected_count {
+                issues.push(ManifestIssue::new(
+                    "incomplete_grid",
+                    format!("expected {expected_count} unique cells, found {}", observed_cells.len()),
+                ));
+            }
+        } else {
+            issues.push(ManifestIssue::new("grid_overflow", "declared Cartesian grid size overflowed usize"));
+        }
+
+        if issues.is_empty() { Ok(()) } else { Err(issues) }
+    }
+
+    /// Deterministic digest of the exact declared manifest payload. Changing
+    /// array order, a code SHA, a scenario generator or any grid cell changes
+    /// the digest. The digest is not a signature or proof of source authenticity.
+    pub fn manifest_sha256(&self) -> Result<String, serde_json::Error> {
+        let bytes = serde_json::to_vec(self)?;
+        Ok(hex(&Sha256::digest(bytes)))
+    }
+}
+
+pub fn parse_and_validate(json: &str) -> Result<QualificationManifest, String> {
+    let manifest: QualificationManifest =
+        serde_json::from_str(json).map_err(|error| format!("manifest JSON: {error}"))?;
+    manifest.validate().map_err(|issues| {
+        issues.into_iter().map(|issue| issue.to_string()).collect::<Vec<_>>().join("\n")
+    })?;
+    Ok(manifest)
+}
+
+fn valid_identifier(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 128
+        && value.bytes().all(|byte| {
+            byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_' | b'.')
+        })
+}
+
+fn valid_git_sha(value: &str) -> bool {
+    (value.len() == 40 || value.len() == 64)
+        && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn valid_sha256(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn gcd(mut a: u64, mut b: u64) -> u64 {
+    while b != 0 {
+        let remainder = a % b;
+        a = b;
+        b = remainder;
+    }
+    a
+}
+
+fn hex(bytes: &[u8]) -> String {
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(DIGITS[(byte >> 4) as usize] as char);
+        output.push(DIGITS[(byte & 0x0f) as usize] as char);
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn smoke_manifest() -> QualificationManifest {
+        QualificationManifest {
+            schema_version: MANIFEST_SCHEMA_VERSION.into(),
+            experiment_id: "cmaq063-smoke".into(),
+            execution_tier: ExecutionTier::Smoke,
+            independence_unit: IndependenceUnit::FullHorizonReplicate,
+            arms: vec![ArmDeclaration {
+                arm_id: "c058".into(),
+                method_family: "CMAQ-058".into(),
+                commit_sha: "a".repeat(40),
+                configuration_sha256: "b".repeat(64),
+            }],
+            scenarios: vec![ScenarioDeclaration {
+                scenario_id: "equal-conditional-iid".into(),
+                kind: ScenarioKind::Null,
+                generator_sha256: "c".repeat(64),
+            }],
+            horizons: vec![128],
+            alphas: vec![RationalAlpha { numerator: 1, denominator: 20 }],
+            cells: vec![QualificationCell {
+                arm_id: "c058".into(),
+                scenario_id: "equal-conditional-iid".into(),
+                horizon: 128,
+                alpha: RationalAlpha { numerator: 1, denominator: 20 },
+                replicates: 16,
+            }],
+            stream_seed_contract: StreamSeedContract {
+                schema_version: SEED_SCHEMA_VERSION.into(),
+                key_fields: vec![
+                    "experiment_id".into(),
+                    "scenario_id".into(),
+                    "replicate_id".into(),
+                ],
+                includes_arm_identity: false,
+            },
+            source_block_manifest_sha256: None,
+        }
+    }
+
+    #[test]
+    fn valid_smoke_manifest_and_digest_are_deterministic() {
+        let manifest = smoke_manifest();
+        assert!(manifest.validate().is_ok());
+        assert_eq!(manifest.manifest_sha256().unwrap(), manifest.manifest_sha256().unwrap());
+        assert!(manifest.manifest_sha256().unwrap().len() == 64);
+    }
+
+    #[test]
+    fn arm_coupled_seed_is_rejected() {
+        let mut manifest = smoke_manifest();
+        manifest.stream_seed_contract.includes_arm_identity = true;
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "arm_coupled_seed"));
+    }
+
+    #[test]
+    fn missing_grid_cell_is_rejected() {
+        let mut manifest = smoke_manifest();
+        manifest.horizons.push(256);
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "incomplete_grid"));
+    }
+
+    #[test]
+    fn duplicate_cell_is_rejected() {
+        let mut manifest = smoke_manifest();
+        manifest.cells.push(manifest.cells[0].clone());
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "duplicate_cell"));
+    }
+
+    #[test]
+    fn confirmatory_null_and_alternative_counts_are_distinct() {
+        let mut manifest = smoke_manifest();
+        manifest.execution_tier = ExecutionTier::Confirmatory;
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "confirmatory_replicates"));
+        manifest.cells[0].replicates = 10_000;
+        assert!(manifest.validate().is_ok());
+    }
+
+    #[test]
+    fn source_block_mode_requires_a_block_manifest_digest() {
+        let mut manifest = smoke_manifest();
+        manifest.independence_unit = IndependenceUnit::SourceCommonCauseBlock;
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "source_block_digest"));
+        manifest.source_block_manifest_sha256 = Some("d".repeat(64));
+        assert!(manifest.validate().is_ok());
+    }
+
+    #[test]
+    fn non_reduced_or_invalid_alpha_is_rejected() {
+        let mut manifest = smoke_manifest();
+        manifest.alphas[0] = RationalAlpha { numerator: 2, denominator: 40 };
+        manifest.cells[0].alpha = manifest.alphas[0].clone();
+        let errors = manifest.validate().unwrap_err();
+        assert!(errors.iter().any(|error| error.code == "alpha"));
+    }
+
+    #[test]
+    fn unknown_fields_fail_during_json_deserialization() {
+        let json = r#"{"unexpected":true}"#;
+        assert!(parse_and_validate(json).is_err());
+    }
+}
