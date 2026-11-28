@@ -105,11 +105,40 @@ pub struct F6FreshGenerationManifest {
     pub manifest_digest: [u8; 32],
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct F6FreshChallengeBatch {
-    pub public_packet: F6PublicChallengePacket,
-    pub sealed_oracle: F6SealedOracle,
-    pub manifest: F6FreshGenerationManifest,
+    public_packet: F6PublicChallengePacket,
+    sealed_oracle: F6SealedOracle,
+    manifest: F6FreshGenerationManifest,
+}
+
+impl std::fmt::Debug for F6FreshChallengeBatch {
+    fn fmt(&self, formatter: &mut Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("F6FreshChallengeBatch")
+            .field("public_packet", &self.public_packet)
+            .field("sealed_oracle", &"<evaluator-only>")
+            .field("manifest", &self.manifest)
+            .finish()
+    }
+}
+
+impl F6FreshChallengeBatch {
+    /// Candidate-visible challenge artifact. No sealed fields are reachable
+    /// from this accessor.
+    pub fn public_packet(&self) -> &F6PublicChallengePacket {
+        &self.public_packet
+    }
+
+    /// Non-secret artifact commitments suitable for run provenance.
+    pub fn manifest(&self) -> &F6FreshGenerationManifest {
+        &self.manifest
+    }
+
+    /// Evaluator crate internals only; intentionally not part of the public API.
+    pub(crate) fn sealed_oracle(&self) -> &F6SealedOracle {
+        &self.sealed_oracle
+    }
 }
 
 /// A challenge bundle whose public packet, sealed oracle and manifest have
@@ -616,6 +645,17 @@ mod tests {
 
     fn seed(byte: u8) -> [u8; 32] {
         [byte; 32]
+    }
+
+    #[test]
+    fn challenge_batch_debug_does_not_expose_sealed_oracle() {
+        let batch = generate_f6_fresh_challenges(&config(), seed(0x51)).expect("batch");
+        let debug = format!("{batch:?}");
+        assert!(debug.contains("<evaluator-only>"));
+        assert!(!debug.contains("OpenNorthGate"));
+        assert!(!debug.contains("OpenEastGate"));
+        assert!(!debug.contains("secret_seed"));
+        assert!(!debug.contains("twin_pair_commitment"));
     }
 
     #[test]
