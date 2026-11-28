@@ -82,9 +82,10 @@ pub struct XacleEvaluationColumns {
     pub text: String,
 }
 
-/// Suggested field mapping from the organizer-described column semantics.
-/// Callers must still inspect the actual CSV header before parsing.
-pub fn documented_listener_columns() -> XacleListenerColumns {
+/// Suggested field mappings from the public repository descriptions.
+/// The CSV header names must still be verified against the authorized files;
+/// callers can supply an explicit mapping when a revision uses different names.
+pub fn suggested_listener_columns() -> XacleListenerColumns {
     XacleListenerColumns {
         item_id: "wave_file_name".to_owned(),
         text: "text".to_owned(),
@@ -95,7 +96,7 @@ pub fn documented_listener_columns() -> XacleListenerColumns {
     }
 }
 
-pub fn documented_average_columns() -> XacleAverageColumns {
+pub fn suggested_average_columns() -> XacleAverageColumns {
     XacleAverageColumns {
         item_id: "wave_file_name".to_owned(),
         text: "text".to_owned(),
@@ -105,7 +106,7 @@ pub fn documented_average_columns() -> XacleAverageColumns {
     }
 }
 
-pub fn documented_evaluation_columns() -> XacleEvaluationColumns {
+pub fn suggested_evaluation_columns() -> XacleEvaluationColumns {
     XacleEvaluationColumns {
         item_id: "wave_file_name".to_owned(),
         text: "text".to_owned(),
@@ -721,11 +722,11 @@ mod tests {
     use super::*;
 
     fn listener_columns() -> XacleListenerColumns {
-        documented_listener_columns()
+        suggested_listener_columns()
     }
 
     fn average_columns() -> XacleAverageColumns {
-        documented_average_columns()
+        suggested_average_columns()
     }
 
     #[test]
@@ -772,7 +773,7 @@ mod tests {
         let csv = "wave_file_name,text\n04001.wav,A violin plays\n04002.wav,A train approaches\n";
         let items = parse_evaluation_items_csv(
             csv.as_bytes(),
-            &documented_evaluation_columns(),
+            &suggested_evaluation_columns(),
         )
         .unwrap();
         assert_eq!(items.len(), 2);
