@@ -320,8 +320,8 @@ fn aggregate_pairwise_metrics(
     let mut macro_accuracy = 0.0;
     for (brier, log_loss, query_correct, query_ratings) in query_sums.values() {
         let query_ratings = *query_ratings as f64;
-        macro_brier += (brier / query_ratings) / query_count;
-        macro_log_loss += (log_loss / query_ratings) / query_count;
+        macro_brier += (*brier / query_ratings) / query_count;
+        macro_log_loss += (*log_loss / query_ratings) / query_count;
         macro_accuracy += (*query_correct as f64 / query_ratings) / query_count;
     }
 
@@ -822,7 +822,13 @@ fn invert_matrix_4x4(
         }
     }
 
-    Ok(right)
+    let mut symmetric = [[0.0; 4]; 4];
+    for row in 0..4 {
+        for column in 0..4 {
+            symmetric[row][column] = 0.5 * (right[row][column] + right[column][row]);
+        }
+    }
+    Ok(symmetric)
 }
 
 fn validate_covariance(matrix: &PreferenceCovariance) -> Result<(), AcquisitionError> {
@@ -979,6 +985,70 @@ mod tests {
         let metrics = score_pairwise_personalized(&ratings, &predictions).unwrap();
         assert_eq!(metrics.accuracy, 1.0);
         assert!(metrics.log_loss < 0.06);
+    }
+
+    #[test]
+    fn query_macro_metrics_do_not_let_heavily_rated_pairs_dominate() {
+        let ratings = vec![
+            rating("q1", "r1", PairwiseChoice::A),
+            rating("q2", "r1", PairwiseChoice::B),
+            rating("q2", "r2", PairwiseChoice::B),
+            rating("q2", "r3", PairwiseChoice::B),
+        ];
+        let predictions = vec![
+            PopulationPairwisePrediction {
+                query_id: "q1".to_owned(),
+                probability_a: 0.9,
+            },
+            PopulationPairwisePrediction {
+                query_id: "q2".to_owned(),
+                probability_a: 0.9,
+            },
+        ];
+        let metrics = score_pairwise_population(&ratings, &predictions).unwrap();
+        assert!((metrics.brier_score - 0.61).abs() < 1e-12);
+        assert!((metrics.query_macro_brier_score - 0.41).abs() < 1e-12);
+        assert!((metrics.accuracy - 0.25).abs() < 1e-12);
+        assert!((metrics.query_macro_accuracy - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn covariance_estimator_starts_at_prior_and_updates_in_observed_direction() {
+        let prior = estimate_preference_covariance(&[0.0; 4], &[], 2.0).unwrap();
+        assert!((prior[0][0] - 0.5).abs() < 1e-12);
+        assert!((prior[1][1] - 0.5).abs() < 1e-12);
+
+        let observations = [PreferenceCovarianceObservation {
+            feature_difference: [1.0, 0.0, 0.0, 0.0],
+            confidence_weight: 1.0,
+        }];
+        let updated =
+            estimate_preference_covariance(&[0.0; 4], &observations, 1.0).unwrap();
+        assert!((updated[0][0] - 0.8).abs() < 1e-12);
+        assert!((updated[1][1] - 1.0).abs() < 1e-12);
+        assert!(updated[0][1].abs() < 1e-12);
+    }
+
+    #[test]
+    fn non_positive_semidefinite_covariance_is_rejected() {
+        let covariance = [
+            [1.0, 2.0, 0.0, 0.0],
+            [2.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0, 1.0],
+        ];
+        assert!(matches!(
+            select_preference_queries(
+                &[candidate("q1", 0.5, [1.0, 0.0, 0.0, 0.0], 1.0)],
+                AcquisitionBudget {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                AcquisitionStrategy::FisherDOptimal,
+                Some(&covariance),
+            ),
+            Err(AcquisitionError::NonPositiveSemidefiniteCovariance { .. })
+        ));
     }
 
     #[test]
