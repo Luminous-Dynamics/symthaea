@@ -271,13 +271,19 @@ fn validate_graph(g: &Graph, case: &Case) -> Result<(), ErrorKind> {
         check_confidence(e.confidence, e.disposition)?;
         if let Some(k) = &e.event_kind { nonempty(k, "event_kind")?; }
     }
-    let relation_ids = unique(g.relations.iter().map(|x| x.relation_id.as_str()), "relation_id")?;
-    let _ = relation_ids;
+    unique(
+        g.relations.iter().map(|x| x.relation_id.as_str()),
+        "relation_id",
+    )?;
     let mut asserted_edges = BTreeSet::new();
     let mut source_component = BTreeSet::new();
     let mut component_event = BTreeSet::new();
     for r in &g.relations {
         check_confidence(r.confidence, r.disposition)?;
+        unique(
+            r.supporting_component_ids.iter().map(String::as_str),
+            "supporting_component_id",
+        )?;
         if r.disposition == Disposition::Asserted && !asserted_edges.insert(edge_key(r)) {
             return Err(ErrorKind::Duplicate("relation assertion"));
         }
@@ -458,9 +464,15 @@ fn source_map(p:&Graph,r:&Graph,cm:&BTreeMap<String,String>)->BTreeMap<String,St
     out
 }
 type EdgeKey=(RelationKind,String,String,Vec<String>);
-fn edge_key(r:&Relation)->EdgeKey {
-    let mut s=r.supporting_component_ids.clone();s.sort();
-    (r.kind,r.subject_id.clone(),r.object_id.clone(),s)
+fn edge_key(r: &Relation) -> EdgeKey {
+    let mut subject = r.subject_id.clone();
+    let mut object = r.object_id.clone();
+    if r.kind == RelationKind::SourceSameAsSource && subject > object {
+        std::mem::swap(&mut subject, &mut object);
+    }
+    let mut support = r.supporting_component_ids.clone();
+    support.sort();
+    (r.kind, subject, object, support)
 }
 fn mapped_edge(r:&Relation,cm:&BTreeMap<String,String>,em:&BTreeMap<String,String>,sm:&BTreeMap<String,String>)->Option<EdgeKey>{
     let subject=match r.kind {
@@ -473,9 +485,17 @@ fn mapped_edge(r:&Relation,cm:&BTreeMap<String,String>,em:&BTreeMap<String,Strin
         RelationKind::ComponentParticipatesInEvent|RelationKind::SourceContributesToEvent|RelationKind::EventContinuesEvent=>em.get(&r.object_id)?.clone(),
         RelationKind::SourceSameAsSource=>sm.get(&r.object_id)?.clone(),
     };
-    let mut support=Vec::new();
-    for c in &r.supporting_component_ids { support.push(cm.get(c)?.clone()); }
-    support.sort();Some((r.kind,subject,object,support))
+    let mut subject = subject;
+    let mut object = object;
+    if r.kind == RelationKind::SourceSameAsSource && subject > object {
+        std::mem::swap(&mut subject, &mut object);
+    }
+    let mut support = Vec::new();
+    for component in &r.supporting_component_ids {
+        support.push(cm.get(component)?.clone());
+    }
+    support.sort();
+    Some((r.kind, subject, object, support))
 }
 fn counts(p:usize,r:usize,m:usize)->Counts {
     let precision=(p>0).then_some(m as f64/p as f64);let recall=(r>0).then_some(m as f64/r as f64);
