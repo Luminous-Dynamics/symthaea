@@ -57,6 +57,7 @@ event contract.
 - [CGRB harness-pinned read-only oracle interface](../../crates/domains/symthaea-soma/src/cgrb_state.rs)
 - [CGRB deterministic reference world](../../crates/domains/symthaea-soma/src/cgrb_world.rs)
 - [CGRB model/evaluator scenario projection](../../crates/domains/symthaea-soma/src/cgrb_scenario.rs)
+- [CGRB scenario projection CLI](../../crates/domains/symthaea-soma/src/bin/cgrb_project_scenario.rs)
 - [Acoustic output observation JSON Schema](SYMTHAEA_ACOUSTIC_OUTPUT_OBSERVER_V1_2026-11-28.schema.json)
 - [Acoustic output observer positive/negative fixtures](SYMTHAEA_ACOUSTIC_OUTPUT_OBSERVER_FIXTURES_V1_2026-11-28.json)
 - [Wayland presentation-feedback ledger](../../crates/domains/symthaea-soma/src/embodiment_presentation_feedback.rs)
