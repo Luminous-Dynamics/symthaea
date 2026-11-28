@@ -37,6 +37,7 @@ pub use scene_graph_layout::{
     SceneGraphLayoutError, SceneGraphLayoutV2,
 };
 use visual_grammar::layout_scene_elements;
+use symthaea_soma::embodiment_projection::EmbodimentForm;
 use symthaea_soma::embodiment_policy::{
     DenialReason, OutputChannel, PresentationPermit, PresentationPolicy,
 };
@@ -592,7 +593,7 @@ fn render_pending_scene(
         let base_scale = Vec3::splat(amplitude);
         let rotation = Quat::from_rotation_z(placement.rotation_radians);
         let mesh = meshes.add(mesh_for_glyph(element.glyph));
-        let base_color = color_for_role(element.role);
+        let base_color = color_for_form_role(frame.form(), element.role);
         let material = materials.add(ColorMaterial {
             color: base_color,
             alpha_mode: AlphaMode2d::Blend,
@@ -883,6 +884,53 @@ fn mesh_for_glyph(glyph: SceneGlyph) -> Mesh {
     }
 }
 
+fn form_identity_palette(form: EmbodimentForm) -> (Color, Color) {
+    // The pair is (identity/core accent, connection accent). It identifies the
+    // selected visual grammar without encoding evidence quality or permission.
+    match form {
+        EmbodimentForm::LivingConstellation => (
+            Color::srgb(0.30, 0.82, 0.92),
+            Color::srgb(0.43, 0.68, 0.83),
+        ),
+        EmbodimentForm::PuppetTheatre => (
+            Color::srgb(0.96, 0.61, 0.39),
+            Color::srgb(0.78, 0.43, 0.44),
+        ),
+        EmbodimentForm::MycelialBeing => (
+            Color::srgb(0.48, 0.83, 0.62),
+            Color::srgb(0.36, 0.67, 0.51),
+        ),
+        EmbodimentForm::Swarm => (
+            Color::srgb(0.96, 0.78, 0.38),
+            Color::srgb(0.80, 0.61, 0.37),
+        ),
+        EmbodimentForm::LivingInstrument => (
+            Color::srgb(0.68, 0.67, 0.98),
+            Color::srgb(0.48, 0.61, 0.86),
+        ),
+        EmbodimentForm::HearthCompanion => (
+            Color::srgb(0.94, 0.53, 0.36),
+            Color::srgb(0.75, 0.47, 0.38),
+        ),
+        EmbodimentForm::CognitiveMandala => (
+            Color::srgb(0.78, 0.72, 0.96),
+            Color::srgb(0.56, 0.65, 0.84),
+        ),
+    }
+}
+
+fn color_for_form_role(form: EmbodimentForm, role: SceneRole) -> Color {
+    let (identity, connection) = form_identity_palette(form);
+    match role {
+        SceneRole::Core | SceneRole::Expression => identity,
+        SceneRole::Connection | SceneRole::Alternative => connection,
+        // Keep epistemic and user-control semantics stable across forms.
+        // Evidence is never a form accent or a "green means verified" signal.
+        SceneRole::Evidence | SceneRole::UserControl => color_for_role(role),
+        _ => color_for_role(role),
+    }
+}
+
 fn color_for_role(role: SceneRole) -> Color {
     match role {
         SceneRole::Core => Color::srgb(0.24, 0.72, 0.84),
@@ -902,6 +950,50 @@ fn color_for_role(role: SceneRole) -> Color {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn each_form_has_a_distinct_identity_and_connection_palette() {
+        let forms = [
+            EmbodimentForm::LivingConstellation,
+            EmbodimentForm::PuppetTheatre,
+            EmbodimentForm::MycelialBeing,
+            EmbodimentForm::Swarm,
+            EmbodimentForm::LivingInstrument,
+            EmbodimentForm::HearthCompanion,
+            EmbodimentForm::CognitiveMandala,
+        ];
+        for left in 0..forms.len() {
+            for right in (left + 1)..forms.len() {
+                assert_ne!(
+                    form_identity_palette(forms[left]),
+                    form_identity_palette(forms[right]),
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn epistemic_and_user_control_colours_do_not_change_with_form() {
+        let forms = [
+            EmbodimentForm::LivingConstellation,
+            EmbodimentForm::PuppetTheatre,
+            EmbodimentForm::MycelialBeing,
+            EmbodimentForm::Swarm,
+            EmbodimentForm::LivingInstrument,
+            EmbodimentForm::HearthCompanion,
+            EmbodimentForm::CognitiveMandala,
+        ];
+        for form in forms {
+            assert_eq!(
+                color_for_form_role(form, SceneRole::Evidence),
+                color_for_role(SceneRole::Evidence),
+            );
+            assert_eq!(
+                color_for_form_role(form, SceneRole::UserControl),
+                color_for_role(SceneRole::UserControl),
+            );
+        }
+    }
 
     #[test]
     fn scene_clock_rejects_regression_in_same_domain() {
