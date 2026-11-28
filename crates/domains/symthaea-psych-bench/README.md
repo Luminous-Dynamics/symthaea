@@ -191,7 +191,7 @@ support have been registered.
 ## Aesthetic preference evaluation (experimental)
 
 The experimental aesthetic scorers live in:
-- `src/benchmarks/aesthetic.rs`: population ordinal distributions and known-user ordinal predictions.
+- `src/benchmarks/aesthetic.rs`: population ordinal distributions and known-user ordinal predictions. A strict long-form CSV adapter accepts explicit item/rater/rating columns and a 0-based or 1-based scale offset.
 - `src/benchmarks/aesthetic_preference.rs`: binary pairwise population/personalized scoring, an adapter for the native `symthaea-aesthetic::TasteModel`, covariance estimation, and cost-aware active query selection.
 
 The active acquisition policies are:
