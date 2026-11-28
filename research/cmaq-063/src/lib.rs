@@ -391,7 +391,7 @@ pub fn paired_stream_seed(
         return Err(ManifestIssue::new("scenario_id", "invalid seed scenario identifier"));
     }
 
-    const DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-059/PAIRED-STREAM-SEED/V1\\0";
+    const DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-059/PAIRED-STREAM-SEED/V1\0";
     let mut hasher = Sha256::new();
     hasher.update(DOMAIN);
     hasher.update((experiment_id.len() as u64).to_be_bytes());
