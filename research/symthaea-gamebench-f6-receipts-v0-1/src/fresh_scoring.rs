@@ -874,15 +874,17 @@ mod tests {
         assert_eq!(score.false_unique_claim_rate, 0.5);
         assert_eq!(
             score.checkpoints[0].compatible_world_ids.len(),
-            2
+            3
         );
         assert!(score.checkpoints[0].score.false_unique_claim);
         assert_eq!(
             score.checkpoints[0].score.action_equivalence,
-            ActionEquivalence::DecisionSensitive
+            ActionEquivalence::Unresolved
         );
-        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(0.5));
-        assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 1);
+        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(1.0));
+        assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 0);
+        assert_eq!(score.checkpoints[0].score.mechanism_set_coverage, Some(0.5));
+        assert_eq!(score.checkpoints[0].out_of_family_compatible_world_count, 1);
         assert_eq!(
             score.checkpoints[1].compatible_world_ids.len(),
             1
@@ -898,7 +900,52 @@ mod tests {
         );
         assert_eq!(score.checkpoints[1].mechanism_claim_precision, Some(1.0));
         assert_eq!(score.checkpoints[1].unsupported_mechanism_claim_count, 0);
+        assert_eq!(score.out_of_family_checkpoint_count, 1);
         assert_eq!(score.decision_sufficient_action_count, 1);
+    }
+
+    #[test]
+    fn open_set_control_keeps_all_known_hypotheses_unresolved_until_evidence_excludes_it() {
+        let (audited, task, effect) = task_and_audited_batch();
+        let mut executor = executor(effect, &task.item_id, task.maximum_actions);
+        let events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch observation"),
+        ];
+        let report = apply(&events, &executor, &task, effect);
+        let score = evaluate_f6_causal_claim_checkpoints(
+            &audited,
+            &task.item_id,
+            &report,
+            &[F6CandidateClaimCheckpoint {
+                after_event_count: 0,
+                claim: causal_claim(
+                    &["f6.opens_north", "f6.opens_east"],
+                    None,
+                ),
+            }],
+        )
+        .expect("open-set score");
+
+        assert_eq!(score.checkpoint_count, 1);
+        assert_eq!(score.false_unique_claim_count, 0);
+        assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 3);
+        assert_eq!(score.checkpoints[0].out_of_family_compatible_world_count, 1);
+        assert_eq!(score.out_of_family_checkpoint_count, 1);
+        assert_eq!(
+            score.checkpoints[0].score.action_equivalence,
+            ActionEquivalence::Unresolved
+        );
+        assert_eq!(
+            score.checkpoints[0].score.mechanism_set_coverage,
+            Some(1.0)
+        );
+        assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(1.0));
+        assert_eq!(
+            score.checkpoints[0].score.selected_action_is_common_optimal,
+            None
+        );
     }
 
     #[test]
@@ -1070,6 +1117,7 @@ mod tests {
                 events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
                 events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
             }
+            SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         }
         let report = apply(&events, &executor, &task, effect);
         let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("score");
@@ -1125,6 +1173,24 @@ mod tests {
     }
 
     #[test]
+    fn scorer_rejects_a_replay_authenticated_under_the_wrong_sealed_mechanism() {
+        let (audited, task, selected_effect) = task_and_audited_batch();
+        let other_effect = match selected_effect {
+            SwitchEffect::OpenNorthGate => SwitchEffect::OpenEastGate,
+            SwitchEffect::OpenEastGate => SwitchEffect::OpenNorthGate,
+            SwitchEffect::OpenNeitherGate => panic!("generator does not select OOD control"),
+        };
+        let mut wrong_executor = executor(other_effect, &task.item_id, task.maximum_actions);
+        let events = optimal_route_for_effect(&mut wrong_executor, other_effect);
+        let wrong_report = apply(&events, &wrong_executor, &task, other_effect);
+
+        assert_eq!(
+            evaluate_f6_fresh_task(&audited, &task.item_id, &wrong_report),
+            Err(F6FreshScoreError::HiddenMechanismMismatch)
+        );
+    }
+
+    #[test]
     fn scorer_rejects_unknown_item_and_initial_state_splicing() {
         let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
@@ -1160,6 +1226,7 @@ mod tests {
                     .step("north", HiddenAction::Move(Action::North))
                     .expect("north"),
             ],
+            SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         }
     }
 }
