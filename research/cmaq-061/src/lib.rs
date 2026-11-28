@@ -1,5 +1,3 @@
-pub mod integration;
-
 #![forbid(unsafe_code)]
 
 //! Bounded, previsible unary encoders for sequential conditional paired tests.
@@ -7,6 +5,8 @@ pub mod integration;
 //! A pair is always transformed by one immutable encoder version. Any update
 //! derived from that pair is staged as the *next* version and cannot be used
 //! until the evidence transaction for the current pair has committed.
+
+pub mod integration;
 
 use sha2::{Digest, Sha256};
 use std::fmt;
@@ -570,6 +570,36 @@ mod tests {
         assert_eq!(receipt.sequence, 7);
         assert_eq!(encoder.version(), 1);
         assert_ne!(encoder.digest(), old_digest);
+    }
+
+    #[test]
+    fn contextual_pair_receipt_rejects_context_substitution() {
+        let encoder = encoder();
+        let context = [0.25, -0.5];
+        let x = [0.2, 0.4];
+        let y = [0.7, -0.1];
+        let pair = encoder.encode_pair_with_context(3, &context, &x, &y).unwrap();
+
+        assert_eq!(pair.context_sha256, digest_context(&context));
+        assert!(matches!(
+            encoder.prepare_next_version_for_contextual_pair(
+                &pair,
+                &[0.25, -0.25],
+                &x,
+                &y,
+                0.01,
+                0.001,
+            ),
+            Err(EncoderError::EvidenceReceiptMismatch)
+        ));
+        assert!(encoder.prepare_next_version_for_contextual_pair(
+            &pair,
+            &context,
+            &x,
+            &y,
+            0.01,
+            0.001,
+        ).is_ok());
     }
 
     #[test]
