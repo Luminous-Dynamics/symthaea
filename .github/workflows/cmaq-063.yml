@@ -33,4 +33,12 @@ jobs:
       - name: Strict Clippy
         run: cargo +1.100.0 clippy --manifest-path research/cmaq-063/Cargo.toml --locked --all-targets -- -D warnings
       - name: Validate minimal smoke fixture
-        run: cargo +1.100.0 run --release --manifest-path research/cmaq-063/Cargo.toml --locked --bin validate_fixture
+        run: cargo +1.100.0 run --release --manifest-path research/cmaq-063/Cargo.toml --locked --bin validate_fixture > cmaq-063-smoke-manifest.txt
+      - name: Preserve exact lockfile and manifest receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmaq-063-manifest-validator-evidence
+          path: |
+            research/cmaq-063/Cargo.lock
+            cmaq-063-smoke-manifest.txt
+          if-no-files-found: error
