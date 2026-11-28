@@ -632,7 +632,7 @@ mod tests {
 
     #[test]
     fn csv_adapter_preserves_rows_and_explicitly_converts_one_based_ratings() {
-        let csv = "item_id,rater_id,rating\\npoem-a,r1,1\\npoem-a,r2,5\\npoem-b,r1,3\\n";
+        let csv = "item_id,rater_id,rating\npoem-a,r1,1\npoem-a,r2,5\npoem-b,r1,3\n";
         let ratings =
             parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(1), 5).unwrap();
         assert_eq!(ratings.len(), 3);
@@ -643,7 +643,7 @@ mod tests {
 
     #[test]
     fn csv_adapter_supports_zero_based_ratings_without_guessing() {
-        let csv = "item_id,rater_id,rating\\nimage-a,user-1,0\\nimage-b,user-1,4\\n";
+        let csv = "item_id,rater_id,rating\nimage-a,user-1,0\nimage-b,user-1,4\n";
         let ratings =
             parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(0), 5).unwrap();
         assert_eq!(ratings[0].category, 0);
@@ -652,13 +652,13 @@ mod tests {
 
     #[test]
     fn csv_adapter_rejects_missing_columns_and_duplicate_keys() {
-        let missing = "item_id,rating\\nimage-a,3\\n";
+        let missing = "item_id,rating\nimage-a,3\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(missing.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::MissingCsvColumn { .. })
         ));
 
-        let duplicate = "item_id,rater_id,rating\\nimage-a,user-1,3\\nimage-a,user-1,4\\n";
+        let duplicate = "item_id,rater_id,rating\nimage-a,user-1,3\nimage-a,user-1,4\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(duplicate.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::DuplicateRating { .. })
@@ -667,19 +667,19 @@ mod tests {
 
     #[test]
     fn csv_adapter_rejects_empty_malformed_and_out_of_range_values() {
-        let empty = "item_id,rater_id,rating\\nimage-a,,3\\n";
+        let empty = "item_id,rater_id,rating\nimage-a,,3\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(empty.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::EmptyCsvField { .. })
         ));
 
-        let malformed = "item_id,rater_id,rating\\nimage-a,user-1,three\\n";
+        let malformed = "item_id,rater_id,rating\nimage-a,user-1,three\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(malformed.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::InvalidCsvInteger { .. })
         ));
 
-        let out_of_range = "item_id,rater_id,rating\\nimage-a,user-1,6\\n";
+        let out_of_range = "item_id,rater_id,rating\nimage-a,user-1,6\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(out_of_range.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::CsvRatingOutOfRange { .. })
@@ -694,13 +694,13 @@ mod tests {
             rating: "rating".to_owned(),
             rating_offset: 0,
         };
-        let csv = "id,rating\\nx,3\\n";
+        let csv = "id,rating\nx,3\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(csv.as_bytes(), &duplicate_columns, 5),
             Err(OrdinalScoringError::DuplicateCsvColumnSelection)
         ));
 
-        let empty = "item_id,rater_id,rating\\n";
+        let empty = "item_id,rater_id,rating\n";
         assert!(matches!(
             parse_ordinal_ratings_csv(empty.as_bytes(), &csv_columns(1), 5),
             Err(OrdinalScoringError::EmptyRatings)
