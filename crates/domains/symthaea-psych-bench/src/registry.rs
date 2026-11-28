@@ -16,6 +16,11 @@ pub const PILOT_REGISTRY_JSON: &str =
     include_str!("../registry/psych_bench_registry_v0.1.json");
 pub const PILOT_REGISTRY_SCHEMA_JSON: &str =
     include_str!("../registry/psych_bench_registry_v0.1.schema.json");
+pub const EXTENSION_REGISTRY_SCHEMA_VERSION: u32 = 1;
+pub const EXTENSION_REGISTRY_JSON: &str =
+    include_str!("../registry/psych_bench_extension_registry_v0.1.json");
+pub const EXTENSION_REGISTRY_SCHEMA_JSON: &str =
+    include_str!("../registry/psych_bench_extension_registry_v0.1.schema.json");
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -90,6 +95,67 @@ pub struct PsychBenchRegistry {
     pub metric_policy: MetricPolicy,
     pub benchmarks: Vec<BenchmarkDefinition>,
 }
+
+/// Deliberately narrow inventory for newly added evaluator/scorer substrates.
+/// This is separate from the eight-task pilot registry and must not be added
+/// to benchmark-count reporting as though each entry were a validated task.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PsychBenchExtensionRegistry {
+    pub registry_id: String,
+    pub registry_version: String,
+    pub schema_version: u32,
+    pub maturity: RegistryMaturity,
+    pub generated_at: String,
+    pub completeness_note: String,
+    pub extensions: Vec<PsychBenchExtensionDefinition>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionKind {
+    ScorerSubstrate,
+    ActiveAcquisition,
+    ScenarioScorer,
+    ParetoEvaluator,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ExtensionTestExecutionStatus {
+    NotExecuted,
+    Passed,
+    Failed,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PsychBenchExtensionDefinition {
+    pub id: String,
+    pub name: String,
+    pub domain: String,
+    pub kind: ExtensionKind,
+    pub implementation_path: String,
+    pub evidence_classes: Vec<EvidenceClass>,
+    pub validation_status: BenchmarkValidationStatus,
+    pub source_test_count: usize,
+    pub test_execution_status: ExtensionTestExecutionStatus,
+    pub metric_families: Vec<String>,
+    pub dataset_adapters: Vec<String>,
+    pub pending: Vec<String>,
+    pub claim_eligibility: ExtensionClaimEligibility,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ExtensionClaimEligibility {
+    pub human_normative: bool,
+    pub external_comparison: bool,
+    pub sota: bool,
+    pub consciousness: bool,
+    pub note: String,
+}
+
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -286,6 +352,182 @@ impl PsychBenchRegistry {
             ));
         }
 
+        Ok(())
+    }
+}
+
+impl PsychBenchExtensionRegistry {
+    pub fn from_json(json: &str) -> Result<Self, RegistryValidationError> {
+        let registry: Self = serde_json::from_str(json)
+            .map_err(|error| RegistryValidationError::new(format!("extension registry JSON: {error}")))?;
+        registry.validate()?;
+        Ok(registry)
+    }
+
+    pub fn bundled() -> Result<Self, RegistryValidationError> {
+        Self::from_json(EXTENSION_REGISTRY_JSON)
+    }
+
+    /// Fail-closed claim and provenance validation for the source-only
+    /// extension inventory. A source test count never means tests executed.
+    pub fn validate(&self) -> Result<(), RegistryValidationError> {
+        if self.registry_id != "org.luminousdynamics.symthaea.psychbench.extensions" {
+            return Err(RegistryValidationError::new(
+                "unexpected extension registry_id",
+            ));
+        }
+        if self.schema_version != EXTENSION_REGISTRY_SCHEMA_VERSION {
+            return Err(RegistryValidationError::new(format!(
+                "unsupported extension schema_version {}; expected {}",
+                self.schema_version, EXTENSION_REGISTRY_SCHEMA_VERSION
+            )));
+        }
+        if self.maturity != RegistryMaturity::PilotIncomplete {
+            return Err(RegistryValidationError::new(
+                "extension registry must remain pilot_incomplete until full inventory reconciliation",
+            ));
+        }
+        if !valid_semver(&self.registry_version) {
+            return Err(RegistryValidationError::new(
+                "extension registry_version must be numeric major.minor.patch",
+            ));
+        }
+        if self.generated_at.len() != 10
+            || self.generated_at.as_bytes().get(4) != Some(&b'-')
+            || self.generated_at.as_bytes().get(7) != Some(&b'-')
+        {
+            return Err(RegistryValidationError::new(
+                "extension generated_at must use YYYY-MM-DD format",
+            ));
+        }
+        if self.completeness_note.trim().is_empty() {
+            return Err(RegistryValidationError::new(
+                "extension completeness_note is required",
+            ));
+        }
+        if self.extensions.is_empty() {
+            return Err(RegistryValidationError::new(
+                "extension registry must contain at least one entry",
+            ));
+        }
+
+        let mut ids = BTreeSet::new();
+        let mut paths = BTreeSet::new();
+        for extension in &self.extensions {
+            if !valid_stable_id(&extension.id) || !ids.insert(extension.id.as_str()) {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} has an invalid or duplicate stable ID",
+                    extension.id
+                )));
+            }
+            if extension.name.trim().is_empty() || extension.domain.trim().is_empty() {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} has empty name/domain metadata",
+                    extension.id
+                )));
+            }
+            if !extension.implementation_path.starts_with(
+                "crates/domains/symthaea-psych-bench/"
+            ) || extension.implementation_path.split('/').any(|part| part == "..")
+            {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} has an unsafe or out-of-crate implementation path",
+                    extension.id
+                )));
+            }
+            if !paths.insert(extension.implementation_path.as_str()) {
+                return Err(RegistryValidationError::new(format!(
+                    "multiple extension entries claim the same implementation path: {}",
+                    extension.implementation_path
+                )));
+            }
+            if extension.evidence_classes != [EvidenceClass::SyntheticMechanism] {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} must remain synthetic_mechanism-only until an external adapter is qualified",
+                    extension.id
+                )));
+            }
+            if extension.validation_status == BenchmarkValidationStatus::Unvalidated
+                && extension.test_execution_status != ExtensionTestExecutionStatus::NotExecuted
+            {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} has inconsistent validation/test execution status",
+                    extension.id
+                )));
+            }
+            if extension.validation_status != BenchmarkValidationStatus::Unvalidated
+                && extension.test_execution_status == ExtensionTestExecutionStatus::NotExecuted
+            {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} cannot claim executed validation while its tests are not executed",
+                    extension.id
+                )));
+            }
+            if extension.source_test_count == 0
+                || extension.metric_families.is_empty()
+                || extension.pending.is_empty()
+                || extension.claim_eligibility.note.trim().is_empty()
+            {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} has incomplete test/metric/pending/claim metadata",
+                    extension.id
+                )));
+            }
+
+            let claims = &extension.claim_eligibility;
+            if claims.human_normative
+                || claims.external_comparison
+                || claims.sota
+                || claims.consciousness
+            {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} overclaims human, external, SOTA, or consciousness evidence",
+                    extension.id
+                )));
+            }
+            if extension.evidence_classes.contains(&EvidenceClass::HumanNormed) {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} cannot claim human_normed evidence in this source-only registry",
+                    extension.id
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// Verify each implementation exists and the recorded source test count
+    /// still matches its #[test] attributes. This does not execute those tests.
+    pub fn validate_sources(
+        &self,
+        crate_root: &std::path::Path,
+    ) -> Result<(), RegistryValidationError> {
+        self.validate()?;
+        for extension in &self.extensions {
+            let relative = extension
+                .implementation_path
+                .strip_prefix("crates/domains/symthaea-psych-bench/")
+                .ok_or_else(|| {
+                    RegistryValidationError::new(format!(
+                        "extension {} implementation path is outside the PsychBench crate",
+                        extension.id
+                    ))
+                })?;
+            let source_path = crate_root.join(relative);
+            let source = std::fs::read_to_string(&source_path).map_err(|error| {
+                RegistryValidationError::new(format!(
+                    "cannot read source for extension {} at {}: {error}",
+                    extension.id,
+                    source_path.display()
+                ))
+            })?;
+            let observed_test_count = source.matches("#[test]").count();
+            if observed_test_count != extension.source_test_count {
+                return Err(RegistryValidationError::new(format!(
+                    "extension {} declares {} source tests but {} #[test] attributes are present",
+                    extension.id, extension.source_test_count, observed_test_count
+                )));
+            }
+        }
         Ok(())
     }
 }
