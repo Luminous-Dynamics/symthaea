@@ -12,7 +12,8 @@ pub use baselines::{BaselineError, GreedyManhattanCandidate, RandomLegalCandidat
 
 mod candidate;
 pub use candidate::{
-    CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput, DecisionValidationError,
+    CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput,
+    CandidateTaskOntology, DecisionValidationError,
     FeatureForecast, ForecastMass, ForecastValue, InteractiveCandidate, validate_decision,
 };
 
