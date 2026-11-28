@@ -1971,7 +1971,7 @@ mod tests {
         )
         .unwrap();
 
-        for intervention in [1, -1, 1] {
+        for intervention in [1, -1, 0] {
             episode
                 .apply(AgentAction::Probe {
                     intervention: AgentIntervention::Numeric(intervention),
