@@ -441,7 +441,9 @@ impl PsychBenchExtensionRegistry {
                     extension.implementation_path
                 )));
             }
-            if extension.evidence_classes != [EvidenceClass::SyntheticMechanism] {
+            if extension.evidence_classes.len() != 1
+                || extension.evidence_classes[0] != EvidenceClass::SyntheticMechanism
+            {
                 return Err(RegistryValidationError::new(format!(
                     "extension {} must remain synthetic_mechanism-only until an external adapter is qualified",
                     extension.id
@@ -742,6 +744,86 @@ fn validate_metric_keys_against_source(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_extension_registry_is_narrow_and_claim_bounded() {
+        let registry = PsychBenchExtensionRegistry::bundled()
+            .expect("extension registry should validate");
+        assert_eq!(registry.schema_version, EXTENSION_REGISTRY_SCHEMA_VERSION);
+        assert_eq!(registry.maturity, RegistryMaturity::PilotIncomplete);
+        assert_eq!(registry.extensions.len(), 4);
+        assert_eq!(
+            registry.extensions.iter().map(|entry| entry.source_test_count).sum::<usize>(),
+            46
+        );
+        assert!(registry.extensions.iter().all(|entry| {
+            entry.validation_status == BenchmarkValidationStatus::Unvalidated
+                && entry.test_execution_status == ExtensionTestExecutionStatus::NotExecuted
+                && !entry.claim_eligibility.human_normative
+                && !entry.claim_eligibility.external_comparison
+                && !entry.claim_eligibility.sota
+                && !entry.claim_eligibility.consciousness
+        }));
+    }
+
+    #[test]
+    fn extension_registry_schema_is_valid_json_schema_document() {
+        let schema: serde_json::Value =
+            serde_json::from_str(EXTENSION_REGISTRY_SCHEMA_JSON)
+                .expect("extension schema JSON should parse");
+        assert_eq!(
+            schema["$schema"].as_str(),
+            Some("https://json-schema.org/draft/2020-12/schema")
+        );
+        assert!(schema["properties"]["extensions"].is_object());
+        assert!(schema["properties"]["extensions"]["items"]["properties"]
+            ["claim_eligibility"]
+            .is_object());
+    }
+
+    #[test]
+    fn extension_registry_source_paths_and_test_counts_match_files() {
+        let registry = PsychBenchExtensionRegistry::bundled()
+            .expect("extension registry should validate");
+        let crate_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        registry
+            .validate_sources(&crate_root)
+            .expect("implementation paths and source test counts should match");
+    }
+
+    #[test]
+    fn extension_registry_rejects_sota_eligibility_without_qualification() {
+        let mut registry = PsychBenchExtensionRegistry::bundled()
+            .expect("extension registry should validate");
+        registry.extensions[0].claim_eligibility.sota = true;
+        let error = registry
+            .validate()
+            .expect_err("unqualified SOTA claim must fail closed");
+        assert!(error.message.contains("overclaims"));
+    }
+
+    #[test]
+    fn extension_registry_rejects_source_test_count_drift() {
+        let mut registry = PsychBenchExtensionRegistry::bundled()
+            .expect("extension registry should validate");
+        registry.extensions[0].source_test_count += 1;
+        let crate_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let error = registry
+            .validate_sources(&crate_root)
+            .expect_err("source test count drift must fail closed");
+        assert!(error.message.contains("source tests"));
+    }
+
+    #[test]
+    fn extension_registry_rejects_claiming_tests_ran_while_unvalidated() {
+        let mut registry = PsychBenchExtensionRegistry::bundled()
+            .expect("extension registry should validate");
+        registry.extensions[0].test_execution_status = ExtensionTestExecutionStatus::Passed;
+        let error = registry
+            .validate()
+            .expect_err("inconsistent validation status must fail closed");
+        assert!(error.message.contains("inconsistent"));
+    }
 
     #[test]
     fn bundled_pilot_registry_parses_and_validates() {
