@@ -9,8 +9,8 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{
-    Action, CandidateEpistemicClaim, HiddenAction, HiddenMechanicsGame, InteractiveCandidate,
-    SwitchEffect, TerminalStatus,
+    Action, CandidateEpistemicClaim, CandidateTaskOntology, HiddenAction, HiddenMechanicsGame,
+    InteractiveCandidate, SwitchEffect, TerminalStatus,
 };
 use symthaea_gamebench_transition_bridge::{
     score_candidate_claim, ActionEquivalence, CandidateClaim, CausalTwinManifest,
@@ -55,6 +55,31 @@ pub struct F6CandidateClaimCheckpoint {
     /// Number of authenticated transition events visible to the candidate.
     pub after_event_count: u32,
     pub claim: CandidateClaim,
+}
+
+/// Initialize a candidate with the task's public mechanism/action ontology.
+/// This passes no selected mechanism, counterfactual truth, hidden loss table,
+/// random seed, or evaluator plan.
+pub fn configure_f6_candidate<O, A, C>(
+    candidate: &mut C,
+    task: &F6PublicTask,
+) -> Result<(), C::Error>
+where
+    C: InteractiveCandidate<O, A>,
+{
+    let ontology = CandidateTaskOntology {
+        mechanism_hypothesis_ids: task
+            .mechanism_hypothesis_ids
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect(),
+        terminal_action_ids: task
+            .terminal_action_ids
+            .iter()
+            .map(|id| (*id).to_owned())
+            .collect(),
+    };
+    candidate.set_public_task_ontology(&ontology)
 }
 
 /// Snapshot the optional claim hook after the candidate has received the
@@ -634,6 +659,77 @@ mod tests {
             retained_mechanism_variant_ids: variants.iter().map(|value| (*value).to_owned()).collect(),
             selected_action_id: selected_action.map(str::to_owned),
         }
+    }
+
+    #[test]
+    fn f6_candidate_receives_only_public_hypothesis_and_terminal_action_ontology() {
+        struct Candidate {
+            ontology: Option<CandidateTaskOntology>,
+            claim: Option<CandidateEpistemicClaim>,
+        }
+        impl InteractiveCandidate<(), u8> for Candidate {
+            type Error = std::convert::Infallible;
+
+            fn reset(&mut self) -> Result<(), Self::Error> { Ok(()) }
+
+            fn decide(
+                &mut self,
+                input: crate::CandidateInput<'_, (), u8>,
+            ) -> Result<crate::CandidateDecision<u8>, Self::Error> {
+                Ok(crate::CandidateDecision {
+                    action: *input.legal_actions.first().unwrap_or(&0),
+                    confidence: None,
+                    forecasts: Vec::new(),
+                })
+            }
+
+            fn observe_transition(
+                &mut self,
+                _feedback: crate::CandidateFeedback<'_, (), u8>,
+            ) -> Result<(), Self::Error> { Ok(()) }
+
+            fn set_public_task_ontology(
+                &mut self,
+                ontology: &CandidateTaskOntology,
+            ) -> Result<(), Self::Error> {
+                self.ontology = Some(ontology.clone());
+                Ok(())
+            }
+
+            fn epistemic_claim(&self) -> Option<CandidateEpistemicClaim> {
+                self.claim.clone()
+            }
+        }
+
+        let (_audited, task, _effect) = task_and_audited_batch();
+        let mut candidate = Candidate {
+            ontology: None,
+            claim: Some(CandidateEpistemicClaim {
+                retained_mechanism_variant_ids: vec![
+                    "f6.opens_north".to_owned(),
+                    "f6.opens_east".to_owned(),
+                ],
+                selected_action_id: None,
+            }),
+        };
+        configure_f6_candidate(&mut candidate, &task).expect("public ontology");
+        assert_eq!(
+            candidate.ontology,
+            Some(CandidateTaskOntology {
+                mechanism_hypothesis_ids: vec![
+                    "f6.opens_north".to_owned(),
+                    "f6.opens_east".to_owned(),
+                ],
+                terminal_action_ids: vec!["route.north".to_owned(), "route.east".to_owned()],
+            })
+        );
+        let checkpoint = capture_f6_candidate_claim_checkpoint(&candidate, 0)
+            .expect("candidate claim checkpoint");
+        assert_eq!(checkpoint.after_event_count, 0);
+        assert_eq!(
+            checkpoint.claim.retained_mechanism_variant_ids.len(),
+            2
+        );
     }
 
     #[test]
