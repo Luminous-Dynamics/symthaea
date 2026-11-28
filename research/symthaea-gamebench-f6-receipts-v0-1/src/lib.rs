@@ -8,6 +8,7 @@
 //! accessible to the candidate. Rust privacy is not process isolation.
 
 pub mod fresh_challenges;
+pub mod fresh_scoring;
 
 use std::collections::BTreeSet;
 
