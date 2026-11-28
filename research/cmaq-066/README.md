@@ -48,7 +48,7 @@ cargo test --manifest-path research/cmaq-066/Cargo.toml --locked
 cargo run --release --manifest-path research/cmaq-066/Cargo.toml --locked --bin copula_probe
 ```
 
-The probe emits stream seed/digest and coordinate marginal/covariance diagnostics for a small set of DGPs. It is a generator smoke test, not a detector benchmark.
+The probe emits stream seed, scenario-configuration digest, stream digest and coordinate marginal/covariance diagnostics for a small set of DGPs. It also sends the same vector pairs through C059's existing SCPT implementation with a fixed bandwidth of sqrt(p), recording first alarm and final log e-value. That SCPT invocation verifies vector-response API/stream wiring only: it is not the separately calibrated matched-bandwidth power comparison, and its short 256-step horizon is not a qualification tranche.
 
 ## Next detector integration
 
