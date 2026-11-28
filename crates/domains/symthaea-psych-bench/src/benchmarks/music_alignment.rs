@@ -63,6 +63,26 @@ pub struct MusicAlignmentRaterReport {
     pub per_generator: BTreeMap<String, MusicAlignmentMetrics>,
 }
 
+/// One item-level consensus target derived explicitly from individual listeners.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentConsensusTarget {
+    pub item_id: String,
+    pub generator_id: String,
+    pub mean_human_score: f64,
+    pub model_score: f64,
+    pub listener_count: usize,
+}
+
+/// Official-style consensus evaluation, kept distinct from rater-row scoring.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MusicAlignmentConsensusReport {
+    pub items: usize,
+    pub ratings: usize,
+    pub mean_listeners_per_item: f64,
+    pub targets: Vec<MusicAlignmentConsensusTarget>,
+    pub alignment: MusicAlignmentReport,
+}
+
 /// Ranking and point-error metrics for one population or generator group.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MusicAlignmentMetrics {
@@ -441,6 +461,62 @@ pub fn score_music_alignment_rater_rows(
         overall,
         generator_macro,
         per_generator,
+    })
+}
+
+/// Aggregate listener-level rows into one mean target per item, then score
+/// against those consensus targets. This is appropriate only when the
+/// benchmark's official protocol specifies mean human scores (as XACLE 2026
+/// did). The separate rater-level report should still be retained for
+/// disagreement-aware analysis; consensus aggregation must never overwrite it.
+pub fn score_music_alignment_consensus(
+    observations: &[MusicAlignmentRaterObservation],
+) -> Result<MusicAlignmentConsensusReport, MusicAlignmentError> {
+    let _rater_level_validation = score_music_alignment_rater_rows(observations)?;
+
+    let mut by_item: BTreeMap<String, (String, f64, f64, usize)> = BTreeMap::new();
+    for observation in observations {
+        let entry = by_item
+            .entry(observation.item_id.clone())
+            .or_insert((
+                observation.generator_id.clone(),
+                observation.model_score,
+                0.0,
+                0,
+            ));
+        entry.2 += observation.human_score;
+        entry.3 += 1;
+    }
+
+    let mut targets = Vec::with_capacity(by_item.len());
+    let mut aggregate_observations = Vec::with_capacity(by_item.len());
+    let mut total_ratings = 0usize;
+    for (item_id, (generator_id, model_score, score_sum, listener_count)) in by_item {
+        let mean_human_score = score_sum / listener_count as f64;
+        total_ratings += listener_count;
+        targets.push(MusicAlignmentConsensusTarget {
+            item_id: item_id.clone(),
+            generator_id: generator_id.clone(),
+            mean_human_score,
+            model_score,
+            listener_count,
+        });
+        aggregate_observations.push(MusicAlignmentObservation {
+            item_id,
+            generator_id,
+            human_score: mean_human_score,
+            model_score,
+        });
+    }
+
+    let items = targets.len();
+    let alignment = score_music_alignment(&aggregate_observations)?;
+    Ok(MusicAlignmentConsensusReport {
+        items,
+        ratings: total_ratings,
+        mean_listeners_per_item: total_ratings as f64 / items as f64,
+        targets,
+        alignment,
     })
 }
 
@@ -859,6 +935,53 @@ mod tests {
         assert_eq!(report.ratings, 4);
         assert_eq!(report.overall.observations, 4);
         assert_eq!(report.per_generator["gen-a"].observations, 4);
+    }
+
+    #[test]
+    fn consensus_scorer_uses_item_means_without_discarding_rater_counts() {
+        let rows = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 2.0),
+            rater_observation("item-a", "r2", "gen-a", 9.0, 2.0),
+            rater_observation("item-b", "r1", "gen-a", 4.0, 8.0),
+            rater_observation("item-b", "r2", "gen-a", 8.0, 8.0),
+        ];
+        let report = score_music_alignment_consensus(&rows).unwrap();
+        assert_eq!(report.items, 2);
+        assert_eq!(report.ratings, 4);
+        assert_eq!(report.mean_listeners_per_item, 2.0);
+        assert_eq!(report.targets[0].mean_human_score, 5.0);
+        assert_eq!(report.targets[0].listener_count, 2);
+        assert_eq!(report.alignment.overall.observations, 2);
+    }
+
+    #[test]
+    fn consensus_aggregation_is_separate_from_rater_level_evaluation() {
+        let rows = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r2", "gen-a", 9.0, 5.0),
+            rater_observation("item-b", "r1", "gen-a", 4.0, 6.0),
+            rater_observation("item-b", "r2", "gen-a", 8.0, 6.0),
+        ];
+        let rater_level = score_music_alignment_rater_rows(&rows).unwrap();
+        let consensus = score_music_alignment_consensus(&rows).unwrap();
+        assert_eq!(rater_level.overall.observations, 4);
+        assert_eq!(consensus.alignment.overall.observations, 2);
+        assert_ne!(
+            rater_level.overall.mean_absolute_error,
+            consensus.alignment.overall.mean_absolute_error
+        );
+    }
+
+    #[test]
+    fn consensus_scorer_propagates_duplicate_and_inconsistent_provenance_errors() {
+        let duplicate = vec![
+            rater_observation("item-a", "r1", "gen-a", 1.0, 5.0),
+            rater_observation("item-a", "r1", "gen-a", 2.0, 5.0),
+        ];
+        assert!(matches!(
+            score_music_alignment_consensus(&duplicate),
+            Err(MusicAlignmentError::DuplicateRaterItem { .. })
+        ));
     }
 
     #[test]
