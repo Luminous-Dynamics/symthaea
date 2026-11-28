@@ -60,6 +60,16 @@ fn nonempty(value: &str, max_len: usize) -> bool {
     !value.trim().is_empty() && value.len() <= max_len
 }
 
+/// Unlike serde's default handling for Option<T>, this requires the JSON key
+/// to be present while still allowing an explicit null value.
+fn deserialize_required_option<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum PreferenceInfluenceModeV1 {
@@ -84,6 +94,7 @@ pub struct PreferenceInfluenceDecisionV1 {
     pub preference_id: String,
     pub mode: PreferenceInfluenceModeV1,
     /// Required only for Dominate; it must be issued by an independent authority.
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub dominant_preference_authority_receipt_sha256: Option<String>,
 }
 
@@ -100,9 +111,11 @@ pub struct PreferenceInfluenceSelectionV1 {
     pub audience_id: String,
     pub valid_at_ms: i64,
     pub valid_from_ms: i64,
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub valid_until_ms: Option<i64>,
     pub known_at_ms: i64,
     pub known_from_ms: i64,
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub known_until_ms: Option<i64>,
     pub decision_policy_sha256: String,
     pub selection_authority_receipt_sha256: String,
@@ -1358,6 +1371,12 @@ mod tests {
         unknown.as_object_mut().unwrap().insert(
             "unreviewed_authority".into(),
             serde_json::Value::Bool(true),
+        );
+        let mut missing_nullable = selection.to_json_value().unwrap();
+        missing_nullable.as_object_mut().unwrap().remove("valid_until_ms");
+        assert_eq!(
+            PreferenceInfluenceSelectionV1::from_json_value(missing_nullable),
+            Err(PreferenceExposureRejectV1::SerializationFailure)
         );
         assert_eq!(
             PreferenceInfluenceSelectionV1::from_json_value(unknown),
