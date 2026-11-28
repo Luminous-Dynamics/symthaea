@@ -327,6 +327,10 @@ Use the following comparator roles:
 | MADB 2026 | 9,999-track professional multi-dimensional music assessment; audio-only baselines include MuQ/MERT/CLAP/Qwen2-Audio conditions | Universal music taste, artist/source generalization from random-split results, or unbiased global preference |
 | PAM∃LA (2026 dataset/preprint) | Personalized visual taste prediction with seen-user/unseen-image and unseen-user splits | Population-representative beauty norms; image-output licensing beyond the dataset annotations |
 | MUSIN-G / NEMAR on003774 | Music familiarity/enjoyment self-report and EEG pilot | Professional aesthetic-quality labels or a universal music-quality score |
+| MIREX 2026 CMI-RewardBench | Pairwise music reward / human preference benchmark (249 core; 618 extended). CloudEar-overall reports 73.9% core agreement; use CloudEar, SongEval and CMI-RM as locked comparators | Universal taste; direct cross-context/person generalization from one pairwise-accuracy number |
+| Artificial Analysis Music Arena v1.1 | Industry blind pairwise comparisons, Bradley–Terry Elo with 95% intervals, separate vocal/instrumental and genre reporting | Personalized listener preference, full multi-objective quality, or musical editing fidelity |
+| SMEBench (2026) | Paired source/instruction/target music-edit benchmark; evaluate preservation, target agreement and text compatibility separately | General composition or generation quality |
+| XACLE Challenge 2027 | Immediate external track for text–audio alignment under unseen-generation-system shift | Broad musicality, personalized taste or source-edit preservation |
 | CogBench / AwarenessBench / HumanBaseline | Adjacent cognitive, affective, awareness, and human-reference comparisons | Interchangeable global psychology scores |
 | Classical signal baselines | Establish whether the architecture adds value beyond simple features | State-of-the-art neural comparison |
 | Contemporary multimodal models | Matched input/output and budget comparison on compatible tasks | Apples-to-apples where modalities, context, or tools differ |
@@ -341,6 +345,29 @@ For each experiment compare:
 7. a human panel for the HumanNormed subset.
 
 Do not publish a SOTA claim unless the task version, split, scorer, budget, uncertainty, and baseline revisions are pinned and independently reproducible. A benchmark-specific win is not an across-domain claim.
+
+### Music preference and alignment: industry crosswalk
+
+The existing Melothaea workstream `MEL-PLURAL-PREF-001` in [issue #13235](https://github.com/Luminous-Dynamics/symthaea/issues/13235) is the canonical track for context-conditional, multi-objective musical preference. It already specifies user/context/role/task/creative-phase fields, separate dimensions, ties and abstentions, listener- and composition-held-out splits, sovereignty/veto tests, and sealed human references. PsychBench's `aesthetic_preference` module should be a reusable scoring/acquisition primitive for that work—not a replacement for its richer preference-vector contract.
+
+**MIREX 2026 CMI-RewardBench.** The official result page reports CloudEar-overall at 73.9% on the 249-example core, SongEval at 72.7%, and the CMI-RM baseline at 65.9%; the instrumental/vocal extended subsets are part of a 618-example release. The reported always-B baseline reaches 59.0%, which is a clear warning that raw accuracy is affected by choice prevalence. Reproduce the published core and extension, but add balanced accuracy, per-class recall, Brier/log loss, calibration, prompt/generator-held-out splits and rater-clustered uncertainty. Treat 73.9% as a published reference for that task version, not universal SOTA across music evaluation. See the [official MIREX results](https://music-ir.org/mirex/wiki/2026%3AMusic_Evaluation_via_CMI-RewardBench_Results) and [CMI-RewardBench paper](https://proceedings.mlr.press/v306/ma26am.html).
+
+CloudEar's published system decomposition is a useful architecture crosswalk: perceptual audio representation (MuQ), signal-level diagnostics, and cross-modal prompt alignment. PsychBench/Melothaea should report these axes separately and include component ablations rather than imitating one blended reward. [CloudEar paper](https://futuremirex.com/portal/wp-content/uploads/2026/music-evaluation-via-cmi-rewardbench/CloudEar.pdf).
+
+**Artificial Analysis Music Arena v1.1.** Its public methodology uses blind pairwise human votes, Bradley–Terry maximum-likelihood Elo, 95% intervals, separate vocal/instrumental leaderboards and genre breakdowns. It presents a strong industry reference protocol. PsychBench's additions should be context/role-conditioned judgments, explicit tie/abstain outcomes, listener-level calibration, preservation/constraint fulfilment, and preference-learning quality versus question burden. Keep instrumental and vocal scores separate as the Arena does. [Methodology](https://artificialanalysis.ai/methodology/music).
+
+**SMEBench.** The 2026 benchmark contains paired source audio, edit instruction and target audio, with a 3,600-example test set. It explicitly separates source preservation, target agreement and text compatibility; benchmark reports can change substantially with the metric used. This is the appropriate adjacent target for editing systems, not a substitute for generation preference. [Paper](https://arxiv.org/abs/2610.36715).
+
+**XACLE Challenge 2027 is a near-term opportunity.** The official challenge targets text–audio semantic alignment on generators unseen during training. Its site lists test release on 19 November 2026, predicted-score CSV/system YAML/technical-report submission on **3 December 2026**, and results on 17 December 2026. As of this spec review (28 November 2026), the official submission deadline is five calendar days away. The 2027 website does not expose detailed data-access instructions in its public overview; confirm the release channel with the organizers immediately rather than assuming that the 2026 dataset URL or access process applies. [Official challenge and schedule](https://xacle.org/2027/index.html).
+
+For context only, the prior 2026 XACLE baseline used BYOL-A audio and RoBERTa text features and reported validation SRCC 0.384. A later TMU system used BEATs plus a Qwen2.5-0.5B audio-language model and CLAP pseudo-label pretraining, reporting test SRCC 0.632 in the 2026 competition. These are previous-version references; they are not directly comparable to 2027 unseen-generator results. The 2027 task's key challenge is generalization to previously unseen generation systems. [2026 baseline](https://github.com/XACLE-Challenge/the_first_XACLE_challenge_baseline_model) · [TMU system and results](https://huggingface.co/papers/2602.00604).
+
+**Prospective, version-specific goals (not current results):**
+- Reproduce MIREX CMI-RewardBench exactly, then target at least 76% core agreement with a clustered 95% interval and no regression in vocal/instrumental extensions. Also beat the majority/always-B baseline on balanced metrics, not accuracy alone.
+- For XACLE 2027, target SRCC ≥0.65 on the unseen-generator test release, with a generator-held-out validation estimate and a complete reproducible inference artifact. This is a prospective threshold anchored to the prior 2026 third-place test figure, not a direct 2027 comparison.
+- For active musical preference, measure 3/5/10-query quality-versus-burden frontiers with listener- and composition-held-out test items. Preserve multi-objective vectors, ties and veto rights from #13235; binary A/B TasteModel results are only a baseline substrate.
+- For editing, report source preservation, requested-edit correctness, text compatibility and human preference separately on SMEBench-like paired targets.
+
 
 ## 7. Proposed qualification gates
 
