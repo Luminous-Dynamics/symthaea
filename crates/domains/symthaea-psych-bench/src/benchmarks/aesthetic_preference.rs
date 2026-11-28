@@ -3030,6 +3030,48 @@ mod tests {
         }
     }
 
+    fn active_multiway_candidate(
+        query_id: &str,
+        item_a_id: &str,
+        item_b_id: &str,
+        item_a: f32,
+        item_b: f32,
+        context_completeness: f64,
+        observed_response: MultiwayPairwiseResponse,
+    ) -> ActiveMultiwayPreferenceCandidate {
+        ActiveMultiwayPreferenceCandidate {
+            query_id: query_id.to_owned(),
+            item_a_id: item_a_id.to_owned(),
+            item_b_id: item_b_id.to_owned(),
+            item_a: AestheticScore::uniform(item_a),
+            item_b: AestheticScore::uniform(item_b),
+            context_completeness,
+            observed_response,
+            confidence: 1.0,
+            cost_units: 1.0,
+        }
+    }
+
+    fn active_multiway_holdout(
+        query_id: &str,
+        item_a_id: &str,
+        item_b_id: &str,
+        item_a: f32,
+        item_b: f32,
+        context_completeness: f64,
+        observed_response: MultiwayPairwiseResponse,
+    ) -> ActiveMultiwayPreferenceHeldOutPair {
+        ActiveMultiwayPreferenceHeldOutPair {
+            query_id: query_id.to_owned(),
+            item_a_id: item_a_id.to_owned(),
+            item_b_id: item_b_id.to_owned(),
+            item_a: AestheticScore::uniform(item_a),
+            item_b: AestheticScore::uniform(item_b),
+            context_completeness,
+            observed_response,
+        }
+    }
+
     #[test]
     fn multiway_entropy_selector_prefers_ambiguous_context_per_cost() {
         let model = trained_multiway_model();
@@ -3153,6 +3195,213 @@ mod tests {
                 MultiwayAcquisitionStrategy::Random { seed: 1 },
             ),
             Err(MultiwayAcquisitionError::InvalidBudget)
+        ));
+    }
+
+    #[test]
+    fn sequential_multiway_session_records_zero_to_n_checkpoints_and_clones_prior() {
+        let initial = trained_multiway_model();
+        let initial_examples = initial.examples_seen();
+        let candidates = vec![
+            active_multiway_candidate(
+                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                MultiwayPairwiseResponse::PreferA,
+            ),
+            active_multiway_candidate(
+                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                MultiwayPairwiseResponse::PreferB,
+            ),
+            active_multiway_candidate(
+                "q-tie", "t1", "t2", 0.8, 0.8, 1.0,
+                MultiwayPairwiseResponse::Tie,
+            ),
+        ];
+        let held_out = vec![
+            active_multiway_holdout(
+                "h-a", "h1", "h2", 0.9, 0.1, 1.0,
+                MultiwayPairwiseResponse::PreferA,
+            ),
+            active_multiway_holdout(
+                "h-tie", "h3", "h4", 0.8, 0.8, 1.0,
+                MultiwayPairwiseResponse::Tie,
+            ),
+        ];
+        let result = run_active_multiway_preference_session(
+            &initial,
+            "target-listener",
+            &candidates,
+            &held_out,
+            ActiveMultiwayPreferenceSessionConfig {
+                max_queries: 2,
+                max_cost_units: 2.0,
+            },
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        )
+        .unwrap();
+
+        assert_eq!(result.selected_queries.len(), 2);
+        assert_eq!(
+            result.checkpoints.iter().map(|checkpoint| checkpoint.queries_asked).collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
+        assert_eq!(result.final_examples_seen, initial_examples + 2);
+        assert_eq!(initial.examples_seen(), initial_examples);
+        assert_eq!(result.total_cost_units, 2.0);
+        assert!(result.checkpoints.iter().all(|checkpoint| checkpoint.held_out_metrics.responses == 2));
+    }
+
+    #[test]
+    fn multiway_holdout_labels_cannot_change_acquisition_order() {
+        let initial = trained_multiway_model();
+        let candidates = vec![
+            active_multiway_candidate(
+                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                MultiwayPairwiseResponse::PreferA,
+            ),
+            active_multiway_candidate(
+                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                MultiwayPairwiseResponse::PreferB,
+            ),
+            active_multiway_candidate(
+                "q-tie", "t1", "t2", 0.8, 0.8, 1.0,
+                MultiwayPairwiseResponse::Tie,
+            ),
+        ];
+        let held_out_a = vec![active_multiway_holdout(
+            "held-out", "h1", "h2", 0.9, 0.1, 1.0,
+            MultiwayPairwiseResponse::PreferA,
+        )];
+        let held_out_b = vec![active_multiway_holdout(
+            "held-out", "h1", "h2", 0.9, 0.1, 1.0,
+            MultiwayPairwiseResponse::Neither,
+        )];
+        let config = ActiveMultiwayPreferenceSessionConfig {
+            max_queries: 2,
+            max_cost_units: 2.0,
+        };
+
+        let first = run_active_multiway_preference_session(
+            &initial, "target-listener", &candidates, &held_out_a, config,
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        ).unwrap();
+        let second = run_active_multiway_preference_session(
+            &initial, "target-listener", &candidates, &held_out_b, config,
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        ).unwrap();
+
+        assert_eq!(
+            first.selected_queries.iter().map(|query| &query.query_id).collect::<Vec<_>>(),
+            second.selected_queries.iter().map(|query| &query.query_id).collect::<Vec<_>>()
+        );
+        assert_ne!(
+            first.checkpoints[0].held_out_metrics.brier_score,
+            second.checkpoints[0].held_out_metrics.brier_score
+        );
+    }
+
+    #[test]
+    fn multiway_candidate_answers_cannot_change_first_selected_question() {
+        let initial = trained_multiway_model();
+        let base = vec![
+            active_multiway_candidate(
+                "q-a", "a1", "a2", 0.9, 0.1, 0.5,
+                MultiwayPairwiseResponse::PreferA,
+            ),
+            active_multiway_candidate(
+                "q-b", "b1", "b2", 0.8, 0.8, 1.0,
+                MultiwayPairwiseResponse::Tie,
+            ),
+        ];
+        let mut changed = base.clone();
+        changed[0].observed_response = MultiwayPairwiseResponse::Neither;
+        changed[1].observed_response = MultiwayPairwiseResponse::PreferB;
+        let held_out = vec![active_multiway_holdout(
+            "holdout", "h1", "h2", 0.1, 0.1, 1.0,
+            MultiwayPairwiseResponse::Neither,
+        )];
+        let config = ActiveMultiwayPreferenceSessionConfig {
+            max_queries: 1,
+            max_cost_units: 1.0,
+        };
+        let first = run_active_multiway_preference_session(
+            &initial, "target-listener", &base, &held_out, config,
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        ).unwrap();
+        let second = run_active_multiway_preference_session(
+            &initial, "target-listener", &changed, &held_out, config,
+            MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+        ).unwrap();
+        assert_eq!(first.selected_queries[0].query_id, second.selected_queries[0].query_id);
+    }
+
+    #[test]
+    fn multiway_session_rejects_reversed_candidate_holdout_pair_overlap() {
+        let initial = trained_multiway_model();
+        let candidates = vec![active_multiway_candidate(
+            "q-a", "item-a", "item-b", 0.9, 0.1, 1.0,
+            MultiwayPairwiseResponse::PreferA,
+        )];
+        let held_out = vec![active_multiway_holdout(
+            "held", "item-b", "item-a", 0.1, 0.9, 1.0,
+            MultiwayPairwiseResponse::PreferB,
+        )];
+        assert!(matches!(
+            run_active_multiway_preference_session(
+                &initial,
+                "target-listener",
+                &candidates,
+                &held_out,
+                ActiveMultiwayPreferenceSessionConfig {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
+            ),
+            Err(ActiveMultiwayPreferenceSessionError::CandidateHeldOutPairOverlap { .. })
+        ));
+    }
+
+    #[test]
+    fn multiway_session_respects_interaction_cost_and_rejects_bad_confidence() {
+        let initial = trained_multiway_model();
+        let candidates = vec![
+            active_multiway_candidate(
+                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                MultiwayPairwiseResponse::PreferA,
+            ),
+            active_multiway_candidate(
+                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                MultiwayPairwiseResponse::PreferB,
+            ),
+        ];
+        let held_out = vec![active_multiway_holdout(
+            "holdout", "h1", "h2", 0.9, 0.1, 1.0,
+            MultiwayPairwiseResponse::PreferA,
+        )];
+        let result = run_active_multiway_preference_session(
+            &initial, "target-listener", &candidates, &held_out,
+            ActiveMultiwayPreferenceSessionConfig {
+                max_queries: 2,
+                max_cost_units: 1.5,
+            },
+            MultiwayAcquisitionStrategy::Random { seed: 5 },
+        ).unwrap();
+        assert_eq!(result.selected_queries.len(), 1);
+        assert_eq!(result.total_cost_units, 1.0);
+        assert_eq!(result.remaining_cost_units, 0.5);
+
+        let mut invalid = candidates.clone();
+        invalid[0].confidence = f64::NAN;
+        assert!(matches!(
+            run_active_multiway_preference_session(
+                &initial, "target-listener", &invalid, &held_out,
+                ActiveMultiwayPreferenceSessionConfig {
+                    max_queries: 1,
+                    max_cost_units: 1.0,
+                },
+                MultiwayAcquisitionStrategy::Random { seed: 5 },
+            ),
+            Err(ActiveMultiwayPreferenceSessionError::InvalidConfidence { .. })
         ));
     }
 
