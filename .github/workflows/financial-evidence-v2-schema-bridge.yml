@@ -1,0 +1,55 @@
+name: Financial Evidence V2 Schema Bridge
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "benchmarks/financial-agent-v1/evidence-v2.schema.json"
+      - "benchmarks/financial-agent-v1/evidence-manifest-v2.schema.json"
+      - "benchmarks/financial-agent-v1/evidence-proof-binding-v1.schema.json"
+      - "benchmarks/financial-agent-v1/V2_SCHEMA_BRIDGE.md"
+      - "benchmarks/financial-agent-v1/dev-example.evidence-v2.json"
+      - "benchmarks/quant-strategy-v1/observation-manifest-v2.schema.json"
+      - "benchmarks/quant-strategy-v1/dev-example.observations-v2.json"
+      - "benchmarks/financial-agent-v1/validate-v2-examples.sh"
+      - "benchmarks/financial-agent-v1/mutation-tests-v2.sh"
+      - ".github/workflows/financial-evidence-v2-schema-bridge.yml"
+  push:
+    branches: [research/sym-fin-time-003-schema-bridge]
+    paths:
+      - "benchmarks/financial-agent-v1/evidence-v2.schema.json"
+      - "benchmarks/financial-agent-v1/evidence-manifest-v2.schema.json"
+      - "benchmarks/financial-agent-v1/evidence-proof-binding-v1.schema.json"
+      - "benchmarks/financial-agent-v1/V2_SCHEMA_BRIDGE.md"
+      - "benchmarks/financial-agent-v1/dev-example.evidence-v2.json"
+      - "benchmarks/quant-strategy-v1/observation-manifest-v2.schema.json"
+      - "benchmarks/quant-strategy-v1/dev-example.observations-v2.json"
+      - "benchmarks/financial-agent-v1/validate-v2-examples.sh"
+      - "benchmarks/financial-agent-v1/mutation-tests-v2.sh"
+      - ".github/workflows/financial-evidence-v2-schema-bridge.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: financial-evidence-v2-schema-bridge-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  v2-cross-binding:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout exact triggering revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check jq and SHA-256 tools
+        run: |
+          command -v jq
+          command -v sha256sum
+      - name: Validate synthetic research and quant examples
+        run: bash benchmarks/financial-agent-v1/validate-v2-examples.sh
+      - name: Run adversarial binding mutations
+        run: bash benchmarks/financial-agent-v1/mutation-tests-v2.sh
