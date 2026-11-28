@@ -32,6 +32,10 @@ impl std::error::Error for ScptError {}
 pub struct ScptConfigurationUpdate {
     pub neighborhood_coefficient: f64,
     pub neighbor_count: usize,
+    /// Covariate coordinates inspected during the full historical KNN scan.
+    pub distance_coordinates_evaluated: usize,
+    /// Comparator invocations made by sorting the complete historical distance list.
+    pub sort_comparisons: usize,
     pub betting_fraction: f64,
     pub payoff: f64,
     pub factor: f64,
@@ -53,6 +57,13 @@ struct History {
     x: Vec<f64>,
     y: Vec<f64>,
     payoffs: Vec<f64>,
+}
+
+#[derive(Clone, Debug)]
+struct NeighborSearch {
+    indices: Vec<usize>,
+    distance_coordinates_evaluated: usize,
+    sort_comparisons: usize,
 }
 
 /// Faithful reference arm with w(Z)=1, Euclidean KNN, Gaussian response kernel,
@@ -135,7 +146,7 @@ impl ScptReferenceMonitor {
 
         for (j, a) in self.coefficients.iter().enumerate() {
             let neighbors = self.neighbors(sequence, covariate, *a);
-            let (past_sum, past_squares) = self.past_moments(&neighbors, j);
+            let (past_sum, past_squares) = self.past_moments(&neighbors.indices, j);
             // Equation (16), w(Z)=1. Finish the predictable bet decision
             // using only prior payoffs and the pre-pair covariate.
             let positive_sum = past_sum.max(0.0);
@@ -149,14 +160,19 @@ impl ScptReferenceMonitor {
 
             // Only after the predictable bet is fixed do current X/Y values
             // enter the RKHS payoff calculation.
-            let payoff = self.payoff(&obs, &neighbors)?;
+            let payoff = self.payoff(&obs, &neighbors.indices)?;
             let factor = 1.0 + lambda * payoff;
             if !factor.is_finite() || factor <= 0.0 { return Err(ScptError::InvalidFactor); }
             factor_sum += factor;
             payoffs.push(payoff);
             updates.push(ScptConfigurationUpdate {
-                neighborhood_coefficient: *a, neighbor_count: neighbors.len(),
-                betting_fraction: lambda, payoff, factor,
+                neighborhood_coefficient: *a,
+                neighbor_count: neighbors.indices.len(),
+                distance_coordinates_evaluated: neighbors.distance_coordinates_evaluated,
+                sort_comparisons: neighbors.sort_comparisons,
+                betting_fraction: lambda,
+                payoff,
+                factor,
             });
         }
 
@@ -195,18 +211,34 @@ impl ScptReferenceMonitor {
     fn compute_payoffs(&self, sequence: u64, obs: &PairedObservation) -> Result<Vec<f64>, ScptError> {
         self.coefficients.iter().map(|a| {
             let neighbors = self.neighbors(sequence, &obs.covariate, *a);
-            self.payoff(obs, &neighbors)
+            self.payoff(obs, &neighbors.indices)
         }).collect()
     }
 
-    fn neighbors(&self, sequence: u64, covariate: &[f64], a: f64) -> Vec<usize> {
-        if self.history.is_empty() { return Vec::new(); }
+    fn neighbors(&self, sequence: u64, covariate: &[f64], a: f64) -> NeighborSearch {
+        if self.history.is_empty() {
+            return NeighborSearch {
+                indices: Vec::new(),
+                distance_coordinates_evaluated: 0,
+                sort_comparisons: 0,
+            };
+        }
         let requested = (a * (sequence as f64).sqrt()).ceil() as usize;
         let count = requested.min(self.history.len());
+        let distance_coordinates_evaluated =
+            self.history.len().saturating_mul(covariate.len());
         let mut distances: Vec<(f64, usize)> = self.history.iter().enumerate()
             .map(|(i, h)| (sqdist(covariate, &h.covariate), i)).collect();
-        distances.sort_by(|l, r| l.0.total_cmp(&r.0).then_with(|| l.1.cmp(&r.1)));
-        distances.into_iter().take(count).map(|(_, i)| i).collect()
+        let mut sort_comparisons = 0usize;
+        distances.sort_by(|l, r| {
+            sort_comparisons = sort_comparisons.saturating_add(1);
+            l.0.total_cmp(&r.0).then_with(|| l.1.cmp(&r.1))
+        });
+        NeighborSearch {
+            indices: distances.into_iter().take(count).map(|(_, i)| i).collect(),
+            distance_coordinates_evaluated,
+            sort_comparisons,
+        }
     }
 
     fn past_moments(&self, neighbors: &[usize], config: usize) -> (f64, f64) {
@@ -347,6 +379,8 @@ fn extend_trace(
     for c in configs {
         h.update(c.neighborhood_coefficient.to_bits().to_be_bytes());
         h.update((c.neighbor_count as u64).to_be_bytes());
+        h.update((c.distance_coordinates_evaluated as u64).to_be_bytes());
+        h.update((c.sort_comparisons as u64).to_be_bytes());
         h.update(c.betting_fraction.to_bits().to_be_bytes());
         h.update(c.payoff.to_bits().to_be_bytes()); h.update(c.factor.to_bits().to_be_bytes());
     }
@@ -364,6 +398,23 @@ fn hex(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knn_work_receipt_counts_full_scan_coordinates_and_sort_comparisons() {
+        let monitor = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
+        let search = monitor.neighbors(5, &[0.25], 2.0);
+        assert_eq!(search.distance_coordinates_evaluated, monitor.history.len());
+        assert_eq!(search.indices.len(), monitor.history.len());
+        assert!(search.sort_comparisons > 0);
+
+        let empty = ScptReferenceMonitor::paper_default(1.0, 1e-6, 0.05).unwrap();
+        let empty_search = empty.neighbors(1, &[0.0], 2.0);
+        assert_eq!(empty_search.distance_coordinates_evaluated, 0);
+        assert_eq!(empty_search.sort_comparisons, 0);
+        assert!(empty_search.indices.is_empty());
+    }
+
+
     fn warmup() -> Vec<PairedObservation> {
         (0..50u64).map(|i| PairedObservation {
             sequence:i+1,
