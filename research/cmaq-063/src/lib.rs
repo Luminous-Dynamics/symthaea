@@ -63,6 +63,8 @@ pub struct ArmDeclaration {
     pub commit_sha: String,
     /// Dependency lockfile digest for the exact compiled method source.
     pub dependency_lock_sha256: String,
+    /// Runtime image, toolchain and platform identity (e.g. a Nix flake or OCI digest).
+    pub runtime_environment_sha256: String,
     /// Content digest of the method's fixed/adaptive policy configuration.
     pub policy_sha256: String,
     pub configuration_sha256: String,
@@ -179,6 +181,12 @@ impl QualificationManifest {
                 issues.push(ManifestIssue::new(
                     "dependency_lock_sha256",
                     format!("invalid dependency lockfile digest for {}", arm.arm_id),
+                ));
+            }
+            if !valid_sha256(&arm.runtime_environment_sha256) {
+                issues.push(ManifestIssue::new(
+                    "runtime_environment_sha256",
+                    format!("invalid runtime environment digest for {}", arm.arm_id),
                 ));
             }
             if !valid_sha256(&arm.policy_sha256) {
@@ -428,6 +436,7 @@ mod tests {
                 method_family: "CMAQ-058".into(),
                 commit_sha: "a".repeat(40),
                 dependency_lock_sha256: "c".repeat(64),
+                runtime_environment_sha256: "e".repeat(64),
                 policy_sha256: "d".repeat(64),
                 configuration_sha256: "b".repeat(64),
             }],
@@ -498,6 +507,7 @@ mod tests {
         manifest.scenarios[0].scenario_config_sha256 = "also-not-a-digest".into();
         let errors = manifest.validate().unwrap_err();
         assert!(errors.iter().any(|error| error.code == "dependency_lock_sha256"));
+        assert!(errors.iter().any(|error| error.code == "runtime_environment_sha256"));
         assert!(errors.iter().any(|error| error.code == "policy_sha256"));
         assert!(errors.iter().any(|error| error.code == "scenario_config_sha256"));
     }
