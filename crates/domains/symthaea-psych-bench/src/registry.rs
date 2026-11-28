@@ -118,6 +118,7 @@ pub enum ExtensionKind {
     ActiveAcquisition,
     ScenarioScorer,
     ParetoEvaluator,
+    DatasetAdapter,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
