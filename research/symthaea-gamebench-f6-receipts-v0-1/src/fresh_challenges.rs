@@ -48,6 +48,15 @@ pub struct F6PublicTask {
     pub payload_digest: [u8; 32],
 }
 
+impl F6PublicTask {
+    /// Digest the task's initial observation using the authenticated-event
+    /// schema's domain separator. The manifest/task issuer must commit this
+    /// value as trusted initial run context.
+    pub fn initial_observation_digest_hex(&self) -> String {
+        bytes_to_hex(&crate::observation_digest(self.initial_observation))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6PublicChallengePacket {
     pub schema_version: u16,
