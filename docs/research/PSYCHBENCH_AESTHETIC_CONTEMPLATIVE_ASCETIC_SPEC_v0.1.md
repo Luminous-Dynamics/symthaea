@@ -482,7 +482,7 @@ The native TasteModel update rule and active acquisition protocol remain binary 
 
 ### Unit-test source coverage and execution status
 
-The module currently contains 28 source-level tests covering binary and five-outcome scoring (including tie/neither/context-request classes), population vs personalized scoring, query-macro weighting, missing/duplicate/unmatched records, the native TasteModel adapter and provenance, covariance estimation, asymmetric/non-PSD covariance rejection, Fisher direction selection, cost-aware ranking, redundant-batch avoidance, entropy/random controls, sequential held-out replay, and budget/leakage controls. These tests are committed but **have not been executed in this environment**. Cargo/rustc were unavailable in the current execution environment; CI must be observed to completion and cannot be inferred from source presence.
+The module currently contains 44 source-level tests covering binary and five-outcome scoring (including tie/neither/context-request classes), population vs personalized scoring, query-macro weighting, missing/duplicate/unmatched records, the native TasteModel adapter and provenance, covariance estimation, asymmetric/non-PSD covariance rejection, Fisher direction selection, cost-aware ranking, redundant-batch avoidance, entropy/random controls, sequential held-out replay, and budget/leakage controls. These tests are committed but **have not been executed in this environment**. Cargo/rustc were unavailable in the current execution environment; CI must be observed to completion and cannot be inferred from source presence.
 
 ### Proposed active-personalization experiment
 
