@@ -21,6 +21,11 @@
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
+use symthaea_aesthetic::{
+    AestheticScore,
+    novelty::{PreferenceSource, TasteModel},
+};
+
 /// One observed two-alternative preference response.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PairwiseChoice {
@@ -54,6 +59,164 @@ pub struct PersonalizedPairwisePrediction {
     pub query_id: String,
     pub rater_id: String,
     pub probability_a: f64,
+}
+
+/// Error returned by the adapter around Symthaea's existing TasteModel.
+#[derive(Debug, Clone, PartialEq)]
+pub enum TasteModelAdapterError {
+    InvalidConfidence(f32),
+    EmptyQueryId,
+    InvalidScoreFeature {
+        item: &'static str,
+        feature: &'static str,
+        value: f32,
+    },
+}
+
+impl fmt::Display for TasteModelAdapterError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidConfidence(value) => {
+                write!(f, "pairwise confidence must be finite and in [0, 1], got {value}")
+            }
+            Self::EmptyQueryId => write!(f, "query ID must not be empty"),
+            Self::InvalidScoreFeature {
+                item,
+                feature,
+                value,
+            } => write!(
+                f,
+                "{item} aesthetic feature {feature} must be finite and in [0, 1], got {value}"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for TasteModelAdapterError {}
+
+/// PsychBench adapter for Symthaea's existing four-feature TasteModel.
+///
+/// Create one adapter for a population model, or one adapter per participant
+/// for a known-user model. Training provenance is preserved through
+/// PreferenceSource; synthetic/self-critic data must not be relabelled Human.
+/// The feature order matches TasteModel: order, complexity, harmony, Birkhoff.
+#[derive(Debug, Clone)]
+pub struct TasteModelPairwiseAdapter {
+    model: TasteModel,
+}
+
+impl TasteModelPairwiseAdapter {
+    pub fn new() -> Self {
+        Self {
+            model: TasteModel::new(),
+        }
+    }
+
+    /// Update the underlying TasteModel using one explicit pairwise judgement.
+    pub fn train_pairwise(
+        &mut self,
+        item_a: &AestheticScore,
+        item_b: &AestheticScore,
+        choice: PairwiseChoice,
+        confidence: f32,
+        source: PreferenceSource,
+    ) -> Result<(), TasteModelAdapterError> {
+        validate_aesthetic_score(item_a, "item A")?;
+        validate_aesthetic_score(item_b, "item B")?;
+        if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
+            return Err(TasteModelAdapterError::InvalidConfidence(confidence));
+        }
+
+        match choice {
+            PairwiseChoice::A => {
+                self.model
+                    .train_pairwise(item_a, item_b, confidence, source);
+            }
+            PairwiseChoice::B => {
+                self.model
+                    .train_pairwise(item_b, item_a, confidence, source);
+            }
+        }
+        Ok(())
+    }
+
+    /// Predict the probability that item A is preferred to item B.
+    ///
+    /// This is the Bradley-Terry probability implied by TasteModel's learned
+    /// linear utility difference. It is a model prediction, not a calibrated
+    /// human preference probability until evaluated on held-out human ratings.
+    pub fn predict(
+        &self,
+        query_id: &str,
+        item_a: &AestheticScore,
+        item_b: &AestheticScore,
+    ) -> Result<PopulationPairwisePrediction, TasteModelAdapterError> {
+        if query_id.trim().is_empty() {
+            return Err(TasteModelAdapterError::EmptyQueryId);
+        }
+        validate_aesthetic_score(item_a, "item A")?;
+        validate_aesthetic_score(item_b, "item B")?;
+
+        let difference = [
+            item_a.order - item_b.order,
+            item_a.complexity - item_b.complexity,
+            item_a.harmony - item_b.harmony,
+            item_a.birkhoff - item_b.birkhoff,
+        ];
+        let logit = self
+            .model
+            .weights()
+            .iter()
+            .zip(difference)
+            .map(|(weight, feature)| weight * feature)
+            .sum::<f32>()
+            .clamp(-20.0, 20.0);
+        let probability_a = 1.0 / (1.0 + (-logit).exp());
+
+        Ok(PopulationPairwisePrediction {
+            query_id: query_id.to_owned(),
+            probability_a: f64::from(probability_a),
+        })
+    }
+
+    pub fn examples_seen(&self) -> usize {
+        self.model.examples_seen()
+    }
+
+    pub fn source_count(&self, source: PreferenceSource) -> usize {
+        self.model.source_count(source)
+    }
+
+    pub fn weights(&self) -> &[f32; 4] {
+        self.model.weights()
+    }
+}
+
+impl Default for TasteModelPairwiseAdapter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn validate_aesthetic_score(
+    score: &AestheticScore,
+    item: &'static str,
+) -> Result<(), TasteModelAdapterError> {
+    for (feature, value) in [
+        ("order", score.order),
+        ("complexity", score.complexity),
+        ("harmony", score.harmony),
+        ("birkhoff", score.birkhoff),
+    ] {
+        if !value.is_finite() || !(0.0..=1.0).contains(&value) {
+            return Err(TasteModelAdapterError::InvalidScoreFeature {
+                item,
+                feature,
+                value,
+            });
+        }
+    }
+    Ok(())
 }
 
 /// Pairwise prediction quality. Lower Brier/log loss is better; higher
@@ -1017,6 +1180,76 @@ mod tests {
             [0.0, 0.0, 1.0, 0.0],
             [0.0, 0.0, 0.0, 1.0],
         ]
+    }
+
+    #[test]
+    fn native_taste_model_adapter_learns_pairwise_human_preference() {
+        let mut adapter = TasteModelPairwiseAdapter::new();
+        let preferred = AestheticScore::uniform(0.9);
+        let rejected = AestheticScore::uniform(0.1);
+        for _ in 0..100 {
+            adapter
+                .train_pairwise(
+                    &preferred,
+                    &rejected,
+                    PairwiseChoice::A,
+                    1.0,
+                    PreferenceSource::Human,
+                )
+                .unwrap();
+        }
+        let prediction = adapter
+            .predict("human-pair", &preferred, &rejected)
+            .unwrap();
+        assert!(prediction.probability_a > 0.9);
+        assert_eq!(adapter.source_count(PreferenceSource::Human), 100);
+        assert_eq!(adapter.source_count(PreferenceSource::SelfCritic), 0);
+    }
+
+    #[test]
+    fn native_taste_model_adapter_preserves_evidence_provenance() {
+        let mut adapter = TasteModelPairwiseAdapter::new();
+        let a = AestheticScore::uniform(0.8);
+        let b = AestheticScore::uniform(0.2);
+        adapter
+            .train_pairwise(
+                &a,
+                &b,
+                PairwiseChoice::A,
+                1.0,
+                PreferenceSource::SelfCritic,
+            )
+            .unwrap();
+        assert_eq!(adapter.source_count(PreferenceSource::Human), 0);
+        assert_eq!(adapter.source_count(PreferenceSource::SelfCritic), 1);
+    }
+
+    #[test]
+    fn native_taste_model_adapter_rejects_invalid_inputs() {
+        let mut adapter = TasteModelPairwiseAdapter::new();
+        let valid = AestheticScore::uniform(0.5);
+        let mut invalid = AestheticScore::uniform(0.5);
+        invalid.order = f32::NAN;
+        assert!(matches!(
+            adapter.train_pairwise(
+                &invalid,
+                &valid,
+                PairwiseChoice::A,
+                1.0,
+                PreferenceSource::Human
+            ),
+            Err(TasteModelAdapterError::InvalidScoreFeature { .. })
+        ));
+        assert!(matches!(
+            adapter.train_pairwise(
+                &valid,
+                &valid,
+                PairwiseChoice::A,
+                f32::NAN,
+                PreferenceSource::Human
+            ),
+            Err(TasteModelAdapterError::InvalidConfidence(_))
+        ));
     }
 
     #[test]
