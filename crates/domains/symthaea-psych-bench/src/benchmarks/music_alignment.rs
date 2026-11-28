@@ -186,6 +186,87 @@ pub fn score_music_alignment(
     })
 }
 
+
+/// Construct one fold per generator. Every sample from the held-out synthesis
+/// system goes to test, while every other generator goes to train. This is the
+/// direct protocol for evaluating generalization to unseen generation systems.
+///
+/// This function only constructs indices; it does not train a model or inspect
+/// scores to decide the split. Dataset adapters must authenticate generator IDs
+/// from provenance metadata and preserve related prompt/model-version groups.
+pub fn leave_one_generator_out_folds(
+    observations: &[MusicAlignmentObservation],
+) -> Result<Vec<MusicAlignmentGeneratorFold>, MusicAlignmentError> {
+    if observations.is_empty() {
+        return Err(MusicAlignmentError::EmptyObservations);
+    }
+
+    let mut generators = BTreeSet::new();
+    let mut item_ids = HashSet::new();
+    for (index, observation) in observations.iter().enumerate() {
+        if observation.item_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyItemId { index });
+        }
+        if observation.generator_id.trim().is_empty() {
+            return Err(MusicAlignmentError::EmptyGeneratorId { index });
+        }
+        if !observation.human_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteHumanScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !observation.model_score.is_finite() {
+            return Err(MusicAlignmentError::NonFiniteModelScore {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        if !item_ids.insert(observation.item_id.clone()) {
+            return Err(MusicAlignmentError::DuplicateItemId {
+                item_id: observation.item_id.clone(),
+            });
+        }
+        generators.insert(observation.generator_id.clone());
+    }
+
+    if generators.len() < 2 {
+        return Err(MusicAlignmentError::TooFewGenerators {
+            count: generators.len(),
+        });
+    }
+
+    let mut folds = Vec::with_capacity(generators.len());
+    for held_out_generator_id in &generators {
+        let mut train_indices = Vec::new();
+        let mut test_indices = Vec::new();
+        let mut train_generator_ids = BTreeSet::new();
+
+        for (index, observation) in observations.iter().enumerate() {
+            if &observation.generator_id == held_out_generator_id {
+                test_indices.push(index);
+            } else {
+                train_indices.push(index);
+                train_generator_ids.insert(observation.generator_id.clone());
+            }
+        }
+
+        if train_indices.is_empty() || test_indices.is_empty() {
+            return Err(MusicAlignmentError::TooFewGenerators {
+                count: generators.len(),
+            });
+        }
+
+        folds.push(MusicAlignmentGeneratorFold {
+            held_out_generator_id: held_out_generator_id.clone(),
+            train_indices,
+            test_indices,
+            train_generator_ids: train_generator_ids.into_iter().collect(),
+            test_generator_ids: vec![held_out_generator_id.clone()],
+        });
+    }
+
+    Ok(folds)
+}
+
 fn score_group(
     group_id: &str,
     observations: &[impl ObservationScores],
