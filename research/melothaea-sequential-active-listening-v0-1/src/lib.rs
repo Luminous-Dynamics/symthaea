@@ -164,7 +164,6 @@ impl Error for PlannerError {}
 #[derive(Debug, Clone)]
 struct CanonicalProblem {
     task_id: String,
-    hypotheses: Vec<String>,
     decisions: Vec<String>,
     prior: Vec<f64>,
     loss: Vec<Vec<f64>>,
@@ -371,7 +370,6 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
 
     Ok(CanonicalProblem {
         task_id: problem.task_id.clone(),
-        hypotheses: hypothesis_ids,
         decisions,
         prior,
         loss,
@@ -448,7 +446,7 @@ fn solve(
                 .zip(&outcome.likelihoods)
                 .map(|(prior, likelihood)| prior * likelihood)
                 .sum();
-            if outcome_probability <= EPS {
+            if outcome_probability <= 0.0 {
                 continue;
             }
             has_positive_outcome = true;
