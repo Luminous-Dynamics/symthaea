@@ -1,0 +1,45 @@
+name: CMAQ-066 multivariate dependence-only DGP
+
+on:
+  pull_request:
+    paths:
+      - "research/cmaq-066/**"
+      - "research/cmaq-059/**"
+      - ".github/workflows/cmaq-066.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmaq-066-copula-dependence
+  cancel-in-progress: true
+
+jobs:
+  multivariate-dgp:
+    name: multivariate-dgp
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/cmaq-066-copula-dependence-v0-1-20261128'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate dependency lockfile
+        run: cargo +1.100.0 generate-lockfile --manifest-path research/cmaq-066/Cargo.toml
+      - name: Check formatting
+        run: cargo +1.100.0 fmt --manifest-path research/cmaq-066/Cargo.toml -- --check
+      - name: Run deterministic multivariate DGP tests
+        run: cargo +1.100.0 test --manifest-path research/cmaq-066/Cargo.toml --locked
+      - name: Strict Clippy
+        run: cargo +1.100.0 clippy --manifest-path research/cmaq-066/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Run copula marginal-preservation probe
+        run: cargo +1.100.0 run --release --manifest-path research/cmaq-066/Cargo.toml --locked --bin copula_probe > cmaq-066-copula-smoke.csv
+      - name: Preserve multivariate DGP receipts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmaq-066-multivariate-dgp-smoke
+          path: |
+            research/cmaq-066/Cargo.lock
+            cmaq-066-copula-smoke.csv
+          if-no-files-found: error
