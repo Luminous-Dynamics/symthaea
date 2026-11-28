@@ -256,7 +256,7 @@ fn correlations_for_observation(
         // The null may be context-dependent: both members receive exactly
         // the same predictable conditional correlation.
         let rho = (config.null_correlation + 0.15 * covariate[0].tanh())
-            .clamp(-0.8, 0.8);
+            .clamp(0.0, 0.8);
         return (rho, rho);
     }
 
@@ -558,7 +558,7 @@ mod tests {
         // structural check is the null contract; sample moments are not.
         for row in &stream.observations {
             let rho = (config.null_correlation + 0.15 * row.covariate[0].tanh())
-                .clamp(-0.8, 0.8);
+                .clamp(0.0, 0.8);
             assert!(rho.abs() <= 0.8);
         }
     }
