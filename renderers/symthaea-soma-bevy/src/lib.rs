@@ -921,12 +921,11 @@ fn form_identity_palette(form: EmbodimentForm) -> (Color, Color) {
 
 fn color_for_form_role(form: EmbodimentForm, role: SceneRole) -> Color {
     let (identity, connection) = form_identity_palette(form);
+    // Keep epistemic and user-control semantics stable across forms.
+    // Evidence is never a form accent or a "green means verified" signal.
     match role {
         SceneRole::Core | SceneRole::Expression => identity,
         SceneRole::Connection | SceneRole::Alternative => connection,
-        // Keep epistemic and user-control semantics stable across forms.
-        // Evidence is never a form accent or a "green means verified" signal.
-        SceneRole::Evidence | SceneRole::UserControl => color_for_role(role),
         _ => color_for_role(role),
     }
 }
@@ -962,11 +961,11 @@ mod tests {
             EmbodimentForm::HearthCompanion,
             EmbodimentForm::CognitiveMandala,
         ];
-        for left in 0..forms.len() {
-            for right in (left + 1)..forms.len() {
+        for (index, left) in forms.iter().enumerate() {
+            for right in forms.iter().skip(index + 1) {
                 assert_ne!(
-                    form_identity_palette(forms[left]),
-                    form_identity_palette(forms[right]),
+                    form_identity_palette(*left),
+                    form_identity_palette(*right),
                 );
             }
         }
