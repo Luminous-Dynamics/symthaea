@@ -21,11 +21,18 @@ struct ProjectionOutput<'a> {
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = env::args().skip(1);
-    let input_path = args.next().ok_or(
-        "usage: cgrb_project_scenario <schema-validated-scenario.json>",
-    )?;
+    let input_path = args.next().ok_or_else(|| {
+        io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "usage: cgrb_project_scenario <schema-validated-scenario.json>",
+        )
+    })?;
     if args.next().is_some() {
-        return Err("expected exactly one scenario manifest path".into());
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "expected exactly one scenario manifest path",
+        )
+        .into());
     }
 
     let raw_manifest = fs::read_to_string(&input_path)?;
