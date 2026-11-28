@@ -38,7 +38,9 @@ pub struct EncodedPair {
     pub sequence: u64,
     pub version: u64,
     pub encoder_digest: String,
-    /// Digest of the exact ordered raw X/Y pair and sequence.
+    /// Digest of the pre-pair context covariate used to select/condition the factor.
+    pub context_sha256: String,
+    /// Digest of the exact ordered raw X/Y pair, context and sequence.
     pub pair_sha256: String,
     /// Digest of the encoder version and exact encoded pair outputs.
     pub encoded_pair_sha256: String,
@@ -50,6 +52,7 @@ pub struct EncodedPair {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EvidenceCommitRequest {
     pub sequence: u64,
+    pub context_sha256: String,
     pub pair_sha256: String,
     pub encoded_pair_sha256: String,
     pub encoder_version: u64,
@@ -60,6 +63,7 @@ pub struct EvidenceCommitRequest {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EvidenceCommitReceipt {
     pub sequence: u64,
+    pub context_sha256: String,
     pub pair_sha256: String,
     pub encoded_pair_sha256: String,
     pub encoder_version: u64,
@@ -85,6 +89,7 @@ impl EvidenceCommitReceipt {
         }
         Ok(Self {
             sequence: request.sequence,
+            context_sha256: request.context_sha256.clone(),
             pair_sha256: request.pair_sha256.clone(),
             encoded_pair_sha256: request.encoded_pair_sha256.clone(),
             encoder_version: request.encoder_version,
@@ -103,6 +108,7 @@ pub struct PreparedEncoderUpdate {
     next_weights: Vec<Vec<f64>>,
     next_digest: String,
     pair_sequence: u64,
+    context_sha256: Option<String>,
     pair_sha256: Option<String>,
     encoded_pair_sha256: Option<String>,
 }
@@ -157,19 +163,32 @@ impl PredictableEncoder {
         x: &[f64],
         y: &[f64],
     ) -> Result<EncodedPair, EncoderError> {
+        self.encode_pair_with_context(sequence, &[], x, y)
+    }
+
+    /// Apply the same frozen unary map to both responses while binding the
+    /// pre-pair context covariate into the transaction identity.
+    pub fn encode_pair_with_context(
+        &self,
+        sequence: u64,
+        context: &[f64],
+        x: &[f64],
+        y: &[f64],
+    ) -> Result<EncodedPair, EncoderError> {
         if self.quarantined {
             return Err(EncoderError::AlreadyQuarantined);
         }
         if x.len() != self.input_dimension() || y.len() != self.input_dimension() {
             return Err(EncoderError::InvalidDimensions);
         }
-        if x.iter().chain(y).any(|v| !v.is_finite()) {
+        if context.iter().chain(x).chain(y).any(|v| !v.is_finite()) {
             return Err(EncoderError::NonFiniteInput);
         }
         if self.last_sequence.is_some_and(|last| sequence <= last) {
             return Err(EncoderError::StaleTransaction);
         }
-        let pair_sha256 = digest_pair(sequence, x, y);
+        let context_sha256 = digest_context(context);
+        let pair_sha256 = digest_pair(sequence, context, x, y);
         let encoded_x = self.encode_one(x);
         let encoded_y = self.encode_one(y);
         let difference = encoded_y.iter().zip(&encoded_x).map(|(a, b)| a - b).collect::<Vec<_>>();
@@ -177,6 +196,7 @@ impl PredictableEncoder {
             sequence,
             self.version,
             &self.digest,
+            &context_sha256,
             &pair_sha256,
             &encoded_x,
             &encoded_y,
@@ -186,6 +206,7 @@ impl PredictableEncoder {
             sequence,
             version: self.version,
             encoder_digest: self.digest.clone(),
+            context_sha256,
             pair_sha256,
             encoded_pair_sha256,
             x: encoded_x,
@@ -244,6 +265,7 @@ impl PredictableEncoder {
             next_weights: next,
             next_digest,
             pair_sequence: sequence,
+            context_sha256: None,
             pair_sha256: None,
             encoded_pair_sha256: None,
         })
@@ -255,6 +277,22 @@ impl PredictableEncoder {
     pub fn prepare_next_version_for_pair(
         &self,
         pair: &EncodedPair,
+        raw_x: &[f64],
+        raw_y: &[f64],
+        learning_rate: f64,
+        max_parameter_step: f64,
+    ) -> Result<PreparedEncoderUpdate, EncoderError> {
+        self.prepare_next_version_for_contextual_pair(
+            pair, &[], raw_x, raw_y, learning_rate, max_parameter_step,
+        )
+    }
+
+    /// Verify the exact pre-pair context and ordered response pair before
+    /// staging the next encoder version.
+    pub fn prepare_next_version_for_contextual_pair(
+        &self,
+        pair: &EncodedPair,
+        context: &[f64],
         raw_x: &[f64],
         raw_y: &[f64],
         learning_rate: f64,
@@ -272,17 +310,21 @@ impl PredictableEncoder {
         if raw_x.len() != self.input_dimension() || raw_y.len() != self.input_dimension() {
             return Err(EncoderError::InvalidDimensions);
         }
-        if raw_x.iter().chain(raw_y).any(|v| !v.is_finite()) {
+        if context.iter().chain(raw_x).chain(raw_y).any(|v| !v.is_finite()) {
             return Err(EncoderError::NonFiniteInput);
         }
-        let actual_pair_sha256 = digest_pair(pair.sequence, raw_x, raw_y);
-        if actual_pair_sha256 != pair.pair_sha256 {
+        let actual_context_sha256 = digest_context(context);
+        let actual_pair_sha256 = digest_pair(pair.sequence, context, raw_x, raw_y);
+        if actual_context_sha256 != pair.context_sha256
+            || actual_pair_sha256 != pair.pair_sha256
+        {
             return Err(EncoderError::EvidenceReceiptMismatch);
         }
         let actual_encoded_sha256 = digest_encoded_pair(
             pair.sequence,
             pair.version,
             &pair.encoder_digest,
+            &pair.context_sha256,
             &pair.pair_sha256,
             &pair.x,
             &pair.y,
@@ -298,6 +340,7 @@ impl PredictableEncoder {
             learning_rate,
             max_parameter_step,
         )?;
+        prepared.context_sha256 = Some(pair.context_sha256.clone());
         prepared.pair_sha256 = Some(pair.pair_sha256.clone());
         prepared.encoded_pair_sha256 = Some(pair.encoded_pair_sha256.clone());
         Ok(prepared)
@@ -324,6 +367,8 @@ impl PredictableEncoder {
         {
             return Err(EncoderError::StaleTransaction);
         }
+        let context_sha256 = prepared.context_sha256.as_ref()
+            .ok_or(EncoderError::UnboundEvidenceTransaction)?;
         let pair_sha256 = prepared.pair_sha256.as_ref()
             .ok_or(EncoderError::UnboundEvidenceTransaction)?;
         let encoded_pair_sha256 = prepared.encoded_pair_sha256.as_ref()
@@ -331,6 +376,7 @@ impl PredictableEncoder {
         let next_version = self.version.checked_add(1).ok_or(EncoderError::StaleTransaction)?;
         let request = EvidenceCommitRequest {
             sequence: prepared.pair_sequence,
+            context_sha256: context_sha256.clone(),
             pair_sha256: pair_sha256.clone(),
             encoded_pair_sha256: encoded_pair_sha256.clone(),
             encoder_version: self.version,
@@ -350,6 +396,7 @@ impl PredictableEncoder {
             }
         };
         if receipt.sequence != request.sequence
+            || receipt.context_sha256 != request.context_sha256
             || receipt.pair_sha256 != request.pair_sha256
             || receipt.encoded_pair_sha256 != request.encoded_pair_sha256
             || receipt.encoder_version != request.encoder_version
@@ -421,10 +468,21 @@ fn dot(a: &[f64], b: &[f64]) -> f64 {
 const PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/RAW-PAIR/V1\0";
 const ENCODED_PAIR_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/ENCODED-PAIR/V1\0";
 
-fn digest_pair(sequence: u64, x: &[f64], y: &[f64]) -> String {
+fn digest_context(context: &[f64]) -> String {
+    let mut h = Sha256::new();
+    h.update(b"LUMINOUS-DYNAMICS/CMAQ-061/CONTEXT/V1\0");
+    h.update((context.len() as u64).to_be_bytes());
+    for value in context {
+        h.update(canonical(*value).to_be_bytes());
+    }
+    format!("{:x}", h.finalize())
+}
+
+fn digest_pair(sequence: u64, context: &[f64], x: &[f64], y: &[f64]) -> String {
     let mut h = Sha256::new();
     h.update(PAIR_DOMAIN);
     h.update(sequence.to_be_bytes());
+    h.update(digest_context(context).as_bytes());
     h.update((x.len() as u64).to_be_bytes());
     h.update((y.len() as u64).to_be_bytes());
     for value in x.iter().chain(y) {
@@ -437,6 +495,7 @@ fn digest_encoded_pair(
     sequence: u64,
     version: u64,
     encoder_digest: &str,
+    context_sha256: &str,
     pair_sha256: &str,
     x: &[f64],
     y: &[f64],
@@ -447,6 +506,7 @@ fn digest_encoded_pair(
     h.update(sequence.to_be_bytes());
     h.update(version.to_be_bytes());
     h.update(encoder_digest.as_bytes());
+    h.update(context_sha256.as_bytes());
     h.update(pair_sha256.as_bytes());
     for values in [x, y, difference] {
         h.update((values.len() as u64).to_be_bytes());
