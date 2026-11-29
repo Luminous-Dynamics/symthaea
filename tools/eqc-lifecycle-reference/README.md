@@ -6,7 +6,7 @@
 
 This crate supplies a deterministic reference model for EQC-LIFECYCLE-001. It exercises:
 
-The current reference source contains **26 authored unit/adversarial tests**. These are reference cases, not benchmark results; compilation and execution remain subject to the exact-head CI run.
+The current reference source contains **30 authored unit/adversarial tests**. These are reference cases, not benchmark results; compilation and execution remain subject to the exact-head CI run.
 
 - exact claim/scope/graph revision and event-frontier binding;
 - ordered, non-duplicated owner-classified lifecycle events;
@@ -38,7 +38,7 @@ The repository CI workflow runs these commands with the pinned Rust 1.96.0 toolc
 - `L0SelfReported` is never sufficient for the default revalidation or point-of-use paths.
 - The default research policy requires L1 host-observed evidence and independent replay.
 - L2 is represented as a stronger observer level but is not claimed as implemented or hardware-attested here.
-- Owner authentication and observer level are booleans/enums in a test fixture only; production trust must come from the distinct #14076 observer/verification boundary.
+- Owner identity, authentication markers and evidence digests are test-fixture fields only. Digest shape is checked, but a digest is not proof of origin, and the boolean owner marker is not cryptographic authentication. Production trust must come from distinct #14076 owner, observer and verification boundaries.
 - Suspended, revoked and indeterminate predicates cannot be cleared by an ordinary revalidation receipt. They require separate owner adjudication, new authority/source admission, trust repair, or dependency-graph repair and a new state transition.
 - Every revalidation is scoped to the exact claim revision, scope, graph revision and observed event frontier. New intervening events make it stale.
 
