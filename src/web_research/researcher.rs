@@ -19,8 +19,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use super::extractor::{ContentExtractor, ContentType, ExtractedContent};
 use super::types::{
     AcquisitionOutcome, AcquisitionReceipt, AcquisitionStage, EpistemicStatus, ResearchSource,
-    ResearchStatus, SourceExtractionMetadata, SourceExtractionRecord, VerifiedClaim,
-    WebResearchConfig, WebResearchReport, WebResearchResult,
+    ResearchStatus, SourceExtractionMetadata, SourceExtractionRecord, SourceParseDisposition,
+    VerifiedClaim, WebResearchConfig, WebResearchReport, WebResearchResult,
 };
 use super::verifier::{EpistemicVerifier, SourceEvidence, VerificationContext};
 
@@ -1694,6 +1694,7 @@ fn source_extraction_record(
         normalized_body_text: extraction.body_text.clone(),
         normalized_body_text_sha256,
         extractor_version: receipt.extractor_version.clone(),
+        parse_disposition: SourceParseDisposition::ExtractedNonEmpty,
         title: extraction.title.clone(),
         summary: extraction.summary.clone(),
         metadata: SourceExtractionMetadata {
@@ -2226,7 +2227,18 @@ mod tests {
             decoded.source_extractions[1].source_record_id
         );
         assert_eq!(decoded.acquisition_receipts.len(), 2);
-        for record in &decoded.source_extractions {
+        for (record, receipt) in decoded
+            .source_extractions
+            .iter()
+            .zip(&decoded.acquisition_receipts)
+        {
+            assert_eq!(record.acquisition_attempt_id, receipt.attempt_id);
+            assert_eq!(record.query_rank, receipt.query_rank);
+            assert_eq!(Some(record.source_rank), receipt.source_rank);
+            assert_eq!(
+                record.parse_disposition,
+                SourceParseDisposition::ExtractedNonEmpty
+            );
             assert_eq!(
                 record.normalized_body_text_sha256,
                 sha256_hex(record.normalized_body_text.as_bytes())
