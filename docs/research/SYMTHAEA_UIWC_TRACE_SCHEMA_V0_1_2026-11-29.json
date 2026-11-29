@@ -627,27 +627,49 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "schema",
+        "policy_version",
         "receipt_id",
         "attempt_id",
         "transition_index",
         "phase",
         "session_id",
-        "policy_version",
         "source_clock_domain_id",
         "event_id",
         "canonical_cue_digest",
         "grant_id",
+        "event_expires_at_monotonic_ns",
+        "grant_expires_at_monotonic_ns",
+        "effective_permit_expires_at_monotonic_ns",
+        "event_sequence",
+        "event_kind",
+        "source",
+        "epistemic_status",
+        "privacy_class",
         "form",
         "channel",
         "destination",
-        "privacy_class",
+        "motion_mode",
+        "requested_intensity",
+        "effective_intensity",
+        "semantic_key",
         "decision_clock",
         "transition_clock",
-        "observer",
+        "adapter",
+        "observation",
+        "not_submitted_reason",
+        "failure_code",
         "previous_digest",
         "digest"
       ],
       "properties": {
+        "schema": {
+          "const": "symthaea.presentation-receipt.v1"
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
         "receipt_id": {
           "type": "string",
           "minLength": 1
@@ -676,10 +698,6 @@
           "type": "string",
           "minLength": 1
         },
-        "policy_version": {
-          "type": "string",
-          "minLength": 1
-        },
         "source_clock_domain_id": {
           "type": "string",
           "minLength": 1
@@ -692,6 +710,66 @@
           "$ref": "#/$defs/digest"
         },
         "grant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_expires_at_monotonic_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "grant_expires_at_monotonic_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "effective_permit_expires_at_monotonic_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "event_sequence": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "event_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "component",
+            "instance_id",
+            "source_event_id",
+            "build_id"
+          ],
+          "properties": {
+            "component": {
+              "type": "string",
+              "minLength": 1
+            },
+            "instance_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source_event_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "build_id": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "epistemic_status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "privacy_class": {
           "type": "string",
           "minLength": 1
         },
@@ -710,23 +788,30 @@
           "enum": [
             "visual",
             "audio",
-            "haptic",
-            "spatial"
+            "haptic"
           ]
         },
         "destination": {
-          "enum": [
-            "local_private",
-            "local_shared",
-            "remote"
-          ]
+          "type": "string",
+          "minLength": 1
         },
-        "privacy_class": {
-          "enum": [
-            "public",
-            "local_sensitive",
-            "restricted"
-          ]
+        "motion_mode": {
+          "type": "string",
+          "minLength": 1
+        },
+        "requested_intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "effective_intensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "semantic_key": {
+          "type": "string",
+          "minLength": 1
         },
         "decision_clock": {
           "$ref": "#/$defs/receiptClock"
@@ -734,10 +819,33 @@
         "transition_clock": {
           "$ref": "#/$defs/receiptClock"
         },
-        "observer": {
+        "adapter": {
+          "$ref": "#/$defs/receiptAdapter"
+        },
+        "observation": {
           "anyOf": [
             {
               "$ref": "#/$defs/receiptObserver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "not_submitted_reason": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/notSubmittedReason"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "failure_code": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/failureCode"
             },
             {
               "type": "null"
@@ -756,15 +864,6 @@
         },
         "digest": {
           "$ref": "#/$defs/digest"
-        },
-        "not_submitted_reason": {
-          "enum": [
-            "permit_expired",
-            "policy_denied",
-            "user_cancelled",
-            "renderer_unavailable",
-            "host_backpressure"
-          ]
         }
       }
     },
@@ -820,6 +919,43 @@
           ]
         }
       }
+    },
+    "receiptAdapter": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adapter_id",
+        "build_digest"
+      ],
+      "properties": {
+        "adapter_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "build_digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "notSubmittedReason": {
+      "enum": [
+        "permit_expired",
+        "policy_denied",
+        "user_cancelled",
+        "renderer_unavailable",
+        "host_backpressure"
+      ]
+    },
+    "failureCode": {
+      "enum": [
+        "submission_rejected",
+        "renderer_unavailable",
+        "device_lost",
+        "observation_failed",
+        "output_interrupted",
+        "adapter_shutdown"
+      ]
     }
   }
 }
