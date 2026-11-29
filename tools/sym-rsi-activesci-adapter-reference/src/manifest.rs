@@ -98,11 +98,16 @@ impl std::fmt::Display for ManifestValidationError {
 impl std::error::Error for ManifestValidationError {}
 
 pub fn git_blob_sha1(bytes: &[u8]) -> String {
+    // Git hashes the exact bytes of `blob <length>\0<content>`.
+    // Build the NUL byte explicitly to avoid escaping ambiguity.
+    let mut framed = Vec::with_capacity(5 + 20 + bytes.len());
+    framed.extend_from_slice(b"blob ");
+    framed.extend_from_slice(bytes.len().to_string().as_bytes());
+    framed.push(0_u8);
+    framed.extend_from_slice(bytes);
+
     let mut hasher = Sha1::new();
-    hasher.update(b"blob ");
-    hasher.update(bytes.len().to_string().as_bytes());
-    hasher.update([0_u8]);
-    hasher.update(bytes);
+    hasher.update(&framed);
     encode_hex(&hasher.finalize())
 }
 
