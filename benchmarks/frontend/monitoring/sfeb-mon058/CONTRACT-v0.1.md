@@ -38,7 +38,7 @@ The consumer schema has three tables: consumer_inbox, account_projection and eff
 7. Apply, trigger the rollback control and replay using scripts/apply-mon058-batch.sh BATCH_ID PATH_TO_OUTBOX_EVENTS_JSONL.
 8. Compare source and consumer projections using scripts/verify-mon058-projection.sh 18 BATCH_ID.
 
-Use a fresh isolated Compose project/volume for initialization changes. Docker initialization scripts do not rerun against an existing PGDATA volume. Never use production credentials or data.
+Use a fresh isolated Compose project/volume for initialization changes. Docker initialization scripts do not rerun against an existing PGDATA volume. Never use production credentials or data. A volume on which the earlier prototype migration already backfilled every ledger row with the migration XID must be discarded and recreated for this challenge; the verifier cannot safely distinguish fabricated migration attribution from a legitimate original transaction.
 
 ## Disposition
 
@@ -53,7 +53,7 @@ v0.1 does not establish real Kafka group commits, offset acknowledgement, rebala
 
 ## Fault corpus and validation
 
-MON058-FAULT-MATRIX-v0.1.json defines 12 positive, negative and indeterminate control seeds. The same-transaction trigger rejects late outbox insertion for historical or previously committed ledger rows. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
+MON058-FAULT-MATRIX-v0.1.json defines 13 positive, negative and indeterminate control seeds. The same-transaction trigger rejects late outbox insertion for historical or previously committed ledger rows. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
 
 
 ## Follow-up

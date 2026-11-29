@@ -1,6 +1,6 @@
 {
   "profile":"mon058-transactional-effect-continuity-v0.1",
-  "version":"0.1.0",
+  "version":"0.1.1",
   "classification":"synthetic-descriptive-seeds",
   "scenarios":[
     {"id":"MON058-P001","name":"atomic_source_business_and_outbox_commit","expected_disposition":"qualified","injection":"none","notes":"Ledger changes and outbox rows share one source transaction ID."},
@@ -9,10 +9,11 @@
     {"id":"MON058-P004","name":"commit_acknowledgement_lost_then_replayed","expected_disposition":"qualified","injection":"replay an event after its first consumer statement committed","notes":"The replay has one final effect; not a Kafka offset-commit test."},
     {"id":"MON058-N001","name":"missing_outbox_event","expected_disposition":"blocked","injection":"remove one expected event from captured CDC JSONL","notes":"Source-to-topic event-set comparison detects a gap."},
     {"id":"MON058-N002","name":"conflicting_event_id_reuse","expected_disposition":"blocked","injection":"reuse event_id with a changed payload","notes":"Consumer rejects the changed payload digest."},
-    {"id":"MON058-N003","name":"ledger_row_without_outbox","expected_disposition":"blocked","injection":"commit source ledger row without its expected outbox event","notes":"Explicit event-to-outbox completeness check is required; the foreign key is only the reverse direction."},
-    {"id":"MON058-N004","name":"outbox_without_ledger","expected_disposition":"blocked","injection":"insert an outbox event without its referenced ledger row","notes":"Foreign key rejects the orphan."},
+    {"id":"MON058-N003","name":"ledger_row_without_outbox","expected_disposition":"blocked","injection":"commit source ledger row without its expected outbox event","notes":"Source manifest reports missing outbox closure."},
+    {"id":"MON058-N004","name":"outbox_without_ledger","expected_disposition":"blocked","injection":"insert an outbox event without its referenced ledger row","notes":"Foreign key and source-manifest checks reject the orphan."},
     {"id":"MON058-N005","name":"mixed_source_transaction_ids","expected_disposition":"blocked","injection":"combine events from multiple source transactions in one single-transaction batch claim","notes":"The v0.1 batch profile requires one source transaction ID."},
     {"id":"MON058-N006","name":"effect_key_collision","expected_disposition":"blocked","injection":"two distinct event IDs reuse an effect key","notes":"Unique effect key prevents two applications for one business effect identity."},
+    {"id":"MON058-N007","name":"late_outbox_for_historical_row","expected_disposition":"blocked","injection":"attempt outbox insert in a later transaction using a historical row with NULL xid8","notes":"Database trigger requires source row xid8 to equal the current transaction; historical lineage is not fabricated."},
     {"id":"MON058-I001","name":"connector_restart_before_reconciliation","expected_disposition":"indeterminate","injection":"stop connector after source commit and before independent topic readback","notes":"RUNNING status alone cannot establish event completeness."},
     {"id":"MON058-I002","name":"consumer_state_not_observed","expected_disposition":"indeterminate","injection":"make independent consumer readback unavailable","notes":"No result is inferred from consumer process health."}
   ]
