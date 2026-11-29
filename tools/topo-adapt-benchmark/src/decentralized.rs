@@ -827,6 +827,55 @@ mod tests {
     }
 
     #[test]
+    fn action_maintenance_and_disturbance_debits_are_cumulative() {
+        let mut input = game(0, 5, 1, false, true);
+        input.agents[0]
+            .actions
+            .iter_mut()
+            .find(|action| action.id == "left")
+            .expect("left action")
+            .cost_units = 1;
+        input.agents[1]
+            .actions
+            .iter_mut()
+            .find(|action| action.id == "hold")
+            .expect("hold action")
+            .cost_units = 1;
+        for state in input.states.iter_mut().filter(|state| !state.terminal) {
+            state.maintenance_cost_units = 1;
+            state.transitions[0].outcomes[0].resource_debit_units = 1;
+        }
+
+        let report = input.solve_two_agent_one_step().expect("valid game");
+        let witness = report.decentralized_witness.expect("budget-feasible policy");
+        assert_eq!(witness.worst_case_total_debit_units, 4);
+        assert_eq!(witness.minimum_terminal_remaining_units, 1);
+
+        input.budget_limit_units = 4;
+        let exhausted = input.solve_two_agent_one_step().expect("valid game");
+        assert!(!exhausted.all_initial_states_decentralized_viable);
+    }
+
+    #[test]
+    fn region_and_action_input_permutations_preserve_exact_report() {
+        let first = game(0, 2, 0, false, false);
+        let first_report = first.solve_two_agent_one_step().expect("valid first game");
+
+        let mut permuted = first.clone();
+        permuted.states.reverse();
+        permuted.agents[0].actions.reverse();
+        permuted.agents[1].actions.reverse();
+        permuted.agents[1].outgoing_messages.reverse();
+        permuted.agents[0].observation_ids.reverse();
+        permuted.agents[1].observation_ids.reverse();
+
+        let permuted_report = permuted
+            .solve_two_agent_one_step()
+            .expect("valid permuted game");
+        assert_eq!(first_report, permuted_report);
+    }
+
+    #[test]
     fn centralized_reference_respects_its_own_observation_partition() {
         let input = game(0, 2, 0, true, false);
         let report = input.solve_two_agent_one_step().expect("valid game");
