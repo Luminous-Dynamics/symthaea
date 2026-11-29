@@ -67,7 +67,8 @@
     "Delete a required ancestor or mark lineage incomplete: relation becomes UNKNOWN.",
     "Remove independence-scope qualification: relation becomes UNKNOWN.",
     "Add a disconnected channel without a qualified dependence model: it must not strengthen an independence claim.",
-    "Create cyclic ancestry: independence evaluation returns UNKNOWN, not success."
+    "Create cyclic ancestry: independence evaluation returns UNKNOWN, not success.",
+    "Place a shared dependence-domain marker or physical-instrument alias on distinct upstream ancestors: descendant evidence remains DEPENDENT."
   ],
   "counts_fixture": {
     "evidence_rows": 20,
@@ -77,7 +78,7 @@
     "effective_independent_unit_count_reason": "not derivable from pairwise labels without a joint dependence model"
   },
   "validation": {
-    "authored_rust_tests": 11,
+    "authored_rust_tests": 13,
     "rust_compile_or_execution": "PENDING",
     "hosted_ci": "PENDING",
     "physical_independence_or_traceability": "NOT_ESTABLISHED"
