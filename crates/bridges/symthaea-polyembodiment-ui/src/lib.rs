@@ -23,7 +23,7 @@ use leptos_bevy_canvas::prelude::{
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::PresentationPolicy;
-use symthaea_soma::embodiment_receipt::ReceiptStamp;
+use symthaea_soma::embodiment_receipt::{PresentationReceipt, ReceiptStamp};
 use symthaea_soma_bevy::{
     LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
     SceneSubmissionAck,
