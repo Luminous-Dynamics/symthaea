@@ -1020,6 +1020,120 @@ mod tests {
     }
 
     #[test]
+    fn indeterminate_scope_cannot_be_cleared_by_ordinary_revalidation() {
+        let mut claim = state();
+        claim.apply_event(&event(
+            "unknown-impact",
+            1,
+            EventKind::DependencyChanged,
+            ImpactResolution::Unknown,
+        )).expect("unknown impact must fail closed");
+        let proof = evidence("ordinary-retest", &claim, &["p.amounts"]);
+
+        assert_eq!(
+            claim.apply_revalidation(&proof, POLICY),
+            Err(LifecycleError::PredicateNotRevalidatable("p.amounts".to_owned()))
+        );
+        assert_eq!(claim.disposition(), ClaimDisposition::IndeterminateFailClosed);
+    }
+
+    #[test]
+    fn duplicate_event_identity_is_rejected_without_advancing_frontier() {
+        let mut claim = state();
+        let first = event(
+            "stable-event-id",
+            1,
+            EventKind::SourceCorrected,
+            affected(&["p.amounts"]),
+        );
+        claim.apply_event(&first).expect("first application");
+
+        let duplicate = event(
+            "stable-event-id",
+            2,
+            EventKind::SourceCorrected,
+            affected(&["p.provenance"]),
+        );
+        assert_eq!(
+            claim.apply_event(&duplicate),
+            Err(LifecycleError::DuplicateEvent("stable-event-id".to_owned()))
+        );
+        assert_eq!(claim.event_frontier(), 1);
+        assert_eq!(
+            claim.predicate_disposition("p.provenance"),
+            Some(PredicateDisposition::Current)
+        );
+    }
+
+    #[test]
+    fn authority_scope_change_suspends_instead_of_ordinary_revalidation() {
+        let mut claim = state();
+        claim.apply_event(&event(
+            "authority-scope-changed",
+            1,
+            EventKind::AuthorityScopeChanged,
+            affected(&["p.authority"]),
+        )).expect("valid authority scope change");
+        let proof = evidence("routine-policy-retest", &claim, &["p.authority"]);
+
+        assert_eq!(
+            claim.apply_revalidation(&proof, POLICY),
+            Err(LifecycleError::PredicateNotRevalidatable("p.authority".to_owned()))
+        );
+        assert_eq!(
+            claim.predicate_disposition("p.authority"),
+            Some(PredicateDisposition::SuspendedPendingEvidence)
+        );
+    }
+
+    #[test]
+    fn no_impact_event_cannot_be_used_to_mask_a_material_change() {
+        let mut claim = state();
+        assert_eq!(
+            claim.apply_event(&event(
+                "mislabelled-source-change",
+                1,
+                EventKind::SourceCorrected,
+                ImpactResolution::NoImpact,
+            )),
+            Err(LifecycleError::InvalidImpactForEventKind)
+        );
+        assert_eq!(claim.event_frontier(), 0);
+        assert_eq!(claim.disposition(), ClaimDisposition::CurrentForExactScope);
+    }
+
+    #[test]
+    fn point_of_use_rejects_another_claim_identity() {
+        let claim = state();
+        let request = UseRequest {
+            claim_id: "claim.someone-elses".to_owned(),
+            claim_revision: claim.claim_revision().to_owned(),
+            scope_id: claim.scope_id().to_owned(),
+            graph_revision: claim.graph_revision().to_owned(),
+            observed_event_frontier: claim.event_frontier(),
+            observer_level: ObserverLevel::L1HostObserved,
+        };
+        assert_eq!(claim.check_use(&request), Err(LifecycleError::ClaimMismatch));
+    }
+
+    #[test]
+    fn l0_observer_cannot_satisfy_point_of_use_policy() {
+        let claim = state();
+        let request = UseRequest {
+            claim_id: claim.claim_id().to_owned(),
+            claim_revision: claim.claim_revision().to_owned(),
+            scope_id: claim.scope_id().to_owned(),
+            graph_revision: claim.graph_revision().to_owned(),
+            observed_event_frontier: claim.event_frontier(),
+            observer_level: ObserverLevel::L0SelfReported,
+        };
+        assert!(matches!(
+            claim.check_use(&request),
+            Err(LifecycleError::InsufficientObserverLevel { .. })
+        ));
+    }
+
+    #[test]
     fn empty_impact_is_not_mistaken_for_no_impact() {
         let mut claim = state();
         assert_eq!(
