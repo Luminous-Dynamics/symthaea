@@ -677,7 +677,7 @@ pub fn apply_observation(
         return Ok(session);
     }
 
-    posterior_after = unnormalized
+    let mut posterior_after: Vec<PosteriorEntryV1> = unnormalized
         .into_iter()
         .map(|(hypothesis_id, probability)| PosteriorEntryV1 {
             hypothesis_id,
@@ -881,6 +881,13 @@ mod tests {
         let action = fixture.contract.problem.actions.iter_mut()
             .find(|action| action.action_id == "probe_B_bit2")
             .expect("second probe");
+        for outcome in &mut action.outcomes {
+            for likelihood in &mut outcome.likelihoods {
+                if likelihood.hypothesis_id == "h10" || likelihood.hypothesis_id == "h11" {
+                    likelihood.probability = 0.0;
+                }
+            }
+        }
         action.outcomes.push(crate::OutcomeV1 {
             outcome_id: "outside_current_support".to_owned(),
             likelihoods: vec![
