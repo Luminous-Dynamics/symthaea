@@ -260,7 +260,7 @@ fn matrix_product(
             let value = left_row
                 .iter()
                 .zip(right.iter())
-                .map(|(left_value, right_row)| left_value * right_row[column_index])
+                .map(|(left_value, right_row)| *left_value * right_row[column_index])
                 .sum::<f64>();
             if !value.is_finite() {
                 return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
@@ -271,14 +271,6 @@ fn matrix_product(
         }
     }
     Ok(result)
-}
-
-fn matrix_trace(matrix: &[Vec<f64>]) -> f64 {
-    matrix
-        .iter()
-        .enumerate()
-        .map(|(index, row)| row[index])
-        .sum()
 }
 
 fn trace_product(
@@ -298,7 +290,7 @@ fn trace_product(
     let mut trace = 0.0;
     for (row_index, left_row) in left.iter().enumerate() {
         for (column_index, left_value) in left_row.iter().enumerate() {
-            trace += left_value * right[column_index][row_index];
+            trace += *left_value * right[column_index][row_index];
         }
     }
     if !trace.is_finite() {
