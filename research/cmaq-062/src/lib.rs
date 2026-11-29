@@ -58,10 +58,14 @@ pub enum ContextError {
 }
 
 impl From<KernelError> for ContextError {
-    fn from(value: KernelError) -> Self { Self::Kernel(value) }
+    fn from(value: KernelError) -> Self {
+        Self::Kernel(value)
+    }
 }
 impl std::fmt::Display for ContextError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 impl std::error::Error for ContextError {}
 
@@ -83,27 +87,32 @@ impl ContextRegion {
                 return Err(ContextError::InvalidRegionBound);
             }
             if let (Some(l), Some(u)) = (lo, hi) {
-                if l >= u { return Err(ContextError::InvalidRegionBound); }
+                if l >= u {
+                    return Err(ContextError::InvalidRegionBound);
+                }
             }
         }
         Ok(Self { lower, upper })
     }
 
     pub fn root(dimension: usize) -> Result<Self, ContextError> {
-        if dimension == 0 { return Err(ContextError::InvalidRegionDimension); }
+        if dimension == 0 {
+            return Err(ContextError::InvalidRegionDimension);
+        }
         Self::new(vec![None; dimension], vec![None; dimension])
     }
 
     pub fn contains(&self, point: &[f64]) -> bool {
         point.len() == self.lower.len()
             && point.iter().enumerate().all(|(i, x)| {
-                self.lower[i].is_none_or(|lo| *x >= lo)
-                    && self.upper[i].is_none_or(|hi| *x < hi)
+                self.lower[i].is_none_or(|lo| *x >= lo) && self.upper[i].is_none_or(|hi| *x < hi)
             })
     }
 
     fn contains_region(&self, child: &Self) -> bool {
-        if self.lower.len() != child.lower.len() { return false; }
+        if self.lower.len() != child.lower.len() {
+            return false;
+        }
         for i in 0..self.lower.len() {
             match (self.lower[i], child.lower[i]) {
                 (Some(parent), Some(child)) if child < parent => return false,
@@ -120,7 +129,9 @@ impl ContextRegion {
     }
 
     fn overlaps(&self, other: &Self) -> bool {
-        if self.lower.len() != other.lower.len() { return false; }
+        if self.lower.len() != other.lower.len() {
+            return false;
+        }
         (0..self.lower.len()).all(|i| {
             let left_lower = self.lower[i].unwrap_or(f64::NEG_INFINITY);
             let right_lower = other.lower[i].unwrap_or(f64::NEG_INFINITY);
@@ -230,8 +241,12 @@ impl ContextTreePortfolio {
         alpha: Rational,
         betting_rate: f64,
     ) -> Result<Self, ContextError> {
-        if configurations.is_empty() { return Err(ContextError::EmptyInventory); }
-        if configurations.len() > MAX_NODES { return Err(ContextError::TooManyNodes); }
+        if configurations.is_empty() {
+            return Err(ContextError::EmptyInventory);
+        }
+        if configurations.len() > MAX_NODES {
+            return Err(ContextError::TooManyNodes);
+        }
         if alpha.numerator() == 0 || alpha.denominator() == 0 || alpha.is_one() {
             return Err(ContextError::InvalidAlpha);
         }
@@ -249,8 +264,12 @@ impl ContextTreePortfolio {
 
         for config in configurations {
             validate_id(&config.node_id)?;
-            if ids.contains_key(&config.node_id) { return Err(ContextError::DuplicateNodeId); }
-            if config.depth > MAX_DEPTH { return Err(ContextError::InvalidDepth); }
+            if ids.contains_key(&config.node_id) {
+                return Err(ContextError::DuplicateNodeId);
+            }
+            if config.depth > MAX_DEPTH {
+                return Err(ContextError::InvalidDepth);
+            }
             if config.region.lower.len() != covariate_dimension
                 || config.covariate_map.input_dimension() != covariate_dimension
                 || config.response_map.input_dimension() != response_input_dimension
@@ -263,7 +282,9 @@ impl ContextTreePortfolio {
 
             let parent_index = match (&config.parent_id, config.depth) {
                 (None, 0) => {
-                    if root_index.is_some() { return Err(ContextError::InvalidRoot); }
+                    if root_index.is_some() {
+                        return Err(ContextError::InvalidRoot);
+                    }
                     if config.region.lower.iter().any(Option::is_some)
                         || config.region.upper.iter().any(Option::is_some)
                     {
@@ -284,24 +305,34 @@ impl ContextTreePortfolio {
                 _ => return Err(ContextError::InvalidParent),
             };
 
-            let feature_dimension = config.response_map.feature_dimension()
+            let feature_dimension = config
+                .response_map
+                .feature_dimension()
                 .checked_mul(config.covariate_map.feature_dimension())
                 .ok_or(ContextError::FeatureDimensionOverflow)?;
-            if feature_dimension > 1_024 { return Err(ContextError::NodeFeatureBudgetExceeded); }
-            total_features = total_features.checked_add(feature_dimension)
+            if feature_dimension > 1_024 {
+                return Err(ContextError::NodeFeatureBudgetExceeded);
+            }
+            total_features = total_features
+                .checked_add(feature_dimension)
                 .ok_or(ContextError::FeatureDimensionOverflow)?;
-            if total_features > 32_768 { return Err(ContextError::TotalFeatureBudgetExceeded); }
+            if total_features > 32_768 {
+                return Err(ContextError::TotalFeatureBudgetExceeded);
+            }
 
             let log_prior_weight = rational_log(config.prior_weight)?;
             prior_sum = Some(match prior_sum {
-                Some(previous) => previous.checked_add(config.prior_weight)
+                Some(previous) => previous
+                    .checked_add(config.prior_weight)
                     .map_err(|_| ContextError::InvalidPrior)?,
                 None => config.prior_weight,
             });
 
             let index = nodes.len();
             ids.insert(config.node_id.clone(), index);
-            if config.depth == 0 { root_index = Some(index); }
+            if config.depth == 0 {
+                root_index = Some(index);
+            }
             nodes.push(ContextNode {
                 node_id: config.node_id.clone(),
                 parent_index,
@@ -319,7 +350,9 @@ impl ContextTreePortfolio {
         }
 
         let root_index = root_index.ok_or(ContextError::InvalidRoot)?;
-        if prior_sum != Some(Rational::one()) { return Err(ContextError::PriorsDoNotSumToOne); }
+        if prior_sum != Some(Rational::one()) {
+            return Err(ContextError::PriorsDoNotSumToOne);
+        }
 
         for child in 0..nodes.len() {
             if let Some(parent) = nodes[child].parent_index {
@@ -334,7 +367,9 @@ impl ContextTreePortfolio {
                 for right in (left + 1)..node.children.len() {
                     let a = &nodes[node.children[left]].region;
                     let b = &nodes[node.children[right]].region;
-                    if a.overlaps(b) { return Err(ContextError::OverlappingSiblings); }
+                    if a.overlaps(b) {
+                        return Err(ContextError::OverlappingSiblings);
+                    }
                 }
             }
         }
@@ -348,10 +383,7 @@ impl ContextTreePortfolio {
             mixture_tree[mixture_leaf_base + index] = node.log_prior_weight;
         }
         for index in (1..mixture_leaf_base).rev() {
-            mixture_tree[index] = log_add_exp(
-                mixture_tree[index * 2],
-                mixture_tree[index * 2 + 1],
-            );
+            mixture_tree[index] = log_add_exp(mixture_tree[index * 2], mixture_tree[index * 2 + 1]);
         }
         if !mixture_tree[1].is_finite() || mixture_tree[1].abs() > 1e-10 {
             return Err(ContextError::PriorsDoNotSumToOne);
@@ -385,14 +417,30 @@ impl ContextTreePortfolio {
         x: &[f64],
         y: &[f64],
     ) -> Result<ContextTreeUpdate, ContextError> {
-        if self.quarantined { return Err(ContextError::AlreadyQuarantined); }
-        if pair_id.trim().is_empty() { return Err(ContextError::InvalidPairId); }
-        if pair_id.len() > MAX_ID_BYTES { return Err(ContextError::PairIdTooLong); }
-        if self.pair_ids.contains(pair_id) { return Err(ContextError::DuplicatePairId); }
-        if self.pair_ids.len() >= MAX_PAIR_IDS { return Err(ContextError::PairIdInventoryFull); }
-        let expected = self.observations_seen.checked_add(1).ok_or(ContextError::ArithmeticOverflow)?;
-        if sequence != expected { return Err(ContextError::SequenceMismatch); }
-        if x.is_empty() || x.len() != y.len()
+        if self.quarantined {
+            return Err(ContextError::AlreadyQuarantined);
+        }
+        if pair_id.trim().is_empty() {
+            return Err(ContextError::InvalidPairId);
+        }
+        if pair_id.len() > MAX_ID_BYTES {
+            return Err(ContextError::PairIdTooLong);
+        }
+        if self.pair_ids.contains(pair_id) {
+            return Err(ContextError::DuplicatePairId);
+        }
+        if self.pair_ids.len() >= MAX_PAIR_IDS {
+            return Err(ContextError::PairIdInventoryFull);
+        }
+        let expected = self
+            .observations_seen
+            .checked_add(1)
+            .ok_or(ContextError::ArithmeticOverflow)?;
+        if sequence != expected {
+            return Err(ContextError::SequenceMismatch);
+        }
+        if x.is_empty()
+            || x.len() != y.len()
             || covariate.len() != self.nodes[self.root_index].region.lower.len()
             || x.len() != self.nodes[self.root_index].response_map.input_dimension()
         {
@@ -420,7 +468,10 @@ impl ContextTreePortfolio {
                 }
             }
             match matching {
-                Some(child) => { path.push(child); current = child; }
+                Some(child) => {
+                    path.push(child);
+                    current = child;
+                }
                 None => break,
             }
         }
@@ -430,9 +481,14 @@ impl ContextTreePortfolio {
         for index in &path {
             let node = &self.nodes[*index];
             let direction_norm = l2_norm(&node.feature_sum);
-            if !direction_norm.is_finite() { return Err(ContextError::ArithmeticOverflow); }
+            if !direction_norm.is_finite() {
+                return Err(ContextError::ArithmeticOverflow);
+            }
             let direction = if direction_norm > 0.0 {
-                node.feature_sum.iter().map(|v| *v / direction_norm).collect::<Vec<_>>()
+                node.feature_sum
+                    .iter()
+                    .map(|v| *v / direction_norm)
+                    .collect::<Vec<_>>()
             } else {
                 vec![0.0; node.feature_sum.len()]
             };
@@ -451,27 +507,40 @@ impl ContextTreePortfolio {
                 }
             }
             let norm = l2_norm(&difference);
-            if !norm.is_finite() { return Err(ContextError::ArithmeticOverflow); }
-            if norm > 1.0 + NORM_TOLERANCE { return Err(ContextError::ObservationNormExceeded); }
+            if !norm.is_finite() {
+                return Err(ContextError::ArithmeticOverflow);
+            }
+            if norm > 1.0 + NORM_TOLERANCE {
+                return Err(ContextError::ObservationNormExceeded);
+            }
             let projected = dot(&direction, &difference)?;
             if !(-1.0 - NORM_TOLERANCE..=1.0 + NORM_TOLERANCE).contains(&projected) {
                 return Err(ContextError::ArithmeticOverflow);
             }
             let factor = 1.0 + self.betting_rate * projected;
-            if !factor.is_finite() || factor <= 0.0 { return Err(ContextError::InvalidFactor); }
+            if !factor.is_finite() || factor <= 0.0 {
+                return Err(ContextError::InvalidFactor);
+            }
             let log_factor = factor.ln();
             let log_e_value = node.log_e_value + log_factor;
-            if !log_e_value.is_finite() { return Err(ContextError::ArithmeticOverflow); }
+            if !log_e_value.is_finite() {
+                return Err(ContextError::ArithmeticOverflow);
+            }
 
             let mut feature_sum = node.feature_sum.clone();
             for (sum, value) in feature_sum.iter_mut().zip(&difference) {
                 *sum += value;
-                if !sum.is_finite() { return Err(ContextError::ArithmeticOverflow); }
+                if !sum.is_finite() {
+                    return Err(ContextError::ArithmeticOverflow);
+                }
             }
             let coordinates = phi_x.len() + phi_y.len() + psi.len() + difference.len();
-            total_coordinates = total_coordinates.checked_add(coordinates)
+            total_coordinates = total_coordinates
+                .checked_add(coordinates)
                 .ok_or(ContextError::ArithmeticOverflow)?;
-            let next_selected_count = node.selected_count.checked_add(1)
+            let next_selected_count = node
+                .selected_count
+                .checked_add(1)
                 .ok_or(ContextError::ArithmeticOverflow)?;
             staged.push(StagedNode {
                 index: *index,
@@ -502,15 +571,19 @@ impl ContextTreePortfolio {
         let mut dirty_indices = dirty.into_iter().collect::<Vec<_>>();
         dirty_indices.sort_unstable_by(|left, right| right.cmp(left));
         for index in dirty_indices {
-            let left = staged_tree_values.get(&(index * 2))
+            let left = staged_tree_values
+                .get(&(index * 2))
                 .copied()
                 .unwrap_or(self.mixture_tree[index * 2]);
-            let right = staged_tree_values.get(&(index * 2 + 1))
+            let right = staged_tree_values
+                .get(&(index * 2 + 1))
                 .copied()
                 .unwrap_or(self.mixture_tree[index * 2 + 1]);
             staged_tree_values.insert(index, log_add_exp(left, right));
         }
-        let log_mixture = *staged_tree_values.get(&1).ok_or(ContextError::ArithmeticOverflow)?;
+        let log_mixture = *staged_tree_values
+            .get(&1)
+            .ok_or(ContextError::ArithmeticOverflow)?;
         if !log_mixture.is_finite() {
             return Err(ContextError::ArithmeticOverflow);
         }
@@ -539,7 +612,10 @@ impl ContextTreePortfolio {
             return Err(ContextError::PosteriorNormalizationFailure);
         }
 
-        let path_ids = path.iter().map(|i| self.nodes[*i].node_id.clone()).collect::<Vec<_>>();
+        let path_ids = path
+            .iter()
+            .map(|i| self.nodes[*i].node_id.clone())
+            .collect::<Vec<_>>();
         let trace = extend_trace(&self.trace_sha256, sequence, pair_id, &staged, &self.nodes);
         let quarantined = log_mixture >= self.log_threshold;
 
@@ -573,45 +649,87 @@ impl ContextTreePortfolio {
         })
     }
 
-    pub fn observations_seen(&self) -> u64 { self.observations_seen }
-    pub fn log_mixture_e_value(&self) -> f64 { self.log_mixture_e_value }
-    pub fn quarantined(&self) -> bool { self.quarantined }
-    pub fn selected_counts(&self) -> Vec<(String, u64)> {
-        self.nodes.iter().map(|n| (n.node_id.clone(), n.selected_count)).collect()
+    pub fn observations_seen(&self) -> u64 {
+        self.observations_seen
     }
-    pub fn policy_sha256(&self) -> &str { &self.policy_sha256 }
-    pub fn trace_sha256(&self) -> &str { &self.trace_sha256 }
-    pub fn alpha(&self) -> Rational { self.alpha }
+    pub fn log_mixture_e_value(&self) -> f64 {
+        self.log_mixture_e_value
+    }
+    pub fn quarantined(&self) -> bool {
+        self.quarantined
+    }
+    pub fn selected_counts(&self) -> Vec<(String, u64)> {
+        self.nodes
+            .iter()
+            .map(|n| (n.node_id.clone(), n.selected_count))
+            .collect()
+    }
+    pub fn policy_sha256(&self) -> &str {
+        &self.policy_sha256
+    }
+    pub fn trace_sha256(&self) -> &str {
+        &self.trace_sha256
+    }
+    pub fn alpha(&self) -> Rational {
+        self.alpha
+    }
 }
 
 fn validate_id(id: &str) -> Result<(), ContextError> {
-    if id.trim().is_empty() || id.len() > MAX_ID_BYTES { Err(ContextError::InvalidNodeId) } else { Ok(()) }
+    if id.trim().is_empty() || id.len() > MAX_ID_BYTES {
+        Err(ContextError::InvalidNodeId)
+    } else {
+        Ok(())
+    }
 }
 fn encode_bound(hasher: &mut Sha256, value: Option<f64>) {
     match value {
-        Some(v) => { hasher.update([1]); hasher.update(if v == 0.0 { 0.0f64 } else { v }.to_bits().to_be_bytes()); }
+        Some(v) => {
+            hasher.update([1]);
+            hasher.update(if v == 0.0 { 0.0f64 } else { v }.to_bits().to_be_bytes());
+        }
         None => hasher.update([0]),
     }
 }
 fn rational_log(value: Rational) -> Result<f64, ContextError> {
     let result = (value.numerator() as f64).ln() - (value.denominator() as f64).ln();
-    if result.is_finite() { Ok(result) } else { Err(ContextError::ArithmeticOverflow) }
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(ContextError::ArithmeticOverflow)
+    }
 }
 fn rational_log_inverse(value: Rational) -> Result<f64, ContextError> {
     let result = (value.denominator() as f64).ln() - (value.numerator() as f64).ln();
-    if result.is_finite() { Ok(result) } else { Err(ContextError::ArithmeticOverflow) }
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(ContextError::ArithmeticOverflow)
+    }
 }
-fn l2_norm(values: &[f64]) -> f64 { values.iter().map(|x| x * x).sum::<f64>().sqrt() }
+fn l2_norm(values: &[f64]) -> f64 {
+    values.iter().map(|x| x * x).sum::<f64>().sqrt()
+}
 fn dot(left: &[f64], right: &[f64]) -> Result<f64, ContextError> {
-    if left.len() != right.len() { return Err(ContextError::InputDimensionMismatch); }
-    let result = left.iter().zip(right).map(|(a,b)| a*b).sum::<f64>();
-    if result.is_finite() { Ok(result) } else { Err(ContextError::ArithmeticOverflow) }
+    if left.len() != right.len() {
+        return Err(ContextError::InputDimensionMismatch);
+    }
+    let result = left.iter().zip(right).map(|(a, b)| a * b).sum::<f64>();
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(ContextError::ArithmeticOverflow)
+    }
 }
 fn log_add_exp(a: f64, b: f64) -> f64 {
-    if a == f64::NEG_INFINITY { return b; }
-    if b == f64::NEG_INFINITY { return a; }
+    if a == f64::NEG_INFINITY {
+        return b;
+    }
+    if b == f64::NEG_INFINITY {
+        return a;
+    }
     let m = a.max(b);
-    m + ((a-m).exp() + (b-m).exp()).ln()
+    m + ((a - m).exp() + (b - m).exp()).ln()
 }
 #[cfg(test)]
 fn log_sum_exp(values: &[f64]) -> Result<f64, ContextError> {
@@ -619,8 +737,14 @@ fn log_sum_exp(values: &[f64]) -> Result<f64, ContextError> {
         return Err(ContextError::ArithmeticOverflow);
     }
     let mut result = f64::NEG_INFINITY;
-    for value in values { result = log_add_exp(result, *value); }
-    if result.is_finite() { Ok(result) } else { Err(ContextError::ArithmeticOverflow) }
+    for value in values {
+        result = log_add_exp(result, *value);
+    }
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(ContextError::ArithmeticOverflow)
+    }
 }
 fn policy_digest(nodes: &[ContextNode], alpha: Rational, lambda: f64) -> String {
     let mut h = Sha256::new();
@@ -650,11 +774,21 @@ fn encode_frequency_map(hasher: &mut Sha256, map: &FourierFeatureMap) {
     for frequency in map.frequencies() {
         hasher.update((frequency.len() as u64).to_be_bytes());
         for value in frequency {
-            hasher.update((if *value == 0.0 { 0.0f64 } else { *value }).to_bits().to_be_bytes());
+            hasher.update(
+                (if *value == 0.0 { 0.0f64 } else { *value })
+                    .to_bits()
+                    .to_be_bytes(),
+            );
         }
     }
 }
-fn extend_trace(prior: &str, sequence: u64, pair_id: &str, staged: &[StagedNode], nodes: &[ContextNode]) -> String {
+fn extend_trace(
+    prior: &str,
+    sequence: u64,
+    pair_id: &str,
+    staged: &[StagedNode],
+    nodes: &[ContextNode],
+) -> String {
     let mut h = Sha256::new();
     h.update(TRACE_DOMAIN);
     h.update(prior.as_bytes());
@@ -671,9 +805,12 @@ fn extend_trace(prior: &str, sequence: u64, pair_id: &str, staged: &[StagedNode]
     hex(&h.finalize())
 }
 fn hex(bytes: &[u8]) -> String {
-    const D: &[u8;16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len()*2);
-    for b in bytes { out.push(D[(b>>4) as usize] as char); out.push(D[(b&15) as usize] as char); }
+    const D: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(D[(b >> 4) as usize] as char);
+        out.push(D[(b & 15) as usize] as char);
+    }
     out
 }
 
@@ -688,7 +825,16 @@ mod tests {
     const E: &str = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
     const F: &str = "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff";
 
-    fn node(id: &str, parent: Option<&str>, depth: usize, region: ContextRegion, prior: Rational, response: &str, covariate: &str, freq: f64) -> ContextNodeConfig {
+    fn node(
+        id: &str,
+        parent: Option<&str>,
+        depth: usize,
+        region: ContextRegion,
+        prior: Rational,
+        response: &str,
+        covariate: &str,
+        freq: f64,
+    ) -> ContextNodeConfig {
         ContextNodeConfig {
             node_id: id.into(),
             parent_id: parent.map(str::to_string),
@@ -701,32 +847,61 @@ mod tests {
     }
     fn tree() -> ContextTreePortfolio {
         let configs = vec![
-            node("root", None, 0, ContextRegion::root(1).unwrap(), Rational::new(1,2).unwrap(), A,B,0.5),
-            node("left", Some("root"), 1, ContextRegion::new(vec![None],vec![Some(0.0)]).unwrap(), Rational::new(1,4).unwrap(), C,D,1.0),
-            node("right",Some("root"),1,ContextRegion::new(vec![Some(0.0)],vec![None]).unwrap(),Rational::new(1,4).unwrap(),E,F,2.0),
+            node(
+                "root",
+                None,
+                0,
+                ContextRegion::root(1).unwrap(),
+                Rational::new(1, 2).unwrap(),
+                A,
+                B,
+                0.5,
+            ),
+            node(
+                "left",
+                Some("root"),
+                1,
+                ContextRegion::new(vec![None], vec![Some(0.0)]).unwrap(),
+                Rational::new(1, 4).unwrap(),
+                C,
+                D,
+                1.0,
+            ),
+            node(
+                "right",
+                Some("root"),
+                1,
+                ContextRegion::new(vec![Some(0.0)], vec![None]).unwrap(),
+                Rational::new(1, 4).unwrap(),
+                E,
+                F,
+                2.0,
+            ),
         ];
-        ContextTreePortfolio::new(&configs, Rational::probability(1,20).unwrap(), 0.5).unwrap()
+        ContextTreePortfolio::new(&configs, Rational::probability(1, 20).unwrap(), 0.5).unwrap()
     }
 
     #[test]
     fn root_to_leaf_routes_once_and_half_open_boundary_goes_right() {
         let mut m = tree();
-        let update = m.observe_pair(1,"zero",&[0.0],&[0.0],&[0.2]).unwrap();
-        assert_eq!(update.active_path, vec!["root","right"]);
-        assert_eq!(update.nodes.len(),2);
-        assert_eq!(update.total_feature_coordinates_evaluated,20);
+        let update = m.observe_pair(1, "zero", &[0.0], &[0.0], &[0.2]).unwrap();
+        assert_eq!(update.active_path, vec!["root", "right"]);
+        assert_eq!(update.nodes.len(), 2);
+        assert_eq!(update.total_feature_coordinates_evaluated, 20);
     }
 
     #[test]
     fn equal_pairs_preserve_unit_mixture_and_fixed_prior_posteriors() {
-        let mut m=tree();
+        let mut m = tree();
         for t in 1..=32 {
-            let u=m.observe_pair(t,&format!("equal-{t}"),&[0.25],&[0.5],&[0.5]).unwrap();
-            assert!(u.log_mixture_e_value.abs()<1e-10);
-            assert!(u.nodes.iter().map(|n|n.posterior_weight).sum::<f64>() <= 1.0 + 1e-10);
-            assert_eq!(u.active_path.len(),2);
+            let u = m
+                .observe_pair(t, &format!("equal-{t}"), &[0.25], &[0.5], &[0.5])
+                .unwrap();
+            assert!(u.log_mixture_e_value.abs() < 1e-10);
+            assert!(u.nodes.iter().map(|n| n.posterior_weight).sum::<f64>() <= 1.0 + 1e-10);
+            assert_eq!(u.active_path.len(), 2);
         }
-        assert_eq!(m.selected_counts().iter().map(|x|x.1).sum::<u64>(),64);
+        assert_eq!(m.selected_counts().iter().map(|x| x.1).sum::<u64>(), 64);
     }
 
     #[test]
@@ -734,15 +909,17 @@ mod tests {
         let mut monitor = tree();
         for sequence in 1..=96u64 {
             let z = if sequence % 3 == 0 { 0.5 } else { -0.5 };
-            let y = if sequence % 4 == 0 { std::f64::consts::TAU } else { 0.0 };
-            let update = monitor.observe_pair(
-                sequence,
-                &format!("mixture-{sequence}"),
-                &[z],
-                &[0.0],
-                &[y],
-            ).unwrap();
-            let direct = monitor.nodes.iter()
+            let y = if sequence % 4 == 0 {
+                std::f64::consts::TAU
+            } else {
+                0.0
+            };
+            let update = monitor
+                .observe_pair(sequence, &format!("mixture-{sequence}"), &[z], &[0.0], &[y])
+                .unwrap();
+            let direct = monitor
+                .nodes
+                .iter()
                 .map(|node| node.log_prior_weight + node.log_e_value)
                 .collect::<Vec<_>>();
             let direct_total = log_sum_exp(&direct).unwrap();
@@ -753,17 +930,19 @@ mod tests {
 
     #[test]
     fn sparse_right_context_updates_only_its_leaf_history() {
-        let mut m=tree();
+        let mut m = tree();
         for t in 1..=64 {
-            let z=if t%2==0 {0.5} else {-0.5};
-            let y=if z>0.0 {std::f64::consts::TAU} else {0.0};
-            let u=m.observe_pair(t,&format!("sparse-{t}"),&[z],&[0.0],&[y]).unwrap();
-            assert!(u.total_feature_coordinates_evaluated>0);
+            let z = if t % 2 == 0 { 0.5 } else { -0.5 };
+            let y = if z > 0.0 { std::f64::consts::TAU } else { 0.0 };
+            let u = m
+                .observe_pair(t, &format!("sparse-{t}"), &[z], &[0.0], &[y])
+                .unwrap();
+            assert!(u.total_feature_coordinates_evaluated > 0);
         }
-        let counts=m.selected_counts();
-        assert_eq!(counts[0].1,64);
-        assert_eq!(counts[1].1,32);
-        assert_eq!(counts[2].1,32);
+        let counts = m.selected_counts();
+        assert_eq!(counts[0].1, 64);
+        assert_eq!(counts[1].1, 32);
+        assert_eq!(counts[2].1, 32);
     }
 
     #[test]
@@ -793,22 +972,22 @@ mod tests {
                 1.0,
             ));
         }
-        let mut monitor = ContextTreePortfolio::new(
-            &configs,
-            Rational::probability(1, 20).unwrap(),
-            0.5,
-        ).unwrap();
+        let mut monitor =
+            ContextTreePortfolio::new(&configs, Rational::probability(1, 20).unwrap(), 0.5)
+                .unwrap();
 
         for index in 0..children {
             // Interior and exact lower-bound ownership both route to this cell.
             let point = -4.0 + index as f64;
-            let update = monitor.observe_pair(
-                index as u64 + 1,
-                &format!("boundary-{index}"),
-                &[point],
-                &[0.0],
-                &[0.0],
-            ).unwrap();
+            let update = monitor
+                .observe_pair(
+                    index as u64 + 1,
+                    &format!("boundary-{index}"),
+                    &[point],
+                    &[0.0],
+                    &[0.0],
+                )
+                .unwrap();
             assert_eq!(
                 update.active_path,
                 vec!["root".to_string(), format!("cell-{index}")]
@@ -817,13 +996,9 @@ mod tests {
         }
 
         // The final upper boundary is excluded by [lower, upper); no child matches.
-        let update = monitor.observe_pair(
-            children as u64 + 1,
-            "upper-open",
-            &[4.0],
-            &[0.0],
-            &[0.0],
-        ).unwrap();
+        let update = monitor
+            .observe_pair(children as u64 + 1, "upper-open", &[4.0], &[0.0], &[0.0])
+            .unwrap();
         assert_eq!(update.active_path, vec!["root"]);
         assert_eq!(update.router_membership_tests, children);
     }
@@ -831,27 +1006,43 @@ mod tests {
     #[test]
     fn rejected_inputs_leave_all_evidence_and_routing_state_unchanged() {
         let mut monitor = tree();
-        monitor.observe_pair(1, "accepted", &[0.25], &[0.0], &[0.0]).unwrap();
+        monitor
+            .observe_pair(1, "accepted", &[0.25], &[0.0], &[0.0])
+            .unwrap();
 
         let observations_seen = monitor.observations_seen;
         let log_mixture = monitor.log_mixture_e_value;
         let trace = monitor.trace_sha256.clone();
         let selected = monitor.selected_counts();
         let mixture_tree = monitor.mixture_tree.clone();
-        let node_state = monitor.nodes.iter()
-            .map(|node| (node.feature_sum.clone(), node.log_e_value, node.selected_count))
+        let node_state = monitor
+            .nodes
+            .iter()
+            .map(|node| {
+                (
+                    node.feature_sum.clone(),
+                    node.log_e_value,
+                    node.selected_count,
+                )
+            })
             .collect::<Vec<_>>();
 
         assert_eq!(
-            monitor.observe_pair(3, "gap", &[0.25], &[0.0], &[0.0]).err(),
+            monitor
+                .observe_pair(3, "gap", &[0.25], &[0.0], &[0.0])
+                .err(),
             Some(ContextError::SequenceMismatch)
         );
         assert_eq!(
-            monitor.observe_pair(2, "nonfinite", &[0.25], &[f64::NAN], &[0.0]).err(),
+            monitor
+                .observe_pair(2, "nonfinite", &[0.25], &[f64::NAN], &[0.0])
+                .err(),
             Some(ContextError::NonFiniteInput)
         );
         assert_eq!(
-            monitor.observe_pair(2, "accepted", &[0.25], &[0.0], &[0.0]).err(),
+            monitor
+                .observe_pair(2, "accepted", &[0.25], &[0.0], &[0.0])
+                .err(),
             Some(ContextError::DuplicatePairId)
         );
 
@@ -860,8 +1051,16 @@ mod tests {
         assert_eq!(monitor.trace_sha256, trace);
         assert_eq!(monitor.selected_counts(), selected);
         assert_eq!(monitor.mixture_tree, mixture_tree);
-        let after = monitor.nodes.iter()
-            .map(|node| (node.feature_sum.clone(), node.log_e_value, node.selected_count))
+        let after = monitor
+            .nodes
+            .iter()
+            .map(|node| {
+                (
+                    node.feature_sum.clone(),
+                    node.log_e_value,
+                    node.selected_count,
+                )
+            })
             .collect::<Vec<_>>();
         assert_eq!(after, node_state);
     }
@@ -873,11 +1072,11 @@ mod tests {
         let mut boundaries = Vec::with_capacity(CHILDREN - 1);
         for index in 1..CHILDREN {
             // Fixed-seed jitter keeps every boundary ordered while varying widths.
-            state = state.wrapping_mul(6_364_136_223_846_793_005)
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
             let jitter = (state % 1_000_000) as f64 / 1_000_000.0;
-            let coordinate = -20.0
-                + ((index as f64 + jitter * 0.25) / CHILDREN as f64) * 40.0;
+            let coordinate = -20.0 + ((index as f64 + jitter * 0.25) / CHILDREN as f64) * 40.0;
             boundaries.push(coordinate);
         }
         assert!(boundaries.windows(2).all(|pair| pair[0] < pair[1]));
@@ -893,8 +1092,16 @@ mod tests {
             0.5,
         )];
         for index in 0..CHILDREN {
-            let lower = if index == 0 { None } else { Some(boundaries[index - 1]) };
-            let upper = if index + 1 == CHILDREN { None } else { Some(boundaries[index]) };
+            let lower = if index == 0 {
+                None
+            } else {
+                Some(boundaries[index - 1])
+            };
+            let upper = if index + 1 == CHILDREN {
+                None
+            } else {
+                Some(boundaries[index])
+            };
             configs.push(node(
                 &format!("generated-{index}"),
                 Some("root"),
@@ -906,11 +1113,9 @@ mod tests {
                 1.0 + index as f64 / CHILDREN as f64,
             ));
         }
-        let mut monitor = ContextTreePortfolio::new(
-            &configs,
-            Rational::probability(1, 20).unwrap(),
-            0.5,
-        ).unwrap();
+        let mut monitor =
+            ContextTreePortfolio::new(&configs, Rational::probability(1, 20).unwrap(), 0.5)
+                .unwrap();
 
         // Each exact lower boundary belongs to the cell on its right.
         for index in 0..CHILDREN {
@@ -919,36 +1124,48 @@ mod tests {
             } else {
                 boundaries[index - 1]
             };
-            let update = monitor.observe_pair(
-                index as u64 + 1,
-                &format!("generated-boundary-{index}"),
-                &[point],
-                &[0.0],
-                &[0.0],
-            ).unwrap();
+            let update = monitor
+                .observe_pair(
+                    index as u64 + 1,
+                    &format!("generated-boundary-{index}"),
+                    &[point],
+                    &[0.0],
+                    &[0.0],
+                )
+                .unwrap();
             assert_eq!(
                 update.active_path,
                 vec!["root".to_string(), format!("generated-{index}")]
             );
             assert_eq!(update.router_membership_tests, index + 1);
-            assert!(update.nodes.iter().map(|node| node.prior_weight.numerator() as f64
-                / node.prior_weight.denominator() as f64).sum::<f64>() <= 1.0 + 1e-10);
+            assert!(
+                update
+                    .nodes
+                    .iter()
+                    .map(|node| node.prior_weight.numerator() as f64
+                        / node.prior_weight.denominator() as f64)
+                    .sum::<f64>()
+                    <= 1.0 + 1e-10
+            );
         }
 
         // Probe a second fixed-seed sequence of interior points against a direct interval oracle.
         for sample in 0..64usize {
-            state = state.wrapping_mul(6_364_136_223_846_793_005)
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
                 .wrapping_add(1_442_695_040_888_963_407);
             let unit = (state % 1_000_000) as f64 / 1_000_000.0;
             let point = -20.0 + unit * 40.0;
             let expected = boundaries.partition_point(|boundary| *boundary <= point);
-            let update = monitor.observe_pair(
-                (CHILDREN + sample + 1) as u64,
-                &format!("generated-interior-{sample}"),
-                &[point],
-                &[0.0],
-                &[0.0],
-            ).unwrap();
+            let update = monitor
+                .observe_pair(
+                    (CHILDREN + sample + 1) as u64,
+                    &format!("generated-interior-{sample}"),
+                    &[point],
+                    &[0.0],
+                    &[0.0],
+                )
+                .unwrap();
             assert_eq!(
                 update.active_path,
                 vec!["root".to_string(), format!("generated-{expected}")]
@@ -959,14 +1176,41 @@ mod tests {
 
     #[test]
     fn invalid_sibling_overlap_and_prior_sum_fail_closed() {
-        let root=ContextRegion::root(1).unwrap();
-        let configs=vec![
-            node("root",None,0,root.clone(),Rational::new(1,2).unwrap(),A,B,0.5),
-            node("left",Some("root"),1,ContextRegion::new(vec![None],vec![Some(0.5)]).unwrap(),Rational::new(1,4).unwrap(),C,D,1.0),
-            node("overlap",Some("root"),1,ContextRegion::new(vec![Some(0.25)],vec![None]).unwrap(),Rational::new(1,4).unwrap(),E,F,2.0),
+        let root = ContextRegion::root(1).unwrap();
+        let configs = vec![
+            node(
+                "root",
+                None,
+                0,
+                root.clone(),
+                Rational::new(1, 2).unwrap(),
+                A,
+                B,
+                0.5,
+            ),
+            node(
+                "left",
+                Some("root"),
+                1,
+                ContextRegion::new(vec![None], vec![Some(0.5)]).unwrap(),
+                Rational::new(1, 4).unwrap(),
+                C,
+                D,
+                1.0,
+            ),
+            node(
+                "overlap",
+                Some("root"),
+                1,
+                ContextRegion::new(vec![Some(0.25)], vec![None]).unwrap(),
+                Rational::new(1, 4).unwrap(),
+                E,
+                F,
+                2.0,
+            ),
         ];
         assert_eq!(
-            ContextTreePortfolio::new(&configs,Rational::probability(1,20).unwrap(),0.5).err(),
+            ContextTreePortfolio::new(&configs, Rational::probability(1, 20).unwrap(), 0.5).err(),
             Some(ContextError::OverlappingSiblings)
         );
     }
