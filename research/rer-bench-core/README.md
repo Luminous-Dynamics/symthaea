@@ -1,0 +1,29 @@
+# RER-Bench deterministic reference kernel
+
+This standalone Rust crate is the first executable slice of RER-Bench v0.1, specified in the companion research protocol.
+
+## Included controls
+
+- Exact SHA-256 verification for normalized UTF-8 artifacts.
+- Byte-span resolution with UTF-8 boundary validation and a location-bound span identity.
+- Claim/source relations defaulting to UNCLASSIFIED; classified relations require classifier identity, claim digest and evidence-prefix binding.
+- Explicit separation of quote-byte identity from semantic relation.
+- Source-family comparison with an explicit UNKNOWN state; different known families are not asserted to be statistically independent.
+- Acyclic dependency graph and correction invalidation closure.
+- Exact expected-impact scoring, including missed invalidations and over-invalidation.
+- Two-sided reference/no-op task inclusion gate.
+- Deterministic byte mutation and fixture receipt digest.
+
+## Run
+
+```sh
+cargo fmt --manifest-path research/rer-bench-core/Cargo.toml -- --check
+cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets
+cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
+```
+
+The nested Cargo workspace fence is deliberate: this crate must not inherit the monorepo's large root workspace or its package-discovery rules.
+
+## Qualification boundary
+
+The tests are deterministic contract tests, not a benchmark run against Symthaea or an external agent. They do not establish open-world natural-language entailment, authentic source provenance, global evidence completeness, independent scientific truth, prospective discovery, or competitive superiority. The crate is evaluator/reference infrastructure and must itself receive exact-head CI qualification and independent review.

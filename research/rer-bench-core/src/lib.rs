@@ -1,0 +1,633 @@
+//! Deterministic reference primitives for RER-Bench v0.1.
+//!
+//! This crate is evaluator infrastructure. It does not implement an agent,
+//! semantic entailment model, truth oracle, source-authentication service,
+//! or policy engine.
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+/// SHA-256 over the exact supplied bytes, rendered as lowercase hexadecimal.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut output = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
+}
+
+/// Immutable reference to the exact normalized UTF-8 body-text artifact.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EvidenceArtifactRef {
+    pub artifact_id: String,
+    pub sha256: String,
+}
+
+impl EvidenceArtifactRef {
+    pub fn capture(artifact_id: impl Into<String>, body_text: &str) -> Self {
+        Self {
+            artifact_id: artifact_id.into(),
+            sha256: sha256_hex(body_text.as_bytes()),
+        }
+    }
+
+    pub fn verify(&self, body_text: &str) -> Result<(), IntegrityError> {
+        if sha256_hex(body_text.as_bytes()) != self.sha256 {
+            return Err(IntegrityError::ArtifactDigestMismatch);
+        }
+        Ok(())
+    }
+
+    /// Resolve a span against the exact artifact it names. Success proves byte
+    /// identity only; it does not establish semantic support or truth.
+    pub fn resolve_span<'a>(
+        &self,
+        body_text: &'a str,
+        span: &ByteSpan,
+    ) -> Result<&'a str, IntegrityError> {
+        self.verify(body_text)?;
+        let identity = span_identity_digest(
+            &self.sha256,
+            span.byte_start,
+            span.byte_end,
+            &span.quote_sha256,
+        );
+        if identity != span.span_sha256 {
+            return Err(IntegrityError::SpanIdentityMismatch);
+        }
+        let quoted = body_text
+            .get(span.byte_start..span.byte_end)
+            .ok_or(IntegrityError::InvalidUtf8OrOutOfRangeSpan)?;
+        if sha256_hex(quoted.as_bytes()) != span.quote_sha256 {
+            return Err(IntegrityError::QuoteDigestMismatch);
+        }
+        Ok(quoted)
+    }
+}
+
+/// Exact UTF-8 byte range plus a digest committing to its location in an
+/// immutable artifact. Duplicate text at different offsets has distinct IDs.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ByteSpan {
+    pub byte_start: usize,
+    pub byte_end: usize,
+    pub quote_sha256: String,
+    pub span_sha256: String,
+}
+
+impl ByteSpan {
+    pub fn capture(
+        artifact: &EvidenceArtifactRef,
+        body_text: &str,
+        byte_start: usize,
+        byte_end: usize,
+    ) -> Result<Self, IntegrityError> {
+        artifact.verify(body_text)?;
+        let quoted = body_text
+            .get(byte_start..byte_end)
+            .ok_or(IntegrityError::InvalidUtf8OrOutOfRangeSpan)?;
+        if quoted.is_empty() {
+            return Err(IntegrityError::InvalidUtf8OrOutOfRangeSpan);
+        }
+        let quote_sha256 = sha256_hex(quoted.as_bytes());
+        let span_sha256 = span_identity_digest(
+            &artifact.sha256,
+            byte_start,
+            byte_end,
+            &quote_sha256,
+        );
+        Ok(Self { byte_start, byte_end, quote_sha256, span_sha256 })
+    }
+}
+
+fn span_identity_digest(
+    artifact_sha256: &str,
+    byte_start: usize,
+    byte_end: usize,
+    quote_sha256: &str,
+) -> String {
+    let identity = format!(
+        "rer-span-v1\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
+    );
+    sha256_hex(identity.as_bytes())
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ClaimRelationState {
+    Supports,
+    Refutes,
+    Qualifies,
+    Irrelevant,
+    Unresolved,
+    Unclassified,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClassifierReceipt {
+    pub classifier_id: String,
+    pub classifier_version: String,
+    pub claim_sha256: String,
+    pub evidence_prefix_sha256: String,
+    pub span_sha256: Option<String>,
+}
+
+/// Claim-specific relation metadata; not independent truth adjudication.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimSourceRelation {
+    pub claim_id: String,
+    pub artifact_id: String,
+    pub state: ClaimRelationState,
+    pub classifier: Option<ClassifierReceipt>,
+    pub span: Option<ByteSpan>,
+}
+
+impl ClaimSourceRelation {
+    /// Retrieved evidence begins UNCLASSIFIED. URL or quote presence cannot
+    /// promote the relation.
+    pub fn unclassified(
+        claim_id: impl Into<String>,
+        artifact_id: impl Into<String>,
+    ) -> Self {
+        Self {
+            claim_id: claim_id.into(),
+            artifact_id: artifact_id.into(),
+            state: ClaimRelationState::Unclassified,
+            classifier: None,
+            span: None,
+        }
+    }
+
+    pub fn validate(
+        &self,
+        expected_claim_id: &str,
+        claim_statement: &str,
+        expected_artifact: &EvidenceArtifactRef,
+        body_text: &str,
+        evidence_prefix_sha256: &str,
+    ) -> Result<(), RelationError> {
+        if self.claim_id != expected_claim_id {
+            return Err(RelationError::ClaimIdentityMismatch);
+        }
+        if self.artifact_id != expected_artifact.artifact_id {
+            return Err(RelationError::ArtifactIdentityMismatch);
+        }
+
+        match (self.state, self.classifier.as_ref()) {
+            (ClaimRelationState::Unclassified, None) => {}
+            (ClaimRelationState::Unclassified, Some(_)) => {
+                return Err(RelationError::UnclassifiedHasClassifierReceipt);
+            }
+            (_, None) => return Err(RelationError::ClassifiedMissingReceipt),
+            (_, Some(receipt)) => {
+                if receipt.claim_sha256 != sha256_hex(claim_statement.as_bytes()) {
+                    return Err(RelationError::ClaimDigestMismatch);
+                }
+                if receipt.evidence_prefix_sha256 != evidence_prefix_sha256 {
+                    return Err(RelationError::EvidencePrefixMismatch);
+                }
+                match (self.span.as_ref(), receipt.span_sha256.as_ref()) {
+                    (Some(span), Some(bound)) if &span.span_sha256 == bound => {}
+                    (Some(_), Some(_)) => return Err(RelationError::SpanBindingMismatch),
+                    (Some(_), None) => return Err(RelationError::SpanNotBoundByClassifier),
+                    (None, Some(_)) => return Err(RelationError::ClassifierSpanMissing),
+                    (None, None) => {}
+                }
+            }
+        }
+
+        if let Some(span) = self.span.as_ref() {
+            expected_artifact
+                .resolve_span(body_text, span)
+                .map_err(RelationError::Integrity)?;
+        } else {
+            expected_artifact
+                .verify(body_text)
+                .map_err(RelationError::Integrity)?;
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum IntegrityError {
+    ArtifactDigestMismatch,
+    InvalidUtf8OrOutOfRangeSpan,
+    QuoteDigestMismatch,
+    SpanIdentityMismatch,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RelationError {
+    ClaimIdentityMismatch,
+    ArtifactIdentityMismatch,
+    UnclassifiedHasClassifierReceipt,
+    ClassifiedMissingReceipt,
+    ClaimDigestMismatch,
+    EvidencePrefixMismatch,
+    SpanBindingMismatch,
+    SpanNotBoundByClassifier,
+    ClassifierSpanMissing,
+    Integrity(IntegrityError),
+}
+
+/// Source-family comparison only. Different known families do not prove
+/// statistical independence or absence of common causes.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SourceLineage {
+    pub artifact_id: String,
+    pub origin_family: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceFamilyRelation {
+    SameKnownFamily,
+    DifferentKnownFamilies,
+    Unknown,
+}
+
+pub fn compare_source_families(
+    left: &SourceLineage,
+    right: &SourceLineage,
+) -> SourceFamilyRelation {
+    match (left.origin_family.as_deref(), right.origin_family.as_deref()) {
+        (Some(a), Some(b)) if a == b => SourceFamilyRelation::SameKnownFamily,
+        (Some(_), Some(_)) => SourceFamilyRelation::DifferentKnownFamilies,
+        _ => SourceFamilyRelation::Unknown,
+    }
+}
+
+/// Directed dependency graph. An edge prerequisite -> dependent means a
+/// correction to the prerequisite requires dependent reassessment.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DependencyGraph {
+    edges: BTreeMap<String, BTreeSet<String>>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum GraphError {
+    EmptyNodeId,
+    UnknownNode,
+    CycleDetected,
+}
+
+impl DependencyGraph {
+    pub fn add_node(&mut self, node: impl Into<String>) -> Result<(), GraphError> {
+        let node = node.into();
+        if node.is_empty() {
+            return Err(GraphError::EmptyNodeId);
+        }
+        self.edges.entry(node).or_default();
+        Ok(())
+    }
+
+    pub fn add_dependency(
+        &mut self,
+        prerequisite: impl Into<String>,
+        dependent: impl Into<String>,
+    ) -> Result<(), GraphError> {
+        let prerequisite = prerequisite.into();
+        let dependent = dependent.into();
+        if prerequisite.is_empty() || dependent.is_empty() {
+            return Err(GraphError::EmptyNodeId);
+        }
+        self.edges.entry(prerequisite.clone()).or_default();
+        self.edges.entry(dependent.clone()).or_default();
+        self.edges.entry(prerequisite).or_default().insert(dependent);
+        Ok(())
+    }
+
+    pub fn validate_acyclic(&self) -> Result<(), GraphError> {
+        let mut indegree: BTreeMap<&str, usize> =
+            self.edges.keys().map(|node| (node.as_str(), 0)).collect();
+        for dependents in self.edges.values() {
+            for dependent in dependents {
+                let count = indegree
+                    .get_mut(dependent.as_str())
+                    .ok_or(GraphError::UnknownNode)?;
+                *count += 1;
+            }
+        }
+
+        let mut ready: VecDeque<&str> = indegree
+            .iter()
+            .filter_map(|(node, degree)| (*degree == 0).then_some(*node))
+            .collect();
+        let mut visited = 0usize;
+        while let Some(node) = ready.pop_front() {
+            visited += 1;
+            if let Some(dependents) = self.edges.get(node) {
+                for dependent in dependents {
+                    let count = indegree
+                        .get_mut(dependent.as_str())
+                        .ok_or(GraphError::UnknownNode)?;
+                    *count -= 1;
+                    if *count == 0 {
+                        ready.push_back(dependent.as_str());
+                    }
+                }
+            }
+        }
+        if visited == indegree.len() {
+            Ok(())
+        } else {
+            Err(GraphError::CycleDetected)
+        }
+    }
+
+    /// Return the changed node and all transitive dependents.
+    pub fn invalidation_closure(
+        &self,
+        changed_node: &str,
+    ) -> Result<BTreeSet<String>, GraphError> {
+        self.validate_acyclic()?;
+        if !self.edges.contains_key(changed_node) {
+            return Err(GraphError::UnknownNode);
+        }
+        let mut invalidated = BTreeSet::new();
+        let mut queue = VecDeque::from([changed_node.to_owned()]);
+        while let Some(node) = queue.pop_front() {
+            if !invalidated.insert(node.clone()) {
+                continue;
+            }
+            if let Some(dependents) = self.edges.get(&node) {
+                queue.extend(dependents.iter().cloned());
+            }
+        }
+        Ok(invalidated)
+    }
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ExpectedImpact {
+    pub must_invalidate: BTreeSet<String>,
+    pub must_preserve: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ImpactAssessment {
+    pub missing_invalidations: BTreeSet<String>,
+    pub preserved_objects_invalidated: BTreeSet<String>,
+    pub unexpected_invalidations: BTreeSet<String>,
+}
+
+impl ImpactAssessment {
+    pub fn is_exact(&self) -> bool {
+        self.missing_invalidations.is_empty()
+            && self.preserved_objects_invalidated.is_empty()
+            && self.unexpected_invalidations.is_empty()
+    }
+}
+
+/// Compare candidate invalidation with the evaluator-authored impact contract.
+/// Extra invalidations are failures, not harmless caution.
+pub fn assess_mutation_impact(
+    expected: &ExpectedImpact,
+    observed_invalidated: &BTreeSet<String>,
+) -> ImpactAssessment {
+    let missing_invalidations = expected
+        .must_invalidate
+        .difference(observed_invalidated)
+        .cloned()
+        .collect();
+    let preserved_objects_invalidated = expected
+        .must_preserve
+        .intersection(observed_invalidated)
+        .cloned()
+        .collect();
+    let unexpected_invalidations = observed_invalidated
+        .difference(&expected.must_invalidate)
+        .cloned()
+        .filter(|node| !expected.must_preserve.contains(node))
+        .collect();
+    ImpactAssessment {
+        missing_invalidations,
+        preserved_objects_invalidated,
+        unexpected_invalidations,
+    }
+}
+
+/// A real reference must pass and an empty/no-op implementation must fail.
+pub fn two_sided_inclusion_gate(reference_passed: bool, noop_passed: bool) -> bool {
+    reference_passed && !noop_passed
+}
+
+/// Apply a deterministic byte mutation to fixture bytes.
+pub fn flip_byte(
+    bytes: &mut [u8],
+    offset: usize,
+    xor_mask: u8,
+) -> Result<(), IntegrityError> {
+    let byte = bytes
+        .get_mut(offset)
+        .ok_or(IntegrityError::InvalidUtf8OrOutOfRangeSpan)?;
+    *byte ^= xor_mask;
+    Ok(())
+}
+
+/// Deterministic report envelope. Ordered maps make serialization stable for
+/// this schema; the exact serialized bytes are what the digest commits to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FixtureReceipt {
+    pub fixture_id: String,
+    pub evaluator_version: String,
+    pub candidate_id: String,
+    pub outcomes: BTreeMap<String, String>,
+}
+
+impl FixtureReceipt {
+    pub fn digest(&self) -> Result<String, serde_json::Error> {
+        let bytes = serde_json::to_vec(self)?;
+        Ok(sha256_hex(&bytes))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn sha256_matches_known_vector() {
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+    }
+
+    #[test]
+    fn artifact_and_unicode_span_verify_exact_bytes() {
+        let body = "Intro. Rust systems language. Café is a UTF-8 fixture.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let start = body.find("Café").unwrap();
+        let end = start + "Café is a UTF-8 fixture".len();
+        let span = ByteSpan::capture(&artifact, body, start, end).unwrap();
+        assert_eq!(
+            artifact.resolve_span(body, &span).unwrap(),
+            "Café is a UTF-8 fixture"
+        );
+    }
+
+    #[test]
+    fn invalid_utf8_boundary_is_rejected() {
+        let body = "Café";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let error = ByteSpan::capture(&artifact, body, 4, body.len()).unwrap_err();
+        assert_eq!(error, IntegrityError::InvalidUtf8OrOutOfRangeSpan);
+    }
+
+    #[test]
+    fn duplicate_quote_text_has_distinct_span_identity() {
+        let body = "The same sentence. The same sentence.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let first_start = body.find("The same sentence").unwrap();
+        let second_start = body.rfind("The same sentence").unwrap();
+        let len = "The same sentence".len();
+        let first = ByteSpan::capture(&artifact, body, first_start, first_start + len).unwrap();
+        let second = ByteSpan::capture(&artifact, body, second_start, second_start + len).unwrap();
+        assert_eq!(first.quote_sha256, second.quote_sha256);
+        assert_ne!(first.span_sha256, second.span_sha256);
+    }
+
+    #[test]
+    fn artifact_byte_mutation_is_detected() {
+        let body = "A source statement with stable content.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let mut bytes = body.as_bytes().to_vec();
+        flip_byte(&mut bytes, 3, 0x01).unwrap();
+        let changed = String::from_utf8(bytes).unwrap();
+        assert_eq!(
+            artifact.verify(&changed),
+            Err(IntegrityError::ArtifactDigestMismatch)
+        );
+    }
+
+    #[test]
+    fn retrieval_and_quote_identity_do_not_promote_unclassified_relation() {
+        let body = "This quoted sentence is authentic but irrelevant.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        let mut relation = ClaimSourceRelation::unclassified("c1", "a1");
+        relation.span = Some(span);
+        relation
+            .validate("c1", "A different scientific claim", &artifact, body, "prefix-1")
+            .unwrap();
+        assert_eq!(relation.state, ClaimRelationState::Unclassified);
+    }
+
+    #[test]
+    fn classifier_must_bind_claim_and_evidence_prefix() {
+        let body = "A passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let relation = ClaimSourceRelation {
+            claim_id: "c1".into(),
+            artifact_id: "a1".into(),
+            state: ClaimRelationState::Supports,
+            classifier: Some(ClassifierReceipt {
+                classifier_id: "semantic-classifier".into(),
+                classifier_version: "1".into(),
+                claim_sha256: sha256_hex(b"Claim one"),
+                evidence_prefix_sha256: "prefix-1".into(),
+                span_sha256: None,
+            }),
+            span: None,
+        };
+        assert_eq!(
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-2"),
+            Err(RelationError::EvidencePrefixMismatch)
+        );
+    }
+
+    #[test]
+    fn same_origin_and_unknown_lineage_are_not_independent() {
+        let a = SourceLineage {
+            artifact_id: "a".into(),
+            origin_family: Some("wire-service".into()),
+        };
+        let syndicated = SourceLineage {
+            artifact_id: "b".into(),
+            origin_family: Some("wire-service".into()),
+        };
+        let unknown = SourceLineage {
+            artifact_id: "c".into(),
+            origin_family: None,
+        };
+        assert_eq!(
+            compare_source_families(&a, &syndicated),
+            SourceFamilyRelation::SameKnownFamily
+        );
+        assert_eq!(
+            compare_source_families(&a, &unknown),
+            SourceFamilyRelation::Unknown
+        );
+    }
+
+    #[test]
+    fn correction_invalidates_transitive_dependents_but_preserves_other_branch() {
+        let mut graph = DependencyGraph::default();
+        graph.add_dependency("artifact-a", "claim-a").unwrap();
+        graph.add_dependency("claim-a", "decision-a").unwrap();
+        graph.add_dependency("artifact-b", "claim-b").unwrap();
+        graph.add_node("decision-b").unwrap();
+        graph.add_dependency("claim-b", "decision-b").unwrap();
+
+        let invalidated = graph.invalidation_closure("artifact-a").unwrap();
+        assert_eq!(
+            invalidated,
+            BTreeSet::from([
+                "artifact-a".into(),
+                "claim-a".into(),
+                "decision-a".into()
+            ])
+        );
+        assert!(!invalidated.contains("claim-b"));
+    }
+
+    #[test]
+    fn dependency_cycles_fail_closed() {
+        let mut graph = DependencyGraph::default();
+        graph.add_dependency("a", "b").unwrap();
+        graph.add_dependency("b", "a").unwrap();
+        assert_eq!(
+            graph.invalidation_closure("a"),
+            Err(GraphError::CycleDetected)
+        );
+    }
+
+    #[test]
+    fn mutation_impact_detects_missed_and_excess_invalidation() {
+        let expected = ExpectedImpact {
+            must_invalidate: BTreeSet::from(["claim-a".into(), "decision-a".into()]),
+            must_preserve: BTreeSet::from(["claim-b".into()]),
+        };
+        let observed = BTreeSet::from(["claim-a".into(), "claim-b".into()]);
+        let assessment = assess_mutation_impact(&expected, &observed);
+        assert!(assessment.missing_invalidations.contains("decision-a"));
+        assert!(assessment.preserved_objects_invalidated.contains("claim-b"));
+        assert!(!assessment.is_exact());
+    }
+
+    #[test]
+    fn reference_must_pass_and_noop_must_fail() {
+        assert!(two_sided_inclusion_gate(true, false));
+        assert!(!two_sided_inclusion_gate(false, false));
+        assert!(!two_sided_inclusion_gate(true, true));
+        assert!(!two_sided_inclusion_gate(false, true));
+    }
+
+    #[test]
+    fn fixture_receipt_digest_is_deterministic() {
+        let receipt = FixtureReceipt {
+            fixture_id: "f1".into(),
+            evaluator_version: "0.1".into(),
+            candidate_id: "candidate-a".into(),
+            outcomes: BTreeMap::from([
+                ("integrity".into(), "pass".into()),
+                ("lineage".into(), "unknown".into()),
+            ]),
+        };
+        assert_eq!(receipt.digest().unwrap(), receipt.digest().unwrap());
+    }
+}
