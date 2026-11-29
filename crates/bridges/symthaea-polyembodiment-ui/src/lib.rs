@@ -72,6 +72,19 @@ pub fn sample_browser_performance_stamp(
         .map_err(BrowserClockError::InvalidClockDomain)
 }
 
+fn performance_milliseconds_to_ns(now_ms: f64) -> Result<u64, BrowserClockError> {
+    if !now_ms.is_finite() || now_ms < 0.0 {
+        return Err(BrowserClockError::InvalidTimestamp);
+    }
+    let now_ns = now_ms * 1_000_000.0;
+    // u64::MAX rounds up when converted to f64; use a strict bound so the
+    // float-to-integer conversion can never silently saturate.
+    if !now_ns.is_finite() || now_ns >= u64::MAX as f64 {
+        return Err(BrowserClockError::InvalidTimestamp);
+    }
+    Ok(now_ns.floor() as u64)
+}
+
 fn browser_performance_now_ns() -> Result<u64, BrowserClockError> {
     #[cfg(target_arch = "wasm32")]
     {
@@ -79,14 +92,7 @@ fn browser_performance_now_ns() -> Result<u64, BrowserClockError> {
         let performance = window
             .performance()
             .ok_or(BrowserClockError::PerformanceUnavailable)?;
-        let now_ms = performance.now();
-        if !now_ms.is_finite()
-            || now_ms < 0.0
-            || now_ms > (u64::MAX as f64 / 1_000_000.0)
-        {
-            return Err(BrowserClockError::InvalidTimestamp);
-        }
-        Ok((now_ms * 1_000_000.0).floor() as u64)
+        performance_milliseconds_to_ns(performance.now())
     }
     #[cfg(not(target_arch = "wasm32"))]
     {
@@ -509,8 +515,13 @@ pub fn EmbodimentViewport(
         sender: host_sender,
         in_flight,
     };
+    let host_can_submit = initial_policy.is_some()
+        && clock_domain_id.as_deref().is_some_and(|id| !id.is_empty());
     if let Some(ready) = host_sender_ready {
-        ready.set(Some(host_sender));
+        // Do not expose a control surface that cannot ever authorize output:
+        // the parent must supply both an initial default-deny policy and the
+        // exact event-source monotonic clock domain.
+        ready.set(if host_can_submit { Some(host_sender) } else { None });
         on_cleanup(move || ready.set(None));
     }
     if let Some(ready) = ack_receiver_ready {
@@ -548,6 +559,28 @@ pub fn EmbodimentViewport(
                 "The canvas is a visual surface, not an authority source. An ECS acknowledgement is not evidence that a frame reached the display; Observed and Stopped remain reserved for the independent presentation observer."
             </p>
         </section>
+    }
+}
+
+#[cfg(test)]
+mod browser_clock_tests {
+    use super::*;
+
+    #[test]
+    fn performance_clock_milliseconds_convert_to_integer_nanoseconds() {
+        assert_eq!(performance_milliseconds_to_ns(0.0).unwrap(), 0);
+        assert_eq!(performance_milliseconds_to_ns(12.345).unwrap(), 12_345_000);
+        assert_eq!(performance_milliseconds_to_ns(1_000.000_001).unwrap(), 1_000_000_001);
+    }
+
+    #[test]
+    fn invalid_performance_clock_values_fail_closed() {
+        for sample in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, -0.001, f64::MAX] {
+            assert!(matches!(
+                performance_milliseconds_to_ns(sample),
+                Err(BrowserClockError::InvalidTimestamp)
+            ));
+        }
     }
 }
 
