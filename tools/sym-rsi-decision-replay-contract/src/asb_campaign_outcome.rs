@@ -163,40 +163,88 @@ impl AsBenchAttemptReceiptRefV1 {
                     self.terminal_reason.as_deref().unwrap_or_default(),
                 )?;
             }
-            AsBenchAttemptDisposition::RejectedByLab
-            | AsBenchAttemptDisposition::Queued
-            | AsBenchAttemptDisposition::Running
-            | AsBenchAttemptDisposition::Completed
-            | AsBenchAttemptDisposition::Failed
-            | AsBenchAttemptDisposition::TimedOut
-            | AsBenchAttemptDisposition::Aborted => {
+            AsBenchAttemptDisposition::RejectedByLab => {
                 require_nonempty(
-                    "Lab API receipt reference",
+                    "Lab API rejection receipt reference",
                     self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
                 )?;
                 validate_sha256(
-                    "Lab API receipt digest",
+                    "Lab API rejection receipt digest",
                     self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
                 )?;
-                if self.disposition == AsBenchAttemptDisposition::Completed {
-                    validate_sha256(
-                        "completed attempt result manifest digest",
-                        self.result_manifest_sha256.as_deref().unwrap_or_default(),
-                    )?;
-                } else if self.result_manifest_sha256.is_some() {
-                    return Err("non-completed attempt cannot carry a completed result manifest".into());
+                if self.result_manifest_sha256.is_some() {
+                    return Err("Lab-rejected attempt cannot carry a result manifest".into());
                 }
-                if matches!(
-                    self.disposition,
-                    AsBenchAttemptDisposition::RejectedByLab
-                        | AsBenchAttemptDisposition::Failed
-                        | AsBenchAttemptDisposition::TimedOut
-                        | AsBenchAttemptDisposition::Aborted
+                require_nonempty(
+                    "Lab rejection reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+            }
+            AsBenchAttemptDisposition::Queued | AsBenchAttemptDisposition::Running => {
+                require_nonempty(
+                    "accepted Lab job receipt reference",
+                    self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
+                )?;
+                validate_sha256(
+                    "accepted Lab job receipt digest",
+                    self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
+                )?;
+                if self.result_manifest_sha256.is_some() || self.terminal_reason.is_some() {
+                    return Err("pending job cannot carry a result manifest or terminal reason".into());
+                }
+            }
+            AsBenchAttemptDisposition::Completed => {
+                require_nonempty(
+                    "completed Lab job receipt reference",
+                    self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
+                )?;
+                validate_sha256(
+                    "completed Lab job receipt digest",
+                    self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
+                )?;
+                validate_sha256(
+                    "completed attempt result manifest digest",
+                    self.result_manifest_sha256.as_deref().unwrap_or_default(),
+                )?;
+                if self.terminal_reason.is_some() {
+                    return Err("completed attempt cannot carry a failure reason".into());
+                }
+            }
+            AsBenchAttemptDisposition::Failed => {
+                require_nonempty(
+                    "failed Lab job receipt reference",
+                    self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
+                )?;
+                validate_sha256(
+                    "failed Lab job receipt digest",
+                    self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
+                )?;
+                if self.result_manifest_sha256.is_some() {
+                    return Err("failed attempt cannot carry a completed result manifest".into());
+                }
+                require_nonempty(
+                    "failed attempt terminal reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+            }
+            AsBenchAttemptDisposition::TimedOut | AsBenchAttemptDisposition::Aborted => {
+                require_nonempty(
+                    "timeout/abort terminal reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+                if self.result_manifest_sha256.is_some() {
+                    return Err("timeout/aborted attempt cannot carry a completed result manifest".into());
+                }
+                match (
+                    self.lab_job_receipt_ref.as_deref(),
+                    self.lab_job_receipt_sha256.as_deref(),
                 ) {
-                    require_nonempty(
-                        "failed/rejected attempt terminal reason",
-                        self.terminal_reason.as_deref().unwrap_or_default(),
-                    )?;
+                    (None, None) => {}
+                    (Some(receipt_ref), Some(digest)) => {
+                        require_nonempty("last observed Lab receipt reference", receipt_ref)?;
+                        validate_sha256("last observed Lab receipt digest", digest)?;
+                    }
+                    _ => return Err("timeout/abort requires both Lab receipt reference and digest, or neither".into()),
                 }
             }
         }
@@ -785,6 +833,32 @@ mod tests {
         let mut value = campaign(&batch);
         value.attempt_ledger_receipt_ledger_sha256 = h('6');
         assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn timeout_before_lab_submission_remains_a_valid_attempt() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_receipts[0].disposition = AsBenchAttemptDisposition::TimedOut;
+        value.attempt_receipts[0].lab_job_receipt_ref = None;
+        value.attempt_receipts[0].lab_job_receipt_sha256 = None;
+        value.attempt_receipts[0].result_manifest_sha256 = None;
+        value.attempt_receipts[0].terminal_reason = Some("submission deadline elapsed".into());
+        assert!(value.validate().is_err());
+        // The stage receipt still claims a completed measurement from this attempt,
+        // so the campaign-level stage join must reject it even though the attempt
+        // shape itself is valid as a pre-submission timeout.
+    }
+
+    #[test]
+    fn timeout_after_lab_acceptance_retains_the_receipt_without_results() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_receipts[0].disposition = AsBenchAttemptDisposition::TimedOut;
+        value.attempt_receipts[0].result_manifest_sha256 = None;
+        value.attempt_receipts[0].terminal_reason = Some("client polling deadline elapsed".into());
+        assert!(value.validate().is_err());
+        // As above, a campaign stage cannot be promoted from a timed-out attempt.
     }
 
     #[test]
