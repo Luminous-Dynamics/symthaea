@@ -1,0 +1,40 @@
+name: CMAQ-067 joint acquisition-compute receipt composition
+
+on:
+  pull_request:
+    paths:
+      - "research/cmaq-067/**"
+      - ".github/workflows/cmaq-067.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmaq-067-joint-composition
+  cancel-in-progress: true
+
+jobs:
+  receipt-composition:
+    name: receipt-composition
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/cmaq-067-joint-acquisition-compute-filtration-v0-1-20261129'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate dependency lockfile
+        run: cargo +1.100.0 generate-lockfile --manifest-path research/cmaq-067/Cargo.toml
+      - name: Check formatting
+        run: cargo +1.100.0 fmt --manifest-path research/cmaq-067/Cargo.toml -- --check
+      - name: Run composition and negative-control tests
+        run: cargo +1.100.0 test --manifest-path research/cmaq-067/Cargo.toml --locked -- --nocapture
+      - name: Strict Clippy
+        run: cargo +1.100.0 clippy --manifest-path research/cmaq-067/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Preserve exact lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmaq-067-joint-composition-evidence
+          path: research/cmaq-067/Cargo.lock
+          if-no-files-found: error
