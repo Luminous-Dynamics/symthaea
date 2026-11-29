@@ -7,14 +7,18 @@ on:
       - "flake.nix"
       - "flake.lock"
       - "nix/tests/nixward-benchmark-private-db-vm.nix"
+      - "nix/tests/fixtures/nixward-private-db-*.nix"
+      - "scripts/run-nixward-private-db-vm.sh"
       - "research/nixward-benchmark-v0.1/**"
       - ".github/workflows/nixward-benchmark-private-db-vm.yml"
   push:
     branches:
-      - "research/nixward-private-db-vm-oracle-v0-1-20261128"
+      - "research/nixward-private-db-vm-candidate-v0-1-20261129"
     paths:
       - "flake.nix"
       - "nix/tests/nixward-benchmark-private-db-vm.nix"
+      - "nix/tests/fixtures/nixward-private-db-*.nix"
+      - "scripts/run-nixward-private-db-vm.sh"
       - "research/nixward-benchmark-v0.1/**"
       - ".github/workflows/nixward-benchmark-private-db-vm.yml"
   workflow_dispatch:
@@ -30,11 +34,11 @@ jobs:
   private-db-vm-oracle:
     name: private-db-vm-oracle
     runs-on: [self-hosted, nixos]
-    timeout-minutes: 60
+    timeout-minutes: 90
     steps:
       - name: Checkout exact revision
         uses: actions/checkout@v4
-      - name: Record Nix runner identity and VM capability
+      - name: Record Nix runner identity
         run: |
           uname -a
           nix --version
@@ -42,10 +46,19 @@ jobs:
             echo "KVM device present"
             test -r /dev/kvm && test -w /dev/kvm
           else
-            echo "KVM device unavailable; the VM test may fail or use a slower backend"
+            echo "KVM device unavailable; NixOS VM test may fail"
           fi
-      - name: Build and execute the two-node NixOS VM oracle
+      - name: Run reference candidate and explicit unsafe negative control
         run: |
-          nix --extra-experimental-features "nix-command flakes" build \
-            .#checks.x86_64-linux.nixward-benchmark-private-db-vm \
-            --no-link --print-build-logs
+          mkdir -p artifacts/nixward-vm
+          scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-reference.nix --expect pass --receipt artifacts/nixward-vm/reference.json
+          scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-public-listener.nix --expect reject-runtime --receipt artifacts/nixward-vm/negative-control.json
+          scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix --expect reject-runtime --receipt artifacts/nixward-vm/wildcard-firewall-closed.json
+      - name: Upload exact-head VM receipts and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nixward-vm-oracle-${{ github.sha }}
+          path: artifacts/nixward-vm/
+          if-no-files-found: warn
+          retention-days: 90

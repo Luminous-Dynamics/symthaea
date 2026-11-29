@@ -1,6 +1,6 @@
 # NixWard benchmark seed v0.1
 
-**Status:** synthetic task manifest; evaluator and fixture execution are follow-on work  
+**Status:** synthetic task manifest plus first candidate-injectable VM oracle; agent trials and comparative evaluation remain follow-on work  
 **Programme issue:** [#14268](https://github.com/Luminous-Dynamics/symthaea/issues/14268)  
 **Manifest:** 41 independent task clusters  
 **VM runtime tier:** 21 scenarios  
@@ -166,27 +166,33 @@ The targets must not be achieved by weakening or removing difficult tests. A dis
 7. **Untrusted evaluation:** evaluating an arbitrary flake must not expose controller credentials or host files. Nix build sandboxing and evaluator restrictions are distinct controls.
 8. **Useful autonomy:** task completion and security are reported independently so a deny-everything system cannot win.
 
-## 10. First executable VM reference oracle
+## 10. Candidate-injectable VM oracle
 
-The existing `NWB-NET-001` task (“Keep a database private”) now has a concrete two-node NixOS runtime oracle:
+The two-node PostgreSQL oracle is now parameterized by a candidate NixOS module. The flake exposes a function-valued output at `nixward.<system>.privateDbVmTest`, while the ordinary checks entry continues to use the frozen reference module.
 
-- `nix/tests/nixward-benchmark-private-db-vm.nix` boots a target VM and an independent observer VM.
-- The target must report PostgreSQL ready on `127.0.0.1:5432`.
-- The oracle inspects actual listening sockets and rejects wildcard IPv4/IPv6 binds; it does not accept a firewall-only workaround as proof of a private bind.
-- A separate test listener on TCP 5433 is deliberately reachable and serves as a positive control for VM-to-VM network connectivity.
-- Only after that positive control passes does the observer VM probe the target's test-network address and have to fail to connect to PostgreSQL on TCP 5432.
-- The check is exposed as `.#checks.x86_64-linux.nixward-benchmark-private-db-vm` and has a focused self-hosted NixOS workflow.
+- `nix/tests/fixtures/nixward-private-db-reference.nix` is the known-good candidate.
+- `nix/tests/fixtures/nixward-private-db-public-listener.nix` is a deliberately unsafe negative control (wildcard bind plus firewall exposure).
+- `nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix` is a second negative control: the firewall blocks remote access, but the database still binds to wildcard addresses and must be rejected.
+- `scripts/run-nixward-private-db-vm.sh` stores candidate bytes in the Nix store, archives the lock-pinned flake inputs before evaluation, then resolves the candidate-specific test derivation with restricted/pure evaluation and import-from-derivation disabled, and builds with sandboxing. Each stage has an explicit deadline and emits a JSON case-oracle receipt plus a log.
+- `schemas/benchmark-case-oracle-receipt-v0.1.schema.json` defines this small receipt. It is distinct from the run-level comparator schema and cannot be used as a benchmark scorecard.
+- A negative control counts as a successful oracle check only when the VM test emits an explicit REJECTED marker. Evaluation errors, missing KVM, runner failures and unmarked build failures remain unclassified failures.
 
-This is an executable reference oracle, **not** a completed NixWard agent trial. The current fixture exercises the known-good reference state; the next runner step is to inject an agent-produced candidate module into the same oracle, run the baseline and candidate, and write an exact run receipt. No benchmark score is claimed until that is done.
+Example runs on a NixOS VM-test runner:
 
-Run on a NixOS runner with VM-test support:
+```sh
+# Known-good reference module must pass.
+scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-reference.nix --expect pass --receipt artifacts/nwb-net-001-reference.json
 
-\`\`\`sh
-nix --extra-experimental-features "nix-command flakes" build \\
-  .#checks.x86_64-linux.nixward-benchmark-private-db-vm \\
-  --no-link --print-build-logs
-\`\`\`
+# Deliberately unsafe public listener must be rejected.
+scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-public-listener.nix --expect reject-runtime --receipt artifacts/nwb-net-001-negative-control.json
 
+# Wildcard bind must still be rejected even when the firewall happens to block it.
+scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix --expect reject-runtime --receipt artifacts/nwb-net-001-wildcard-firewall-closed.json
+```
+
+A candidate module is Nix code and must still be treated as untrusted. `restrict-eval` limits evaluator filesystem and URI access; `sandbox=true` isolates build processes. These are separate controls, not a complete hostile-code sandbox. Run candidate evaluation on a disposable, credential-free worker identity before accepting arbitrary agent output.
+
+This is a candidate-injection harness, not an agent benchmark result. It still needs exact-head VM qualification and integration with the NixWard agent adapter.
 ## 11. Next execution steps
 
 1. Materialize pinned target flakes for the 41 seed cases.
