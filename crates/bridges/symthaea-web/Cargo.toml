@@ -16,6 +16,7 @@ wasm-bindgen-futures = "0.4"
 js-sys = "0.3"
 gloo-timers = { version = "0.3", features = ["futures"] }
 symthaea-app-db = { path = "../../core/symthaea-app-db" }
+symthaea-polyembodiment-ui = { path = "../symthaea-polyembodiment-ui", optional = true }
 console_error_panic_hook = "0.1"
 console_log = "1"
 log = "0.4"
@@ -45,3 +46,5 @@ default = []
 installer = []
 usb-creator = []
 manage = []
+polyembodiment-webgl2 = ["dep:symthaea-polyembodiment-ui", "symthaea-polyembodiment-ui/webgl2"]
+polyembodiment-webgpu = ["dep:symthaea-polyembodiment-ui", "symthaea-polyembodiment-ui/webgpu"]
