@@ -44,7 +44,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-a",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-a",
@@ -83,7 +86,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-a",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -132,7 +138,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-noop",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-noop",
@@ -171,7 +180,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-noop",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": null,
       "dependency_paths": [],
@@ -220,7 +232,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-sham",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-sham",
@@ -259,7 +274,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-sham",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -308,7 +326,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-undeclared",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-undeclared",
@@ -352,7 +373,10 @@
             "value": -12000,
             "unit": "milli_db"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-undeclared",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -401,7 +425,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-tempo-group",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-tempo-group",
@@ -444,7 +471,10 @@
             "kind": "digest",
             "value": "sha256:phase-anchor-b"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-tempo-group",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "transition.tempo_curve_digest",
       "dependency_paths": [
@@ -495,7 +525,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-source",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-source",
@@ -534,7 +567,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-source",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -583,7 +619,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-renderer",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-renderer",
@@ -622,7 +661,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-renderer",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -671,7 +713,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-scenario",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
         "plan_id": "plan-candidate-scenario",
@@ -710,7 +755,10 @@
             "kind": "digest",
             "value": "sha256:stem-model-a"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-scenario",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
@@ -721,9 +769,9 @@
     },
     {
       "case_id": "control-order-permutation",
-      "intervention_id": "intervention-control-order-permutation",
+      "intervention_id": "intervention-single-bass-gain-change",
       "baseline": {
-        "plan_id": "plan-base-order-a",
+        "plan_id": "plan-base-a",
         "source_asset_id": "source-synthetic-001",
         "source_digest": "sha256:source-synthetic-001",
         "source_support_digest": "sha256:support-0-48000",
@@ -733,19 +781,39 @@
         "renderer_digest": "sha256:renderer-v1",
         "renderer_config_digest": "sha256:renderer-config-v1",
         "controls": {
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
           "deck_b.bass_gain_milli_db": {
             "kind": "integer",
             "value": 0,
             "unit": "milli_db"
-          },
-          "transition.family": {
-            "kind": "text",
-            "value": "smooth_blend"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-base-a",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "candidate": {
-        "plan_id": "plan-candidate-order-a",
+        "plan_id": "plan-candidate-a",
         "source_asset_id": "source-synthetic-001",
         "source_digest": "sha256:source-synthetic-001",
         "source_support_digest": "sha256:support-0-48000",
@@ -755,16 +823,36 @@
         "renderer_digest": "sha256:renderer-v1",
         "renderer_config_digest": "sha256:renderer-config-v1",
         "controls": {
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
           "transition.family": {
             "kind": "text",
             "value": "smooth_blend"
           },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
           "deck_b.bass_gain_milli_db": {
             "kind": "integer",
-            "value": -4000,
+            "value": -6000,
             "unit": "milli_db"
           }
-        }
+        },
+        "decision_receipt_id": "receipt:decision-plan-candidate-a",
+        "decision_disposition": "RobustlyQualified",
+        "conditional_selection_receipt_id": null
       },
       "target_control_path": "deck_b.bass_gain_milli_db",
       "dependency_paths": [],
