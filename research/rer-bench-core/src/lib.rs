@@ -314,7 +314,8 @@ impl DependencyGraph {
 
         let mut ready: VecDeque<&str> = indegree
             .iter()
-            .filter_map(|(node, degree)| (*degree == 0).then_some(*node))
+            .filter(|(_, degree)| **degree == 0)
+            .map(|(node, _)| *node)
             .collect();
         let mut visited = 0usize;
         while let Some(node) = ready.pop_front() {
@@ -492,6 +493,21 @@ mod tests {
     }
 
     #[test]
+    fn shifted_span_location_is_detected_even_for_duplicate_text() {
+        let body = "Repeat this passage. Repeat this passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let start = body.find("Repeat this passage").unwrap();
+        let len = "Repeat this passage".len();
+        let mut span = ByteSpan::capture(&artifact, body, start, start + len).unwrap();
+        span.byte_start = body.rfind("Repeat this passage").unwrap();
+        span.byte_end = span.byte_start + len;
+        assert_eq!(
+            artifact.resolve_span(body, &span),
+            Err(IntegrityError::SpanIdentityMismatch)
+        );
+    }
+
+    #[test]
     fn artifact_byte_mutation_is_detected() {
         let body = "A source statement with stable content.";
         let artifact = EvidenceArtifactRef::capture("a1", body);
@@ -541,6 +557,30 @@ mod tests {
     }
 
     #[test]
+    fn classifier_cannot_be_replayed_against_a_different_span() {
+        let body = "A classified passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        let relation = ClaimSourceRelation {
+            claim_id: "c1".into(),
+            artifact_id: "a1".into(),
+            state: ClaimRelationState::Supports,
+            classifier: Some(ClassifierReceipt {
+                classifier_id: "semantic-classifier".into(),
+                classifier_version: "1".into(),
+                claim_sha256: sha256_hex(b"Claim one"),
+                evidence_prefix_sha256: "prefix-1".into(),
+                span_sha256: Some("different-span".into()),
+            }),
+            span: Some(span),
+        };
+        assert_eq!(
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
+            Err(RelationError::SpanBindingMismatch)
+        );
+    }
+
+    #[test]
     fn same_origin_and_unknown_lineage_are_not_independent() {
         let a = SourceLineage {
             artifact_id: "a".into(),
@@ -561,6 +601,14 @@ mod tests {
         assert_eq!(
             compare_source_families(&a, &unknown),
             SourceFamilyRelation::Unknown
+        );
+        let other_family = SourceLineage {
+            artifact_id: "d".into(),
+            origin_family: Some("independent-journal".into()),
+        };
+        assert_eq!(
+            compare_source_families(&a, &other_family),
+            SourceFamilyRelation::DifferentKnownFamilies
         );
     }
 
