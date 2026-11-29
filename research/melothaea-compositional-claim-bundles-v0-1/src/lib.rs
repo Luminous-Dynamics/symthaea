@@ -292,7 +292,7 @@ fn validate_family(
     bundle: &ClaimBundleV1,
     family: &FamilyAdjustmentReceiptV1,
     required_reports: &[&ClaimMemberV1],
-    max_acquired_at: u64,
+    min_acquired_at: u64,
 ) -> Result<BTreeMap<String, bool>, BundleError> {
     if family.schema_version != FAMILY_SCHEMA {
         return Err(BundleError::InvalidFamilyReceipt("schema_version"));
@@ -325,7 +325,7 @@ fn validate_family(
     {
         return Err(BundleError::InvalidFamilyAlpha);
     }
-    if family.registered_at_unix_ms == 0 || family.registered_at_unix_ms >= max_acquired_at {
+    if family.registered_at_unix_ms == 0 || family.registered_at_unix_ms >= min_acquired_at {
         return Err(BundleError::FamilyRegistrationAfterMeasurement);
     }
 
@@ -412,7 +412,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
     let mut property_ids = BTreeSet::new();
     let mut required_reports = Vec::new();
     let mut assessments = Vec::new();
-    let mut max_acquired_at = 0_u64;
+    let mut min_acquired_at = u64::MAX;
     let mut allowed_count = 0_usize;
     let mut monitor_count = 0_usize;
 
@@ -447,7 +447,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
             return Err(BundleError::ScalarReportBindingMismatch("output_audio_sha256"));
         }
         check_role(member)?;
-        max_acquired_at = max_acquired_at.max(
+        min_acquired_at = min_acquired_at.min(
             member.scalar_report.assessment.measurement_acquired_at_unix_ms,
         );
         if member.required {
@@ -490,7 +490,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
     };
 
     if let Some(family) = &bundle.family_adjustment {
-        let family_results = validate_family(bundle, family, &required_reports, max_acquired_at)?;
+        let family_results = validate_family(bundle, family, &required_reports, min_acquired_at)?;
         for member in &mut assessments {
             if member.required {
                 member.familywise_qualified =
@@ -697,7 +697,7 @@ mod tests {
         let required: Vec<_> = bundle.members.iter().filter(|member| member.required).collect();
         let acquired = required.iter().map(|member| {
             member.scalar_report.assessment.measurement_acquired_at_unix_ms
-        }).max().unwrap();
+        }).min().unwrap();
         FamilyAdjustmentReceiptV1 {
             schema_version: FAMILY_SCHEMA.to_owned(),
             family_id: "remix-primary-family-001".to_owned(),
@@ -918,6 +918,34 @@ mod tests {
             bundle.members[0].scalar_report.assessment.measurement_acquired_at_unix_ms + 1;
         bundle.family_adjustment = Some(family);
         assert_eq!(evaluate(&bundle).unwrap_err(), BundleError::FamilyRegistrationAfterMeasurement);
+    }
+
+    #[test]
+    fn family_registration_between_member_measurements_is_rejected() {
+        let mut bundle = bundle(
+            vec![
+                preserve_member("p1", "chord_quality", "supported_invariant"),
+                preserve_member("p2", "groove_ratio", "supported_invariant"),
+            ],
+            ClaimModeV1::Confirmatory,
+        );
+        bundle.members[0].scalar_report.assessment.measurement_acquired_at_unix_ms = 1_000;
+        bundle.members[0].scalar_report.report_sha256 = {
+            let payload = serde_json::to_vec(&bundle.members[0].scalar_report.assessment).unwrap();
+            format!("{:x}", Sha256::digest(payload))
+        };
+        bundle.members[1].scalar_report.assessment.measurement_acquired_at_unix_ms = 3_000;
+        bundle.members[1].scalar_report.report_sha256 = {
+            let payload = serde_json::to_vec(&bundle.members[1].scalar_report.assessment).unwrap();
+            format!("{:x}", Sha256::digest(payload))
+        };
+        let mut family = family_receipt(&bundle);
+        family.registered_at_unix_ms = 2_000;
+        bundle.family_adjustment = Some(family);
+        assert_eq!(
+            evaluate(&bundle).unwrap_err(),
+            BundleError::FamilyRegistrationAfterMeasurement
+        );
     }
 
     #[test]
