@@ -267,11 +267,10 @@ impl AttemptRecordV1 {
                     (None, None, Some(_), None) => {
                         return Err(AttemptLedgerError::IncompleteJobMetadata);
                     }
-                    (Some(status @ (JobStatus::Queued | JobStatus::Running)), Some(receipt), Some(digest), Some(job_id))
+                    (Some(JobStatus::Queued | JobStatus::Running), Some(receipt), Some(digest), Some(job_id))
                         if !receipt.trim().is_empty() && !job_id.trim().is_empty() =>
                     {
-                        let _ = status;
-                        validate_sha256(digest)?;
+                                validate_sha256(digest)?;
                         self.validate_job_status_observations()?;
                     }
                     _ => return Err(AttemptLedgerError::IncompleteJobMetadata),
@@ -337,8 +336,7 @@ pub enum AttemptLedgerError {
     CompletedJobHasFailureReason,
     FailedJobHasResultManifest,
     NonCompletedHasResultManifest,
-    CompletedJobMarkedTimeoutOrAbort,
-    TerminalJobMarkedTimeoutOrAbort,
+        TerminalJobMarkedTimeoutOrAbort,
     IncompleteJobMetadata,
     StageOutOfRange,
     StageOrderDecreased,
@@ -432,7 +430,7 @@ impl AttemptLedgerV1 {
                 }
                 if job_request_payloads
                     .insert(job_id, attempt.request_payload_sha256.as_str())
-                    .is_some_and(|prior_payload| prior_payload != attempt.request_payload_sha256)
+                    .is_some_and(|prior_payload| prior_payload != attempt.request_payload_sha256.as_str())
                 {
                     return Err(AttemptLedgerError::IdempotentJobAttemptMismatch);
                 }
