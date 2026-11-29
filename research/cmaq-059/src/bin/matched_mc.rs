@@ -11,24 +11,24 @@ use std::fs::File;
 use std::io::{BufWriter, Write};
 use std::time::Instant;
 
-use rand::{Rng, SeedableRng};
-use rand_chacha::ChaCha20Rng;
-use rand_distr::StandardNormal;
-use sha2::{Digest, Sha256};
 use cmaq_046_convex_target_approachability::BoxTarget;
 use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
 use cmaq_053_compositional_risk_budget::{FleetBudgetPlan, FleetScope, Rational};
 use cmaq_054_evidence_adaptive_kernel_family::KernelExpertConfig;
 use cmaq_056_typed_null_manifest::{KernelFamilyManifest, NullCalibration, TypedRiskPlan};
 use cmaq_058_exact_restart_renewal::CapitalRestartRenewalMonitor;
-use cmaq_059_finite_sample_calibration::{
-    clopper_pearson, paired_stream_seed, summarize_detection_trials, summarize_null_family,
-    DetectionTrial, NullCalibrationCell,
-};
 use cmaq_059_finite_sample_calibration::scenarios::{
-    generate_stream_named, ScenarioConfig, ScenarioKind,
+    ScenarioConfig, ScenarioKind, generate_stream_named,
 };
-use cmaq_059_finite_sample_calibration::scpt::{median_heuristic_sigma, ScptReferenceMonitor};
+use cmaq_059_finite_sample_calibration::scpt::{ScptReferenceMonitor, median_heuristic_sigma};
+use cmaq_059_finite_sample_calibration::{
+    DetectionTrial, NullCalibrationCell, clopper_pearson, paired_stream_seed,
+    summarize_detection_trials, summarize_null_family,
+};
+use rand::{Rng, SeedableRng};
+use rand_chacha::ChaCha20Rng;
+use rand_distr::StandardNormal;
+use sha2::{Digest, Sha256};
 
 const HASH_A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 const HASH_B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
@@ -80,7 +80,11 @@ fn frequency_digest(domain: &[u8], frequencies: &[f64]) -> String {
     hasher.update(domain);
     hasher.update((frequencies.len() as u64).to_be_bytes());
     for value in frequencies {
-        hasher.update((if *value == 0.0 { 0.0f64 } else { *value }).to_bits().to_be_bytes());
+        hasher.update(
+            (if *value == 0.0 { 0.0f64 } else { *value })
+                .to_bits()
+                .to_be_bytes(),
+        );
     }
     hex_digest(&hasher.finalize())
 }
@@ -90,19 +94,12 @@ fn frequency_digest(domain: &[u8], frequencies: &[f64]) -> String {
 /// dimension. Each expert still has a four-coordinate product feature target.
 fn configs(covariate_dimension: usize) -> Result<Vec<KernelExpertConfig>, Box<dyn Error>> {
     let target = BoxTarget::new(vec![-0.01; 4], vec![0.01; 4])?;
-    let response_maps = [
-        ("low", 0.5, HASH_A, HASH_E),
-        ("high", 2.0, HASH_D, HASH_F),
-    ];
+    let response_maps = [("low", 0.5, HASH_A, HASH_E), ("high", 2.0, HASH_D, HASH_F)];
     let mut configurations = Vec::with_capacity(16);
 
     for projection in 0..8usize {
         let selector = format!("dimension-{covariate_dimension}-projection-{projection}");
-        let seed = paired_stream_seed(
-            "cmaq-059-covariate-rff-v1",
-            &selector,
-            0,
-        )?;
+        let seed = paired_stream_seed("cmaq-059-covariate-rff-v1", &selector, 0)?;
         let mut rng = ChaCha20Rng::from_seed(seed);
         // The synthetic covariates are coordinate-standardized. Scaling
         // omega by 1/sqrt(d) keeps the projected frequency variance and
@@ -120,8 +117,8 @@ fn configs(covariate_dimension: usize) -> Result<Vec<KernelExpertConfig>, Box<dy
         );
         let source_digest = hex_digest(&seed);
 
-        for (response_id, response_frequency, response_map_sha, response_reference_sha)
-            in response_maps
+        for (response_id, response_frequency, response_map_sha, response_reference_sha) in
+            response_maps
         {
             let response_map = FourierFeatureMap::new(
                 1,
@@ -168,24 +165,28 @@ fn alpha_and_plan(
 }
 
 fn coordinates_per_c058_pair(configurations: &[KernelExpertConfig]) -> u64 {
-    configurations.iter().map(|config| {
-        let response = config.response_map.feature_dimension() as u64;
-        let covariate = config.covariate_map.feature_dimension() as u64;
-        2 * response + covariate + response * covariate
-    }).sum()
+    configurations
+        .iter()
+        .map(|config| {
+            let response = config.response_map.feature_dimension() as u64;
+            let covariate = config.covariate_map.feature_dimension() as u64;
+            2 * response + covariate + response * covariate
+        })
+        .sum()
 }
 
-fn feature_map_input_coordinates_per_c058_pair(
-    configurations: &[KernelExpertConfig],
-) -> u64 {
-    configurations.iter().map(|config| {
-        let response_dot_work = 2_u64
-            * config.response_map.input_dimension() as u64
-            * config.response_map.frequencies().len() as u64;
-        let covariate_dot_work = config.covariate_map.input_dimension() as u64
-            * config.covariate_map.frequencies().len() as u64;
-        response_dot_work.saturating_add(covariate_dot_work)
-    }).sum()
+fn feature_map_input_coordinates_per_c058_pair(configurations: &[KernelExpertConfig]) -> u64 {
+    configurations
+        .iter()
+        .map(|config| {
+            let response_dot_work = 2_u64
+                * config.response_map.input_dimension() as u64
+                * config.response_map.frequencies().len() as u64;
+            let covariate_dot_work = config.covariate_map.input_dimension() as u64
+                * config.covariate_map.frequencies().len() as u64;
+            response_dot_work.saturating_add(covariate_dot_work)
+        })
+        .sum()
 }
 
 fn parse_argument(args: &[String], name: &str, default: u64) -> Result<u64, Box<dyn Error>> {
@@ -201,7 +202,9 @@ fn parse_argument(args: &[String], name: &str, default: u64) -> Result<u64, Box<
 }
 
 fn nearest_rank(values: &mut [u64], quantile: f64) -> u64 {
-    if values.is_empty() { return 0; }
+    if values.is_empty() {
+        return 0;
+    }
     values.sort_unstable();
     let rank = ((quantile * values.len() as f64).ceil() as usize)
         .max(1)
@@ -210,10 +213,13 @@ fn nearest_rank(values: &mut [u64], quantile: f64) -> u64 {
 }
 
 fn percentile(values: &[f64], quantile: f64) -> f64 {
-    if values.is_empty() { return f64::NAN; }
+    if values.is_empty() {
+        return f64::NAN;
+    }
     let index = ((quantile * values.len() as f64).ceil() as usize)
         .max(1)
-        .min(values.len()) - 1;
+        .min(values.len())
+        - 1;
     values[index]
 }
 
@@ -226,7 +232,8 @@ fn paired_bootstrap_mean_ci(
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "cannot bootstrap an empty paired sample",
-        ).into());
+        )
+        .into());
     }
     let seed = paired_stream_seed(
         "cmaq-059-paired-bootstrap-v1",
@@ -239,11 +246,16 @@ fn paired_bootstrap_mean_ci(
     for _ in 0..2_000 {
         let sample_mean = (0..values.len())
             .map(|_| values[rng.random_range(0..values.len())])
-            .sum::<f64>() / values.len() as f64;
+            .sum::<f64>()
+            / values.len() as f64;
         bootstrap.push(sample_mean);
     }
     bootstrap.sort_by(f64::total_cmp);
-    Ok((mean, percentile(&bootstrap, 0.025), percentile(&bootstrap, 0.975)))
+    Ok((
+        mean,
+        percentile(&bootstrap, 0.025),
+        percentile(&bootstrap, 0.975),
+    ))
 }
 
 fn restricted_delay(first_alarm: Option<u64>, change_point: u64, horizon: u64) -> u64 {
@@ -273,11 +285,7 @@ fn calibration_sigma(covariate_dimension: usize) -> Result<(f64, String), Box<dy
     Ok((sigma, stream.stream_sha256))
 }
 
-fn scenario_config(
-    kind: ScenarioKind,
-    horizon: u64,
-    covariate_dimension: usize,
-) -> ScenarioConfig {
+fn scenario_config(kind: ScenarioKind, horizon: u64, covariate_dimension: usize) -> ScenarioConfig {
     let mut config = ScenarioConfig::standard(kind, horizon);
     config.covariate_dimension = covariate_dimension;
     config.amplitude = 0.5;
@@ -297,14 +305,18 @@ fn main() -> Result<(), Box<dyn Error>> {
     let replicates = parse_argument(&args, "--replicates", 16)?;
     let horizon = parse_argument(&args, "--horizon", 128)?;
     let covariate_dimension_arg = parse_argument(&args, "--covariate-dimension", 1)?;
-    if replicates == 0 || replicates > 10_000
-        || horizon == 0 || horizon > 1_024
-        || covariate_dimension_arg == 0 || covariate_dimension_arg > 256
+    if replicates == 0
+        || replicates > 10_000
+        || horizon == 0
+        || horizon > 1_024
+        || covariate_dimension_arg == 0
+        || covariate_dimension_arg > 256
     {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "replicates must be 1..=10000, horizon 1..=1024, covariate dimension 1..=256",
-        ).into());
+        )
+        .into());
     }
     let covariate_dimension = covariate_dimension_arg as usize;
     // Keep the canonical experiment ID; dimension is part of scenario_id.
@@ -312,13 +324,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     let experiment_id = EXPERIMENT_ID.to_string();
     let configurations = configs(covariate_dimension)?;
     let manifest = KernelFamilyManifest::build(&configurations, NullCalibration::direct_v1())?;
-    let fleet = FleetBudgetPlan::new(
-        Rational::probability(1, 20)?,
-        HASH_A.into(),
-        HASH_B.into(),
-    )?;
-    let (_, alpha_test) =
-        alpha_and_plan(&fleet, &manifest, "matched-calibration-scope".into())?;
+    let fleet = FleetBudgetPlan::new(Rational::probability(1, 20)?, HASH_A.into(), HASH_B.into())?;
+    let (_, alpha_test) = alpha_and_plan(&fleet, &manifest, "matched-calibration-scope".into())?;
     let alpha = alpha_test.numerator() as f64 / alpha_test.denominator() as f64;
     let (sigma, calibration_stream_sha256) = calibration_sigma(covariate_dimension)?;
 
@@ -362,12 +369,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         let mut false_alarms_scpt = 0_u64;
 
         for replicate in 0..replicates {
-            let stream = generate_stream_named(
-                &experiment_id,
-                &config,
-                &scenario_id,
-                replicate,
-            )?;
+            let stream = generate_stream_named(&experiment_id, &config, &scenario_id, replicate)?;
             let stream_id = format!("{scenario_id}-replicate-{replicate}");
             let (risk_plan, _) = alpha_and_plan(&fleet, &manifest, stream_id)?;
             let mut c058 = CapitalRestartRenewalMonitor::new(
@@ -402,11 +404,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                         &observation.y,
                     )?;
                     c058_latencies.push(start.elapsed().as_nanos().min(u64::MAX as u128) as u64);
-                    c058_coordinates = c058_coordinates.saturating_add(coordinates_per_c058_pair(&configurations));
+                    c058_coordinates =
+                        c058_coordinates.saturating_add(coordinates_per_c058_pair(&configurations));
                     c058_map_input_coordinates = c058_map_input_coordinates.saturating_add(
-                        feature_map_input_coordinates_per_c058_pair(&configurations)
+                        feature_map_input_coordinates_per_c058_pair(&configurations),
                     );
-                    if update.quarantined { c058_alarm = Some(observation.sequence); }
+                    if update.quarantined {
+                        c058_alarm = Some(observation.sequence);
+                    }
                 }
 
                 if scpt_alarm.is_none() {
@@ -421,14 +426,17 @@ fn main() -> Result<(), Box<dyn Error>> {
                     scpt_latencies.push(start.elapsed().as_nanos().min(u64::MAX as u128) as u64);
                     for configuration in &update.configurations {
                         let k = configuration.neighbor_count as u64;
-                        scpt_kernel_evaluations = scpt_kernel_evaluations
-                            .saturating_add(4_u64.saturating_mul(k.saturating_add(k.saturating_mul(k))));
+                        scpt_kernel_evaluations = scpt_kernel_evaluations.saturating_add(
+                            4_u64.saturating_mul(k.saturating_add(k.saturating_mul(k))),
+                        );
                         scpt_knn_distance_coordinates = scpt_knn_distance_coordinates
                             .saturating_add(configuration.distance_coordinates_evaluated as u64);
                         scpt_knn_sort_comparisons = scpt_knn_sort_comparisons
                             .saturating_add(configuration.sort_comparisons as u64);
                     }
-                    if update.quarantined { scpt_alarm = Some(observation.sequence); }
+                    if update.quarantined {
+                        scpt_alarm = Some(observation.sequence);
+                    }
                 }
             }
 
@@ -456,8 +464,12 @@ fn main() -> Result<(), Box<dyn Error>> {
             };
 
             if kind.is_null() {
-                if c058_alarm.is_some() { false_alarms_c058 += 1; }
-                if scpt_alarm.is_some() { false_alarms_scpt += 1; }
+                if c058_alarm.is_some() {
+                    false_alarms_c058 += 1;
+                }
+                if scpt_alarm.is_some() {
+                    false_alarms_scpt += 1;
+                }
             } else {
                 detections_c058.push(DetectionTrial {
                     horizon,
@@ -476,7 +488,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 (Arm::ScptFixedBandwidth, &scpt_outcome),
             ] {
                 let is_detection = !kind.is_null()
-                    && outcome.first_alarm.is_some_and(|alarm| alarm > change_point);
+                    && outcome
+                        .first_alarm
+                        .is_some_and(|alarm| alarm > change_point);
                 let restricted_delay = if kind.is_null() {
                     String::new()
                 } else if is_detection {
@@ -512,7 +526,8 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
 
         if kind.is_null() {
-            let differences = c058_outcomes.iter()
+            let differences = c058_outcomes
+                .iter()
                 .zip(&scpt_outcomes)
                 .map(|(c058, scpt)| {
                     (if c058.first_alarm.is_some() { 1.0 } else { 0.0 })
@@ -526,14 +541,23 @@ fn main() -> Result<(), Box<dyn Error>> {
                 "{experiment_id},{scenario_id},{covariate_dimension},paired_false_alarm_rate_delta,C058-minus-SCPT,{replicates},{mean:.12},{lower:.12},{upper:.12},2000",
             )?;
         } else {
-            let detection_differences = c058_outcomes.iter()
+            let detection_differences = c058_outcomes
+                .iter()
                 .zip(&scpt_outcomes)
                 .map(|(c058, scpt)| {
-                    (if is_detection(c058.first_alarm, change_point) { 1.0 } else { 0.0 })
-                        - (if is_detection(scpt.first_alarm, change_point) { 1.0 } else { 0.0 })
+                    (if is_detection(c058.first_alarm, change_point) {
+                        1.0
+                    } else {
+                        0.0
+                    }) - (if is_detection(scpt.first_alarm, change_point) {
+                        1.0
+                    } else {
+                        0.0
+                    })
                 })
                 .collect::<Vec<_>>();
-            let delay_differences = c058_outcomes.iter()
+            let delay_differences = c058_outcomes
+                .iter()
                 .zip(&scpt_outcomes)
                 .map(|(c058, scpt)| {
                     restricted_delay(c058.first_alarm, change_point, horizon) as f64
@@ -562,13 +586,18 @@ fn main() -> Result<(), Box<dyn Error>> {
                 outcomes.iter().map(|x| x.feature_coordinates).sum::<u64>();
             let kernel_evaluations_total =
                 outcomes.iter().map(|x| x.kernel_evaluations).sum::<u64>();
-            let feature_map_input_coordinates_total =
-                outcomes.iter().map(|x| x.feature_map_input_coordinates).sum::<u64>();
-            let knn_distance_coordinates_total =
-                outcomes.iter().map(|x| x.knn_distance_coordinates).sum::<u64>();
+            let feature_map_input_coordinates_total = outcomes
+                .iter()
+                .map(|x| x.feature_map_input_coordinates)
+                .sum::<u64>();
+            let knn_distance_coordinates_total = outcomes
+                .iter()
+                .map(|x| x.knn_distance_coordinates)
+                .sum::<u64>();
             let knn_sort_comparisons_total =
                 outcomes.iter().map(|x| x.knn_sort_comparisons).sum::<u64>();
-            let mut latencies = outcomes.iter()
+            let mut latencies = outcomes
+                .iter()
                 .flat_map(|x| x.update_latencies_ns.iter().copied())
                 .collect::<Vec<_>>();
             let mut latency_copy = latencies.clone();
@@ -600,8 +629,14 @@ fn main() -> Result<(), Box<dyn Error>> {
                     format!("{:.12}", interval.estimate),
                     format!("{:.12}", interval.lower),
                     format!("{:.12}", interval.upper),
-                    String::new(), String::new(), String::new(), String::new(),
-                    String::new(), String::new(), String::new(), String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
                     String::new(),
                     feature_coordinates_total.to_string(),
                     feature_map_input_coordinates_total.to_string(),
@@ -628,7 +663,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                     horizon.to_string(),
                     replicates.to_string(),
                     format!("{alpha:.12}"),
-                    String::new(), String::new(), String::new(), String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
+                    String::new(),
                     detection.detections.to_string(),
                     detection.early_alarms.to_string(),
                     format!("{:.12}", detection.unconditional_power),
@@ -685,11 +723,16 @@ fn main() -> Result<(), Box<dyn Error>> {
     family_writer.flush()?;
     eprintln!(
         "completed experiment={} dimension={} replicates={} horizon={} alpha={} sigma={} calibration_stream={}",
-        experiment_id, covariate_dimension, replicates, horizon, alpha, sigma, calibration_stream_sha256
+        experiment_id,
+        covariate_dimension,
+        replicates,
+        horizon,
+        alpha,
+        sigma,
+        calibration_stream_sha256
     );
     Ok(())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -705,9 +748,7 @@ mod tests {
                     && expert.covariate_map.input_dimension() == dimension
                     && expert.covariate_map.frequencies().len() == 1
             }));
-            assert!(
-                KernelFamilyManifest::build(&experts, NullCalibration::direct_v1()).is_ok()
-            );
+            assert!(KernelFamilyManifest::build(&experts, NullCalibration::direct_v1()).is_ok());
         }
     }
 

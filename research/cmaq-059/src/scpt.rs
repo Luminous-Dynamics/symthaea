@@ -6,9 +6,9 @@
 //! estimates a Gaussian bandwidth from the pre-monitoring block; warm-up
 //! observations contribute no e-capital.
 
-use std::collections::HashSet;
-use sha2::{Digest, Sha256};
 use crate::scenarios::PairedObservation;
+use sha2::{Digest, Sha256};
+use std::collections::HashSet;
 
 const DEFAULT_A: [f64; 3] = [2.0, 4.0, 6.0];
 const DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-059/SCPT-REFERENCE/V1\0";
@@ -17,14 +17,29 @@ const MAX_ID: usize = 256;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ScptError {
-    InvalidAlpha, InvalidBandwidth, InvalidTruncation, InvalidConfiguration,
-    EmptyWarmup, WarmupDimensionsMismatch, WarmupSequenceMismatch,
-    InputDimensionMismatch, NonFiniteInput, InvalidPairId, PairIdTooLong,
-    DuplicatePairId, HistoryFull, SequenceMismatch, AlreadyQuarantined,
-    InvalidPayoff, InvalidFactor, ArithmeticOverflow,
+    InvalidAlpha,
+    InvalidBandwidth,
+    InvalidTruncation,
+    InvalidConfiguration,
+    EmptyWarmup,
+    WarmupDimensionsMismatch,
+    WarmupSequenceMismatch,
+    InputDimensionMismatch,
+    NonFiniteInput,
+    InvalidPairId,
+    PairIdTooLong,
+    DuplicatePairId,
+    HistoryFull,
+    SequenceMismatch,
+    AlreadyQuarantined,
+    InvalidPayoff,
+    InvalidFactor,
+    ArithmeticOverflow,
 }
 impl std::fmt::Display for ScptError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result { write!(f, "{self:?}") }
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
 }
 impl std::error::Error for ScptError {}
 
@@ -90,18 +105,38 @@ impl ScptReferenceMonitor {
         Self::new(sigma, eta, alpha, DEFAULT_A.to_vec())
     }
 
-    pub fn new(sigma: f64, eta: f64, alpha: f64, coefficients: Vec<f64>) -> Result<Self, ScptError> {
-        if !sigma.is_finite() || sigma <= 0.0 { return Err(ScptError::InvalidBandwidth); }
-        if !eta.is_finite() || eta <= 0.0 { return Err(ScptError::InvalidTruncation); }
-        if !alpha.is_finite() || alpha <= 0.0 || alpha >= 1.0 { return Err(ScptError::InvalidAlpha); }
+    pub fn new(
+        sigma: f64,
+        eta: f64,
+        alpha: f64,
+        coefficients: Vec<f64>,
+    ) -> Result<Self, ScptError> {
+        if !sigma.is_finite() || sigma <= 0.0 {
+            return Err(ScptError::InvalidBandwidth);
+        }
+        if !eta.is_finite() || eta <= 0.0 {
+            return Err(ScptError::InvalidTruncation);
+        }
+        if !alpha.is_finite() || alpha <= 0.0 || alpha >= 1.0 {
+            return Err(ScptError::InvalidAlpha);
+        }
         if coefficients.is_empty() || coefficients.iter().any(|x| !x.is_finite() || *x <= 0.0) {
             return Err(ScptError::InvalidConfiguration);
         }
         let mut result = Self {
-            sigma, eta, alpha, log_threshold: -alpha.ln(), coefficients,
-            seen: 0, history: Vec::new(), pair_ids: HashSet::new(),
-            log_e: 0.0, quarantined: false, trace: String::new(),
-            covariate_dim: None, response_dim: None,
+            sigma,
+            eta,
+            alpha,
+            log_threshold: -alpha.ln(),
+            coefficients,
+            seen: 0,
+            history: Vec::new(),
+            pair_ids: HashSet::new(),
+            log_e: 0.0,
+            quarantined: false,
+            trace: String::new(),
+            covariate_dim: None,
+            response_dim: None,
         };
         result.trace = result.initial_trace();
         Ok(result)
@@ -109,13 +144,21 @@ impl ScptReferenceMonitor {
 
     /// Uses pooled X/Y responses from a pre-monitoring block for the median
     /// bandwidth heuristic. No test capital is accumulated in that block.
-    pub fn from_warmup(warmup: &[PairedObservation], eta: f64, alpha: f64) -> Result<Self, ScptError> {
-        if warmup.is_empty() { return Err(ScptError::EmptyWarmup); }
+    pub fn from_warmup(
+        warmup: &[PairedObservation],
+        eta: f64,
+        alpha: f64,
+    ) -> Result<Self, ScptError> {
+        if warmup.is_empty() {
+            return Err(ScptError::EmptyWarmup);
+        }
         let sigma = median_heuristic_sigma(warmup)?;
         let mut monitor = Self::paper_default(sigma, eta, alpha)?;
         for (index, obs) in warmup.iter().enumerate() {
             let sequence = index as u64 + 1;
-            if obs.sequence != sequence { return Err(ScptError::WarmupSequenceMismatch); }
+            if obs.sequence != sequence {
+                return Err(ScptError::WarmupSequenceMismatch);
+            }
             validate_obs(obs, monitor.covariate_dim, monitor.response_dim)?;
             let payoffs = monitor.compute_payoffs(sequence, obs)?;
             monitor.covariate_dim = Some(obs.covariate.len());
@@ -128,17 +171,42 @@ impl ScptReferenceMonitor {
     }
 
     pub fn observe_pair(
-        &mut self, sequence: u64, pair_id: &str, covariate: &[f64], x: &[f64], y: &[f64],
+        &mut self,
+        sequence: u64,
+        pair_id: &str,
+        covariate: &[f64],
+        x: &[f64],
+        y: &[f64],
     ) -> Result<ScptUpdate, ScptError> {
-        if self.quarantined { return Err(ScptError::AlreadyQuarantined); }
-        if pair_id.trim().is_empty() { return Err(ScptError::InvalidPairId); }
-        if pair_id.len() > MAX_ID { return Err(ScptError::PairIdTooLong); }
-        if self.pair_ids.contains(pair_id) { return Err(ScptError::DuplicatePairId); }
-        if self.history.len() >= MAX_HISTORY { return Err(ScptError::HistoryFull); }
-        let expected = self.seen.checked_add(1).ok_or(ScptError::ArithmeticOverflow)?;
-        if sequence != expected { return Err(ScptError::SequenceMismatch); }
+        if self.quarantined {
+            return Err(ScptError::AlreadyQuarantined);
+        }
+        if pair_id.trim().is_empty() {
+            return Err(ScptError::InvalidPairId);
+        }
+        if pair_id.len() > MAX_ID {
+            return Err(ScptError::PairIdTooLong);
+        }
+        if self.pair_ids.contains(pair_id) {
+            return Err(ScptError::DuplicatePairId);
+        }
+        if self.history.len() >= MAX_HISTORY {
+            return Err(ScptError::HistoryFull);
+        }
+        let expected = self
+            .seen
+            .checked_add(1)
+            .ok_or(ScptError::ArithmeticOverflow)?;
+        if sequence != expected {
+            return Err(ScptError::SequenceMismatch);
+        }
 
-        let obs = PairedObservation { sequence, covariate: covariate.to_vec(), x: x.to_vec(), y: y.to_vec() };
+        let obs = PairedObservation {
+            sequence,
+            covariate: covariate.to_vec(),
+            x: x.to_vec(),
+            y: y.to_vec(),
+        };
         validate_obs(&obs, self.covariate_dim, self.response_dim)?;
         let mut payoffs = Vec::with_capacity(self.coefficients.len());
         let mut updates = Vec::with_capacity(self.coefficients.len());
@@ -153,7 +221,9 @@ impl ScptReferenceMonitor {
             let denominator = past_sum + past_squares;
             let lambda = if positive_sum == 0.0 || denominator <= 0.0 {
                 0.0
-            } else { positive_sum / denominator };
+            } else {
+                positive_sum / denominator
+            };
             if !lambda.is_finite() || !(0.0..1.0).contains(&lambda) {
                 return Err(ScptError::InvalidFactor);
             }
@@ -162,7 +232,9 @@ impl ScptReferenceMonitor {
             // enter the RKHS payoff calculation.
             let payoff = self.payoff(&obs, &neighbors.indices)?;
             let factor = 1.0 + lambda * payoff;
-            if !factor.is_finite() || factor <= 0.0 { return Err(ScptError::InvalidFactor); }
+            if !factor.is_finite() || factor <= 0.0 {
+                return Err(ScptError::InvalidFactor);
+            }
             factor_sum += factor;
             payoffs.push(payoff);
             updates.push(ScptConfigurationUpdate {
@@ -183,8 +255,17 @@ impl ScptReferenceMonitor {
             return Err(ScptError::InvalidFactor);
         }
         let next_log_e = self.log_e + mixture_factor.ln();
-        if !next_log_e.is_finite() { return Err(ScptError::ArithmeticOverflow); }
-        let trace = extend_trace(&self.trace, sequence, pair_id, &updates, mixture_factor, next_log_e);
+        if !next_log_e.is_finite() {
+            return Err(ScptError::ArithmeticOverflow);
+        }
+        let trace = extend_trace(
+            &self.trace,
+            sequence,
+            pair_id,
+            &updates,
+            mixture_factor,
+            next_log_e,
+        );
 
         // Atomic commit after all checks.
         self.covariate_dim = Some(obs.covariate.len());
@@ -197,22 +278,42 @@ impl ScptReferenceMonitor {
         self.trace = trace.clone();
 
         Ok(ScptUpdate {
-            sequence, pair_id: pair_id.to_string(), mixture_factor,
-            log_e_value: next_log_e, log_threshold: self.log_threshold,
-            quarantined: self.quarantined, configurations: updates, trace_sha256: trace,
+            sequence,
+            pair_id: pair_id.to_string(),
+            mixture_factor,
+            log_e_value: next_log_e,
+            log_threshold: self.log_threshold,
+            quarantined: self.quarantined,
+            configurations: updates,
+            trace_sha256: trace,
         })
     }
 
-    pub fn sigma(&self) -> f64 { self.sigma }
-    pub fn observations_seen(&self) -> u64 { self.seen }
-    pub fn log_e_value(&self) -> f64 { self.log_e }
-    pub fn trace_sha256(&self) -> &str { &self.trace }
+    pub fn sigma(&self) -> f64 {
+        self.sigma
+    }
+    pub fn observations_seen(&self) -> u64 {
+        self.seen
+    }
+    pub fn log_e_value(&self) -> f64 {
+        self.log_e
+    }
+    pub fn trace_sha256(&self) -> &str {
+        &self.trace
+    }
 
-    fn compute_payoffs(&self, sequence: u64, obs: &PairedObservation) -> Result<Vec<f64>, ScptError> {
-        self.coefficients.iter().map(|a| {
-            let neighbors = self.neighbors(sequence, &obs.covariate, *a);
-            self.payoff(obs, &neighbors.indices)
-        }).collect()
+    fn compute_payoffs(
+        &self,
+        sequence: u64,
+        obs: &PairedObservation,
+    ) -> Result<Vec<f64>, ScptError> {
+        self.coefficients
+            .iter()
+            .map(|a| {
+                let neighbors = self.neighbors(sequence, &obs.covariate, *a);
+                self.payoff(obs, &neighbors.indices)
+            })
+            .collect()
     }
 
     fn neighbors(&self, sequence: u64, covariate: &[f64], a: f64) -> NeighborSearch {
@@ -225,10 +326,13 @@ impl ScptReferenceMonitor {
         }
         let requested = (a * (sequence as f64).sqrt()).ceil() as usize;
         let count = requested.min(self.history.len());
-        let distance_coordinates_evaluated =
-            self.history.len().saturating_mul(covariate.len());
-        let mut distances: Vec<(f64, usize)> = self.history.iter().enumerate()
-            .map(|(i, h)| (sqdist(covariate, &h.covariate), i)).collect();
+        let distance_coordinates_evaluated = self.history.len().saturating_mul(covariate.len());
+        let mut distances: Vec<(f64, usize)> = self
+            .history
+            .iter()
+            .enumerate()
+            .map(|(i, h)| (sqdist(covariate, &h.covariate), i))
+            .collect();
         let mut sort_comparisons = 0usize;
         distances.sort_by(|l, r| {
             sort_comparisons = sort_comparisons.saturating_add(1);
@@ -253,7 +357,9 @@ impl ScptReferenceMonitor {
     }
 
     fn payoff(&self, current: &PairedObservation, neighbors: &[usize]) -> Result<f64, ScptError> {
-        if neighbors.is_empty() { return Ok(0.0); }
+        if neighbors.is_empty() {
+            return Ok(0.0);
+        }
         let mut numerator = 0.0;
         for i in neighbors {
             let h = &self.history[*i];
@@ -274,16 +380,23 @@ impl ScptReferenceMonitor {
             }
         }
         let k = neighbors.len() as f64;
-        if norm_squared < -1e-10 * k * k { return Err(ScptError::InvalidPayoff); }
+        if norm_squared < -1e-10 * k * k {
+            return Err(ScptError::InvalidPayoff);
+        }
         let denominator = std::f64::consts::SQRT_2 * norm_squared.max(0.0).sqrt().max(self.eta * k);
         let payoff = numerator / denominator;
-        if !payoff.is_finite() || payoff.abs() > 1.0 + 1e-8 { return Err(ScptError::InvalidPayoff); }
+        if !payoff.is_finite() || payoff.abs() > 1.0 + 1e-8 {
+            return Err(ScptError::InvalidPayoff);
+        }
         Ok(payoff.clamp(-1.0, 1.0))
     }
 
     fn push(&mut self, obs: &PairedObservation, payoffs: Vec<f64>) {
         self.history.push(History {
-            covariate: obs.covariate.clone(), x: obs.x.clone(), y: obs.y.clone(), payoffs,
+            covariate: obs.covariate.clone(),
+            x: obs.x.clone(),
+            y: obs.y.clone(),
+            payoffs,
         });
     }
 
@@ -294,71 +407,113 @@ impl ScptReferenceMonitor {
         h.update(self.sigma.to_bits().to_be_bytes());
         h.update(self.eta.to_bits().to_be_bytes());
         h.update(self.alpha.to_bits().to_be_bytes());
-        for a in &self.coefficients { h.update(a.to_bits().to_be_bytes()); }
+        for a in &self.coefficients {
+            h.update(a.to_bits().to_be_bytes());
+        }
         hex(&h.finalize())
     }
 }
 
 fn validate_obs(
-    obs: &PairedObservation, cov_dim: Option<usize>, response_dim: Option<usize>,
+    obs: &PairedObservation,
+    cov_dim: Option<usize>,
+    response_dim: Option<usize>,
 ) -> Result<(), ScptError> {
     if obs.covariate.is_empty() || obs.x.is_empty() || obs.x.len() != obs.y.len() {
         return Err(ScptError::InputDimensionMismatch);
     }
     if cov_dim.is_some_and(|d| d != obs.covariate.len())
-        || response_dim.is_some_and(|d| d != obs.x.len()) {
+        || response_dim.is_some_and(|d| d != obs.x.len())
+    {
         return Err(ScptError::InputDimensionMismatch);
     }
-    if obs.covariate.iter().chain(&obs.x).chain(&obs.y).any(|v| !v.is_finite()) {
+    if obs
+        .covariate
+        .iter()
+        .chain(&obs.x)
+        .chain(&obs.y)
+        .any(|v| !v.is_finite())
+    {
         return Err(ScptError::NonFiniteInput);
     }
     Ok(())
 }
 
 fn gaussian(x: &[f64], y: &[f64], sigma: f64) -> Result<f64, ScptError> {
-    if x.is_empty() || x.len() != y.len() { return Err(ScptError::InputDimensionMismatch); }
+    if x.is_empty() || x.len() != y.len() {
+        return Err(ScptError::InputDimensionMismatch);
+    }
     let v = (-sqdist(x, y) / (2.0 * sigma * sigma)).exp();
-    if v.is_finite() && (0.0..=1.0).contains(&v) { Ok(v) } else { Err(ScptError::ArithmeticOverflow) }
+    if v.is_finite() && (0.0..=1.0).contains(&v) {
+        Ok(v)
+    } else {
+        Err(ScptError::ArithmeticOverflow)
+    }
 }
 
 fn sqdist(x: &[f64], y: &[f64]) -> f64 {
-    x.iter().zip(y).map(|(a,b)| (a-b)*(a-b)).sum()
+    x.iter().zip(y).map(|(a, b)| (a - b) * (a - b)).sum()
 }
 
 /// Median of pairwise distances among the pooled 2n warm-up responses.
 pub fn median_heuristic_sigma(warmup: &[PairedObservation]) -> Result<f64, ScptError> {
-    if warmup.len() < 2 { return Err(ScptError::EmptyWarmup); }
+    if warmup.len() < 2 {
+        return Err(ScptError::EmptyWarmup);
+    }
     let d = warmup[0].x.len();
-    if d == 0 { return Err(ScptError::InputDimensionMismatch); }
+    if d == 0 {
+        return Err(ScptError::InputDimensionMismatch);
+    }
     let mut points: Vec<&[f64]> = Vec::with_capacity(2 * warmup.len());
     for obs in warmup {
-        if obs.x.len() != d || obs.y.len() != d ||
-            obs.x.iter().chain(&obs.y).any(|v| !v.is_finite()) {
+        if obs.x.len() != d
+            || obs.y.len() != d
+            || obs.x.iter().chain(&obs.y).any(|v| !v.is_finite())
+        {
             return Err(ScptError::WarmupDimensionsMismatch);
         }
-        points.push(&obs.x); points.push(&obs.y);
+        points.push(&obs.x);
+        points.push(&obs.y);
     }
     let mut distances = Vec::new();
     for i in 0..points.len() {
-        for j in (i+1)..points.len() {
+        for j in (i + 1)..points.len() {
             let d = sqdist(points[i], points[j]).sqrt();
-            if d.is_finite() && d > 0.0 { distances.push(d); }
+            if d.is_finite() && d > 0.0 {
+                distances.push(d);
+            }
         }
     }
-    if distances.is_empty() { return Err(ScptError::InvalidBandwidth); }
+    if distances.is_empty() {
+        return Err(ScptError::InvalidBandwidth);
+    }
     distances.sort_by(f64::total_cmp);
-    let m = distances.len()/2;
-    let median = if distances.len()%2 == 0 {
-        0.5*(distances[m-1]+distances[m])
-    } else { distances[m] };
-    if median.is_finite() && median > 0.0 { Ok(median) } else { Err(ScptError::InvalidBandwidth) }
+    let m = distances.len() / 2;
+    let median = if distances.len() % 2 == 0 {
+        0.5 * (distances[m - 1] + distances[m])
+    } else {
+        distances[m]
+    };
+    if median.is_finite() && median > 0.0 {
+        Ok(median)
+    } else {
+        Err(ScptError::InvalidBandwidth)
+    }
 }
 
-fn warmup_trace(prior: &str, warmup: &[PairedObservation], sigma: f64, eta: f64, alpha: f64) -> String {
+fn warmup_trace(
+    prior: &str,
+    warmup: &[PairedObservation],
+    sigma: f64,
+    eta: f64,
+    alpha: f64,
+) -> String {
     let mut h = Sha256::new();
-    h.update(DOMAIN); h.update(prior.as_bytes());
+    h.update(DOMAIN);
+    h.update(prior.as_bytes());
     h.update(b"first-50-pooled-x-y-median-warmup-v1");
-    h.update(sigma.to_bits().to_be_bytes()); h.update(eta.to_bits().to_be_bytes());
+    h.update(sigma.to_bits().to_be_bytes());
+    h.update(eta.to_bits().to_be_bytes());
     h.update(alpha.to_bits().to_be_bytes());
     for obs in warmup {
         h.update(obs.sequence.to_be_bytes());
@@ -370,28 +525,40 @@ fn warmup_trace(prior: &str, warmup: &[PairedObservation], sigma: f64, eta: f64,
 }
 
 fn extend_trace(
-    prior: &str, sequence: u64, id: &str, configs: &[ScptConfigurationUpdate],
-    factor: f64, log_e: f64,
+    prior: &str,
+    sequence: u64,
+    id: &str,
+    configs: &[ScptConfigurationUpdate],
+    factor: f64,
+    log_e: f64,
 ) -> String {
     let mut h = Sha256::new();
-    h.update(DOMAIN); h.update(prior.as_bytes()); h.update(sequence.to_be_bytes());
-    h.update((id.len() as u64).to_be_bytes()); h.update(id.as_bytes());
+    h.update(DOMAIN);
+    h.update(prior.as_bytes());
+    h.update(sequence.to_be_bytes());
+    h.update((id.len() as u64).to_be_bytes());
+    h.update(id.as_bytes());
     for c in configs {
         h.update(c.neighborhood_coefficient.to_bits().to_be_bytes());
         h.update((c.neighbor_count as u64).to_be_bytes());
         h.update((c.distance_coordinates_evaluated as u64).to_be_bytes());
         h.update((c.sort_comparisons as u64).to_be_bytes());
         h.update(c.betting_fraction.to_bits().to_be_bytes());
-        h.update(c.payoff.to_bits().to_be_bytes()); h.update(c.factor.to_bits().to_be_bytes());
+        h.update(c.payoff.to_bits().to_be_bytes());
+        h.update(c.factor.to_bits().to_be_bytes());
     }
-    h.update(factor.to_bits().to_be_bytes()); h.update(log_e.to_bits().to_be_bytes());
+    h.update(factor.to_bits().to_be_bytes());
+    h.update(log_e.to_bits().to_be_bytes());
     hex(&h.finalize())
 }
 
 fn hex(bytes: &[u8]) -> String {
-    const DIGITS: &[u8;16] = b"0123456789abcdef";
-    let mut out = String::with_capacity(bytes.len()*2);
-    for b in bytes { out.push(DIGITS[(b>>4) as usize] as char); out.push(DIGITS[(b&15) as usize] as char); }
+    const DIGITS: &[u8; 16] = b"0123456789abcdef";
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        out.push(DIGITS[(b >> 4) as usize] as char);
+        out.push(DIGITS[(b & 15) as usize] as char);
+    }
     out
 }
 
@@ -403,7 +570,10 @@ mod tests {
     fn knn_work_receipt_counts_full_scan_coordinates_and_sort_comparisons() {
         let monitor = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
         let search = monitor.neighbors(5_000, &[0.25, -0.5], 2.0);
-        assert_eq!(search.distance_coordinates_evaluated, monitor.history.len() * 2);
+        assert_eq!(
+            search.distance_coordinates_evaluated,
+            monitor.history.len() * 2
+        );
         assert_eq!(search.indices.len(), monitor.history.len());
         assert!(search.sort_comparisons > 0);
 
@@ -414,53 +584,88 @@ mod tests {
         assert!(empty_search.indices.is_empty());
     }
 
-
     fn warmup() -> Vec<PairedObservation> {
-        (0..50u64).map(|i| PairedObservation {
-            sequence:i+1,
-            covariate:vec![(i as f64/7.0).sin(),(i as f64/11.0).cos()],
-            x:vec![(i as f64/5.0).sin()], y:vec![(i as f64/9.0).cos()],
-        }).collect()
+        (0..50u64)
+            .map(|i| PairedObservation {
+                sequence: i + 1,
+                covariate: vec![(i as f64 / 7.0).sin(), (i as f64 / 11.0).cos()],
+                x: vec![(i as f64 / 5.0).sin()],
+                y: vec![(i as f64 / 9.0).cos()],
+            })
+            .collect()
     }
 
     #[test]
     fn three_scale_mixture_uses_past_knn_counts() {
-        let mut m = ScptReferenceMonitor::from_warmup(&warmup(),1e-6,0.05).unwrap();
-        let u=m.observe_pair(51,"first",&[0.25,-0.5],&[0.1],&[0.2]).unwrap();
-        assert_eq!(u.configurations.iter().map(|c| c.neighbor_count).collect::<Vec<_>>(),vec![15,29,43]);
-        let avg=u.configurations.iter().map(|c|c.factor).sum::<f64>()/3.0;
-        assert!((avg-u.mixture_factor).abs()<1e-12);
-        assert!((u.log_e_value-avg.ln()).abs()<1e-12);
+        let mut m = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
+        let u = m
+            .observe_pair(51, "first", &[0.25, -0.5], &[0.1], &[0.2])
+            .unwrap();
+        assert_eq!(
+            u.configurations
+                .iter()
+                .map(|c| c.neighbor_count)
+                .collect::<Vec<_>>(),
+            vec![15, 29, 43]
+        );
+        let avg = u.configurations.iter().map(|c| c.factor).sum::<f64>() / 3.0;
+        assert!((avg - u.mixture_factor).abs() < 1e-12);
+        assert!((u.log_e_value - avg.ln()).abs() < 1e-12);
     }
 
     #[test]
     fn equal_current_responses_have_zero_payoffs_and_unit_wealth_factor() {
-        let mut m=ScptReferenceMonitor::from_warmup(&warmup(),1e-6,0.05).unwrap();
-        let u=m.observe_pair(51,"identical",&[0.25,-0.5],&[0.375],&[0.375]).unwrap();
-        assert!(u.configurations.iter().all(|c|c.payoff.abs()<1e-12 && (c.factor-1.0).abs()<1e-12));
-        assert!((u.mixture_factor-1.0).abs()<1e-12);
-        assert!(u.log_e_value.abs()<1e-12);
+        let mut m = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
+        let u = m
+            .observe_pair(51, "identical", &[0.25, -0.5], &[0.375], &[0.375])
+            .unwrap();
+        assert!(
+            u.configurations
+                .iter()
+                .all(|c| c.payoff.abs() < 1e-12 && (c.factor - 1.0).abs() < 1e-12)
+        );
+        assert!((u.mixture_factor - 1.0).abs() < 1e-12);
+        assert!(u.log_e_value.abs() < 1e-12);
     }
 
     #[test]
     fn betting_fractions_do_not_use_current_response_pair() {
-        let baseline=ScptReferenceMonitor::from_warmup(&warmup(),1e-6,0.05).unwrap();
-        let mut left=baseline.clone(); let mut right=baseline;
-        let a=left.observe_pair(51,"left",&[0.25,-0.5],&[0.1],&[0.2]).unwrap();
-        let b=right.observe_pair(51,"right",&[0.25,-0.5],&[2.0],&[-1.0]).unwrap();
+        let baseline = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
+        let mut left = baseline.clone();
+        let mut right = baseline;
+        let a = left
+            .observe_pair(51, "left", &[0.25, -0.5], &[0.1], &[0.2])
+            .unwrap();
+        let b = right
+            .observe_pair(51, "right", &[0.25, -0.5], &[2.0], &[-1.0])
+            .unwrap();
         assert_eq!(
-            a.configurations.iter().map(|c|c.betting_fraction.to_bits()).collect::<Vec<_>>(),
-            b.configurations.iter().map(|c|c.betting_fraction.to_bits()).collect::<Vec<_>>()
+            a.configurations
+                .iter()
+                .map(|c| c.betting_fraction.to_bits())
+                .collect::<Vec<_>>(),
+            b.configurations
+                .iter()
+                .map(|c| c.betting_fraction.to_bits())
+                .collect::<Vec<_>>()
         );
     }
 
     #[test]
     fn sequence_and_replay_fail_without_partial_commit() {
-        let mut m=ScptReferenceMonitor::from_warmup(&warmup(),1e-6,0.05).unwrap();
-        assert_eq!(m.observe_pair(52,"late",&[0.0,0.0],&[0.0],&[0.0]),Err(ScptError::SequenceMismatch));
-        assert_eq!(m.observations_seen(),50); assert_eq!(m.log_e_value(),0.0);
-        m.observe_pair(51,"once",&[0.0,0.0],&[0.0],&[0.0]).unwrap();
-        assert_eq!(m.observe_pair(52,"once",&[0.0,0.0],&[0.0],&[0.0]),Err(ScptError::DuplicatePairId));
-        assert_eq!(m.observations_seen(),51);
+        let mut m = ScptReferenceMonitor::from_warmup(&warmup(), 1e-6, 0.05).unwrap();
+        assert_eq!(
+            m.observe_pair(52, "late", &[0.0, 0.0], &[0.0], &[0.0]),
+            Err(ScptError::SequenceMismatch)
+        );
+        assert_eq!(m.observations_seen(), 50);
+        assert_eq!(m.log_e_value(), 0.0);
+        m.observe_pair(51, "once", &[0.0, 0.0], &[0.0], &[0.0])
+            .unwrap();
+        assert_eq!(
+            m.observe_pair(52, "once", &[0.0, 0.0], &[0.0], &[0.0]),
+            Err(ScptError::DuplicatePairId)
+        );
+        assert_eq!(m.observations_seen(), 51);
     }
 }

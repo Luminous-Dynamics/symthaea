@@ -7,13 +7,13 @@
 //! with the same manifest. The seed digest is fed to a pinned ChaCha20 RNG;
 //! the generated stream receives its own canonical SHA-256 digest.
 
-use rand::SeedableRng;
 use rand::Rng;
+use rand::SeedableRng;
 use rand_chacha::ChaCha20Rng;
 use rand_distr::{Distribution, StandardNormal};
 use sha2::{Digest, Sha256};
 
-use crate::{paired_stream_seed, seed_hex, CalibrationError};
+use crate::{CalibrationError, paired_stream_seed, seed_hex};
 
 const STREAM_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-059/SYNTHETIC-PAIRED-STREAM/V1\0";
 const MAX_COVARIATE_DIMENSION: usize = 256;
@@ -55,7 +55,9 @@ impl ScenarioKind {
             Self::EqualConditionalHeteroskedastic => "equal-conditional-heteroskedastic",
             Self::EqualConditionalSerial => "equal-conditional-serial",
             Self::EqualConditionalCovariateDrift => "equal-conditional-covariate-drift",
-            Self::EqualMarginalConditionalPairingShift => "equal-marginal-conditional-pairing-shift",
+            Self::EqualMarginalConditionalPairingShift => {
+                "equal-marginal-conditional-pairing-shift"
+            }
             Self::SparseConditionalShift => "sparse-conditional-shift",
             Self::HighFrequencyConditionalShift => "high-frequency-conditional-shift",
             Self::LateAbruptShift => "late-abrupt-shift",
@@ -194,7 +196,8 @@ pub fn generate_stream_named(
 
     let mut stream_hasher = Sha256::new();
     stream_hasher.update(STREAM_DOMAIN);
-    stream_hasher.update(b"rand=0.9.2;rand_chacha=0.9.0;ChaCha20Rng;StandardNormal=rand_distr-0.5.1");
+    stream_hasher
+        .update(b"rand=0.9.2;rand_chacha=0.9.0;ChaCha20Rng;StandardNormal=rand_distr-0.5.1");
     update_length_prefixed(&mut stream_hasher, experiment_id.as_bytes());
     update_length_prefixed(&mut stream_hasher, scenario_id.as_bytes());
     stream_hasher.update(replicate_id.to_be_bytes());
@@ -221,19 +224,19 @@ pub fn generate_stream_named(
             covariate.push(base + drift);
         }
 
-        let context = covariate.iter().sum::<f64>()
-            / (config.covariate_dimension as f64).sqrt();
+        let context = covariate.iter().sum::<f64>() / (config.covariate_dimension as f64).sqrt();
 
         let serial_mean = if config.kind == ScenarioKind::EqualConditionalSerial {
             serial_state
         } else {
             0.0
         };
-        let common_context_mean = if config.kind == ScenarioKind::EqualMarginalConditionalPairingShift {
-            0.0
-        } else {
-            0.25 * context
-        };
+        let common_context_mean =
+            if config.kind == ScenarioKind::EqualMarginalConditionalPairingShift {
+                0.0
+            } else {
+                0.25 * context
+            };
         let common_mean = common_context_mean + serial_mean;
 
         let common_scale = if config.kind == ScenarioKind::EqualConditionalHeteroskedastic {
@@ -372,34 +375,30 @@ mod tests {
         for dimension in [10usize, 50, 100] {
             config.covariate_dimension = dimension;
             let scenario_id = format!("equal-conditional-iid-d{dimension}");
-            let first = generate_stream_named(
-                "cmaq-059-high-dimensional-v1",
-                &config,
-                &scenario_id,
-                7,
-            ).unwrap();
-            let repeated = generate_stream_named(
-                "cmaq-059-high-dimensional-v1",
-                &config,
-                &scenario_id,
-                7,
-            ).unwrap();
+            let first =
+                generate_stream_named("cmaq-059-high-dimensional-v1", &config, &scenario_id, 7)
+                    .unwrap();
+            let repeated =
+                generate_stream_named("cmaq-059-high-dimensional-v1", &config, &scenario_id, 7)
+                    .unwrap();
             assert_eq!(first.seed_sha256, repeated.seed_sha256);
-            let expected_seed = paired_stream_seed(
-                "cmaq-059-high-dimensional-v1",
-                &scenario_id,
-                7,
-            ).unwrap();
+            let expected_seed =
+                paired_stream_seed("cmaq-059-high-dimensional-v1", &scenario_id, 7).unwrap();
             assert_eq!(first.seed_sha256, hex(&expected_seed));
             assert_eq!(first.stream_sha256, repeated.stream_sha256);
             assert_eq!(first.scenario_id, scenario_id);
             assert_eq!(first.observations[0].covariate.len(), dimension);
-            assert_ne!(first.seed_sha256, generate_stream_named(
-                "cmaq-059-high-dimensional-v1",
-                &config,
-                "equal-conditional-iid-different",
-                7,
-            ).unwrap().seed_sha256);
+            assert_ne!(
+                first.seed_sha256,
+                generate_stream_named(
+                    "cmaq-059-high-dimensional-v1",
+                    &config,
+                    "equal-conditional-iid-different",
+                    7,
+                )
+                .unwrap()
+                .seed_sha256
+            );
         }
     }
 
@@ -424,10 +423,8 @@ mod tests {
 
     #[test]
     fn equal_marginal_conditional_alternative_is_symmetric_by_construction() {
-        let config = ScenarioConfig::standard(
-            ScenarioKind::EqualMarginalConditionalPairingShift,
-            128,
-        );
+        let config =
+            ScenarioConfig::standard(ScenarioKind::EqualMarginalConditionalPairingShift, 128);
         assert!(!config.kind.is_null());
         let stream = generate_stream("cmaq-059-alt-v1", &config, 5).unwrap();
         assert_eq!(stream.observations.len(), 128);
@@ -440,10 +437,8 @@ mod tests {
 
     #[test]
     fn equal_marginal_conditional_pairing_scenario_has_close_marginal_means() {
-        let mut config = ScenarioConfig::standard(
-            ScenarioKind::EqualMarginalConditionalPairingShift,
-            2_048,
-        );
+        let mut config =
+            ScenarioConfig::standard(ScenarioKind::EqualMarginalConditionalPairingShift, 2_048);
         config.amplitude = 0.35;
         let stream = generate_stream("cmaq-059-equal-marginal-check", &config, 23).unwrap();
         let mean_x = stream.observations.iter().map(|o| o.x[0]).sum::<f64>() / 2_048.0;
@@ -462,7 +457,10 @@ mod tests {
         let after = &stream.observations[split..];
         let variance = |values: &[f64]| {
             let mean = values.iter().sum::<f64>() / values.len() as f64;
-            values.iter().map(|value| (value - mean).powi(2)).sum::<f64>()
+            values
+                .iter()
+                .map(|value| (value - mean).powi(2))
+                .sum::<f64>()
                 / values.len() as f64
         };
         let x_variance = variance(&after.iter().map(|o| o.x[0]).collect::<Vec<_>>());
