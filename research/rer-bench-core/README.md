@@ -8,11 +8,15 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Byte-span resolution with UTF-8 boundary validation and a location-bound span identity.
 - Claim/source relations defaulting to UNCLASSIFIED; classified relations require classifier identity, claim digest and evidence-prefix binding.
 - Explicit separation of quote-byte identity from semantic relation.
+- A separate truth-adjudication receipt type bound to claim and evidence-prefix digests, with a same-classifier self-certification negative control. External authority authenticity and organizational independence remain upstream responsibilities.
+- Decision usability scoped to a concrete decision ID, policy ID and evidence-prefix digest; no context-free global usability flag.
 - Source-family comparison with an explicit UNKNOWN state; different known families are not asserted to be statistically independent.
 - Acyclic dependency graph and correction invalidation closure.
 - Exact expected-impact scoring, including missed invalidations and over-invalidation.
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
+
+The current reference suite contains 17 deterministic unit tests.
 
 ## Run
 
