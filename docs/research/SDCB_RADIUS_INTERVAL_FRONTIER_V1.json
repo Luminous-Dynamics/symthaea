@@ -1,0 +1,150 @@
+{
+  "schema": "sdcb-radius-interval-frontier-v1",
+  "status": "synthetic-known-answer-extension; authoring-runtime exact-rational checks completed; Rust/CI integration pending",
+  "ownership": {
+    "specification": "#14306",
+    "implementation": "#14310",
+    "decision_oracle": "#13567",
+    "minimax_authority": "#14225",
+    "evidence_provenance": "#13805"
+  },
+  "model": {
+    "family": "symmetric Bernoulli total-variation balls",
+    "null_nominal": "1/4",
+    "alternative_nominal": "3/4",
+    "alpha": "1/20",
+    "target_worst_case_power": "4/5",
+    "radius_interval": "epsilon in [epsilon_lo, epsilon_hi]",
+    "least_favourable_null": "1/4 + epsilon_hi",
+    "least_favourable_alternative": "3/4 - epsilon_hi",
+    "overlap_boundary": "1/4",
+    "robust_reduction_scope": "valid only for this monotone symmetric one-parameter Bernoulli fixture; do not generalize to unequal radii or other contamination models"
+  },
+  "frontier": [
+    {
+      "epsilon_lo": "0",
+      "epsilon_hi": "0",
+      "minimum_n": 6,
+      "achieved_power_decimal": "0.8429687500000000",
+      "predecessor_power_decimal": "0.7359375000000000",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "existing #14310 known answer"
+    },
+    {
+      "epsilon_lo": "1/100",
+      "epsilon_hi": "1/20",
+      "minimum_n": 10,
+      "achieved_power_decimal": "0.8523826800000000",
+      "predecessor_power_decimal": "0.7873044666666667",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "existing #14310 known answer"
+    },
+    {
+      "epsilon_lo": "1/20",
+      "epsilon_hi": "1/12",
+      "minimum_n": 14,
+      "achieved_power_decimal": "0.8200725950764052",
+      "predecessor_power_decimal": "0.7893822644470416",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "existing #14310 known answer"
+    },
+    {
+      "epsilon_lo": "1/10",
+      "epsilon_hi": "3/20",
+      "minimum_n": 39,
+      "achieved_power_decimal": "0.8088280960228843",
+      "predecessor_power_decimal": "0.7985703935225609",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "new exact-rational authoring replay"
+    },
+    {
+      "epsilon_lo": "3/20",
+      "epsilon_hi": "1/5",
+      "minimum_n": 154,
+      "achieved_power_decimal": "0.8013338295815908",
+      "predecessor_power_decimal": "0.7970027755754202",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "new exact-rational authoring replay"
+    },
+    {
+      "epsilon_lo": "1/5",
+      "epsilon_hi": "9/40",
+      "minimum_n": 619,
+      "achieved_power_decimal": "0.8010582244185673",
+      "predecessor_power_decimal": "0.7999950358332775",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "new exact-rational authoring replay"
+    },
+    {
+      "epsilon_lo": "9/40",
+      "epsilon_hi": "6/25",
+      "minimum_n": 3864,
+      "achieved_power_decimal": "0.8000952630586549",
+      "predecessor_power_decimal": "0.7999232927585548",
+      "exact_rational_checks": {
+        "size_equals_alpha": true,
+        "power_at_n_ge_target": true,
+        "power_at_n_minus_1_lt_target": true
+      },
+      "source": "new exact-rational authoring replay"
+    }
+  ],
+  "boundary_controls": [
+    {
+      "epsilon_lo": "1/5",
+      "epsilon_hi": "1/4",
+      "expected_status": "OVERLAP",
+      "reason": "families touch; a common-law witness prevents guaranteed power above alpha"
+    },
+    {
+      "epsilon_lo": "6/25",
+      "epsilon_hi": "13/50",
+      "expected_status": "OVERLAP",
+      "reason": "upper radius exceeds the overlap boundary"
+    },
+    {
+      "epsilon_lo": "1/5",
+      "epsilon_hi": null,
+      "expected_status": "RADIUS_UNRESOLVED",
+      "reason": "no qualified finite upper radius is available"
+    }
+  ],
+  "confidence_budget": {
+    "coverage_probability": "at least 1-delta",
+    "conditional_test_size": "alpha_test on the radius-coverage event",
+    "unconditional_type_i_upper_bound": "delta + (1-delta)*alpha_test",
+    "requirement": "must be <= alpha_total or replaced by a separately proved joint guarantee",
+    "conservative_alpha_test_allocation": "max(0,(alpha_total-delta)/(1-delta)) when delta < alpha_total",
+    "warning": "the reference/calibration sample that bounds epsilon is a separate acquisition cost and its dependence/provenance must be declared"
+  },
+  "limitations": [
+    "Synthetic binary channel only; not a continuous Gaussian, physical sensor or field result.",
+    "No claim that the upper-radius reduction extends to asymmetric null/alternative radii, Huber contamination, dependent data or arbitrary finite alphabets.",
+    "The new checkpoints were replayed with exact rational arithmetic in the authoring runtime; Rust integration and hosted CI remain pending.",
+    "The displayed decimal powers are presentation values; the pass/fail inequalities were evaluated as exact rational values."
+  ]
+}
