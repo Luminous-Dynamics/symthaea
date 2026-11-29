@@ -164,6 +164,12 @@ pub fn validate_compatibility_fixtures(
         ("configs/noise_studies/chembench_llm_autoscilab_noise27.json", "aa5b8f74ce28dc82f100072925eec42f897a009f"),
         ("configs/grnbench_llm_autoscilab_examples.json", "124580763bc635489ddd6cd8811cda25ba090e7c"),
         ("configs/noise_studies/grnbench_prompt_noise18.json", "cec85d0c66aa6dd441bc8fa4c59287a6c4411dbc"),
+        ("THIRD_PARTY_LICENSES.md", "ac6a14b72378dea57ce4e3c10ff9761054db0e1a"),
+        ("requirements.txt", "67f576c5bef614762420dd128456034bb2e44785"),
+        ("scripts/run_all_benchmarks.py", "f7b2c397c34845c6293d1f1df1df3fbb2ebb5f99"),
+        ("scripts/run_chembench_llm_autoscilab_budget.py", "713c8d7d7c3addca4cdb47cda15b1ac637c29af6"),
+        ("scripts/run_grn_prompt_budget.py", "8d171b52d370b0e162fb990b30ae1b291ab64b0f"),
+        ("scripts/run_llm_autoscilab_grn_graph_examples.py", "50e602a7ffe01ee4a512e57b203c66f34031d84e"),
     ];
 
     for (path, sha) in expected_pins {
