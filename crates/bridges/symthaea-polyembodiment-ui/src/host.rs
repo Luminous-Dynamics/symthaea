@@ -17,7 +17,7 @@ use symthaea_soma::embodiment_event::{
     EmbodimentEvent, EmbodimentStreamValidator, EventValidationError,
 };
 use symthaea_soma::embodiment_policy::{
-    DenialReason, OutputChannel, PresentationPermit, PresentationPolicy, PresentationRequest,
+    DenialReason, OutputChannel, PolicyError, PresentationPermit, PresentationPolicy, PresentationRequest,
 };
 use symthaea_soma::embodiment_projection::CanonicalCue;
 use symthaea_soma::embodiment_receipt::{
@@ -33,6 +33,7 @@ use symthaea_soma_bevy::{
 pub enum ViewportHostError {
     EventValidation(EventValidationError),
     PolicyDenied(DenialReason),
+    Policy(PolicyError),
     Receipt(ReceiptError),
     SceneCompile(SceneCompileError),
     Adapter(AdapterError),
@@ -54,6 +55,9 @@ impl From<EventValidationError> for ViewportHostError {
 }
 impl From<DenialReason> for ViewportHostError {
     fn from(value: DenialReason) -> Self { Self::PolicyDenied(value) }
+}
+impl From<PolicyError> for ViewportHostError {
+    fn from(value: PolicyError) -> Self { Self::Policy(value) }
 }
 impl From<ReceiptError> for ViewportHostError {
     fn from(value: ReceiptError) -> Self { Self::Receipt(value) }
