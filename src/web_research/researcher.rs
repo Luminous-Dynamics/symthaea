@@ -2237,7 +2237,7 @@ mod tests {
             assert_eq!(Some(record.source_rank), receipt.source_rank);
             assert_eq!(
                 record.parse_disposition,
-                SourceParseDisposition::ExtractedNonEmpty
+                SourceParseDisposition::Extracted
             );
             assert_eq!(
                 record.normalized_body_text_sha256,
