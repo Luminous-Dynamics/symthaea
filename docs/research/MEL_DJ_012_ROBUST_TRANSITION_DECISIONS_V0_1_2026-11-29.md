@@ -338,8 +338,9 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 1. Review the mapping to #14365, #14373, #14370 and #14385.
 2. Freeze the jointly admissible scenario representation and disposition rules.
 3. Author small, exhaustive synthetic fixtures and independent oracle.
-4. Implement a pure Rust candidate evaluator in the existing Muse protocol/qualification boundaries, reusing types rather than duplicating them.
-5. Add schema, canonical deterministic receipt, mutation tests and exact-head workflow.
+4. A first dependency-free Rust decision-kernel prototype now exists at `research/mel-dj-robust-transition-v0-1/`. It evaluates the explicit joint scenario set, implements the four dispositions, preserves scenario-level outcomes, and contains 13 authored unit tests. Its types are adapter-local research types, not production protocol replacements.
+5. Add schema, canonical deterministic receipt, mutation tests and exact-head workflow. A dedicated Rust 1.96 workflow is now checked in at `.github/workflows/mel-dj-012-robust-transition.yml`.
+6. Before production integration, map the prototype to canonical source/reference/likelihood/resource contracts and wire the JSON fixture seed into the executable test harness.
 
 ### P1 — offline integration
 1. Consume real versioned beat-grid and auditory-scene evidence references.
@@ -362,7 +363,7 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 
 ## 14. Current status and explicit claim ceiling
 
-This document and its tracking issue are research artifacts only. No candidate evaluator, transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this specification.
+The MEL-DJ-012 branch now contains a research specification, synthetic JSON fixture/schema, a standalone Rust decision-kernel prototype, and a dedicated exact-head Rust workflow. The prototype is not integrated into the Muse protocol crate, does not parse the checked-in JSON fixture, does not generate transitions, and is not a production evaluator. No transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this workstream.
 
 At the time of authoring:
 - #14240 is a draft architecture/research PR.
@@ -371,6 +372,7 @@ At the time of authoring:
 - The #14326 CI workflow run was observed queued, while PR Governance completed successfully. Queued is not a pass.
 - The valid-segment adapter branch feat/mel-dj-valid-segment-adapter-v0-1 is discoverable, but the referenced PR #14330 did not resolve through the GitHub PR lookup during this audit. Treat the branch contents and PR status as needing reconciliation. The five-second trim origin remains unresolved.
 - The adjacent MEL-HEAR-019 / #14367 and MEL-HEAR-018 / #14370 work is draft and reports exact-head qualification pending.
+- MEL-DJ-012's standalone crate contains 13 authored unit tests. The local authoring environment has no cargo/rustc; no local formatting, compile, test or Clippy pass is claimed. The dedicated workflow has been added to run those checks on the exact branch/PR head.
 
 No claim in this document is a measured Melothaea result. Targets are prospective; skipped, queued or absent runs are not passes. Exact-head Rust format, compile, test, Clippy and native/WASM qualification must be recorded before implementation claims are promoted.
 
