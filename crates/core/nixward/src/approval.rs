@@ -140,6 +140,63 @@ impl ApprovalSigner {
         Ok(Self::from_bytes(secret))
     }
 
+    /// Load a private signing key from an owner-only regular file.
+    ///
+    /// Symlinks, non-regular files, group/world permissions and wrong-length
+    /// key material are rejected. The file must contain exactly 32 raw bytes.
+    pub fn load_from_file(path: impl AsRef<Path>) -> Result<Self, ApprovalError> {
+        let path = path.as_ref();
+        let metadata = fs::symlink_metadata(path)?;
+        if metadata.file_type().is_symlink() || !metadata.is_file() {
+            return Err(ApprovalError::InsecureSignerKeyFile);
+        }
+        #[cfg(unix)]
+        if metadata.mode() & 0o077 != 0 {
+            return Err(ApprovalError::InsecureSignerKeyFile);
+        }
+
+        let bytes = fs::read(path)?;
+        if bytes.len() != 32 {
+            return Err(ApprovalError::InvalidSecretKeyLength);
+        }
+        let mut secret = [0_u8; 32];
+        secret.copy_from_slice(&bytes);
+        let signer = Self::from_bytes(secret);
+        Ok(signer)
+    }
+
+    /// Generate and persist a private key using create-new semantics and 0600.
+    /// Existing files (including symlinks) are never overwritten.
+    pub fn generate_to_file(path: impl AsRef<Path>) -> Result<[u8; 32], ApprovalError> {
+        let path = path.as_ref();
+        let mut secret = [0_u8; 32];
+        getrandom::getrandom(&mut secret)
+            .map_err(|error| ApprovalError::RandomSource(error.to_string()))?;
+
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        options.mode(0o600);
+        let result = (|| -> Result<(), ApprovalError> {
+            let mut file = options.open(path)?;
+            file.write_all(&secret)?;
+            file.sync_all()?;
+            if let Some(parent) = path.parent() {
+                File::open(parent)?.sync_all()?;
+            }
+            Ok(())
+        })();
+        if let Err(error) = result {
+            secret.fill(0);
+            return Err(error);
+        }
+
+        let signer = Self::from_bytes(secret);
+        let public = signer.verifying_key_bytes();
+        secret.fill(0);
+        Ok(public)
+    }
+
     /// Public key bytes to provision at the verifier.
     pub fn verifying_key_bytes(&self) -> [u8; 32] {
         self.key.verifying_key().to_bytes()
@@ -191,6 +248,16 @@ pub struct ApprovalVerifier {
 }
 
 impl ApprovalVerifier {
+    /// Construct a verifier from a lowercase hex-encoded Ed25519 public key.
+    pub fn from_hex(
+        public_key_hex: &str,
+        nonce_ledger: impl Into<PathBuf>,
+        max_ttl_secs: u64,
+    ) -> Result<Self, ApprovalError> {
+        let public_key = decode_hex::<32>(public_key_hex)?;
+        Self::new(public_key, nonce_ledger, max_ttl_secs)
+    }
+
     /// Construct a verifier. The ledger is created on first use and must be
     /// private to the trusted daemon account (directory mode 0700).
     pub fn new(
@@ -308,6 +375,10 @@ pub enum ApprovalError {
     RandomSource(String),
     #[error("invalid Ed25519 public key")]
     InvalidPublicKey,
+    #[error("private signing-key file must be a regular, owner-only file")]
+    InsecureSignerKeyFile,
+    #[error("private signing-key file must contain exactly 32 bytes")]
+    InvalidSecretKeyLength,
     #[error("unsupported approval receipt version {0}")]
     UnsupportedVersion(u32),
     #[error("invalid digest encoding for {0}")]
