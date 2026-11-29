@@ -228,6 +228,16 @@ pub enum MeubMomentAmbiguityStatusV1 {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct MeubMomentDualCertificateV1 {
+    /// Coefficients [a, b, c] for q(x) = a + b*x + c*x^2.
+    pub polynomial_coefficients: [RationalV1; 3],
+    /// Non-negative pointwise slack for the bound direction at each support point.
+    pub per_support_slacks: Vec<RationalV1>,
+    /// a + b*mean + c*raw_second_moment; equal to the certified bound.
+    pub dual_objective: RationalV1,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct MeubMomentAmbiguityReportV1 {
     pub schema: String,
     pub status: MeubMomentAmbiguityStatusV1,
@@ -239,6 +249,8 @@ pub struct MeubMomentAmbiguityReportV1 {
     pub upper_bound: Option<RationalV1>,
     pub lower_witness_masses: Vec<RationalV1>,
     pub upper_witness_masses: Vec<RationalV1>,
+    pub lower_dual_certificate: Option<MeubMomentDualCertificateV1>,
+    pub upper_dual_certificate: Option<MeubMomentDualCertificateV1>,
     pub reasons: Vec<String>,
     pub input_sha256: String,
     pub report_sha256: String,
@@ -252,6 +264,8 @@ pub enum MeubMomentAmbiguityErrorV1 {
     ArithmeticOverflow,
     #[error("serialization failed: {0}")]
     Serialization(String),
+    #[error("a feasible primal optimum was found but no exact dual certificate was constructed")]
+    CertificateFailure,
 }
 
 #[derive(Clone, Debug)]
@@ -359,6 +373,8 @@ fn make_report_v1(
     upper_bound: Option<RationalV1>,
     lower_witness_masses: Vec<RationalV1>,
     upper_witness_masses: Vec<RationalV1>,
+    lower_dual_certificate: Option<MeubMomentDualCertificateV1>,
+    upper_dual_certificate: Option<MeubMomentDualCertificateV1>,
     reasons: Vec<String>,
 ) -> Result<MeubMomentAmbiguityReportV1, MeubMomentAmbiguityErrorV1> {
     let input_sha256 =
@@ -374,6 +390,8 @@ fn make_report_v1(
         upper_bound,
         lower_witness_masses,
         upper_witness_masses,
+        lower_dual_certificate,
+        upper_dual_certificate,
         reasons,
         input_sha256,
         report_sha256: String::new(),
@@ -458,6 +476,132 @@ fn objective_value_v1(
     Ok(value)
 }
 
+fn dual_polynomial_coefficients_v1(
+    support: &[MeubMomentSupportPointV1],
+    indices: [usize; 3],
+) -> Result<[RationalV1; 3], MeubMomentAmbiguityErrorV1> {
+    let one = RationalV1::from_integer(1);
+    let x = [
+        support[indices[0]].value,
+        support[indices[1]].value,
+        support[indices[2]].value,
+    ];
+    // Rows are support points; columns are the coefficients of 1, x, x^2.
+    let matrix = [
+        [one, x[0], x[0].squared()?],
+        [one, x[1], x[1].squared()?],
+        [one, x[2], x[2].squared()?],
+    ];
+    let determinant = determinant_3_v1(matrix)?;
+    if determinant.is_zero() {
+        return Err(MeubMomentAmbiguityErrorV1::CertificateFailure);
+    }
+    let mut coefficients = [RationalV1::from_integer(0); 3];
+    for column in 0..3 {
+        let mut replaced = matrix;
+        for row in 0..3 {
+            replaced[row][column] = support[indices[row]].objective_value;
+        }
+        coefficients[column] = determinant_3_v1(replaced)?.checked_div(determinant)?;
+    }
+    Ok(coefficients)
+}
+
+fn dual_certificate_for_basis_v1(
+    support: &[MeubMomentSupportPointV1],
+    indices: [usize; 3],
+    mean: RationalV1,
+    raw_second_moment: RationalV1,
+    primal_objective: RationalV1,
+    is_lower_bound: bool,
+) -> Result<Option<MeubMomentDualCertificateV1>, MeubMomentAmbiguityErrorV1> {
+    let coefficients = dual_polynomial_coefficients_v1(support, indices)?;
+    let mut dual_objective = coefficients[0]
+        .checked_add(coefficients[1].checked_mul(mean)?)?;
+    dual_objective = dual_objective
+        .checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
+    if dual_objective != primal_objective {
+        return Ok(None);
+    }
+
+    let zero = RationalV1::from_integer(0);
+    let mut slacks = Vec::with_capacity(support.len());
+    for point in support {
+        let mut polynomial = coefficients[0]
+            .checked_add(coefficients[1].checked_mul(point.value)?)?;
+        polynomial = polynomial
+            .checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
+        let slack = if is_lower_bound {
+            point.objective_value.checked_sub(polynomial)?
+        } else {
+            polynomial.checked_sub(point.objective_value)?
+        };
+        if slack.checked_cmp(zero)? == Ordering::Less {
+            return Ok(None);
+        }
+        slacks.push(slack);
+    }
+    Ok(Some(MeubMomentDualCertificateV1 {
+        polynomial_coefficients: coefficients,
+        per_support_slacks: slacks,
+        dual_objective,
+    }))
+}
+
+fn verify_primal_witness_v1(
+    support: &[MeubMomentSupportPointV1],
+    masses: &[RationalV1],
+    mean: RationalV1,
+    raw_second_moment: RationalV1,
+    expected_objective: RationalV1,
+) -> Result<bool, MeubMomentAmbiguityErrorV1> {
+    if masses.len() != support.len()
+        || !candidate_closes_moments_v1(support, masses, mean, raw_second_moment)?
+    {
+        return Ok(false);
+    }
+    Ok(objective_value_v1(support, masses)? == expected_objective)
+}
+
+fn verify_dual_certificate_v1(
+    support: &[MeubMomentSupportPointV1],
+    certificate: &MeubMomentDualCertificateV1,
+    mean: RationalV1,
+    raw_second_moment: RationalV1,
+    expected_bound: RationalV1,
+    is_lower_bound: bool,
+) -> Result<bool, MeubMomentAmbiguityErrorV1> {
+    if certificate.per_support_slacks.len() != support.len() {
+        return Ok(false);
+    }
+    let coefficients = certificate.polynomial_coefficients;
+    let mut dual_objective = coefficients[0]
+        .checked_add(coefficients[1].checked_mul(mean)?)?;
+    dual_objective = dual_objective
+        .checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
+    if dual_objective != expected_bound || certificate.dual_objective != expected_bound {
+        return Ok(false);
+    }
+    let zero = RationalV1::from_integer(0);
+    for (point, supplied_slack) in support.iter().zip(certificate.per_support_slacks.iter()) {
+        let mut polynomial = coefficients[0]
+            .checked_add(coefficients[1].checked_mul(point.value)?)?;
+        polynomial = polynomial
+            .checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
+        let expected_slack = if is_lower_bound {
+            point.objective_value.checked_sub(polynomial)?
+        } else {
+            polynomial.checked_sub(point.objective_value)?
+        };
+        if expected_slack.checked_cmp(zero)? == Ordering::Less
+            || expected_slack != *supplied_slack
+        {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
 /// Exact mathematical solver for known-answer fixtures. This intentionally
 /// bypasses physical evidence admission; production callers use evaluate_*.
 pub fn solve_meub_moment_ambiguity_v1(
@@ -476,20 +620,32 @@ pub fn solve_meub_moment_ambiguity_v1(
                 None,
                 Vec::new(),
                 Vec::new(),
+                None,
+                None,
                 vec!["OBSERVED_OUTCOME_OUTSIDE_DECLARED_FINITE_SUPPORT".into()],
             );
         }
     }
 
     let zero = RationalV1::from_integer(0);
-    let mut best_lower: Option<(RationalV1, Vec<RationalV1>)> = None;
-    let mut best_upper: Option<(RationalV1, Vec<RationalV1>)> = None;
+    let mut feasible_basis_found = false;
+    let mut best_lower: Option<(
+        RationalV1,
+        Vec<RationalV1>,
+        MeubMomentDualCertificateV1,
+    )> = None;
+    let mut best_upper: Option<(
+        RationalV1,
+        Vec<RationalV1>,
+        MeubMomentDualCertificateV1,
+    )> = None;
 
     // Every vertex of this rank-three equality polytope has at most three
     // non-zero masses. With support <= 8, exhaustive basis enumeration is small.
     for first in 0..support.len() {
         for second in (first + 1)..support.len() {
             for third in (second + 1)..support.len() {
+                let indices = [first, second, third];
                 let x = [
                     support[first].value,
                     support[second].value,
@@ -512,38 +668,52 @@ pub fn solve_meub_moment_ambiguity_v1(
                 )? {
                     continue;
                 }
+                feasible_basis_found = true;
                 let objective = objective_value_v1(support, &masses)?;
 
-                match &best_lower {
-                    None => best_lower = Some((objective, masses.clone())),
-                    Some((current, _)) if objective.checked_cmp(*current)? == Ordering::Less => {
-                        best_lower = Some((objective, masses.clone()));
+                if let Some(certificate) = dual_certificate_for_basis_v1(
+                    support,
+                    indices,
+                    input.mean,
+                    input.raw_second_moment,
+                    objective,
+                    true,
+                )? {
+                    match &best_lower {
+                        None => best_lower = Some((objective, masses.clone(), certificate)),
+                        Some((current, _, _))
+                            if objective.checked_cmp(*current)? == Ordering::Less =>
+                        {
+                            best_lower = Some((objective, masses.clone(), certificate));
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
-                match &best_upper {
-                    None => best_upper = Some((objective, masses)),
-                    Some((current, _)) if objective.checked_cmp(*current)? == Ordering::Greater => {
-                        best_upper = Some((objective, masses));
+
+                if let Some(certificate) = dual_certificate_for_basis_v1(
+                    support,
+                    indices,
+                    input.mean,
+                    input.raw_second_moment,
+                    objective,
+                    false,
+                )? {
+                    match &best_upper {
+                        None => best_upper = Some((objective, masses, certificate)),
+                        Some((current, _, _))
+                            if objective.checked_cmp(*current)? == Ordering::Greater =>
+                        {
+                            best_upper = Some((objective, masses, certificate));
+                        }
+                        _ => {}
                     }
-                    _ => {}
                 }
             }
         }
     }
 
-    match (best_lower, best_upper) {
-        (Some((lower, lower_witness)), Some((upper, upper_witness))) => make_report_v1(
-            input,
-            MeubMomentAmbiguityStatusV1::FeasibleExact,
-            support.iter().map(|point| point.value).collect(),
-            Some(lower),
-            Some(upper),
-            lower_witness,
-            upper_witness,
-            Vec::new(),
-        ),
-        _ => make_report_v1(
+    if !feasible_basis_found {
+        return make_report_v1(
             input,
             MeubMomentAmbiguityStatusV1::InfeasibleInput,
             support.iter().map(|point| point.value).collect(),
@@ -551,8 +721,29 @@ pub fn solve_meub_moment_ambiguity_v1(
             None,
             Vec::new(),
             Vec::new(),
+            None,
+            None,
             vec!["NO_NONNEGATIVE_MOMENT_CLOSING_BASIS_EXISTS".into()],
+        );
+    }
+
+    match (best_lower, best_upper) {
+        (
+            Some((lower, lower_witness, lower_certificate)),
+            Some((upper, upper_witness, upper_certificate)),
+        ) => make_report_v1(
+            input,
+            MeubMomentAmbiguityStatusV1::FeasibleExact,
+            support.iter().map(|point| point.value).collect(),
+            Some(lower),
+            Some(upper),
+            lower_witness,
+            upper_witness,
+            Some(lower_certificate),
+            Some(upper_certificate),
+            Vec::new(),
         ),
+        _ => Err(MeubMomentAmbiguityErrorV1::CertificateFailure),
     }
 }
 
@@ -608,10 +799,72 @@ pub fn evaluate_meub_moment_ambiguity_v1(
             None,
             Vec::new(),
             Vec::new(),
+            None,
+            None,
             reasons,
         );
     }
     solve_meub_moment_ambiguity_v1(input)
+}
+
+pub fn verify_optimality_certificates_v1(
+    input: &MeubMomentAmbiguityInputV1,
+    report: &MeubMomentAmbiguityReportV1,
+) -> Result<bool, MeubMomentAmbiguityErrorV1> {
+    if report.status != MeubMomentAmbiguityStatusV1::FeasibleExact {
+        return Ok(false);
+    }
+    let canonical = validate_and_canonicalize_v1(input)?;
+    let support = &canonical.points;
+    let (Some(lower), Some(upper), Some(lower_witness), Some(upper_witness),
+        Some(lower_certificate), Some(upper_certificate)) = (
+        report.lower_bound,
+        report.upper_bound,
+        Some(&report.lower_witness_masses),
+        Some(&report.upper_witness_masses),
+        report.lower_dual_certificate.as_ref(),
+        report.upper_dual_certificate.as_ref(),
+    ) else {
+        return Ok(false);
+    };
+    if report.canonical_support != support.iter().map(|point| point.value).collect::<Vec<_>>() {
+        return Ok(false);
+    }
+    if !verify_primal_witness_v1(
+        support,
+        lower_witness,
+        input.mean,
+        input.raw_second_moment,
+        lower,
+    )? || !verify_primal_witness_v1(
+        support,
+        upper_witness,
+        input.mean,
+        input.raw_second_moment,
+        upper,
+    )? {
+        return Ok(false);
+    }
+    if !verify_dual_certificate_v1(
+        support,
+        lower_certificate,
+        input.mean,
+        input.raw_second_moment,
+        lower,
+        true,
+    )? || !verify_dual_certificate_v1(
+        support,
+        upper_certificate,
+        input.mean,
+        input.raw_second_moment,
+        upper,
+        false,
+    )? {
+        return Ok(false);
+    }
+    let expected_input_digest =
+        digest_serializable_v1("symthaea.semi.meub-moment-ambiguity-input.v1", input)?;
+    Ok(report.input_sha256 == expected_input_digest && verify_report_digest_v1(report)?)
 }
 
 pub fn verify_meub_moment_ambiguity_report_v1(
@@ -619,7 +872,7 @@ pub fn verify_meub_moment_ambiguity_report_v1(
     report: &MeubMomentAmbiguityReportV1,
 ) -> Result<bool, MeubMomentAmbiguityErrorV1> {
     let expected = evaluate_meub_moment_ambiguity_v1(input)?;
-    Ok(&expected == report && verify_report_digest_v1(report)?)
+    Ok(&expected == report && verify_optimality_certificates_v1(input, report)?)
 }
 
 pub fn verify_report_digest_v1(
