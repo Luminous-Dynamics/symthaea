@@ -1694,7 +1694,7 @@ fn source_extraction_record(
         normalized_body_text: extraction.body_text.clone(),
         normalized_body_text_sha256,
         extractor_version: receipt.extractor_version.clone(),
-        parse_disposition: SourceParseDisposition::ExtractedNonEmpty,
+        parse_disposition: SourceParseDisposition::Extracted,
         title: extraction.title.clone(),
         summary: extraction.summary.clone(),
         metadata: SourceExtractionMetadata {
