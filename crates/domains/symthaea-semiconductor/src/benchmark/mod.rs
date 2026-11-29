@@ -1,5 +1,6 @@
 //! Versioned benchmark protocols and independent scoring primitives.
 
+pub mod adaptive_observation_spc;
 pub mod binary_metrics;
 pub mod calibration_requalification;
 pub mod capacity_aware_feedback;
@@ -75,6 +76,12 @@ pub use secom_raw::{
 
 pub use dtco_manifest::{
     DtcoLineageError, DtcoLineageManifestV1, DtcoLineageReportV1, validate_dtco_lineage_v1,
+};
+
+pub use adaptive_observation_spc::{
+    AOSPC_INPUT_SCHEMA_V1, AOSPC_REPORT_SCHEMA_V1, AospcBernoulliInputV1,
+    AospcBernoulliReportV1, AospcBenchmarkErrorV1, AospcEvaluationStatusV1,
+    AospcSelectionClassV1, evaluate_aospc_bernoulli_v1, verify_aospc_bernoulli_report_v1,
 };
 
 pub use manufacturing_uncertainty_budget::{

@@ -1,0 +1,58 @@
+{
+  "schema": "luminous.semi-bench.aospc-known-answers.v0.1",
+  "status": "synthetic_exact_dynamic_programming_known_answers_not_fab_observations",
+  "fixed_rate": {
+    "case_id": "fixed-rate-bernoulli-100wafers-threshold3",
+    "horizon_wafers": 100,
+    "in_control_positive_probability": 0.01,
+    "inspection_probability": 0.5,
+    "alarm_positive_count_threshold": 3,
+    "exact_formula": "P(Binomial(100, 0.005) >= 3)",
+    "false_alarm_probability_by_horizon": 0.014102916535847387,
+    "survival_probability_by_horizon": 0.9858970834641531,
+    "expected_inspections_until_alarm_or_horizon": 49.81547890364366,
+    "expected_exposure_wafers_until_alarm_or_horizon": 99.63095780728732
+  },
+  "adaptive_policy_comparison": {
+    "case_id": "same-process-state-triggered-inspection-threshold2",
+    "horizon_wafers": 100,
+    "in_control_positive_probability": 0.01,
+    "alarm_positive_count_threshold": 2,
+    "fixed_policy": {
+      "inspection_probability_by_prior_positive_count": [
+        0.1,
+        0.1
+      ],
+      "false_alarm_probability_by_horizon": 0.0046380683904241925,
+      "expected_inspections_until_alarm_or_horizon": 9.984592127671528,
+      "expected_exposure_wafers_until_alarm_or_horizon": 99.84592127671529
+    },
+    "adaptive_policy": {
+      "inspection_probability_by_prior_positive_count": [
+        0.1,
+        0.8
+      ],
+      "false_alarm_probability_by_horizon": 0.029935506070486624,
+      "expected_inspections_until_alarm_or_horizon": 12.514335895677771,
+      "expected_exposure_wafers_until_alarm_or_horizon": 98.94979114510195
+    },
+    "interpretation": "The underlying wafer outcome distribution is unchanged. Inspection frequency rises after one observed positive, changing exposure-time false-alarm probability."
+  },
+  "change_point_detection": {
+    "case_id": "threshold-two-state-triggered-inspection-change-at-wafer-51",
+    "horizon_wafers": 100,
+    "change_point_wafer": 51,
+    "in_control_positive_probability": 0.01,
+    "out_of_control_positive_probability": 0.2,
+    "inspection_probability_by_prior_positive_count": [
+      0.1,
+      0.8
+    ],
+    "pre_change_false_alarm_probability": 0.00851394579381904,
+    "survival_probability_at_change_point": 0.991486054206181,
+    "post_change_detection_probability_given_survival": 0.6007302877697962,
+    "expected_post_change_exposure_wafers_until_alarm_or_horizon": 34.25450811086638,
+    "expected_post_change_inspections_until_alarm_or_horizon": 6.053645820079496,
+    "exact_oracle": "threshold_two_change_point_closed_form"
+  }
+}
