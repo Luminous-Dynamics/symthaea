@@ -1,0 +1,1131 @@
+{
+  "matrix_version": "0.1",
+  "date": "2026-11-29",
+  "description": "Complete directed non-identity transformation matrix for the seven Symthaea polyembodiment forms.",
+  "forms": [
+    "LivingConstellation",
+    "PuppetTheatre",
+    "MycelialBeing",
+    "Swarm",
+    "LivingInstrument",
+    "HearthCompanion",
+    "CognitiveMandala"
+  ],
+  "expected_directed_transformations": 42,
+  "invariant_fields": [
+    "event_id",
+    "canonical_cue_digest",
+    "policy_version",
+    "grant_id",
+    "privacy_class",
+    "evidence_grade",
+    "uncertainty",
+    "clock_domain_id",
+    "source_time_ns",
+    "effective_expiry_ns",
+    "user_control_capabilities",
+    "accessible_semantic_summary"
+  ],
+  "allowed_form_specific_changes": [
+    "form_specific_geometry",
+    "visual_grammar",
+    "layout",
+    "nonessential_animation_style",
+    "camera_preset"
+  ],
+  "transformation_count": 42,
+  "transformations": [
+    {
+      "transformation_id": "LivingConstellation__to__PuppetTheatre",
+      "source_form": "LivingConstellation",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingConstellation__to__MycelialBeing",
+      "source_form": "LivingConstellation",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingConstellation__to__Swarm",
+      "source_form": "LivingConstellation",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingConstellation__to__LivingInstrument",
+      "source_form": "LivingConstellation",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingConstellation__to__HearthCompanion",
+      "source_form": "LivingConstellation",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingConstellation__to__CognitiveMandala",
+      "source_form": "LivingConstellation",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__LivingConstellation",
+      "source_form": "PuppetTheatre",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__MycelialBeing",
+      "source_form": "PuppetTheatre",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__Swarm",
+      "source_form": "PuppetTheatre",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__LivingInstrument",
+      "source_form": "PuppetTheatre",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__HearthCompanion",
+      "source_form": "PuppetTheatre",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "PuppetTheatre__to__CognitiveMandala",
+      "source_form": "PuppetTheatre",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__LivingConstellation",
+      "source_form": "MycelialBeing",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__PuppetTheatre",
+      "source_form": "MycelialBeing",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__Swarm",
+      "source_form": "MycelialBeing",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__LivingInstrument",
+      "source_form": "MycelialBeing",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__HearthCompanion",
+      "source_form": "MycelialBeing",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "MycelialBeing__to__CognitiveMandala",
+      "source_form": "MycelialBeing",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__LivingConstellation",
+      "source_form": "Swarm",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__PuppetTheatre",
+      "source_form": "Swarm",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__MycelialBeing",
+      "source_form": "Swarm",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__LivingInstrument",
+      "source_form": "Swarm",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__HearthCompanion",
+      "source_form": "Swarm",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "Swarm__to__CognitiveMandala",
+      "source_form": "Swarm",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__LivingConstellation",
+      "source_form": "LivingInstrument",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__PuppetTheatre",
+      "source_form": "LivingInstrument",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__MycelialBeing",
+      "source_form": "LivingInstrument",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__Swarm",
+      "source_form": "LivingInstrument",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__HearthCompanion",
+      "source_form": "LivingInstrument",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "LivingInstrument__to__CognitiveMandala",
+      "source_form": "LivingInstrument",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__LivingConstellation",
+      "source_form": "HearthCompanion",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__PuppetTheatre",
+      "source_form": "HearthCompanion",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__MycelialBeing",
+      "source_form": "HearthCompanion",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__Swarm",
+      "source_form": "HearthCompanion",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__LivingInstrument",
+      "source_form": "HearthCompanion",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "HearthCompanion__to__CognitiveMandala",
+      "source_form": "HearthCompanion",
+      "target_form": "CognitiveMandala",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__LivingConstellation",
+      "source_form": "CognitiveMandala",
+      "target_form": "LivingConstellation",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__PuppetTheatre",
+      "source_form": "CognitiveMandala",
+      "target_form": "PuppetTheatre",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__MycelialBeing",
+      "source_form": "CognitiveMandala",
+      "target_form": "MycelialBeing",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__Swarm",
+      "source_form": "CognitiveMandala",
+      "target_form": "Swarm",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__LivingInstrument",
+      "source_form": "CognitiveMandala",
+      "target_form": "LivingInstrument",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    },
+    {
+      "transformation_id": "CognitiveMandala__to__HearthCompanion",
+      "source_form": "CognitiveMandala",
+      "target_form": "HearthCompanion",
+      "preserved_fields": [
+        "event_id",
+        "canonical_cue_digest",
+        "policy_version",
+        "grant_id",
+        "privacy_class",
+        "evidence_grade",
+        "uncertainty",
+        "clock_domain_id",
+        "source_time_ns",
+        "effective_expiry_ns",
+        "user_control_capabilities",
+        "accessible_semantic_summary"
+      ],
+      "allowed_changes": [
+        "form_specific_geometry",
+        "visual_grammar",
+        "layout",
+        "nonessential_animation_style",
+        "camera_preset"
+      ]
+    }
+  ]
+}
