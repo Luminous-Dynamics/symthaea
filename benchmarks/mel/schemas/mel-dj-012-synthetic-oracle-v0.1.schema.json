@@ -136,8 +136,8 @@
                   "likelihood_status",
                   "net_decision_value",
                   "hard_budgets_feasible",
-                  "receipt_bound",
-                  "addresses_scenario_set_gap"
+                  "addresses_scenario_set_gap",
+                  "evidence_receipt_id"
                 ],
                 "properties": {
                   "action_id": {
@@ -159,11 +159,12 @@
                   "hard_budgets_feasible": {
                     "type": "boolean"
                   },
-                  "receipt_bound": {
-                    "type": "boolean"
-                  },
                   "addresses_scenario_set_gap": {
                     "type": "boolean"
+                  },
+                  "evidence_receipt_id": {
+                    "type": "string",
+                    "minLength": 1
                   }
                 }
               }
