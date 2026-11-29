@@ -19,7 +19,7 @@ use symthaea_soma_bevy::SymthaeaSceneRendererPlugin;
 
 use leptos_bevy_canvas::prelude::{
     message_b2l, message_l2b, BevyMessageReceiver, BevyMessageSender,
-    LeptosBevyApp, LeptosChannelMessageSender, LeptosMessageSender,
+    LeptosBevyApp, LeptosChannelMessageSender, LeptosMessageReceiver, LeptosMessageSender,
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::PresentationPolicy;
@@ -259,17 +259,24 @@ const CANVAS_ID: &str = "symthaea-polyembodiment-canvas";
 #[component]
 pub fn EmbodimentViewport(
     #[prop(optional)] initial_policy: Option<PresentationPolicy>,
-    #[prop(optional)] children: Option<Children>,
+    #[prop(optional)] host_sender_ready: Option<WriteSignal<Option<ViewportHostSender>>>,
+    #[prop(optional)] ack_receiver_ready: Option<WriteSignal<Option<LeptosMessageReceiver<ViewportRendererAck>>>>,
 ) -> impl IntoView {
     let (host_sender, host_receiver) = message_l2b::<ViewportHostMessage>();
     let (ack_receiver, ack_sender) = message_b2l::<ViewportRendererAck>();
     let in_flight = Arc::new(AtomicBool::new(false));
-    provide_context(ViewportHostSender {
+    let host_sender = ViewportHostSender {
         sender: host_sender,
         in_flight,
-    });
-    provide_context(ack_receiver);
-    let child_views = children.map(|children| children());
+    };
+    if let Some(ready) = host_sender_ready {
+        ready.set(Some(host_sender));
+        on_cleanup(move || ready.set(None));
+    }
+    if let Some(ready) = ack_receiver_ready {
+        ready.set(Some(ack_receiver));
+        on_cleanup(move || ready.set(None));
+    }
 
     let init = move || init_bevy_app(host_receiver, ack_sender, initial_policy);
 
@@ -281,7 +288,6 @@ pub fn EmbodimentViewport(
             aria-describedby="symthaea-polyembodiment-status"
         >
             <h2>"Embodiment viewport"</h2>
-            {child_views}
             <p
                 id="symthaea-polyembodiment-status"
                 role="status"
