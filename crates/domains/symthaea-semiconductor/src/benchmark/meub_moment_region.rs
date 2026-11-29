@@ -106,6 +106,8 @@ pub struct MeubMomentRegionReportV1 {
 
 #[derive(Debug, Error)]
 pub enum MeubMomentRegionErrorV1 {
+    #[error(transparent)]
+    Rational(#[from] super::meub_moment_ambiguity::MeubMomentAmbiguityErrorV1),
     #[error("invalid MEUB moment-region input: {0}")]
     InvalidInput(String),
     #[error("exact rational arithmetic overflowed; no bound was produced")]
