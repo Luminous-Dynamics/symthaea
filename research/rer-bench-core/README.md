@@ -6,7 +6,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 - Exact SHA-256 verification for normalized UTF-8 artifacts.
 - Byte-span resolution with UTF-8 boundary validation and a location-bound span identity.
-- Claim/source relations defaulting to UNCLASSIFIED; classified relations require classifier identity, claim digest and evidence-prefix binding.
+- Claim/source relations defaulting to UNCLASSIFIED; an unclassified ResearchState relation rejects classifier provenance and quote-span fields, even when a separate extracted span is byte-valid. Classified relations require classifier identity, claim digest, evidence-prefix binding and the exact classifier-bound quote span.
 - Explicit separation of quote-byte identity from semantic relation.
 - A separate truth-adjudication receipt type bound to claim and evidence-prefix digests, with a same-classifier self-certification negative control. External authority authenticity and organizational independence remain upstream responsibilities.
 - Decision usability scoped to a concrete decision ID, policy ID and evidence-prefix digest; no context-free global usability flag.
@@ -16,7 +16,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
 
-The current reference suite contains 18 deterministic unit tests.
+The current reference suite contains 20 deterministic unit tests.
 
 ## Run
 
