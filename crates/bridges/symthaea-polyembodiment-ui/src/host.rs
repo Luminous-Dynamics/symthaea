@@ -521,6 +521,26 @@ mod tests {
     }
 
     #[test]
+    fn reused_grant_id_is_rejected_by_the_persistent_policy_history() {
+        let mut policy = policy(true);
+        let reused = ConsentGrant {
+            grant_id: "consent-v1".to_owned(),
+            session_id: SESSION.to_owned(),
+            clock_domain_id: CLOCK.to_owned(),
+            channel: OutputChannel::Visual,
+            destination: OutputDestination::LocalPrivate,
+            allowed_forms: EmbodimentForm::ALL.to_vec(),
+            expires_at_monotonic_ns: "700".to_owned(),
+            max_intensity: 0.5,
+        };
+
+        assert_eq!(
+            policy.grant(reused, "150", CLOCK),
+            Err(PolicyError::GrantIdReused)
+        );
+    }
+
+    #[test]
     fn source_clock_mismatch_is_rejected_before_policy_evaluation() {
         let mut stream = EmbodimentStreamValidator::new(SESSION).unwrap();
         let mut ledger = ledger();
