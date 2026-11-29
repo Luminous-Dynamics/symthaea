@@ -2,8 +2,12 @@
 
 //! Finite-horizon decision-value planner for sequential measurement.
 //!
-//! The plan tree describes hypothetical outcome branches. It does not claim
-//! those outcomes have been observed and does not update a live runtime belief.
+//! The planner emits hypothetical policy branches. The `runtime` module is a
+//! separate receipt-bound state machine: it accepts actual observations only
+//! after exact source/action/support/model/cost checks, then updates once and
+//! replans. Neither layer decodes audio or establishes perceptual truth.
+
+pub mod runtime;
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
