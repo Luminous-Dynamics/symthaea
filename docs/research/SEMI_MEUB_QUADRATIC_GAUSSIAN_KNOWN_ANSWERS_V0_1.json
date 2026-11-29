@@ -1,0 +1,107 @@
+{
+  "schema": "luminous.semi-bench.meub-quadratic-gaussian-known-answers.v0.1",
+  "status": "synthetic_analytic_known_answers_not_physical_measurement_data",
+  "one_dimensional": {
+    "case_id": "quadratic-gaussian-one-dimensional",
+    "distribution": "X ~ N(mu=0 nm, variance=4 nm^2)",
+    "model": "Y = 10 nm + 2*X + 0.5*(0.5 nm^-1)*X^2",
+    "expected": {
+      "output_mean_nm": 11,
+      "linear_variance_contribution_nm2": 16,
+      "quadratic_variance_contribution_nm2": 2,
+      "total_variance_nm2": 18,
+      "standard_uncertainty_nm": 4.242640687119285,
+      "first_order_linearized_variance_nm2": 16,
+      "first_order_variance_understatement_fraction": 0.11111111111111116
+    }
+  },
+  "two_output": {
+    "case_id": "quadratic-gaussian-two-output",
+    "source_mean_nm": [
+      0,
+      0
+    ],
+    "source_covariance_nm2": [
+      [
+        1,
+        0.3
+      ],
+      [
+        0.3,
+        4
+      ]
+    ],
+    "output_constants_nm": [
+      3,
+      5
+    ],
+    "linear_coefficients": [
+      [
+        1,
+        0.5
+      ],
+      [
+        -0.2,
+        1.2
+      ]
+    ],
+    "quadratic_hessians_per_nm": [
+      [
+        [
+          0.2,
+          0.05
+        ],
+        [
+          0.05,
+          0.1
+        ]
+      ],
+      [
+        [
+          0.1,
+          -0.02
+        ],
+        [
+          -0.02,
+          0.3
+        ]
+      ]
+    ],
+    "expected": {
+      "output_means_nm": [
+        3.315,
+        5.644
+      ],
+      "linear_covariance_contribution_nm2": [
+        [
+          2.3,
+          2.53
+        ],
+        [
+          2.53,
+          5.656
+        ]
+      ],
+      "quadratic_covariance_contribution_nm2": [
+        [
+          0.130025,
+          0.26496
+        ],
+        [
+          0.26496,
+          0.713736
+        ]
+      ],
+      "output_covariance_nm2": [
+        [
+          2.430025,
+          2.79496
+        ],
+        [
+          2.79496,
+          6.369736
+        ]
+      ]
+    }
+  }
+}
