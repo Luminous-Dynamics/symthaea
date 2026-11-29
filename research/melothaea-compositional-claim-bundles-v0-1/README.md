@@ -20,7 +20,7 @@ The scalar report hashes are computed over their assessment payloads using the M
 - Allowed: optional; changes are permitted but cannot earn required success credit.
 - Monitor: optional; report but do not gate.
 
-Required properties use strict all-of composition. One Contradicted required property makes the bundle Contradicted. Otherwise any Ambiguous/NotEstimable/Invalid required property makes the bundle Indeterminate. Only all-Supported required members yield logical Supported. Weighted means, majority votes and average confidence cannot compensate for a failed obligation.
+Required properties use strict all-of composition. One Contradicted required property makes the bundle Contradicted. Otherwise any Ambiguous/NotEstimable/Invalid required property makes the bundle Indeterminate. Any required Invalid member makes the bundle Invalid; otherwise any required Contradicted member makes it Contradicted; otherwise any required Ambiguous or NotEstimable member makes it Indeterminate. Only all-Supported required members yield logical Supported. Weighted means, majority votes and average confidence cannot compensate for a failed obligation.
 
 V0.1 allows one unique member per property ID per bundle and one source/output artifact pair.
 
@@ -33,10 +33,10 @@ A logical conjunction is not automatically a family-wise confirmatory result. A 
 - verifier authority and verification receipt;
 - registration time before any member measurement.
 
-This crate checks those fields and verifies that the family authority does not promote a scalar report that was not already Supported. It does not calculate Holm, simultaneous confidence intervals, cluster-level inference or adaptive-search correction; it does not authenticate external signatures. A missing or incomplete receipt blocks confirmatory status.
+This crate checks those fields and verifies that the family authority does not promote a scalar report that was not already Supported. Its maximum v0.1 status is ConfirmatoryReceiptBoundUnverified: it does not authenticate external signatures or verify the adjustment algorithm. A missing or incomplete receipt blocks confirmatory status.
 
 The upstream statistical authority is SYM-RSI-STAT-001 for cluster-aware metric-family correction, with MEL-HEAR-020 / #14373 for action-likelihood and EVSI calibration, and MEL-HEAR-005 / #14026 for performer × source-work sampling design. Do not substitute item-wise independent tests or a one-shot correction for adaptive model selection.
 
 ## Claim boundary
 
-Supported means every required scalar property report supports its assigned Preserve/Change obligation for the bound source/output artifacts. ConfirmatoryReceiptBoundUnverified additionally means the supplied family adjustment receipt covers the exact required members. It is not a universal musical similarity score, aesthetic judgment or proof outside the declared works, performers, methods and population.
+Supported means every required scalar property report supports its assigned Preserve/Change obligation for the bound source/output artifacts. ConfirmatoryReceiptBoundUnverified means only that a structurally complete family adjustment receipt is present and bound; it is not authenticated confirmation. It is not a universal musical similarity score, aesthetic judgment or proof outside the declared works, performers, methods and population.
