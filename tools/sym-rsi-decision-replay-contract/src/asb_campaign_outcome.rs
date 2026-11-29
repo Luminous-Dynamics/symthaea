@@ -144,6 +144,9 @@ pub struct AsBenchAttemptReceiptRefV1 {
     pub attempt_index: u32,
     pub request_payload_sha256: String,
     pub disposition: AsBenchAttemptDisposition,
+    /// Canonical Lab job ID from the adapter ledger. Replayed/idempotent requests
+    /// may legitimately share this identity while retaining distinct attempt IDs.
+    pub lab_job_id: Option<String>,
     pub lab_job_receipt_ref: Option<String>,
     pub lab_job_receipt_sha256: Option<String>,
     pub result_manifest_sha256: Option<String>,
@@ -165,7 +168,8 @@ impl AsBenchAttemptReceiptRefV1 {
         match self.disposition {
             AsBenchAttemptDisposition::NotSubmitted
             | AsBenchAttemptDisposition::RejectedBeforeSubmission => {
-                if self.lab_job_receipt_ref.is_some()
+                if self.lab_job_id.is_some()
+                    || self.lab_job_receipt_ref.is_some()
                     || self.lab_job_receipt_sha256.is_some()
                     || self.result_manifest_sha256.is_some()
                 {
@@ -185,8 +189,8 @@ impl AsBenchAttemptReceiptRefV1 {
                     "Lab API rejection receipt digest",
                     self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
                 )?;
-                if self.result_manifest_sha256.is_some() {
-                    return Err("Lab-rejected attempt cannot carry a result manifest".into());
+                if self.lab_job_id.is_some() || self.result_manifest_sha256.is_some() {
+                    return Err("Lab-rejected attempt cannot carry an accepted job ID or result manifest".into());
                 }
                 require_nonempty(
                     "Lab rejection reason",
@@ -194,6 +198,7 @@ impl AsBenchAttemptReceiptRefV1 {
                 )?;
             }
             AsBenchAttemptDisposition::Queued | AsBenchAttemptDisposition::Running => {
+                require_nonempty("accepted Lab job ID", self.lab_job_id.as_deref().unwrap_or_default())?;
                 require_nonempty(
                     "accepted Lab job receipt reference",
                     self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
@@ -207,6 +212,7 @@ impl AsBenchAttemptReceiptRefV1 {
                 }
             }
             AsBenchAttemptDisposition::Completed => {
+                require_nonempty("completed Lab job ID", self.lab_job_id.as_deref().unwrap_or_default())?;
                 require_nonempty(
                     "completed Lab job receipt reference",
                     self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
@@ -224,6 +230,7 @@ impl AsBenchAttemptReceiptRefV1 {
                 }
             }
             AsBenchAttemptDisposition::Failed => {
+                require_nonempty("failed Lab job ID", self.lab_job_id.as_deref().unwrap_or_default())?;
                 require_nonempty(
                     "failed Lab job receipt reference",
                     self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
@@ -252,10 +259,15 @@ impl AsBenchAttemptReceiptRefV1 {
                     self.lab_job_receipt_ref.as_deref(),
                     self.lab_job_receipt_sha256.as_deref(),
                 ) {
-                    (None, None) => {}
+                    (None, None) => {
+                        if self.lab_job_id.is_some() {
+                            return Err("timeout/abort cannot carry a job ID without a Lab receipt".into());
+                        }
+                    }
                     (Some(receipt_ref), Some(digest)) => {
                         require_nonempty("last observed Lab receipt reference", receipt_ref)?;
                         validate_sha256("last observed Lab receipt digest", digest)?;
+                        require_nonempty("last observed Lab job ID", self.lab_job_id.as_deref().unwrap_or_default())?;
                     }
                     _ => return Err("timeout/abort requires both Lab receipt reference and digest, or neither".into()),
                 }
@@ -275,6 +287,8 @@ pub struct AsBenchStageReceiptRefV1 {
     pub stage: u32,
     /// Attempt from the complete attempt ledger that supplied this stage's accepted result.
     pub attempt_id: String,
+    /// Canonical accepted Lab job identity, stable across idempotent replay submissions.
+    pub lab_job_id: String,
     /// Digest of the exact ordered POST /v1/experiments payload.
     pub request_payload_sha256: String,
     /// Opaque reference to the canonical Lab API/job receipt owned by the adapter.
@@ -291,6 +305,7 @@ impl AsBenchStageReceiptRefV1 {
             return Err("AS-Bench stage numbers start at one".into());
         }
         require_nonempty("stage attempt ID", &self.attempt_id)?;
+        require_nonempty("stage Lab job ID", &self.lab_job_id)?;
         require_nonempty("Lab API job receipt reference", &self.lab_job_receipt_ref)?;
         validate_sha256("stage request payload digest", &self.request_payload_sha256)?;
         validate_sha256("Lab API job receipt digest", &self.lab_job_receipt_sha256)?;
@@ -469,6 +484,7 @@ impl AsBenchCampaignOutcomeV1 {
         }
 
         let mut job_refs = HashSet::with_capacity(self.stage_receipts.len());
+        let mut job_ids_by_stage = HashSet::with_capacity(self.stage_receipts.len());
         let mut payload_digests = HashSet::with_capacity(self.stage_receipts.len());
         for (index, receipt) in self.stage_receipts.iter().enumerate() {
             receipt.validate()?;
@@ -482,6 +498,9 @@ impl AsBenchCampaignOutcomeV1 {
             if !job_refs.insert(receipt.lab_job_receipt_ref.as_str()) {
                 return Err("duplicate Lab API job receipt reference".into());
             }
+            if !job_ids_by_stage.insert((receipt.stage, receipt.lab_job_id.as_str())) {
+                return Err("duplicate stage job summary".into());
+            }
             if !payload_digests.insert(receipt.request_payload_sha256.as_str()) {
                 return Err("duplicate stage request payload digest".into());
             }
@@ -492,6 +511,7 @@ impl AsBenchCampaignOutcomeV1 {
                 .ok_or_else(|| "stage receipt does not reference an attempt in the campaign ledger".to_string())?;
             if matching_attempt.stage != receipt.stage
                 || matching_attempt.disposition != AsBenchAttemptDisposition::Completed
+                || matching_attempt.lab_job_id.as_deref() != Some(receipt.lab_job_id.as_str())
                 || matching_attempt.request_payload_sha256 != receipt.request_payload_sha256
                 || matching_attempt.lab_job_receipt_ref.as_deref()
                     != Some(receipt.lab_job_receipt_ref.as_str())
@@ -502,16 +522,35 @@ impl AsBenchCampaignOutcomeV1 {
             {
                 return Err("stage receipt does not match its completed attempt-ledger entry".into());
             }
-            let completed_for_stage = self
+            let completed_job_ids: BTreeSet<&str> = self
                 .attempt_receipts
                 .iter()
                 .filter(|attempt| {
                     attempt.stage == receipt.stage
                         && attempt.disposition == AsBenchAttemptDisposition::Completed
                 })
-                .count();
-            if completed_for_stage != 1 {
-                return Err("each stage must resolve to exactly one completed attempt".into());
+                .filter_map(|attempt| attempt.lab_job_id.as_deref())
+                .collect();
+            if completed_job_ids.len() != 1
+                || !completed_job_ids.contains(receipt.lab_job_id.as_str())
+            {
+                return Err("each stage must resolve to exactly one distinct completed Lab job".into());
+            }
+            let attempts_for_job: Vec<&AsBenchAttemptReceiptRefV1> = self
+                .attempt_receipts
+                .iter()
+                .filter(|attempt| {
+                    attempt.stage == receipt.stage
+                        && attempt.disposition == AsBenchAttemptDisposition::Completed
+                        && attempt.lab_job_id.as_deref() == Some(receipt.lab_job_id.as_str())
+                })
+                .collect();
+            if attempts_for_job.iter().any(|attempt| {
+                attempt.request_payload_sha256 != receipt.request_payload_sha256
+                    || attempt.result_manifest_sha256.as_deref()
+                        != Some(receipt.result_manifest_sha256.as_str())
+            }) {
+                return Err("idempotent attempts for one completed Lab job disagree on payload or result manifest".into());
             }
         }
 
@@ -742,6 +781,7 @@ mod tests {
             attempt_index: 1,
             request_payload_sha256: batch.payload_sha256().unwrap(),
             disposition: AsBenchAttemptDisposition::Completed,
+            lab_job_id: Some("job-1".into()),
             lab_job_receipt_ref: Some("asb-lab-job:job-1".into()),
             lab_job_receipt_sha256: Some(h('b')),
             result_manifest_sha256: Some(h('e')),
@@ -769,6 +809,7 @@ mod tests {
             stage_receipts: vec![AsBenchStageReceiptRefV1 {
                 stage: 1,
                 attempt_id: "attempt-stage-1-1".into(),
+                lab_job_id: "job-1".into(),
                 request_payload_sha256: batch.payload_sha256().unwrap(),
                 lab_job_receipt_ref: "asb-lab-job:job-1".into(),
                 lab_job_receipt_sha256: h('b'),
