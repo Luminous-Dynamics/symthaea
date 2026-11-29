@@ -40,7 +40,6 @@ pub use host::{
 #[derive(Message)]
 enum ViewportHostMessage {
     Submit(AuthorizedSceneSubmission),
-    InstallPolicy(PresentationPolicy),
     Clock(ReceiptStamp),
     PauseAndClear,
 }
@@ -59,17 +58,6 @@ pub struct ViewportHostSender(LeptosMessageSender<ViewportHostMessage>);
 impl ViewportHostSender {
     pub fn submit(&self, prepared: &PreparedViewportScene) -> Result<(), ViewportHostError> {
         self.0.send(ViewportHostMessage::Submit(prepared.clone_submission()))
-            .map_err(|_| ViewportHostError::ChannelClosed)
-    }
-
-    /// Install only a policy whose grant provenance has already been
-    /// authenticated by the host. PresentationPolicy itself is not an
-    /// authentication system.
-    pub fn install_authenticated_policy(
-        &self,
-        policy: PresentationPolicy,
-    ) -> Result<(), ViewportHostError> {
-        self.0.send(ViewportHostMessage::InstallPolicy(policy))
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
 
@@ -112,10 +100,6 @@ fn apply_viewport_host_messages(
                 } else {
                     diagnostics.last_error = None;
                 }
-            }
-            ViewportHostMessage::InstallPolicy(snapshot) => {
-                policy = Some(PresentationPolicyState::new(snapshot.clone()));
-                policy_changed = true;
             }
             ViewportHostMessage::Clock(stamp) => {
                 match stamp.monotonic_ns.parse::<u64>() {
@@ -193,14 +177,17 @@ const CANVAS_ID: &str = "symthaea-polyembodiment-canvas";
 /// low-frequency scene-submission channel without allowing UI messages to
 /// create or widen presentation grants.
 #[component]
-pub fn EmbodimentViewport(#[prop(optional)] children: Option<Children>) -> impl IntoView {
+pub fn EmbodimentViewport(
+    #[prop(optional)] initial_policy: Option<PresentationPolicy>,
+    #[prop(optional)] children: Option<Children>,
+) -> impl IntoView {
     let (host_sender, host_receiver) = message_l2b::<ViewportHostMessage>();
     let (ack_receiver, ack_sender) = message_b2l::<ViewportRendererAck>();
     provide_context(ViewportHostSender(host_sender));
     provide_context(ack_receiver);
     let child_views = children.map(|children| children());
 
-    let init = move || init_bevy_app(host_receiver, ack_sender);
+    let init = move || init_bevy_app(host_receiver, ack_sender, initial_policy);
 
     view! {
         <section
@@ -237,6 +224,7 @@ pub fn EmbodimentViewport(#[prop(optional)] children: Option<Children>) -> impl 
 fn init_bevy_app(
     host_receiver: BevyMessageReceiver<ViewportHostMessage>,
     ack_sender: BevyMessageSender<ViewportRendererAck>,
+    initial_policy: Option<PresentationPolicy>,
 ) -> App {
     let mut app = App::new();
     app.add_plugins(
@@ -251,6 +239,12 @@ fn init_bevy_app(
     )
     .add_plugins(SymthaeaSceneRendererPlugin);
     enqueue_host_receiver(&mut app, host_receiver, ack_sender);
+    if let Some(policy) = initial_policy {
+        // The parent application must authenticate grant provenance before
+        // passing this initial policy. The browser component is not an
+        // authentication boundary against compromised same-origin code.
+        app.insert_resource(PresentationPolicyState::new(policy));
+    }
 
     // Deliberately do not insert PresentationPolicyState, SceneClock samples,
     // or scene submissions here. The renderer's missing-policy path fails
