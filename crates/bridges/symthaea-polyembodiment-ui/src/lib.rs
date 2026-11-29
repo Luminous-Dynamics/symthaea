@@ -4,10 +4,10 @@
 
 //! Optional Leptos host for the Symthaea Soma Bevy renderer.
 //!
-//! This crate deliberately owns no presentation authority. It mounts the
-//! existing renderer with no policy, source clock, or scene submission. The
-//! renderer therefore has no authorized content to display until a future
-//! host integration explicitly supplies those resources.
+//! This crate deliberately owns no consent authority. The parent application
+//! may supply an already-authenticated initial policy and may submit opaque,
+//! prepared scene submissions. The viewport never creates grants from UI
+//! messages and never treats renderer acknowledgements as display evidence.
 //!
 //! The canvas bridge is transport/lifecycle infrastructure, not an
 //! authorization boundary or an independent presentation observer.
@@ -173,10 +173,11 @@ const CANVAS_ID: &str = "symthaea-polyembodiment-canvas";
 
 /// Accessible DOM shell around the interactive Bevy viewport.
 ///
-/// The DOM status is intentionally authoritative about the absence of an
-/// authorized scene. A future host integration must add a verified,
-/// low-frequency scene-submission channel without allowing UI messages to
-/// create or widen presentation grants.
+/// The DOM status is authoritative about whether the host has reported an
+/// active scene. Parent code may supply an initial policy; nested components
+/// can submit only PreparedViewportScene capabilities produced by the host
+/// policy pipeline. The bridge cannot authenticate consent provenance or
+/// defend against compromised same-origin application code.
 #[component]
 pub fn EmbodimentViewport(
     #[prop(optional)] initial_policy: Option<PresentationPolicy>,
@@ -204,7 +205,7 @@ pub fn EmbodimentViewport(
                 role="status"
                 aria-live="polite"
             >
-                "No scene is active. The renderer starts without a presentation policy, source clock, or scene submission; it therefore has no authorized content to display."
+                "No scene is active yet. A scene is displayed only after the parent host supplies an authorized policy, a prepared scene submission, and fresh source-clock samples."
             </p>
             <div
                 class="symthaea-polyembodiment-canvas-frame"
@@ -247,8 +248,8 @@ fn init_bevy_app(
         app.insert_resource(PresentationPolicyState::new(policy));
     }
 
-    // Deliberately do not insert PresentationPolicyState, SceneClock samples,
-    // or scene submissions here. The renderer's missing-policy path fails
-    // closed. Only the trusted host may construct authorized submissions.
+    // The optional initial policy is supplied only by the parent application
+    // after its consent-provenance checks. No source-clock sample or scene is
+    // installed here; the viewport remains hidden until those arrive.
     app
 }
