@@ -525,13 +525,14 @@ impl AsBenchCampaignOutcomeV1 {
                     return Err("NotStarted campaign cannot have stage receipts".into());
                 }
             }
-            CampaignLifecycleStatus::InProgress => {}
+            CampaignLifecycleStatus::InProgress => {
+                if all_stages_completed {
+                    return Err("all stages are complete; campaign must await adjudication".into());
+                }
+            }
             CampaignLifecycleStatus::AwaitingAdjudication => {
-                if !all_stages_completed
-                    || self.discovery_gate.verdict != GateVerdict::NotEvaluated
-                    || self.learning_gate.verdict != GateVerdict::NotEvaluated
-                {
-                    return Err("AwaitingAdjudication requires all stages and unevaluated gates".into());
+                if !all_stages_completed {
+                    return Err("AwaitingAdjudication requires all campaign stages to be complete".into());
                 }
             }
             CampaignLifecycleStatus::Completed => {
@@ -1074,6 +1075,25 @@ mod tests {
         value.attempt_receipts = vec![failed, completed];
         value.stage_receipts[0].attempt_id = "completed-attempt".into();
         assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn in_progress_cannot_claim_all_stages_are_complete() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.lifecycle_status = CampaignLifecycleStatus::InProgress;
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn awaiting_adjudication_can_carry_one_independent_gate_result() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
+        value.discovery_gate = gate(CampaignGate::Discovery, GateVerdict::Passed);
+        value.learning_gate = gate(CampaignGate::Learning, GateVerdict::NotEvaluated);
+        assert!(value.validate().is_ok());
+        assert!(!value.joint_pass());
     }
 
     #[test]
