@@ -22,7 +22,9 @@ use leptos_bevy_canvas::prelude::{
     LeptosBevyApp, LeptosChannelMessageSender, LeptosMessageReceiver, LeptosMessageSender,
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
-use symthaea_soma::embodiment_policy::{\n    ConsentGrant, OutputChannel, PresentationPolicy, PolicyError,\n};
+use symthaea_soma::embodiment_policy::{
+    ConsentGrant, OutputChannel, PresentationPolicy,
+};
 use symthaea_soma::embodiment_receipt::{NotSubmittedReason, PresentationReceipt, ReceiptStamp};
 use symthaea_soma_bevy::{
     LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
@@ -147,9 +149,107 @@ impl ViewportHostSender {
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
 
-    /// Fail closed and clear all renderer output. Resuming requires an
-    /// explicitly installed policy snapshot, not a UI toggle.
-    pub fn pause_and_clear(&self) -> Result<(), ViewportHostError> {
+    /// Mutate the host's policy and mirror the same operation to the
+    /// renderer's existing policy object. The policy instance is never
+    /// replaced, preserving its seen-grant and cancellation histories.
+    pub fn set_paused(
+        &self,
+        local_policy: &mut PresentationPolicy,
+        paused: bool,
+    ) -> Result<(), ViewportHostError> {
+        let previous = local_policy.clone();
+        local_policy.set_paused(paused);
+        if self.sender.send(ViewportHostMessage::Policy(
+            ViewportPolicyCommand::SetPaused(paused),
+        )).is_err() {
+            // A failed resume must not leave the local authority permissive.
+            if !paused {
+                *local_policy = previous;
+            }
+            return Err(ViewportHostError::ChannelClosed);
+        }
+        Ok(())
+    }
+
+    pub fn set_reduced_motion(
+        &self,
+        local_policy: &mut PresentationPolicy,
+        reduced_motion: bool,
+    ) -> Result<(), ViewportHostError> {
+        let previous = local_policy.clone();
+        local_policy.set_reduced_motion(reduced_motion);
+        if self.sender.send(ViewportHostMessage::Policy(
+            ViewportPolicyCommand::SetReducedMotion(reduced_motion),
+        )).is_err() {
+            if !reduced_motion {
+                *local_policy = previous;
+            }
+            return Err(ViewportHostError::ChannelClosed);
+        }
+        Ok(())
+    }
+
+    pub fn revoke_channel(
+        &self,
+        local_policy: &mut PresentationPolicy,
+        channel: OutputChannel,
+    ) -> Result<bool, ViewportHostError> {
+        let changed = local_policy.revoke_channel(channel);
+        self.sender.send(ViewportHostMessage::Policy(
+            ViewportPolicyCommand::RevokeChannel(channel),
+        )).map_err(|_| ViewportHostError::ChannelClosed)?;
+        Ok(changed)
+    }
+
+    pub fn cancel_event(
+        &self,
+        local_policy: &mut PresentationPolicy,
+        event_id: &str,
+    ) -> Result<(), ViewportHostError> {
+        local_policy.cancel_event(event_id)?;
+        self.sender.send(ViewportHostMessage::Policy(
+            ViewportPolicyCommand::CancelEvent(event_id.to_owned()),
+        )).map_err(|_| ViewportHostError::ChannelClosed)
+    }
+
+    /// Add a grant to the same local policy object and the Bevy-owned copy.
+    /// The parent must authenticate the consent provenance before this call.
+    /// Reusing an old grant ID remains rejected by each policy's grant history.
+    pub fn grant_authenticated(
+        &self,
+        local_policy: &mut PresentationPolicy,
+        grant: ConsentGrant,
+        clock: ReceiptStamp,
+    ) -> Result<(), ViewportHostError> {
+        let validated_clock = ReceiptStamp::new(
+            clock.clock_domain_id.clone(),
+            clock.monotonic_ns.clone(),
+        )?;
+        let previous = local_policy.clone();
+        local_policy.grant(
+            grant.clone(),
+            &validated_clock.monotonic_ns,
+            &validated_clock.clock_domain_id,
+        )?;
+        let command = ViewportPolicyCommand::Grant {
+            grant,
+            clock: validated_clock,
+        };
+        if self.sender.send(ViewportHostMessage::Policy(command)).is_err() {
+            *local_policy = previous;
+            return Err(ViewportHostError::ChannelClosed);
+        }
+        Ok(())
+    }
+
+    /// Fail closed locally and remotely, then clear the renderer queue. A
+    /// disconnected channel leaves local policy paused; actual display stop
+    /// remains unobserved until the independent observer reports it.
+    pub fn pause_and_clear(
+        &self,
+        local_policy: &mut PresentationPolicy,
+    ) -> Result<(), ViewportHostError> {
+        self.set_paused(local_policy, true)?;
         self.sender.send(ViewportHostMessage::PauseAndClear)
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
