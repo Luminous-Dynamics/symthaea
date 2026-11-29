@@ -482,27 +482,41 @@ fn validate_session(session: &ExecutionSessionV1) -> Result<(), RuntimeError> {
         ExecutionStatusV1::Active => {
             if session.current_plan.as_ref().and_then(plan_action).is_none()
                 || session.terminal_decision.is_some()
+                || cumulative_cost > session.contract.problem.resource_budget + EPS
             {
                 return Err(RuntimeError::InvalidSession);
             }
         }
         ExecutionStatusV1::Stopped => {
             if session.current_plan.as_ref().and_then(plan_action).is_some()
-                || session.terminal_decision.is_none()
+                || cumulative_cost > session.contract.problem.resource_budget + EPS
             {
                 return Err(RuntimeError::InvalidSession);
             }
         }
         ExecutionStatusV1::BudgetExceeded => {
-            if session.current_plan.is_some() || session.terminal_decision.is_none() {
+            if session.current_plan.is_some()
+                || cumulative_cost <= session.contract.problem.resource_budget + EPS
+            {
                 return Err(RuntimeError::InvalidSession);
             }
         }
         ExecutionStatusV1::LikelihoodContradiction => {
-            if session.current_plan.is_some() || session.terminal_decision.is_some() {
+            if session.current_plan.is_some()
+                || session.history.last().is_none_or(|entry| entry.outcome_probability_mass > 0.0)
+            {
                 return Err(RuntimeError::InvalidSession);
             }
         }
+    }
+    let expected_terminal = match session.status {
+        ExecutionStatusV1::Stopped | ExecutionStatusV1::BudgetExceeded => {
+            Some(terminal_decision(&session.contract.problem, &session.posterior)?)
+        }
+        ExecutionStatusV1::Active | ExecutionStatusV1::LikelihoodContradiction => None,
+    };
+    if session.terminal_decision != expected_terminal {
+        return Err(RuntimeError::InvalidSession);
     }
     Ok(())
 }
