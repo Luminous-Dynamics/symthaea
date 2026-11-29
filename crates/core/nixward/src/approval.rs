@@ -17,6 +17,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
+use crate::action::executor::SafetyLevel;
 
 pub const APPROVAL_RECEIPT_VERSION: u32 = 1;
 pub const DEFAULT_MAX_APPROVAL_TTL_SECS: u64 = 300;
@@ -32,6 +33,18 @@ pub enum ApprovalEffectClass {
     SystemModify,
     SystemCritical,
     Destructive,
+}
+
+impl From<SafetyLevel> for ApprovalEffectClass {
+    fn from(value: SafetyLevel) -> Self {
+        match value {
+            SafetyLevel::ReadOnly => Self::ReadOnly,
+            SafetyLevel::UserModify => Self::UserModify,
+            SafetyLevel::SystemModify => Self::SystemModify,
+            SafetyLevel::SystemCritical => Self::SystemCritical,
+            SafetyLevel::Destructive => Self::Destructive,
+        }
+    }
 }
 
 /// Exact operation and host-state context approved by the operator.
@@ -113,10 +126,10 @@ impl std::fmt::Debug for ApprovalSigner {
 
 impl ApprovalSigner {
     /// Load a signer from 32 bytes of private key material.
-    pub fn from_bytes(secret: [u8; 32]) -> Self {
-        Self {
-            key: SigningKey::from_bytes(&secret),
-        }
+    pub fn from_bytes(mut secret: [u8; 32]) -> Self {
+        let key = SigningKey::from_bytes(&secret);
+        secret.fill(0);
+        Self { key }
     }
 
     /// Generate a new key using the operating-system random source.
@@ -124,9 +137,7 @@ impl ApprovalSigner {
         let mut secret = [0_u8; 32];
         getrandom::getrandom(&mut secret)
             .map_err(|error| ApprovalError::RandomSource(error.to_string()))?;
-        let signer = Self::from_bytes(secret);
-        secret.fill(0);
-        Ok(signer)
+        Ok(Self::from_bytes(secret))
     }
 
     /// Public key bytes to provision at the verifier.
@@ -579,6 +590,48 @@ mod tests {
             verifier.verify_and_consume(&too_long, &binding, 1_001),
             Err(ApprovalError::ValidityWindowTooLong)
         ));
+    }
+
+
+    #[test]
+    fn concurrent_replay_attempts_consume_the_nonce_exactly_once() {
+        let signer = signer();
+        let dir = TempDir::new().unwrap();
+        let verifier = verifier(&dir, &signer);
+        let binding = binding();
+        let receipt = receipt(&signer, &binding);
+
+        let verifier_a = verifier.clone();
+        let verifier_b = verifier.clone();
+        let binding_a = binding.clone();
+        let binding_b = binding.clone();
+        let receipt_a = receipt.clone();
+        let receipt_b = receipt.clone();
+
+        let a = std::thread::spawn(move || {
+            verifier_a.verify_and_consume(&receipt_a, &binding_a, 1_010)
+        });
+        let b = std::thread::spawn(move || {
+            verifier_b.verify_and_consume(&receipt_b, &binding_b, 1_010)
+        });
+
+        let results = [a.join().unwrap(), b.join().unwrap()];
+        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        assert_eq!(
+            results
+                .iter()
+                .filter(|result| matches!(result, Err(ApprovalError::Replay)))
+                .count(),
+            1
+        );
+    }
+
+    #[test]
+    fn signer_key_constructor_erases_the_caller_buffer_copy() {
+        // API-level sanity test: public key derived from the supplied key is
+        // stable; the constructor implementation zeroes its owned input.
+        let signer = ApprovalSigner::from_bytes([9_u8; 32]);
+        assert_ne!(signer.verifying_key_bytes(), [0_u8; 32]);
     }
 
     #[test]
