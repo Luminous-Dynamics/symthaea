@@ -466,14 +466,37 @@ mod tests {
         assert_eq!(report.status, AospcEvaluationStatusV1::Evaluated);
     }
 
+    /// Independent closed form for threshold=2 under pi(0)=a and pi(1)=b.
+    /// State 0 survives one wafer with x=1-a*p; state 1 survives with y=1-b*p.
+    /// This does not call the production dynamic-programming transition.
+    fn threshold_two_closed_form(
+        horizon: u64,
+        positive_probability: f64,
+        pi_zero: f64,
+        pi_one: f64,
+    ) -> f64 {
+        let x = 1.0 - pi_zero * positive_probability;
+        let y = 1.0 - pi_one * positive_probability;
+        let x_t = x.powf(horizon as f64);
+        let y_t = y.powf(horizon as f64);
+        let state_one = if (pi_one - pi_zero).abs() <= f64::EPSILON {
+            horizon as f64 * pi_zero * positive_probability
+                * x.powf(horizon.saturating_sub(1) as f64)
+        } else {
+            pi_zero / (pi_one - pi_zero) * (x_t - y_t)
+        };
+        1.0 - x_t - state_one
+    }
+
     #[test]
     fn adaptive_inspection_policy_changes_exposure_clock_alarm_probability() {
         let constant = evaluate_aospc_bernoulli_v1(&input(vec![0.1, 0.1])).unwrap();
         let escalating = evaluate_aospc_bernoulli_v1(&input(vec![0.1, 0.8])).unwrap();
-        assert!(
-            escalating.in_control_false_alarm_probability_by_horizon.unwrap()
-                > constant.in_control_false_alarm_probability_by_horizon.unwrap()
-        );
+        let constant_alarm = constant.in_control_false_alarm_probability_by_horizon.unwrap();
+        let escalating_alarm = escalating.in_control_false_alarm_probability_by_horizon.unwrap();
+        assert!((constant_alarm - threshold_two_closed_form(100, 0.01, 0.1, 0.1)).abs() < 1.0e-12);
+        assert!((escalating_alarm - threshold_two_closed_form(100, 0.01, 0.1, 0.8)).abs() < 1.0e-12);
+        assert!(escalating_alarm > constant_alarm);
         assert!(
             escalating.expected_inspections_until_alarm_or_horizon.unwrap()
                 > constant.expected_inspections_until_alarm_or_horizon.unwrap()
