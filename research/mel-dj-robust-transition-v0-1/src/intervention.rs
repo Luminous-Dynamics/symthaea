@@ -11,6 +11,16 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
+fn deserialize_required_option<'de, D, T>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    Option::<T>::deserialize(deserializer)
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ControlValue {
@@ -48,6 +58,7 @@ pub struct PlanSnapshot {
     pub scenario_set_receipt_id: String,
     pub decision_receipt_id: String,
     pub decision_disposition: Disposition,
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub conditional_selection_receipt_id: Option<String>,
     pub renderer_digest: String,
     pub renderer_config_digest: String,
@@ -60,8 +71,10 @@ pub struct InterventionSpec {
     pub intervention_id: String,
     pub baseline: PlanSnapshot,
     pub candidate: PlanSnapshot,
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub target_control_path: Option<String>,
     pub dependency_paths: Vec<String>,
+    #[serde(deserialize_with = "deserialize_required_option")]
     pub dependency_closure_receipt_id: Option<String>,
 }
 
@@ -509,10 +522,14 @@ mod tests {
         intervention_id: String,
         baseline: PlanSnapshot,
         candidate: PlanSnapshot,
+        #[serde(deserialize_with = "deserialize_required_option")]
         target_control_path: Option<String>,
         dependency_paths: Vec<String>,
+        #[serde(deserialize_with = "deserialize_required_option")]
         dependency_closure_receipt_id: Option<String>,
+        #[serde(deserialize_with = "deserialize_required_option")]
         expected_disposition: Option<InterventionDisposition>,
+        #[serde(deserialize_with = "deserialize_required_option")]
         expected_error: Option<InterventionErrorCode>,
         #[serde(default)]
         expected_equivalent_to_case_id: Option<String>,
