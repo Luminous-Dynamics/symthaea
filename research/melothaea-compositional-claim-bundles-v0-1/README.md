@@ -39,4 +39,4 @@ The upstream statistical authority is SYM-RSI-STAT-001 for cluster-aware metric-
 
 ## Claim boundary
 
-Supported means every required scalar property report supports its assigned Preserve/Change obligation for the bound source/output artifacts. ConfirmatoryQualified additionally means the supplied family adjustment receipt covers the exact required members. It is not a universal musical similarity score, aesthetic judgment or proof outside the declared works, performers, methods and population.
+Supported means every required scalar property report supports its assigned Preserve/Change obligation for the bound source/output artifacts. ConfirmatoryReceiptBoundUnverified additionally means the supplied family adjustment receipt covers the exact required members. It is not a universal musical similarity score, aesthetic judgment or proof outside the declared works, performers, methods and population.
