@@ -5,6 +5,7 @@
 //! access hidden truth, issue receipts, or authorize benchmark promotion.
 
 pub mod api_contract;
+pub mod attempt_ledger;
 pub mod job_lifecycle;
 pub use job_lifecycle::{JobContractError, JobStatus, LabJob};
 
