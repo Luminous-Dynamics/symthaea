@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json",
+  "title": "MEL-DJ-012 Synthetic Scenario Oracle Fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fixture_kind",
+    "claim_ceiling",
+    "note",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-dj-012-synthetic-oracle-v0.1"
+    },
+    "fixture_kind": {
+      "const": "synthetic_exact_scenario_envelope"
+    },
+    "claim_ceiling": {
+      "const": "algorithmic_disposition_correctness_only"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "purpose",
+          "joint_scenarios",
+          "measurement",
+          "expected_disposition",
+          "expected_reason_codes"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "enum": [
+              "conditional_qualification",
+              "robust_qualification",
+              "hard_infeasibility",
+              "evidence_acquisition",
+              "calibration_negative_control",
+              "non_estimability",
+              "joint_scenario_support",
+              "determinism"
+            ]
+          },
+          "joint_scenarios": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scenario_id",
+                "hypothesis_ids",
+                "hard_constraints_pass",
+                "required_claims_supported"
+              ],
+              "properties": {
+                "scenario_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "hypothesis_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "hard_constraints_pass": {
+                  "type": "boolean"
+                },
+                "required_claims_supported": {
+                  "type": "boolean"
+                },
+                "failure_code": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "measurement": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "status",
+              "positive_decision_value",
+              "hard_budgets_feasible"
+            ],
+            "properties": {
+              "status": {
+                "enum": [
+                  "not_requested",
+                  "calibrated_in_domain",
+                  "uncalibrated",
+                  "invalid"
+                ]
+              },
+              "positive_decision_value": {
+                "type": "boolean"
+              },
+              "hard_budgets_feasible": {
+                "type": "boolean"
+              }
+            }
+          },
+          "expected_disposition": {
+            "enum": [
+              "RobustlyQualified",
+              "ConditionallyQualified",
+              "EvidenceAcquisitionRecommended",
+              "Abstained"
+            ]
+          },
+          "expected_reason_codes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected_equivalent_to_case_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}
