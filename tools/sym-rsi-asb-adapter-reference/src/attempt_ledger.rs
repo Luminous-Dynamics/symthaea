@@ -155,7 +155,7 @@ impl AttemptRecordV1 {
             }
             AttemptDisposition::JobObserved => {
                 require_lab_receipt(self)?;
-                if self.job_id.as_deref().is_none_or(str::is_empty) {
+                if self.job_id.as_deref().is_none_or(|job_id| job_id.trim().is_empty()) {
                     return Err(AttemptLedgerError::MissingJobId);
                 }
                 let status = self.job_status.ok_or(AttemptLedgerError::MissingJobStatus)?;
@@ -358,7 +358,7 @@ fn require_reason(value: Option<&str>) -> Result<(), AttemptLedgerError> {
 }
 
 fn require_lab_receipt(attempt: &AttemptRecordV1) -> Result<(), AttemptLedgerError> {
-    if attempt.lab_receipt_ref.as_deref().is_none_or(str::is_empty) {
+    if attempt.lab_receipt_ref.as_deref().is_none_or(|receipt_ref| receipt_ref.trim().is_empty()) {
         return Err(AttemptLedgerError::MissingLabReceipt);
     }
     validate_sha256(
@@ -507,6 +507,20 @@ mod tests {
             value.validate(),
             Err(AttemptLedgerError::PreSubmissionHasLabMetadata)
         );
+    }
+
+    #[test]
+    fn whitespace_only_job_and_receipt_ids_are_rejected() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        value.job_status = Some(JobStatus::Running);
+        value.lab_receipt_ref = Some("   ".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        value.job_id = Some("job-1".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::MissingLabReceipt));
+
+        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
+        value.job_id = Some("   ".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::MissingJobId));
     }
 
     #[test]
