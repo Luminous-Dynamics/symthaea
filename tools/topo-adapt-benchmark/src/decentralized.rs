@@ -773,6 +773,254 @@ mod tests {
         }
     }
 
+    #[derive(Clone)]
+    struct ReferencePolicy {
+        messages: BTreeMap<String, Option<String>>,
+        actions: BTreeMap<(String, Option<String>), String>,
+    }
+
+    fn reference_message_tables(
+        agent: &AgentSpec,
+        observations: &[String],
+        index: usize,
+        current: &mut BTreeMap<String, Option<String>>,
+        output: &mut Vec<BTreeMap<String, Option<String>>>,
+    ) {
+        if index == observations.len() {
+            output.push(current.clone());
+            return;
+        }
+
+        let observation_id = &observations[index];
+        current.insert(observation_id.clone(), None);
+        reference_message_tables(agent, observations, index + 1, current, output);
+
+        let mut matching: Vec<&MessageOption> = agent
+            .outgoing_messages
+            .iter()
+            .filter(|message| message.observation_id == *observation_id)
+            .collect();
+        matching.sort_by(|left, right| left.id.cmp(&right.id));
+        for message in matching {
+            current.insert(observation_id.clone(), Some(message.id.clone()));
+            reference_message_tables(agent, observations, index + 1, current, output);
+        }
+        current.remove(observation_id);
+    }
+
+    fn reference_action_tables(
+        agent: &AgentSpec,
+        signals: &[(String, Option<String>)],
+        index: usize,
+        current: &mut BTreeMap<(String, Option<String>), String>,
+        output: &mut Vec<BTreeMap<(String, Option<String>), String>>,
+    ) {
+        if index == signals.len() {
+            output.push(current.clone());
+            return;
+        }
+
+        let signal = signals[index].clone();
+        let mut actions: Vec<&AgentAction> = agent.actions.iter().collect();
+        actions.sort_by(|left, right| left.id.cmp(&right.id));
+        for action in actions {
+            current.insert(signal.clone(), action.id.clone());
+            reference_action_tables(agent, signals, index + 1, current, output);
+        }
+        current.remove(&signal);
+    }
+
+    /// Test-only exhaustive policy-table generator. It deliberately does not
+    /// call the implementation's policy_space or enumerate_agent_policies.
+    fn independent_reference_policies(
+        game: &TwoAgentGame,
+        agent_index: usize,
+    ) -> Vec<ReferencePolicy> {
+        let agent = &game.agents[agent_index];
+        let other = &game.agents[1 - agent_index];
+        let mut observations = agent.observation_ids.clone();
+        observations.sort();
+        observations.dedup();
+
+        let mut message_tables = Vec::new();
+        reference_message_tables(
+            agent,
+            &observations,
+            0,
+            &mut BTreeMap::new(),
+            &mut message_tables,
+        );
+
+        let mut payloads: Vec<String> = other
+            .outgoing_messages
+            .iter()
+            .filter(|message| message.delay_units <= game.communication_deadline_units)
+            .map(|message| message.payload_id.clone())
+            .collect();
+        payloads.sort();
+        payloads.dedup();
+
+        let mut signals = Vec::new();
+        for observation_id in &observations {
+            signals.push((observation_id.clone(), None));
+            for payload in &payloads {
+                signals.push((observation_id.clone(), Some(payload.clone())));
+            }
+        }
+
+        let mut action_tables = Vec::new();
+        reference_action_tables(
+            agent,
+            &signals,
+            0,
+            &mut BTreeMap::new(),
+            &mut action_tables,
+        );
+
+        let mut policies = Vec::new();
+        for messages in message_tables {
+            for actions in &action_tables {
+                policies.push(ReferencePolicy {
+                    messages: messages.clone(),
+                    actions: actions.clone(),
+                });
+                assert!(
+                    policies.len() <= MAX_POLICIES_PER_AGENT,
+                    "test reference policy cap exceeded"
+                );
+            }
+        }
+        policies
+    }
+
+    /// Independently evaluate one pair of local policy tables directly from
+    /// the declared game rows. This does not call the implementation's
+    /// action-preservation or message-evaluation helpers.
+    fn independent_reference_pair_viable(
+        game: &TwoAgentGame,
+        policy_a: &ReferencePolicy,
+        policy_b: &ReferencePolicy,
+    ) -> bool {
+        let policies = [policy_a, policy_b];
+
+        for state in game.states.iter().filter(|state| !state.terminal) {
+            if !state.admissible {
+                return false;
+            }
+
+            let mut selected_messages: [Option<&MessageOption>; 2] = [None, None];
+            let mut message_debit = 0u64;
+            for index in 0..2 {
+                let observation_id = &state.local_observation_ids[index];
+                let Some(message_id) = policies[index].messages.get(observation_id) else {
+                    return false;
+                };
+                if let Some(message_id) = message_id {
+                    let Some(message) = game.agents[index]
+                        .outgoing_messages
+                        .iter()
+                        .find(|candidate| candidate.id == *message_id)
+                    else {
+                        return false;
+                    };
+                    if message.observation_id != *observation_id {
+                        return false;
+                    }
+                    let Some(next_debit) = message_debit.checked_add(message.cost_units) else {
+                        return false;
+                    };
+                    message_debit = next_debit;
+                    selected_messages[index] = Some(message);
+                }
+            }
+
+            let message_to_a = selected_messages[1]
+                .filter(|message| message.delay_units <= game.communication_deadline_units)
+                .map(|message| message.payload_id.clone());
+            let message_to_b = selected_messages[0]
+                .filter(|message| message.delay_units <= game.communication_deadline_units)
+                .map(|message| message.payload_id.clone());
+
+            let Some(action_a_id) = policies[0]
+                .actions
+                .get(&(state.local_observation_ids[0].clone(), message_to_a))
+            else {
+                return false;
+            };
+            let Some(action_b_id) = policies[1]
+                .actions
+                .get(&(state.local_observation_ids[1].clone(), message_to_b))
+            else {
+                return false;
+            };
+
+            let Some(action_a) = game.agents[0]
+                .actions
+                .iter()
+                .find(|action| action.id == *action_a_id)
+            else {
+                return false;
+            };
+            let Some(action_b) = game.agents[1]
+                .actions
+                .iter()
+                .find(|action| action.id == *action_b_id)
+            else {
+                return false;
+            };
+            let Some(transition) = state.transitions.iter().find(|candidate| {
+                candidate.action_a_id == *action_a_id
+                    && candidate.action_b_id == *action_b_id
+            }) else {
+                return false;
+            };
+
+            let Some(fixed_debit) = state
+                .maintenance_cost_units
+                .checked_add(message_debit)
+                .and_then(|value| value.checked_add(action_a.cost_units))
+                .and_then(|value| value.checked_add(action_b.cost_units))
+            else {
+                return false;
+            };
+
+            for outcome in &transition.outcomes {
+                let Some(next_state) = game
+                    .states
+                    .iter()
+                    .find(|candidate| candidate.id == outcome.next_state_id)
+                else {
+                    return false;
+                };
+                let Some(total_debit) = fixed_debit.checked_add(outcome.resource_debit_units) else {
+                    return false;
+                };
+                if !next_state.terminal
+                    || !next_state.admissible
+                    || total_debit > game.budget_limit_units
+                    || game.budget_limit_units - total_debit
+                        < game.minimum_terminal_reserve_units
+                {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    fn independent_reference_has_decentralized_policy(game: &TwoAgentGame) -> bool {
+        let policies_a = independent_reference_policies(game, 0);
+        let policies_b = independent_reference_policies(game, 1);
+        for policy_a in &policies_a {
+            for policy_b in &policies_b {
+                if independent_reference_pair_viable(game, policy_a, policy_b) {
+                    return true;
+                }
+            }
+        }
+        false
+    }
+
     #[test]
     fn centralized_viability_does_not_imply_decentralized_viability() {
         let input = game(1, 2, 0, false, false);
@@ -903,6 +1151,37 @@ mod tests {
         let report = input.solve_two_agent_one_step().expect("valid support");
         assert!(!report.all_initial_states_centrally_viable);
         assert!(!report.all_initial_states_decentralized_viable);
+    }
+
+    #[test]
+    fn independent_policy_table_reference_matches_solver_on_tiny_parameter_sweep() {
+        for message_delay in [0_u64, 1] {
+            for budget in 0_u64..=3 {
+                for reserve in 0_u64..=budget {
+                    for common_central_observation in [false, true] {
+                        for same_action_works in [false, true] {
+                            let input = game(
+                                message_delay,
+                                budget,
+                                reserve,
+                                common_central_observation,
+                                same_action_works,
+                            );
+                            let implementation = input
+                                .solve_two_agent_one_step()
+                                .expect("valid parameterized game");
+                            let independent =
+                                independent_reference_has_decentralized_policy(&input);
+                            assert_eq!(
+                                implementation.all_initial_states_decentralized_viable,
+                                independent,
+                                "delay={message_delay}, budget={budget}, reserve={reserve}, central_alias={common_central_observation}, shared_action={same_action_works}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]
