@@ -81,12 +81,13 @@ pub use dtco_manifest::{
 
 pub use meub_moment_ambiguity::{
     evaluate_meub_moment_ambiguity_v1, solve_meub_moment_ambiguity_v1,
-    verify_meub_moment_ambiguity_report_v1, verify_report_digest_v1,
-    MeubEvidenceQualificationV1, MeubEvidenceReferenceV1, MeubMomentAmbiguityErrorV1,
-    MeubMomentAmbiguityInputV1, MeubMomentAmbiguityReportV1,
-    MeubMomentAmbiguityStatusV1, MeubMomentSupportPointV1, RationalV1,
-    MEUB_MOMENT_AMBIGUITY_INPUT_SCHEMA_V1, MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1,
-    MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1, MEUB_MOMENT_AMBIGUITY_REPORT_SCHEMA_V1,
+    verify_meub_moment_ambiguity_report_v1, verify_optimality_certificates_v1,
+    verify_report_digest_v1, MeubEvidenceQualificationV1, MeubEvidenceReferenceV1,
+    MeubMomentAmbiguityErrorV1, MeubMomentAmbiguityInputV1, MeubMomentAmbiguityReportV1,
+    MeubMomentAmbiguityStatusV1, MeubMomentDualCertificateV1, MeubMomentSupportPointV1,
+    RationalV1, MEUB_MOMENT_AMBIGUITY_INPUT_SCHEMA_V1,
+    MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1, MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1,
+    MEUB_MOMENT_AMBIGUITY_REPORT_SCHEMA_V1,
 };
 
 pub use meub_quadratic_gaussian::{
