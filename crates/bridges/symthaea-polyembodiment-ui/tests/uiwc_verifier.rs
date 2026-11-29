@@ -57,6 +57,25 @@ fn evaluate_case(case: &Value) -> &'static str {
         }
     }
 
+    // Policy versions are monotonic even when a case contains no frame.
+    if let Some(changes) = case.get("policy_changes").and_then(Value::as_array) {
+        for change in changes {
+            let Some(previous_version) =
+                change.get("prior_policy_version").and_then(Value::as_u64)
+            else {
+                return "reject";
+            };
+            let Some(next_version) =
+                change.get("policy_version").and_then(Value::as_u64)
+            else {
+                return "reject";
+            };
+            if next_version <= previous_version {
+                return "reject";
+            }
+        }
+    }
+
     let frame = case.get("frame").filter(|value| !value.is_null());
     if let Some(frame) = frame {
         for field in SEMANTIC_FIELDS {
@@ -122,7 +141,7 @@ fn evaluate_case(case: &Value) -> &'static str {
             let Some(observed_at_ns) = observer.get("at_ns").and_then(Value::as_u64) else {
                 return "reject";
             };
-            let Some(presented_at_ns) = frame.get("presented_at_ns").and_then(Value::as_u64) else {
+            let Some(submitted_at_ns) = frame.get("submitted_at_ns").and_then(Value::as_u64) else {
                 return "reject";
             };
             let Some(expiry_ns) = frame.get("effective_expiry_ns").and_then(Value::as_u64) else {
