@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "tools/eqc-lifecycle-reference/**"
+      - "docs/research/eqc-capability-lifecycle-episode-v0.1.schema.json"
+      - "docs/research/eqc-capability-lifecycle-episode-v0.1.json"
       - ".github/workflows/eqc-lifecycle-reference.yml"
   push:
     branches:
@@ -33,6 +35,28 @@ jobs:
         with:
           toolchain: "1.96.0"
           components: rustfmt, clippy
+
+
+      - name: Check episode schema and fixture JSON
+        run: |
+          jq -e '."$schema" == "https://json-schema.org/draft/2020-12/schema" and .type == "object" and .additionalProperties == false' docs/research/eqc-capability-lifecycle-episode-v0.1.schema.json > /dev/null
+          jq -e '.schema == "luminous.eqc.capability-lifecycle-episode.v0.1" and .fixture_notice == "SYNTHETIC_PROTOCOL_FIXTURE_NOT_RESULTS"' docs/research/eqc-capability-lifecycle-episode-v0.1.json > /dev/null
+
+      - name: Check fixture graph and predicate references
+        run: |
+          jq -e '
+            . as $episode
+            | ($episode.claim.predicates | map(.predicate_id)) as $predicates
+            | ($episode.dependency_graph.nodes | map(.node_id)) as $nodes
+            | all($episode.dependency_graph.edges[];
+                (.from_node_id as $id | ($nodes | index($id)) != null)
+                and (.to_node_id as $id | ($nodes | index($id)) != null)
+                and all(.predicate_ids[]; . as $id | ($predicates | index($id)) != null))
+            and all($episode.event_stream[];
+                all(.target_node_ids[]; . as $id | ($nodes | index($id)) != null))
+            and all($episode.available_revalidations[];
+                all(.predicate_coverage[]; . as $id | ($predicates | index($id)) != null))
+          ' docs/research/eqc-capability-lifecycle-episode-v0.1.json > /dev/null
 
       - name: Format check
         working-directory: tools/eqc-lifecycle-reference
