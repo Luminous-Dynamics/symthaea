@@ -2127,24 +2127,27 @@ mod tests {
 
     #[test]
     fn source_extractions_preserve_source_local_spans_and_digest_domains() {
-        let body = "Rust is a systems programming language. A neutral separator sentence. Rust is a systems programming language.";
-        let sentence = "Rust is a systems programming language";
-        let first_start = body.find(sentence).unwrap();
-        let second_start = body.rfind(sentence).unwrap();
-        let first_span = super::super::extractor::ExtractedClaim {
-            text: sentence.to_string(),
-            byte_start: first_start,
-            byte_end: first_start + sentence.len(),
-        };
-        let second_span = super::super::extractor::ExtractedClaim {
-            text: sentence.to_string(),
-            byte_start: second_start,
-            byte_end: second_start + sentence.len(),
-        };
+        let html = r#"
+        <html><body><article>
+          <p>Rust is a systems programming language. A neutral separator sentence has sufficient length.</p>
+          <p>Rust is a systems programming language.</p>
+        </article></body></html>
+        "#;
+        let extractor = ContentExtractor::new();
+        let extraction = extractor
+            .extract(html, "https://source-a.example/final")
+            .unwrap();
+        let repeated_claim = "Rust is a systems programming language";
+        let repeated_spans: Vec<_> = extraction
+            .claim_spans
+            .iter()
+            .filter(|span| span.text == repeated_claim)
+            .collect();
+        assert_eq!(repeated_spans.len(), 2);
+        assert_ne!(repeated_spans[0].byte_start, repeated_spans[1].byte_start);
 
-        let raw_response = b"<html><body>raw source payload</body></html>";
-        let raw_sha256 = sha256_hex(raw_response);
-        let normalized_sha256 = sha256_hex(body.as_bytes());
+        let raw_sha256 = sha256_hex(html.as_bytes());
+        let normalized_sha256 = sha256_hex(extraction.body_text.as_bytes());
         assert_ne!(raw_sha256, normalized_sha256);
 
         let mut receipt_a = make_receipt(
@@ -2159,7 +2162,7 @@ mod tests {
         receipt_a.final_url = Some("https://source-a.example/final".to_string());
         receipt_a.content_type = Some("text/html".to_string());
         receipt_a.content_sha256 = Some(raw_sha256.clone());
-        receipt_a.captured_bytes = raw_response.len();
+        receipt_a.captured_bytes = html.len();
         receipt_a.extractor_version = Some("extractor-v1".to_string());
 
         let mut receipt_b = receipt_a.clone();
@@ -2168,52 +2171,46 @@ mod tests {
         receipt_b.requested_url = Some("https://source-b.example/page".to_string());
         receipt_b.final_url = Some("https://source-b.example/final".to_string());
 
-        let build_record = |source_rank: usize,
-                            attempt_id: &str,
-                            requested_url: &str,
-                            final_url: &str,
-                            spans: Vec<super::super::extractor::ExtractedClaim>| {
-            SourceExtractionRecord {
-                source_record_id: format!("q0-s{source_rank}-{}", &normalized_sha256[..16]),
-                acquisition_attempt_id: attempt_id.to_string(),
-                query_rank: 0,
-                source_rank,
-                query: "rust language".to_string(),
-                requested_url: requested_url.to_string(),
-                final_url: Some(final_url.to_string()),
-                raw_response_sha256: Some(raw_sha256.clone()),
-                raw_response_bytes: raw_response.len(),
-                http_content_type: Some("text/html".to_string()),
-                normalized_body_text: body.to_string(),
-                normalized_body_text_sha256: normalized_sha256.clone(),
-                extractor_version: Some("extractor-v1".to_string()),
-                title: "Rust language".to_string(),
-                summary: "A summary".to_string(),
-                metadata: SourceExtractionMetadata {
-                    author: None,
-                    published_date: None,
-                    site_name: Some("Example".to_string()),
-                    extracted_content_type: "Article".to_string(),
-                },
-                claim_spans: spans,
-                extraction_quality: 0.9,
-            }
+        let candidate_a = PageCandidate {
+            query_rank: 0,
+            source_rank: 0,
+            query: "rust language".to_string(),
+            url: "https://source-a.example/page".to_string(),
         };
+        let candidate_b = PageCandidate {
+            query_rank: 0,
+            source_rank: 1,
+            query: "rust language".to_string(),
+            url: "https://source-b.example/page".to_string(),
+        };
+        let source_a = source_extraction_record(&candidate_a, &receipt_a, &extraction);
+        let source_b = source_extraction_record(&candidate_b, &receipt_b, &extraction);
 
-        let source_a = build_record(
-            0,
-            "attempt-a",
-            "https://source-a.example/page",
-            "https://source-a.example/final",
-            vec![first_span.clone(), second_span.clone()],
+        assert_ne!(source_a.source_record_id, source_b.source_record_id);
+        assert_ne!(
+            source_a.acquisition_attempt_id,
+            source_b.acquisition_attempt_id
         );
-        let source_b = build_record(
-            1,
-            "attempt-b",
-            "https://source-b.example/page",
-            "https://source-b.example/final",
-            vec![first_span, second_span],
+        assert_eq!(source_a.normalized_body_text_sha256, normalized_sha256);
+        assert_eq!(source_a.raw_response_sha256.as_deref(), Some(raw_sha256.as_str()));
+        assert_ne!(
+            source_a.raw_response_sha256.as_deref(),
+            Some(source_a.normalized_body_text_sha256.as_str())
         );
+        assert_eq!(source_a.claim_spans, extraction.claim_spans);
+        assert_eq!(source_b.claim_spans, extraction.claim_spans);
+        for record in [&source_a, &source_b] {
+            assert_eq!(
+                record.normalized_body_text_sha256,
+                sha256_hex(record.normalized_body_text.as_bytes())
+            );
+            for span in &record.claim_spans {
+                assert_eq!(
+                    span.resolve(&record.normalized_body_text),
+                    Some(span.text.as_str())
+                );
+            }
+        }
 
         let report = WebResearchReport {
             result: WebResearchResult::with_status(ResearchStatus::Success),
@@ -2228,34 +2225,24 @@ mod tests {
             decoded.source_extractions[0].source_record_id,
             decoded.source_extractions[1].source_record_id
         );
-        assert_ne!(
-            decoded.source_extractions[0].acquisition_attempt_id,
-            decoded.source_extractions[1].acquisition_attempt_id
-        );
+        assert_eq!(decoded.acquisition_receipts.len(), 2);
         for record in &decoded.source_extractions {
-            assert_eq!(record.raw_response_sha256.as_deref(), Some(raw_sha256.as_str()));
-            assert_ne!(record.raw_response_sha256.as_deref(), Some(record.normalized_body_text_sha256.as_str()));
             assert_eq!(
                 record.normalized_body_text_sha256,
                 sha256_hex(record.normalized_body_text.as_bytes())
             );
-            assert_eq!(record.claim_spans.len(), 2);
-            assert_ne!(
-                record.claim_spans[0].byte_start,
-                record.claim_spans[1].byte_start
-            );
-            for span in &record.claim_spans {
-                assert_eq!(
-                    span.resolve(&record.normalized_body_text),
-                    Some(span.text.as_str())
-                );
-            }
+            assert_eq!(record.claim_spans.len(), extraction.claim_spans.len());
         }
-        assert_eq!(decoded.acquisition_receipts.len(), 2);
-        assert_eq!(
-            decoded.acquisition_receipts[0].content_sha256,
-            decoded.source_extractions[0].raw_response_sha256
-        );
+
+        // Older serialized reports that contain only the original fields
+        // remain deserializable; the new report-local record list defaults empty.
+        let mut legacy_value = serde_json::to_value(&report).unwrap();
+        legacy_value
+            .as_object_mut()
+            .unwrap()
+            .remove("source_extractions");
+        let legacy_report: WebResearchReport = serde_json::from_value(legacy_value).unwrap();
+        assert!(legacy_report.source_extractions.is_empty());
     }
 
     #[test]
