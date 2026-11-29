@@ -1084,7 +1084,7 @@ mod tests {
 
     fn multi_output_shared_reference_input() -> LinearMultiOutputUncertaintyInputV1 {
         LinearMultiOutputUncertaintyInputV1 {
-            schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
+            schema: MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1.into(),
             input_id: "two-gauge-joint-output".into(),
             output_measurand_ids: vec!["gauge-a-result".into(), "gauge-b-result".into()],
             output_unit: "nm".into(),
