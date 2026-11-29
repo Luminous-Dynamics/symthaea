@@ -1,0 +1,26 @@
+[package]
+name = "cmaq-063-unified-qualification"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Fail-closed manifest validation for unified CMAQ qualification"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.145"
+sha2 = "=0.10.9"
+
+[[bin]]
+name = "validate_fixture"
+path = "src/bin/validate_fixture.rs"
+
+[[bin]]
+name = "plan_manifest"
+path = "src/bin/plan_manifest.rs"
+
+[[bin]]
+name = "validate_receipts"
+path = "src/bin/validate_receipts.rs"
+
+[workspace]
