@@ -117,7 +117,10 @@
         "scenario_set_receipt_id",
         "renderer_digest",
         "renderer_config_digest",
-        "controls"
+        "controls",
+        "decision_receipt_id",
+        "decision_disposition",
+        "conditional_selection_receipt_id"
       ],
       "properties": {
         "plan_id": {
@@ -161,6 +164,25 @@
           "additionalProperties": {
             "$ref": "#/$defs/controlValue"
           }
+        },
+        "decision_receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_disposition": {
+          "enum": [
+            "RobustlyQualified",
+            "ConditionallyQualified",
+            "EvidenceAcquisitionRecommended",
+            "Abstained"
+          ]
+        },
+        "conditional_selection_receipt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
         }
       }
     },
