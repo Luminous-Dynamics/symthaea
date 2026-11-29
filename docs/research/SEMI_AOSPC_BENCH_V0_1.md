@@ -68,7 +68,20 @@ The output includes:
 - expected physical wafers until alarm or horizon;
 - pre-change false-alarm probability;
 - post-change detection probability conditional on surviving the pre-change period;
+- expected post-change wafer exposure and inspection workload, conditional on reaching the change point without an earlier alarm;
+- explicit absence of conditional post-change metrics when survival to the change point is zero;
 - states with zero inspection probability.
+
+For an alarm threshold of two positive observations, an independent closed form is also used as an oracle. Let (a=\pi(0)), (b=\pi(1)), (p) be the in-control positive probability, (x=1-ap), (y=1-bp), and (T) the wafer horizon. The no-alarm state masses are:
+- state zero: (x^T);
+- state one, when (a\ne b): (\frac{a}{b-a}(x^T-y^T));
+- state one, when (a=b): (Tapx^{T-1}).
+
+Thus:
+[
+P(\text{alarm by }T)=1-x^T-m_1(T).
+]
+This closed form is independent of the production dynamic-programming transition and cross-checks the state-triggered policy fixtures.
 
 This reference is an exact benchmark subject, not a generalized chart or a universal theorem.
 
