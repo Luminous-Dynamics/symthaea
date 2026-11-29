@@ -947,16 +947,14 @@ mod tests {
     #[test]
     fn idempotent_resubmission_can_reference_the_same_lab_job() {
         let mut first = attempt(AttemptDisposition::JobObserved);
-        first.job_status = Some(JobStatus::Running);
-        first.lab_receipt_ref = Some("lab-request:first".into());
-        first.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut first, JobStatus::Running, 100, "lab-request:first", h('d'));
         first.job_id = Some("job-idempotent-1".into());
 
         let mut second = first.clone();
         second.attempt_id = "attempt-2".into();
         second.attempt_index = 2;
-        second.lab_receipt_ref = Some("lab-request:replayed".into());
-        second.lab_receipt_sha256 = Some(h('e'));
+        second.job_status_observations.clear();
+        observe(&mut second, JobStatus::Running, 150, "lab-request:replayed", h('e'));
         second.cost_receipt.receipt_ref = "cost:attempt-2".into();
         second.cost_receipt.receipt_sha256 = h('f');
 
