@@ -1,0 +1,87 @@
+{
+  "schema": "sdcb-evidence-independence-controls-v1",
+  "status": "authored-known-answer-fixture; Rust compilation and hosted CI pending",
+  "claim_boundary": "The graph can expose known shared ancestry and fail closed on incomplete scopes. Disjoint complete lineage supports independence only under an explicitly declared and qualified error/dependence model; it does not prove absence of unknown physical common causes or metrological traceability.",
+  "semantics": {
+    "DEPENDENT": "same physical instrument, common raw source block, shared declared dependence domain, or shared evidence ancestor",
+    "INDEPENDENT_UNDER_DECLARED_MODEL": "lineage is complete, dependence scope is qualified, and no declared identity, source-block, domain, or ancestor overlap is found",
+    "UNKNOWN": "incomplete/missing ancestry, unqualified dependence scope, or inability to establish the declared model",
+    "counts": "Report evidence rows, unique physical IDs and unique source-block IDs separately. Do not infer an effective sample size or joint independence from pairwise labels."
+  },
+  "cases": [
+    {
+      "id": "alias_same_instrument",
+      "left": "sensor-a",
+      "right": "sensor-a-alias",
+      "expected": "DEPENDENT",
+      "reason": "new alias/serial label maps to same physical identity and same calibration/lineage ancestry"
+    },
+    {
+      "id": "shared_calibration_standard",
+      "left": "reference-a",
+      "right": "reference-b",
+      "expected": "DEPENDENT",
+      "reason": "two reference instruments share the same calibration-standard ancestor"
+    },
+    {
+      "id": "derived_from_same_raw_block",
+      "left": "derived-stream-a",
+      "right": "derived-stream-b",
+      "expected": "DEPENDENT",
+      "reason": "two transformed streams descend from one raw source block"
+    },
+    {
+      "id": "disjoint_qualified_reference_chains",
+      "left": "independent-reference-a",
+      "right": "independent-reference-b",
+      "expected": "INDEPENDENT_UNDER_DECLARED_MODEL",
+      "reason": "separate physical IDs, disjoint complete ancestry, distinct source blocks, and qualified dependence scope"
+    },
+    {
+      "id": "shared_environmental_failure_domain",
+      "left": "environment-reference-a",
+      "right": "environment-reference-b",
+      "expected": "DEPENDENT",
+      "reason": "distinct instruments share a declared environmental ingress/common-failure domain"
+    },
+    {
+      "id": "missing_or_incomplete_ancestry",
+      "left": "unknown-reference",
+      "right": "independent-reference-a",
+      "expected": "UNKNOWN",
+      "reason": "a required calibration ancestor is missing and lineage is declared incomplete"
+    },
+    {
+      "id": "unqualified_dependence_scope",
+      "left": "unqualified-reference",
+      "right": "independent-reference-a",
+      "expected": "UNKNOWN",
+      "reason": "absence of listed overlap is insufficient where dependence scope has not been qualified"
+    }
+  ],
+  "required_mutations": [
+    "Change an alias while preserving physical_id: relation remains DEPENDENT.",
+    "Remove or replace a shared calibration-standard ancestor: relation must not become independent unless the replacement ancestry is complete and qualified.",
+    "Duplicate a raw source block under another scenario ID: count it once and retain DEPENDENT.",
+    "Add a shared environmental, power, clock or acquisition failure domain: relation becomes DEPENDENT.",
+    "Delete a required ancestor or mark lineage incomplete: relation becomes UNKNOWN.",
+    "Remove independence-scope qualification: relation becomes UNKNOWN.",
+    "Add a disconnected channel without a qualified dependence model: it must not strengthen an independence claim.",
+    "Create cyclic ancestry: independence evaluation returns UNKNOWN, not success.",
+    "Place a shared dependence-domain marker or physical-instrument alias on distinct upstream ancestors: descendant evidence remains DEPENDENT.",
+    "Place a duplicated raw source-block identity on distinct upstream ancestors: descendant evidence remains DEPENDENT."
+  ],
+  "counts_fixture": {
+    "evidence_rows": 20,
+    "unique_physical_ids": 11,
+    "unique_source_blocks": 11,
+    "effective_independent_unit_count": null,
+    "effective_independent_unit_count_reason": "not derivable from pairwise labels without a joint dependence model"
+  },
+  "validation": {
+    "authored_rust_tests": 14,
+    "rust_compile_or_execution": "PENDING",
+    "hosted_ci": "PENDING",
+    "physical_independence_or_traceability": "NOT_ESTABLISHED"
+  }
+}
