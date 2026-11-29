@@ -19,7 +19,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use super::extractor::{ContentExtractor, ContentType, ExtractedContent};
 use super::types::{
     AcquisitionOutcome, AcquisitionReceipt, AcquisitionStage, EpistemicStatus, ResearchSource,
-    ResearchStatus, VerifiedClaim, WebResearchConfig, WebResearchReport, WebResearchResult,
+    ResearchStatus, SourceExtractionMetadata, SourceExtractionRecord, SourceParseDisposition,
+    VerifiedClaim, WebResearchConfig, WebResearchReport, WebResearchResult,
 };
 use super::verifier::{EpistemicVerifier, SourceEvidence, VerificationContext};
 
@@ -160,6 +161,7 @@ impl WebResearcher {
             return Ok(WebResearchReport {
                 result: WebResearchResult::with_status(ResearchStatus::RetrievalIncomplete),
                 acquisition_receipts,
+                source_extractions: Vec::new(),
             });
         }
 
@@ -167,6 +169,7 @@ impl WebResearcher {
             return Ok(WebResearchReport {
                 result: WebResearchResult::with_status(ResearchStatus::RetrievalIncomplete),
                 acquisition_receipts,
+                source_extractions: Vec::new(),
             });
         }
 
@@ -274,6 +277,9 @@ impl WebResearcher {
 
         let mut all_sources: Vec<SourceEvidence> = Vec::new();
         let mut all_claims: Vec<String> = Vec::new();
+        // Preserve the original source-local parser outputs before the legacy
+        // aggregate result flattens claims and retains only its primary body.
+        let mut source_extractions: Vec<SourceExtractionRecord> = Vec::new();
         let mut primary_content = String::new();
         let mut primary_title = String::new();
 
@@ -290,6 +296,12 @@ impl WebResearcher {
                 .final_url
                 .clone()
                 .unwrap_or_else(|| page.candidate.url.clone());
+
+            source_extractions.push(source_extraction_record(
+                &page.candidate,
+                &page.receipt,
+                &extraction,
+            ));
 
             println!(
                 "\x1b[32m    [🧠 EXTRACT] Harvested {} raw claims (Structural Quality: {:.2}) from {}\x1b[0m",
@@ -325,6 +337,7 @@ impl WebResearcher {
             return Ok(WebResearchReport {
                 result: WebResearchResult::with_status(status),
                 acquisition_receipts,
+                source_extractions,
             });
         }
 
@@ -400,6 +413,7 @@ impl WebResearcher {
         Ok(WebResearchReport {
             result,
             acquisition_receipts,
+            source_extractions,
         })
     }
 
@@ -1651,6 +1665,49 @@ fn status_without_usable_sources(receipts: &[AcquisitionReceipt]) -> ResearchSta
     }
 }
 
+/// Build one report-local source record from the exact acquisition and
+/// parser output. Raw response identity remains on the acquisition receipt;
+/// normalized text identity is computed over the string used by claim spans.
+fn source_extraction_record(
+    candidate: &PageCandidate,
+    receipt: &AcquisitionReceipt,
+    extraction: &ExtractedContent,
+) -> SourceExtractionRecord {
+    let normalized_body_text_sha256 = sha256_hex(extraction.body_text.as_bytes());
+    let source_record_id = format!(
+        "q{}-s{}-{}",
+        candidate.query_rank,
+        candidate.source_rank,
+        &normalized_body_text_sha256[..16]
+    );
+    SourceExtractionRecord {
+        source_record_id,
+        acquisition_attempt_id: receipt.attempt_id.clone(),
+        query_rank: candidate.query_rank,
+        source_rank: candidate.source_rank,
+        query: candidate.query.clone(),
+        requested_url: candidate.url.clone(),
+        final_url: receipt.final_url.clone(),
+        raw_response_sha256: receipt.content_sha256.clone(),
+        raw_response_bytes: receipt.captured_bytes,
+        http_content_type: receipt.content_type.clone(),
+        normalized_body_text: extraction.body_text.clone(),
+        normalized_body_text_sha256,
+        extractor_version: receipt.extractor_version.clone(),
+        parse_disposition: SourceParseDisposition::Extracted,
+        title: extraction.title.clone(),
+        summary: extraction.summary.clone(),
+        metadata: SourceExtractionMetadata {
+            author: extraction.metadata.author.clone(),
+            published_date: extraction.metadata.date.clone(),
+            site_name: extraction.metadata.site_name.clone(),
+            extracted_content_type: format!("{:?}", extraction.metadata.content_type),
+        },
+        claim_spans: extraction.claim_spans.clone(),
+        extraction_quality: extraction.quality,
+    }
+}
+
 fn make_receipt(
     query_rank: usize,
     source_rank: Option<usize>,
@@ -2067,6 +2124,137 @@ mod tests {
             plan.receipts[0].reason_code.as_deref(),
             Some("MAX_SOURCES_PER_RESEARCH")
         );
+    }
+
+    #[test]
+    fn source_extractions_preserve_source_local_spans_and_digest_domains() {
+        let html = r#"
+        <html><body><article>
+          <p>Rust is a systems programming language. A neutral separator sentence has sufficient length.</p>
+          <p>Rust is a systems programming language.</p>
+        </article></body></html>
+        "#;
+        let extractor = ContentExtractor::new();
+        let extraction = extractor
+            .extract(html, "https://source-a.example/final")
+            .unwrap();
+        let repeated_claim = "Rust is a systems programming language";
+        let repeated_spans: Vec<_> = extraction
+            .claim_spans
+            .iter()
+            .filter(|span| span.text == repeated_claim)
+            .collect();
+        assert_eq!(repeated_spans.len(), 2);
+        assert_ne!(repeated_spans[0].byte_start, repeated_spans[1].byte_start);
+
+        let raw_sha256 = sha256_hex(html.as_bytes());
+        let normalized_sha256 = sha256_hex(extraction.body_text.as_bytes());
+        assert_ne!(raw_sha256, normalized_sha256);
+
+        let mut receipt_a = make_receipt(
+            0,
+            Some(0),
+            AcquisitionStage::PageFetch,
+            "rust language",
+            AcquisitionOutcome::Fetched,
+        );
+        receipt_a.attempt_id = "attempt-a".to_string();
+        receipt_a.requested_url = Some("https://source-a.example/page".to_string());
+        receipt_a.final_url = Some("https://source-a.example/final".to_string());
+        receipt_a.content_type = Some("text/html".to_string());
+        receipt_a.content_sha256 = Some(raw_sha256.clone());
+        receipt_a.captured_bytes = html.len();
+        receipt_a.extractor_version = Some("extractor-v1".to_string());
+
+        let mut receipt_b = receipt_a.clone();
+        receipt_b.attempt_id = "attempt-b".to_string();
+        receipt_b.source_rank = Some(1);
+        receipt_b.requested_url = Some("https://source-b.example/page".to_string());
+        receipt_b.final_url = Some("https://source-b.example/final".to_string());
+
+        let candidate_a = PageCandidate {
+            query_rank: 0,
+            source_rank: 0,
+            query: "rust language".to_string(),
+            url: "https://source-a.example/page".to_string(),
+        };
+        let candidate_b = PageCandidate {
+            query_rank: 0,
+            source_rank: 1,
+            query: "rust language".to_string(),
+            url: "https://source-b.example/page".to_string(),
+        };
+        let source_a = source_extraction_record(&candidate_a, &receipt_a, &extraction);
+        let source_b = source_extraction_record(&candidate_b, &receipt_b, &extraction);
+
+        assert_ne!(source_a.source_record_id, source_b.source_record_id);
+        assert_ne!(
+            source_a.acquisition_attempt_id,
+            source_b.acquisition_attempt_id
+        );
+        assert_eq!(source_a.normalized_body_text_sha256, normalized_sha256);
+        assert_eq!(source_a.raw_response_sha256.as_deref(), Some(raw_sha256.as_str()));
+        assert_ne!(
+            source_a.raw_response_sha256.as_deref(),
+            Some(source_a.normalized_body_text_sha256.as_str())
+        );
+        assert_eq!(source_a.claim_spans, extraction.claim_spans);
+        assert_eq!(source_b.claim_spans, extraction.claim_spans);
+        for record in [&source_a, &source_b] {
+            assert_eq!(
+                record.normalized_body_text_sha256,
+                sha256_hex(record.normalized_body_text.as_bytes())
+            );
+            for span in &record.claim_spans {
+                assert_eq!(
+                    span.resolve(&record.normalized_body_text),
+                    Some(span.text.as_str())
+                );
+            }
+        }
+
+        let report = WebResearchReport {
+            result: WebResearchResult::with_status(ResearchStatus::Success),
+            acquisition_receipts: vec![receipt_a, receipt_b],
+            source_extractions: vec![source_a, source_b],
+        };
+        let encoded = serde_json::to_vec(&report).unwrap();
+        let decoded: WebResearchReport = serde_json::from_slice(&encoded).unwrap();
+
+        assert_eq!(decoded.source_extractions.len(), 2);
+        assert_ne!(
+            decoded.source_extractions[0].source_record_id,
+            decoded.source_extractions[1].source_record_id
+        );
+        assert_eq!(decoded.acquisition_receipts.len(), 2);
+        for (record, receipt) in decoded
+            .source_extractions
+            .iter()
+            .zip(&decoded.acquisition_receipts)
+        {
+            assert_eq!(record.acquisition_attempt_id, receipt.attempt_id);
+            assert_eq!(record.query_rank, receipt.query_rank);
+            assert_eq!(Some(record.source_rank), receipt.source_rank);
+            assert_eq!(
+                record.parse_disposition,
+                SourceParseDisposition::Extracted
+            );
+            assert_eq!(
+                record.normalized_body_text_sha256,
+                sha256_hex(record.normalized_body_text.as_bytes())
+            );
+            assert_eq!(record.claim_spans.len(), extraction.claim_spans.len());
+        }
+
+        // Older serialized reports that contain only the original fields
+        // remain deserializable; the new report-local record list defaults empty.
+        let mut legacy_value = serde_json::to_value(&report).unwrap();
+        legacy_value
+            .as_object_mut()
+            .unwrap()
+            .remove("source_extractions");
+        let legacy_report: WebResearchReport = serde_json::from_value(legacy_value).unwrap();
+        assert!(legacy_report.source_extractions.is_empty());
     }
 
     #[test]

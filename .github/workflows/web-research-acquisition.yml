@@ -6,6 +6,7 @@ on:
     paths:
       - "Cargo.toml"
       - "src/web_research/researcher.rs"
+      - "src/web_research/extractor.rs"
       - "src/web_research/types.rs"
       - "src/web_research/verifier.rs"
       - "src/web_research/mod.rs"
@@ -20,12 +21,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
         with:
           toolchain: "1.96.0"
           components: rustfmt
       - name: Check touched Rust files
-        run: rustfmt +1.96.0 --edition 2024 --check src/web_research/researcher.rs src/web_research/types.rs src/web_research/mod.rs src/web_research/verifier.rs
+        run: rustfmt +1.96.0 --edition 2024 --check src/web_research/researcher.rs src/web_research/extractor.rs src/web_research/types.rs src/web_research/mod.rs src/web_research/verifier.rs
       - name: Run focused acquisition and receipt tests
         run: cargo test --manifest-path Cargo.toml --locked --no-default-features --features web_research_module --lib web_research::researcher::tests
+      - name: Run focused extractor span tests
+        run: cargo test --manifest-path Cargo.toml --locked --no-default-features --features web_research_module --lib web_research::extractor::tests
+      - name: Run strict focused Clippy
+        run: cargo clippy --manifest-path Cargo.toml --locked --no-default-features --features web_research_module --lib -- -D warnings

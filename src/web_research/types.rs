@@ -7,6 +7,7 @@
 //! the epistemic consciousness system. The actual implementations
 //! are in their respective modules (researcher, verifier, integrator, etc.).
 
+use super::extractor::ExtractedClaim;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -147,11 +148,64 @@ pub struct AcquisitionReceipt {
     pub extractor_version: Option<String>,
 }
 
-/// Detailed research output, including every recorded acquisition disposition.
+/// Metadata retained from one successfully parsed source page.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SourceExtractionMetadata {
+    pub author: Option<String>,
+    pub published_date: Option<String>,
+    pub site_name: Option<String>,
+    /// Extractor classification label; does not authenticate a source.
+    pub extracted_content_type: String,
+}
+
+/// Disposition for a source-local extraction record. Failed or empty
+/// parser attempts remain represented by AcquisitionReceipt outcomes and do
+/// not produce a SourceExtractionRecord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceParseDisposition {
+    Extracted,
+}
+
+/// Report-local source extraction record. Raw response and parsed normalized
+/// text digests are distinct. Neither digest is asserted to be a durable
+/// custody reference or publisher-authentication proof.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceExtractionRecord {
+    /// Stable within this research report; includes query/source rank and body digest.
+    pub source_record_id: String,
+    /// Joins this record to the matching PageFetch acquisition receipt.
+    pub acquisition_attempt_id: String,
+    pub query_rank: usize,
+    pub source_rank: usize,
+    pub query: String,
+    pub requested_url: String,
+    pub final_url: Option<String>,
+    /// Digest of fetched raw response bytes, as recorded by acquisition.
+    pub raw_response_sha256: Option<String>,
+    pub raw_response_bytes: usize,
+    pub http_content_type: Option<String>,
+    /// Exact parser-derived normalized text used by ExtractedClaim byte offsets.
+    pub normalized_body_text: String,
+    pub normalized_body_text_sha256: String,
+    pub extractor_version: Option<String>,
+    pub parse_disposition: SourceParseDisposition,
+    pub title: String,
+    pub summary: String,
+    pub metadata: SourceExtractionMetadata,
+    pub claim_spans: Vec<ExtractedClaim>,
+    pub extraction_quality: f32,
+}
+
+/// Detailed research output, including acquisition dispositions and
+/// source-local parser output. Legacy result and receipt fields remain intact.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebResearchReport {
     pub result: WebResearchResult,
     pub acquisition_receipts: Vec<AcquisitionReceipt>,
+    /// Report-local extracted records; never presented as durable artifact refs.
+    #[serde(default)]
+    pub source_extractions: Vec<SourceExtractionRecord>,
 }
 
 /// Epistemic status of a verified claim
