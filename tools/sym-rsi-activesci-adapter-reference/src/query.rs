@@ -60,6 +60,32 @@ pub enum ParameterConstraintV1 {
     Category { allowed_values: Vec<String> },
 }
 
+impl PermittedQueryOfferV1 {
+    /// Validate the authority-supplied offer before it is used as a constraint.
+    pub fn validate(&self) -> Result<(), QueryValidationError> {
+        require_nonempty(&self.offer_id)?;
+        require_nonempty(&self.task_id)?;
+        require_sha256(&self.action_payload_sha256)?;
+        let domain_kind_matches = matches!(
+            (self.domain, self.kind),
+            (TaskDomain::Chem, QueryKind::EnzymeAssay)
+                | (TaskDomain::Grn, QueryKind::GrnIntervention)
+        );
+        if !domain_kind_matches
+            || self.stage == 0
+            || self.max_cost_units == 0
+            || self.parameter_constraints.is_empty()
+        {
+            return Err(QueryValidationError::InvalidOffer);
+        }
+        for (name, constraint) in &self.parameter_constraints {
+            require_nonempty(name)?;
+            constraint.validate()?;
+        }
+        Ok(())
+    }
+}
+
 impl ParameterConstraintV1 {
     fn validate(&self) -> Result<(), QueryValidationError> {
         match self {
@@ -140,6 +166,13 @@ pub struct AcquisitionMathEvidenceV1 {
     pub outcome_partition_sha256: Option<String>,
     pub utility_or_loss_sha256: Option<String>,
     pub cost_model_sha256: Option<String>,
+    /// Robust/minimax references must identify the declared ambiguity set and risk model.
+    pub ambiguity_set_sha256: Option<String>,
+    pub risk_measure_sha256: Option<String>,
+    /// Candidate-reported worst-case risk and preregistered maximum, both on a 0..1e6 scale.
+    /// These values are evidence claims; an independent evaluator must recompute them.
+    pub worst_case_risk_estimate_micros: Option<u32>,
+    pub maximum_acceptable_risk_micros: Option<u32>,
 }
 
 impl AcquisitionMathEvidenceV1 {
@@ -164,8 +197,28 @@ impl AcquisitionMathEvidenceV1 {
                 require_digest(self.outcome_partition_sha256.as_deref())?;
                 require_digest(self.utility_or_loss_sha256.as_deref())?;
                 require_digest(self.cost_model_sha256.as_deref())?;
+                require_digest(self.ambiguity_set_sha256.as_deref())?;
+                require_digest(self.risk_measure_sha256.as_deref())?;
+                let estimate = self.worst_case_risk_estimate_micros
+                    .ok_or(QueryValidationError::MissingAcquisitionMathEvidence)?;
+                let maximum = self.maximum_acceptable_risk_micros
+                    .ok_or(QueryValidationError::MissingAcquisitionMathEvidence)?;
+                if estimate > PROBABILITY_SCALE || maximum > PROBABILITY_SCALE || estimate > maximum {
+                    return Err(QueryValidationError::InvalidRiskBound);
+                }
             }
-            AcquisitionSemantics::HypothesisDisagreement | AcquisitionSemantics::HeuristicProxy => {}
+            AcquisitionSemantics::PosteriorBackedEig
+            | AcquisitionSemantics::Evsi
+            | AcquisitionSemantics::HypothesisDisagreement
+            | AcquisitionSemantics::HeuristicProxy => {
+                if self.ambiguity_set_sha256.is_some()
+                    || self.risk_measure_sha256.is_some()
+                    || self.worst_case_risk_estimate_micros.is_some()
+                    || self.maximum_acceptable_risk_micros.is_some()
+                {
+                    return Err(QueryValidationError::UnexpectedRobustEvidence);
+                }
+            }
         }
         Ok(())
     }
@@ -197,6 +250,7 @@ pub struct CandidateQueryV1 {
 
 impl CandidateQueryV1 {
     pub fn validate_against(&self, offer: &PermittedQueryOfferV1) -> Result<(), QueryValidationError> {
+        offer.validate()?;
         if self.schema_version != QUERY_SCHEMA_VERSION {
             return Err(QueryValidationError::UnsupportedSchema);
         }
@@ -205,9 +259,15 @@ impl CandidateQueryV1 {
         if self.stage == 0 || self.stage != offer.stage {
             return Err(QueryValidationError::StageMismatch);
         }
+        let domain_kind_matches = matches!(
+            (self.domain, self.kind),
+            (TaskDomain::Chem, QueryKind::EnzymeAssay)
+                | (TaskDomain::Grn, QueryKind::GrnIntervention)
+        );
         if self.task_id != offer.task_id
             || self.domain != offer.domain
             || self.kind != offer.kind
+            || !domain_kind_matches
         {
             return Err(QueryValidationError::TaskOrDomainMismatch);
         }
@@ -284,7 +344,61 @@ impl CandidateQueryV1 {
         if !self.forecasts.is_empty() && forecast_ids.len() != hypothesis_ids.len() {
             return Err(QueryValidationError::IncompleteHypothesisForecastSet);
         }
+        if let Some(first) = self.forecasts.first() {
+            let expected_labels: BTreeSet<&str> = first.outcomes.iter()
+                .map(|outcome| outcome.outcome_label.as_str())
+                .collect();
+            for forecast in self.forecasts.iter().skip(1) {
+                let actual_labels: BTreeSet<&str> = forecast.outcomes.iter()
+                    .map(|outcome| outcome.outcome_label.as_str())
+                    .collect();
+                if actual_labels != expected_labels {
+                    return Err(QueryValidationError::OutcomePartitionMismatch);
+                }
+            }
+        }
+        if self.acquisition_semantics == AcquisitionSemantics::HypothesisDisagreement
+            && self.hypothesis_disagreement_micros()? == 0
+        {
+            return Err(QueryValidationError::NoDiscriminatingPower);
+        }
         Ok(())
+    }
+
+    /// Maximum pairwise total-variation distance across the shared forecast partition.
+    /// This is a disagreement statistic, not EIG, not a causal effect and not proof of
+    /// optimality. Scale is integer micros on [0, 1_000_000].
+    pub fn hypothesis_disagreement_micros(&self) -> Result<u32, QueryValidationError> {
+        if self.forecasts.len() < 2 {
+            return Err(QueryValidationError::MissingHypothesisForecasts);
+        }
+        for forecast in &self.forecasts {
+            validate_distribution(&forecast.outcomes)?;
+        }
+        let labels: BTreeSet<&str> = self.forecasts[0].outcomes.iter()
+            .map(|outcome| outcome.outcome_label.as_str())
+            .collect();
+        let mut maximum = 0_u64;
+        for left_index in 0..self.forecasts.len() {
+            for right_index in (left_index + 1)..self.forecasts.len() {
+                let left = &self.forecasts[left_index];
+                let right = &self.forecasts[right_index];
+                let right_by_label: BTreeMap<&str, u32> = right.outcomes.iter()
+                    .map(|outcome| (outcome.outcome_label.as_str(), outcome.probability_micros))
+                    .collect();
+                let mut l1 = 0_u64;
+                for outcome in &left.outcomes {
+                    let right_probability = right_by_label.get(outcome.outcome_label.as_str())
+                        .ok_or(QueryValidationError::OutcomePartitionMismatch)?;
+                    l1 += u64::from(outcome.probability_micros.abs_diff(*right_probability));
+                }
+                if labels.len() != right.outcomes.len() {
+                    return Err(QueryValidationError::OutcomePartitionMismatch);
+                }
+                maximum = maximum.max(l1 / 2);
+            }
+        }
+        u32::try_from(maximum).map_err(|_| QueryValidationError::InvalidProbabilityDistribution)
     }
 
     /// Digest of the exact selected query, excluding no candidate-visible fields.
@@ -337,6 +451,7 @@ impl ObservationReceiptV1 {
                 }
                 if self.numeric_measurements.is_empty()
                     || self.numeric_measurements.values().any(|value| !value.is_finite())
+                    || self.numeric_measurements.keys().any(|name| name.trim().is_empty())
                     || self.terminal_reason.is_some()
                 {
                     return Err(QueryValidationError::InvalidMeasurement);
@@ -407,6 +522,7 @@ impl MechanismAdjudicationRefV1 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum QueryValidationError {
     UnsupportedSchema,
+    InvalidOffer,
     EmptyIdentifier,
     StageMismatch,
     TaskOrDomainMismatch,
@@ -424,7 +540,11 @@ pub enum QueryValidationError {
     ForecastForUnknownHypothesis,
     DuplicateHypothesisForecast,
     IncompleteHypothesisForecastSet,
+    OutcomePartitionMismatch,
+    NoDiscriminatingPower,
     InvalidProbabilityDistribution,
+    InvalidRiskBound,
+    UnexpectedRobustEvidence,
     MissingAcquisitionMathEvidence,
     Serialization,
     MissingObservationTime,
@@ -543,6 +663,10 @@ mod tests {
                 outcome_partition_sha256: None,
                 utility_or_loss_sha256: None,
                 cost_model_sha256: None,
+                ambiguity_set_sha256: None,
+                risk_measure_sha256: None,
+                worst_case_risk_estimate_micros: None,
+                maximum_acceptable_risk_micros: None,
             },
             hypotheses: vec![
                 MechanismHypothesisRef { hypothesis_id: "mechanism-a".into(), scoped_claim_sha256: h('c') },
@@ -571,6 +695,73 @@ mod tests {
     #[test]
     fn permitted_chem_query_with_competing_forecasts_is_valid() {
         assert!(query().validate_against(&offer()).is_ok());
+    }
+
+    #[test]
+    fn disagreement_uses_common_partition_and_pairwise_total_variation() {
+        let candidate = query();
+        assert_eq!(candidate.hypothesis_disagreement_micros().unwrap(), 800_000);
+        assert!(candidate.validate_against(&offer()).is_ok());
+    }
+
+    #[test]
+    fn disagreement_rejects_different_outcome_partitions() {
+        let mut candidate = query();
+        candidate.forecasts[1].outcomes[1].outcome_label = "other".into();
+        assert_eq!(
+            candidate.validate_against(&offer()),
+            Err(QueryValidationError::OutcomePartitionMismatch)
+        );
+    }
+
+    #[test]
+    fn disagreement_rejects_identical_forecasts() {
+        let mut candidate = query();
+        candidate.forecasts[1].outcomes = candidate.forecasts[0].outcomes.clone();
+        assert_eq!(
+            candidate.validate_against(&offer()),
+            Err(QueryValidationError::NoDiscriminatingPower)
+        );
+    }
+
+    #[test]
+    fn robust_minimax_requires_ambiguity_set_and_bounded_worst_case_risk() {
+        let mut candidate = query();
+        candidate.acquisition_semantics = AcquisitionSemantics::RobustMinimax;
+        candidate.acquisition_math = AcquisitionMathEvidenceV1 {
+            prior_sha256: None,
+            observation_model_sha256: None,
+            posterior_update_sha256: None,
+            outcome_partition_sha256: Some(h('a')),
+            utility_or_loss_sha256: Some(h('b')),
+            cost_model_sha256: Some(h('c')),
+            ambiguity_set_sha256: Some(h('d')),
+            risk_measure_sha256: Some(h('e')),
+            worst_case_risk_estimate_micros: Some(200_000),
+            maximum_acceptable_risk_micros: Some(250_000),
+        };
+        assert!(candidate.validate_against(&offer()).is_ok());
+        candidate.acquisition_math.worst_case_risk_estimate_micros = Some(300_000);
+        assert_eq!(
+            candidate.validate_against(&offer()),
+            Err(QueryValidationError::InvalidRiskBound)
+        );
+        candidate.acquisition_math.worst_case_risk_estimate_micros = Some(200_000);
+        candidate.acquisition_math.ambiguity_set_sha256 = None;
+        assert_eq!(
+            candidate.validate_against(&offer()),
+            Err(QueryValidationError::MissingAcquisitionMathEvidence)
+        );
+    }
+
+    #[test]
+    fn task_domain_and_query_kind_must_be_compatible() {
+        let mut candidate = query();
+        candidate.kind = QueryKind::GrnIntervention;
+        assert_eq!(
+            candidate.validate_against(&offer()),
+            Err(QueryValidationError::TaskOrDomainMismatch)
+        );
     }
 
     #[test]
@@ -619,6 +810,10 @@ mod tests {
             outcome_partition_sha256: Some(h('d')),
             utility_or_loss_sha256: None,
             cost_model_sha256: Some(h('e')),
+            ambiguity_set_sha256: None,
+            risk_measure_sha256: None,
+            worst_case_risk_estimate_micros: None,
+            maximum_acceptable_risk_micros: None,
         };
         assert!(candidate.validate_against(&offer()).is_ok());
     }
