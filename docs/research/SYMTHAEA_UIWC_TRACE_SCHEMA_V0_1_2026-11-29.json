@@ -480,6 +480,12 @@
         "prior_policy_version": {
           "type": "integer",
           "minimum": 0
+        },
+        "grant_id": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
