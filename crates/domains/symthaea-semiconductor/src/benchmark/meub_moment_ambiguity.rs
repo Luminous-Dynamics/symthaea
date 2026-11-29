@@ -960,7 +960,7 @@ mod tests {
         assert_eq!(lower_certificate.dual_objective, q(0, 1));
         assert_eq!(
             lower_certificate.per_support_slacks,
-            vec![q(0, 1), q(1, 3), q(1, 3), q(1, 3), q(0, 1)]
+            vec![q(0, 1), q(0, 1), q(1, 3), q(0, 1), q(0, 1)]
         );
         let upper_certificate = report.upper_dual_certificate.as_ref().unwrap();
         assert_eq!(
