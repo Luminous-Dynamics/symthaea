@@ -38,6 +38,8 @@ impl ControlValue {
 #[serde(deny_unknown_fields)]
 pub struct PlanSnapshot {
     pub plan_id: String,
+    pub plan_digest: String,
+    pub non_control_plan_digest: String,
     pub source_asset_id: String,
     pub source_digest: String,
     pub source_support_digest: String,
@@ -77,6 +79,9 @@ pub struct InterventionReceipt {
     pub disposition: InterventionDisposition,
     pub baseline_plan_id: String,
     pub candidate_plan_id: String,
+    pub baseline_plan_digest: String,
+    pub candidate_plan_digest: String,
+    pub non_control_plan_digest: String,
     pub source_asset_id: String,
     pub source_digest: String,
     pub source_support_digest: String,
@@ -105,6 +110,10 @@ pub enum InterventionErrorCode {
     MissingPlanEvidence,
     DecisionNotAdmissible,
     MissingConditionalSelectionReceipt,
+    UnexpectedConditionalSelectionReceipt,
+    NonControlPlanDigestMismatch,
+    PlanDigestNotUpdated,
+    PlanDigestUnexpectedChange,
     SourceAssetMismatch,
     SourceDigestMismatch,
     SourceSupportMismatch,
@@ -132,6 +141,10 @@ pub enum InterventionError {
     MissingPlanEvidence,
     DecisionNotAdmissible,
     MissingConditionalSelectionReceipt,
+    UnexpectedConditionalSelectionReceipt,
+    NonControlPlanDigestMismatch,
+    PlanDigestNotUpdated,
+    PlanDigestUnexpectedChange,
     SourceAssetMismatch,
     SourceDigestMismatch,
     SourceSupportMismatch,
@@ -164,6 +177,16 @@ impl InterventionError {
             Self::DecisionNotAdmissible => InterventionErrorCode::DecisionNotAdmissible,
             Self::MissingConditionalSelectionReceipt => {
                 InterventionErrorCode::MissingConditionalSelectionReceipt
+            }
+            Self::UnexpectedConditionalSelectionReceipt => {
+                InterventionErrorCode::UnexpectedConditionalSelectionReceipt
+            }
+            Self::NonControlPlanDigestMismatch => {
+                InterventionErrorCode::NonControlPlanDigestMismatch
+            }
+            Self::PlanDigestNotUpdated => InterventionErrorCode::PlanDigestNotUpdated,
+            Self::PlanDigestUnexpectedChange => {
+                InterventionErrorCode::PlanDigestUnexpectedChange
             }
             Self::SourceAssetMismatch => InterventionErrorCode::SourceAssetMismatch,
             Self::SourceDigestMismatch => InterventionErrorCode::SourceDigestMismatch,
@@ -211,6 +234,8 @@ fn validate_plan(plan: &PlanSnapshot) -> Result<(), InterventionError> {
     }
 
     for value in [
+        &plan.plan_digest,
+        &plan.non_control_plan_digest,
         &plan.source_asset_id,
         &plan.source_digest,
         &plan.source_support_digest,
@@ -226,22 +251,10 @@ fn validate_plan(plan: &PlanSnapshot) -> Result<(), InterventionError> {
         }
     }
 
-    match plan.decision_disposition {
+    match &plan.decision_disposition {
         Disposition::RobustlyQualified => {
-            if plan
-                .conditional_selection_receipt_id
-                .as_ref()
-                .is_some_and(|id| require_non_empty(id))
-            {
-                // A robust plan has no conditional-selection dependency.
-                return Err(InterventionError::DecisionNotAdmissible);
-            }
-            if plan
-                .conditional_selection_receipt_id
-                .as_ref()
-                .is_some_and(|id| !require_non_empty(id))
-            {
-                return Err(InterventionError::MissingConditionalSelectionReceipt);
+            if plan.conditional_selection_receipt_id.is_some() {
+                return Err(InterventionError::UnexpectedConditionalSelectionReceipt);
             }
         }
         Disposition::ConditionallyQualified => {
@@ -337,6 +350,11 @@ pub fn verify_intervention(
         InterventionError::IntentMismatch,
     )?;
     ensure_same(
+        &spec.baseline.non_control_plan_digest,
+        &spec.candidate.non_control_plan_digest,
+        InterventionError::NonControlPlanDigestMismatch,
+    )?;
+    ensure_same(
         &spec.baseline.analysis_evidence_digest,
         &spec.candidate.analysis_evidence_digest,
         InterventionError::AnalysisEvidenceMismatch,
@@ -397,6 +415,16 @@ pub fn verify_intervention(
     let (changed_control_paths, preserved_control_paths) =
         changed_and_preserved_paths(&spec.baseline.controls, &spec.candidate.controls);
 
+    if changed_control_paths.is_empty() {
+        ensure_same(
+            &spec.baseline.plan_digest,
+            &spec.candidate.plan_digest,
+            InterventionError::PlanDigestUnexpectedChange,
+        )?;
+    } else if spec.baseline.plan_digest == spec.candidate.plan_digest {
+        return Err(InterventionError::PlanDigestNotUpdated);
+    }
+
     let disposition = if changed_control_paths.is_empty() {
         InterventionDisposition::NoOp
     } else {
@@ -426,6 +454,9 @@ pub fn verify_intervention(
         disposition,
         baseline_plan_id: spec.baseline.plan_id.clone(),
         candidate_plan_id: spec.candidate.plan_id.clone(),
+        baseline_plan_digest: spec.baseline.plan_digest.clone(),
+        candidate_plan_digest: spec.candidate.plan_digest.clone(),
+        non_control_plan_digest: spec.baseline.non_control_plan_digest.clone(),
         source_asset_id: spec.baseline.source_asset_id.clone(),
         source_digest: spec.baseline.source_digest.clone(),
         source_support_digest: spec.baseline.source_support_digest.clone(),
