@@ -1,0 +1,23 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/mon058-fault-matrix-v0.1.schema.json",
+  "title":"MON-058 transactional effect continuity fault matrix",
+  "type":"object","additionalProperties":false,
+  "required":["profile","version","classification","scenarios"],
+  "properties":{
+    "profile":{"const":"mon058-transactional-effect-continuity-v0.1"},
+    "version":{"type":"string"},
+    "classification":{"const":"synthetic-descriptive-seeds"},
+    "scenarios":{"type":"array","minItems":10,"items":{
+      "type":"object","additionalProperties":false,
+      "required":["id","name","expected_disposition","injection","notes"],
+      "properties":{
+        "id":{"type":"string","pattern":"^MON058-[PNI][0-9]{3}$"},
+        "name":{"type":"string","minLength":1},
+        "expected_disposition":{"enum":["qualified","blocked","indeterminate"]},
+        "injection":{"type":"string","minLength":1},
+        "notes":{"type":"string","minLength":1}
+      }
+    }}
+  }
+}

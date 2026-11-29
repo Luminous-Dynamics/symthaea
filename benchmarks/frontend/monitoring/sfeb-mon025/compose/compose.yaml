@@ -138,6 +138,31 @@ services:
       start_period: 20s
     restart: unless-stopped
 
+  consumer-postgres:
+    profiles: ["mon058"]
+    image: postgres:18.7-bookworm
+    hostname: mon058-consumer
+    environment:
+      PGDATA: /var/lib/postgresql/18/docker
+      POSTGRES_USER: ${MON058_CONSUMER_DB_USER:-mon058_consumer}
+      # Preserve compatibility with existing MON-025 .env files.
+      # MON-058 scripts reject this placeholder before starting the service.
+      POSTGRES_PASSWORD: ${MON058_CONSUMER_DB_PASSWORD:-disabled-until-mon058-configured}
+      POSTGRES_DB: ${MON058_CONSUMER_DB:-mon058_consumer}
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    ports:
+      - "127.0.0.1:55420:5432"
+    volumes:
+      - mon058_consumer_data:/var/lib/postgresql
+      - ./consumer:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${MON058_CONSUMER_DB_USER:-mon058_consumer} -d ${MON058_CONSUMER_DB:-mon058_consumer}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+
   restore18:
     profiles: ["restore18"]
     image: postgres:18.7-bookworm
@@ -204,3 +229,4 @@ volumes:
   pg19_backups:
   pg19_wal_archive:
   pg19_restore_data:
+  mon058_consumer_data:
