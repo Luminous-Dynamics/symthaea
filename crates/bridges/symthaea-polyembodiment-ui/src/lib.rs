@@ -89,6 +89,7 @@ impl ViewportRendererAck {
         ledger: &mut symthaea_soma::embodiment_receipt::PresentationReceiptLedger,
         clock: ReceiptStamp,
     ) -> Result<PresentationReceipt, ViewportHostError> {
+        let unknown = matches!(self.outcome, ViewportRendererOutcome::OutcomeUnknown);
         let receipt = match &self.outcome {
             ViewportRendererOutcome::Adapter(ack) => {
                 record_renderer_acknowledgement(ledger, &self.prepared, ack, clock)
@@ -100,10 +101,35 @@ impl ViewportRendererAck {
                 record_submission_not_sent(ledger, &self.prepared, clock, *reason)
             }
         }?;
-        // Backpressure is held until the parent has committed this receipt.
-        // If reconciliation fails or the ack is dropped, the gate stays closed.
-        self.in_flight.store(false, Ordering::Release);
+        // Unknown is deliberately not released by merely recording Unknown.
+        // The parent must reconcile it against independent evidence first.
+        if !unknown {
+            self.in_flight.store(false, Ordering::Release);
+        }
         Ok(receipt)
+    }
+
+    /// Release the single-in-flight gate only after the receipt ledger proves
+    /// that an OutcomeUnknown attempt has been reconciled by an observer or a
+    /// terminal failure. Submitted and unresolved phases remain blocked.
+    pub fn release_after_independent_reconciliation(
+        &self,
+        ledger: &symthaea_soma::embodiment_receipt::PresentationReceiptLedger,
+    ) -> Result<(), ViewportHostError> {
+        let phase = ledger
+            .status(self.attempt_id())
+            .ok_or(ViewportHostError::UnknownAttempt)?
+            .phase;
+        if !matches!(
+            phase,
+            symthaea_soma::embodiment_receipt::ReceiptPhase::Observed
+                | symthaea_soma::embodiment_receipt::ReceiptPhase::Failed
+                | symthaea_soma::embodiment_receipt::ReceiptPhase::Stopped
+        ) {
+            return Err(ViewportHostError::UnresolvedOutcome);
+        }
+        self.in_flight.store(false, Ordering::Release);
+        Ok(())
     }
 
     pub fn attempt_id(&self) -> &str {
