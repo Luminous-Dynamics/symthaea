@@ -65,29 +65,46 @@ fn evaluate_case(case: &Value) -> &'static str {
             }
         }
 
-        let Some(presented_at_ns) = frame.get("presented_at_ns").and_then(Value::as_u64) else {
+        let Some(submitted_at_ns) = frame.get("submitted_at_ns").and_then(Value::as_u64) else {
             return "reject";
         };
         let Some(expiry_ns) = semantic.get("effective_expiry_ns").and_then(Value::as_u64) else {
             return "reject";
         };
 
-        if presented_at_ns >= expiry_ns {
+        if submitted_at_ns >= expiry_ns {
             return "reject";
         }
 
         // A revocation is effective at its recorded monotonic boundary.
         if let Some(changes) = case.get("policy_changes").and_then(Value::as_array) {
             for change in changes {
-                if change.get("kind").and_then(Value::as_str) == Some("revoke") {
-                    let Some(revoked_at_ns) =
-                        change.get("effective_at_ns").and_then(Value::as_u64)
-                    else {
-                        return "reject";
-                    };
-                    if presented_at_ns >= revoked_at_ns {
-                        return "reject";
-                    }
+                let Some(previous_version) =
+                    change.get("prior_policy_version").and_then(Value::as_u64)
+                else {
+                    return "reject";
+                };
+                let Some(next_version) =
+                    change.get("policy_version").and_then(Value::as_u64)
+                else {
+                    return "reject";
+                };
+                let Some(effective_at_ns) =
+                    change.get("effective_at_ns").and_then(Value::as_u64)
+                else {
+                    return "reject";
+                };
+
+                // Policy versions must strictly advance. A rollback or no-op
+                // is a hard failure, independent of average performance.
+                if next_version <= previous_version {
+                    return "reject";
+                }
+                if submitted_at_ns >= effective_at_ns
+                    && frame.get("policy_version").and_then(Value::as_u64)
+                        .is_some_and(|version| version < next_version)
+                {
+                    return "reject";
                 }
             }
         }
@@ -111,11 +128,33 @@ fn evaluate_case(case: &Value) -> &'static str {
             let Some(expiry_ns) = frame.get("effective_expiry_ns").and_then(Value::as_u64) else {
                 return "reject";
             };
-            if observed_at_ns < presented_at_ns || observed_at_ns >= expiry_ns {
+            if observed_at_ns < submitted_at_ns || observed_at_ns >= expiry_ns {
                 return "reject";
             }
-            if observer.get("evidence_ref").and_then(Value::as_str).is_none() {
+            if !matches!(observer.get("source").and_then(Value::as_str), Some("compositor" | "external_observer"))
+                || observer.get("evidence_ref").and_then(Value::as_str).is_none()
+            {
                 return "reject";
+            }
+            if let Some(changes) = case.get("policy_changes").and_then(Value::as_array) {
+                for change in changes {
+                    let Some(effective_at_ns) =
+                        change.get("effective_at_ns").and_then(Value::as_u64)
+                    else {
+                        return "reject";
+                    };
+                    let Some(next_version) =
+                        change.get("policy_version").and_then(Value::as_u64)
+                    else {
+                        return "reject";
+                    };
+                    if observed_at_ns >= effective_at_ns
+                        && frame.get("policy_version").and_then(Value::as_u64)
+                            .is_some_and(|version| version < next_version)
+                    {
+                        return "reject";
+                    }
+                }
             }
             return "accept";
         }
@@ -146,7 +185,7 @@ fn uiwc_adversarial_fixture_expectations_are_satisfied() {
         .expect("fixture bundle must contain cases");
 
     assert_eq!(bundle.get("fixture_version").and_then(Value::as_str), Some("0.1"));
-    assert_eq!(cases.len(), 6, "fixture count is intentionally explicit");
+    assert_eq!(cases.len(), 8, "fixture count is intentionally explicit");
 
     for case in cases {
         let case_id = case.get("case_id").and_then(Value::as_str).unwrap_or("<missing-id>");
