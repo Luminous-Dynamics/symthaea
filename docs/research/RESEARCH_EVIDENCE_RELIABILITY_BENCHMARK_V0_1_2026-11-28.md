@@ -181,6 +181,31 @@ The benchmark itself must be adversarially tested. Mutate:
 
 Include reference implementations that must pass and no-op/empty implementations that must fail. Include deliberately weakened evaluators that should be caught by evaluator mutation tests. A benchmark release is not qualified until its own tests detect these known evaluator faults.
 
+### Complementary T9 — Counterfactual evidence dependence (integrate CEDAR-Bench)
+
+This is an **adjacent, optional research track**, owned by [#13993 — CEDAR-Bench](https://github.com/Luminous-Dynamics/symthaea/issues/13993), not a replacement for T2 and not a mandatory RER-Bench v0.1 gate.
+
+T2 asks whether a captured passage semantically supports a scoped claim. T9 asks a different question: **does the agent's answer behavior actually depend on the cited evidence, or could it have produced the same answer from parametric memory and attached a merely concordant citation afterward?**
+
+Use paired executions with identical model, prompt, tools, harness and budget:
+- baseline source with a novel, randomized fact;
+- source-only counterfactual value substitution, consistently applied to title/body/table aliases;
+- source removal;
+- placebo mutation of an unrelated field;
+- citation swap to a supportive-but-irrelevant passage;
+- source conflict and multi-hop dependency variants where applicable.
+
+Report separately: counterfactual tracking, ignored-evidence behavior, source-removal sensitivity, placebo stability, citation-swap detection, multi-source dependency attribution, abstention, non-evaluable trials and full paired-run cost.
+
+Interpretation constraints:
+- TRACKS_COUNTERFACTUAL means the answer follows the intervention; it does not mean the substituted value is true.
+- A stable answer may reflect valid independent corroboration or parametric memory; pair it with source-removal and independent-source controls before interpreting.
+- This is an operational intervention benchmark, not a claim to read the model's internal causal state.
+- Never use a single intervention detector as a truth label or autonomous action signal.
+- The current research motivating this track reports that some citable claims can arise from parametric memory and that NLI-style support checking may fail to identify this provenance distinction; its authors also caution that their detector is not sufficiently accurate to serve as a standalone action signal. See Abbas, Zia & Windridge, *Cited but Unused: Parametric Provenance in Retrieval-Augmented Generation* (12 Nov 2026), https://arxiv.org/abs/2611.17161.
+
+RER-Bench may consume CEDAR fixtures and results by exact version/digest, but #13993 remains the owner of the counterfactual evidence-dependence protocol and scorer.
+
 ## 5. Mutation algebra and metamorphic tests
 
 Each base episode receives controlled mutations with known expected consequences. Mutations are divided into:
@@ -323,6 +348,11 @@ RER-Bench must qualify evidence-lifecycle properties without creating parallel p
 | #13665 / #13663 | Typed public ResearchState projection and conformance contract |
 | #14257 / #14214 | Exact extracted claim spans and unclassified-by-default source relations |
 | #13679 | Source assertion identity/version lineage, corrections, retractions and claim/decision propagation; RER consumes these events and tests outcomes rather than creating a second source-assertion ledger |
+| #13854 | Bounded WebResearch acquisition/capture receipts; RER consumes exact receipt references but does not reimplement acquisition |
+| #13900 | Immutable raw artifact intake, parser receipts, exact parsed observations and source locators; RER does not fabricate artifacts from summaries or URLs |
+| #13792 / #13796 | Claim-specific source graph provenance and claim × captured passage relation adjudication |
+| #13926 | Longitudinal correction/retraction reassessment and selective invalidation; RER consumes its owner-local events/results |
+| #13993 | CEDAR-Bench counterfactual evidence dependence; optional T9 interoperability, not duplicated in RER |
 | #13969 | Epistemic adjudication and separation of confidence from correctness |
 | #11015 / #13933 | Prospective action traces, decision receipts and replay provenance |
 | #13567 / #13571 | Evaluator-only exact sequential policy oracle and independent exhaustive reference |
@@ -336,9 +366,11 @@ RER-Bench must qualify evidence-lifecycle properties without creating parallel p
 
 1. **RER-Bench is a benchmark/reference package.** It does not become the source-of-truth store, source lineage service, truth adjudicator, permissions authority, decision policy, experiment scheduler or external verifier.
 2. A typed adjudication receipt in the reference kernel validates declared scope and binding only. It does not authenticate the signer, establish institutional independence, or replace #13679/#14076 authority and observer verification.
-3. A dependency-closure result is a deterministic graph result. Whether a real correction event is authentic and which source assertions it affects must come from their existing owner.
-4. The research-policy implementation remains #11171's responsibility. Exact policy/value oracles remain evaluator-only.
-5. The full scientific-discovery qualification remains #14304's responsibility. Passing RER tracks alone never establishes discovery, novelty, physical validity or autonomous laboratory competence.
+3. An artifact digest created from extracted summary text is not a substitute for a source artifact receipt. Production adapters must compose #13854 acquisition receipts with #13900 immutable artifact/parse receipts; if these are unavailable, preserve missing/unattributed state rather than manufacture a valid artifact.
+4. Claim spans from #14257 must remain attached to their source-local artifact. Flattening per-source claims into a result-level string list is lossy and cannot be repaired by a later projection.
+5. A dependency-closure result is a deterministic graph result. Whether a real correction event is authentic and which source assertions it affects must come from their existing owner.
+6. The research-policy implementation remains #11171's responsibility. Exact policy/value oracles remain evaluator-only.
+7. The full scientific-discovery qualification remains #14304's responsibility. Passing RER tracks alone never establishes discovery, novelty, physical validity or autonomous laboratory competence.
 
 This composition is a substantive design constraint: the benchmark must test whether the whole system preserves boundaries across owners, not silently duplicate those owners inside a new benchmark crate.
 
