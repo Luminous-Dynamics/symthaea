@@ -164,7 +164,7 @@ pub fn validate_compatibility_fixtures(
     for item in &manifest.files {
         let unsafe_path = item.path.trim().is_empty()
             || item.path.starts_with('/')
-            || item.path.contains('\\\\')
+            || item.path.contains('\\')
             || item.path.split('/').any(|segment| {
                 segment.is_empty() || segment == "." || segment == ".."
             });
