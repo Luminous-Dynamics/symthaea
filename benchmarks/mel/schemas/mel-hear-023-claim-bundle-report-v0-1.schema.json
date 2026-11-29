@@ -1,0 +1,231 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-023-claim-bundle-report-v0-1.schema.json",
+  "title": "MEL-HEAR-023 compositional musical claim report v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assessment",
+    "report_sha256"
+  ],
+  "properties": {
+    "report_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "bundle_id",
+        "canonical_task_query_sha256",
+        "source_scope_sha256",
+        "source_audio_sha256",
+        "output_audio_sha256",
+        "claim_mode",
+        "logical_disposition",
+        "confirmation_status",
+        "member_count",
+        "required_member_count",
+        "supported_required_count",
+        "contradicted_required_count",
+        "indeterminate_required_count",
+        "allowed_member_count",
+        "monitor_member_count",
+        "family_id",
+        "family_definition_sha256",
+        "adjustment_profile_sha256",
+        "family_adjustment_verifier_receipt_sha256",
+        "members",
+        "claim_boundary"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-023-claim-bundle-report-v0.1"
+        },
+        "bundle_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_task_query_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_scope_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "output_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "claim_mode": {
+          "enum": [
+            "exploratory",
+            "confirmatory"
+          ]
+        },
+        "logical_disposition": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "indeterminate",
+            "invalid"
+          ]
+        },
+        "confirmation_status": {
+          "enum": [
+            "not_requested",
+            "exploratory_only",
+            "confirmatory_qualified",
+            "confirmatory_blocked"
+          ]
+        },
+        "member_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "required_member_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "supported_required_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "contradicted_required_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "indeterminate_required_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allowed_member_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "monitor_member_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "family_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "family_definition_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "adjustment_profile_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "family_adjustment_verifier_receipt_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "members": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "member_id",
+              "property_id",
+              "role",
+              "required",
+              "scalar_report_sha256",
+              "scalar_disposition",
+              "expected_effect",
+              "familywise_qualified",
+              "measurement_acquired_at_unix_ms"
+            ],
+            "properties": {
+              "member_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "property_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "role": {
+                "enum": [
+                  "preserve",
+                  "change",
+                  "allowed",
+                  "monitor"
+                ]
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "scalar_report_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "scalar_disposition": {
+                "enum": [
+                  "supported",
+                  "contradicted",
+                  "ambiguous",
+                  "not_estimable",
+                  "invalid"
+                ]
+              },
+              "expected_effect": {
+                "enum": [
+                  "invariant",
+                  "equivariant",
+                  "non_invariant",
+                  "not_estimable"
+                ]
+              },
+              "familywise_qualified": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "measurement_acquired_at_unix_ms": {
+                "type": "integer",
+                "minimum": 1
+              }
+            }
+          }
+        },
+        "claim_boundary": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
