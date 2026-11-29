@@ -9,6 +9,7 @@ pub mod dtco_manifest;
 pub mod label_consumption_guard;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
+pub mod adaptive_observation_spc;
 pub mod manufacturing_uncertainty_budget;
 pub mod metrology_semantics;
 pub mod mf_acquisition;
@@ -75,6 +76,13 @@ pub use secom_raw::{
 
 pub use dtco_manifest::{
     DtcoLineageError, DtcoLineageManifestV1, DtcoLineageReportV1, validate_dtco_lineage_v1,
+};
+
+pub use adaptive_observation_spc::{
+    evaluate_aospc_bernoulli_v1, verify_aospc_bernoulli_report_v1,
+    AospcBernoulliInputV1, AospcBernoulliReportV1, AospcBenchmarkErrorV1,
+    AospcEvaluationStatusV1, AospcSelectionClassV1,
+    AOSPC_INPUT_SCHEMA_V1, AOSPC_REPORT_SCHEMA_V1,
 };
 
 pub use manufacturing_uncertainty_budget::{
