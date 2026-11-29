@@ -17,7 +17,6 @@ use super::scientific_decision_replay::{
     ExecutionStatus, OutcomeStatus,
 };
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, HashSet};
 
 pub const ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION: u16 = 1;
@@ -256,7 +255,9 @@ pub struct AsBenchCampaignOutcomeV1 {
     /// Complete ordered attempt list, including pre-submission rejects, API rejects,
     /// pending jobs, failures, timeouts, aborted runs and successful runs.
     pub attempt_receipts: Vec<AsBenchAttemptReceiptRefV1>,
-    /// SHA-256 of the canonical serialized attempt_receipts vector.
+    /// Canonical SHA-256 emitted by the adapter over its complete AttemptLedgerV1,
+    /// including cost receipts and the full job metadata. This composition layer
+    /// treats it as opaque and never re-hashes its smaller receipt projection.
     pub attempt_ledger_sha256: String,
     /// Adapter-owned append-only ledger receipt; independent validation must reconcile
     /// it against the authoritative Lab API ledger rather than trusting this field alone.
@@ -275,16 +276,6 @@ pub struct AsBenchCampaignOutcomeV1 {
 }
 
 impl AsBenchCampaignOutcomeV1 {
-    /// Compute the domain-separated SHA-256 of the exact ordered attempt ledger.
-    pub fn computed_attempt_ledger_sha256(&self) -> Result<String, String> {
-        let bytes = serde_json::to_vec(&(
-            "symthaea.asb.attempt-ledger.v1",
-            &self.attempt_receipts,
-        ))
-        .map_err(|error| format!("serialize canonical attempt ledger: {error}"))?;
-        Ok(encode_hex(&Sha256::digest(bytes)))
-    }
-
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION {
             return Err("unsupported AS-Bench campaign outcome schema".into());
@@ -340,9 +331,6 @@ impl AsBenchCampaignOutcomeV1 {
         }
         if self.attempt_receipts.is_empty() {
             return Err("campaign attempt ledger must not be empty".into());
-        }
-        if self.computed_attempt_ledger_sha256()? != self.attempt_ledger_sha256 {
-            return Err("attempt ledger digest does not match the canonical attempt list".into());
         }
 
         let mut attempt_ids = HashSet::with_capacity(self.attempt_receipts.len());
@@ -534,16 +522,6 @@ impl AsBenchCampaignOutcomeV1 {
     }
 }
 
-fn encode_hex(bytes: &[u8]) -> String {
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    let mut output = String::with_capacity(bytes.len() * 2);
-    for byte in bytes {
-        output.push(HEX[(byte >> 4) as usize] as char);
-        output.push(HEX[(byte & 0x0f) as usize] as char);
-    }
-    output
-}
-
 fn validate_optional_digest(field: &str, value: Option<&str>, required: bool) -> Result<(), String> {
     match value {
         Some(digest) => validate_sha256(field, digest),
@@ -627,7 +605,7 @@ mod tests {
             cost_completeness: CostCompleteness::Partial,
             terminal_reason: None,
         };
-        let mut value = AsBenchCampaignOutcomeV1 {
+        AsBenchCampaignOutcomeV1 {
             schema_version: ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION,
             lab_api_version: ASB_CAMPAIGN_OUTCOME_LAB_API_VERSION,
             compatibility_manifest_sha256: h('a'),
@@ -635,12 +613,12 @@ mod tests {
             backend: AsBenchBackend::Replay,
             expected_stage_count: 1,
             attempt_receipts: vec![attempt],
-            attempt_ledger_sha256: String::new(),
+            attempt_ledger_sha256: h('7'),
             attempt_ledger_receipt_ref: "attempt-ledger:campaign-1".into(),
             attempt_ledger_receipt_sha256: h('9'),
             attempt_ledger_receipt_campaign_id: batch.campaign_id.clone(),
             attempt_ledger_receipt_manifest_sha256: h('a'),
-            attempt_ledger_receipt_ledger_sha256: String::new(),
+            attempt_ledger_receipt_ledger_sha256: h('7'),
             stage_receipts: vec![AsBenchStageReceiptRefV1 {
                 stage: 1,
                 attempt_id: "attempt-stage-1-1".into(),
@@ -652,10 +630,7 @@ mod tests {
             campaign_result_manifest_sha256: h('f'),
             discovery_gate: gate(CampaignGate::Discovery, GateVerdict::Passed),
             learning_gate: gate(CampaignGate::Learning, GateVerdict::Passed),
-        };
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
-        value
+        }
     }
 
     fn decision_triplet(
@@ -777,8 +752,6 @@ mod tests {
         completed.attempt_index = 2;
         value.attempt_receipts = vec![failed, completed];
         value.stage_receipts[0].attempt_id = "attempt-stage-1-2-completed".into();
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_ok());
         assert_eq!(value.attempt_receipts.len(), 2);
         assert_eq!(
@@ -807,10 +780,10 @@ mod tests {
     }
 
     #[test]
-    fn attempt_ledger_hash_must_match_exact_ordered_entries() {
+    fn adapter_attempt_ledger_digest_is_opaque_but_receipt_bound() {
         let batch = batch();
         let mut value = campaign(&batch);
-        value.attempt_receipts[0].attempt_id = "substituted-attempt".into();
+        value.attempt_ledger_receipt_ledger_sha256 = h('6');
         assert!(value.validate().is_err());
     }
 
@@ -829,8 +802,6 @@ mod tests {
         second.cost_receipt_sha256 = h('7');
         second.terminal_reason = Some("retry failed".into());
         value.attempt_receipts.push(second);
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_err());
     }
 
@@ -840,8 +811,6 @@ mod tests {
         let mut value = campaign(&batch);
         value.attempt_receipts[0].cost_completeness = CostCompleteness::Unknown;
         value.attempt_receipts[0].cost_receipt_ref.clear();
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_err());
     }
 
@@ -865,8 +834,6 @@ mod tests {
         };
         value.attempt_receipts.insert(0, failed);
         value.attempt_receipts[1].attempt_index = 2;
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         value.stage_receipts[0].attempt_id = "attempt-failed".into();
         assert!(value.validate().is_err());
     }
@@ -949,16 +916,12 @@ mod tests {
             lab_job_receipt_sha256: second_attempt.lab_job_receipt_sha256.clone().unwrap(),
             result_manifest_sha256: second_attempt.result_manifest_sha256.clone().unwrap(),
         });
-        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
-        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_ok());
 
         let mut duplicate_job = value.clone();
         duplicate_job.stage_receipts[1].lab_job_receipt_ref = first_job_ref;
         duplicate_job.attempt_receipts[1].lab_job_receipt_ref =
             Some(duplicate_job.stage_receipts[1].lab_job_receipt_ref.clone());
-        duplicate_job.attempt_ledger_sha256 = duplicate_job.computed_attempt_ledger_sha256().unwrap();
-        duplicate_job.attempt_ledger_receipt_ledger_sha256 =
             duplicate_job.attempt_ledger_sha256.clone();
         assert!(duplicate_job.validate().is_err());
 
@@ -967,9 +930,6 @@ mod tests {
             duplicate_payload.stage_receipts[0].request_payload_sha256.clone();
         duplicate_payload.attempt_receipts[1].request_payload_sha256 =
             duplicate_payload.attempt_receipts[0].request_payload_sha256.clone();
-        duplicate_payload.attempt_ledger_sha256 =
-            duplicate_payload.computed_attempt_ledger_sha256().unwrap();
-        duplicate_payload.attempt_ledger_receipt_ledger_sha256 =
             duplicate_payload.attempt_ledger_sha256.clone();
         assert!(duplicate_payload.validate().is_err());
     }
