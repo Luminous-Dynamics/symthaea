@@ -14,6 +14,7 @@ This standalone research crate contains the MEL-DJ-012 robust-decision kernel an
 - Binds each decision receipt to its joint-scenario admission reference and any recommended measurement's evidence receipt reference.
 - Uses integer outcome units; it does not make floating-point probability or calibration claims.
 - MEL-DJ-013 validates one-control interventions and explicitly receipted dependency groups against immutable source/evidence/renderer identities.
+- A dated vendor/research comparison and separate qualification scorecards are maintained in `docs/research/MEL_DJ_INDUSTRY_AND_RESEARCH_COMPARATOR_SNAPSHOT_2026-11-29.md`.
 - Requires the non-control plan digest to remain unchanged and the full plan digest to change exactly when control values change.
 - Emits an isolation receipt with changed and preserved control paths; a no-op is explicitly not a causal intervention.
 
