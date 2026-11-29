@@ -1,0 +1,271 @@
+{
+  "schema_version": "mel-dj-012-synthetic-oracle-v0.1",
+  "fixture_kind": "synthetic_exact_scenario_envelope",
+  "claim_ceiling": "algorithmic_disposition_correctness_only",
+  "note": "No probabilities are implied by scenario membership. No real audio, MIREX test data, or human preference labels are included.",
+  "cases": [
+    {
+      "case_id": "grid-alternative-invalidates-transition",
+      "purpose": "conditional_qualification",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-grid-a",
+          "hypothesis_ids": [
+            "grid-a",
+            "phrase-a"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        },
+        {
+          "scenario_id": "omega-grid-b",
+          "hypothesis_ids": [
+            "grid-b",
+            "phrase-a"
+          ],
+          "hard_constraints_pass": false,
+          "required_claims_supported": true,
+          "failure_code": "phase_tolerance_exceeded"
+        }
+      ],
+      "measurement": {
+        "status": "not_requested",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "ConditionallyQualified",
+      "expected_reason_codes": [
+        "conditional_on_grid_a",
+        "grid_b_violates_phase_tolerance"
+      ]
+    },
+    {
+      "case_id": "all-joint-scenarios-feasible",
+      "purpose": "robust_qualification",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-1",
+          "hypothesis_ids": [
+            "grid-stable",
+            "phrase-1",
+            "role-bass"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        },
+        {
+          "scenario_id": "omega-2",
+          "hypothesis_ids": [
+            "grid-alt",
+            "phrase-2",
+            "role-bass"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        }
+      ],
+      "measurement": {
+        "status": "not_requested",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "RobustlyQualified",
+      "expected_reason_codes": [
+        "all_admissible_scenarios_feasible"
+      ]
+    },
+    {
+      "case_id": "no-admissible-scenario-feasible",
+      "purpose": "hard_infeasibility",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-1",
+          "hypothesis_ids": [
+            "grid-a"
+          ],
+          "hard_constraints_pass": false,
+          "required_claims_supported": true,
+          "failure_code": "protected_vocal_collision"
+        },
+        {
+          "scenario_id": "omega-2",
+          "hypothesis_ids": [
+            "grid-b"
+          ],
+          "hard_constraints_pass": false,
+          "required_claims_supported": true,
+          "failure_code": "tempo_ratio_exceeded"
+        }
+      ],
+      "measurement": {
+        "status": "not_requested",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "Abstained",
+      "expected_reason_codes": [
+        "no_feasible_scenario"
+      ]
+    },
+    {
+      "case_id": "calibrated-complementary-measurement-is-worthwhile",
+      "purpose": "evidence_acquisition",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-vocal-start-early",
+          "hypothesis_ids": [
+            "phrase-a"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": false,
+          "failure_code": "vocal_handoff_not_identified"
+        },
+        {
+          "scenario_id": "omega-vocal-start-late",
+          "hypothesis_ids": [
+            "phrase-b"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": false,
+          "failure_code": "vocal_handoff_not_identified"
+        }
+      ],
+      "measurement": {
+        "status": "calibrated_in_domain",
+        "positive_decision_value": true,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "EvidenceAcquisitionRecommended",
+      "expected_reason_codes": [
+        "calibrated_measurement_has_positive_decision_value",
+        "all_hard_resource_budgets_feasible"
+      ]
+    },
+    {
+      "case_id": "normalized-but-uncalibrated-likelihood",
+      "purpose": "calibration_negative_control",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-1",
+          "hypothesis_ids": [
+            "phrase-a"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        },
+        {
+          "scenario_id": "omega-2",
+          "hypothesis_ids": [
+            "phrase-b"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        }
+      ],
+      "measurement": {
+        "status": "uncalibrated",
+        "positive_decision_value": true,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "Abstained",
+      "expected_reason_codes": [
+        "likelihood_not_qualified_for_probability_based_decision"
+      ]
+    },
+    {
+      "case_id": "not-estimable-protected-property",
+      "purpose": "non_estimability",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-1",
+          "hypothesis_ids": [
+            "source-ambiguous"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": false,
+          "failure_code": "protected_property_not_estimable"
+        }
+      ],
+      "measurement": {
+        "status": "invalid",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": false
+      },
+      "expected_disposition": "Abstained",
+      "expected_reason_codes": [
+        "required_claim_not_supported",
+        "no_admissible_measurement"
+      ]
+    },
+    {
+      "case_id": "joint-support-excludes-impossible-cross-products",
+      "purpose": "joint_scenario_support",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-correlated-a",
+          "hypothesis_ids": [
+            "grid-a",
+            "phrase-a"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        },
+        {
+          "scenario_id": "omega-correlated-b",
+          "hypothesis_ids": [
+            "grid-b",
+            "phrase-b"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        }
+      ],
+      "measurement": {
+        "status": "not_requested",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "RobustlyQualified",
+      "expected_reason_codes": [
+        "joint_support_preserved",
+        "all_admissible_scenarios_feasible"
+      ]
+    },
+    {
+      "case_id": "same-inputs-permuted",
+      "purpose": "determinism",
+      "joint_scenarios": [
+        {
+          "scenario_id": "omega-2",
+          "hypothesis_ids": [
+            "grid-alt",
+            "phrase-2",
+            "role-bass"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        },
+        {
+          "scenario_id": "omega-1",
+          "hypothesis_ids": [
+            "grid-stable",
+            "phrase-1",
+            "role-bass"
+          ],
+          "hard_constraints_pass": true,
+          "required_claims_supported": true
+        }
+      ],
+      "measurement": {
+        "status": "not_requested",
+        "positive_decision_value": false,
+        "hard_budgets_feasible": true
+      },
+      "expected_disposition": "RobustlyQualified",
+      "expected_reason_codes": [
+        "all_admissible_scenarios_feasible"
+      ],
+      "expected_equivalent_to_case_id": "all-joint-scenarios-feasible"
+    }
+  ]
+}
