@@ -38,6 +38,7 @@ pub enum ViewportHostError {
     Adapter(AdapterError),
     WrongChannel,
     AcknowledgementMismatch,
+    ChannelClosed,
 }
 
 impl std::fmt::Display for ViewportHostError {
