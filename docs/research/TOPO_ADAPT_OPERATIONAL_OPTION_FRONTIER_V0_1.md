@@ -94,6 +94,26 @@ Do not collapse heterogeneous margins into an arbitrary scalar. For each informa
 
 Every axis needs a monotone perturbation operator and a frozen search procedure. If monotonicity does not hold, report the full response curve or Pareto surface instead of a single margin. Unknown is not zero. Different units must not be summed.
 
+### 3.6 Capability depletion ledger ("viability debt")
+
+A productive action can preserve current service while consuming options that are expensive or impossible to restore. Examples include spending protected-but-reallocatable reserves, removing a redundant route, increasing dependence on one communication path, burning a repair window, or allowing a required authority lease to expire.
+
+Record this as a **capability-depletion ledger**, with "viability debt" as an optional domain-facing name. It is not a universal scalar score.
+
+For each committed action and realized public successor, record:
+- canonical continuation-policy classes lost, retained and newly enabled;
+- recovery mechanism classes lost, newly enabled or temporarily blocked;
+- resource/reserve debit and the protected terminal reserve remaining;
+- change in each independently defined viability-margin axis;
+- new single points of failure or increased common-cause dependence;
+- deadline slack and information/communication dependencies consumed;
+- whether each lost option is reversible, conditionally recoverable, permanently lost or unknown;
+- the least-cost / least-time restoration action and evidence, when one is known.
+
+The ledger must be event-sourced and preserve the set identities or canonical witnesses that justify each change. Do not sum per-tick option-loss counts: the same option could be counted repeatedly, restored and lost again, or represented under a new but equivalent policy tree. Reconcile against canonical continuation classes before reporting cumulative depletion.
+
+If a dashboard needs a scalar "debt" index, it must be a separately declared domain policy projection with explicit weights, units, horizon and stakeholder acceptance. Always display the underlying vector and uncertainty beside it. An unweighted sum across policy counts, money, seconds, capacity and authority validity is invalid.
+
 ### 3.6 Option-loss lead time and distinct exit estimands
 
 Keep three clocks distinct:
@@ -326,7 +346,7 @@ The defensible competitive claim is not "better than industry" in general. It is
 ## 8. Hypotheses and falsifiers
 
 - H1 — option breadth adds predictive information: among states with equal current service and equal binary viability, continuation-option/recovery diversity predicts robustness to subsequent admissible perturbations.
-- H2 — option margins give earlier warning: at least one margin axis or option-loss event identifies impending loss of recoverability earlier than current service metrics, with actionable lead time.
+- H2 — option margins and capability depletion provide earlier warning: at least one margin axis or depletion-ledger event identifies impending loss of recoverability earlier than current service metrics, with actionable lead time.
 - H3 — decision-focused information preserves options: at matched full resource cost, targeted sensing/asking preserves more viable continuation classes than periodic or entropy-greedy information acquisition.
 - H4 — decentralized option accounting exposes hidden infeasibility: local-action compatibility and delivered-message constraints explain a measurable portion of the centralized/decentralized gap.
 - H0 — no incremental value: option-breadth and margin measures add no predictive or decision value over existing viability, recoverability, service and resource measures under held-out graph families.
