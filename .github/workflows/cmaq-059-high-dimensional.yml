@@ -1,0 +1,53 @@
+name: CMAQ-059 high-dimensional matched-monitor smoke
+
+on:
+  pull_request:
+    paths:
+      - "research/cmaq-059/**"
+      - "research/cmaq-056/**"
+      - "research/cmaq-058/**"
+      - "research/cmaq-054/**"
+      - "research/cmaq-053/**"
+      - "research/cmaq-048/**"
+      - "research/cmaq-046/**"
+      - ".github/workflows/cmaq-059-high-dimensional.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cmaq-059-high-dimensional-smoke
+  cancel-in-progress: true
+
+jobs:
+  high-dimensional-smoke:
+    name: high-dimensional-smoke
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.ref == 'research/cmaq-059-finite-sample-calibration-v0-1-20261128'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.100.0
+        uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate dependency lockfile
+        run: cargo +1.100.0 generate-lockfile --manifest-path research/cmaq-059/Cargo.toml
+      - name: Check formatting
+        run: cargo +1.100.0 fmt --manifest-path research/cmaq-059/Cargo.toml -- --check
+      - name: Run deterministic calibration and high-dimensional inventory tests
+        run: cargo +1.100.0 test --manifest-path research/cmaq-059/Cargo.toml --locked
+      - name: Strict Clippy
+        run: cargo +1.100.0 clippy --manifest-path research/cmaq-059/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Run matched SCPT versus C058 dimension-10 smoke
+        run: cargo +1.100.0 run --release --manifest-path research/cmaq-059/Cargo.toml --locked --bin matched_mc -- --replicates 16 --horizon 128 --covariate-dimension 10
+      - name: Preserve dimension-10 matched outputs and lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: cmaq-059-dimension-10-smoke
+          path: |
+            research/cmaq-059/Cargo.lock
+            cmaq-059-matched-mc-raw-d10.csv
+            cmaq-059-matched-mc-summary-d10.csv
+            cmaq-059-matched-mc-paired-differences-d10.csv
+            cmaq-059-matched-mc-null-family-d10.csv
+          if-no-files-found: error
