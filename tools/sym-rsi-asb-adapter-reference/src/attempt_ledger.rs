@@ -159,7 +159,7 @@ impl AttemptRecordV1 {
                 return Err(AttemptLedgerError::NonMonotonicJobStatusObservationTime);
             }
             if let Some(previous) = previous_status {
-                let previous_terminal = previous.is_terminal();
+                let previous_terminal = matches!(previous, JobStatus::Completed | JobStatus::Failed);
                 if (previous_terminal && observation.status != previous)
                     || status_rank(observation.status) < status_rank(previous)
                 {
@@ -170,7 +170,10 @@ impl AttemptRecordV1 {
             previous_status = Some(observation.status);
         }
 
-        let last = self.job_status_observations.last().expect("non-empty checked");
+        let last = self
+            .job_status_observations
+            .last()
+            .ok_or(AttemptLedgerError::MissingJobStatusObservations)?;
         if self.job_status != Some(last.status)
             || self.lab_receipt_ref.as_deref() != Some(last.receipt_ref.as_str())
             || self.lab_receipt_sha256.as_deref() != Some(last.receipt_sha256.as_str())
@@ -247,8 +250,8 @@ impl AttemptRecordV1 {
                 if self.result_manifest_sha256.is_some() {
                     return Err(AttemptLedgerError::NonCompletedHasResultManifest);
                 }
-                if self.job_status == Some(JobStatus::Completed) {
-                    return Err(AttemptLedgerError::CompletedJobMarkedTimeoutOrAbort);
+                if self.job_status.is_some_and(|status| matches!(status, JobStatus::Completed | JobStatus::Failed)) {
+                    return Err(AttemptLedgerError::TerminalJobMarkedTimeoutOrAbort);
                 }
                 match (
                     self.job_status,
@@ -335,6 +338,7 @@ pub enum AttemptLedgerError {
     FailedJobHasResultManifest,
     NonCompletedHasResultManifest,
     CompletedJobMarkedTimeoutOrAbort,
+    TerminalJobMarkedTimeoutOrAbort,
     IncompleteJobMetadata,
     StageOutOfRange,
     StageOrderDecreased,
@@ -668,17 +672,15 @@ mod tests {
     #[test]
     fn idempotent_resubmission_of_one_completed_job_counts_as_one_stage_batch() {
         let mut first = attempt(AttemptDisposition::JobObserved);
-        first.job_status = Some(JobStatus::Completed);
-        first.lab_receipt_ref = Some("lab-receipt:first".into());
-        first.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut first, JobStatus::Completed, 100, "lab-receipt:first", h('d'));
         first.job_id = Some("job-idempotent".into());
         first.result_manifest_sha256 = Some(h('e'));
 
         let mut replay = first.clone();
         replay.attempt_id = "attempt-2".into();
         replay.attempt_index = 2;
-        replay.lab_receipt_ref = Some("lab-receipt:replay".into());
-        replay.lab_receipt_sha256 = Some(h('f'));
+        replay.job_status_observations.clear();
+        observe(&mut replay, JobStatus::Completed, 150, "lab-receipt:replay", h('f'));
         replay.cost_receipt.receipt_ref = "cost:attempt-2".into();
 
         let mut value = ledger(vec![first, replay]);
@@ -689,17 +691,15 @@ mod tests {
     #[test]
     fn one_lab_job_id_cannot_be_reused_across_campaign_stages() {
         let mut first = attempt(AttemptDisposition::JobObserved);
-        first.job_status = Some(JobStatus::Running);
-        first.lab_receipt_ref = Some("lab-receipt-stage-1".into());
-        first.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut first, JobStatus::Running, 100, "lab-receipt-stage-1", h('d'));
         first.job_id = Some("same-job-id".into());
 
         let mut second = first.clone();
         second.attempt_id = "stage-2-attempt".into();
         second.stage = 2;
         second.attempt_index = 1;
-        second.lab_receipt_ref = Some("lab-receipt-stage-2".into());
-        second.lab_receipt_sha256 = Some(h('e'));
+        second.job_status_observations.clear();
+        observe(&mut second, JobStatus::Running, 150, "lab-receipt-stage-2", h('e'));
         second.cost_receipt.receipt_ref = "cost:stage-2".into();
 
         assert_eq!(
@@ -711,17 +711,15 @@ mod tests {
     #[test]
     fn two_distinct_completed_lab_jobs_cannot_both_complete_one_stage() {
         let mut first = attempt(AttemptDisposition::JobObserved);
-        first.job_status = Some(JobStatus::Completed);
-        first.lab_receipt_ref = Some("lab-receipt:first".into());
-        first.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut first, JobStatus::Completed, 100, "lab-receipt:first", h('d'));
         first.job_id = Some("job-first".into());
         first.result_manifest_sha256 = Some(h('e'));
 
         let mut second = first.clone();
         second.attempt_id = "attempt-2".into();
         second.attempt_index = 2;
-        second.lab_receipt_ref = Some("lab-receipt:second".into());
-        second.lab_receipt_sha256 = Some(h('f'));
+        second.job_status_observations.clear();
+        observe(&mut second, JobStatus::Completed, 150, "lab-receipt:second", h('f'));
         second.job_id = Some("job-second".into());
         second.cost_receipt.receipt_ref = "cost:attempt-2".into();
 
@@ -737,9 +735,7 @@ mod tests {
             let mut value = attempt(AttemptDisposition::JobObserved);
             value.attempt_id = format!("attempt-{stage}");
             value.stage = stage;
-            value.job_status = Some(JobStatus::Completed);
-            value.lab_receipt_ref = Some(format!("lab-receipt-{stage}"));
-            value.lab_receipt_sha256 = Some(h('d'));
+            observe(&mut value, JobStatus::Completed, u64::from(stage) * 100, &format!("lab-receipt-{stage}"), h('d'));
             value.job_id = Some(format!("job-{stage}"));
             value.result_manifest_sha256 = Some(h('e'));
             value.cost_receipt.receipt_ref = format!("cost-{stage}");
@@ -839,12 +835,11 @@ mod tests {
     #[test]
     fn accepted_job_uses_existing_job_status_semantics() {
         let mut value = attempt(AttemptDisposition::JobObserved);
-        value.job_status = Some(JobStatus::Running);
-        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
-        value.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut value, JobStatus::Queued, 100, "lab-request:queued", h('d'));
+        observe(&mut value, JobStatus::Running, 200, "lab-request:running", h('e'));
         value.job_id = Some("job-1".into());
         assert!(value.validate().is_ok());
-        value.job_status = Some(JobStatus::Failed);
+        observe(&mut value, JobStatus::Failed, 300, "lab-request:failed", h('f'));
         value.terminal_reason = Some("worker failed".into());
         assert!(value.validate().is_ok());
     }
@@ -852,9 +847,8 @@ mod tests {
     #[test]
     fn completed_job_requires_a_validated_result_manifest() {
         let mut value = attempt(AttemptDisposition::JobObserved);
-        value.job_status = Some(JobStatus::Completed);
-        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
-        value.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut value, JobStatus::Queued, 100, "lab-request:queued", h('d'));
+        observe(&mut value, JobStatus::Completed, 200, "lab-request:completed", h('f'));
         value.job_id = Some("job-1".into());
         value.result_manifest_sha256 = Some(h('e'));
         assert!(value.validate().is_ok());
@@ -863,13 +857,53 @@ mod tests {
     }
 
     #[test]
+    fn job_status_observation_history_rejects_regression_and_terminal_rewrite() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        observe(&mut value, JobStatus::Running, 100, "status:running", h('d'));
+        observe(&mut value, JobStatus::Queued, 200, "status:queued-again", h('e'));
+        value.job_id = Some("job-1".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::InvalidJobStatusTransition));
+
+        value = attempt(AttemptDisposition::JobObserved);
+        observe(&mut value, JobStatus::Completed, 100, "status:completed", h('d'));
+        observe(&mut value, JobStatus::Failed, 200, "status:rewritten-failed", h('e'));
+        value.job_id = Some("job-1".into());
+        value.result_manifest_sha256 = Some(h('f'));
+        assert_eq!(value.validate(), Err(AttemptLedgerError::InvalidJobStatusTransition));
+    }
+
+    #[test]
+    fn job_status_observation_history_rejects_time_regression_and_summary_mismatch() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        observe(&mut value, JobStatus::Queued, 200, "status:queued", h('d'));
+        observe(&mut value, JobStatus::Running, 100, "status:running", h('e'));
+        value.job_id = Some("job-1".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::NonMonotonicJobStatusObservationTime));
+
+        value = attempt(AttemptDisposition::JobObserved);
+        observe(&mut value, JobStatus::Queued, 100, "status:queued", h('d'));
+        value.job_status = Some(JobStatus::Running);
+        value.job_id = Some("job-1".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::JobStatusSummaryMismatch));
+    }
+
+    #[test]
+    fn accepted_job_requires_at_least_one_observed_status_receipt() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        value.job_status = Some(JobStatus::Running);
+        value.lab_receipt_ref = Some("status:running".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        value.job_id = Some("job-1".into());
+        assert_eq!(value.validate(), Err(AttemptLedgerError::MissingJobStatusObservations));
+    }
+
+    #[test]
     fn timeout_retains_last_observed_pending_job_without_results() {
         let mut value = attempt(AttemptDisposition::TimedOut);
         value.terminal_reason = Some("wait budget exhausted".into());
-        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
-        value.lab_receipt_sha256 = Some(h('d'));
+        observe(&mut value, JobStatus::Queued, 100, "lab-request:queued", h('d'));
+        observe(&mut value, JobStatus::Running, 200, "lab-request:running", h('e'));
         value.job_id = Some("job-1".into());
-        value.job_status = Some(JobStatus::Running);
         assert!(value.validate().is_ok());
     }
 
