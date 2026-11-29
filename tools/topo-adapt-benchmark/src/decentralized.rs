@@ -791,6 +791,8 @@ mod tests {
         let witness = report.decentralized_witness.expect("decentralized witness");
         assert_eq!(witness.worst_case_message_cost_units, 1);
         assert_eq!(witness.worst_case_messages_sent, 1);
+        assert_eq!(witness.worst_case_total_debit_units, 1);
+        assert_eq!(witness.minimum_terminal_remaining_units, 1);
         assert_eq!(
             witness.agents[0]
                 .action_by_signal
