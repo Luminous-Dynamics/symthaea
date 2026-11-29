@@ -74,7 +74,40 @@
       "0/1",
       "1/1",
       "2/1"
-    ]
+    ],
+    "lower_dual_certificate": {
+      "polynomial_coefficients": [
+        "-1/3",
+        "0/1",
+        "1/3"
+      ],
+      "pointwise_slacks": [
+        "0/1",
+        "0/1",
+        "1/3",
+        "0/1",
+        "0/1"
+      ],
+      "dual_objective": "0/1",
+      "direction": "q(x) <= objective(x)"
+    },
+    "upper_dual_certificate": {
+      "polynomial_coefficients": [
+        "0/1",
+        "0/1",
+        "1/4"
+      ],
+      "pointwise_slacks": [
+        "0/1",
+        "1/4",
+        "0/1",
+        "1/4",
+        "0/1"
+      ],
+      "dual_objective": "1/4",
+      "direction": "q(x) >= objective(x)"
+    },
+    "primal_dual_certificates_verify_exactly": true
   },
   "expected_admission_without_evidence": {
     "status": "INDETERMINATE",
