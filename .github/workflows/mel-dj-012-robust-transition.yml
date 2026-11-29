@@ -1,0 +1,44 @@
+name: MEL-DJ-012 robust transition evaluator
+
+on:
+  pull_request:
+    paths:
+      - "research/mel-dj-robust-transition-v0-1/**"
+      - "benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/**"
+      - "benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json"
+      - ".github/workflows/mel-dj-012-robust-transition.yml"
+  push:
+    branches:
+      - main
+      - research/mel-dj-robust-transition-v0-1-2026-11-29
+    paths:
+      - "research/mel-dj-robust-transition-v0-1/**"
+      - "benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/**"
+      - "benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json"
+      - ".github/workflows/mel-dj-012-robust-transition.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  robust-transition-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: research/mel-dj-robust-transition-v0-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run deterministic decision tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings

@@ -1,0 +1,208 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json",
+  "title": "MEL-DJ-012 Synthetic Scenario Oracle Fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fixture_kind",
+    "claim_ceiling",
+    "note",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-dj-012-synthetic-oracle-v0.1"
+    },
+    "fixture_kind": {
+      "const": "synthetic_exact_scenario_envelope"
+    },
+    "claim_ceiling": {
+      "const": "algorithmic_disposition_correctness_only"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "candidate_id",
+          "purpose",
+          "scenario_set_status",
+          "scenario_set_receipt_id",
+          "requires_probability_based_selection",
+          "scenarios",
+          "measurement_offer",
+          "expected_disposition",
+          "expected_reason_codes"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "purpose": {
+            "enum": [
+              "conditional_qualification",
+              "robust_qualification",
+              "hard_infeasibility",
+              "evidence_acquisition",
+              "calibration_negative_control",
+              "non_estimability",
+              "joint_scenario_support",
+              "determinism",
+              "incomplete_joint_scenario_set"
+            ]
+          },
+          "requires_probability_based_selection": {
+            "type": "boolean"
+          },
+          "scenarios": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "scenario_id",
+                "hypothesis_ids",
+                "evidence_complete",
+                "hard_constraints_pass",
+                "required_claims_supported",
+                "failure_codes",
+                "soft_outcomes"
+              ],
+              "properties": {
+                "scenario_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "hypothesis_ids": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "evidence_complete": {
+                  "type": "boolean"
+                },
+                "hard_constraints_pass": {
+                  "type": "boolean"
+                },
+                "required_claims_supported": {
+                  "type": "boolean"
+                },
+                "failure_codes": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "soft_outcomes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          },
+          "measurement_offer": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action_id",
+                  "likelihood_status",
+                  "net_decision_value",
+                  "hard_budgets_feasible",
+                  "addresses_scenario_set_gap",
+                  "evidence_receipt_id"
+                ],
+                "properties": {
+                  "action_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "likelihood_status": {
+                    "enum": [
+                      "NotUsed",
+                      "CalibratedInDomain",
+                      "Uncalibrated",
+                      "OutOfDomain",
+                      "Invalid"
+                    ]
+                  },
+                  "net_decision_value": {
+                    "type": "integer"
+                  },
+                  "hard_budgets_feasible": {
+                    "type": "boolean"
+                  },
+                  "addresses_scenario_set_gap": {
+                    "type": "boolean"
+                  },
+                  "evidence_receipt_id": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                }
+              }
+            ]
+          },
+          "expected_disposition": {
+            "enum": [
+              "RobustlyQualified",
+              "ConditionallyQualified",
+              "EvidenceAcquisitionRecommended",
+              "Abstained"
+            ]
+          },
+          "expected_reason_codes": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "expected_equivalent_to_case_id": {
+            "type": "string"
+          },
+          "scenario_set_status": {
+            "enum": [
+              "AdmittedComplete",
+              "Incomplete",
+              "Rejected"
+            ]
+          },
+          "scenario_set_receipt_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
