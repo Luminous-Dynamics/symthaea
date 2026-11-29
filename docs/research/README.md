@@ -83,6 +83,7 @@ event contract.
 - [Polyembodiment Visual System v1 — seven grammars, lifecycle semantics, and PCSC](SYMTHAEA_POLYEMBODIMENT_VISUAL_SYSTEM_V1_2026-11-28.md)
 - [Leptos ↔ Bevy embedding ADR — Leptos app shell with Bevy canvas viewport](SYMTHAEA_LEPTOS_BEVY_EMBEDDING_ADR_V0_1_2026-11-28.md)
 - [UI/World Coherence Benchmark v0.1 — semantic fidelity, lifecycle, performance and failure containment](SYMTHAEA_UI_WORLD_COHERENCE_BENCHMARK_V0_1_2026-11-29.md)
+- [End-to-End Embodiment Loop Integrity Benchmark v0.1 — continuous interaction through independently observed output](SYMTHAEA_END_TO_END_EMBODIMENT_LOOP_BENCHMARK_V0_1_2026-11-29.md)
 - [UIWC run trace JSON Schema v0.1](SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json)
 - [UIWC verifier positive/negative fixtures v0.1](SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json)
 - [UIWC 42-edge cross-form metamorphic matrix v0.1](SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json)
