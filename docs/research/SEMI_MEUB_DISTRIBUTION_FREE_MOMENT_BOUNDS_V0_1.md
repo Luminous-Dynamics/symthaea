@@ -65,6 +65,22 @@ A linear objective over a non-empty bounded polytope attains an optimum at a bas
 
 This is an exact finite LP oracle for the declared constraints. It is not an approximation to a continuous-support moment problem.
 
+### Proof-carrying optimality
+
+Each extremal result also carries a dual quadratic-polynomial certificate:
+
+\[
+q(x)=a+bx+cx^2.
+\]
+
+For the lower bound, the certificate proves \(q_L(x_j)\le g_j\) for every support point. For the upper bound, it proves \(q_U(x_j)\ge g_j\). The dual objective is:
+
+\[
+a+b\mu+cm_2.
+\]
+
+The verifier checks every pointwise inequality and slack exactly, verifies the dual objective equals the reported bound, and independently checks that the primal witness masses are non-negative, sum to one, reproduce both moments, and attain that same bound. This gives a compact primal/dual proof of sharpness rather than asking a consumer to trust the basis-enumeration implementation. The evidence-gated report digest covers both witnesses and both certificates.
+
 ## 4. Exact arithmetic and deterministic rules
 
 - All support values, moment values, objective values and masses are exact reduced rationals.
@@ -136,6 +152,8 @@ p^{\mathrm{hi}}=[1/8,0,3/4,0,1/8].
 
 Both witnesses sum to one, have mean zero and variance one, and use only declared support points. The first assigns zero mass to the failure event; the second assigns one quarter. Thus the same support, mean and variance do not determine the tail probability.
 
+The exact lower dual polynomial is \(q_L(x)=-1/3+x^2/3\), with pointwise slacks \([0,0,1/3,0,0]\) in support order. The exact upper dual polynomial is \(q_U(x)=x^2/4\), with pointwise slacks \([0,1/4,0,1/4,0]\). Their moment expectations are exactly 0 and 1/4, respectively, matching the primal witnesses. Together these establish the sharp interval with exact primal/dual certificates.
+
 **Important:** this is a mathematical oracle fixture. It does not contain physical support or metrology evidence. A production admission attempt using this fixture without separately qualified physical sources must return `INDETERMINATE`; only the isolated solver test bypasses evidence admission.
 
 ## 7. Adversarial and metamorphic cases
@@ -180,7 +198,8 @@ A fair comparison must match the exact target, chronological split, physical sup
 Preregister these targets before confirmatory runs:
 
 - 100% exact known-answer lower/upper bound parity against an independent rational basis enumerator.
-- 100% exact witness feasibility and objective replay.
+- 100% exact primal witness feasibility and objective replay.
+- 100% exact dual polynomial inequality, slack-vector and strong-duality verification.
 - Zero unsupported numeric risk claims when support or moment qualification is missing.
 - Zero silent repairs for infeasible constraints, arithmetic overflow or out-of-envelope observations.
 - 100% deterministic replay and input/report digest parity.
