@@ -527,7 +527,9 @@ mod tests {
     fn zero_inspection_probability_is_reported_not_hidden() {
         let report = evaluate_aospc_bernoulli_v1(&input(vec![0.0, 0.5, 0.5])).unwrap();
         assert_eq!(report.zero_inspection_probability_state_count, 1);
-        assert!(report.expected_inspections_until_alarm_or_horizon.unwrap() < 100.0);
+        assert_eq!(report.expected_inspections_until_alarm_or_horizon, Some(0.0));
+        assert_eq!(report.in_control_false_alarm_probability_by_horizon, Some(0.0));
+        assert_eq!(report.in_control_survival_probability_by_horizon, Some(1.0));
     }
 
     #[test]
