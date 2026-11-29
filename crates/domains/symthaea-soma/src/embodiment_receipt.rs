@@ -115,7 +115,7 @@ impl OutputObservation {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
-pub enum NotSubmittedReason { PermitExpired, PolicyDenied, UserCancelled, RendererUnavailable }
+pub enum NotSubmittedReason { PermitExpired, PolicyDenied, UserCancelled, RendererUnavailable, HostBackpressure }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
