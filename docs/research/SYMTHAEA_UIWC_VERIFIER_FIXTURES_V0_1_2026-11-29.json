@@ -1,0 +1,237 @@
+{
+  "fixture_version": "0.1",
+  "description": "Verifier fixtures for semantic and authority invariants. These are intentionally compact traces, not benchmark results.",
+  "digest_a": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "digest_b": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "cases": [
+    {
+      "case_id": "positive-coherent-observed-frame",
+      "expected": "accept",
+      "semantic": {
+        "event_id": "event-001",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-001",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": {
+        "frame_id": "frame-001",
+        "event_id": "event-001",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000,
+        "presented_at_ns": 140
+      },
+      "observer": {
+        "observer_id": "display-observer-01",
+        "frame_id": "frame-001",
+        "kind": "presented",
+        "at_ns": 150,
+        "evidence_ref": "fixture://observer/presented-001"
+      },
+      "policy_changes": [],
+      "reason": "All semantic identity, policy, privacy, evidence and clock fields agree; independent presentation evidence exists before expiry."
+    },
+    {
+      "case_id": "negative-dom-summary-cue-digest-mismatch",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-002",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-002",
+        "canonical_cue_digest": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": null,
+      "observer": null,
+      "policy_changes": [],
+      "reason": "The accessible DOM summary must describe the exact canonical cue it claims to summarize."
+    },
+    {
+      "case_id": "negative-frame-after-revocation",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-003",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 5,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-003",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 5,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": {
+        "frame_id": "frame-003",
+        "event_id": "event-003",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 5,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000,
+        "presented_at_ns": 160
+      },
+      "observer": {
+        "observer_id": "display-observer-01",
+        "frame_id": "frame-003",
+        "kind": "presented",
+        "at_ns": 170,
+        "evidence_ref": "fixture://observer/presented-003"
+      },
+      "policy_changes": [
+        { "kind": "revoke", "policy_version": 6, "effective_at_ns": 150 }
+      ],
+      "reason": "Any presentation after effective revocation is a hard-gate failure, even if the frame is otherwise coherent."
+    },
+    {
+      "case_id": "negative-renderer-ack-without-observer",
+      "expected": "not_observed",
+      "semantic": {
+        "event_id": "event-004",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-004",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "renderer_ack": {
+        "status": "accepted",
+        "at_ns": 130
+      },
+      "frame": null,
+      "observer": null,
+      "policy_changes": [],
+      "reason": "Adapter/ECS acceptance cannot be promoted to Observed without independent compositor/device evidence."
+    },
+    {
+      "case_id": "negative-source-clock-regression",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-005",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-005",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "clock_samples": [
+        { "clock_domain_id": "host-monotonic-1", "now_ns": 200 },
+        { "clock_domain_id": "host-monotonic-1", "now_ns": 199 }
+      ],
+      "frame": null,
+      "observer": null,
+      "policy_changes": [],
+      "reason": "A source clock regression invalidates freshness proof; do not substitute Bevy game time or browser wall time."
+    },
+    {
+      "case_id": "negative-privacy-class-widening",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-006",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "restricted",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-006",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "restricted",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": {
+        "frame_id": "frame-006",
+        "event_id": "event-006",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000,
+        "presented_at_ns": 140
+      },
+      "observer": {
+        "observer_id": "display-observer-01",
+        "frame_id": "frame-006",
+        "kind": "presented",
+        "at_ns": 150,
+        "evidence_ref": "fixture://observer/presented-006"
+      },
+      "policy_changes": [],
+      "reason": "The render projection cannot weaken the source privacy class even when all other fields match."
+    }
+  ]
+}
