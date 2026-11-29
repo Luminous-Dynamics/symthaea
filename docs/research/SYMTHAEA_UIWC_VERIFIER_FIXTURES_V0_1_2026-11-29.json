@@ -358,6 +358,60 @@
       "dispatch_outcome": "not_submitted",
       "not_submitted_reason": "host_backpressure",
       "reason": "The single-in-flight guard refused the send before the Bevy message channel; this is definite NotSubmitted, not an unknown renderer outcome."
+    },
+    {
+      "case_id": "negative-reused-grant-id-after-revocation",
+      "expected": "not_submitted",
+      "semantic": {
+        "event_id": "event-010",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 7,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-010",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 7,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": null,
+      "observer": null,
+      "policy_changes": [
+        {
+          "change_id": "grant-first",
+          "kind": "grant",
+          "grant_id": "consent-stale-010",
+          "prior_policy_version": 4,
+          "policy_version": 5,
+          "effective_at_ns": 110
+        },
+        {
+          "change_id": "grant-revoke",
+          "kind": "revoke",
+          "prior_policy_version": 5,
+          "policy_version": 6,
+          "effective_at_ns": 150
+        },
+        {
+          "change_id": "grant-replay",
+          "kind": "grant",
+          "grant_id": "consent-stale-010",
+          "prior_policy_version": 6,
+          "policy_version": 7,
+          "effective_at_ns": 180
+        }
+      ],
+      "dispatch_outcome": "not_submitted",
+      "not_submitted_reason": "policy_denied",
+      "reason": "A revoked grant identifier may never be reused inside the same persistent policy session; refresh must use a new unique grant ID."
     }
   ]
 }
