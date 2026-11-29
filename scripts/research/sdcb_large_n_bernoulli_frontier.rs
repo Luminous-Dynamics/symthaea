@@ -18,7 +18,6 @@
 use std::cmp::Ordering;
 
 const BASE: u64 = 1_000_000_000;
-const ALPHA_NUM: u64 = 1;
 const ALPHA_DEN: u64 = 20;
 const TARGET_NUM: u64 = 4;
 const TARGET_DEN: u64 = 5;
@@ -194,6 +193,8 @@ type Exact<T> = Result<T, Error>;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 struct Point {
+    epsilon_lo_num: u64,
+    epsilon_lo_den: u64,
     epsilon_num: u64,
     epsilon_den: u64,
     null_num: u64,
@@ -203,13 +204,13 @@ struct Point {
 }
 
 const POINTS: [Point; 7] = [
-    Point { epsilon_num: 0, epsilon_den: 1, null_num: 1, alternative_num: 3, denominator: 4, expected_n: 6 },
-    Point { epsilon_num: 1, epsilon_den: 20, null_num: 3, alternative_num: 7, denominator: 10, expected_n: 10 },
-    Point { epsilon_num: 1, epsilon_den: 12, null_num: 1, alternative_num: 2, denominator: 3, expected_n: 14 },
-    Point { epsilon_num: 3, epsilon_den: 20, null_num: 2, alternative_num: 3, denominator: 5, expected_n: 39 },
-    Point { epsilon_num: 1, epsilon_den: 5, null_num: 9, alternative_num: 11, denominator: 20, expected_n: 154 },
-    Point { epsilon_num: 9, epsilon_den: 40, null_num: 19, alternative_num: 21, denominator: 40, expected_n: 619 },
-    Point { epsilon_num: 6, epsilon_den: 25, null_num: 49, alternative_num: 51, denominator: 100, expected_n: 3864 },
+    Point { epsilon_lo_num: 0, epsilon_lo_den: 1, epsilon_num: 0, epsilon_den: 1, null_num: 1, alternative_num: 3, denominator: 4, expected_n: 6 },
+    Point { epsilon_lo_num: 1, epsilon_lo_den: 100, epsilon_num: 1, epsilon_den: 20, null_num: 3, alternative_num: 7, denominator: 10, expected_n: 10 },
+    Point { epsilon_lo_num: 1, epsilon_lo_den: 20, epsilon_num: 1, epsilon_den: 12, null_num: 1, alternative_num: 2, denominator: 3, expected_n: 14 },
+    Point { epsilon_lo_num: 1, epsilon_lo_den: 10, epsilon_num: 3, epsilon_den: 20, null_num: 2, alternative_num: 3, denominator: 5, expected_n: 39 },
+    Point { epsilon_lo_num: 3, epsilon_lo_den: 20, epsilon_num: 1, epsilon_den: 5, null_num: 9, alternative_num: 11, denominator: 20, expected_n: 154 },
+    Point { epsilon_lo_num: 1, epsilon_lo_den: 5, epsilon_num: 9, epsilon_den: 40, null_num: 19, alternative_num: 21, denominator: 40, expected_n: 619 },
+    Point { epsilon_lo_num: 9, epsilon_lo_den: 40, epsilon_num: 6, epsilon_den: 25, null_num: 49, alternative_num: 51, denominator: 100, expected_n: 3864 },
 ];
 
 fn binomial_mass_numerators(n: usize, success_num: u64, denominator: u64) -> Exact<Vec<BigNat>> {
@@ -371,15 +372,21 @@ fn interval_frontier(epsilon_lo_num: u64, epsilon_lo_den: u64, point: Point, max
 
 fn main() {
     for point in POINTS {
-        let result = minimum_n(point, 8192);
+        let result = interval_frontier(point.epsilon_lo_num, point.epsilon_lo_den, point, 8192);
         match result {
-            Ok(n) => println!(
-                "epsilon_hi={}/{};q={}/{};p={}/{};minimum_n={};expected_n={};match={}",
-                point.epsilon_num, point.epsilon_den,
-                point.null_num, point.denominator,
-                point.alternative_num, point.denominator,
-                n, point.expected_n, n == point.expected_n
-            ),
+            Ok(Some(n)) => {
+                let cert = exact_np_certificate(n, point.null_num, point.alternative_num, point.denominator)
+                    .expect("frontier point certificate");
+                println!(
+                    "epsilon=[{}/{}..{}/{}];q={}/{};p={}/{};minimum_n={};critical_successes={};expected_n={};match={}",
+                    point.epsilon_lo_num, point.epsilon_lo_den,
+                    point.epsilon_num, point.epsilon_den,
+                    point.null_num, point.denominator,
+                    point.alternative_num, point.denominator,
+                    n, cert.boundary_successes, point.expected_n, n == point.expected_n
+                );
+            }
+            Ok(None) => println!("epsilon_hi={}/{};status=OVERLAP", point.epsilon_num, point.epsilon_den),
             Err(error) => println!("epsilon_hi={}/{};error={error:?}", point.epsilon_num, point.epsilon_den),
         }
     }
@@ -432,7 +439,7 @@ mod tests {
     #[test]
     fn touching_or_overlapping_families_are_not_given_a_sample_size() {
         let touching = Point {
-            epsilon_num: 1, epsilon_den: 4,
+            epsilon_lo_num: 1, epsilon_lo_den: 5, epsilon_num: 1, epsilon_den: 4,
             null_num: 1, alternative_num: 1, denominator: 2, expected_n: 0
         };
         assert!(interval_frontier(0, 1, touching, 8192).unwrap().is_none());
@@ -441,7 +448,7 @@ mod tests {
     #[test]
     fn interval_uses_the_declared_upper_radius_not_its_midpoint() {
         let point = POINTS[4]; // epsilon_hi=1/5
-        assert_eq!(interval_frontier(1, 10, point, 8192).unwrap(), Some(154));
+        assert_eq!(interval_frontier(3, 20, point, 8192).unwrap(), Some(154));
     }
 
     #[test]
