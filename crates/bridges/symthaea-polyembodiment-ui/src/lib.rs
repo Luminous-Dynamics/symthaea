@@ -25,7 +25,7 @@ use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::{
     ConsentGrant, OutputChannel, PresentationPolicy,
 };
-use symthaea_soma::embodiment_receipt::{NotSubmittedReason, PresentationReceipt, ReceiptStamp};
+use symthaea_soma::embodiment_receipt::{NotSubmittedReason, PresentationReceipt, ReceiptError, ReceiptStamp};
 use symthaea_soma_bevy::{
     LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
     SceneSubmissionAck,
@@ -41,6 +41,89 @@ pub use host::{
     PreparedViewportScene, ViewportHostError,
 };
 
+/// Error sampling the browser's monotonic Performance clock.
+#[derive(Debug)]
+pub enum BrowserClockError {
+    WindowUnavailable,
+    PerformanceUnavailable,
+    InvalidTimestamp,
+    InvalidClockDomain(ReceiptError),
+}
+
+impl std::fmt::Display for BrowserClockError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+impl std::error::Error for BrowserClockError {}
+
+/// Sample the window's monotonic clock as a Soma ReceiptStamp.
+///
+/// Event producers, policy-grant installation and the embedded Bevy sampler
+/// must use the same clock domain ID and this same window Performance clock.
+/// Do not use Date::now(), Bevy Time, or a worker-local time origin as a
+/// substitute. The Bevy side samples the same Performance timeline each
+/// update; no per-frame Leptos message is needed.
+pub fn sample_browser_performance_stamp(
+    clock_domain_id: impl Into<String>,
+) -> Result<ReceiptStamp, BrowserClockError> {
+    let now_ns = browser_performance_now_ns()?;
+    ReceiptStamp::new(clock_domain_id, now_ns.to_string())
+        .map_err(BrowserClockError::InvalidClockDomain)
+}
+
+fn browser_performance_now_ns() -> Result<u64, BrowserClockError> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let window = web_sys::window().ok_or(BrowserClockError::WindowUnavailable)?;
+        let performance = window
+            .performance()
+            .ok_or(BrowserClockError::PerformanceUnavailable)?;
+        let now_ms = performance.now();
+        if !now_ms.is_finite()
+            || now_ms < 0.0
+            || now_ms > (u64::MAX as f64 / 1_000_000.0)
+        {
+            return Err(BrowserClockError::InvalidTimestamp);
+        }
+        Ok((now_ms * 1_000_000.0).floor() as u64)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        Err(BrowserClockError::WindowUnavailable)
+    }
+}
+
+#[derive(Resource, Debug, Clone)]
+struct BrowserClockDomain(String);
+
+fn refresh_browser_source_clock(
+    domain: Option<Res<BrowserClockDomain>>,
+    mut clock: ResMut<SceneClock>,
+) {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(domain) = domain else {
+            clock.mark_stale();
+            return;
+        };
+        match browser_performance_now_ns() {
+            Ok(now_ns) => {
+                if clock.update(domain.0.clone(), now_ns).is_err() {
+                    clock.mark_stale();
+                }
+            }
+            Err(_) => clock.mark_stale(),
+        }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = domain;
+        clock.mark_stale();
+    }
+}
+
+
 /// Typed host-to-renderer commands. This channel transports already prepared
 /// submissions and clock/policy updates; it never creates consent by itself.
 #[derive(Message)]
@@ -49,7 +132,6 @@ enum ViewportHostMessage {
         prepared: PreparedViewportScene,
         in_flight: Arc<AtomicBool>,
     },
-    Clock(ReceiptStamp),
     Policy(ViewportPolicyCommand),
     PauseAndClear,
 }
@@ -60,10 +142,7 @@ enum ViewportPolicyCommand {
     SetReducedMotion(bool),
     RevokeChannel(OutputChannel),
     CancelEvent(String),
-    Grant {
-        grant: ConsentGrant,
-        clock: ReceiptStamp,
-    },
+    Grant(ConsentGrant),
 }
 
 /// Acknowledgement copied from the renderer's existing exact submission
@@ -164,17 +243,6 @@ impl ViewportHostSender {
         }
     }
 
-    /// Refresh the Bevy source clock. The host must update this during every
-    /// app update with the exact monotonic domain used by the canonical event.
-    pub fn update_clock(&self, stamp: ReceiptStamp) -> Result<(), ViewportHostError> {
-        let validated = ReceiptStamp::new(
-            stamp.clock_domain_id.clone(),
-            stamp.monotonic_ns.clone(),
-        )?;
-        self.sender.send(ViewportHostMessage::Clock(validated))
-            .map_err(|_| ViewportHostError::ChannelClosed)
-    }
-
     /// Mutate the host's policy and mirror the same operation to the
     /// renderer's existing policy object. The policy instance is never
     /// replaced, preserving its seen-grant and cancellation histories.
@@ -263,10 +331,7 @@ impl ViewportHostSender {
             &validated_clock.monotonic_ns,
             &validated_clock.clock_domain_id,
         )?;
-        let command = ViewportPolicyCommand::Grant {
-            grant,
-            clock: validated_clock,
-        };
+        let command = ViewportPolicyCommand::Grant(grant);
         if self.sender.send(ViewportHostMessage::Policy(command)).is_err() {
             *local_policy = previous;
             return Err(ViewportHostError::ChannelClosed);
@@ -329,11 +394,6 @@ fn apply_viewport_host_messages(
                     active.in_flight = Some(Arc::clone(in_flight));
                 }
             }
-            ViewportHostMessage::Clock(stamp) => {
-                if let Ok(now) = stamp.monotonic_ns.parse::<u64>() {
-                    let _ = clock.update(stamp.clock_domain_id.clone(), now);
-                }
-            }
             ViewportHostMessage::Policy(command) => {
                 let Some(snapshot) = current_policy.as_mut() else {
                     continue;
@@ -351,13 +411,16 @@ fn apply_viewport_host_messages(
                     ViewportPolicyCommand::CancelEvent(event_id) => {
                         let _ = snapshot.policy_mut().cancel_event(event_id);
                     }
-                    ViewportPolicyCommand::Grant { grant, clock: grant_clock } => {
-                        if let Ok(now) = grant_clock.monotonic_ns.parse::<u64>() {
-                            if clock.update(grant_clock.clock_domain_id.clone(), now).is_ok() {
+                    ViewportPolicyCommand::Grant(grant) => {
+                        if clock.is_fresh() {
+                            if let (Some(now), Some(clock_id)) =
+                                (clock.now_monotonic_ns(), clock.clock_domain_id())
+                            {
+                                let now_text = now.to_string();
                                 let _ = snapshot.policy_mut().grant(
                                     grant.clone(),
-                                    &grant_clock.monotonic_ns,
-                                    &grant_clock.clock_domain_id,
+                                    &now_text,
+                                    clock_id,
                                 );
                             }
                         }
@@ -409,9 +472,12 @@ fn enqueue_host_receiver(
     app.init_resource::<ViewportActiveSubmission>()
         .import_message_from_leptos(receiver)
         .export_message_to_leptos(ack_sender)
+        .add_systems(PreUpdate, refresh_browser_source_clock)
         .add_systems(
             PreUpdate,
-            apply_viewport_host_messages.after(ImportLeptosMessageSet),
+            apply_viewport_host_messages
+                .after(ImportLeptosMessageSet)
+                .after(refresh_browser_source_clock),
         )
         .add_systems(Last, forward_latest_renderer_ack);
 }
@@ -432,6 +498,7 @@ const CANVAS_ID: &str = "symthaea-polyembodiment-canvas";
 #[component]
 pub fn EmbodimentViewport(
     #[prop(optional)] initial_policy: Option<PresentationPolicy>,
+    #[prop(optional)] clock_domain_id: Option<String>,
     #[prop(optional)] host_sender_ready: Option<WriteSignal<Option<ViewportHostSender>>>,
     #[prop(optional)] ack_receiver_ready: Option<WriteSignal<Option<LeptosMessageReceiver<ViewportRendererAck>>>>,
 ) -> impl IntoView {
@@ -451,7 +518,7 @@ pub fn EmbodimentViewport(
         on_cleanup(move || ready.set(None));
     }
 
-    let init = move || init_bevy_app(host_receiver, ack_sender, initial_policy);
+    let init = move || init_bevy_app(host_receiver, ack_sender, initial_policy, clock_domain_id);
 
     view! {
         <section
@@ -466,7 +533,7 @@ pub fn EmbodimentViewport(
                 role="status"
                 aria-live="polite"
             >
-                "No scene is active yet. A scene is displayed only after the parent host supplies an authorized policy, a prepared scene submission, and fresh source-clock samples."
+                "No scene is active yet. A scene is displayed only after the parent host supplies an authorized policy, a prepared scene submission, and a matching browser monotonic-clock domain."
             </p>
             <div
                 class="symthaea-polyembodiment-canvas-frame"
@@ -488,6 +555,7 @@ fn init_bevy_app(
     host_receiver: BevyMessageReceiver<ViewportHostMessage>,
     ack_sender: BevyMessageSender<ViewportRendererAck>,
     initial_policy: Option<PresentationPolicy>,
+    clock_domain_id: Option<String>,
 ) -> App {
     let mut app = App::new();
     app.add_plugins(
@@ -502,7 +570,7 @@ fn init_bevy_app(
     )
     .add_plugins(SymthaeaSceneRendererPlugin);
     enqueue_host_receiver(&mut app, host_receiver, ack_sender);
-    if let Some(policy) = initial_policy {
+    if let Some(clock_domain_id) = clock_domain_id {\n        app.insert_resource(BrowserClockDomain(clock_domain_id));\n    }\n    if let Some(policy) = initial_policy {
         // The parent application must authenticate grant provenance before
         // passing this initial policy. The browser component is not an
         // authentication boundary against compromised same-origin code.
