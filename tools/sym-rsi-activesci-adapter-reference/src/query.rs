@@ -405,7 +405,7 @@ impl CandidateQueryV1 {
     pub fn payload_sha256(&self) -> Result<String, QueryValidationError> {
         let bytes = serde_json::to_vec(self).map_err(|_| QueryValidationError::Serialization)?;
         let mut hasher = Sha256::new();
-        hasher.update(b"sym-rsi-activesci-query-v1\\0");
+        hasher.update(b"sym-rsi-activesci-query-v1\0");
         hasher.update(&bytes);
         Ok(encode_hex(&hasher.finalize()))
     }
