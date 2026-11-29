@@ -226,11 +226,11 @@ fn validate_quadratic_input_shape(
             }
         }
         let tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1 * scale;
-        for row in 0..source_count {
-            for column in (row + 1)..source_count {
-                if (hessian[row][column] - hessian[column][row]).abs() > tolerance {
+        for (row_index, row) in hessian.iter().enumerate() {
+            for (column_index, value) in row.iter().enumerate().skip(row_index + 1) {
+                if (*value - hessian[column_index][row_index]).abs() > tolerance {
                     return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
-                        "output_quadratic_hessians_per_unit[{output_index}] is asymmetric at [{row}][{column}]"
+                        "output_quadratic_hessians_per_unit[{output_index}] is asymmetric at [{row_index}][{column_index}]"
                     )));
                 }
             }
@@ -359,7 +359,7 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
             Some("source covariance/dependence model is unknown".into())
         });
     }
-    if matches!(input.distribution_assumption, MeubDistributionAssumptionV1::Unknown { .. }) {
+    if matches!(&input.distribution_assumption, MeubDistributionAssumptionV1::Unknown { .. }) {
         status = MeubEvaluationStatusV1::Indeterminate;
         if let MeubDistributionAssumptionV1::Unknown { reason } = &input.distribution_assumption {
             indeterminate_reason = Some(reason.clone());
@@ -479,13 +479,13 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
         }
     }
     let variance_tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1 * covariance_scale;
-    for index in 0..output_count {
-        if output_covariance[index][index] < -variance_tolerance {
+    for (index, row) in output_covariance.iter_mut().enumerate() {
+        if row[index] < -variance_tolerance {
             return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
                 "quadratic Gaussian marginal variance is negative at output {index}"
             )));
         }
-        output_covariance[index][index] = output_covariance[index][index].max(0.0);
+        row[index] = row[index].max(0.0);
     }
     validate_positive_semidefinite(&output_covariance, variance_tolerance)?;
 
