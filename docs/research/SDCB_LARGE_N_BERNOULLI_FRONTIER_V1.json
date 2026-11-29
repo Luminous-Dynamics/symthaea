@@ -67,10 +67,11 @@
     "No anytime-valid process is generated at the large n checkpoints; induced sequential-process regression remains the existing small-n track.",
     "Arbitrary precision implementation is authored but not compiled or hosted-CI qualified."
   ],
-  "authored_rust_tests": 7,
+  "authored_rust_tests": 8,
   "validation": {
     "exact_rational_runtime_replay": "COMPLETED; all seven points independently recomputed with BigInt mass recurrence and predecessor checks",
     "rust_compile_or_execution": "PENDING",
-    "hosted_ci": "PENDING"
+    "hosted_ci": "PENDING",
+    "explicit_unbounded_radius_disposition": "RADIUS_UNRESOLVED; implemented as a distinct outcome, separate from OVERLAP"
   }
 }
