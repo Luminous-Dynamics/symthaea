@@ -43,18 +43,54 @@ pub enum AcquisitionSemantics {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ParameterBoundsV1 {
-    pub minimum_micros: i64,
-    pub maximum_micros: i64,
+#[serde(tag = "kind", content = "value", rename_all = "snake_case")]
+pub enum QueryParameterValueV1 {
+    NumericMicros(i64),
+    Integer(i64),
+    Boolean(bool),
+    Category(String),
 }
 
-impl ParameterBoundsV1 {
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ParameterConstraintV1 {
+    NumericMicros { minimum: i64, maximum: i64 },
+    Integer { minimum: i64, maximum: i64 },
+    Boolean,
+    Category { allowed_values: Vec<String> },
+}
+
+impl ParameterConstraintV1 {
     fn validate(&self) -> Result<(), QueryValidationError> {
-        if self.minimum_micros > self.maximum_micros {
-            Err(QueryValidationError::InvalidParameterBounds)
-        } else {
-            Ok(())
+        match self {
+            Self::NumericMicros { minimum, maximum } | Self::Integer { minimum, maximum }
+                if minimum > maximum => Err(QueryValidationError::InvalidParameterBounds),
+            Self::Category { allowed_values } => {
+                let mut unique = BTreeSet::new();
+                if allowed_values.is_empty()
+                    || allowed_values.iter().any(|value| value.trim().is_empty())
+                    || allowed_values.iter().any(|value| !unique.insert(value.as_str()))
+                {
+                    Err(QueryValidationError::InvalidParameterBounds)
+                } else {
+                    Ok(())
+                }
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn accepts(&self, value: &QueryParameterValueV1) -> bool {
+        match (self, value) {
+            (Self::NumericMicros { minimum, maximum }, QueryParameterValueV1::NumericMicros(value))
+            | (Self::Integer { minimum, maximum }, QueryParameterValueV1::Integer(value)) => {
+                value >= minimum && value <= maximum
+            }
+            (Self::Boolean, QueryParameterValueV1::Boolean(_)) => true,
+            (Self::Category { allowed_values }, QueryParameterValueV1::Category(value)) => {
+                allowed_values.iter().any(|allowed| allowed == value)
+            }
+            _ => false,
         }
     }
 }
@@ -71,7 +107,7 @@ pub struct PermittedQueryOfferV1 {
     pub stage: u32,
     pub max_cost_units: u64,
     /// Exact parameter names/ranges from the upstream permitted offer.
-    pub parameter_bounds: BTreeMap<String, ParameterBoundsV1>,
+    pub parameter_constraints: BTreeMap<String, ParameterConstraintV1>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -148,11 +184,14 @@ pub struct CandidateQueryV1 {
     pub offer_id: String,
     pub offer_payload_sha256: String,
     pub evidence_prefix_sha256: String,
-    pub selected_parameters_micros: BTreeMap<String, i64>,
+    /// Typed numeric, integer, boolean or categorical parameters as offered by AgentView.
+    pub selected_parameters: BTreeMap<String, QueryParameterValueV1>,
     pub estimated_cost_units: u64,
     pub acquisition_semantics: AcquisitionSemantics,
     pub acquisition_math: AcquisitionMathEvidenceV1,
     pub hypotheses: Vec<MechanismHypothesisRef>,
+    /// Required only after a single mechanism has been retained for parameter refinement.
+    pub retained_mechanism_posterior_sha256: Option<String>,
     pub forecasts: Vec<MechanismForecast>,
 }
 
@@ -186,24 +225,30 @@ impl CandidateQueryV1 {
         }
         self.acquisition_math.validate_for(self.acquisition_semantics)?;
 
-        let offered: BTreeSet<&str> = offer.parameter_bounds.keys().map(String::as_str).collect();
-        let selected: BTreeSet<&str> = self.selected_parameters_micros.keys().map(String::as_str).collect();
-        if offered != selected || self.selected_parameters_micros.is_empty() {
+        let offered: BTreeSet<&str> = offer.parameter_constraints.keys().map(String::as_str).collect();
+        let selected: BTreeSet<&str> = self.selected_parameters.keys().map(String::as_str).collect();
+        if offered != selected || self.selected_parameters.is_empty() {
             return Err(QueryValidationError::ParameterSetMismatch);
         }
-        for (name, bounds) in &offer.parameter_bounds {
-            bounds.validate()?;
-            let value = self.selected_parameters_micros[name];
-            if value < bounds.minimum_micros || value > bounds.maximum_micros {
+        for (name, constraint) in &offer.parameter_constraints {
+            constraint.validate()?;
+            if !constraint.accepts(&self.selected_parameters[name]) {
                 return Err(QueryValidationError::ParameterOutOfBounds(name.clone()));
             }
         }
 
-        if self.regime == QueryRegime::MechanismDisambiguation && self.hypotheses.len() < 2 {
-            return Err(QueryValidationError::InsufficientCompetingHypotheses);
-        }
-        if self.regime == QueryRegime::ParameterRefinement && self.hypotheses.is_empty() {
-            return Err(QueryValidationError::MissingMechanismHypothesis);
+        match self.regime {
+            QueryRegime::MechanismDisambiguation => {
+                if self.hypotheses.len() < 2 || self.retained_mechanism_posterior_sha256.is_some() {
+                    return Err(QueryValidationError::InsufficientCompetingHypotheses);
+                }
+            }
+            QueryRegime::ParameterRefinement => {
+                if self.hypotheses.len() != 1 {
+                    return Err(QueryValidationError::MissingMechanismHypothesis);
+                }
+                require_sha256(self.retained_mechanism_posterior_sha256.as_deref().unwrap_or_default())?;
+            }
         }
         let mut hypothesis_ids = BTreeSet::new();
         for hypothesis in &self.hypotheses {
@@ -214,10 +259,16 @@ impl CandidateQueryV1 {
             }
         }
 
-        if self.acquisition_semantics == AcquisitionSemantics::HypothesisDisagreement
-            && self.forecasts.len() < 2
+        if self.forecasts.len() != self.hypotheses.len()
+            || (self.acquisition_semantics == AcquisitionSemantics::HypothesisDisagreement
+                && self.forecasts.len() < 2)
         {
             return Err(QueryValidationError::MissingHypothesisForecasts);
+        }
+        if self.acquisition_semantics == AcquisitionSemantics::HypothesisDisagreement
+            && self.regime != QueryRegime::MechanismDisambiguation
+        {
+            return Err(QueryValidationError::WrongAcquisitionRegime);
         }
         let mut forecast_ids = BTreeSet::new();
         for forecast in &self.forecasts {
@@ -264,6 +315,7 @@ pub struct ObservationReceiptV1 {
     pub available_at_ms: Option<u64>,
     /// Candidate-visible numeric measurements only; hidden law/graph labels are not allowed.
     pub numeric_measurements: BTreeMap<String, f64>,
+    pub terminal_reason: Option<String>,
 }
 
 impl ObservationReceiptV1 {
@@ -281,17 +333,20 @@ impl ObservationReceiptV1 {
             ObservationDisposition::Observed => {
                 let observed = self.observed_at_ms.ok_or(QueryValidationError::MissingObservationTime)?;
                 let available = self.available_at_ms.ok_or(QueryValidationError::MissingAvailabilityTime)?;
-                if available < observed || available < query.decision_time_ms {
+                if observed < query.decision_time_ms || available < observed || available < query.decision_time_ms {
                     return Err(QueryValidationError::ObservationTimeRegression);
                 }
                 if self.numeric_measurements.is_empty()
                     || self.numeric_measurements.values().any(|value| !value.is_finite())
+                    || self.terminal_reason.is_some()
                 {
                     return Err(QueryValidationError::InvalidMeasurement);
                 }
             }
             ObservationDisposition::Failed | ObservationDisposition::TimedOut | ObservationDisposition::NotRun => {
-                if !self.numeric_measurements.is_empty() || self.observed_at_ms.is_some() {
+                if !self.numeric_measurements.is_empty() || self.observed_at_ms.is_some()
+                    || self.terminal_reason.as_deref().is_none_or(|reason| reason.trim().is_empty())
+                {
                     return Err(QueryValidationError::FailedAttemptHasMeasurement);
                 }
             }
@@ -360,6 +415,7 @@ pub enum QueryValidationError {
     ParameterSetMismatch,
     InvalidParameterBounds,
     ParameterOutOfBounds(String),
+    WrongAcquisitionRegime,
     InsufficientCompetingHypotheses,
     MissingMechanismHypothesis,
     DuplicateHypothesis,
@@ -454,9 +510,9 @@ mod tests {
             kind: QueryKind::EnzymeAssay,
             stage: 1,
             max_cost_units: 4,
-            parameter_bounds: BTreeMap::from([
-                ("substrate_micros".into(), ParameterBoundsV1 { minimum_micros: 0, maximum_micros: 10_000_000 }),
-                ("inhibitor_micros".into(), ParameterBoundsV1 { minimum_micros: 0, maximum_micros: 5_000_000 }),
+            parameter_constraints: BTreeMap::from([
+                ("substrate_micros".into(), ParameterConstraintV1::NumericMicros { minimum: 0, maximum: 10_000_000 }),
+                ("inhibitor_micros".into(), ParameterConstraintV1::NumericMicros { minimum: 0, maximum: 5_000_000 }),
             ]),
         }
     }
@@ -473,9 +529,9 @@ mod tests {
             offer_id: "agentview-query-offer-1".into(),
             offer_payload_sha256: h('a'),
             evidence_prefix_sha256: h('b'),
-            selected_parameters_micros: BTreeMap::from([
-                ("substrate_micros".into(), 5_000_000),
-                ("inhibitor_micros".into(), 1_000_000),
+            selected_parameters: BTreeMap::from([
+                ("substrate_micros".into(), QueryParameterValueV1::NumericMicros(5_000_000)),
+                ("inhibitor_micros".into(), QueryParameterValueV1::NumericMicros(1_000_000)),
             ]),
             estimated_cost_units: 2,
             acquisition_semantics: AcquisitionSemantics::HypothesisDisagreement,
@@ -491,6 +547,7 @@ mod tests {
                 MechanismHypothesisRef { hypothesis_id: "mechanism-a".into(), scoped_claim_sha256: h('c') },
                 MechanismHypothesisRef { hypothesis_id: "mechanism-b".into(), scoped_claim_sha256: h('d') },
             ],
+            retained_mechanism_posterior_sha256: None,
             forecasts: vec![
                 MechanismForecast {
                     hypothesis_id: "mechanism-a".into(),
@@ -525,10 +582,10 @@ mod tests {
     #[test]
     fn query_parameter_names_and_ranges_are_exact() {
         let mut candidate = query();
-        candidate.selected_parameters_micros.insert("not_offered".into(), 1);
+        candidate.selected_parameters.insert("not_offered".into(), QueryParameterValueV1::Integer(1));
         assert_eq!(candidate.validate_against(&offer()), Err(QueryValidationError::ParameterSetMismatch));
         let mut candidate = query();
-        candidate.selected_parameters_micros.insert("substrate_micros".into(), 10_000_001);
+        candidate.selected_parameters.insert("substrate_micros".into(), QueryParameterValueV1::NumericMicros(10_000_001));
         assert_eq!(candidate.validate_against(&offer()), Err(QueryValidationError::ParameterOutOfBounds("substrate_micros".into())));
     }
 
@@ -573,12 +630,66 @@ mod tests {
     }
 
     #[test]
+    fn grn_interventions_can_use_permitted_categorical_parameters() {
+        let mut candidate = query();
+        let mut offer = offer();
+        candidate.task_id = "grn-task-1".into();
+        candidate.domain = TaskDomain::Grn;
+        candidate.kind = QueryKind::GrnIntervention;
+        candidate.parameter_constraints = BTreeMap::new();
+        offer.task_id = "grn-task-1".into();
+        offer.domain = TaskDomain::Grn;
+        offer.kind = QueryKind::GrnIntervention;
+        offer.parameter_constraints = BTreeMap::from([
+            ("target_gene".into(), ParameterConstraintV1::Category {
+                allowed_values: vec!["gene-a".into(), "gene-b".into()],
+            }),
+            ("intervention_level".into(), ParameterConstraintV1::Integer {
+                minimum: 0, maximum: 3,
+            }),
+        ]);
+        candidate.selected_parameters = BTreeMap::from([
+            ("target_gene".into(), QueryParameterValueV1::Category("gene-a".into())),
+            ("intervention_level".into(), QueryParameterValueV1::Integer(2)),
+        ]);
+        assert!(candidate.validate_against(&offer).is_ok());
+    }
+
+    #[test]
+    fn parameter_refinement_requires_a_retained_mechanism_posterior() {
+        let mut candidate = query();
+        candidate.regime = QueryRegime::ParameterRefinement;
+        candidate.hypotheses.truncate(1);
+        candidate.forecasts.truncate(1);
+        assert_eq!(candidate.validate_against(&offer()), Err(QueryValidationError::MissingAcquisitionMathEvidence));
+        candidate.retained_mechanism_posterior_sha256 = Some(h('9'));
+        assert!(candidate.validate_against(&offer()).is_ok());
+    }
+
+    #[test]
+    fn observed_measurement_must_follow_the_prospective_decision() {
+        let query = query();
+        let observation = ObservationReceiptV1 {
+            task_id: query.task_id.clone(),
+            query_payload_sha256: query.payload_sha256().unwrap(),
+            oracle_receipt_ref: "oracle:obs-1".into(),
+            oracle_receipt_sha256: h('e'),
+            disposition: ObservationDisposition::Observed,
+            observed_at_ms: Some(99),
+            available_at_ms: Some(101),
+            numeric_measurements: BTreeMap::from([("rate".into(), 0.5)]),
+            terminal_reason: None,
+        };
+        assert_eq!(observation.validate_against(&query), Err(QueryValidationError::ObservationTimeRegression));
+    }
+
+    #[test]
     fn query_digest_changes_when_selected_intervention_changes() {
         let mut first = query();
         let mut second = query();
-        second.selected_parameters_micros.insert("inhibitor_micros".into(), 2_000_000);
+        second.selected_parameters.insert("inhibitor_micros".into(), QueryParameterValueV1::NumericMicros(2_000_000));
         assert_ne!(first.payload_sha256().unwrap(), second.payload_sha256().unwrap());
-        first.selected_parameters_micros.insert("inhibitor_micros".into(), 2_000_000);
+        first.selected_parameters.insert("inhibitor_micros".into(), QueryParameterValueV1::NumericMicros(2_000_000));
         assert_eq!(first.payload_sha256().unwrap(), second.payload_sha256().unwrap());
     }
 }
