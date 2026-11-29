@@ -70,7 +70,8 @@
           "claim_boundary": "Disposition applies only to this bound property, materialized artifacts, evidence windows, method/calibration domain, preregistered decision rule and supplied confidence interval. It is not universal musical equivalence or aesthetic judgment."
         },
         "report_sha256": "f043e3f6e6a3158ef498b64312f7546bb619522abaf07460d28d12e6009372a4"
-      }
+      },
+      "canonical_property_query_sha256": "6af7addc85935380ae5a60dd2406f3d4b4b2691a878e26640091f22bef264be0"
     },
     {
       "member_id": "preserve-groove",
@@ -135,7 +136,8 @@
           "claim_boundary": "Disposition applies only to this bound property, materialized artifacts, evidence windows, method/calibration domain, preregistered decision rule and supplied confidence interval. It is not universal musical equivalence or aesthetic judgment."
         },
         "report_sha256": "0de7d73221e7987b122be1b7cf977f5762bef82bad5c6b9989bb6c17b6f0c708"
-      }
+      },
+      "canonical_property_query_sha256": "5ace551a5e4359b33253213083d55a199f9a1182f9f4d2f3d681900912fa0034"
     },
     {
       "member_id": "change-lead",
@@ -200,7 +202,8 @@
           "claim_boundary": "Disposition applies only to this bound property, materialized artifacts, evidence windows, method/calibration domain, preregistered decision rule and supplied confidence interval. It is not universal musical equivalence or aesthetic judgment."
         },
         "report_sha256": "01e215ea459fdcc3e1aa64309076e26d6e80de7c3f752c45d9e0b2cbe09b0e7b"
-      }
+      },
+      "canonical_property_query_sha256": "1a155af951abd4c9793f897ae0d7ff5dd7e9231473182770e692bd51d8634846"
     },
     {
       "member_id": "monitor-loudness",
@@ -265,7 +268,8 @@
           "claim_boundary": "Disposition applies only to this bound property, materialized artifacts, evidence windows, method/calibration domain, preregistered decision rule and supplied confidence interval. It is not universal musical equivalence or aesthetic judgment."
         },
         "report_sha256": "5697d253f52045d49a3cfe39f2d77cc5e7179f201dd1ca1dfe4c2638c28d442b"
-      }
+      },
+      "canonical_property_query_sha256": "79e190b8983867d0a878859b8236eb8acb91086e1785e1d15bb13a801a00dd8e"
     }
   ],
   "family_adjustment": null
