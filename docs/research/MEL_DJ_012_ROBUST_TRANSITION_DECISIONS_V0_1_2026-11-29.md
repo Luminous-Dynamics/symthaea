@@ -105,6 +105,8 @@ Let:
 
 For every candidate, evaluate every scenario in the declared envelope. Retain the per-scenario result; do not collapse it into a mean.
 
+The candidate input must also carry an explicit joint-scenario-set admission status and a non-empty admission-receipt reference. Only `AdmittedComplete` supports robust or conditional qualification. `Incomplete` and `Rejected` sets cannot produce either qualification disposition. An incomplete set may trigger further evidence acquisition only when a calibrated, receipt-bound action can address it and all hard resource budgets are feasible. The Rust prototype verifies that the admission receipt reference is present; it does **not** authenticate the receipt or independently prove scenario-set completeness. That attestation remains with the canonical evidence/admission owner.
+
 ### 4.1 Hard feasibility
 
     F(p) = {ω ∈ Ω : C(p, ω) = true}
@@ -211,7 +213,7 @@ A first documentation-level fixture seed and JSON Schema are checked in:
 - `benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json`
 - `benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json`
 
-The eight cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, and input-order invariance. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
+The nine cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, input-order invariance, and an incomplete joint scenario set that must not be called robust. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
 
 ## 9. Benchmark scorecards
 
@@ -338,9 +340,10 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 1. Review the mapping to #14365, #14373, #14370 and #14385.
 2. Freeze the jointly admissible scenario representation and disposition rules.
 3. Author small, exhaustive synthetic fixtures and independent oracle.
-4. A first dependency-free Rust decision-kernel prototype now exists at `research/mel-dj-robust-transition-v0-1/`. It evaluates the explicit joint scenario set, implements the four dispositions, preserves scenario-level outcomes, and contains 13 authored unit tests. Its types are adapter-local research types, not production protocol replacements.
-5. Add schema, canonical deterministic receipt, mutation tests and exact-head workflow. A dedicated Rust 1.96 workflow is now checked in at `.github/workflows/mel-dj-012-robust-transition.yml`.
-6. Before production integration, map the prototype to canonical source/reference/likelihood/resource contracts and wire the JSON fixture seed into the executable test harness.
+4. The candidate input now requires a joint-scenario admission status and non-empty receipt reference. Incomplete/rejected sets cannot be called robust or conditional. The prototype checks receipt-reference presence only; canonical receipt authentication/completeness remains with the owning evidence system.
+5. A first dependency-free Rust decision-kernel prototype now exists at `research/mel-dj-robust-transition-v0-1/`. It evaluates the explicit joint scenario set, implements the four dispositions, preserves scenario-level outcomes, and contains 17 authored unit tests. Its types are adapter-local research types, not production protocol replacements.
+6. Add schema, canonical deterministic receipt, mutation tests and exact-head workflow. A dedicated Rust 1.96 workflow is now checked in at `.github/workflows/mel-dj-012-robust-transition.yml`.
+7. Before production integration, map the prototype to canonical source/reference/likelihood/resource contracts and wire the JSON fixture seed into the executable test harness.
 
 ### P1 — offline integration
 1. Consume real versioned beat-grid and auditory-scene evidence references.
@@ -363,7 +366,7 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 
 ## 14. Current status and explicit claim ceiling
 
-The MEL-DJ-012 branch now contains a research specification, synthetic JSON fixture/schema, a standalone Rust decision-kernel prototype, and a dedicated exact-head Rust workflow. The prototype is not integrated into the Muse protocol crate, does not parse the checked-in JSON fixture, does not generate transitions, and is not a production evaluator. No transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this workstream.
+The MEL-DJ-012 branch now contains a research specification, nine synthetic JSON fixture cases/schema, a standalone Rust decision-kernel prototype, and a dedicated exact-head Rust workflow. The prototype is not integrated into the Muse protocol crate, does not parse the checked-in JSON fixture, does not generate transitions, and is not a production evaluator. No transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this workstream.
 
 At the time of authoring:
 - #14240 is a draft architecture/research PR.
