@@ -33,7 +33,7 @@ A logical conjunction is not automatically a family-wise confirmatory result. A 
 - verifier authority and verification receipt;
 - registration time before any member measurement.
 
-This crate checks those fields and verifies that the family authority does not promote a scalar report that was not already Supported. Its maximum v0.1 status is ConfirmatoryReceiptBoundUnverified: it does not authenticate external signatures or verify the adjustment algorithm. A missing or incomplete receipt blocks confirmatory status.
+This crate checks those fields and verifies that the receipt's claimed familywise qualification does not promote a scalar report that was not already Supported. It retains the alpha, profile ID/digest, registration time, sampling-design receipt, verifier authority/receipt and per-member adjusted-decision receipt. Its maximum v0.1 status is ConfirmatoryReceiptBoundUnverified: the receipt-claimed flag is not authenticated here. A missing or incomplete receipt blocks confirmatory status.
 
 The upstream statistical authority is SYM-RSI-STAT-001 for cluster-aware metric-family correction, with MEL-HEAR-020 / #14373 for action-likelihood and EVSI calibration, and MEL-HEAR-005 / #14026 for performer × source-work sampling design. Do not substitute item-wise independent tests or a one-shot correction for adaptive model selection.
 
