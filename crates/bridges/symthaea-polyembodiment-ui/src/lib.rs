@@ -34,6 +34,7 @@ use std::sync::Arc;
 pub mod host;
 pub use host::{
     prepare_visual_submission, record_channel_closed, record_renderer_acknowledgement,
+    record_submission_backpressured,
     record_unknown_handoff,
     PreparedViewportScene, ViewportHostError,
 };
