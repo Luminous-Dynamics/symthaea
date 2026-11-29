@@ -85,6 +85,8 @@ event contract.
 - [UI/World Coherence Benchmark v0.1 — semantic fidelity, lifecycle, performance and failure containment](SYMTHAEA_UI_WORLD_COHERENCE_BENCHMARK_V0_1_2026-11-29.md)
 - [UIWC run trace JSON Schema v0.1](SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json)
 - [UIWC verifier positive/negative fixtures v0.1](SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json)
+- [UIWC 42-edge cross-form metamorphic matrix v0.1](SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json)
+- [UIWC Rust fixture and matrix verifier tests](../../crates/bridges/symthaea-polyembodiment-ui/tests/uiwc_verifier.rs)
 - [Optional Leptos/Bevy viewport bridge crate](../../crates/bridges/symthaea-polyembodiment-ui/)
 - [Explicit scene relationship graph v2](SYMTHAEA_SCENE_RELATIONSHIP_GRAPH_V0_1_2026-11-27.md)
 - [Scene graph v2 JSON Schema](SYMTHAEA_SCENE_GRAPH_SCHEMA_V2_2026-11-27.json)
