@@ -7,8 +7,8 @@
 //! the epistemic consciousness system. The actual implementations
 //! are in their respective modules (researcher, verifier, integrator, etc.).
 
-use serde::{Deserialize, Serialize};
 use super::extractor::ExtractedClaim;
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 // ============================================================================
@@ -164,7 +164,7 @@ pub struct SourceExtractionMetadata {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceParseDisposition {
-    ExtractedNonEmpty,
+    Extracted,
 }
 
 /// Report-local source extraction record. Raw response and parsed normalized
