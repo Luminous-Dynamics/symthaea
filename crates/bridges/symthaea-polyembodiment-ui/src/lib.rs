@@ -22,7 +22,7 @@ use leptos_bevy_canvas::prelude::{
     LeptosBevyApp, LeptosChannelMessageSender, LeptosMessageReceiver, LeptosMessageSender,
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
-use symthaea_soma::embodiment_policy::PresentationPolicy;
+use symthaea_soma::embodiment_policy::{\n    ConsentGrant, OutputChannel, PresentationPolicy, PolicyError,\n};
 use symthaea_soma::embodiment_receipt::{NotSubmittedReason, PresentationReceipt, ReceiptStamp};
 use symthaea_soma_bevy::{
     LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
@@ -48,7 +48,20 @@ enum ViewportHostMessage {
         in_flight: Arc<AtomicBool>,
     },
     Clock(ReceiptStamp),
+    Policy(ViewportPolicyCommand),
     PauseAndClear,
+}
+
+#[derive(Clone)]
+enum ViewportPolicyCommand {
+    SetPaused(bool),
+    SetReducedMotion(bool),
+    RevokeChannel(OutputChannel),
+    CancelEvent(String),
+    Grant {
+        grant: ConsentGrant,
+        clock: ReceiptStamp,
+    },
 }
 
 /// Acknowledgement copied from the renderer's existing exact submission
@@ -150,16 +163,12 @@ struct ViewportActiveSubmission {
 
 fn apply_viewport_host_messages(
     mut reader: MessageReader<ViewportHostMessage>,
-    mut commands: Commands,
-    current_policy: Option<Res<PresentationPolicyState>>,
+    mut current_policy: Option<ResMut<PresentationPolicyState>>,
     mut clock: ResMut<SceneClock>,
     mut queue: ResMut<SceneSubmissionQueue>,
     mut active: ResMut<ViewportActiveSubmission>,
     mut acknowledgement_writer: MessageWriter<ViewportRendererAck>,
 ) {
-    let mut policy = current_policy.map(|value| (*value).clone());
-    let mut policy_changed = false;
-
     for message in reader.read() {
         match message {
             ViewportHostMessage::Submit { prepared, in_flight } => {
@@ -195,21 +204,45 @@ fn apply_viewport_host_messages(
                     let _ = clock.update(stamp.clock_domain_id.clone(), now);
                 }
             }
+            ViewportHostMessage::Policy(command) => {
+                let Some(snapshot) = current_policy.as_mut() else {
+                    continue;
+                };
+                match command {
+                    ViewportPolicyCommand::SetPaused(paused) => {
+                        snapshot.policy_mut().set_paused(*paused);
+                    }
+                    ViewportPolicyCommand::SetReducedMotion(reduced_motion) => {
+                        snapshot.policy_mut().set_reduced_motion(*reduced_motion);
+                    }
+                    ViewportPolicyCommand::RevokeChannel(channel) => {
+                        snapshot.policy_mut().revoke_channel(*channel);
+                    }
+                    ViewportPolicyCommand::CancelEvent(event_id) => {
+                        let _ = snapshot.policy_mut().cancel_event(event_id);
+                    }
+                    ViewportPolicyCommand::Grant { grant, clock: grant_clock } => {
+                        if let Ok(now) = grant_clock.monotonic_ns.parse::<u64>() {
+                            if clock.update(grant_clock.clock_domain_id.clone(), now).is_ok() {
+                                let _ = snapshot.policy_mut().grant(
+                                    grant.clone(),
+                                    &grant_clock.monotonic_ns,
+                                    &grant_clock.clock_domain_id,
+                                );
+                            }
+                        }
+                    }
+                }
+            }
             ViewportHostMessage::PauseAndClear => {
-                if let Some(snapshot) = policy.as_mut() {
+                if let Some(snapshot) = current_policy.as_mut() {
                     snapshot.policy_mut().set_paused(true);
-                    policy_changed = true;
                 }
                 let _ = queue.clear();
             }
         }
     }
 
-    if policy_changed {
-        if let Some(snapshot) = policy {
-            commands.insert_resource(snapshot);
-        }
-    }
 }
 
 fn forward_latest_renderer_ack(
