@@ -98,6 +98,20 @@ impl AttemptCostReceiptV1 {
     }
 }
 
+/// One immutable observation of the existing Lab API job lifecycle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JobStatusObservationV1 {
+    /// One-based, contiguous observation sequence within an attempt.
+    pub observation_index: u32,
+    /// Client-observed Unix epoch milliseconds; nondecreasing within the attempt.
+    pub observed_at_ms: u64,
+    pub status: JobStatus,
+    /// Exact response receipt for this status observation.
+    pub receipt_ref: String,
+    pub receipt_sha256: String,
+}
+
 /// One logical candidate/API attempt. API job states are the existing
 /// JobStatus type; this enum adds only attempt-level preflight/reject/timeout
 /// outcomes around that canonical job lifecycle.
@@ -111,7 +125,11 @@ pub struct AttemptRecordV1 {
     /// Digest of the exact ordered candidate payload, including on preflight rejects.
     pub request_payload_sha256: String,
     pub disposition: AttemptDisposition,
+    /// Latest observed API status, retained as a compatibility summary.
     pub job_status: Option<JobStatus>,
+    /// Append-only sequence of every observed Lab job state response. The last
+    /// item must match job_status and the summary receipt fields below.
+    pub job_status_observations: Vec<JobStatusObservationV1>,
     /// API response receipt, including rejected requests, if submitted.
     pub lab_receipt_ref: Option<String>,
     pub lab_receipt_sha256: Option<String>,
@@ -124,6 +142,44 @@ pub struct AttemptRecordV1 {
 }
 
 impl AttemptRecordV1 {
+    fn validate_job_status_observations(&self) -> Result<(), AttemptLedgerError> {
+        if self.job_status_observations.is_empty() {
+            return Err(AttemptLedgerError::MissingJobStatusObservations);
+        }
+        let mut previous_time = None;
+        let mut previous_status = None;
+        for (index, observation) in self.job_status_observations.iter().enumerate() {
+            if observation.observation_index != (index + 1) as u32
+                || observation.receipt_ref.trim().is_empty()
+                || validate_sha256(&observation.receipt_sha256).is_err()
+            {
+                return Err(AttemptLedgerError::InvalidJobStatusObservationIndex);
+            }
+            if previous_time.is_some_and(|time| observation.observed_at_ms < time) {
+                return Err(AttemptLedgerError::NonMonotonicJobStatusObservationTime);
+            }
+            if let Some(previous) = previous_status {
+                let previous_terminal = previous.is_terminal();
+                if (previous_terminal && observation.status != previous)
+                    || status_rank(observation.status) < status_rank(previous)
+                {
+                    return Err(AttemptLedgerError::InvalidJobStatusTransition);
+                }
+            }
+            previous_time = Some(observation.observed_at_ms);
+            previous_status = Some(observation.status);
+        }
+
+        let last = self.job_status_observations.last().expect("non-empty checked");
+        if self.job_status != Some(last.status)
+            || self.lab_receipt_ref.as_deref() != Some(last.receipt_ref.as_str())
+            || self.lab_receipt_sha256.as_deref() != Some(last.receipt_sha256.as_str())
+        {
+            return Err(AttemptLedgerError::JobStatusSummaryMismatch);
+        }
+        Ok(())
+    }
+
     pub fn validate(&self) -> Result<(), AttemptLedgerError> {
         if self.attempt_id.trim().is_empty() || self.stage == 0 || self.attempt_index == 0 {
             return Err(AttemptLedgerError::InvalidAttemptIdentity);
@@ -134,6 +190,7 @@ impl AttemptRecordV1 {
         match self.disposition {
             AttemptDisposition::NotSubmitted | AttemptDisposition::RejectedBeforeSubmission => {
                 if self.job_status.is_some()
+                    || !self.job_status_observations.is_empty()
                     || self.lab_receipt_ref.is_some()
                     || self.lab_receipt_sha256.is_some()
                     || self.job_id.is_some()
@@ -146,6 +203,7 @@ impl AttemptRecordV1 {
             AttemptDisposition::RejectedByLab => {
                 require_lab_receipt(self)?;
                 if self.job_status.is_some()
+                    || !self.job_status_observations.is_empty()
                     || self.job_id.is_some()
                     || self.result_manifest_sha256.is_some()
                 {
@@ -159,6 +217,7 @@ impl AttemptRecordV1 {
                     return Err(AttemptLedgerError::MissingJobId);
                 }
                 let status = self.job_status.ok_or(AttemptLedgerError::MissingJobStatus)?;
+                self.validate_job_status_observations()?;
                 match status {
                     JobStatus::Queued | JobStatus::Running => {
                         if self.result_manifest_sha256.is_some() || self.terminal_reason.is_some() {
@@ -197,14 +256,20 @@ impl AttemptRecordV1 {
                     self.lab_receipt_sha256.as_deref(),
                     self.job_id.as_deref(),
                 ) {
-                    (None, None, None, None) => {}
+                    (None, None, None, None) => {
+                        if !self.job_status_observations.is_empty() {
+                            return Err(AttemptLedgerError::JobStatusSummaryMismatch);
+                        }
+                    }
                     (None, None, Some(_), None) => {
                         return Err(AttemptLedgerError::IncompleteJobMetadata);
                     }
-                    (Some(_), Some(receipt), Some(digest), Some(job_id))
+                    (Some(status @ (JobStatus::Queued | JobStatus::Running)), Some(receipt), Some(digest), Some(job_id))
                         if !receipt.trim().is_empty() && !job_id.trim().is_empty() =>
                     {
+                        let _ = status;
                         validate_sha256(digest)?;
+                        self.validate_job_status_observations()?;
                     }
                     _ => return Err(AttemptLedgerError::IncompleteJobMetadata),
                 }
@@ -259,6 +324,11 @@ pub enum AttemptLedgerError {
     MissingLabReceipt,
     MissingJobId,
     MissingJobStatus,
+    MissingJobStatusObservations,
+    InvalidJobStatusObservationIndex,
+    NonMonotonicJobStatusObservationTime,
+    InvalidJobStatusTransition,
+    JobStatusSummaryMismatch,
     PendingJobHasTerminalData,
     MissingResultManifest,
     CompletedJobHasFailureReason,
@@ -440,6 +510,14 @@ struct CanonicalLedgerV1<'a> {
     attempts: &'a [AttemptRecordV1],
 }
 
+fn status_rank(status: JobStatus) -> u8 {
+    match status {
+        JobStatus::Queued => 0,
+        JobStatus::Running => 1,
+        JobStatus::Completed | JobStatus::Failed => 2,
+    }
+}
+
 fn require_reason(value: Option<&str>) -> Result<(), AttemptLedgerError> {
     if value.is_some_and(|reason| !reason.trim().is_empty()) {
         Ok(())
@@ -523,6 +601,7 @@ mod tests {
             request_payload_sha256: h('a'),
             disposition,
             job_status: None,
+            job_status_observations: Vec::new(),
             lab_receipt_ref: None,
             lab_receipt_sha256: None,
             job_id: None,
@@ -530,6 +609,25 @@ mod tests {
             cost_receipt: cost(CostCompleteness::Complete),
             terminal_reason: None,
         }
+    }
+
+    fn observe(
+        value: &mut AttemptRecordV1,
+        status: JobStatus,
+        observed_at_ms: u64,
+        receipt_ref: &str,
+        receipt_sha256: String,
+    ) {
+        value.job_status = Some(status);
+        value.lab_receipt_ref = Some(receipt_ref.to_owned());
+        value.lab_receipt_sha256 = Some(receipt_sha256.clone());
+        value.job_status_observations.push(JobStatusObservationV1 {
+            observation_index: value.job_status_observations.len() as u32 + 1,
+            observed_at_ms,
+            status,
+            receipt_ref: receipt_ref.to_owned(),
+            receipt_sha256,
+        });
     }
 
     fn ledger(attempts: Vec<AttemptRecordV1>) -> AttemptLedgerV1 {
