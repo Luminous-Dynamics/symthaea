@@ -164,7 +164,7 @@
               "scalar_report_sha256",
               "scalar_disposition",
               "expected_effect",
-              "familywise_qualified",
+              "receipt_claimed_familywise_qualified",
               "measurement_acquired_at_unix_ms",
               "canonical_property_query_sha256",
               "adjusted_decision_receipt_sha256"
@@ -209,12 +209,6 @@
                   "not_estimable"
                 ]
               },
-              "familywise_qualified": {
-                "type": [
-                  "boolean",
-                  "null"
-                ]
-              },
               "measurement_acquired_at_unix_ms": {
                 "type": "integer",
                 "minimum": 1
@@ -230,6 +224,12 @@
                   {
                     "$ref": "#/$defs/sha256"
                   }
+                ]
+              },
+              "receipt_claimed_familywise_qualified": {
+                "type": [
+                  "boolean",
+                  "null"
                 ]
               }
             }
