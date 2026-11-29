@@ -267,7 +267,6 @@ pub enum AttemptLedgerError {
     StageOrderDecreased,
     DuplicateAttemptId,
     DuplicateCostReceipt,
-    DuplicateLabJobId,
     InvalidCampaignLifecycle,
     NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
 }
@@ -324,7 +323,6 @@ impl AttemptLedgerV1 {
 
         let mut attempt_ids = BTreeSet::new();
         let mut cost_receipt_ids = BTreeSet::new();
-        let mut job_ids = BTreeSet::new();
         let mut next_index = BTreeMap::<u32, u32>::new();
         let mut previous_stage = 0_u32;
         for attempt in &self.attempts {
@@ -341,11 +339,6 @@ impl AttemptLedgerV1 {
             }
             if !cost_receipt_ids.insert(attempt.cost_receipt.receipt_ref.as_str()) {
                 return Err(AttemptLedgerError::DuplicateCostReceipt);
-            }
-            if let Some(job_id) = attempt.job_id.as_deref() {
-                if !job_ids.insert(job_id) {
-                    return Err(AttemptLedgerError::DuplicateLabJobId);
-                }
             }
             let expected = next_index
                 .get(&attempt.stage)
@@ -734,6 +727,30 @@ mod tests {
         assert_eq!(
             ledger(vec![first, second]).validate(),
             Err(AttemptLedgerError::DuplicateCostReceipt)
+        );
+    }
+
+    #[test]
+    fn idempotent_resubmission_can_reference_the_same_lab_job() {
+        let mut first = attempt(AttemptDisposition::JobObserved);
+        first.job_status = Some(JobStatus::Running);
+        first.lab_receipt_ref = Some("lab-request:first".into());
+        first.lab_receipt_sha256 = Some(h('d'));
+        first.job_id = Some("job-idempotent-1".into());
+
+        let mut second = first.clone();
+        second.attempt_id = "attempt-2".into();
+        second.attempt_index = 2;
+        second.lab_receipt_ref = Some("lab-request:replayed".into());
+        second.lab_receipt_sha256 = Some(h('e'));
+        second.cost_receipt.receipt_ref = "cost:attempt-2".into();
+        second.cost_receipt.receipt_sha256 = h('f');
+
+        let value = ledger(vec![first, second]);
+        assert!(value.validate().is_ok());
+        assert_eq!(
+            value.attempts[0].job_id,
+            value.attempts[1].job_id
         );
     }
 
