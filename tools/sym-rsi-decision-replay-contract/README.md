@@ -34,3 +34,20 @@ The replay and digital-twin backends are represented distinctly. No `live` backe
 Qualification is limited to this standalone harness and its deterministic tests. It does not establish a live AS-Bench request, completed campaign, official benchmark submission, scientific discovery, or Symthaea performance.
 
 The gate-receipt join also pins the same campaign result-manifest digest in both the discovery and learning evaluator records. A gate result computed from a different campaign manifest is rejected, preventing a superficially valid discovery receipt from being paired with a learning receipt from another run or split.
+
+
+### Complete attempt denominator and cost provenance
+
+The campaign envelope now includes an ordered attempt ledger. It retains:
+- candidate attempts that were never submitted;
+- local preflight rejections and Lab API rejections;
+- queued and running jobs;
+- completed jobs;
+- failures, timeouts and aborted jobs; and
+- an explicit cost-accounting receipt for every attempt, including `Partial` and `Unknown` completeness.
+
+Attempt ordinals are contiguous within each stage. Each successful stage receipt must point to exactly one matching `Completed` attempt with the same request, Lab API receipt and result-manifest digests. A campaign cannot use the successful stage summary to silently omit a failed retry.
+
+The ledger has a canonical ordered-list digest and a separate adapter-owned receipt reference/digest. The campaign validator checks internal digest consistency and joins the ledger receipt into evaluator evidence. **This does not prove that the ledger is complete or authentic:** an independent process must reconcile the adapter receipt with the authoritative Lab API campaign ledger. The digest alone cannot reveal an omitted record or authenticate its producer. That remains an explicit adapter/verifier qualification gate.
+
+Unknown cost is retained as `Unknown`, never coerced to zero. The evaluator must retain all attempts in the cost denominator and separately report costs per submitted attempt, completed stage and jointly passing campaign.
