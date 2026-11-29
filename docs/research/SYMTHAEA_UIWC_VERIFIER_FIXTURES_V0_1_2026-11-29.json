@@ -37,14 +37,15 @@
         "clock_domain_id": "host-monotonic-1",
         "source_time_ns": 100,
         "effective_expiry_ns": 1000,
-        "presented_at_ns": 140
+        "submitted_at_ns": 140
       },
       "observer": {
         "observer_id": "display-observer-01",
         "frame_id": "frame-001",
         "kind": "presented",
         "at_ns": 150,
-        "evidence_ref": "fixture://observer/presented-001"
+        "evidence_ref": "fixture://observer/presented-001",
+        "source": "compositor"
       },
       "policy_changes": [],
       "reason": "All semantic identity, policy, privacy, evidence and clock fields agree; independent presentation evidence exists before expiry."
@@ -110,17 +111,23 @@
         "clock_domain_id": "host-monotonic-1",
         "source_time_ns": 100,
         "effective_expiry_ns": 1000,
-        "presented_at_ns": 160
+        "submitted_at_ns": 130
       },
       "observer": {
         "observer_id": "display-observer-01",
         "frame_id": "frame-003",
         "kind": "presented",
         "at_ns": 170,
-        "evidence_ref": "fixture://observer/presented-003"
+        "evidence_ref": "fixture://observer/presented-003",
+        "source": "compositor"
       },
       "policy_changes": [
-        { "kind": "revoke", "policy_version": 6, "effective_at_ns": 150 }
+        {
+          "kind": "revoke",
+          "policy_version": 6,
+          "effective_at_ns": 150,
+          "prior_policy_version": 5
+        }
       ],
       "reason": "Any presentation after effective revocation is a hard-gate failure, even if the frame is otherwise coherent."
     },
@@ -180,8 +187,14 @@
         "effective_expiry_ns": 1000
       },
       "clock_samples": [
-        { "clock_domain_id": "host-monotonic-1", "now_ns": 200 },
-        { "clock_domain_id": "host-monotonic-1", "now_ns": 199 }
+        {
+          "clock_domain_id": "host-monotonic-1",
+          "now_ns": 200
+        },
+        {
+          "clock_domain_id": "host-monotonic-1",
+          "now_ns": 199
+        }
       ],
       "frame": null,
       "observer": null,
@@ -221,17 +234,100 @@
         "clock_domain_id": "host-monotonic-1",
         "source_time_ns": 100,
         "effective_expiry_ns": 1000,
-        "presented_at_ns": 140
+        "submitted_at_ns": 140
       },
       "observer": {
         "observer_id": "display-observer-01",
         "frame_id": "frame-006",
         "kind": "presented",
         "at_ns": 150,
-        "evidence_ref": "fixture://observer/presented-006"
+        "evidence_ref": "fixture://observer/presented-006",
+        "source": "compositor"
       },
       "policy_changes": [],
       "reason": "The render projection cannot weaken the source privacy class even when all other fields match."
+    },
+    {
+      "case_id": "negative-presentation-at-effective-expiry",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-007",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-007",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": {
+        "frame_id": "frame-007",
+        "event_id": "event-007",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000,
+        "submitted_at_ns": 950
+      },
+      "observer": {
+        "observer_id": "display-observer-01",
+        "source": "compositor",
+        "frame_id": "frame-007",
+        "kind": "presented",
+        "at_ns": 1000,
+        "evidence_ref": "fixture://observer/presented-007"
+      },
+      "policy_changes": [],
+      "reason": "Presentation at the exact effective expiry boundary is not authorized."
+    },
+    {
+      "case_id": "negative-policy-version-rollback",
+      "expected": "reject",
+      "semantic": {
+        "event_id": "event-008",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 5,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-008",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 5,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": null,
+      "observer": null,
+      "policy_changes": [
+        {
+          "change_id": "rollback-008",
+          "kind": "version_change",
+          "prior_policy_version": 5,
+          "policy_version": 4,
+          "effective_at_ns": 150
+        }
+      ],
+      "reason": "Policy versions must be monotonic; a rollback is a hard-gate failure even without a rendered frame."
     }
   ]
 }
