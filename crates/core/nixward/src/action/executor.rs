@@ -9,6 +9,7 @@
 //! - Command classification and safety scoring
 //! - JSON output mode for structured results
 
+use crate::approval::{ApprovalBinding, ApprovalEffectClass, VerifiedApproval};
 use crate::traits::{ActionType, ConsciousnessThresholds, PhiAwareScoring};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
@@ -641,6 +642,51 @@ impl NixOSExecutor {
     /// not checked. Only call this when the command was already confirmed by
     /// a real gate elsewhere (e.g. an explicit human approval) — this
     /// function performs no safety check of its own.
+    /// Execute an externally authorized command.
+    ///
+    /// The opaque token must have been returned by ApprovalVerifier and the
+    /// binding must be recomputed immediately before this call from the live
+    /// target, pre-state and proposed diff. This method also checks that the
+    /// token cannot be substituted onto a different command or effect class.
+    pub async fn execute_authorized(
+        &mut self,
+        command: NixOSCommand,
+        phi: f32,
+        current_binding: &ApprovalBinding,
+        approval: VerifiedApproval,
+    ) -> ExecutionResult {
+        let command_digest = match ApprovalBinding::command_digest(&command) {
+            Ok(digest) => digest,
+            Err(error) => {
+                return ExecutionResult::Blocked {
+                    reason: format!("could not digest current command: {error}"),
+                    safety_level: SafetyLevel::Destructive,
+                };
+            }
+        };
+        let claims = approval.claims();
+        let expected_effect = ApprovalEffectClass::from(command.safety_level());
+
+        let binding_matches =
+            current_binding.command_digest == command_digest
+                && claims.command_digest == command_digest
+                && claims.target_identity_digest == current_binding.target_identity_digest
+                && claims.pre_state_digest == current_binding.pre_state_digest
+                && claims.proposed_diff_digest == current_binding.proposed_diff_digest
+                && claims.effect_class == current_binding.effect_class
+                && claims.effect_class == expected_effect;
+
+        if !binding_matches {
+            return ExecutionResult::Blocked {
+                reason: "signed approval no longer matches the current command, target, state, diff or effect class".to_string(),
+                safety_level: command.safety_level(),
+            };
+        }
+
+        // The token is consumed by value and cannot be replayed by the caller.
+        self.execute_confirmed(command, phi).await
+    }
+
     /// Execute a command after an authorization decision made by a trusted
     /// external control path (currently the NixWard daemon watchdog).
     ///
@@ -652,7 +698,7 @@ impl NixOSExecutor {
     /// separate binary crate; a signed, target-bound approval receipt is a
     /// follow-up requirement. Never expose this method directly to untrusted
     /// model output, plugins or remote clients.
-    pub async fn execute_confirmed(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
+    pub(crate) async fn execute_confirmed(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
         let safety = command.safety_level();
         let (cmd, args) = command.to_command();
 
@@ -1299,6 +1345,86 @@ mod tests {
         let (bin, args) = restored.to_command();
         assert_eq!(bin, "nixos-rebuild");
         assert!(args.contains(&".#host".to_string()));
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn authorized_execution_rejects_command_drift_before_spawn() {
+        use crate::approval::{ApprovalBinding, ApprovalEffectClass, ApprovalSigner, ApprovalVerifier};
+
+        let approved_command = NixOSCommand::Custom {
+            command: "systemctl".into(),
+            args: vec!["restart".into(), "sshd.service".into()],
+            safety_level: SafetyLevel::SystemCritical,
+        };
+        let changed_command = NixOSCommand::Custom {
+            command: "systemctl".into(),
+            args: vec!["restart".into(), "nginx.service".into()],
+            safety_level: SafetyLevel::SystemCritical,
+        };
+        let binding = ApprovalBinding {
+            command_digest: ApprovalBinding::command_digest(&approved_command).unwrap(),
+            target_identity_digest: blake3::hash(b"target").to_hex().to_string(),
+            pre_state_digest: blake3::hash(b"pre-state").to_hex().to_string(),
+            proposed_diff_digest: blake3::hash(b"diff").to_hex().to_string(),
+            effect_class: ApprovalEffectClass::SystemCritical,
+        };
+        let signer = ApprovalSigner::from_bytes([11_u8; 32]);
+        let dir = tempfile::tempdir().unwrap();
+        let verifier = ApprovalVerifier::new(
+            signer.verifying_key_bytes(),
+            dir.path().join("nonces"),
+            300,
+        )
+        .unwrap();
+        let receipt = signer.issue(&binding, 1_000, 60).unwrap();
+        let verified = verifier.verify_and_consume(&receipt, &binding, 1_001).unwrap();
+
+        let mut executor = NixOSExecutor::new().with_dry_run(true);
+        let result = executor
+            .execute_authorized(changed_command, 1.0, &binding, verified)
+            .await;
+
+        assert!(matches!(result, ExecutionResult::Blocked { .. }));
+        assert!(executor.history().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn authorized_execution_accepts_exact_command_and_binding() {
+        use crate::approval::{ApprovalBinding, ApprovalEffectClass, ApprovalSigner, ApprovalVerifier};
+
+        let command = NixOSCommand::Custom {
+            command: "systemctl".into(),
+            args: vec!["is-active".into(), "sshd.service".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+        let binding = ApprovalBinding {
+            command_digest: ApprovalBinding::command_digest(&command).unwrap(),
+            target_identity_digest: blake3::hash(b"target").to_hex().to_string(),
+            pre_state_digest: blake3::hash(b"pre-state").to_hex().to_string(),
+            proposed_diff_digest: blake3::hash(b"diff").to_hex().to_string(),
+            effect_class: ApprovalEffectClass::ReadOnly,
+        };
+        let signer = ApprovalSigner::from_bytes([12_u8; 32]);
+        let dir = tempfile::tempdir().unwrap();
+        let verifier = ApprovalVerifier::new(
+            signer.verifying_key_bytes(),
+            dir.path().join("nonces"),
+            300,
+        )
+        .unwrap();
+        let receipt = signer.issue(&binding, 1_000, 60).unwrap();
+        let verified = verifier.verify_and_consume(&receipt, &binding, 1_001).unwrap();
+
+        let mut executor = NixOSExecutor::new().with_dry_run(true);
+        let result = executor
+            .execute_authorized(command, 0.0, &binding, verified)
+            .await;
+        assert!(matches!(result, ExecutionResult::PreviewOnly { .. }));
+        assert_eq!(executor.history().len(), 1);
+        assert_eq!(executor.success_rate(SafetyLevel::ReadOnly), Some(0.0));
     }
 
     #[cfg(unix)]
