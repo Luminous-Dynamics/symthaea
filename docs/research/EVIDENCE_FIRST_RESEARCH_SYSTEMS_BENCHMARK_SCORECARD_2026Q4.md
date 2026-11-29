@@ -699,6 +699,52 @@ This resolves two distinct questions: whether a controller improves outcomes on 
 
 - Benchmark Almanac official-versus-maker-claimed Terminal-Bench Science score distinction (retrieved 29 November 2026): https://www.benchmarkalmanac.com/benchmarks/terminal-bench-science/
 
+### 10.5 New complementary scientific-discovery and evaluation-first benchmarks (2026-11-29)
+
+The AS-Bench track should remain the first integration substrate, but it is not sufficient by itself to test mechanistic law recovery, broad raw-data rediscovery, or pre-execution method/rubric quality. Add three complementary tracks without combining their native metrics.
+
+**ActiveSciBench / LLM-AutoSciLab — hypothesis-conditioned mechanism discovery**
+
+The NeurIPS 2026 LLM-AutoSciLab release introduces:
+- ActiveSciBench-Chem: 57 enzyme-kinetics tasks with a hidden rate law and budget-constrained assay queries;
+- ActiveSciBench-GRN: 45 gene-regulatory-network tasks requiring intervention-based signed graph recovery; and
+- NewtonBench: 12 counterfactual-physics domains for symbolic law recovery.
+
+Its project page reports 67.6% NewtonBench symbolic accuracy, 35.1% ActiveSciBench-Chem symbolic accuracy, 31.1% exact graph recovery on ActiveSciBench-GRN, and 2–5× sample-efficiency improvement versus its strongest tested baselines. It also reports 72.5% GRN edge F1 versus 56.3% for GIES. These are paper-reported results using the authors' own benchmarks, task protocol and model/tool setup; they are not AS-Bench results or Symthaea results. [LLM-AutoSciLab and ActiveSciBench project page](https://scientific-discovery.github.io/llm-autoscilab-project/) · [NeurIPS 2026 slides](https://neurips.cc/media/neurips-2026/Slides/149204.pdf)
+
+**Symthaea experiment:** retain a set of explicit competing mechanisms, generate their predicted outcome distributions, and select a query that maximizes *decision-relevant disagreement* subject to the experiment budget and robustness envelope. First disambiguate competing mechanisms; after one mechanism is sufficiently supported, switch to parameter/model refinement. This is a two-regime policy, not one undifferentiated uncertainty score.
+
+Required controls and metrics:
+- random, fixed design, conventional Bayesian experimental design/BO, posterior-backed EIG, EVSI, disagreement, robust/minimax, and evaluator oracle on tiny exhaustively enumerable worlds;
+- symbolic/exact mechanism recovery and edge F1 reported separately from predictive fit/RMSLE;
+- true-variable recall/precision, false-variable inclusion, identifiability, equivalent-model sets and correct abstention when observations cannot distinguish mechanisms;
+- query count and sample efficiency to first correct mechanism and to stable confirmation;
+- mechanism recovery under hidden nuisance variables, measurement noise, covariate shift and model misspecification;
+- calibration of predicted outcome distributions and stability under bootstrap/resampling.
+
+Do not call predictive fit “mechanism discovery”. An observationally equivalent model set must remain unresolved until a discriminating intervention or a principled non-identifiability result is available.
+
+**ResearchClawBench — broad raw-data end-to-end rediscovery**
+
+ResearchClawBench v0.1 contains 40 tasks across ten scientific domains, built from real papers with related literature and raw data while hiding the target paper from the agent. It uses expert-authored weighted multimodal rubrics to score artifacts, including figures, analyses and methodology. The paper reports average scores of 21.5 for its strongest autonomous research agent (Claude Code) and 20.7 for the strongest native LLM in ResearchHarness; these are benchmark-specific rubric scores, not transferable percentage accuracy. [ResearchClawBench paper](https://arxiv.org/abs/2606.07591)
+
+Use it as a broad independent rediscovery/transfer lane after the AS-Bench vertical slice. Require executable artifacts, all rubric dimensions, source/evidence lineage, cost, failed-attempt denominators and independent replay. Keep numerical reconstruction, scientific core, protocol match and evidence quality separate.
+
+**AutoSciRub — compile evaluation obligations before method execution**
+
+AutoSciRub proposes task-specific executable rubrics before a research run, grounding atomic goals in relevant literature and task-visible data. Its paper reports average gains of 2.08 points across three backbones on ResearchClawBench, 2.95 points across three agent harnesses with a fixed backbone, and 16.8 points on a randomly sampled 20-task AstaBench E2E Discovery subset. These are its reported experimental comparisons, not guarantees of generalization. [AutoSciRub paper](https://arxiv.org/abs/2608.31076) · [Code](https://github.com/zjunlp/AutoSciRub)
+
+**Symthaea consequence:** create the evaluation contract *before* selecting the scientific method. The sequence should be:
+1. compile the task objective into atomic scientific obligations, evidence requirements, required outputs and disqualifying failure conditions;
+2. validate that obligations are measurable, non-contradictory and grounded in task-visible evidence;
+3. compile the selected method into a resource-bounded MethodSpec that covers those obligations;
+4. execute and collect artifacts;
+5. independently check each obligation and preserve unresolved criteria as unresolved.
+
+This complements #12471's method compiler and #14022's fidelity checker. It must not create a second evaluator or promote a rubric merely because the candidate generated it. Rubric admission, oracle integrity and blinded adjudication remain with #9332/#10756 and the existing domain-expert review process.
+
+**Priority:** first qualify AS-Bench replay and the attempt/event ledger; in parallel, prepare ActiveSciBench as a separate mechanistic-discovery benchmark adapter candidate and add evaluation-first obligations to the #12471/AutoSciRub composition. Use ResearchClawBench later as the broad transfer test. Do not average all these benchmarks into one scientific-intelligence score.
+- AutoSciBench, adaptive scientific benchmark generation and shortcut closure (October 2026): https://arxiv.org/abs/2610.05140
 ## References
 - Terminal-Bench Science v0.1 Vals AI methodology and leaderboard (retrieved 28 November 2026): https://vals-ai.com/benchmarks/terminal-bench-science
 - Terminal-Bench Science-AA / Artificial Analysis snapshot (data 27 November 2026): https://www.mypriors.com/benchmarks/aa-terminalbench-science
