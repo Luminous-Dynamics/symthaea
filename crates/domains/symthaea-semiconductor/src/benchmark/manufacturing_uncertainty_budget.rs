@@ -45,9 +45,7 @@ pub enum MeubDependenceModelV1 {
     },
     /// There is no admissible covariance/independence model. Evaluation returns
     /// INDETERMINATE rather than substituting a zero-covariance matrix.
-    Unknown {
-        reason: String,
-    },
+    Unknown { reason: String },
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -190,10 +188,7 @@ fn validate_input_shape(
     }
 
     let mut seen = BTreeSet::new();
-    for (
-        index,
-        (((source_id, source_unit), common_cause_id), loading),
-    ) in input
+    for (index, (((source_id, source_unit), common_cause_id), loading)) in input
         .source_ids
         .iter()
         .zip(input.source_units.iter())
@@ -219,7 +214,10 @@ fn validate_input_shape(
             )));
         }
         if let Some(common_cause_id) = common_cause_id {
-            require_text(common_cause_id, &format!("source_common_cause_ids[{index}]"))?;
+            require_text(
+                common_cause_id,
+                &format!("source_common_cause_ids[{index}]"),
+            )?;
         }
     }
 
@@ -293,11 +291,7 @@ pub(super) fn covariance_from_dependence(
                 }
                 covariance[index][index] = *variance;
             }
-            Ok((
-                covariance,
-                MeubDependenceKindV1::ExplicitIndependence,
-                None,
-            ))
+            Ok((covariance, MeubDependenceKindV1::ExplicitIndependence, None))
         }
     }
 }
@@ -381,9 +375,7 @@ pub(super) fn validate_positive_semidefinite(
             // than the declared tolerance is an invalid residual block.
             for row in pivot..count {
                 for column in pivot..count {
-                    if !schur[row][column].is_finite()
-                        || schur[row][column].abs() > tolerance
-                    {
+                    if !schur[row][column].is_finite() || schur[row][column].abs() > tolerance {
                         return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
                             "covariance has a non-zero residual after semidefinite pivot {pivot}"
                         )));
@@ -411,8 +403,8 @@ pub(super) fn validate_positive_semidefinite(
         // the Schur complement exactly symmetric in the stored representation.
         for row in (pivot + 1)..count {
             for column in row..count {
-                let updated = schur[row][column]
-                    - (schur[row][pivot] * schur[column][pivot]) / diagonal;
+                let updated =
+                    schur[row][column] - (schur[row][pivot] * schur[column][pivot]) / diagonal;
                 if !updated.is_finite() {
                     return Err(ManufacturingUncertaintyBudgetErrorV1(
                         "covariance Schur complement produced a non-finite value".into(),
@@ -444,8 +436,7 @@ pub fn evaluate_linear_uncertainty_v1(
 ) -> Result<LinearUncertaintyReportV1, ManufacturingUncertaintyBudgetErrorV1> {
     validate_input_shape(input)?;
     let input_sha256 = input_digest(input)?;
-    let (covariance, dependence_kind, indeterminate_reason) =
-        covariance_from_dependence(input)?;
+    let (covariance, dependence_kind, indeterminate_reason) = covariance_from_dependence(input)?;
 
     let mut report = LinearUncertaintyReportV1 {
         schema: MEUB_LINEAR_REPORT_SCHEMA_V1.into(),
@@ -520,8 +511,7 @@ pub fn evaluate_linear_uncertainty_v1(
         ));
     }
 
-    let tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1
-        * output_variance.abs().max(1.0);
+    let tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1 * output_variance.abs().max(1.0);
     if output_variance < -tolerance {
         return Err(ManufacturingUncertaintyBudgetErrorV1(
             "computed output variance is negative".into(),
@@ -550,7 +540,6 @@ pub fn verify_linear_uncertainty_report_v1(
     }
     Ok(())
 }
-
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub const MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1: &str =
@@ -622,7 +611,10 @@ fn validate_multi_output_input_shape(
         || input.source_units.len() != source_count
         || input.source_common_cause_ids.len() != source_count
         || input.output_loadings.len() != output_count
-        || input.output_loadings.iter().any(|row| row.len() != source_count)
+        || input
+            .output_loadings
+            .iter()
+            .any(|row| row.len() != source_count)
     {
         return Err(ManufacturingUncertaintyBudgetErrorV1(
             "multi-output source/output manifests and loading dimensions are inconsistent".into(),
@@ -650,7 +642,10 @@ fn validate_multi_output_input_shape(
             )));
         }
         if let Some(common_cause_id) = common_cause_id {
-            require_text(common_cause_id, &format!("source_common_cause_ids[{index}]"))?;
+            require_text(
+                common_cause_id,
+                &format!("source_common_cause_ids[{index}]"),
+            )?;
         }
     }
 
@@ -926,14 +921,30 @@ mod tests {
             evidence_ref: EVIDENCE_REF.into(),
             evidence_sha256: EVIDENCE_SHA256.into(),
         });
-        assert!((evaluate_linear_uncertainty_v1(&positive).unwrap().output_variance.unwrap() - 3.0).abs() < 1.0e-12);
+        assert!(
+            (evaluate_linear_uncertainty_v1(&positive)
+                .unwrap()
+                .output_variance
+                .unwrap()
+                - 3.0)
+                .abs()
+                < 1.0e-12
+        );
 
         let negative = input(MeubDependenceModelV1::FullCovariance {
             covariance: vec![vec![1.0, -0.5], vec![-0.5, 1.0]],
             evidence_ref: EVIDENCE_REF.into(),
             evidence_sha256: EVIDENCE_SHA256.into(),
         });
-        assert!((evaluate_linear_uncertainty_v1(&negative).unwrap().output_variance.unwrap() - 1.0).abs() < 1.0e-12);
+        assert!(
+            (evaluate_linear_uncertainty_v1(&negative)
+                .unwrap()
+                .output_variance
+                .unwrap()
+                - 1.0)
+                .abs()
+                < 1.0e-12
+        );
     }
 
     #[test]
@@ -960,12 +971,16 @@ mod tests {
         let mut candidate = candidate;
         candidate.output_loadings = vec![0.5, 0.5];
         let report = evaluate_linear_uncertainty_v1(&candidate).unwrap();
-        assert_eq!(report.dependence_kind, MeubDependenceKindV1::ExplicitIndependence);
+        assert_eq!(
+            report.dependence_kind,
+            MeubDependenceKindV1::ExplicitIndependence
+        );
         assert!((report.output_variance.unwrap() - 2.5).abs() < 1.0e-12);
 
         let mut missing = candidate;
-        if let MeubDependenceModelV1::ExplicitIndependence { evidence_sha256, .. } =
-            &mut missing.dependence
+        if let MeubDependenceModelV1::ExplicitIndependence {
+            evidence_sha256, ..
+        } = &mut missing.dependence
         {
             evidence_sha256.clear();
         }
@@ -1011,8 +1026,9 @@ mod tests {
         assert!(evaluate_linear_uncertainty_v1(&duplicate).is_err());
 
         let mut bad_digest = shared_reference_input();
-        if let MeubDependenceModelV1::FullCovariance { evidence_sha256, .. } =
-            &mut bad_digest.dependence
+        if let MeubDependenceModelV1::FullCovariance {
+            evidence_sha256, ..
+        } = &mut bad_digest.dependence
         {
             *evidence_sha256 = "not-a-digest".into();
         }
@@ -1103,7 +1119,8 @@ mod tests {
                     vec![0.0, 0.0, 1.0],
                 ],
                 evidence_ref: "fixture://meub/multi-output-covariance".into(),
-                evidence_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb".into(),
+                evidence_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                    .into(),
             },
         }
     }
@@ -1119,8 +1136,7 @@ mod tests {
         assert!((covariance[0][1] - 4.0).abs() < 1.0e-12);
         assert!((covariance[1][0] - 4.0).abs() < 1.0e-12);
         assert!(
-            (report.output_standard_uncertainties.unwrap()[0] - 5.0_f64.sqrt()).abs()
-                < 1.0e-12
+            (report.output_standard_uncertainties.unwrap()[0] - 5.0_f64.sqrt()).abs() < 1.0e-12
         );
         assert_eq!(report.source_contributions.len(), 6);
         assert_eq!(
@@ -1141,8 +1157,7 @@ mod tests {
                 .sum::<f64>();
             assert!((contribution_sum - covariance[output_index][output_index]).abs() < 1.0e-12);
         }
-        let variance_of_difference =
-            covariance[0][0] + covariance[1][1] - 2.0 * covariance[0][1];
+        let variance_of_difference = covariance[0][0] + covariance[1][1] - 2.0 * covariance[0][1];
         assert!((variance_of_difference - 2.0).abs() < 1.0e-12);
     }
 
@@ -1157,12 +1172,11 @@ mod tests {
         input.dependence = MeubDependenceModelV1::FullCovariance {
             covariance: vec![vec![1.0, 0.5], vec![0.5, 1.0]],
             evidence_ref: "fixture://meub/correlated-two-source".into(),
-            evidence_sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc".into(),
+            evidence_sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                .into(),
         };
         let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
-        assert!(
-            (report.output_covariance.unwrap()[0][1] - 0.5).abs() < 1.0e-12
-        );
+        assert!((report.output_covariance.unwrap()[0][1] - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
@@ -1198,7 +1212,8 @@ mod tests {
                 vec![0.0, 0.0, 1.0],
             ],
             evidence_ref: "fixture://meub/multi-output-covariance-permuted".into(),
-            evidence_sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd".into(),
+            evidence_sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                .into(),
         };
         let permuted_report = evaluate_multi_output_uncertainty_v1(&permuted).unwrap();
         assert_eq!(report.output_covariance, permuted_report.output_covariance);
@@ -1215,8 +1230,7 @@ mod tests {
         assert!(evaluate_multi_output_uncertainty_v1(&invalid_dimensions).is_err());
 
         let mut duplicate_output = multi_output_shared_reference_input();
-        duplicate_output.output_measurand_ids[1] =
-            duplicate_output.output_measurand_ids[0].clone();
+        duplicate_output.output_measurand_ids[1] = duplicate_output.output_measurand_ids[0].clone();
         assert!(evaluate_multi_output_uncertainty_v1(&duplicate_output).is_err());
 
         let input = multi_output_shared_reference_input();
