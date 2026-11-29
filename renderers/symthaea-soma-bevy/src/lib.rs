@@ -70,6 +70,7 @@ pub enum AdapterError {
     EffectiveExpiryMismatch,
     ReceiptPresentationMismatch,
     InvalidClockDomain,
+    ClockDomainChanged,
     ClockRegression,
     ClockUnavailable,
     PolicyUnavailable,
@@ -199,6 +200,7 @@ impl PresentationPolicyState {
 pub struct SceneClock {
     clock_domain_id: Option<String>,
     now_monotonic_ns: Option<u64>,
+    freshness_valid: bool,
 }
 
 impl SceneClock {
@@ -214,23 +216,41 @@ impl SceneClock {
                 byte.is_ascii_alphanumeric() || b"._:-".contains(&byte)
             })
         {
+            self.freshness_valid = false;
             return Err(AdapterError::InvalidClockDomain);
         }
-        if self.clock_domain_id.as_deref() == Some(clock_domain_id.as_str())
-            && self.now_monotonic_ns.is_some_and(|previous| now_monotonic_ns < previous)
-        {
+        if let Some(previous_domain) = self.clock_domain_id.as_deref() {
+            if previous_domain != clock_domain_id {
+                self.freshness_valid = false;
+                return Err(AdapterError::ClockDomainChanged);
+            }
+        }
+        if self.now_monotonic_ns.is_some_and(|previous| now_monotonic_ns < previous) {
+            // Retain the high-water mark so a regressed source cannot recover
+            // merely by resetting its timestamp. A later strictly increasing
+            // sample in the same domain may restore freshness.
+            self.freshness_valid = false;
             return Err(AdapterError::ClockRegression);
         }
         self.clock_domain_id = Some(clock_domain_id);
         self.now_monotonic_ns = Some(now_monotonic_ns);
+        self.freshness_valid = true;
         Ok(())
     }
 
+    /// Invalidate current clock freshness without discarding the high-water
+    /// mark or domain identity. The renderer must hide output until a newer
+    /// sample from the same clock domain arrives.
+    pub fn mark_stale(&mut self) {
+        self.freshness_valid = false;
+    }
+
+    pub fn is_fresh(&self) -> bool { self.freshness_valid }
     pub fn clock_domain_id(&self) -> Option<&str> { self.clock_domain_id.as_deref() }
     pub fn now_monotonic_ns(&self) -> Option<u64> { self.now_monotonic_ns }
 
     fn permits_frame_clock_id(&self, clock_domain_id: &str) -> bool {
-        self.clock_domain_id.as_deref() == Some(clock_domain_id)
+        self.freshness_valid && self.clock_domain_id.as_deref() == Some(clock_domain_id)
     }
 
     fn permits_frame(&self, frame: &EmbodimentSceneFrame) -> bool {
@@ -999,6 +1019,33 @@ mod tests {
         let mut clock = SceneClock::default();
         clock.update("clock:scene-1", 100).unwrap();
         assert_eq!(clock.update("clock:scene-1", 99), Err(AdapterError::ClockRegression));
+    }
+
+    #[test]
+    fn scene_clock_stays_stale_after_regression_until_high_water_is_reached() {
+        let mut clock = SceneClock::default();
+        clock.update("clock:scene-1", 100).unwrap();
+        assert!(clock.is_fresh());
+        assert_eq!(clock.update("clock:scene-1", 99), Err(AdapterError::ClockRegression));
+        assert!(!clock.is_fresh());
+        assert!(!clock.permits_frame_clock_id("clock:scene-1"));
+        assert_eq!(clock.update("clock:scene-1", 100), Ok(()));
+        assert!(clock.is_fresh());
+        clock.mark_stale();
+        assert!(!clock.is_fresh());
+        assert_eq!(clock.update("clock:scene-1", 101), Ok(()));
+        assert!(clock.is_fresh());
+    }
+
+    #[test]
+    fn scene_clock_rejects_domain_change_without_new_renderer_session() {
+        let mut clock = SceneClock::default();
+        clock.update("clock:scene-1", 100).unwrap();
+        assert_eq!(
+            clock.update("clock:scene-2", 101),
+            Err(AdapterError::ClockDomainChanged)
+        );
+        assert!(!clock.is_fresh());
     }
 
     #[test]
