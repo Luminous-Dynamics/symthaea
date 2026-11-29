@@ -80,6 +80,16 @@ system="$(nix --extra-experimental-features "nix-command flakes" eval --raw --ex
 nixpkgs_revision="$(nix --extra-experimental-features "nix-command flakes" eval --raw --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')"
 corpus_sha="$(sha256sum research/nixward-benchmark-v0.1/scenarios/benchmark-seed-v0.1.json | awk '{print $1}')"
 oracle_sha="$(sha256sum nix/tests/nixward-benchmark-private-db-vm.nix | awk '{print $1}')"
+protocol_bundle_sha="$(sha256sum \
+  flake.nix \
+  flake.lock \
+  nix/tests/nixward-benchmark-private-db-vm.nix \
+  nix/tests/fixtures/nixward-private-db-reference.nix \
+  nix/tests/fixtures/nixward-private-db-public-listener.nix \
+  nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix \
+  scripts/run-nixward-private-db-vm.sh \
+  research/nixward-benchmark-v0.1/schemas/benchmark-case-oracle-receipt-v0.1.schema.json \
+  .github/workflows/nixward-benchmark-private-db-vm.yml | sha256sum | awk '{print $1}')"
 run_id="$repo_commit-$candidate_sha"
 inputs_archive="$receipt.inputs.json"
 
@@ -196,6 +206,7 @@ cat >"$receipt" <<EOF
   "corpus_digest": "$corpus_sha",
   "protocol_revision": "$repo_commit",
   "oracle_sha256": "$oracle_sha",
+  "protocol_bundle_sha256": "$protocol_bundle_sha",
   "candidate_sha256": "$candidate_sha",
   "candidate_store_path": "$candidate_store_path",
   "target_fixture_id": "nixward-private-db-vm",

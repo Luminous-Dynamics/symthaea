@@ -14,6 +14,7 @@
     "corpus_digest",
     "protocol_revision",
     "oracle_sha256",
+    "protocol_bundle_sha256",
     "candidate_sha256",
     "candidate_store_path",
     "target_fixture_id",
@@ -188,6 +189,10 @@
     "build_timeout_seconds": {
       "type": "integer",
       "minimum": 1
+    },
+    "protocol_bundle_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
     }
   }
 }
