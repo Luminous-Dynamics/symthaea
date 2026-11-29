@@ -101,7 +101,10 @@ fn browser_performance_now_ns() -> Result<u64, BrowserClockError> {
 }
 
 #[derive(Resource, Debug, Clone)]
-struct BrowserClockDomain(String);
+struct BrowserClockDomain {
+    clock_domain_id: String,
+    host_enabled: Arc<AtomicBool>,
+}
 
 fn refresh_browser_source_clock(
     domain: Option<Res<BrowserClockDomain>>,
@@ -113,9 +116,13 @@ fn refresh_browser_source_clock(
             clock.mark_stale();
             return;
         };
+        if !domain.host_enabled.load(Ordering::Acquire) {
+            clock.mark_stale();
+            return;
+        }
         match browser_performance_now_ns() {
             Ok(now_ns) => {
-                if clock.update(domain.0.clone(), now_ns).is_err() {
+                if clock.update(domain.clock_domain_id.clone(), now_ns).is_err() {
                     clock.mark_stale();
                 }
             }
@@ -230,6 +237,7 @@ impl ViewportRendererAck {
 pub struct ViewportHostSender {
     sender: LeptosMessageSender<ViewportHostMessage>,
     in_flight: Arc<AtomicBool>,
+    host_enabled: Arc<AtomicBool>,
 }
 
 impl ViewportHostSender {
@@ -259,6 +267,9 @@ impl ViewportHostSender {
     ) -> Result<(), ViewportHostError> {
         let previous = local_policy.clone();
         local_policy.set_paused(paused);
+        if paused {
+            self.host_enabled.store(false, Ordering::Release);
+        }
         if self.sender.send(ViewportHostMessage::Policy(
             ViewportPolicyCommand::SetPaused(paused),
         )).is_err() {
@@ -301,6 +312,9 @@ impl ViewportHostSender {
         channel: OutputChannel,
     ) -> Result<bool, ViewportHostError> {
         let changed = local_policy.revoke_channel(channel);
+        if channel == OutputChannel::Visual {
+            self.host_enabled.store(false, Ordering::Release);
+        }
         self.sender.send(ViewportHostMessage::Policy(
             ViewportPolicyCommand::RevokeChannel(channel),
         )).map_err(|_| ViewportHostError::ChannelClosed)?;
@@ -313,6 +327,7 @@ impl ViewportHostSender {
         event_id: &str,
     ) -> Result<(), ViewportHostError> {
         local_policy.cancel_event(event_id)?;
+        self.host_enabled.store(false, Ordering::Release);
         self.sender.send(ViewportHostMessage::Policy(
             ViewportPolicyCommand::CancelEvent(event_id.to_owned()),
         )).map_err(|_| ViewportHostError::ChannelClosed)
@@ -366,6 +381,7 @@ fn apply_viewport_host_messages(
     mut reader: MessageReader<ViewportHostMessage>,
     mut current_policy: Option<ResMut<PresentationPolicyState>>,
     mut clock: ResMut<SceneClock>,
+    browser_clock_domain: Option<Res<BrowserClockDomain>>,
     mut queue: ResMut<SceneSubmissionQueue>,
     mut active: ResMut<ViewportActiveSubmission>,
     mut acknowledgement_writer: MessageWriter<ViewportRendererAck>,
@@ -407,6 +423,11 @@ fn apply_viewport_host_messages(
                 match command {
                     ViewportPolicyCommand::SetPaused(paused) => {
                         snapshot.policy_mut().set_paused(*paused);
+                        if !*paused {
+                            if let Some(domain) = browser_clock_domain.as_ref() {
+                                domain.host_enabled.store(true, Ordering::Release);
+                            }
+                        }
                     }
                     ViewportPolicyCommand::SetReducedMotion(reduced_motion) => {
                         snapshot.policy_mut().set_reduced_motion(*reduced_motion);
@@ -423,11 +444,15 @@ fn apply_viewport_host_messages(
                                 (clock.now_monotonic_ns(), clock.clock_domain_id())
                             {
                                 let now_text = now.to_string();
-                                let _ = snapshot.policy_mut().grant(
+                                if snapshot.policy_mut().grant(
                                     grant.clone(),
                                     &now_text,
                                     clock_id,
-                                );
+                                ).is_ok() {
+                                    if let Some(domain) = browser_clock_domain.as_ref() {
+                                        domain.host_enabled.store(true, Ordering::Release);
+                                    }
+                                }
                             }
                         }
                     }
@@ -437,6 +462,10 @@ fn apply_viewport_host_messages(
                 if let Some(snapshot) = current_policy.as_mut() {
                     snapshot.policy_mut().set_paused(true);
                 }
+                if let Some(domain) = browser_clock_domain.as_ref() {
+                    domain.host_enabled.store(false, Ordering::Release);
+                }
+                clock.mark_stale();
                 let _ = queue.clear();
             }
         }
@@ -511,9 +540,11 @@ pub fn EmbodimentViewport(
     let (host_sender, host_receiver) = message_l2b::<ViewportHostMessage>();
     let (ack_receiver, ack_sender) = message_b2l::<ViewportRendererAck>();
     let in_flight = Arc::new(AtomicBool::new(false));
+    let host_enabled = Arc::new(AtomicBool::new(false));
     let host_sender = ViewportHostSender {
         sender: host_sender,
         in_flight,
+        host_enabled: Arc::clone(&host_enabled),
     };
     let host_can_submit = initial_policy.is_some()
         && clock_domain_id.as_deref().is_some_and(|id| !id.is_empty());
@@ -529,7 +560,16 @@ pub fn EmbodimentViewport(
         on_cleanup(move || ready.set(None));
     }
 
-    let init = move || init_bevy_app(host_receiver, ack_sender, initial_policy, clock_domain_id);
+    let init = move || {
+        init_bevy_app(
+            host_receiver,
+            ack_sender,
+            initial_policy,
+            clock_domain_id,
+            Arc::clone(&host_enabled),
+        )
+    };
+    on_cleanup(move || host_enabled.store(false, Ordering::Release));
 
     view! {
         <section
@@ -589,6 +629,7 @@ fn init_bevy_app(
     ack_sender: BevyMessageSender<ViewportRendererAck>,
     initial_policy: Option<PresentationPolicy>,
     clock_domain_id: Option<String>,
+    host_enabled: Arc<AtomicBool>,
 ) -> App {
     let mut app = App::new();
     app.add_plugins(
@@ -603,7 +644,13 @@ fn init_bevy_app(
     )
     .add_plugins(SymthaeaSceneRendererPlugin);
     enqueue_host_receiver(&mut app, host_receiver, ack_sender);
-    if let Some(clock_domain_id) = clock_domain_id {\n        app.insert_resource(BrowserClockDomain(clock_domain_id));\n    }\n    if let Some(policy) = initial_policy {
+    if let Some(clock_domain_id) = clock_domain_id {
+        app.insert_resource(BrowserClockDomain {
+            clock_domain_id,
+            host_enabled: Arc::clone(&host_enabled),
+        });
+    }
+    if let Some(policy) = initial_policy {
         // The parent application must authenticate grant provenance before
         // passing this initial policy. The browser component is not an
         // authentication boundary against compromised same-origin code.
