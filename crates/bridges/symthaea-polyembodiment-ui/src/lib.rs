@@ -25,9 +25,11 @@ use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::PresentationPolicy;
 use symthaea_soma::embodiment_receipt::ReceiptStamp;
 use symthaea_soma_bevy::{
-    AuthorizedSceneSubmission, LatestSceneSubmissionAck,
-    PresentationPolicyState, SceneClock, SceneSubmissionQueue, SceneSubmissionAck,
+    LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
+    SceneSubmissionAck,
 };
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 pub mod host;
 pub use host::{
@@ -40,7 +42,10 @@ pub use host::{
 /// submissions and clock/policy updates; it never creates consent by itself.
 #[derive(Message)]
 enum ViewportHostMessage {
-    Submit(AuthorizedSceneSubmission),
+    Submit {
+        prepared: PreparedViewportScene,
+        in_flight: Arc<AtomicBool>,
+    },
     Clock(ReceiptStamp),
     PauseAndClear,
 }
@@ -48,31 +53,54 @@ enum ViewportHostMessage {
 /// Acknowledgement copied from the renderer's existing exact submission
 /// receipt. It is adapter acceptance only, never proof that pixels were shown.
 #[derive(Message, Clone)]
-pub struct ViewportRendererAck(pub SceneSubmissionAck);
+pub enum ViewportRendererOutcome {
+    Adapter(SceneSubmissionAck),
+    OutcomeUnknown,
+}
+
+#[derive(Message, Clone)]
+pub struct ViewportRendererAck {
+    pub prepared: PreparedViewportScene,
+    pub outcome: ViewportRendererOutcome,
+}
 
 /// Context handle for trusted host code and child components nested inside
 /// EmbodimentViewport. The sender cannot manufacture a PresentationPermit;
 /// scene submission requires a PreparedViewportScene returned by host policy.
 #[derive(Clone)]
-pub struct ViewportHostSender(LeptosMessageSender<ViewportHostMessage>);
+pub struct ViewportHostSender {
+    sender: LeptosMessageSender<ViewportHostMessage>,
+    in_flight: Arc<AtomicBool>,
+}
 
 impl ViewportHostSender {
     pub fn submit(&self, prepared: &PreparedViewportScene) -> Result<(), ViewportHostError> {
-        self.0.send(ViewportHostMessage::Submit(prepared.clone_submission()))
-            .map_err(|_| ViewportHostError::ChannelClosed)
+        if self.in_flight.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+            return Err(ViewportHostError::SubmissionInFlight);
+        }
+        match self.sender.send(ViewportHostMessage::Submit {
+            prepared: prepared.clone(),
+            in_flight: Arc::clone(&self.in_flight),
+        }) {
+            Ok(()) => Ok(()),
+            Err(_) => {
+                self.in_flight.store(false, Ordering::Release);
+                Err(ViewportHostError::ChannelClosed)
+            }
+        }
     }
 
     /// Refresh the Bevy source clock. The host must update this during every
     /// app update with the exact monotonic domain used by the canonical event.
     pub fn update_clock(&self, stamp: ReceiptStamp) -> Result<(), ViewportHostError> {
-        self.0.send(ViewportHostMessage::Clock(stamp))
+        self.sender.send(ViewportHostMessage::Clock(stamp))
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
 
     /// Fail closed and clear all renderer output. Resuming requires an
     /// explicitly installed policy snapshot, not a UI toggle.
     pub fn pause_and_clear(&self) -> Result<(), ViewportHostError> {
-        self.0.send(ViewportHostMessage::PauseAndClear)
+        self.sender.send(ViewportHostMessage::PauseAndClear)
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
 }
@@ -82,12 +110,19 @@ struct ViewportBridgeDiagnostics {
     last_error: Option<String>,
 }
 
+#[derive(Resource, Default)]
+struct ViewportActiveSubmission {
+    prepared: Option<PreparedViewportScene>,
+    in_flight: Option<Arc<AtomicBool>>,
+}
+
 fn apply_viewport_host_messages(
     mut reader: MessageReader<ViewportHostMessage>,
     mut commands: Commands,
     current_policy: Option<Res<PresentationPolicyState>>,
     mut clock: ResMut<SceneClock>,
     mut queue: ResMut<SceneSubmissionQueue>,
+    mut active: ResMut<ViewportActiveSubmission>,
     mut diagnostics: ResMut<ViewportBridgeDiagnostics>,
 ) {
     let mut policy = current_policy.map(|value| (*value).clone());
@@ -95,10 +130,19 @@ fn apply_viewport_host_messages(
 
     for message in reader.read() {
         match message {
-            ViewportHostMessage::Submit(submission) => {
-                if let Err(error) = queue.enqueue(submission.clone()) {
+            ViewportHostMessage::Submit { prepared, in_flight } => {
+                if active.prepared.is_some() {
+                    // The sender's atomic guard should prevent this. Keep a
+                    // second defensive gate here; never overwrite a live
+                    // latest-scene queue entry and silently lose its receipt.
+                    in_flight.store(false, Ordering::Release);
+                    diagnostics.last_error = Some("a viewport submission is already awaiting renderer acknowledgement".to_owned());
+                } else if let Err(error) = queue.enqueue(prepared.clone_submission()) {
+                    in_flight.store(false, Ordering::Release);
                     diagnostics.last_error = Some(format!("scene queue rejected submission: {error:?}"));
                 } else {
+                    active.prepared = Some(prepared.clone());
+                    active.in_flight = Some(Arc::clone(in_flight));
                     diagnostics.last_error = None;
                 }
             }
@@ -139,14 +183,24 @@ fn apply_viewport_host_messages(
 
 fn forward_latest_renderer_ack(
     latest: Res<LatestSceneSubmissionAck>,
+    mut active: ResMut<ViewportActiveSubmission>,
     mut writer: MessageWriter<ViewportRendererAck>,
 ) {
-    // This runs in Last, after renderer Update systems. Leptos receives this
-    // acknowledgement on the following PostUpdate export cycle.
-    if latest.is_changed() {
-        if let Some(ack) = latest.latest() {
-            writer.write(ViewportRendererAck(ack.clone()));
-        }
+    // One scene is in flight at a time. Bind the adapter response to the exact
+    // PreparedViewportScene/attempt; no event-id-only correlation is used.
+    if !latest.is_changed() {
+        return;
+    }
+    let Some(prepared) = active.prepared.take() else {
+        return;
+    };
+    let outcome = match latest.latest() {
+        Some(ack) => ViewportRendererOutcome::Adapter(ack.clone()),
+        None => ViewportRendererOutcome::OutcomeUnknown,
+    };
+    writer.write(ViewportRendererAck { prepared, outcome });
+    if let Some(flag) = active.in_flight.take() {
+        flag.store(false, Ordering::Release);
     }
 }
 
@@ -156,6 +210,7 @@ fn enqueue_host_receiver(
     ack_sender: BevyMessageSender<ViewportRendererAck>,
 ) {
     app.init_resource::<ViewportBridgeDiagnostics>()
+        .init_resource::<ViewportActiveSubmission>()
         .import_message_from_leptos(receiver)
         .export_message_to_leptos(ack_sender)
         .add_systems(
@@ -185,7 +240,11 @@ pub fn EmbodimentViewport(
 ) -> impl IntoView {
     let (host_sender, host_receiver) = message_l2b::<ViewportHostMessage>();
     let (ack_receiver, ack_sender) = message_b2l::<ViewportRendererAck>();
-    provide_context(ViewportHostSender(host_sender));
+    let in_flight = Arc::new(AtomicBool::new(false));
+    provide_context(ViewportHostSender {
+        sender: host_sender,
+        in_flight,
+    });
     provide_context(ack_receiver);
     let child_views = children.map(|children| children());
 
