@@ -1906,7 +1906,7 @@ mod tests {
         assert_eq!(summary_a, summary_b);
         assert_eq!(summary_a.planned_replicate_rows, 16);
         assert_eq!(summary_a.unique_independent_unit_keys, 16);
-        assert_eq!(first.split(|byte| *byte == b'\\n').filter(|row| !row.is_empty()).count(), 16);
+        assert_eq!(first.split(|byte| *byte == b'\n').filter(|row| !row.is_empty()).count(), 16);
     }
 
     #[test]
@@ -1917,7 +1917,7 @@ mod tests {
         let mut output = Vec::new();
         let summary = write_plan_jsonl(&manifest, &mut output).unwrap();
         assert_eq!(summary.unique_independent_unit_keys, 16);
-        let row = output.split(|byte| *byte == b'\\n')
+        let row = output.split(|byte| *byte == b'\n')
             .find(|row| !row.is_empty())
             .unwrap();
         let plan: PlannedReplicate = serde_json::from_slice(row).unwrap();
@@ -1959,7 +1959,7 @@ mod tests {
         let summary = write_plan_jsonl(&manifest, &mut output).unwrap();
         assert_eq!(summary.planned_replicate_rows, 32);
         assert_eq!(summary.unique_independent_unit_keys, 16);
-        let rows = output.split(|byte| *byte == b'\\n')
+        let rows = output.split(|byte| *byte == b'\n')
             .filter(|row| !row.is_empty())
             .map(|row| serde_json::from_slice::<PlannedReplicate>(row).unwrap())
             .collect::<Vec<_>>();

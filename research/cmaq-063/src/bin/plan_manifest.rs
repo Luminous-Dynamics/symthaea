@@ -21,13 +21,11 @@ fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let json = fs::read_to_string(&manifest_path)?;
-    let manifest = parse_and_validate(&json).map_err(|error| {
-        std::io::Error::new(std::io::ErrorKind::InvalidData, error)
-    })?;
+    let manifest = parse_and_validate(&json)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
     let output = BufWriter::new(File::create(&plan_path)?);
-    let summary = write_plan_jsonl(&manifest, output).map_err(|error| {
-        std::io::Error::new(std::io::ErrorKind::InvalidData, error)
-    })?;
+    let summary = write_plan_jsonl(&manifest, output)
+        .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
     println!("{}", serde_json::to_string(&summary)?);
     Ok(())
 }
