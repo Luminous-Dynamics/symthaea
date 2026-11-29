@@ -8,13 +8,13 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 - Requires a non-empty admission-receipt reference and an explicit scenario-set status; incomplete/rejected sets cannot yield a qualified result.
 - Keeps hard feasibility separate from required-claim support and soft outcome envelopes.
 - Emits RobustlyQualified, ConditionallyQualified, EvidenceAcquisitionRecommended, or Abstained.
-- Recommends evidence acquisition only for a calibrated, in-domain, receipt-bound action with positive net decision value and all hard resource budgets feasible.
+- Recommends evidence acquisition only for a calibrated, in-domain, receipt-bound action with positive net decision value and all hard resource budgets feasible; an incomplete scenario set additionally requires the action to declare that it addresses the coverage gap.
 - Sorts scenario, hypothesis and reason outputs so equivalent input permutations produce the same structural receipt.
 - Uses integer outcome units; it does not make floating-point probability or calibration claims.
 
 ## Test inventory
 
-The prototype currently contains 18 authored Rust unit tests. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
+The prototype currently contains 19 authored Rust unit tests. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
 
 ## Non-goals
 
