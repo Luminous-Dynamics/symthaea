@@ -53,7 +53,7 @@ pub enum BundleDispositionV1 {
 pub enum ConfirmationStatusV1 {
     NotRequested,
     ExploratoryOnly,
-    ConfirmatoryQualified,
+    ConfirmatoryReceiptBoundUnverified,
     ConfirmatoryBlocked,
 }
 
@@ -62,6 +62,7 @@ pub enum ConfirmationStatusV1 {
 pub struct ClaimMemberV1 {
     pub member_id: String,
     pub property_id: String,
+    pub canonical_property_query_sha256: String,
     pub role: MemberRoleV1,
     pub required: bool,
     pub scalar_report: EvaluationReportV1,
@@ -114,6 +115,7 @@ pub struct ClaimBundleV1 {
 pub struct BundleMemberAssessmentV1 {
     pub member_id: String,
     pub property_id: String,
+    pub canonical_property_query_sha256: String,
     pub role: MemberRoleV1,
     pub required: bool,
     pub scalar_report_sha256: String,
@@ -249,6 +251,9 @@ fn verify_scalar_report(report: &EvaluationReportV1) -> Result<(), BundleError> 
     ] {
         check_digest(value, field)?;
     }
+    if report.assessment.measurement_acquired_at_unix_ms == 0 {
+        return Err(BundleError::InvalidScalarReport);
+    }
     let payload = serde_json::to_vec(&report.assessment)
         .map_err(|_| BundleError::JsonSerialization)?;
     if sha256(&payload) != report.report_sha256 {
@@ -358,18 +363,22 @@ fn validate_family(
 }
 
 fn logical_disposition(members: &[BundleMemberAssessmentV1]) -> BundleDispositionV1 {
+    let mut invalid = false;
     let mut contradicted = false;
     let mut indeterminate = false;
     for member in members.iter().filter(|member| member.required) {
         match member.scalar_disposition {
             DispositionV1::Supported => {}
+            DispositionV1::Invalid => invalid = true,
             DispositionV1::Contradicted => contradicted = true,
-            DispositionV1::Ambiguous | DispositionV1::NotEstimable | DispositionV1::Invalid => {
+            DispositionV1::Ambiguous | DispositionV1::NotEstimable => {
                 indeterminate = true;
             }
         }
     }
-    if contradicted {
+    if invalid {
+        BundleDispositionV1::Invalid
+    } else if contradicted {
         BundleDispositionV1::Contradicted
     } else if indeterminate {
         BundleDispositionV1::Indeterminate
@@ -410,6 +419,10 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
     for member in &bundle.members {
         check_id(&member.member_id, "member_id")?;
         check_id(&member.property_id, "property_id")?;
+        check_digest(
+            &member.canonical_property_query_sha256,
+            "member.canonical_property_query_sha256",
+        )?;
         if !member_ids.insert(member.member_id.as_str()) {
             return Err(BundleError::DuplicateMember("member_id"));
         }
@@ -419,6 +432,13 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         verify_scalar_report(&member.scalar_report)?;
         if member.scalar_report.assessment.property_id != member.property_id {
             return Err(BundleError::ScalarReportBindingMismatch("property_id"));
+        }
+        if member.scalar_report.assessment.canonical_query_sha256
+            != member.canonical_property_query_sha256
+        {
+            return Err(BundleError::ScalarReportBindingMismatch(
+                "canonical_property_query_sha256",
+            ));
         }
         if member.scalar_report.assessment.source_audio_sha256 != bundle.source_audio_sha256 {
             return Err(BundleError::ScalarReportBindingMismatch("source_audio_sha256"));
@@ -441,6 +461,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         assessments.push(BundleMemberAssessmentV1 {
             member_id: member.member_id.clone(),
             property_id: member.property_id.clone(),
+            canonical_property_query_sha256: member.canonical_property_query_sha256.clone(),
             role: member.role,
             required: member.required,
             scalar_report_sha256: member.scalar_report.report_sha256.clone(),
@@ -491,7 +512,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
                 .filter(|member| member.required)
                 .all(|member| member.familywise_qualified == Some(true));
             if all_scalar_supported && all_familywise_supported {
-                confirmation_status = ConfirmationStatusV1::ConfirmatoryQualified;
+                confirmation_status = ConfirmationStatusV1::ConfirmatoryReceiptBoundUnverified;
             }
         }
     }
@@ -625,6 +646,17 @@ mod tests {
         evaluate_scalar(&case).expect("scalar report")
     }
 
+    fn canonical_property_query(property: &str) -> String {
+        match property {
+            "chord_quality" => "6af7addc85935380ae5a60dd2406f3d4b4b2691a878e26640091f22bef264be0",
+            "groove_ratio" => "5ace551a5e4359b33253213083d55a199f9a1182f9f4d2f3d681900912fa0034",
+            "lead_timbre" => "1a155af951abd4c9793f897ae0d7ff5dd7e9231473182770e692bd51d8634846",
+            "loudness_envelope" => "79e190b8983867d0a878859b8236eb8acb91086e1785e1d15bb13a801a00dd8e",
+            _ => panic!("unknown fixture property"),
+        }
+        .to_owned()
+    }
+
     fn bundle(members: Vec<ClaimMemberV1>, claim_mode: ClaimModeV1) -> ClaimBundleV1 {
         ClaimBundleV1 {
             schema_version: CASE_SCHEMA.to_owned(),
@@ -653,6 +685,7 @@ mod tests {
         ClaimMemberV1 {
             member_id: id.to_owned(),
             property_id: property.to_owned(),
+            canonical_property_query_sha256: canonical_property_query(property),
             role: MemberRoleV1::Change,
             required: true,
             scalar_report: scalar_report(property, ExpectedEffectV1::NonInvariant, "supported_change"),
@@ -837,7 +870,10 @@ mod tests {
         );
         bundle.family_adjustment = Some(family_receipt(&bundle));
         let report = evaluate(&bundle).unwrap();
-        assert_eq!(report.assessment.confirmation_status, ConfirmationStatusV1::ConfirmatoryQualified);
+        assert_eq!(
+            report.assessment.confirmation_status,
+            ConfirmationStatusV1::ConfirmatoryReceiptBoundUnverified
+        );
     }
 
     #[test]
@@ -914,6 +950,34 @@ mod tests {
         assert_eq!(
             evaluate(&bundle).unwrap_err(),
             BundleError::InvalidFamilyReceipt("bundle/query/source scope binding")
+        );
+    }
+
+    #[test]
+    fn invalid_required_member_makes_bundle_invalid() {
+        let mut member = preserve_member("p1", "chord_quality", "supported_invariant");
+        member.scalar_report.assessment.disposition = DispositionV1::Invalid;
+        // Update the report digest to model an internally consistent Invalid report.
+        member.scalar_report.report_sha256 = {
+            let payload = serde_json::to_vec(&member.scalar_report.assessment).unwrap();
+            format!("{:x}", Sha256::digest(payload))
+        };
+        let bundle = bundle(vec![member], ClaimModeV1::Exploratory);
+        assert_eq!(
+            evaluate(&bundle).unwrap().assessment.logical_disposition,
+            BundleDispositionV1::Invalid
+        );
+    }
+
+    #[test]
+    fn member_query_digest_must_match_scalar_report_query() {
+        let mut member = preserve_member("p1", "chord_quality", "supported_invariant");
+        member.canonical_property_query_sha256 =
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff".to_owned();
+        let bundle = bundle(vec![member], ClaimModeV1::Exploratory);
+        assert_eq!(
+            evaluate(&bundle).unwrap_err(),
+            BundleError::ScalarReportBindingMismatch("canonical_property_query_sha256")
         );
     }
 
