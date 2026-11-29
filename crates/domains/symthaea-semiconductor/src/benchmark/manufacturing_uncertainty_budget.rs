@@ -553,6 +553,11 @@ pub fn verify_linear_uncertainty_report_v1(
 
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub const MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1: &str =
+    "luminous.semi-bench.meub-multi-output-input.v1";
+pub const MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1: &str =
+    "luminous.semi-bench.meub-multi-output-report.v1";
+
 pub struct LinearMultiOutputUncertaintyInputV1 {
     pub schema: String,
     pub input_id: String,
@@ -602,7 +607,7 @@ pub struct MultiOutputUncertaintyReportV1 {
 fn validate_multi_output_input_shape(
     input: &LinearMultiOutputUncertaintyInputV1,
 ) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
-    if input.schema != MEUB_LINEAR_INPUT_SCHEMA_V1 {
+    if input.schema != MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1 {
         return Err(ManufacturingUncertaintyBudgetErrorV1(
             "multi_output.input.schema: unsupported".into(),
         ));
@@ -710,7 +715,7 @@ pub fn evaluate_multi_output_uncertainty_v1(
         })?;
 
     let mut report = MultiOutputUncertaintyReportV1 {
-        schema: "luminous.semi-bench.meub-multi-output-report.v1".into(),
+        schema: MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1.into(),
         input_id: input.input_id.clone(),
         input_sha256,
         status: MeubEvaluationStatusV1::Indeterminate,
@@ -790,6 +795,7 @@ pub fn evaluate_multi_output_uncertainty_v1(
         row[index] = variance.max(0.0);
         standard_uncertainties.push(row[index].sqrt());
     }
+    validate_positive_semidefinite(&output_covariance, variance_tolerance)?;
 
     let mut contributions = Vec::with_capacity(output_count * source_count);
     for (output_index, (output_id, loading_row)) in input
@@ -1117,7 +1123,21 @@ mod tests {
                 < 1.0e-12
         );
         assert_eq!(report.source_contributions.len(), 6);
-        assert_eq!(report.source_contributions[0].common_cause_id.as_deref(), Some("reference-standard:r1"));
+        assert_eq!(
+            report.source_contributions[0].common_cause_id.as_deref(),
+            Some("reference-standard:r1")
+        );
+        let correlation = covariance[0][1] / (covariance[0][0] * covariance[1][1]).sqrt();
+        assert!((correlation - 0.8).abs() < 1.0e-12);
+        for output_index in 0..2 {
+            let contribution_sum = report
+                .source_contributions
+                .iter()
+                .filter(|item| item.output_measurand_id == input.output_measurand_ids[output_index])
+                .map(|item| item.output_variance_contribution)
+                .sum::<f64>();
+            assert!((contribution_sum - covariance[output_index][output_index]).abs() < 1.0e-12);
+        }
     }
 
     #[test]
