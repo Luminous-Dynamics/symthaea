@@ -38,7 +38,7 @@ The gate-receipt join also pins the same campaign result-manifest digest in both
 
 ### Complete attempt denominator and cost provenance
 
-The campaign envelope now includes an ordered attempt ledger. It retains:
+The campaign envelope now includes an ordered projection of the adapter-owned attempt ledger and an explicit campaign lifecycle state: NotStarted, InProgress, AwaitingAdjudication, Completed, Failed, TimedOut, Aborted or Stopped. It retains:
 - candidate attempts that were never submitted;
 - local preflight rejections and Lab API rejections;
 - queued and running jobs;
@@ -48,6 +48,16 @@ The campaign envelope now includes an ordered attempt ledger. It retains:
 
 Attempt ordinals are contiguous within each stage. Each successful stage receipt must point to exactly one matching `Completed` attempt with the same request, Lab API receipt and result-manifest digests. A campaign cannot use the successful stage summary to silently omit a failed retry.
 
-The ledger has a canonical ordered-list digest and a separate adapter-owned receipt reference/digest. The typed receipt envelope binds the exact campaign ID, compatibility-manifest digest and attempt-ledger digest. The campaign validator checks these links and joins the ledger receipt into evaluator evidence. The independent verifier must still retrieve the receipt bytes, recompute the receipt digest, authenticate the adapter identity and reconcile the ledger against the authoritative Lab API ledger. **This does not prove that the ledger is complete or authentic:** an independent process must reconcile the adapter receipt with the authoritative Lab API campaign ledger. The digest alone cannot reveal an omitted record or authenticate its producer. That remains an explicit adapter/verifier qualification gate.
+The adapter owns the canonical AttemptLedgerV1 serialization and SHA-256. This join layer treats that digest as opaque: it does not re-hash its smaller receipt-reference projection. The adapter receipt binds the exact campaign ID, compatibility-manifest digest and full attempt-ledger digest. The campaign validator checks that its parsed receipt fields match those values and joins the receipt into evaluator evidence. The independent verifier must still retrieve the receipt bytes, recompute the receipt digest, authenticate the adapter identity and reconcile the ledger against the authoritative Lab API ledger. **This does not prove that the ledger is complete or authentic:** an independent process must reconcile the adapter receipt with the authoritative Lab API campaign ledger. The digest alone cannot reveal an omitted record or authenticate its producer. That remains an explicit adapter/verifier qualification gate.
 
 Unknown cost is retained as `Unknown`, never coerced to zero. The evaluator must retain all attempts in the cost denominator and separately report costs per submitted attempt, completed stage and jointly passing campaign.
+
+
+Campaign lifecycle semantics are non-compensatory:
+- NotStarted is an explicit denominator entry with no attempt records, no stage receipts, unevaluated gates and a reason.
+- InProgress may contain only a prefix of stages and has no terminal reason.
+- AwaitingAdjudication requires every stage to have exactly one validated completed batch, but both gate verdicts remain not evaluated.
+- Completed requires every stage and both gate evaluations; a joint pass additionally requires both native gates to pass.
+- Failed, TimedOut, Aborted and Stopped retain the attempts made, any completed-stage prefix, and an explicit terminal reason. They can never become joint passes merely because one or both gate receipts say Passed.
+
+The higher-level projection is not the canonical ledger. The verifier must fetch and authenticate the adapter receipt, recompute its digest over the adapter's complete record bytes, and reconcile every attempt—including cost receipts and last-observed job state—against the authoritative Lab API ledger.
