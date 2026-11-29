@@ -256,20 +256,17 @@ impl AsBenchAttemptReceiptRefV1 {
                     return Err("timeout/aborted attempt cannot carry a completed result manifest".into());
                 }
                 match (
+                    self.lab_job_id.as_deref(),
                     self.lab_job_receipt_ref.as_deref(),
                     self.lab_job_receipt_sha256.as_deref(),
                 ) {
-                    (None, None) => {
-                        if self.lab_job_id.is_some() {
-                            return Err("timeout/abort cannot carry a job ID without a Lab receipt".into());
-                        }
-                    }
-                    (Some(receipt_ref), Some(digest)) => {
+                    (None, None, None) => {}
+                    (Some(job_id), Some(receipt_ref), Some(digest)) => {
+                        require_nonempty("last observed Lab job ID", job_id)?;
                         require_nonempty("last observed Lab receipt reference", receipt_ref)?;
                         validate_sha256("last observed Lab receipt digest", digest)?;
-                        require_nonempty("last observed Lab job ID", self.lab_job_id.as_deref().unwrap_or_default())?;
                     }
-                    _ => return Err("timeout/abort requires both Lab receipt reference and digest, or neither".into()),
+                    _ => return Err("timeout/abort requires job ID, Lab receipt reference and digest together, or none".into()),
                 }
             }
         }
@@ -1122,6 +1119,22 @@ mod tests {
         replay.cost_receipt_sha256 = h('7');
         value.attempt_receipts.push(replay);
         assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn idempotent_attempts_for_one_job_must_share_payload_and_result_manifest() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let mut replay = value.attempt_receipts[0].clone();
+        replay.attempt_id = "attempt-stage-1-2-idempotent".into();
+        replay.attempt_index = 2;
+        replay.lab_job_receipt_ref = Some("asb-lab-job:job-1-replay-response".into());
+        replay.lab_job_receipt_sha256 = Some(h('6'));
+        replay.cost_receipt_ref = "cost:attempt-stage-1-2".into();
+        replay.cost_receipt_sha256 = h('7');
+        replay.request_payload_sha256 = h('9');
+        value.attempt_receipts.push(replay);
+        assert!(value.validate().is_err());
     }
 
     #[test]
