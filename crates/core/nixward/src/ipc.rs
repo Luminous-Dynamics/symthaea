@@ -54,7 +54,25 @@ impl From<serde_json::Error> for IpcError {
 }
 
 /// Current IPC schema version. Increment when adding/removing fields.
-pub const SNAPSHOT_VERSION: u32 = 7;
+pub const SNAPSHOT_VERSION: u32 = 8;
+
+/// Human-readable, signed context for a pending operator approval.
+///
+/// Digest fields are public commitments only. The TUI displays the request and
+/// signs these exact values; the daemon independently recomputes them before
+/// accepting the receipt.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ApprovalRequest {
+    pub request_id: String,
+    pub command_summary: String,
+    pub command_digest: String,
+    pub target_identity_digest: String,
+    pub pre_state_digest: String,
+    pub proposed_diff_digest: String,
+    pub effect_class: String,
+    pub issued_at_unix: u64,
+    pub expires_at_unix: u64,
+}
 
 /// Snapshot of daemon cognitive state, serialized to disk for TUI consumption.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -148,9 +166,12 @@ pub struct DaemonSnapshot {
     /// Precision-weighted causal learning rate.
     #[serde(default)]
     pub causal_learning_rate: f64,
-    /// A pending system action waiting for watchdog approval.
+    /// A pending system action waiting for signed operator approval.
     #[serde(default)]
     pub pending_action: Option<String>,
+    /// Exact signed context for the pending action. Absent when no approval is needed.
+    #[serde(default)]
+    pub approval_request: Option<ApprovalRequest>,
     /// A conversational diagnostic response from Ollama.
     #[serde(default)]
     pub pending_response: Option<String>,
@@ -364,6 +385,7 @@ impl DaemonSnapshot {
             curiosity_weight: 0.3,
             causal_learning_rate: 0.1,
             pending_action: None,
+            approval_request: None,
             pending_response: None,
         }
     }
