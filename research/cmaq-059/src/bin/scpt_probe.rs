@@ -5,7 +5,9 @@
 
 use std::error::Error;
 
-use cmaq_059_finite_sample_calibration::scenarios::{generate_stream, ScenarioConfig, ScenarioKind};
+use cmaq_059_finite_sample_calibration::scenarios::{
+    ScenarioConfig, ScenarioKind, generate_stream,
+};
 use cmaq_059_finite_sample_calibration::scpt::ScptReferenceMonitor;
 
 fn run_scenario(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
@@ -22,15 +24,21 @@ fn run_scenario(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
             &observation.x,
             &observation.y,
         )?;
-        let lambdas = update.configurations.iter()
+        let lambdas = update
+            .configurations
+            .iter()
             .map(|item| format!("{:.8}", item.betting_fraction))
             .collect::<Vec<_>>()
             .join(";");
-        let payoffs = update.configurations.iter()
+        let payoffs = update
+            .configurations
+            .iter()
             .map(|item| format!("{:.8}", item.payoff))
             .collect::<Vec<_>>()
             .join(";");
-        let neighbors = update.configurations.iter()
+        let neighbors = update
+            .configurations
+            .iter()
             .map(|item| item.neighbor_count.to_string())
             .collect::<Vec<_>>()
             .join(";");
@@ -54,12 +62,17 @@ fn run_scenario(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("scenario,sequence,mixture_factor,log_e_value,quarantined,seed_sha256,stream_sha256,neighbors,lambdas,payoffs");
+    println!(
+        "scenario,sequence,mixture_factor,log_e_value,quarantined,seed_sha256,stream_sha256,neighbors,lambdas,payoffs"
+    );
     run_scenario(ScenarioKind::EqualConditionalIid, "equal-conditional-iid")?;
     run_scenario(
         ScenarioKind::EqualMarginalConditionalPairingShift,
         "equal-marginal-conditional-pairing-shift",
     )?;
-    run_scenario(ScenarioKind::ConditionalScaleShift, "conditional-scale-shift")?;
+    run_scenario(
+        ScenarioKind::ConditionalScaleShift,
+        "conditional-scale-shift",
+    )?;
     Ok(())
 }
