@@ -1764,7 +1764,7 @@ jobs:
           actual="$(git rev-parse HEAD)"
           expected="${{ github.event.pull_request.head.sha }}"
           test "$actual" = "$expected"
-          printf 'MEL_HEAR_022_HEAD=%s\\n' "$actual" >> "$GITHUB_ENV"
+          printf 'MEL_HEAR_022_HEAD=%s\n' "$actual" >> "$GITHUB_ENV"
       - name: Install pinned Rust 1.96.0
         uses: dtolnay/rust-toolchain@1.96.0
         with:
