@@ -1,0 +1,198 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-023-claim-bundle-case-v0-1.schema.json",
+  "title": "MEL-HEAR-023 non-compensatory musical claim bundle v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "bundle_id",
+    "canonical_task_query_sha256",
+    "source_scope_sha256",
+    "source_audio_sha256",
+    "output_audio_sha256",
+    "claim_mode",
+    "members",
+    "family_adjustment"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-023-claim-bundle-case-v0.1"
+    },
+    "bundle_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonical_task_query_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source_scope_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source_audio_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "output_audio_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "claim_mode": {
+      "enum": [
+        "exploratory",
+        "confirmatory"
+      ]
+    },
+    "members": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/member"
+      }
+    },
+    "family_adjustment": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "$ref": "#/$defs/family"
+        }
+      ]
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "member": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "member_id",
+        "property_id",
+        "role",
+        "required",
+        "scalar_report",
+        "canonical_property_query_sha256"
+      ],
+      "properties": {
+        "member_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "property_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "preserve",
+            "change",
+            "allowed",
+            "monitor"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "scalar_report": {
+          "$ref": "./mel-hear-022-property-effect-report-v0-1.schema.json"
+        },
+        "canonical_property_query_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "family": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "family_id",
+        "bundle_id",
+        "canonical_task_query_sha256",
+        "source_scope_sha256",
+        "family_definition_sha256",
+        "adjustment_profile_id",
+        "adjustment_profile_sha256",
+        "familywise_alpha",
+        "registered_at_unix_ms",
+        "sampling_design_receipt_sha256",
+        "verifier_authority_sha256",
+        "verifier_receipt_sha256",
+        "member_results"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-023-family-adjustment-receipt-v0.1"
+        },
+        "family_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "bundle_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_task_query_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_scope_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "family_definition_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "adjustment_profile_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adjustment_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "familywise_alpha": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "registered_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sampling_design_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verifier_authority_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verifier_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "member_results": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "scalar_report_sha256",
+              "adjusted_decision_receipt_sha256",
+              "receipt_claimed_familywise_qualified"
+            ],
+            "properties": {
+              "scalar_report_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "adjusted_decision_receipt_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "receipt_claimed_familywise_qualified": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
