@@ -10,7 +10,7 @@ MEL-HEAR-023 composes independently qualified scalar reports into a typed contra
 
 ## Paradigm: contracts rather than similarity averages
 
-Each property member has one of four roles:
+Each property member has one of four roles and binds its own canonical property-query digest; that digest must exactly match the embedded MEL-HEAR-022 scalar report:
 
 | Role | Meaning | Required? | Expected effect |
 |---|---|---:|---|
@@ -32,7 +32,7 @@ No weighted average, majority vote, score normalization, or high-performing opti
 
 ## Confirmatory family control
 
-The logical all-of result is separate from confirmatory qualification. Multiple property tests increase the chance of at least one false acceptance unless their joint family is accounted for.
+The logical all-of result is separate from confirmatory qualification. Multiple property tests increase the chance of at least one false acceptance unless their joint family is accounted for. V0.1 will not call a receipt ConfirmatoryQualified: its highest status is ConfirmatoryReceiptBoundUnverified, because a digest-shaped verifier receipt is not cryptographic authentication.
 
 A confirmatory family receipt binds:
 - exact bundle ID, canonical query and source scope;
@@ -43,7 +43,7 @@ A confirmatory family receipt binds:
 - external verifier authority and verification receipt;
 - registration time preceding every measurement.
 
-The evaluator verifies membership completeness, identity, timestamps and the no-promotion rule (family adjustment cannot turn an un-supported scalar report into a qualified member). It does not implement Holm or simultaneous interval construction and does not authenticate signatures. These remain owned by the existing general statistical authority (SYM-RSI-STAT-001) and the crossed source-work/performer inference work (#14019/#14026). A missing, stale or incomplete family receipt blocks confirmation.
+The evaluator verifies membership completeness, identity, exact per-member property-query binding, preregistration strictly before the earliest member measurement, and the no-promotion rule (family adjustment cannot turn an unsupported scalar report into a qualified member). It does not implement Holm or simultaneous interval construction and does not authenticate signatures. These remain owned by the existing general statistical authority (SYM-RSI-STAT-001) and the crossed source-work/performer inference work (#14019/#14026). A missing, stale or incomplete family receipt blocks confirmation.
 
 A one-shot Holm correction does not fix adaptive selection over generations, properties or candidate models. Such searches require a fresh held-out confirmation family or a separately registered anytime-valid correction.
 
@@ -73,18 +73,18 @@ The family receipt is a contract from an external authority. Its presence and ma
 
 ## Tests and benchmark targets
 
-The source currently authors 22 positive/adversarial tests:
+The source currently authors 25 positive/adversarial tests:
 - all-required Preserve + Change conjunction;
 - one-member contradiction defeats the whole contract;
 - ambiguous and underpowered obligations produce Indeterminate;
 - Allowed and Monitor do not gate success;
 - role/effect mismatch rejection;
-- scalar report payload substitution and duplicate ID rejection;
+- scalar report payload substitution, property-query substitution and duplicate ID rejection;
 - order-invariant deterministic report digest;
 - confirmatory mode blocked without family receipt;
-- exact family coverage qualifies;
-- missing member, late registration and source/query/scope substitution controls;
-- no family-wise promotion;
+- exact family coverage produces only a receipt-bound-unverified status;
+- missing member, late/between-member registration and source/query/scope substitution controls;
+- no family-wise promotion and no authenticated-confirmation claim;
 - zero required members rejected;
 - unknown field rejection.
 
@@ -130,4 +130,4 @@ Key metrics:
 
 ## Claim boundary
 
-A logically Supported exploratory bundle means all required scalar reports support their assigned obligations. A ConfirmatoryQualified bundle additionally has a structurally complete family-adjustment receipt from an external authority. Neither claim is universal musical identity, aesthetic merit, or generalization beyond the registered data, works, performers, method, sampling design and family.
+A logically Supported exploratory bundle means all required scalar reports support their assigned obligations. A ConfirmatoryReceiptBoundUnverified bundle has a structurally complete, pre-measurement family-adjustment receipt from an external authority, but this v0.1 crate does not authenticate the authority or independently verify the correction. Neither claim is universal musical identity, aesthetic merit, or generalization beyond the registered data, works, performers, method, sampling design and family.
