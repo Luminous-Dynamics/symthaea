@@ -13,11 +13,12 @@
 
 use super::asb_action_payload::AsBenchBatchPayloadV1;
 use super::scientific_decision_replay::{
-    CandidateDecisionContext, DecisionProposal, EvaluatorResolution, ExecutionStatus,
-    OutcomeStatus,
+    CandidateDecisionContext, CostCompleteness, DecisionProposal, EvaluatorResolution,
+    ExecutionStatus, OutcomeStatus,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, HashSet};
 
 pub const ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION: u16 = 1;
 pub const ASB_CAMPAIGN_OUTCOME_LAB_API_VERSION: u32 = 1;
@@ -101,6 +102,109 @@ impl GateEvaluationRefV1 {
     }
 }
 
+/// Lifecycle outcome for one candidate or Lab API attempt. Failed, rejected, timed-out,
+/// pending and not-submitted attempts remain first-class denominator entries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AsBenchAttemptDisposition {
+    NotSubmitted,
+    RejectedBeforeSubmission,
+    RejectedByLab,
+    Queued,
+    Running,
+    Completed,
+    Failed,
+    TimedOut,
+    Aborted,
+}
+
+/// One attempt entry from the adapter-owned append-only campaign ledger.
+///
+/// This envelope records references only; #10921/#10947 remain authoritative for the
+/// underlying request/response and job lifecycle semantics. Every attempt carries a
+/// cost-accounting receipt, even when its completeness is Partial or Unknown.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AsBenchAttemptReceiptRefV1 {
+    pub attempt_id: String,
+    pub stage: u32,
+    /// One-based, contiguous attempt ordinal within this stage.
+    pub attempt_index: u32,
+    pub request_payload_sha256: String,
+    pub disposition: AsBenchAttemptDisposition,
+    pub lab_job_receipt_ref: Option<String>,
+    pub lab_job_receipt_sha256: Option<String>,
+    pub result_manifest_sha256: Option<String>,
+    pub cost_receipt_ref: String,
+    pub cost_receipt_sha256: String,
+    pub cost_completeness: CostCompleteness,
+    pub terminal_reason: Option<String>,
+}
+
+impl AsBenchAttemptReceiptRefV1 {
+    fn validate(&self) -> Result<(), String> {
+        require_nonempty("attempt ID", &self.attempt_id)?;
+        if self.stage == 0 || self.attempt_index == 0 {
+            return Err("attempt stage and index must be one-based".into());
+        }
+        validate_sha256("attempt request payload digest", &self.request_payload_sha256)?;
+        require_nonempty("attempt cost receipt reference", &self.cost_receipt_ref)?;
+        validate_sha256("attempt cost receipt digest", &self.cost_receipt_sha256)?;
+        match self.disposition {
+            AsBenchAttemptDisposition::NotSubmitted
+            | AsBenchAttemptDisposition::RejectedBeforeSubmission => {
+                if self.lab_job_receipt_ref.is_some()
+                    || self.lab_job_receipt_sha256.is_some()
+                    || self.result_manifest_sha256.is_some()
+                {
+                    return Err("pre-submission attempt cannot carry Lab job or result receipts".into());
+                }
+                require_nonempty(
+                    "pre-submission terminal reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+            }
+            AsBenchAttemptDisposition::RejectedByLab
+            | AsBenchAttemptDisposition::Queued
+            | AsBenchAttemptDisposition::Running
+            | AsBenchAttemptDisposition::Completed
+            | AsBenchAttemptDisposition::Failed
+            | AsBenchAttemptDisposition::TimedOut
+            | AsBenchAttemptDisposition::Aborted => {
+                require_nonempty(
+                    "Lab API receipt reference",
+                    self.lab_job_receipt_ref.as_deref().unwrap_or_default(),
+                )?;
+                validate_sha256(
+                    "Lab API receipt digest",
+                    self.lab_job_receipt_sha256.as_deref().unwrap_or_default(),
+                )?;
+                if self.disposition == AsBenchAttemptDisposition::Completed {
+                    validate_sha256(
+                        "completed attempt result manifest digest",
+                        self.result_manifest_sha256.as_deref().unwrap_or_default(),
+                    )?;
+                } else if self.result_manifest_sha256.is_some() {
+                    return Err("non-completed attempt cannot carry a completed result manifest".into());
+                }
+                if matches!(
+                    self.disposition,
+                    AsBenchAttemptDisposition::RejectedByLab
+                        | AsBenchAttemptDisposition::Failed
+                        | AsBenchAttemptDisposition::TimedOut
+                        | AsBenchAttemptDisposition::Aborted
+                ) {
+                    require_nonempty(
+                        "failed/rejected attempt terminal reason",
+                        self.terminal_reason.as_deref().unwrap_or_default(),
+                    )?;
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
 /// One campaign stage's adapter-owned receipt references.
 ///
 /// #10921/#10947 remain authoritative for interpreting the Lab API job state,
@@ -109,6 +213,8 @@ impl GateEvaluationRefV1 {
 #[serde(deny_unknown_fields)]
 pub struct AsBenchStageReceiptRefV1 {
     pub stage: u32,
+    /// Attempt from the complete attempt ledger that supplied this stage's accepted result.
+    pub attempt_id: String,
     /// Digest of the exact ordered POST /v1/experiments payload.
     pub request_payload_sha256: String,
     /// Opaque reference to the canonical Lab API/job receipt owned by the adapter.
@@ -124,6 +230,7 @@ impl AsBenchStageReceiptRefV1 {
         if self.stage == 0 {
             return Err("AS-Bench stage numbers start at one".into());
         }
+        require_nonempty("stage attempt ID", &self.attempt_id)?;
         require_nonempty("Lab API job receipt reference", &self.lab_job_receipt_ref)?;
         validate_sha256("stage request payload digest", &self.request_payload_sha256)?;
         validate_sha256("Lab API job receipt digest", &self.lab_job_receipt_sha256)?;
@@ -146,6 +253,15 @@ pub struct AsBenchCampaignOutcomeV1 {
     pub campaign_id: String,
     pub backend: AsBenchBackend,
     pub expected_stage_count: u32,
+    /// Complete ordered attempt list, including pre-submission rejects, API rejects,
+    /// pending jobs, failures, timeouts, aborted runs and successful runs.
+    pub attempt_receipts: Vec<AsBenchAttemptReceiptRefV1>,
+    /// SHA-256 of the canonical serialized attempt_receipts vector.
+    pub attempt_ledger_sha256: String,
+    /// Adapter-owned append-only ledger receipt; independent validation must reconcile
+    /// it against the authoritative Lab API ledger rather than trusting this field alone.
+    pub attempt_ledger_receipt_ref: String,
+    pub attempt_ledger_receipt_sha256: String,
     pub stage_receipts: Vec<AsBenchStageReceiptRefV1>,
     /// Digest of the complete campaign result/ledger manifest, not hidden truth itself.
     pub campaign_result_manifest_sha256: String,
@@ -154,6 +270,16 @@ pub struct AsBenchCampaignOutcomeV1 {
 }
 
 impl AsBenchCampaignOutcomeV1 {
+    /// Compute the domain-separated SHA-256 of the exact ordered attempt ledger.
+    pub fn computed_attempt_ledger_sha256(&self) -> Result<String, String> {
+        let bytes = serde_json::to_vec(&(
+            "symthaea.asb.attempt-ledger.v1",
+            &self.attempt_receipts,
+        ))
+        .map_err(|error| format!("serialize canonical attempt ledger: {error}"))?;
+        Ok(encode_hex(&Sha256::digest(bytes)))
+    }
+
     pub fn validate(&self) -> Result<(), String> {
         if self.schema_version != ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION {
             return Err("unsupported AS-Bench campaign outcome schema".into());
@@ -180,6 +306,51 @@ impl AsBenchCampaignOutcomeV1 {
                 self.stage_receipts.len()
             ));
         }
+        require_nonempty("attempt ledger receipt reference", &self.attempt_ledger_receipt_ref)?;
+        validate_sha256(
+            "attempt ledger receipt digest",
+            &self.attempt_ledger_receipt_sha256,
+        )?;
+        validate_sha256("attempt ledger digest", &self.attempt_ledger_sha256)?;
+        if self.attempt_receipts.is_empty() {
+            return Err("campaign attempt ledger must not be empty".into());
+        }
+        if self.computed_attempt_ledger_sha256()? != self.attempt_ledger_sha256 {
+            return Err("attempt ledger digest does not match the canonical attempt list".into());
+        }
+
+        let mut attempt_ids = HashSet::with_capacity(self.attempt_receipts.len());
+        let mut next_index_by_stage = BTreeMap::<u32, u32>::new();
+        let mut last_stage = 0_u32;
+        for attempt in &self.attempt_receipts {
+            attempt.validate()?;
+            if attempt.stage > self.expected_stage_count {
+                return Err("attempt references a stage outside this campaign".into());
+            }
+            if attempt.stage < last_stage {
+                return Err("attempt ledger must be ordered by stage then attempt index".into());
+            }
+            last_stage = attempt.stage;
+            if !attempt_ids.insert(attempt.attempt_id.as_str()) {
+                return Err("duplicate attempt ID in campaign ledger".into());
+            }
+            let expected_index = next_index_by_stage
+                .get(&attempt.stage)
+                .copied()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or_else(|| "attempt index overflow".to_string())?;
+            if attempt.attempt_index != expected_index {
+                return Err(format!(
+                    "attempt indexes must be contiguous within stage {}: expected {}, got {}",
+                    attempt.stage, expected_index, attempt.attempt_index
+                ));
+            }
+            next_index_by_stage.insert(attempt.stage, expected_index);
+        }
+        if next_index_by_stage.len() != self.expected_stage_count as usize {
+            return Err("attempt ledger must contain at least one entry for every campaign stage".into());
+        }
 
         let mut job_refs = HashSet::with_capacity(self.stage_receipts.len());
         let mut payload_digests = HashSet::with_capacity(self.stage_receipts.len());
@@ -197,6 +368,34 @@ impl AsBenchCampaignOutcomeV1 {
             }
             if !payload_digests.insert(receipt.request_payload_sha256.as_str()) {
                 return Err("duplicate stage request payload digest".into());
+            }
+            let matching_attempt = self
+                .attempt_receipts
+                .iter()
+                .find(|attempt| attempt.attempt_id == receipt.attempt_id)
+                .ok_or_else(|| "stage receipt does not reference an attempt in the campaign ledger".to_string())?;
+            if matching_attempt.stage != receipt.stage
+                || matching_attempt.disposition != AsBenchAttemptDisposition::Completed
+                || matching_attempt.request_payload_sha256 != receipt.request_payload_sha256
+                || matching_attempt.lab_job_receipt_ref.as_deref()
+                    != Some(receipt.lab_job_receipt_ref.as_str())
+                || matching_attempt.lab_job_receipt_sha256.as_deref()
+                    != Some(receipt.lab_job_receipt_sha256.as_str())
+                || matching_attempt.result_manifest_sha256.as_deref()
+                    != Some(receipt.result_manifest_sha256.as_str())
+            {
+                return Err("stage receipt does not match its completed attempt-ledger entry".into());
+            }
+            let completed_for_stage = self
+                .attempt_receipts
+                .iter()
+                .filter(|attempt| {
+                    attempt.stage == receipt.stage
+                        && attempt.disposition == AsBenchAttemptDisposition::Completed
+                })
+                .count();
+            if completed_for_stage != 1 {
+                return Err("each stage must resolve to exactly one completed attempt".into());
             }
         }
 
@@ -283,6 +482,11 @@ impl AsBenchCampaignOutcomeV1 {
         {
             return Err("evaluator resolution does not reference the exact Lab API job receipt".into());
         }
+        let attempt = self
+            .attempt_receipts
+            .iter()
+            .find(|attempt| attempt.attempt_id == stage.attempt_id)
+            .ok_or_else(|| "stage attempt is absent from the campaign attempt ledger".to_string())?;
         let evidence_digests: HashSet<&str> = resolution
             .evaluator_evidence
             .iter()
@@ -294,8 +498,24 @@ impl AsBenchCampaignOutcomeV1 {
         if !evidence_digests.contains(stage.result_manifest_sha256.as_str()) {
             return Err("evaluator evidence omits the validated stage result manifest digest".into());
         }
+        if !evidence_digests.contains(attempt.cost_receipt_sha256.as_str()) {
+            return Err("evaluator evidence omits the attempt cost receipt digest".into());
+        }
+        if !evidence_digests.contains(self.attempt_ledger_receipt_sha256.as_str()) {
+            return Err("evaluator evidence omits the complete attempt-ledger receipt digest".into());
+        }
         Ok(())
     }
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(HEX[(byte >> 4) as usize] as char);
+        output.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    output
 }
 
 fn validate_optional_digest(field: &str, value: Option<&str>, required: bool) -> Result<(), String> {
@@ -367,15 +587,34 @@ mod tests {
     }
 
     fn campaign(batch: &AsBenchBatchPayloadV1) -> AsBenchCampaignOutcomeV1 {
-        AsBenchCampaignOutcomeV1 {
+        let attempt = AsBenchAttemptReceiptRefV1 {
+            attempt_id: "attempt-stage-1-1".into(),
+            stage: 1,
+            attempt_index: 1,
+            request_payload_sha256: batch.payload_sha256().unwrap(),
+            disposition: AsBenchAttemptDisposition::Completed,
+            lab_job_receipt_ref: Some("asb-lab-job:job-1".into()),
+            lab_job_receipt_sha256: Some(h('b')),
+            result_manifest_sha256: Some(h('e')),
+            cost_receipt_ref: "cost:attempt-stage-1-1".into(),
+            cost_receipt_sha256: h('8'),
+            cost_completeness: CostCompleteness::Partial,
+            terminal_reason: None,
+        };
+        let mut value = AsBenchCampaignOutcomeV1 {
             schema_version: ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION,
             lab_api_version: ASB_CAMPAIGN_OUTCOME_LAB_API_VERSION,
             compatibility_manifest_sha256: h('a'),
             campaign_id: batch.campaign_id.clone(),
             backend: AsBenchBackend::Replay,
             expected_stage_count: 1,
+            attempt_receipts: vec![attempt],
+            attempt_ledger_sha256: String::new(),
+            attempt_ledger_receipt_ref: "attempt-ledger:campaign-1".into(),
+            attempt_ledger_receipt_sha256: h('9'),
             stage_receipts: vec![AsBenchStageReceiptRefV1 {
                 stage: 1,
+                attempt_id: "attempt-stage-1-1".into(),
                 request_payload_sha256: batch.payload_sha256().unwrap(),
                 lab_job_receipt_ref: "asb-lab-job:job-1".into(),
                 lab_job_receipt_sha256: h('b'),
@@ -384,7 +623,9 @@ mod tests {
             campaign_result_manifest_sha256: h('f'),
             discovery_gate: gate(CampaignGate::Discovery, GateVerdict::Passed),
             learning_gate: gate(CampaignGate::Learning, GateVerdict::Passed),
-        }
+        };
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value
     }
 
     fn decision_triplet(
@@ -462,6 +703,18 @@ mod tests {
                     observed_at_ms: 2,
                     available_at_ms: 2,
                 },
+                EvidenceReference {
+                    evidence_id: "asb-attempt-cost".into(),
+                    content_digest: h('8'),
+                    observed_at_ms: 2,
+                    available_at_ms: 2,
+                },
+                EvidenceReference {
+                    evidence_id: "asb-attempt-ledger".into(),
+                    content_digest: h('9'),
+                    observed_at_ms: 2,
+                    available_at_ms: 2,
+                },
             ],
             finalized_at_ms: Some(3),
             actual_cost: ResourceVector::default(),
@@ -469,6 +722,100 @@ mod tests {
             independent_adjudication_ref: None,
         };
         (context, proposal, resolution)
+    }
+
+    #[test]
+    fn failed_attempts_remain_in_the_campaign_denominator_before_success() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let failed = AsBenchAttemptReceiptRefV1 {
+            attempt_id: "attempt-stage-1-1-failed".into(),
+            stage: 1,
+            attempt_index: 1,
+            request_payload_sha256: batch.payload_sha256().unwrap(),
+            disposition: AsBenchAttemptDisposition::Failed,
+            lab_job_receipt_ref: Some("asb-lab-job:failed-1".into()),
+            lab_job_receipt_sha256: Some(h('6')),
+            result_manifest_sha256: None,
+            cost_receipt_ref: "cost:failed-1".into(),
+            cost_receipt_sha256: h('7'),
+            cost_completeness: CostCompleteness::Complete,
+            terminal_reason: Some("worker exited before complete result batch".into()),
+        };
+        let mut completed = value.attempt_receipts[0].clone();
+        completed.attempt_id = "attempt-stage-1-2-completed".into();
+        completed.attempt_index = 2;
+        value.attempt_receipts = vec![failed, completed];
+        value.stage_receipts[0].attempt_id = "attempt-stage-1-2-completed".into();
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        assert!(value.validate().is_ok());
+        assert_eq!(value.attempt_receipts.len(), 2);
+        assert_eq!(
+            value.attempt_receipts[0].disposition,
+            AsBenchAttemptDisposition::Failed
+        );
+    }
+
+    #[test]
+    fn attempt_ledger_hash_must_match_exact_ordered_entries() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_receipts[0].attempt_id = "substituted-attempt".into();
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn attempt_ordinals_must_be_contiguous_and_stage_ordered() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let mut second = value.attempt_receipts[0].clone();
+        second.attempt_id = "attempt-3".into();
+        second.attempt_index = 3;
+        second.disposition = AsBenchAttemptDisposition::Failed;
+        second.lab_job_receipt_ref = Some("asb-lab-job:failed-3".into());
+        second.lab_job_receipt_sha256 = Some(h('6'));
+        second.result_manifest_sha256 = None;
+        second.cost_receipt_ref = "cost:attempt-3".into();
+        second.cost_receipt_sha256 = h('7');
+        second.terminal_reason = Some("retry failed".into());
+        value.attempt_receipts.push(second);
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn every_attempt_requires_an_explicit_cost_receipt_even_when_unknown() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_receipts[0].cost_completeness = CostCompleteness::Unknown;
+        value.attempt_receipts[0].cost_receipt_ref.clear();
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn stage_receipt_must_reference_the_completed_attempt_not_a_failed_retry() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let failed = AsBenchAttemptReceiptRefV1 {
+            attempt_id: "attempt-failed".into(),
+            stage: 1,
+            attempt_index: 1,
+            request_payload_sha256: batch.payload_sha256().unwrap(),
+            disposition: AsBenchAttemptDisposition::Failed,
+            lab_job_receipt_ref: Some("asb-job:failed".into()),
+            lab_job_receipt_sha256: Some(h('6')),
+            result_manifest_sha256: None,
+            cost_receipt_ref: "cost:failed".into(),
+            cost_receipt_sha256: h('7'),
+            cost_completeness: CostCompleteness::Partial,
+            terminal_reason: Some("execution failed".into()),
+        };
+        value.attempt_receipts.insert(0, failed);
+        value.attempt_receipts[1].attempt_index = 2;
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.stage_receipts[0].attempt_id = "attempt-failed".into();
+        assert!(value.validate().is_err());
     }
 
     #[test]
