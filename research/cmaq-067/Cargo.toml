@@ -1,0 +1,12 @@
+[package]
+name = "cmaq-067-joint-acquisition-compute"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Receipt composition for predictable acquisition and compute allocation"
+
+[dependencies]
+sha2 = "=0.10.9"
+
+[workspace]
