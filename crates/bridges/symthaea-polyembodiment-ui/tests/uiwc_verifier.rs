@@ -57,8 +57,10 @@ fn evaluate_case(case: &Value) -> &'static str {
         }
     }
 
-    // Policy versions are monotonic even when a case contains no frame.
+    // Policy versions advance monotonically and grant IDs are single-use
+    // within a policy session, including after revocation.
     if let Some(changes) = case.get("policy_changes").and_then(Value::as_array) {
+        let mut seen_grants = std::collections::HashSet::new();
         for change in changes {
             let Some(previous_version) =
                 change.get("prior_policy_version").and_then(Value::as_u64)
@@ -72,6 +74,13 @@ fn evaluate_case(case: &Value) -> &'static str {
             };
             if next_version <= previous_version {
                 return "reject";
+            }
+            if change.get("kind").and_then(Value::as_str) == Some("grant") {
+                if let Some(grant_id) = change.get("grant_id").and_then(Value::as_str) {
+                    if !seen_grants.insert(grant_id.to_owned()) {
+                        return "not_submitted";
+                    }
+                }
             }
         }
     }
@@ -213,7 +222,7 @@ fn uiwc_adversarial_fixture_expectations_are_satisfied() {
         .expect("fixture bundle must contain cases");
 
     assert_eq!(bundle.get("fixture_version").and_then(Value::as_str), Some("0.1"));
-    assert_eq!(cases.len(), 9, "fixture count is intentionally explicit");
+    assert_eq!(cases.len(), 10, "fixture count is intentionally explicit");
 
     for case in cases {
         let case_id = case.get("case_id").and_then(Value::as_str).unwrap_or("<missing-id>");
