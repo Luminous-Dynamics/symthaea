@@ -12,7 +12,6 @@ pub mod manufacturing_uncertainty_budget;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
 pub mod metrology_semantics;
-pub mod adaptive_observation_spc;
 pub mod mf_acquisition;
 pub mod pair_manifest;
 pub mod process_event_graph;
