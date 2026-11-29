@@ -74,7 +74,7 @@ pub struct FamilyMemberResultV1 {
     pub scalar_report_sha256: String,
     pub adjusted_decision_receipt_sha256: String,
     /// Produced by the external multiplicity authority after adjustment.
-    pub familywise_qualified: bool,
+    pub receipt_claimed_familywise_qualified: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -121,7 +121,7 @@ pub struct BundleMemberAssessmentV1 {
     pub scalar_report_sha256: String,
     pub scalar_disposition: DispositionV1,
     pub expected_effect: ExpectedEffectV1,
-    pub familywise_qualified: Option<bool>,
+    pub receipt_claimed_familywise_qualified: Option<bool>,
     pub adjusted_decision_receipt_sha256: Option<String>,
     pub measurement_acquired_at_unix_ms: u64,
 }
@@ -349,7 +349,7 @@ fn validate_family(
             .insert(
                 result.scalar_report_sha256.clone(),
                 (
-                    result.familywise_qualified,
+                    result.receipt_claimed_familywise_qualified,
                     result.adjusted_decision_receipt_sha256.clone(),
                 ),
             )
@@ -361,7 +361,7 @@ fn validate_family(
             .iter()
             .find(|member| member.scalar_report.report_sha256 == result.scalar_report_sha256)
             .ok_or(BundleError::InvalidFamilyReceipt("unexpected member report"))?;
-        if result.familywise_qualified
+        if result.receipt_claimed_familywise_qualified
             && member.scalar_report.assessment.disposition != DispositionV1::Supported
         {
             return Err(BundleError::InvalidFamilyReceipt("family adjustment cannot promote a non-supported scalar report"));
@@ -479,7 +479,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
             scalar_report_sha256: member.scalar_report.report_sha256.clone(),
             scalar_disposition: member.scalar_report.assessment.disposition,
             expected_effect: member.scalar_report.assessment.expected_effect,
-            familywise_qualified: None,
+            receipt_claimed_familywise_qualified: None,
             adjusted_decision_receipt_sha256: None,
             measurement_acquired_at_unix_ms: member
                 .scalar_report
@@ -514,7 +514,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
                 if let Some((qualified, receipt_sha256)) =
                     family_results.get(&member.scalar_report_sha256)
                 {
-                    member.familywise_qualified = Some(*qualified);
+                    member.receipt_claimed_familywise_qualified = Some(*qualified);
                     member.adjusted_decision_receipt_sha256 = Some(receipt_sha256.clone());
                 }
             }
@@ -537,7 +537,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
             let all_familywise_supported = assessments
                 .iter()
                 .filter(|member| member.required)
-                .all(|member| member.familywise_qualified == Some(true));
+                .all(|member| member.receipt_claimed_familywise_qualified == Some(true));
             if all_scalar_supported && all_familywise_supported {
                 confirmation_status = ConfirmationStatusV1::ConfirmatoryReceiptBoundUnverified;
             }
@@ -583,7 +583,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         family_verifier_authority_sha256,
         family_adjustment_verifier_receipt_sha256,
         members: assessments,
-        claim_boundary: "Logical support is the non-compensatory conjunction of required scalar reports. Confirmatory qualification additionally requires an exact, preregistered family-adjustment receipt from an external statistical authority. This evaluator validates receipt bindings but does not calculate multiplicity correction, certify cluster independence, authenticate the external verifier, or establish universal musical equivalence.".to_owned(),
+        claim_boundary: "Logical support is the non-compensatory conjunction of required scalar reports. ConfirmatoryReceiptBoundUnverified means an exact, preregistered family-adjustment receipt is present; the receipt's external family-wise qualification claim is not authenticated here. This evaluator validates receipt bindings but does not calculate multiplicity correction, certify cluster independence, authenticate the external verifier, or establish universal musical equivalence.".to_owned(),
     };
     let serialized =
         serde_json::to_vec(&payload).map_err(|_| BundleError::JsonSerialization)?;
@@ -747,7 +747,7 @@ mod tests {
             member_results: required.iter().map(|member| FamilyMemberResultV1 {
                 scalar_report_sha256: member.scalar_report.report_sha256.clone(),
                 adjusted_decision_receipt_sha256: "8888888888888888888888888888888888888888888888888888888888888888".to_owned(),
-                familywise_qualified: true,
+                receipt_claimed_familywise_qualified: true,
             }).collect(),
         }
     }
@@ -945,7 +945,7 @@ mod tests {
             ClaimModeV1::Confirmatory,
         );
         let mut family = family_receipt(&bundle);
-        family.member_results[0].familywise_qualified = true;
+        family.member_results[0].receipt_claimed_familywise_qualified = true;
         bundle.family_adjustment = Some(family);
         assert_eq!(
             evaluate(&bundle).unwrap_err(),
@@ -1064,7 +1064,7 @@ mod tests {
             ClaimModeV1::Confirmatory,
         );
         let mut family = family_receipt(&bundle);
-        family.member_results[0].familywise_qualified = false;
+        family.member_results[0].receipt_claimed_familywise_qualified = false;
         bundle.family_adjustment = Some(family);
         let report = evaluate(&bundle).unwrap();
         assert_eq!(report.assessment.logical_disposition, BundleDispositionV1::Supported);
