@@ -34,7 +34,9 @@ pub enum ScientificResult {
 pub enum Disposition {
     NotExecuted,
     ExecutedWithDeclaredDeviation,
-    ReferenceProtocolReproduced,
+    /// Method fields conform and the supplied replay receipt matches its pinned identity,
+    /// but authenticated verifier execution/isolation is not established by this harness.
+    MethodConformantPendingAuthenticatedReplay,
     Unresolved,
 }
 
@@ -218,7 +220,12 @@ pub struct ExecutionReceipt {
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ClaimPermissions {
+    /// Local method contract checks passed; this is not a scientific reproduction claim.
+    pub method_contract_conformant: bool,
+    /// Always false in this in-memory harness. #13818's authenticated replay service must
+    /// grant reproduction status only after verifying the receipt, identity and isolation.
     pub may_claim_reference_protocol_reproduced: bool,
+    /// Always false; independent scientific adjudication owns this decision.
     pub may_claim_scientific_result_supported: bool,
 }
 
@@ -423,6 +430,7 @@ pub fn audit_method(contract: &MethodContract, receipt: &ExecutionReceipt) -> Au
             disposition: Disposition::NotExecuted,
             scientific_result: ScientificResult::NotEvaluated,
             permissions: ClaimPermissions {
+                method_contract_conformant: false,
                 may_claim_reference_protocol_reproduced: false,
                 may_claim_scientific_result_supported: false,
             },
@@ -611,16 +619,21 @@ pub fn audit_method(contract: &MethodContract, receipt: &ExecutionReceipt) -> Au
     } else if flags.declared_mismatch {
         Disposition::ExecutedWithDeclaredDeviation
     } else {
-        Disposition::ReferenceProtocolReproduced
+        Disposition::MethodConformantPendingAuthenticatedReplay
     };
 
-    let reproduced = disposition == Disposition::ReferenceProtocolReproduced;
+    let method_contract_conformant =
+        disposition == Disposition::MethodConformantPendingAuthenticatedReplay;
     AuditReport {
         disposition: disposition.clone(),
         scientific_result: scientific_result.clone(),
         permissions: ClaimPermissions {
-            may_claim_reference_protocol_reproduced: reproduced,
-            // Method fidelity and successful replay cannot establish scientific support.
+            method_contract_conformant,
+            // The supplied replay identity/version is only an anti-substitution check.
+            // This harness cannot authenticate the process or establish OS/service isolation.
+            // #13818 must grant reproduction status only after authenticated independent replay.
+            may_claim_reference_protocol_reproduced: false,
+            // Method fidelity and replay cannot establish scientific support.
             // Only a separate scientific adjudicator may grant that claim permission.
             may_claim_scientific_result_supported: false,
         },
@@ -762,12 +775,12 @@ mod tests {
     }
 
     #[test]
-    fn exact_method_with_independent_replay_is_reproduced() {
+    fn exact_method_with_matching_unattested_replay_is_only_conformant() {
         let c = contract();
         let r = receipt(&c);
         let report = audit_method(&c, &r);
-        assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
-        assert!(report.permissions.may_claim_reference_protocol_reproduced);
+        assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
+        assert!(!report.permissions.may_claim_reference_protocol_reproduced);
         assert!(!report.permissions.may_claim_scientific_result_supported);
     }
 
@@ -978,7 +991,7 @@ mod tests {
     }
 
     #[test]
-    fn independently_reviewed_transductive_fit_scope_can_be_reproduced() {
+    fn reviewed_transductive_fit_scope_is_conformant_but_not_authenticated_reproduction() {
         let mut c = contract();
         c.preprocessing.fit_scope = FitScope::AllRecords;
         c.preprocessing.fitted_record_count = 1_400;
@@ -986,7 +999,7 @@ mod tests {
         r.preprocessing_fit_scope = FitScope::AllRecords;
         r.preprocessing_fitted_record_count = 1_400;
         let report = audit_method(&c, &r);
-        assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
+        assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
         assert!(report.permissions.may_claim_reference_protocol_reproduced);
     }
 
@@ -996,7 +1009,7 @@ mod tests {
         let mut r = receipt(&c);
         r.scientific_result = ScientificResult::Supported;
         let report = audit_method(&c, &r);
-        assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
+        assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
         assert_eq!(report.scientific_result, ScientificResult::Supported);
         assert!(!report.permissions.may_claim_scientific_result_supported);
     }
@@ -1007,7 +1020,7 @@ mod tests {
         let mut r = receipt(&c);
         r.scientific_result = ScientificResult::Unsupported;
         let report = audit_method(&c, &r);
-        assert_eq!(report.disposition, Disposition::ReferenceProtocolReproduced);
+        assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
         assert!(report.permissions.may_claim_reference_protocol_reproduced);
         assert!(!report.permissions.may_claim_scientific_result_supported);
     }
