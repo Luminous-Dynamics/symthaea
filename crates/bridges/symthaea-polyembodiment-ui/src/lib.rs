@@ -17,6 +17,12 @@ use leptos::prelude::*;
 use leptos_bevy_canvas::prelude::BevyCanvas;
 use symthaea_soma_bevy::SymthaeaSceneRendererPlugin;
 
+pub mod host;
+pub use host::{
+    prepare_visual_submission, record_renderer_acknowledgement, record_unknown_handoff,
+    PreparedViewportScene, ViewportHostError,
+};
+
 #[cfg(all(target_arch = "wasm32", feature = "webgl2", feature = "webgpu"))]
 compile_error!("Select one Symthaea polyembodiment WASM backend: webgl2 or webgpu.");
 
