@@ -352,6 +352,23 @@ fn minimum_n(point: Point, max_n: usize) -> Exact<usize> {
     Ok(low)
 }
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum FrontierOutcome {
+    Qualified { minimum_n: usize },
+    Overlap,
+    RadiusUnresolved,
+}
+
+fn robust_frontier(radius_interval: Option<Point>, max_n: usize) -> Exact<FrontierOutcome> {
+    let Some(point) = radius_interval else {
+        return Ok(FrontierOutcome::RadiusUnresolved);
+    };
+    match interval_frontier(point.epsilon_lo_num, point.epsilon_lo_den, point, max_n)? {
+        Some(minimum_n) => Ok(FrontierOutcome::Qualified { minimum_n }),
+        None => Ok(FrontierOutcome::Overlap),
+    }
+}
+
 fn interval_frontier(epsilon_lo_num: u64, epsilon_lo_den: u64, point: Point, max_n: usize) -> Exact<Option<usize>> {
     if epsilon_lo_den == 0 {
         return Err(Error::InvalidProbability);
@@ -372,9 +389,9 @@ fn interval_frontier(epsilon_lo_num: u64, epsilon_lo_den: u64, point: Point, max
 
 fn main() {
     for point in POINTS {
-        let result = interval_frontier(point.epsilon_lo_num, point.epsilon_lo_den, point, 4096);
+        let result = robust_frontier(Some(point), 4096);
         match result {
-            Ok(Some(n)) => {
+            Ok(FrontierOutcome::Qualified { minimum_n: n }) => {
                 let cert = exact_np_certificate(n, point.null_num, point.alternative_num, point.denominator)
                     .expect("frontier point certificate");
                 println!(
@@ -386,7 +403,8 @@ fn main() {
                     n, cert.boundary_successes, point.expected_n, n == point.expected_n
                 );
             }
-            Ok(None) => println!("epsilon_hi={}/{};status=OVERLAP", point.epsilon_num, point.epsilon_den),
+            Ok(FrontierOutcome::Overlap) => println!("epsilon_hi={}/{};status=OVERLAP", point.epsilon_num, point.epsilon_den),
+            Ok(FrontierOutcome::RadiusUnresolved) => println!("status=RADIUS_UNRESOLVED"),
             Err(error) => println!("epsilon_hi={}/{};error={error:?}", point.epsilon_num, point.epsilon_den),
         }
     }
@@ -418,8 +436,19 @@ mod tests {
     #[test]
     fn all_seven_registered_exact_frontier_points_match() {
         for point in POINTS {
-            assert_eq!(minimum_n(point, 4096).unwrap(), point.expected_n);
+            assert_eq!(
+                robust_frontier(Some(point), 4096).unwrap(),
+                FrontierOutcome::Qualified { minimum_n: point.expected_n }
+            );
         }
+    }
+
+    #[test]
+    fn missing_radius_upper_bound_returns_explicit_unresolved() {
+        assert_eq!(
+            robust_frontier(None, 4096).unwrap(),
+            FrontierOutcome::RadiusUnresolved
+        );
     }
 
     #[test]
