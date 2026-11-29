@@ -41,6 +41,8 @@ pub enum ViewportHostError {
     AcknowledgementMismatch,
     ChannelClosed,
     SubmissionInFlight,
+    UnknownAttempt,
+    UnresolvedOutcome,
 }
 
 impl std::fmt::Display for ViewportHostError {
