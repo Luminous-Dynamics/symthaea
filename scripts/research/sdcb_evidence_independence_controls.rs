@@ -321,6 +321,7 @@ mod tests {
         );
         let counts = graph.counts();
         assert_eq!(counts.unique_physical_ids, 11);
+        assert_eq!(counts.unique_source_blocks, 11);
         assert_eq!(counts.evidence_rows, 20);
     }
 
@@ -392,4 +393,36 @@ mod tests {
             Err(Error::UnknownEvidence)
         );
     }
+    #[test]
+    fn shared_source_block_is_dependent_even_with_distinct_parents_and_pipelines() {
+        let graph = EvidenceGraph::new(vec![
+            EvidenceRecord::new("lineage-a"),
+            EvidenceRecord::new("lineage-b"),
+            EvidenceRecord::new("copy-a")
+                .physical("pipeline-copy-a")
+                .parent("lineage-a")
+                .source("same-raw-block"),
+            EvidenceRecord::new("copy-b")
+                .physical("pipeline-copy-b")
+                .parent("lineage-b")
+                .source("same-raw-block"),
+        ]).unwrap();
+        assert_eq!(
+            graph.relation("copy-a", "copy-b").unwrap(),
+            Independence::Dependent
+        );
+    }
+
+    #[test]
+    fn cyclic_lineage_fails_closed_to_unknown() {
+        let graph = EvidenceGraph::new(vec![
+            EvidenceRecord::new("cycle-a").parent("cycle-b"),
+            EvidenceRecord::new("cycle-b").parent("cycle-a"),
+        ]).unwrap();
+        assert_eq!(
+            graph.relation("cycle-a", "cycle-b").unwrap(),
+            Independence::Unknown
+        );
+    }
+
 }
