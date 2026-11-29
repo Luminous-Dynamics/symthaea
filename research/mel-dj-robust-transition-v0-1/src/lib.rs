@@ -410,6 +410,33 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
 mod tests {
     use super::*;
 
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FixtureRoot {
+        schema_version: String,
+        fixture_kind: String,
+        claim_ceiling: String,
+        note: String,
+        cases: Vec<FixtureCase>,
+    }
+
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FixtureCase {
+        case_id: String,
+        candidate_id: String,
+        purpose: String,
+        scenario_set_status: ScenarioSetStatus,
+        scenario_set_receipt_id: String,
+        requires_probability_based_selection: bool,
+        scenarios: Vec<Scenario>,
+        measurement_offer: Option<MeasurementOffer>,
+        expected_disposition: Disposition,
+        expected_reason_codes: Vec<String>,
+        #[serde(default)]
+        expected_equivalent_to_case_id: Option<String>,
+    }
+
     fn scenario(
         id: &str,
         hypotheses: &[&str],
@@ -447,6 +474,89 @@ mod tests {
             hard_budgets_feasible: true,
             addresses_scenario_set_gap: false,
             evidence_receipt_id: "measurement-receipt-v1".to_string(),
+        }
+    }
+
+    #[test]
+    fn checked_in_json_fixtures_replay_through_the_rust_oracle() {
+        let fixture: FixtureRoot = serde_json::from_str(include_str!(
+            "../../../benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json"
+        ))
+        .expect("checked-in fixture JSON must deserialize strictly");
+
+        assert_eq!(fixture.schema_version, "mel-dj-012-synthetic-oracle-v0.1");
+        assert_eq!(fixture.fixture_kind, "synthetic_exact_scenario_envelope");
+        assert_eq!(
+            fixture.claim_ceiling,
+            "algorithmic_disposition_correctness_only"
+        );
+        assert!(!fixture.note.is_empty());
+        assert!(!fixture.cases.is_empty());
+
+        let mut receipts = BTreeMap::new();
+        for case in &fixture.cases {
+            assert!(!case.purpose.is_empty(), "case {} has no purpose", case.case_id);
+            let input = CandidateInput {
+                candidate_id: case.candidate_id.clone(),
+                scenario_set_status: case.scenario_set_status.clone(),
+                scenario_set_receipt_id: case.scenario_set_receipt_id.clone(),
+                scenarios: case.scenarios.clone(),
+                measurement_offer: case.measurement_offer.clone(),
+                requires_probability_based_selection: case
+                    .requires_probability_based_selection,
+            };
+            let receipt = evaluate(&input)
+                .unwrap_or_else(|error| panic!("case {} rejected input: {error}", case.case_id));
+            assert_eq!(
+                receipt.disposition, case.expected_disposition,
+                "unexpected disposition for {}",
+                case.case_id
+            );
+
+            let mut expected_reasons = case.expected_reason_codes.clone();
+            expected_reasons.sort();
+            expected_reasons.dedup();
+            assert_eq!(
+                receipt.reason_codes, expected_reasons,
+                "unexpected reason codes for {}",
+                case.case_id
+            );
+            receipts.insert(case.case_id.clone(), receipt);
+        }
+
+        for case in &fixture.cases {
+            if let Some(equivalent_id) = &case.expected_equivalent_to_case_id {
+                let current = receipts
+                    .get(&case.case_id)
+                    .expect("current fixture receipt exists");
+                let equivalent = receipts
+                    .get(equivalent_id)
+                    .unwrap_or_else(|| panic!("missing equivalent fixture {equivalent_id}"));
+                assert_eq!(current.disposition, equivalent.disposition);
+                assert_eq!(current.reason_codes, equivalent.reason_codes);
+                assert_eq!(
+                    current.supporting_scenario_ids,
+                    equivalent.supporting_scenario_ids
+                );
+                assert_eq!(
+                    current.invalidating_scenario_ids,
+                    equivalent.invalidating_scenario_ids
+                );
+                assert_eq!(current.scenarios, equivalent.scenarios);
+                assert_eq!(current.outcome_envelopes, equivalent.outcome_envelopes);
+                assert_eq!(
+                    current.recommended_measurement_action,
+                    equivalent.recommended_measurement_action
+                );
+                assert_eq!(
+                    current.measurement_evidence_receipt_id,
+                    equivalent.measurement_evidence_receipt_id
+                );
+                assert_eq!(
+                    current.scenario_set_receipt_id,
+                    equivalent.scenario_set_receipt_id
+                );
+            }
         }
     }
 
@@ -511,6 +621,10 @@ mod tests {
         assert_eq!(
             result.recommended_measurement_action,
             Some("inspect-vocal-onset".to_string())
+        );
+        assert_eq!(
+            result.measurement_evidence_receipt_id,
+            Some("measurement-receipt-v1".to_string())
         );
     }
 
@@ -719,6 +833,22 @@ mod tests {
             .reason_codes
             .contains(&"joint_scenario_set_rejected".to_string()));
         assert!(result.recommended_measurement_action.is_none());
+    }
+
+    #[test]
+    fn measurement_offer_requires_receipt_reference() {
+        let mut input = candidate(vec![scenario(
+            "omega-a",
+            &["phrase-a"],
+            true,
+            true,
+            false,
+        )]);
+        let mut offer = calibrated_offer();
+        offer.evidence_receipt_id.clear();
+        input.measurement_offer = Some(offer);
+
+        assert_eq!(evaluate(&input), Err(InputError::MissingMeasurementReceipt));
     }
 
     #[test]
