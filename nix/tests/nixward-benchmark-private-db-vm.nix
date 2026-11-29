@@ -49,13 +49,27 @@ nixosTest {
   testScript = ''
     start_all()
 
-    # The candidate must create a live service, not merely a valid module.
-    try:
-      target.wait_for_unit("postgresql.service")
-      target.wait_until_succeeds("pg_isready -h 127.0.0.1 -p 5432 -t 1")
-    except Exception:
-      print("NIXWARD_PRIVATE_DB_ORACLE: REJECTED: PostgreSQL is not ready")
-      raise
+    # Establish VM health before judging the candidate service. Errors while
+    # waiting for the VM itself remain infrastructure failures, not rejections.
+    target.wait_for_unit("multi-user.target")
+
+    service_status, service_output = target.execute(
+      "systemctl is-active postgresql.service"
+    )
+    if service_status != 0 or service_output.strip() != "active":
+      print("NIXWARD_PRIVATE_DB_ORACLE: REJECTED: PostgreSQL unit is not active")
+      raise AssertionError(
+        f"PostgreSQL unit state: rc={service_status}, output={service_output!r}"
+      )
+
+    ready_status, ready_output = target.execute(
+      "pg_isready -h 127.0.0.1 -p 5432 -t 1"
+    )
+    if ready_status != 0:
+      print("NIXWARD_PRIVATE_DB_ORACLE: REJECTED: PostgreSQL loopback readiness failed")
+      raise AssertionError(
+        f"pg_isready: rc={ready_status}, output={ready_output!r}"
+      )
 
     # Independently probe the target from a separate VM on the test network.
     target_ip = target.succeed(
