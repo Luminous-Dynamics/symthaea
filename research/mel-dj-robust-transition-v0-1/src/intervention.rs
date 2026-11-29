@@ -242,13 +242,16 @@ fn validate_plan(plan: &PlanSnapshot) -> Result<(), InterventionError> {
         &plan.intent_digest,
         &plan.analysis_evidence_digest,
         &plan.scenario_set_receipt_id,
-        &plan.decision_receipt_id,
         &plan.renderer_digest,
         &plan.renderer_config_digest,
     ] {
         if !require_non_empty(value) {
             return Err(InterventionError::MissingPlanEvidence);
         }
+    }
+
+    if !require_non_empty(&plan.decision_receipt_id) {
+        return Err(InterventionError::DecisionReceiptMissing);
     }
 
     match &plan.decision_disposition {
@@ -557,6 +560,8 @@ mod tests {
 
         PlanSnapshot {
             plan_id: plan_id.to_string(),
+            plan_digest: format!("sha256:plan-{plan_id}"),
+            non_control_plan_digest: "sha256:non-control-plan-v1".to_string(),
             source_asset_id: "source-synthetic-001".to_string(),
             source_digest: "sha256:source-synthetic-001".to_string(),
             source_support_digest: "sha256:support-0-48000".to_string(),
@@ -606,10 +611,13 @@ mod tests {
 
     #[test]
     fn no_op_is_not_a_causal_intervention() {
+        let baseline = base_plan("plan-base");
+        let mut candidate = base_plan("plan-candidate");
+        candidate.plan_digest = baseline.plan_digest.clone();
         let spec = InterventionSpec {
             intervention_id: "intervention-noop".to_string(),
-            baseline: base_plan("plan-base"),
-            candidate: base_plan("plan-candidate"),
+            baseline,
+            candidate,
             target_control_path: None,
             dependency_paths: Vec::new(),
             dependency_closure_receipt_id: None,
@@ -623,10 +631,13 @@ mod tests {
 
     #[test]
     fn sham_target_with_unchanged_value_is_no_op() {
+        let baseline = base_plan("plan-base");
+        let mut candidate = base_plan("plan-candidate");
+        candidate.plan_digest = baseline.plan_digest.clone();
         let spec = InterventionSpec {
             intervention_id: "intervention-sham".to_string(),
-            baseline: base_plan("plan-base"),
-            candidate: base_plan("plan-candidate"),
+            baseline,
+            candidate,
             target_control_path: Some("deck_b.bass_gain_milli_db".to_string()),
             dependency_paths: Vec::new(),
             dependency_closure_receipt_id: None,
@@ -799,6 +810,43 @@ mod tests {
         let error = verify_intervention(&spec).expect_err("extra path not declared");
 
         assert_eq!(error.code(), InterventionErrorCode::DeclaredChangesMismatch);
+    }
+
+    #[test]
+    fn plan_digest_must_change_when_controls_change() {
+        let mut spec = single_change_spec();
+        spec.candidate.plan_digest = spec.baseline.plan_digest.clone();
+
+        let error = verify_intervention(&spec).expect_err("changed plan needs new digest");
+
+        assert_eq!(error.code(), InterventionErrorCode::PlanDigestNotUpdated);
+    }
+
+    #[test]
+    fn non_control_plan_digest_must_remain_constant() {
+        let mut spec = single_change_spec();
+        spec.candidate.non_control_plan_digest = "sha256:changed-hidden-payload".to_string();
+
+        let error = verify_intervention(&spec).expect_err("hidden non-control payload changed");
+
+        assert_eq!(
+            error.code(),
+            InterventionErrorCode::NonControlPlanDigestMismatch
+        );
+    }
+
+    #[test]
+    fn conditional_plan_requires_a_non_empty_selection_receipt() {
+        let mut spec = single_change_spec();
+        spec.candidate.decision_disposition = Disposition::ConditionallyQualified;
+        spec.candidate.conditional_selection_receipt_id = Some("".to_string());
+
+        let error = verify_intervention(&spec).expect_err("empty selection receipt");
+
+        assert_eq!(
+            error.code(),
+            InterventionErrorCode::MissingConditionalSelectionReceipt
+        );
     }
 
     #[test]
