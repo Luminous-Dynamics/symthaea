@@ -1,0 +1,28 @@
+# MEL-DJ-012 robust transition evaluator prototype
+
+This standalone research crate contains the first pure-Rust decision kernel for MEL-DJ-012.
+
+## Scope
+
+- Evaluates a candidate against an explicit finite set of jointly admissible scenarios.
+- Keeps hard feasibility separate from required-claim support and soft outcome envelopes.
+- Emits RobustlyQualified, ConditionallyQualified, EvidenceAcquisitionRecommended, or Abstained.
+- Recommends evidence acquisition only for a calibrated, in-domain, receipt-bound action with positive net decision value and all hard resource budgets feasible.
+- Sorts scenario, hypothesis and reason outputs so equivalent input permutations produce the same structural receipt.
+- Uses integer outcome units; it does not make floating-point probability or calibration claims.
+
+## Non-goals
+
+This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
+
+The structs are currently adapter-local research types. Before production integration, map them to the canonical source, reference-envelope, likelihood and resource contracts rather than copying those schemas.
+
+## Run
+
+From this directory:
+
+    cargo fmt --check
+    cargo test
+    cargo clippy --all-targets -- -D warnings
+
+The authoring environment used for this repository update did not contain Rust tooling, so no compile, test, or Clippy pass is claimed.
