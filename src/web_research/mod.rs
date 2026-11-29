@@ -103,7 +103,7 @@ pub use conjecture_feed::{
     ResearchProvenance,
 };
 pub use extractor::{
-    ContentExtractor, ContentMetadata, ContentType, ExtractedContent, NumericSeries,
+    ContentExtractor, ContentMetadata, ContentType, ExtractedClaim, ExtractedContent, NumericSeries,
 };
 pub use integrator::{IntegratorConfig, IntegratorStats, KnowledgeIntegrator};
 pub use knowledge_graph::{
@@ -198,6 +198,7 @@ impl EpistemicConsciousness {
         Ok(WebResearchReport {
             result,
             acquisition_receipts: report.acquisition_receipts,
+            source_extractions: report.source_extractions,
         })
     }
 
