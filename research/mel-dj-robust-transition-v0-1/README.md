@@ -19,7 +19,7 @@ This standalone research crate contains the MEL-DJ-012 robust-decision kernel an
 
 ## Test inventory
 
-The prototype currently contains 40 authored Rust unit tests: 21 for MEL-DJ-012 and 19 for MEL-DJ-013. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
+The prototype currently contains 41 authored Rust unit tests: 21 for MEL-DJ-012 and 20 for MEL-DJ-013. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
 
 ## Non-goals
 
