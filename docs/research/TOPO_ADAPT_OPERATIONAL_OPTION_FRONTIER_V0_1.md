@@ -199,25 +199,93 @@ The synthetic exact game is a correctness instrument, not an industrial benchmar
 
 ### Exact ask-type reproduction suite
 
-The IEEE RA-L 2026 ask-type paper provides a concrete reproduction target rather than a generic communication baseline. Its experiment section uses a centralized policy computed with SARSOP and compares:
-- ACOM: always communicate / MPOMDP execution;
-- APJC: an implementation with the logic of ACE-PJB-Comm;
-- OURS: the ask-type policy.
+The IEEE RA-L 2026 ask-type paper provides a concrete reproduction target. It is not a generic one-way-message baseline: it defines an agent-centric **broadcast-query** protocol over local action-observation histories (AOHs).
+
+Each agent maintains its own local AOH and a probability-weighted set of possible joint AOHs / joint beliefs consistent with that local history. At each step it:
+
+1. Computes the locally selected joint action and expected return without communication (\(a^i_{t,NC}\), \(V^i_{t,NC}\)) using the distribution over possible joint beliefs and a Q-POMDP one-step lookahead heuristic.
+2. Computes \(V^i_{t,C}\), the expected value estimate if it had all agents' observations, using the maximum Q value for each possible joint AOH.
+3. Requests the other agents' AOHs since the last common communication point when \(|V^i_{t,C}-V^i_{t,NC}| \ge C_{comm}\).
+4. On request, reconstructs the joint AOH and belief, then follows the fixed centralized policy.
+5. Responds to outstanding requests with its own local AOH since the request time.
+
+The paper uses a shared centralized policy computed offline with SARSOP. The communication model assumes availability, instantaneous delivery and reliability; communication is costly. Its request is broadcast to the other agents. When not communicating, an agent may use local information, so agents can temporarily choose inconsistent joint actions. This differs materially from PR #14391's current deterministic outgoing-message catalogue, which is a narrow exact one-decision reference and not a paper reproduction.
+
+The exact Q-POMDP expression and trigger must be reproduced, not replaced with entropy or generic EVSI. The paper's trigger is an absolute value difference against communication cost; preserve that published rule in the baseline and investigate alternatives only in separate arms.
 
 Its four reported Dec-POMDP benchmarks are:
 
-| Benchmark | Agents | State count | Joint action count as reported | Joint observation count as reported | Horizon | MC runs |
-|---|---:|---:|---:|---:|---:|---:|
-| Multi-Agent Tiger | 2 | 2 | 9 | 4 | 6 | 100 |
-| Meeting in a Grid | 2 | 16 | 25 | 16 | 5 | 15 |
-| Mars Rovers | 2 | 256 | 36 | 64 | 15 | 15 |
-| Warehouse | 2 | 100 | 25 | 256 | 15 | 50 |
+| Benchmark | Agents | State count | Joint action count | Joint observation count | Horizon | MC runs | \(C_{comm}\) sweep |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Multi-Agent Tiger | 2 | 2 | 9 | 4 | 6 | 100 | 0.0, 0.8, 2.0, 10.0 |
+| Meeting in a Grid 2×2 | 2 | 16 | 25 | 16 | 5 | 15 | 0.0, 0.2, 0.4, 0.8 |
+| Mars Rovers | 2 | 256 | 36 | 64 | 15 | 15 | 0.0, 0.2, 2.5, 10.0 |
+| Warehouse | 2 | 100 | 25 | 256 | 15 | 50 | 0.0, 0.4, 1.0, 5.0 |
 
-The published report includes mean cumulative reward with 95% confidence intervals, communication frequency and runtime; tables also report joint-history complexity and an action-mismatch statistic. Reproduce the paper's exact metric definitions from its full text before implementing the latter two metrics. The published VOI trigger is based on expected reward gain from sharing local action-observation histories relative to communication cost; it is not a robust viability objective.
+The Warehouse case is a two-agent 3×4 obstacle grid with a common rendezvous target and local boundary observations (blocked/unblocked cardinal directions). Its obstacle layout creates bottlenecks and alternative routes, requiring route and timing coordination.
 
-Our matched comparison must retain this stochastic reward/Monte-Carlo reproduction lane unchanged, then add a separately labelled robust/adversarial lane on identical underlying support where an exact finite reference is possible. Add our measurements: exact viability, false-viable outcomes on the finite robust lane, local-policy feasibility, deadline-sensitive message delivery, TTPE/TTEV, service deficit, recovery deadline success, complete resource debit and future-option retention. Do not retroactively reinterpret their reward VOI as robust viability or their communication-frequency result as packet-cost savings without measuring bytes, retries and latency.
+### Required reproduced baselines and metrics
 
-Primary source: Trombetta, Capello, Shell and Rossi (2026), IEEE Robotics and Automation Letters 11(8), 9144–9150, DOI: https://doi.org/10.1109/LRA.2026.3703246. The article is open access. The benchmark table and experimental protocol are reproduced as source targets, not new results from TOPO-ADAPT.
+Compare:
+- **ACOM:** always communicate / MPOMDP execution;
+- **APJC:** implementation with the logic of ACE-PJB-Comm;
+- **OURS:** the paper's ask-type algorithm;
+- the fixed offline centralized SARSOP policy used by all runtime methods.
+
+Report the paper's exact metrics:
+- mean cumulative reward with 95% confidence intervals;
+- communication frequency \(f_c\) (%);
+- average decision-computation time per run;
+- maximum dimension of the estimated joint-AOH/belief set, averaged over runs;
+- action-inconsistency frequency \(f_{a\ne}\) (%), i.e. frequency at which agents locally select different optimal joint actions.
+
+The paper uses POMDPs.jl utilities and explicitly calls its implementation demonstrative and non-optimized; its reported runtime is illustrative and is not a hardware-independent speed benchmark. Reproduce the baseline stack for fidelity, record its versions and hardware, and keep production Rust implementation performance evaluation separate.
+
+The paper reports the following communication cost sweeps (not one universal sweep): Tiger 0.0/0.8/2.0/10.0; Meeting 0.0/0.2/0.4/0.8; Mars 0.0/0.2/2.5/10.0; Warehouse 0.0/0.4/1.0/5.0. Preserve each task's exact reward, transition, observation, initial belief, horizon, discount, cost and seed definitions. Do not reconstruct benchmark semantics from names alone. Archive exact source files, versions, provenance and digests. Where an original benchmark or APJC implementation cannot be obtained, publish a clearly labelled adaptation rather than calling it a reproduction.
+
+### Probability-pruning caveat: critical adversarial control
+
+To control belief-set growth, the paper prunes joint-history probabilities below \(10^{-4}\). The authors state that this threshold is empirical, sensitive and may need domain-specific tuning. This is a stochastic approximation choice, not a worst-case guarantee.
+
+Required work:
+- reproduce the \(10^{-4}\) setting exactly in the paper-faithful lane;
+- measure sensitivity to preregistered thresholds and no-pruning cases where tractable;
+- record discarded branch count and probability mass per step and cumulatively;
+- create a negative control where the only viability-destroying branch has probability below \(10^{-4}\);
+- preserve every admitted disturbance in the exact adversarial lane regardless of nominal probability or rarity.
+
+The authors also identify the optimistic local-information assumption as potentially problematic in high-risk settings when communication is expensive, and the VOI trigger is myopic: future benefits from an immediate communication cost can be missed. These are direct falsification opportunities for our future-option-aware trigger.
+
+### Beyond the published assumptions
+
+Only after reproducing the original stochastic results, add a separately labelled robust stress-test matrix:
+- delayed broadcast request and delayed individual reply;
+- packet loss, duplication, reordering and stale AOH;
+- asymmetric bandwidth and message costs;
+- shared/common-cause communication outage;
+- request storm and duplicate suppression;
+- agent churn and membership change;
+- deadline expiry before response;
+- private/local belief divergence and action inconsistency;
+- low-probability catastrophic branch;
+- exhausted communication budget versus protected recovery reserve.
+
+For these variants, preserve explicit request, send, receipt, response, delivery, expiry and resource ledgers. Do not silently change the publication's instantaneous/reliable communication model.
+
+### TOPO-ADAPT robust viability extension
+
+On the same small transition supports, add a separate adversarial lane:
+- exact centralized viability;
+- exact decentralized history/policy-tree viability;
+- robust viability of the frozen ask-type policy;
+- TTPE (policy exhaustion) and trajectory TTEV as separate event clocks;
+- false-viable outputs and selective coverage;
+- future-option retention and recovery-deadline success;
+- complete communication, sensing, compute, action and protected-reserve accounting.
+
+A paper-faithful stochastic run is not a robust guarantee. Keep expected reward, probabilistic and adversarial result namespaces separate.
+
+Primary source: Trombetta, Capello, Shell and Rossi (2026), IEEE Robotics and Automation Letters 11(8), 9144–9150, DOI https://doi.org/10.1109/LRA.2026.3703246. Its open-access article is used as a reproduction target, not as new TOPO-ADAPT results.
 
 ### Viability-theory prior-art boundary
 
