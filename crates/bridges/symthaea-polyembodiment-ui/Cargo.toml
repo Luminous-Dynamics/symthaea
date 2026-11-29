@@ -11,6 +11,7 @@ bevy = { version = "=0.20.1", default-features = false, features = ["2d"] }
 leptos = { version = "0.8", default-features = false, features = ["csr"] }
 leptos-bevy-canvas = "=0.7.0"
 symthaea-soma-bevy = { path = "../../../renderers/symthaea-soma-bevy" }
+symthaea-soma = { path = "../../domains/symthaea-soma", default-features = false }
 
 [dev-dependencies]
 serde_json = "1"
