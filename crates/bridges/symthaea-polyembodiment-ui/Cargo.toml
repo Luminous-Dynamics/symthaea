@@ -12,6 +12,9 @@ leptos = { version = "0.8", default-features = false, features = ["csr"] }
 leptos-bevy-canvas = "=0.7.0"
 symthaea-soma-bevy = { path = "../../../renderers/symthaea-soma-bevy" }
 
+[dev-dependencies]
+serde_json = "1"
+
 [features]
 default = []
 # The Bevy 0.20 "2d" profile already enables its WebGL2 rendering path.
