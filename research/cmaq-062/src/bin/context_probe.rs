@@ -7,7 +7,9 @@ use std::error::Error;
 
 use cmaq_048_fourier_kernel_approachability::FourierFeatureMap;
 use cmaq_053_compositional_risk_budget::Rational;
-use cmaq_059_finite_sample_calibration::scenarios::{generate_stream, ScenarioConfig, ScenarioKind};
+use cmaq_059_finite_sample_calibration::scenarios::{
+    ScenarioConfig, ScenarioKind, generate_stream,
+};
 use cmaq_062_localized_context_portfolio::{
     ContextNodeConfig, ContextRegion, ContextTreePortfolio,
 };
@@ -82,7 +84,9 @@ fn run(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
             update.quarantined,
             update.trace_sha256,
         );
-        if update.quarantined { break; }
+        if update.quarantined {
+            break;
+        }
     }
     eprintln!(
         "scenario={} seed={} stream={} selected_counts={:?}",
@@ -95,9 +99,14 @@ fn run(kind: ScenarioKind, label: &str) -> Result<(), Box<dyn Error>> {
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
-    println!("scenario,sequence,active_path,log_mixture_e,log_threshold,feature_coordinates,router_membership_tests,quarantined,trace_sha256");
+    println!(
+        "scenario,sequence,active_path,log_mixture_e,log_threshold,feature_coordinates,router_membership_tests,quarantined,trace_sha256"
+    );
     run(ScenarioKind::EqualConditionalIid, "equal-conditional-iid")?;
-    run(ScenarioKind::SparseConditionalShift, "sparse-conditional-shift")?;
+    run(
+        ScenarioKind::SparseConditionalShift,
+        "sparse-conditional-shift",
+    )?;
     run(
         ScenarioKind::EqualMarginalConditionalPairingShift,
         "equal-marginal-conditional-pairing-shift",
