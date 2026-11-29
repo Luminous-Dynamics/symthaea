@@ -1777,3 +1777,40 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Replay synthetic pulse-rate fixture
         run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json
+
+  # MEL-HEAR-023 draft-safe multi-property musical claim composition.
+  mel-hear-023-claim-bundles:
+    name: MEL-HEAR-023 Compositional Claim Bundles
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'research/mel-hear-023-compositional-claim-bundles-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: research/melothaea-compositional-claim-bundles-v0-1
+    steps:
+      - name: Check out exact pull-request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha }}"
+          test "$actual" = "$expected"
+      - name: Install pinned Rust 1.96.0
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run locked bundle tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Replay bundle known-answer fixture
+        run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-023-remix-contract-v0-1.json
