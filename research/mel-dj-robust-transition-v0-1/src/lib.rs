@@ -54,6 +54,9 @@ pub struct MeasurementOffer {
     pub net_decision_value: i64,
     /// Must cover every applicable hard resource limit independently.
     pub hard_budgets_feasible: bool,
+    /// Explicitly declares that this action can resolve/narrow an incomplete
+    /// joint-scenario admission gap. Ignored for already admitted complete sets.
+    pub addresses_scenario_set_gap: bool,
     /// Binds action, source, support, configuration, model and cost evidence.
     pub receipt_bound: bool,
 }
@@ -657,6 +660,23 @@ mod tests {
         assert!(result
             .reason_codes
             .contains(&"joint_scenario_set_incomplete".to_string()));
+    }
+
+    #[test]
+    fn incomplete_scenario_set_requires_gap_relevant_measurement() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, true, true),
+            scenario("omega-b", &["grid-b"], true, true, true),
+        ]);
+        input.scenario_set_status = ScenarioSetStatus::Incomplete;
+        input.measurement_offer = Some(calibrated_offer());
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"joint_scenario_set_not_admitted_complete".to_string()));
     }
 
     #[test]
