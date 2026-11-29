@@ -691,4 +691,21 @@ mod tests {
         assert_eq!(evaluate(&input), Err(InputError::MissingScenarioSetReceipt));
     }
 
+
+    #[test]
+    fn incomplete_scenario_set_cannot_be_conditionally_qualified() {
+        let mut input = candidate(vec![
+            scenario("omega-valid", &["grid-a"], true, true, true),
+            scenario("omega-invalid", &["grid-b"], true, false, true),
+        ]);
+        input.scenario_set_status = ScenarioSetStatus::Incomplete;
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"joint_scenario_set_not_admitted_complete".to_string()));
+    }
+
 }
