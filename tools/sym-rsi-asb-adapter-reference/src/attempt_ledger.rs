@@ -270,6 +270,7 @@ pub enum AttemptLedgerError {
     StageOrderDecreased,
     DuplicateAttemptId,
     DuplicateCostReceipt,
+    LabJobIdReusedAcrossStages,
     InvalidCampaignLifecycle,
     NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
 }
@@ -326,6 +327,7 @@ impl AttemptLedgerV1 {
 
         let mut attempt_ids = BTreeSet::new();
         let mut cost_receipt_ids = BTreeSet::new();
+        let mut job_stage_by_id = BTreeMap::<&str, u32>::new();
         let mut next_index = BTreeMap::<u32, u32>::new();
         let mut previous_stage = 0_u32;
         for attempt in &self.attempts {
@@ -342,6 +344,14 @@ impl AttemptLedgerV1 {
             }
             if !cost_receipt_ids.insert(attempt.cost_receipt.receipt_ref.as_str()) {
                 return Err(AttemptLedgerError::DuplicateCostReceipt);
+            }
+            if let Some(job_id) = attempt.job_id.as_deref() {
+                if job_stage_by_id
+                    .insert(job_id, attempt.stage)
+                    .is_some_and(|prior_stage| prior_stage != attempt.stage)
+                {
+                    return Err(AttemptLedgerError::LabJobIdReusedAcrossStages);
+                }
             }
             let expected = next_index
                 .get(&attempt.stage)
@@ -576,6 +586,28 @@ mod tests {
         let mut value = ledger(vec![first, replay]);
         value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
         assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn one_lab_job_id_cannot_be_reused_across_campaign_stages() {
+        let mut first = attempt(AttemptDisposition::JobObserved);
+        first.job_status = Some(JobStatus::Running);
+        first.lab_receipt_ref = Some("lab-receipt-stage-1".into());
+        first.lab_receipt_sha256 = Some(h('d'));
+        first.job_id = Some("same-job-id".into());
+
+        let mut second = first.clone();
+        second.attempt_id = "stage-2-attempt".into();
+        second.stage = 2;
+        second.attempt_index = 1;
+        second.lab_receipt_ref = Some("lab-receipt-stage-2".into());
+        second.lab_receipt_sha256 = Some(h('e'));
+        second.cost_receipt.receipt_ref = "cost:stage-2".into();
+
+        assert_eq!(
+            ledger(vec![first, second]).validate(),
+            Err(AttemptLedgerError::LabJobIdReusedAcrossStages)
+        );
     }
 
     #[test]
