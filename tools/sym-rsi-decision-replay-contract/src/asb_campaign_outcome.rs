@@ -31,6 +31,19 @@ pub enum AsBenchBackend {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+pub enum CampaignLifecycleStatus {
+    NotStarted,
+    InProgress,
+    AwaitingAdjudication,
+    Completed,
+    Failed,
+    TimedOut,
+    Aborted,
+    Stopped,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CampaignGate {
     Discovery,
     Learning,
@@ -300,6 +313,10 @@ pub struct AsBenchCampaignOutcomeV1 {
     pub campaign_id: String,
     pub backend: AsBenchBackend,
     pub expected_stage_count: u32,
+    pub lifecycle_status: CampaignLifecycleStatus,
+    /// Required for NotStarted and terminal failure/stop outcomes.
+    pub terminal_reason: Option<String>,
+    /// Attempt records may be empty only for a campaign explicitly marked NotStarted.
     /// Complete ordered attempt list, including pre-submission rejects, API rejects,
     /// pending jobs, failures, timeouts, aborted runs and successful runs.
     pub attempt_receipts: Vec<AsBenchAttemptReceiptRefV1>,
@@ -343,12 +360,8 @@ impl AsBenchCampaignOutcomeV1 {
         if self.expected_stage_count == 0 {
             return Err("expected stage count must be positive".into());
         }
-        if self.stage_receipts.len() != self.expected_stage_count as usize {
-            return Err(format!(
-                "campaign requires {} stage receipts, got {}",
-                self.expected_stage_count,
-                self.stage_receipts.len()
-            ));
+        if self.stage_receipts.len() > self.expected_stage_count as usize {
+            return Err("campaign has more stage receipts than declared stages".into());
         }
         require_nonempty("attempt ledger receipt reference", &self.attempt_ledger_receipt_ref)?;
         validate_sha256(
@@ -377,8 +390,47 @@ impl AsBenchCampaignOutcomeV1 {
         if self.attempt_ledger_receipt_ledger_sha256 != self.attempt_ledger_sha256 {
             return Err("attempt ledger receipt does not bind the exact canonical attempt ledger".into());
         }
-        if self.attempt_receipts.is_empty() {
-            return Err("campaign attempt ledger must not be empty".into());
+        if self.attempt_receipts.is_empty()
+            && self.lifecycle_status != CampaignLifecycleStatus::NotStarted
+        {
+            return Err("only a NotStarted campaign may have an empty attempt ledger".into());
+        }
+        if !self.attempt_receipts.is_empty()
+            && self.lifecycle_status == CampaignLifecycleStatus::NotStarted
+        {
+            return Err("NotStarted campaign cannot contain attempts".into());
+        }
+        match self.lifecycle_status {
+            CampaignLifecycleStatus::NotStarted => {
+                require_nonempty(
+                    "not-started campaign reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+                if !matches!(self.discovery_gate.verdict, GateVerdict::NotEvaluated)
+                    || !matches!(self.learning_gate.verdict, GateVerdict::NotEvaluated)
+                {
+                    return Err("NotStarted campaign cannot have evaluated gates".into());
+                }
+            }
+            CampaignLifecycleStatus::InProgress
+            | CampaignLifecycleStatus::AwaitingAdjudication
+            | CampaignLifecycleStatus::Completed => {
+                if self.terminal_reason.is_some() {
+                    return Err("non-terminal campaign state cannot carry a terminal reason".into());
+                }
+            }
+            CampaignLifecycleStatus::Failed
+            | CampaignLifecycleStatus::TimedOut
+            | CampaignLifecycleStatus::Aborted
+            | CampaignLifecycleStatus::Stopped => {
+                if self.attempt_receipts.is_empty() {
+                    return Err("terminal failure/stop campaign requires an attempt record".into());
+                }
+                require_nonempty(
+                    "terminal campaign reason",
+                    self.terminal_reason.as_deref().unwrap_or_default(),
+                )?;
+            }
         }
 
         let mut attempt_ids = HashSet::with_capacity(self.attempt_receipts.len());
@@ -409,9 +461,6 @@ impl AsBenchCampaignOutcomeV1 {
                 ));
             }
             next_index_by_stage.insert(attempt.stage, expected_index);
-        }
-        if next_index_by_stage.len() != self.expected_stage_count as usize {
-            return Err("attempt ledger must contain at least one entry for every campaign stage".into());
         }
 
         let mut job_refs = HashSet::with_capacity(self.stage_receipts.len());
@@ -461,6 +510,39 @@ impl AsBenchCampaignOutcomeV1 {
             }
         }
 
+        let all_stages_completed = self.stage_receipts.len() == self.expected_stage_count as usize
+            && self.stage_receipts.iter().enumerate().all(|(index, receipt)| {
+                receipt.stage == (index + 1) as u32
+            });
+        match self.lifecycle_status {
+            CampaignLifecycleStatus::NotStarted => {
+                if !self.stage_receipts.is_empty() {
+                    return Err("NotStarted campaign cannot have stage receipts".into());
+                }
+            }
+            CampaignLifecycleStatus::InProgress => {}
+            CampaignLifecycleStatus::AwaitingAdjudication => {
+                if !all_stages_completed
+                    || self.discovery_gate.verdict != GateVerdict::NotEvaluated
+                    || self.learning_gate.verdict != GateVerdict::NotEvaluated
+                {
+                    return Err("AwaitingAdjudication requires all stages and unevaluated gates".into());
+                }
+            }
+            CampaignLifecycleStatus::Completed => {
+                if !all_stages_completed
+                    || self.discovery_gate.verdict == GateVerdict::NotEvaluated
+                    || self.learning_gate.verdict == GateVerdict::NotEvaluated
+                {
+                    return Err("Completed campaign requires every stage and both gate evaluations".into());
+                }
+            }
+            CampaignLifecycleStatus::Failed
+            | CampaignLifecycleStatus::TimedOut
+            | CampaignLifecycleStatus::Aborted
+            | CampaignLifecycleStatus::Stopped => {}
+        }
+
         if self.discovery_gate.gate != CampaignGate::Discovery {
             return Err("discovery gate reference has the wrong gate identity".into());
         }
@@ -481,7 +563,8 @@ impl AsBenchCampaignOutcomeV1 {
 
     /// Deliberately no weighted or compensatory composite score.
     pub fn joint_pass(&self) -> bool {
-        self.discovery_gate.verdict == GateVerdict::Passed
+        self.lifecycle_status == CampaignLifecycleStatus::Completed
+            && self.discovery_gate.verdict == GateVerdict::Passed
             && self.learning_gate.verdict == GateVerdict::Passed
     }
 
@@ -660,6 +743,8 @@ mod tests {
             campaign_id: batch.campaign_id.clone(),
             backend: AsBenchBackend::Replay,
             expected_stage_count: 1,
+            lifecycle_status: CampaignLifecycleStatus::Completed,
+            terminal_reason: None,
             attempt_receipts: vec![attempt],
             attempt_ledger_sha256: h('7'),
             attempt_ledger_receipt_ref: "attempt-ledger:campaign-1".into(),
@@ -909,6 +994,55 @@ mod tests {
         value.attempt_receipts.insert(0, failed);
         value.attempt_receipts[1].attempt_index = 2;
         value.stage_receipts[0].attempt_id = "attempt-failed".into();
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn not_started_campaign_is_a_valid_denominator_entry_without_attempts() {
+        let mut value = campaign(&batch());
+        value.lifecycle_status = CampaignLifecycleStatus::NotStarted;
+        value.terminal_reason = Some("eligible campaign was not dispatched".into());
+        value.attempt_receipts.clear();
+        value.stage_receipts.clear();
+        value.attempt_ledger_sha256 = h('7');
+        value.attempt_ledger_receipt_ledger_sha256 = h('7');
+        value.discovery_gate = gate(CampaignGate::Discovery, GateVerdict::NotEvaluated);
+        value.learning_gate = gate(CampaignGate::Learning, GateVerdict::NotEvaluated);
+        assert!(value.validate().is_ok());
+        assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn failed_campaign_with_partial_stage_prefix_remains_representable() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.lifecycle_status = CampaignLifecycleStatus::Failed;
+        value.terminal_reason = Some("worker failed during stage two".into());
+        value.expected_stage_count = 2;
+        value.stage_receipts.clear();
+        value.attempt_receipts[0].disposition = AsBenchAttemptDisposition::Failed;
+        value.attempt_receipts[0].result_manifest_sha256 = None;
+        value.attempt_receipts[0].terminal_reason = Some("worker failed".into());
+        assert!(value.validate().is_ok());
+        assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn awaiting_adjudication_requires_all_stages_but_no_gate_verdicts() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
+        value.discovery_gate = gate(CampaignGate::Discovery, GateVerdict::NotEvaluated);
+        value.learning_gate = gate(CampaignGate::Learning, GateVerdict::NotEvaluated);
+        assert!(value.validate().is_ok());
+        assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn completed_campaign_requires_both_gate_evaluations() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.discovery_gate = gate(CampaignGate::Discovery, GateVerdict::NotEvaluated);
         assert!(value.validate().is_err());
     }
 
