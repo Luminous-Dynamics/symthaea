@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: cmaq-067-joint-composition-\${{ github.event.pull_request.head.ref }}
+  group: cmaq-067-joint-composition-${{ github.event.pull_request.head.ref }}
   cancel-in-progress: true
 
 jobs:
