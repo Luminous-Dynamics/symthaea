@@ -10,6 +10,8 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 - Emits RobustlyQualified, ConditionallyQualified, EvidenceAcquisitionRecommended, or Abstained.
 - Recommends evidence acquisition only for a calibrated, in-domain, receipt-bound action with positive net decision value and all hard resource budgets feasible; an incomplete scenario set additionally requires the action to declare that it addresses the coverage gap.
 - Sorts scenario, hypothesis and reason outputs so equivalent input permutations produce the same structural receipt.
+- Deserializes and replays the checked-in eleven-case JSON oracle in Rust tests with unknown-field rejection.
+- Binds each decision receipt to its joint-scenario admission reference and any recommended measurement's evidence receipt reference.
 - Uses integer outcome units; it does not make floating-point probability or calibration claims.
 
 ## Test inventory
@@ -27,7 +29,7 @@ The structs are currently adapter-local research types. Before production integr
 From this directory:
 
     cargo fmt --check
-    cargo test
-    cargo clippy --all-targets -- -D warnings
+    cargo test --locked --all-targets
+    cargo clippy --locked --all-targets -- -D warnings
 
 The authoring environment used for this repository update did not contain Rust tooling, so no compile, test, or Clippy pass is claimed.
