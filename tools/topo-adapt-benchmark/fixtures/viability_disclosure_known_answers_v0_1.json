@@ -1,6 +1,6 @@
 {
   "schema_version": "topo_adapt_disclosure_known_answers_v0_1",
-  "status": "authored_unexecuted_known_answer_manifest",
+  "status": "manifest_authored_not_yet_rust_integrated_or_tested",
   "semantics": {
     "scope": "finite single-decision fixtures; not a multi-step protocol solver",
     "decision_deadline_units": 1,
@@ -9,7 +9,8 @@
     "unlisted_joint_action": "inadmissible",
     "unlisted_disturbance_outcome": "unsupported_not_assumed_safe",
     "unknown_or_cap_exhaustion": "unknown_not_viable",
-    "message_intent_is_not_delivery": true
+    "message_intent_is_not_delivery": true,
+    "protocol_scope": "included cases model zero or one directed message per protocol; acknowledgements and multi-round exchanges remain specified research work, not represented in these first known-answer fixtures"
   },
   "fixtures": [
     {
