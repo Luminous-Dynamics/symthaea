@@ -262,6 +262,11 @@ pub struct AsBenchCampaignOutcomeV1 {
     /// it against the authoritative Lab API ledger rather than trusting this field alone.
     pub attempt_ledger_receipt_ref: String,
     pub attempt_ledger_receipt_sha256: String,
+    /// Values parsed from the adapter receipt itself; the verifier must recompute the
+    /// receipt digest and authenticate its producer before treating these as authoritative.
+    pub attempt_ledger_receipt_campaign_id: String,
+    pub attempt_ledger_receipt_manifest_sha256: String,
+    pub attempt_ledger_receipt_ledger_sha256: String,
     pub stage_receipts: Vec<AsBenchStageReceiptRefV1>,
     /// Digest of the complete campaign result/ledger manifest, not hidden truth itself.
     pub campaign_result_manifest_sha256: String,
@@ -311,7 +316,28 @@ impl AsBenchCampaignOutcomeV1 {
             "attempt ledger receipt digest",
             &self.attempt_ledger_receipt_sha256,
         )?;
+        require_nonempty(
+            "attempt ledger receipt campaign ID",
+            &self.attempt_ledger_receipt_campaign_id,
+        )?;
+        if self.attempt_ledger_receipt_campaign_id != self.campaign_id {
+            return Err("attempt ledger receipt is bound to a different campaign".into());
+        }
+        validate_sha256(
+            "attempt ledger receipt compatibility manifest digest",
+            &self.attempt_ledger_receipt_manifest_sha256,
+        )?;
+        if self.attempt_ledger_receipt_manifest_sha256 != self.compatibility_manifest_sha256 {
+            return Err("attempt ledger receipt is bound to a different compatibility manifest".into());
+        }
         validate_sha256("attempt ledger digest", &self.attempt_ledger_sha256)?;
+        validate_sha256(
+            "attempt ledger receipt's ledger digest",
+            &self.attempt_ledger_receipt_ledger_sha256,
+        )?;
+        if self.attempt_ledger_receipt_ledger_sha256 != self.attempt_ledger_sha256 {
+            return Err("attempt ledger receipt does not bind the exact canonical attempt ledger".into());
+        }
         if self.attempt_receipts.is_empty() {
             return Err("campaign attempt ledger must not be empty".into());
         }
@@ -612,6 +638,9 @@ mod tests {
             attempt_ledger_sha256: String::new(),
             attempt_ledger_receipt_ref: "attempt-ledger:campaign-1".into(),
             attempt_ledger_receipt_sha256: h('9'),
+            attempt_ledger_receipt_campaign_id: batch.campaign_id.clone(),
+            attempt_ledger_receipt_manifest_sha256: h('a'),
+            attempt_ledger_receipt_ledger_sha256: String::new(),
             stage_receipts: vec![AsBenchStageReceiptRefV1 {
                 stage: 1,
                 attempt_id: "attempt-stage-1-1".into(),
@@ -625,6 +654,7 @@ mod tests {
             learning_gate: gate(CampaignGate::Learning, GateVerdict::Passed),
         };
         value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         value
     }
 
@@ -754,6 +784,25 @@ mod tests {
             value.attempt_receipts[0].disposition,
             AsBenchAttemptDisposition::Failed
         );
+    }
+
+    #[test]
+    fn adapter_receipt_must_bind_the_exact_campaign_attempt_ledger() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_ledger_receipt_ledger_sha256 = h('7');
+        assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn adapter_receipt_must_bind_the_exact_campaign_and_manifest() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.attempt_ledger_receipt_campaign_id = "different-campaign".into();
+        assert!(value.validate().is_err());
+        value = campaign(&batch);
+        value.attempt_ledger_receipt_manifest_sha256 = h('7');
+        assert!(value.validate().is_err());
     }
 
     #[test]
