@@ -122,6 +122,7 @@ pub struct BundleMemberAssessmentV1 {
     pub scalar_disposition: DispositionV1,
     pub expected_effect: ExpectedEffectV1,
     pub familywise_qualified: Option<bool>,
+    pub adjusted_decision_receipt_sha256: Option<String>,
     pub measurement_acquired_at_unix_ms: u64,
 }
 
@@ -146,7 +147,12 @@ pub struct BundleAssessmentPayloadV1 {
     pub monitor_member_count: usize,
     pub family_id: Option<String>,
     pub family_definition_sha256: Option<String>,
+    pub adjustment_profile_id: Option<String>,
     pub adjustment_profile_sha256: Option<String>,
+    pub familywise_alpha: Option<f64>,
+    pub family_registered_at_unix_ms: Option<u64>,
+    pub sampling_design_receipt_sha256: Option<String>,
+    pub family_verifier_authority_sha256: Option<String>,
     pub family_adjustment_verifier_receipt_sha256: Option<String>,
     pub members: Vec<BundleMemberAssessmentV1>,
     pub claim_boundary: String,
@@ -293,7 +299,7 @@ fn validate_family(
     family: &FamilyAdjustmentReceiptV1,
     required_reports: &[&ClaimMemberV1],
     min_acquired_at: u64,
-) -> Result<BTreeMap<String, bool>, BundleError> {
+) -> Result<BTreeMap<String, (bool, String)>, BundleError> {
     if family.schema_version != FAMILY_SCHEMA {
         return Err(BundleError::InvalidFamilyReceipt("schema_version"));
     }
@@ -340,7 +346,13 @@ fn validate_family(
         check_digest(&result.adjusted_decision_receipt_sha256, "member.adjusted_decision_receipt_sha256")
             .map_err(|_| BundleError::InvalidFamilyReceipt("member decision receipt digest"))?;
         if actual
-            .insert(result.scalar_report_sha256.clone(), result.familywise_qualified)
+            .insert(
+                result.scalar_report_sha256.clone(),
+                (
+                    result.familywise_qualified,
+                    result.adjusted_decision_receipt_sha256.clone(),
+                ),
+            )
             .is_some()
         {
             return Err(BundleError::InvalidFamilyReceipt("duplicate member result"));
@@ -468,6 +480,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
             scalar_disposition: member.scalar_report.assessment.disposition,
             expected_effect: member.scalar_report.assessment.expected_effect,
             familywise_qualified: None,
+            adjusted_decision_receipt_sha256: None,
             measurement_acquired_at_unix_ms: member
                 .scalar_report
                 .assessment
@@ -482,7 +495,12 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
     let logical = logical_disposition(&assessments);
     let mut family_id = None;
     let mut family_definition_sha256 = None;
+    let mut adjustment_profile_id = None;
     let mut adjustment_profile_sha256 = None;
+    let mut familywise_alpha = None;
+    let mut family_registered_at_unix_ms = None;
+    let mut sampling_design_receipt_sha256 = None;
+    let mut family_verifier_authority_sha256 = None;
     let mut family_adjustment_verifier_receipt_sha256 = None;
     let mut confirmation_status = match bundle.claim_mode {
         ClaimModeV1::Exploratory => ConfirmationStatusV1::ExploratoryOnly,
@@ -493,13 +511,22 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         let family_results = validate_family(bundle, family, &required_reports, min_acquired_at)?;
         for member in &mut assessments {
             if member.required {
-                member.familywise_qualified =
-                    family_results.get(&member.scalar_report_sha256).copied();
+                if let Some((qualified, receipt_sha256)) =
+                    family_results.get(&member.scalar_report_sha256)
+                {
+                    member.familywise_qualified = Some(*qualified);
+                    member.adjusted_decision_receipt_sha256 = Some(receipt_sha256.clone());
+                }
             }
         }
         family_id = Some(family.family_id.clone());
         family_definition_sha256 = Some(family.family_definition_sha256.clone());
+        adjustment_profile_id = Some(family.adjustment_profile_id.clone());
         adjustment_profile_sha256 = Some(family.adjustment_profile_sha256.clone());
+        familywise_alpha = Some(family.familywise_alpha);
+        family_registered_at_unix_ms = Some(family.registered_at_unix_ms);
+        sampling_design_receipt_sha256 = Some(family.sampling_design_receipt_sha256.clone());
+        family_verifier_authority_sha256 = Some(family.verifier_authority_sha256.clone());
         family_adjustment_verifier_receipt_sha256 = Some(family.verifier_receipt_sha256.clone());
 
         if bundle.claim_mode == ClaimModeV1::Confirmatory {
@@ -548,7 +575,12 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         monitor_member_count: monitor_count,
         family_id,
         family_definition_sha256,
+        adjustment_profile_id,
         adjustment_profile_sha256,
+        familywise_alpha,
+        family_registered_at_unix_ms,
+        sampling_design_receipt_sha256,
+        family_verifier_authority_sha256,
         family_adjustment_verifier_receipt_sha256,
         members: assessments,
         claim_boundary: "Logical support is the non-compensatory conjunction of required scalar reports. Confirmatory qualification additionally requires an exact, preregistered family-adjustment receipt from an external statistical authority. This evaluator validates receipt bindings but does not calculate multiplicity correction, certify cluster independence, authenticate the external verifier, or establish universal musical equivalence.".to_owned(),
@@ -874,6 +906,20 @@ mod tests {
         assert_eq!(
             report.assessment.confirmation_status,
             ConfirmationStatusV1::ConfirmatoryReceiptBoundUnverified
+        );
+        assert_eq!(report.assessment.familywise_alpha, Some(0.05));
+        assert_eq!(report.assessment.adjustment_profile_id.as_deref(), Some("holm-fwer-v1"));
+        assert_eq!(
+            report.assessment.family_registered_at_unix_ms,
+            Some(1_800_000_001_000 - 1)
+        );
+        assert_eq!(
+            report.assessment.sampling_design_receipt_sha256.as_deref(),
+            Some("3333333333333333333333333333333333333333333333333333333333333333")
+        );
+        assert_eq!(
+            report.assessment.members[0].adjusted_decision_receipt_sha256.as_deref(),
+            Some("8888888888888888888888888888888888888888888888888888888888888888")
         );
     }
 
