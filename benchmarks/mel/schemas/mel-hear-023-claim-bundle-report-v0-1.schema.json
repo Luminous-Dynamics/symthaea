@@ -42,7 +42,8 @@
         "familywise_alpha",
         "family_registered_at_unix_ms",
         "sampling_design_receipt_sha256",
-        "family_verifier_authority_sha256"
+        "family_verifier_authority_sha256",
+        "invalid_required_count"
       ],
       "properties": {
         "schema_version": {
@@ -279,6 +280,10 @@
               "$ref": "#/$defs/sha256"
             }
           ]
+        },
+        "invalid_required_count": {
+          "type": "integer",
+          "minimum": 0
         }
       }
     }
