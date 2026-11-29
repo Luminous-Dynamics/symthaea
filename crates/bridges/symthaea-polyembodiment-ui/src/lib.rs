@@ -63,6 +63,28 @@ pub struct ViewportRendererAck {
     pub prepared: PreparedViewportScene,
     pub outcome: ViewportRendererOutcome,
 }
+impl ViewportRendererAck {
+    /// Reconcile the exact attempt that travelled through the Bevy queue.
+    /// An ECS acknowledgement records Submitted only; it never marks Observed.
+    pub fn record(
+        &self,
+        ledger: &mut symthaea_soma::embodiment_receipt::PresentationReceiptLedger,
+        clock: ReceiptStamp,
+    ) -> Result<PresentationReceipt, ViewportHostError> {
+        match &self.outcome {
+            ViewportRendererOutcome::Adapter(ack) => {
+                record_renderer_acknowledgement(ledger, &self.prepared, ack, clock)
+            }
+            ViewportRendererOutcome::OutcomeUnknown => {
+                record_unknown_handoff(ledger, &self.prepared, clock)
+            }
+        }
+    }
+
+    pub fn attempt_id(&self) -> &str {
+        self.prepared.attempt_id()
+    }
+}
 
 /// Context handle for trusted host code and child components nested inside
 /// EmbodimentViewport. The sender cannot manufacture a PresentationPermit;
@@ -135,7 +157,8 @@ fn apply_viewport_host_messages(
                     // The sender's atomic guard should prevent this. Keep a
                     // second defensive gate here; never overwrite a live
                     // latest-scene queue entry and silently lose its receipt.
-                    in_flight.store(false, Ordering::Release);
+                    // Do not clear the flag: it may be shared with the active
+                    // submission and must remain locked until reconciliation.
                     diagnostics.last_error = Some("a viewport submission is already awaiting renderer acknowledgement".to_owned());
                 } else if let Err(error) = queue.enqueue(prepared.clone_submission()) {
                     in_flight.store(false, Ordering::Release);
