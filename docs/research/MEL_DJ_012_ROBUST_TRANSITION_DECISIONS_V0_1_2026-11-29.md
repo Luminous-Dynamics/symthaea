@@ -204,7 +204,16 @@ Required synthetic fixture families:
 
 Fixtures should identify which truths are exact synthetic generator facts and which are scenario-envelope claims. No MIREX test audio, private labels or third-party audio should be added to the repository.
 
-## 8. Benchmark scorecards
+## 8. Synthetic oracle fixture seed
+
+A first documentation-level fixture seed and JSON Schema are checked in:
+
+- `benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json`
+- `benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json`
+
+The eight cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, and input-order invariance. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
+
+## 9. Benchmark scorecards
 
 Keep MEL-DJ-012 distinct from beat estimation, rendered transition quality and native runtime.
 
@@ -235,7 +244,7 @@ Keep MEL-DJ-012 distinct from beat estimation, rendered transition quality and n
 
 No composite score may compensate for failure in another qualification suite.
 
-## 9. Comparative tournament and SOTA claims
+## 10. Comparative tournament and SOTA claims
 
 ### 9.1 Baseline arms
 
@@ -283,7 +292,7 @@ A real SOTA claim must be earned independently in at least one narrow scorecard.
 
 Do not claim global superiority from a synthetic oracle, one transition cohort, a single DJ preference study, or a high average that hides a failing slice.
 
-## 10. Experiment design and governance
+## 11. Experiment design and governance
 
 For the later human and real-audio phases:
 - Cross DJs, source tracks/masters, transitions, sessions, transition families and raters. Hold out complete source masters and performers/sessions where possible.
@@ -296,7 +305,7 @@ For the later human and real-audio phases:
 - Keep GTZAN and SMC MIREX test sets locked under their published restrictions. Never use test labels for training, validation, model selection or parameter tuning.
 - Obtain explicit rights/consent for all audio, annotations, recordings and human-study data. Do not copy proprietary library databases or platform APIs.
 
-## 11. Failure taxonomy
+## 12. Failure taxonomy
 
 At minimum, classify:
 - wrong beat/downbeat hypothesis;
@@ -319,7 +328,7 @@ At minimum, classify:
 
 Separate an algorithm failure from an unobservable property, invalid reference, unsupported domain and infrastructure failure.
 
-## 12. Delivery sequence
+## 13. Delivery sequence
 
 ### P0 — specification and deterministic logic
 1. Review the mapping to #14365, #14373, #14370 and #14385.
@@ -347,7 +356,7 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 3. Run named-device offline-to-live staged qualification and fault injection.
 4. Never infer device or controller qualification from a web UI, offline render or synthetic fixture.
 
-## 13. Current status and explicit claim ceiling
+## 14. Current status and explicit claim ceiling
 
 This document and its tracking issue are research artifacts only. No candidate evaluator, transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this specification.
 
@@ -361,10 +370,12 @@ At the time of authoring:
 
 No claim in this document is a measured Melothaea result. Targets are prospective; skipped, queued or absent runs are not passes. Exact-head Rust format, compile, test, Clippy and native/WASM qualification must be recorded before implementation claims are promoted.
 
-## 14. References
+## 15. References
 
 - MEL-DJ-001 programme: https://github.com/Luminous-Dynamics/symthaea/issues/14239
 - MEL-DJ-012 tracking issue: https://github.com/Luminous-Dynamics/symthaea/issues/14387
+- MEL-DJ-012 synthetic fixture: https://github.com/Luminous-Dynamics/symthaea/blob/research/mel-dj-robust-transition-v0-1-2026-11-29/benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json
+- MEL-DJ-012 fixture schema: https://github.com/Luminous-Dynamics/symthaea/blob/research/mel-dj-robust-transition-v0-1-2026-11-29/benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json
 - MEL-HEAR-019 reference envelopes: https://github.com/Luminous-Dynamics/symthaea/issues/14365 and https://github.com/Luminous-Dynamics/symthaea/pull/14367
 - MEL-HEAR-020 likelihood / EVSI calibration: https://github.com/Luminous-Dynamics/symthaea/issues/14373
 - MEL-HEAR-018 receipt-bound planner: https://github.com/Luminous-Dynamics/symthaea/pull/14370
