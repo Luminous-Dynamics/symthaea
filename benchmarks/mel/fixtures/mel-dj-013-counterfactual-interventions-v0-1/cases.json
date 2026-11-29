@@ -1,0 +1,777 @@
+{
+  "schema_version": "mel-dj-013-intervention-isolation-v0.1",
+  "fixture_kind": "synthetic_exact_intervention_contract",
+  "claim_ceiling": "intervention_isolation_correctness_only",
+  "note": "Plans and digests are synthetic identifiers. No real audio, MIREX test data, measured effect, or human preference label is included.",
+  "cases": [
+    {
+      "case_id": "single-bass-gain-change",
+      "intervention_id": "intervention-single-bass-gain-change",
+      "baseline": {
+        "plan_id": "plan-base-a",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-a",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": -6000,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": "SingleControlIsolated",
+      "expected_error": null,
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "identical-plan-noop",
+      "intervention_id": "intervention-identical-plan-noop",
+      "baseline": {
+        "plan_id": "plan-base-noop",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-noop",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": null,
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": "NoOp",
+      "expected_error": null,
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "sham-target-unchanged",
+      "intervention_id": "intervention-sham-target-unchanged",
+      "baseline": {
+        "plan_id": "plan-base-sham",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-sham",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": "NoOp",
+      "expected_error": null,
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "undeclared-secondary-control-change",
+      "intervention_id": "intervention-undeclared-secondary-control-change",
+      "baseline": {
+        "plan_id": "plan-base-undeclared",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-undeclared",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": -3000,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          },
+          "deck_a.filter_milli_db": {
+            "kind": "integer",
+            "value": -12000,
+            "unit": "milli_db"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": null,
+      "expected_error": "DeclaredChangesMismatch",
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "declared-tempo-phase-dependency-group",
+      "intervention_id": "intervention-declared-tempo-phase-dependency-group",
+      "baseline": {
+        "plan_id": "plan-base-tempo-group",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-tempo-group",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-b"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          },
+          "transition.phase_anchor_digest": {
+            "kind": "digest",
+            "value": "sha256:phase-anchor-b"
+          }
+        }
+      },
+      "target_control_path": "transition.tempo_curve_digest",
+      "dependency_paths": [
+        "transition.phase_anchor_digest"
+      ],
+      "dependency_closure_receipt_id": "receipt:dependency-closure-001",
+      "expected_disposition": "DeclaredDependencyGroup",
+      "expected_error": null,
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "source-digest-mismatch",
+      "intervention_id": "intervention-source-digest-mismatch",
+      "baseline": {
+        "plan_id": "plan-base-source",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-source",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:different-source",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": null,
+      "expected_error": "SourceDigestMismatch",
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "renderer-config-mismatch",
+      "intervention_id": "intervention-renderer-config-mismatch",
+      "baseline": {
+        "plan_id": "plan-base-renderer",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-renderer",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v2",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": null,
+      "expected_error": "RendererConfigMismatch",
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "scenario-set-receipt-mismatch",
+      "intervention_id": "intervention-scenario-set-receipt-mismatch",
+      "baseline": {
+        "plan_id": "plan-base-scenario",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-scenario",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-002",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "deck_b.vocal_protect": {
+            "kind": "flag",
+            "value": false
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "transition.offset_frames": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "frames"
+          },
+          "transition.tempo_curve_digest": {
+            "kind": "digest",
+            "value": "sha256:tempo-curve-a"
+          },
+          "source.stem_model_digest": {
+            "kind": "digest",
+            "value": "sha256:stem-model-a"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": null,
+      "expected_error": "ScenarioSetReceiptMismatch",
+      "expected_equivalent_to_case_id": null
+    },
+    {
+      "case_id": "control-order-permutation",
+      "intervention_id": "intervention-control-order-permutation",
+      "baseline": {
+        "plan_id": "plan-base-order-a",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": 0,
+            "unit": "milli_db"
+          },
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          }
+        }
+      },
+      "candidate": {
+        "plan_id": "plan-candidate-order-a",
+        "source_asset_id": "source-synthetic-001",
+        "source_digest": "sha256:source-synthetic-001",
+        "source_support_digest": "sha256:support-0-48000",
+        "intent_digest": "sha256:intent-phrase-handoff",
+        "analysis_evidence_digest": "sha256:analysis-v1",
+        "scenario_set_receipt_id": "receipt:scenario-set-001",
+        "renderer_digest": "sha256:renderer-v1",
+        "renderer_config_digest": "sha256:renderer-config-v1",
+        "controls": {
+          "transition.family": {
+            "kind": "text",
+            "value": "smooth_blend"
+          },
+          "deck_b.bass_gain_milli_db": {
+            "kind": "integer",
+            "value": -4000,
+            "unit": "milli_db"
+          }
+        }
+      },
+      "target_control_path": "deck_b.bass_gain_milli_db",
+      "dependency_paths": [],
+      "dependency_closure_receipt_id": null,
+      "expected_disposition": "SingleControlIsolated",
+      "expected_error": null,
+      "expected_equivalent_to_case_id": "single-bass-gain-change"
+    }
+  ]
+}
