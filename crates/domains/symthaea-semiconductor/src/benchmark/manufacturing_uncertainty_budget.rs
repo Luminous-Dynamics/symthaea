@@ -541,6 +541,305 @@ pub fn verify_linear_uncertainty_report_v1(
     Ok(())
 }
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub const MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1: &str =
+    "luminous.semi-bench.meub-multi-output-input.v1";
+pub const MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1: &str =
+    "luminous.semi-bench.meub-multi-output-report.v1";
+
+pub struct LinearMultiOutputUncertaintyInputV1 {
+    pub schema: String,
+    pub input_id: String,
+    pub output_measurand_ids: Vec<String>,
+    /// V0.1 uses one explicit unit for all primitive and output quantities.
+    pub output_unit: String,
+    /// Ordered primitive uncertainty source manifest.
+    pub source_ids: Vec<String>,
+    pub source_units: Vec<String>,
+    pub source_common_cause_ids: Vec<Option<String>>,
+    /// A[i][j] is the loading of source j into output measurand i.
+    pub output_loadings: Vec<Vec<f64>>,
+    pub dependence: MeubDependenceModelV1,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MultiOutputSourceContributionV1 {
+    pub output_measurand_id: String,
+    pub source_id: String,
+    pub common_cause_id: Option<String>,
+    pub loading: f64,
+    pub covariance_times_loading: f64,
+    /// Signed Euler contribution to this output's marginal variance.
+    pub output_variance_contribution: f64,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct MultiOutputUncertaintyReportV1 {
+    pub schema: String,
+    pub input_id: String,
+    pub input_sha256: String,
+    pub status: MeubEvaluationStatusV1,
+    pub dependence_kind: MeubDependenceKindV1,
+    pub indeterminate_reason: Option<String>,
+    pub output_measurand_ids: Vec<String>,
+    pub output_unit: String,
+    /// Joint covariance of the output measurands, preserving cross-output terms.
+    pub output_covariance: Option<Vec<Vec<f64>>>,
+    pub output_standard_uncertainties: Option<Vec<f64>>,
+    pub source_contributions: Vec<MultiOutputSourceContributionV1>,
+    pub second_moment_propagation_only: bool,
+    pub source_authority_authenticated: bool,
+    pub physical_measurement_qualified: bool,
+    pub report_sha256: String,
+}
+
+fn validate_multi_output_input_shape(
+    input: &LinearMultiOutputUncertaintyInputV1,
+) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
+    if input.schema != MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1 {
+        return Err(ManufacturingUncertaintyBudgetErrorV1(
+            "multi_output.input.schema: unsupported".into(),
+        ));
+    }
+    require_text(&input.input_id, "multi_output.input_id")?;
+    require_text(&input.output_unit, "multi_output.output_unit")?;
+
+    let source_count = input.source_ids.len();
+    let output_count = input.output_measurand_ids.len();
+    if source_count == 0
+        || output_count == 0
+        || input.source_units.len() != source_count
+        || input.source_common_cause_ids.len() != source_count
+        || input.output_loadings.len() != output_count
+        || input
+            .output_loadings
+            .iter()
+            .any(|row| row.len() != source_count)
+    {
+        return Err(ManufacturingUncertaintyBudgetErrorV1(
+            "multi-output source/output manifests and loading dimensions are inconsistent".into(),
+        ));
+    }
+
+    let mut source_seen = BTreeSet::new();
+    for (index, ((source_id, source_unit), common_cause_id)) in input
+        .source_ids
+        .iter()
+        .zip(input.source_units.iter())
+        .zip(input.source_common_cause_ids.iter())
+        .enumerate()
+    {
+        require_text(source_id, &format!("source_ids[{index}]"))?;
+        require_text(source_unit, &format!("source_units[{index}]"))?;
+        if !source_seen.insert(source_id.as_str()) {
+            return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                "source_ids[{index}]: duplicate source identity"
+            )));
+        }
+        if source_unit != &input.output_unit {
+            return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                "source_units[{index}] differs from output_unit; explicit unit conversion is outside v0.1"
+            )));
+        }
+        if let Some(common_cause_id) = common_cause_id {
+            require_text(
+                common_cause_id,
+                &format!("source_common_cause_ids[{index}]"),
+            )?;
+        }
+    }
+
+    let mut output_seen = BTreeSet::new();
+    for (index, output_id) in input.output_measurand_ids.iter().enumerate() {
+        require_text(output_id, &format!("output_measurand_ids[{index}]"))?;
+        if !output_seen.insert(output_id.as_str()) {
+            return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                "output_measurand_ids[{index}]: duplicate output identity"
+            )));
+        }
+        for (source_index, loading) in input.output_loadings[index].iter().enumerate() {
+            if !loading.is_finite() {
+                return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                    "output_loadings[{index}][{source_index}]: expected finite coefficient"
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn multi_output_report_digest(
+    report: &MultiOutputUncertaintyReportV1,
+) -> Result<String, ManufacturingUncertaintyBudgetErrorV1> {
+    let mut canonical = report.clone();
+    canonical.report_sha256.clear();
+    json_sha256(&canonical)
+}
+
+fn finish_multi_output_report(
+    mut report: MultiOutputUncertaintyReportV1,
+) -> Result<MultiOutputUncertaintyReportV1, ManufacturingUncertaintyBudgetErrorV1> {
+    report.report_sha256 = multi_output_report_digest(&report)?;
+    Ok(report)
+}
+
+/// Computes the joint output covariance:
+///
+///     Sigma_y = A * Sigma_x * transpose(A)
+///
+/// V0.1 restricts all sources and outputs to the same declared unit. The
+/// evaluator preserves cross-output covariance and signed source contributions.
+/// It makes no Gaussianity, tail-probability, source-authenticity or physical
+/// measurement-qualification claim.
+pub fn evaluate_multi_output_uncertainty_v1(
+    input: &LinearMultiOutputUncertaintyInputV1,
+) -> Result<MultiOutputUncertaintyReportV1, ManufacturingUncertaintyBudgetErrorV1> {
+    validate_multi_output_input_shape(input)?;
+    let input_sha256 = json_sha256(input)?;
+    let (covariance, dependence_kind, indeterminate_reason) =
+        covariance_from_dependence(&LinearUncertaintyInputV1 {
+            schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
+            input_id: input.input_id.clone(),
+            output_measurand_id: input.output_measurand_ids[0].clone(),
+            output_unit: input.output_unit.clone(),
+            source_ids: input.source_ids.clone(),
+            source_units: input.source_units.clone(),
+            source_common_cause_ids: input.source_common_cause_ids.clone(),
+            output_loadings: input.output_loadings[0].clone(),
+            dependence: input.dependence.clone(),
+        })?;
+
+    let mut report = MultiOutputUncertaintyReportV1 {
+        schema: MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1.into(),
+        input_id: input.input_id.clone(),
+        input_sha256,
+        status: MeubEvaluationStatusV1::Indeterminate,
+        dependence_kind,
+        indeterminate_reason,
+        output_measurand_ids: input.output_measurand_ids.clone(),
+        output_unit: input.output_unit.clone(),
+        output_covariance: None,
+        output_standard_uncertainties: None,
+        source_contributions: Vec::new(),
+        second_moment_propagation_only: true,
+        source_authority_authenticated: false,
+        physical_measurement_qualified: false,
+        report_sha256: String::new(),
+    };
+
+    if dependence_kind == MeubDependenceKindV1::Unknown {
+        return finish_multi_output_report(report);
+    }
+
+    let covariance = validate_and_symmetrize_covariance(&covariance)?;
+    let output_count = input.output_measurand_ids.len();
+    let source_count = input.source_ids.len();
+
+    // B = A * Sigma_x; retaining B allows auditable per-source contributions.
+    let mut covariance_times_loading = vec![vec![0.0; source_count]; output_count];
+    for (output_index, (loading_row, result_row)) in input
+        .output_loadings
+        .iter()
+        .zip(covariance_times_loading.iter_mut())
+        .enumerate()
+    {
+        for (source_index, result) in result_row.iter_mut().enumerate() {
+            let total = covariance[source_index]
+                .iter()
+                .zip(loading_row.iter())
+                .map(|(covariance_value, loading)| covariance_value * loading)
+                .sum::<f64>();
+            if !total.is_finite() {
+                return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                    "multi-output covariance multiplication produced a non-finite value at output {output_index}, source {source_index}"
+                )));
+            }
+            *result = total;
+        }
+    }
+
+    let mut output_covariance = vec![vec![0.0; output_count]; output_count];
+    let mut covariance_scale = 1.0_f64;
+    for row in 0..output_count {
+        for column in row..output_count {
+            let value = input.output_loadings[column]
+                .iter()
+                .zip(covariance_times_loading[row].iter())
+                .map(|(loading, covariance_value)| loading * covariance_value)
+                .sum::<f64>();
+            if !value.is_finite() {
+                return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                    "multi-output covariance produced a non-finite value at [{row}][{column}]"
+                )));
+            }
+            output_covariance[row][column] = value;
+            output_covariance[column][row] = value;
+            covariance_scale = covariance_scale.max(value.abs());
+        }
+    }
+
+    let variance_tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1 * covariance_scale;
+    let mut standard_uncertainties = Vec::with_capacity(output_count);
+    for (index, row) in output_covariance.iter_mut().enumerate() {
+        let variance = row[index];
+        if !variance.is_finite() || variance < -variance_tolerance {
+            return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                "multi-output marginal variance is invalid at output {index}"
+            )));
+        }
+        row[index] = variance.max(0.0);
+        standard_uncertainties.push(row[index].sqrt());
+    }
+    validate_positive_semidefinite(&output_covariance, variance_tolerance)?;
+
+    let mut contributions = Vec::with_capacity(output_count * source_count);
+    for (output_index, (output_id, loading_row)) in input
+        .output_measurand_ids
+        .iter()
+        .zip(input.output_loadings.iter())
+        .enumerate()
+    {
+        for source_index in 0..source_count {
+            let contribution =
+                loading_row[source_index] * covariance_times_loading[output_index][source_index];
+            if !contribution.is_finite() {
+                return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                    "multi-output source contribution is non-finite at output {output_index}, source {source_index}"
+                )));
+            }
+            contributions.push(MultiOutputSourceContributionV1 {
+                output_measurand_id: output_id.clone(),
+                source_id: input.source_ids[source_index].clone(),
+                common_cause_id: input.source_common_cause_ids[source_index].clone(),
+                loading: loading_row[source_index],
+                covariance_times_loading: covariance_times_loading[output_index][source_index],
+                output_variance_contribution: contribution,
+            });
+        }
+    }
+
+    report.status = MeubEvaluationStatusV1::Evaluated;
+    report.indeterminate_reason = None;
+    report.output_covariance = Some(output_covariance);
+    report.output_standard_uncertainties = Some(standard_uncertainties);
+    report.source_contributions = contributions;
+    finish_multi_output_report(report)
+}
+
+/// Recomputes the joint covariance and checks the complete report for equality.
+pub fn verify_multi_output_uncertainty_report_v1(
+    input: &LinearMultiOutputUncertaintyInputV1,
+    supplied: &MultiOutputUncertaintyReportV1,
+) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
+    let expected = evaluate_multi_output_uncertainty_v1(input)?;
+    if &expected != supplied {
+        return Err(ManufacturingUncertaintyBudgetErrorV1(
+            "supplied multi-output MEUB report differs from deterministic replay".into(),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -797,6 +1096,149 @@ mod tests {
         let permuted_variance = permuted_report.output_variance.unwrap();
         assert!((original_variance - permuted_variance).abs() < 1.0e-12);
         assert!((original_variance - 0.250000000001).abs() < 1.0e-12);
+    }
+
+    fn multi_output_shared_reference_input() -> LinearMultiOutputUncertaintyInputV1 {
+        LinearMultiOutputUncertaintyInputV1 {
+            schema: MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1.into(),
+            input_id: "two-gauge-joint-output".into(),
+            output_measurand_ids: vec!["gauge-a-result".into(), "gauge-b-result".into()],
+            output_unit: "nm".into(),
+            source_ids: vec![
+                "shared-reference-offset".into(),
+                "gauge-a-repeatability".into(),
+                "gauge-b-repeatability".into(),
+            ],
+            source_units: vec!["nm".into(), "nm".into(), "nm".into()],
+            source_common_cause_ids: vec![Some("reference-standard:r1".into()), None, None],
+            output_loadings: vec![vec![1.0, 1.0, 0.0], vec![1.0, 0.0, 1.0]],
+            dependence: MeubDependenceModelV1::FullCovariance {
+                covariance: vec![
+                    vec![4.0, 0.0, 0.0],
+                    vec![0.0, 1.0, 0.0],
+                    vec![0.0, 0.0, 1.0],
+                ],
+                evidence_ref: "fixture://meub/multi-output-covariance".into(),
+                evidence_sha256: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+                    .into(),
+            },
+        }
+    }
+
+    #[test]
+    fn multi_output_shared_reference_known_answer_preserves_cross_covariance() {
+        let input = multi_output_shared_reference_input();
+        let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
+        assert_eq!(report.status, MeubEvaluationStatusV1::Evaluated);
+        let covariance = report.output_covariance.unwrap();
+        assert!((covariance[0][0] - 5.0).abs() < 1.0e-12);
+        assert!((covariance[1][1] - 5.0).abs() < 1.0e-12);
+        assert!((covariance[0][1] - 4.0).abs() < 1.0e-12);
+        assert!((covariance[1][0] - 4.0).abs() < 1.0e-12);
+        assert!(
+            (report.output_standard_uncertainties.unwrap()[0] - 5.0_f64.sqrt()).abs() < 1.0e-12
+        );
+        assert_eq!(report.source_contributions.len(), 6);
+        assert_eq!(
+            report.source_contributions[0].common_cause_id.as_deref(),
+            Some("reference-standard:r1")
+        );
+        let correlation = covariance[0][1] / (covariance[0][0] * covariance[1][1]).sqrt();
+        assert!((correlation - 0.8).abs() < 1.0e-12);
+        for output_index in 0..2 {
+            let contribution_sum = report
+                .source_contributions
+                .iter()
+                .filter(|item| {
+                    item.output_measurand_id.as_str()
+                        == input.output_measurand_ids[output_index].as_str()
+                })
+                .map(|item| item.output_variance_contribution)
+                .sum::<f64>();
+            assert!((contribution_sum - covariance[output_index][output_index]).abs() < 1.0e-12);
+        }
+        let variance_of_difference = covariance[0][0] + covariance[1][1] - 2.0 * covariance[0][1];
+        assert!((variance_of_difference - 2.0).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn multi_output_reproduces_non_diagonal_source_covariance() {
+        let mut input = multi_output_shared_reference_input();
+        input.source_ids = vec!["source-a".into(), "source-b".into()];
+        input.source_units = vec!["nm".into(), "nm".into()];
+        input.source_common_cause_ids = vec![None, None];
+        input.output_measurand_ids = vec!["output-a".into(), "output-b".into()];
+        input.output_loadings = vec![vec![1.0, 0.0], vec![0.0, 1.0]];
+        input.dependence = MeubDependenceModelV1::FullCovariance {
+            covariance: vec![vec![1.0, 0.5], vec![0.5, 1.0]],
+            evidence_ref: "fixture://meub/correlated-two-source".into(),
+            evidence_sha256: "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+                .into(),
+        };
+        let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
+        assert!((report.output_covariance.unwrap()[0][1] - 0.5).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn multi_output_unknown_dependence_is_indeterminate() {
+        let mut input = multi_output_shared_reference_input();
+        input.dependence = MeubDependenceModelV1::Unknown {
+            reason: "shared calibration dependency is not characterized".into(),
+        };
+        let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
+        assert_eq!(report.status, MeubEvaluationStatusV1::Indeterminate);
+        assert_eq!(report.output_covariance, None);
+        assert_eq!(report.output_standard_uncertainties, None);
+    }
+
+    #[test]
+    fn multi_output_source_permutation_preserves_joint_covariance() {
+        let input = multi_output_shared_reference_input();
+        let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
+
+        let mut permuted = input.clone();
+        permuted.source_ids = vec![
+            input.source_ids[2].clone(),
+            input.source_ids[0].clone(),
+            input.source_ids[1].clone(),
+        ];
+        permuted.source_units = vec!["nm".into(), "nm".into(), "nm".into()];
+        permuted.source_common_cause_ids = vec![None, Some("reference-standard:r1".into()), None];
+        permuted.output_loadings = vec![vec![0.0, 1.0, 1.0], vec![1.0, 1.0, 0.0]];
+        permuted.dependence = MeubDependenceModelV1::FullCovariance {
+            covariance: vec![
+                vec![1.0, 0.0, 0.0],
+                vec![0.0, 4.0, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+            evidence_ref: "fixture://meub/multi-output-covariance-permuted".into(),
+            evidence_sha256: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd"
+                .into(),
+        };
+        let permuted_report = evaluate_multi_output_uncertainty_v1(&permuted).unwrap();
+        assert_eq!(report.output_covariance, permuted_report.output_covariance);
+    }
+
+    #[test]
+    fn multi_output_invalid_units_dimensions_and_tampering_reject() {
+        let mut invalid_unit = multi_output_shared_reference_input();
+        invalid_unit.source_units[1] = "um".into();
+        assert!(evaluate_multi_output_uncertainty_v1(&invalid_unit).is_err());
+
+        let mut invalid_dimensions = multi_output_shared_reference_input();
+        invalid_dimensions.output_loadings[0].pop();
+        assert!(evaluate_multi_output_uncertainty_v1(&invalid_dimensions).is_err());
+
+        let mut duplicate_output = multi_output_shared_reference_input();
+        duplicate_output.output_measurand_ids[1] = duplicate_output.output_measurand_ids[0].clone();
+        assert!(evaluate_multi_output_uncertainty_v1(&duplicate_output).is_err());
+
+        let input = multi_output_shared_reference_input();
+        let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
+        verify_multi_output_uncertainty_report_v1(&input, &report).unwrap();
+        let mut tampered = report;
+        tampered.output_covariance.as_mut().unwrap()[0][1] = 0.0;
+        assert!(verify_multi_output_uncertainty_report_v1(&input, &tampered).is_err());
     }
 
     #[test]

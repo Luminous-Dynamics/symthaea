@@ -1,0 +1,83 @@
+{
+  "schema": "luminous.semi-bench.meub-multi-output-known-answers.v0.1",
+  "status": "synthetic_analytic_known_answer_not_physical_measurement_data",
+  "case_id": "two-gauges-shared-reference-joint-measurands",
+  "unit": "nm",
+  "primitive_sources": [
+    {
+      "id": "shared-reference-offset",
+      "variance": 4,
+      "common_cause_id": "reference-standard:r1"
+    },
+    {
+      "id": "gauge-a-repeatability",
+      "variance": 1,
+      "common_cause_id": null
+    },
+    {
+      "id": "gauge-b-repeatability",
+      "variance": 1,
+      "common_cause_id": null
+    }
+  ],
+  "primitive_covariance_nm2": [
+    [
+      4,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      0
+    ],
+    [
+      0,
+      0,
+      1
+    ]
+  ],
+  "outputs": [
+    {
+      "id": "gauge-a-result",
+      "loading": [
+        1,
+        1,
+        0
+      ]
+    },
+    {
+      "id": "gauge-b-result",
+      "loading": [
+        1,
+        0,
+        1
+      ]
+    }
+  ],
+  "expected": {
+    "output_covariance_nm2": [
+      [
+        5,
+        4
+      ],
+      [
+        4,
+        5
+      ]
+    ],
+    "standard_uncertainties_nm": [
+      2.23606797749979,
+      2.23606797749979
+    ],
+    "cross_output_correlation": 0.8,
+    "difference_variance_nm2": 2,
+    "difference_standard_uncertainty_nm": 1.4142135623730951,
+    "naive_independent_difference_variance_nm2": 10
+  },
+  "invariants": [
+    "The shared reference uncertainty remains correlated across both gauge outputs.",
+    "Each output's signed source contributions sum to its marginal variance.",
+    "Permuting primitive source order and permuting covariance/loadings consistently leaves joint output covariance invariant."
+  ]
+}
