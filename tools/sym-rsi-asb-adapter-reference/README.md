@@ -48,3 +48,24 @@ There are 38 authored Rust tests: 24 public API contract tests, nine job-lifecyc
 - No campaign is run, no benchmark is submitted, and no scientific-discovery or R4 claim is made by these tools.
 - The crate is intentionally outside the production Cargo workspace. It introduces no production network client, evaluator, receipt/signing service, scheduler, memory service or promotion authority.
 - No Rust compilation, formatting, Clippy, unit-test or CI pass is claimed until those commands execute on a Rust toolchain.
+
+
+## Append-only attempt and cost ledger
+
+The standalone adapter contract now includes `src/attempt_ledger.rs`. It composes with the existing `job_lifecycle.rs` `JobStatus` semantics rather than implementing a second job state machine.
+
+Each logical attempt retains:
+- not-submitted and preflight-rejected candidate actions;
+- Lab API rejected requests;
+- accepted jobs observed as queued/running/completed/failed;
+- client-side timeout and abort outcomes, retaining last observed job state when available;
+- exact request payload digest, Lab response receipt, job identity and validated completed-result manifest; and
+- a per-attempt cost receipt with explicit Complete / Partial / Unknown dimensions.
+
+Unknown cost is not zero: each cost dimension is an `Option<u64>`, so `Some(0)` means measured zero and `None` means unavailable. The seven cost dimensions are inference tokens, CPU time, accelerator time, wall time, experiment units, data cost in micro-USD and human review time. The ledger rejects false Complete/Partial/Unknown labels.
+
+The ledger validator enforces one-based contiguous attempt ordinals within each stage, monotonically ordered stages, unique attempt IDs and unique accepted job IDs. It permits retries with the same payload digest as distinct attempt IDs. It uses the canonical `JobStatus` type for Lab jobs; a completed job must also link to a result-manifest digest validated by the existing API contract.
+
+`AttemptLedgerV1::canonical_sha256()` returns a domain-separated SHA-256 over deterministic serialized ledger fields. **This is an integrity commitment only:** it does not authenticate the adapter, prove that no attempt was omitted, meter costs, or verify hidden truth. The future execution/receipt layer must authenticate the adapter identity and reconcile the complete ledger against the authoritative Lab API campaign ledger before calling the denominator complete.
+
+Thirteen focused unit tests are authored for the new attempt-ledger module. The pre-existing manifest, Lab API and job-lifecycle tests remain in their original modules. This is still an offline contract crate: it performs no HTTP requests and does not execute AS-Bench campaigns.
