@@ -345,6 +345,7 @@ pub enum AttemptLedgerError {
     DuplicateAttemptId,
     DuplicateCostReceipt,
     LabJobIdReusedAcrossStages,
+    IdempotentJobAttemptMismatch,
     InvalidCampaignLifecycle,
     NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
 }
@@ -402,6 +403,8 @@ impl AttemptLedgerV1 {
         let mut attempt_ids = BTreeSet::new();
         let mut cost_receipt_ids = BTreeSet::new();
         let mut job_stage_by_id = BTreeMap::<&str, u32>::new();
+        let mut completed_job_payloads =
+            BTreeMap::<(u32, &str), (&str, &str)>::new();
         let mut next_index = BTreeMap::<u32, u32>::new();
         let mut previous_stage = 0_u32;
         for attempt in &self.attempts {
@@ -425,6 +428,24 @@ impl AttemptLedgerV1 {
                     .is_some_and(|prior_stage| prior_stage != attempt.stage)
                 {
                     return Err(AttemptLedgerError::LabJobIdReusedAcrossStages);
+                }
+                if attempt.disposition == AttemptDisposition::JobObserved
+                    && attempt.job_status == Some(JobStatus::Completed)
+                {
+                    let result_manifest = attempt
+                        .result_manifest_sha256
+                        .as_deref()
+                        .ok_or(AttemptLedgerError::MissingResultManifest)?;
+                    let identity = (
+                        attempt.request_payload_sha256.as_str(),
+                        result_manifest,
+                    );
+                    if completed_job_payloads
+                        .insert((attempt.stage, job_id), identity)
+                        .is_some_and(|previous| previous != identity)
+                    {
+                        return Err(AttemptLedgerError::IdempotentJobAttemptMismatch);
+                    }
                 }
             }
             let expected = next_index
@@ -686,6 +707,40 @@ mod tests {
         let mut value = ledger(vec![first, replay]);
         value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
         assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn idempotent_attempts_must_bind_the_same_request_and_result() {
+        let mut first = attempt(AttemptDisposition::JobObserved);
+        observe(&mut first, JobStatus::Completed, 100, "receipt:first", h('d'));
+        first.job_id = Some("job-idempotent".into());
+        first.result_manifest_sha256 = Some(h('e'));
+
+        let mut replay = first.clone();
+        replay.attempt_id = "attempt-2".into();
+        replay.attempt_index = 2;
+        replay.job_status_observations.clear();
+        observe(&mut replay, JobStatus::Completed, 150, "receipt:replay", h('f'));
+        replay.cost_receipt.receipt_ref = "cost:attempt-2".into();
+        assert!(ledger(vec![first.clone(), replay.clone()]).validate().is_ok());
+
+        replay.result_manifest_sha256 = Some(h('9'));
+        assert_eq!(
+            ledger(vec![first.clone(), replay]).validate(),
+            Err(AttemptLedgerError::IdempotentJobAttemptMismatch)
+        );
+
+        let mut changed_request = first.clone();
+        changed_request.attempt_id = "attempt-3".into();
+        changed_request.attempt_index = 2;
+        changed_request.request_payload_sha256 = h('8');
+        changed_request.job_status_observations.clear();
+        observe(&mut changed_request, JobStatus::Completed, 160, "receipt:changed", h('a'));
+        changed_request.cost_receipt.receipt_ref = "cost:attempt-3".into();
+        assert_eq!(
+            ledger(vec![first, changed_request]).validate(),
+            Err(AttemptLedgerError::IdempotentJobAttemptMismatch)
+        );
     }
 
     #[test]
