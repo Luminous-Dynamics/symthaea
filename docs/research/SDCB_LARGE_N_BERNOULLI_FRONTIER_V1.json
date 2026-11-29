@@ -1,0 +1,64 @@
+{
+  "schema": "sdcb-large-n-bernoulli-frontier-verifier-v1",
+  "status": "standalone arbitrary-precision Rust reference authored; compilation and CI pending",
+  "purpose": "independently recompute exact randomized Neyman-Pearson size/power and minimum n for the seven symmetric Bernoulli TV-radius checkpoints, beyond the i128 small-n implementation limit",
+  "arithmetic": {
+    "representation": "little-endian base-1e9 unsigned limbs",
+    "recurrence": "integer binomial mass recurrence M[k+1]=M[k]*(n-k)*a/((k+1)*(d-a)), exact small-integer division",
+    "alpha": "1/20",
+    "target_power": "4/5",
+    "boundary_randomization": "exact rational from H0 upper-tail mass and boundary mass",
+    "verification": "recompute exact size, power-at-n threshold, and n-1 predecessor failure"
+  },
+  "checkpoints": [
+    {
+      "epsilon_hi": "0/1",
+      "null_probability": "1/4",
+      "alternative_probability": "3/4",
+      "expected_minimum_n": 6
+    },
+    {
+      "epsilon_hi": "1/20",
+      "null_probability": "3/10",
+      "alternative_probability": "7/10",
+      "expected_minimum_n": 10
+    },
+    {
+      "epsilon_hi": "1/12",
+      "null_probability": "1/3",
+      "alternative_probability": "2/3",
+      "expected_minimum_n": 14
+    },
+    {
+      "epsilon_hi": "3/20",
+      "null_probability": "2/5",
+      "alternative_probability": "3/5",
+      "expected_minimum_n": 39
+    },
+    {
+      "epsilon_hi": "1/5",
+      "null_probability": "9/20",
+      "alternative_probability": "11/20",
+      "expected_minimum_n": 154
+    },
+    {
+      "epsilon_hi": "9/40",
+      "null_probability": "19/40",
+      "alternative_probability": "21/40",
+      "expected_minimum_n": 619
+    },
+    {
+      "epsilon_hi": "6/25",
+      "null_probability": "49/100",
+      "alternative_probability": "51/100",
+      "expected_minimum_n": 3864
+    }
+  ],
+  "claim_boundary": [
+    "Synthetic Bernoulli channel only.",
+    "No continuous Gaussian guarantee or physical sensor result.",
+    "No anytime-valid process is generated at the large n checkpoints; induced sequential-process regression remains the existing small-n track.",
+    "Arbitrary precision implementation is authored but not compiled or hosted-CI qualified."
+  ],
+  "authored_rust_tests": 7
+}
