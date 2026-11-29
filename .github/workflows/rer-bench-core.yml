@@ -1,0 +1,36 @@
+name: RER-Bench Deterministic Core
+
+on:
+  push:
+    branches:
+      - research/rer-bench-kernel-v0-1
+    paths:
+      - "research/rer-bench-core/**"
+      - ".github/workflows/rer-bench-core.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/rer-bench-core/**"
+      - ".github/workflows/rer-bench-core.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deterministic-core:
+    name: Rust 1.96 RER-Bench deterministic reference
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.96
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+          components: clippy, rustfmt
+      - name: Check formatting
+        run: cargo fmt --manifest-path research/rer-bench-core/Cargo.toml -- --check
+      - name: Run deterministic contract tests
+        run: cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
