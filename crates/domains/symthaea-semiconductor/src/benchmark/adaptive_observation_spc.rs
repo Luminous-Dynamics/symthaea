@@ -536,33 +536,104 @@ mod tests {
         );
     }
 
+    /// Independent closed form for a threshold-two monitor with two
+    /// inspection probabilities (before/after the first positive).
+    fn threshold_two_change_point_closed_form(
+        horizon: u64,
+        change_point: u64,
+        p0: f64,
+        p1: f64,
+        pi_zero: f64,
+        pi_one: f64,
+    ) -> (f64, f64, f64, f64, f64) {
+        let geometric_sum = |ratio: f64, count: u64| {
+            if (1.0 - ratio).abs() <= f64::EPSILON {
+                count as f64
+            } else {
+                (1.0 - ratio.powf(count as f64)) / (1.0 - ratio)
+            }
+        };
+
+        let pre_count = change_point - 1;
+        let x0 = 1.0 - pi_zero * p0;
+        let y0 = 1.0 - pi_one * p0;
+        let pre_state_zero = x0.powf(pre_count as f64);
+        let pre_state_one = if (pi_one - pi_zero).abs() <= f64::EPSILON {
+            pre_count as f64 * pi_zero * p0
+                * x0.powf(pre_count.saturating_sub(1) as f64)
+        } else {
+            pi_zero / (pi_one - pi_zero)
+                * (pre_state_zero - y0.powf(pre_count as f64))
+        };
+        let survival_at_change = pre_state_zero + pre_state_one;
+        let pre_change_alarm = 1.0 - survival_at_change;
+
+        let post_count = horizon - change_point + 1;
+        let x1 = 1.0 - pi_zero * p1;
+        let y1 = 1.0 - pi_one * p1;
+        let first_positive = pi_zero * p1;
+        let x_power = x1.powf(post_count as f64);
+        let y_power = y1.powf(post_count as f64);
+        let state_zero_end = pre_state_zero * x_power;
+        let state_one_end = pre_state_one * y_power
+            + pre_state_zero * first_positive * (x_power - y_power) / (x1 - y1);
+        let detection_given_survival =
+            1.0 - (state_zero_end + state_one_end) / survival_at_change;
+
+        let sum_x = geometric_sum(x1, post_count);
+        let sum_y = geometric_sum(y1, post_count);
+        let sum_state_zero = pre_state_zero * sum_x;
+        let sum_state_one = pre_state_one * sum_y
+            + pre_state_zero * first_positive * (sum_x - sum_y) / (x1 - y1);
+        let expected_exposure_given_survival =
+            (sum_state_zero + sum_state_one) / survival_at_change;
+        let expected_inspections_given_survival =
+            (pi_zero * sum_state_zero + pi_one * sum_state_one) / survival_at_change;
+
+        (
+            pre_change_alarm,
+            survival_at_change,
+            detection_given_survival,
+            expected_exposure_given_survival,
+            expected_inspections_given_survival,
+        )
+    }
+
     #[test]
     fn post_change_detection_is_conditioned_on_surviving_prechange() {
-        let mut candidate = input(vec![0.5, 0.5]);
+        let mut candidate = input(vec![0.1, 0.8]);
         candidate.horizon_wafers = 100;
+        candidate.in_control_positive_probability = 0.01;
         candidate.out_of_control_positive_probability = Some(0.2);
         candidate.change_point_wafer = Some(51);
         let report = evaluate_aospc_bernoulli_v1(&candidate).unwrap();
-        assert!(report.pre_change_false_alarm_probability.unwrap() > 0.0);
+        let (pre_alarm, survival, detection, expected_exposure, expected_inspections) =
+            threshold_two_change_point_closed_form(100, 51, 0.01, 0.2, 0.1, 0.8);
         assert!(
-            report
-                .post_change_detection_probability_given_survival
-                .unwrap()
-                > 0.0
-        );
-        assert!(report.survival_probability_at_change_point.unwrap() > 0.0);
-        assert!(
-            report
-                .expected_post_change_exposure_wafers_until_alarm_or_horizon
-                .unwrap()
-                > 0.0
+            (report.pre_change_false_alarm_probability.unwrap() - pre_alarm).abs() < 1.0e-12
         );
         assert!(
-            report
-                .expected_post_change_inspections_until_alarm_or_horizon
-                .unwrap()
-                > 0.0
+            (report.survival_probability_at_change_point.unwrap() - survival).abs() < 1.0e-12
         );
+        assert!(
+            (report.post_change_detection_probability_given_survival.unwrap() - detection).abs()
+                < 1.0e-12
+        );
+        assert!(
+            (report.expected_post_change_exposure_wafers_until_alarm_or_horizon.unwrap()
+                - expected_exposure)
+                .abs()
+                < 1.0e-12
+        );
+        assert!(
+            (report.expected_post_change_inspections_until_alarm_or_horizon.unwrap()
+                - expected_inspections)
+                .abs()
+                < 1.0e-12
+        );
+        assert!((detection - 0.6007302877697962).abs() < 1.0e-12);
+        assert!((expected_exposure - 34.25450811086638).abs() < 1.0e-12);
+        assert!((expected_inspections - 6.053645820079496).abs() < 1.0e-12);
     }
 
     #[test]
