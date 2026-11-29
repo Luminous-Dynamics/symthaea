@@ -246,7 +246,7 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
         scenario.failure_codes.sort();
         scenario.failure_codes.dedup();
     }
-    normalized.sort_by(|left, right| left.scenario_id.cmp(&right.scenario_id));
+    normalized.sort_by_key(|scenario| scenario.scenario_id.clone());
 
     let scenario_results: Vec<ScenarioResult> = normalized
         .iter()
@@ -255,6 +255,19 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
                 && scenario.hard_constraints_pass
                 && scenario.required_claims_supported;
 
+            let mut failure_codes = scenario.failure_codes.clone();
+            if !scenario.evidence_complete {
+                failure_codes.push("evidence_incomplete".to_string());
+            }
+            if !scenario.hard_constraints_pass {
+                failure_codes.push("hard_constraint_failed".to_string());
+            }
+            if !scenario.required_claims_supported {
+                failure_codes.push("required_claim_not_supported".to_string());
+            }
+            failure_codes.sort();
+            failure_codes.dedup();
+
             ScenarioResult {
                 scenario_id: scenario.scenario_id.clone(),
                 hypothesis_ids: scenario.hypothesis_ids.clone(),
@@ -262,7 +275,7 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
                 hard_constraints_pass: scenario.hard_constraints_pass,
                 required_claims_supported: scenario.required_claims_supported,
                 feasible,
-                failure_codes: scenario.failure_codes.clone(),
+                failure_codes,
             }
         })
         .collect();
