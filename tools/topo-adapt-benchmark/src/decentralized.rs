@@ -185,14 +185,14 @@ impl TwoAgentGame {
 
             let mut observations = BTreeSet::new();
             for observation_id in &agent.observation_ids {
-                if observation_id.trim().is_empty() || !observations.insert(observation_id) {
+                if observation_id.trim().is_empty() || !observations.insert(observation_id.clone()) {
                     return Err(format!("agent_{}_invalid_or_duplicate_observation", agent.id));
                 }
             }
 
             let mut action_ids = BTreeSet::new();
             for action in &agent.actions {
-                if action.id.trim().is_empty() || !action_ids.insert(&action.id) {
+                if action.id.trim().is_empty() || !action_ids.insert(action.id.clone()) {
                     return Err(format!("agent_{}_invalid_or_duplicate_action", agent.id));
                 }
             }
@@ -202,8 +202,8 @@ impl TwoAgentGame {
             for message in &agent.outgoing_messages {
                 if message.id.trim().is_empty()
                     || message.payload_id.trim().is_empty()
-                    || !message_ids.insert(&message.id)
-                    || !payload_ids.insert(&message.payload_id)
+                    || !message_ids.insert(message.id.clone())
+                    || !payload_ids.insert(message.payload_id.clone())
                     || !observations.contains(&message.observation_id)
                 {
                     return Err(format!("agent_{}_invalid_message_catalog", agent.id));
@@ -215,7 +215,7 @@ impl TwoAgentGame {
         let mut initial_count = 0usize;
         let mut terminal_count = 0usize;
         for state in &self.states {
-            if state.id.trim().is_empty() || !state_ids.insert(&state.id) {
+            if state.id.trim().is_empty() || !state_ids.insert(state.id.clone()) {
                 return Err("invalid_or_duplicate_state_id".to_string());
             }
             if state.central_observation_id.trim().is_empty() {
@@ -269,7 +269,7 @@ impl TwoAgentGame {
                 let mut disturbance_ids = BTreeSet::new();
                 for outcome in &transition.outcomes {
                     if outcome.disturbance_id.trim().is_empty()
-                        || !disturbance_ids.insert(&outcome.disturbance_id)
+                        || !disturbance_ids.insert(outcome.disturbance_id.clone())
                     {
                         return Err(format!("{}:invalid_or_duplicate_disturbance_id", state.id));
                     }
