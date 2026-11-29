@@ -51,6 +51,7 @@ pub enum EventKind {
     DependencyChanged,
     AuthorityExpired,
     AuthorityRevoked,
+    AuthorityScopeChanged,
     SourceCorrected,
     SourceRetracted,
     EnvironmentDrift,
@@ -120,6 +121,8 @@ pub struct RevalidationEvidence {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UseRequest {
+    pub claim_id: String,
+    pub claim_revision: String,
     pub scope_id: String,
     pub graph_revision: String,
     pub observed_event_frontier: u64,
@@ -145,6 +148,7 @@ pub enum LifecycleError {
     UnknownPredicate(String),
     ClaimMismatch,
     ScopeMismatch,
+    ClaimRevisionMismatch,
     StaleEventFrontier {
         expected: u64,
         actual: u64,
@@ -367,20 +371,21 @@ impl ClaimState {
                     EventKind::AuthorityRevoked => {
                         PredicateDisposition::RevokedOrWithdrawn
                     }
-                    EventKind::CounterexampleAdmitted
-                    | EventKind::IncidentUnresolved => {
+                    EventKind::AuthorityExpired
+                    | EventKind::AuthorityScopeChanged
+                    | EventKind::SourceRetracted
+                    | EventKind::CounterexampleAdmitted
+                    | EventKind::IncidentUnresolved
+                    | EventKind::VerifierChanged
+                    | EventKind::ObserverDowngraded => {
                         PredicateDisposition::SuspendedPendingEvidence
                     }
                     EventKind::NoImpactChange => {
                         return Err(LifecycleError::InvalidImpactForEventKind);
                     }
                     EventKind::DependencyChanged
-                    | EventKind::AuthorityExpired
                     | EventKind::SourceCorrected
-                    | EventKind::SourceRetracted
                     | EventKind::EnvironmentDrift
-                    | EventKind::VerifierChanged
-                    | EventKind::ObserverDowngraded
                     | EventKind::SurveillanceDue => {
                         PredicateDisposition::RevalidationRequired
                     }
@@ -483,6 +488,12 @@ impl ClaimState {
     /// revision and event frontier. Any mismatch or non-current predicate
     /// blocks this exact scope.
     pub fn check_use(&self, request: &UseRequest) -> Result<(), LifecycleError> {
+        if request.claim_id != self.claim_id {
+            return Err(LifecycleError::ClaimMismatch);
+        }
+        if request.claim_revision != self.claim_revision {
+            return Err(LifecycleError::ClaimRevisionMismatch);
+        }
         if request.scope_id != self.scope_id {
             return Err(LifecycleError::ScopeMismatch);
         }
@@ -810,6 +821,8 @@ mod tests {
             .expect("valid event");
 
         let request = UseRequest {
+            claim_id: claim.claim_id().to_owned(),
+            claim_revision: claim.claim_revision().to_owned(),
             scope_id: claim.scope_id().to_owned(),
             graph_revision: claim.graph_revision().to_owned(),
             observed_event_frontier: 0,
@@ -928,6 +941,80 @@ mod tests {
         };
 
         assert_eq!(claim.check_use(&request), Err(LifecycleError::ClaimNotCurrent));
+    }
+
+    #[test]
+    fn expired_authority_requires_fresh_owner_disposition() {
+        let mut claim = state();
+        claim.apply_event(&event(
+            "authority-expired",
+            1,
+            EventKind::AuthorityExpired,
+            affected(&["p.authority"]),
+        )).expect("valid expiry");
+
+        let proof = evidence("ordinary-retest", &claim, &["p.authority"]);
+        assert_eq!(
+            claim.apply_revalidation(&proof, POLICY),
+            Err(LifecycleError::PredicateNotRevalidatable("p.authority".to_owned()))
+        );
+        assert_eq!(
+            claim.predicate_disposition("p.authority"),
+            Some(PredicateDisposition::SuspendedPendingEvidence)
+        );
+    }
+
+    #[test]
+    fn retracted_source_requires_replacement_source_admission() {
+        let mut claim = state();
+        claim.apply_event(&event(
+            "source-retracted",
+            1,
+            EventKind::SourceRetracted,
+            affected(&["p.amounts", "p.provenance"]),
+        )).expect("valid source retraction");
+
+        let proof = evidence("transform-only-retest", &claim, &["p.amounts"]);
+        assert_eq!(
+            claim.apply_revalidation(&proof, POLICY),
+            Err(LifecycleError::PredicateNotRevalidatable("p.amounts".to_owned()))
+        );
+        assert_eq!(
+            claim.predicate_disposition("p.provenance"),
+            Some(PredicateDisposition::SuspendedPendingEvidence)
+        );
+    }
+
+    #[test]
+    fn observer_or_verifier_downgrade_suspends_claim_until_trust_is_restored() {
+        for kind in [EventKind::VerifierChanged, EventKind::ObserverDowngraded] {
+            let mut claim = state();
+            claim.apply_event(&event(
+                "trust-change",
+                1,
+                kind,
+                affected(&["p.amounts", "p.provenance", "p.authority"]),
+            )).expect("valid trust downgrade");
+
+            assert_eq!(claim.disposition(), ClaimDisposition::SuspendedPendingEvidence);
+        }
+    }
+
+    #[test]
+    fn point_of_use_binds_exact_claim_revision() {
+        let claim = state();
+        let request = UseRequest {
+            claim_id: claim.claim_id().to_owned(),
+            claim_revision: "claim-v0".to_owned(),
+            scope_id: claim.scope_id().to_owned(),
+            graph_revision: claim.graph_revision().to_owned(),
+            observed_event_frontier: claim.event_frontier(),
+            observer_level: ObserverLevel::L1HostObserved,
+        };
+        assert_eq!(
+            claim.check_use(&request),
+            Err(LifecycleError::ClaimRevisionMismatch)
+        );
     }
 
     #[test]
