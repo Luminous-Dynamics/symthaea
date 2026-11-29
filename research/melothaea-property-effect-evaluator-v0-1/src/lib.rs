@@ -78,6 +78,7 @@ pub struct InterventionBindingV1 {
     pub execution_receipt_sha256: String,
     /// Output of the MEL-HEAR-012 validator, not a replacement for it.
     pub validation_report_sha256: String,
+    pub target_property_id: String,
     pub source_audio_sha256: String,
     pub output_audio_sha256: String,
     pub declared_effect: ExpectedEffectV1,
@@ -362,6 +363,7 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
         (case.measurement.unit.as_str(), "measurement.unit"),
         (case.measurement.measurement_scale.as_str(), "measurement.measurement_scale"),
         (case.measurement.method_id.as_str(), "measurement.method_id"),
+        (case.intervention.target_property_id.as_str(), "intervention.target_property_id"),
     ] {
         check_id(value, field)?;
     }
@@ -385,6 +387,9 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
     }
     if case.expected_effect != case.intervention.declared_effect {
         return Err(EvaluationError::BindingMismatch("intervention.declared_effect"));
+    }
+    if case.property_id != case.intervention.target_property_id {
+        return Err(EvaluationError::BindingMismatch("intervention.target_property_id"));
     }
     if case.intervention.source_audio_sha256 != case.source_window.artifact_sha256 {
         return Err(EvaluationError::BindingMismatch("source audio/window"));
@@ -696,6 +701,16 @@ mod tests {
         case.intervention.output_audio_sha256 =
             "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff".to_owned();
         assert_eq!(evaluate(&case).unwrap_err(), EvaluationError::BindingMismatch("output audio/window"));
+    }
+
+    #[test]
+    fn property_substitution_against_intervention_manifest_is_rejected() {
+        let mut case = base();
+        case.intervention.target_property_id = "chord_quality".to_owned();
+        assert_eq!(
+            evaluate(&case).unwrap_err(),
+            EvaluationError::BindingMismatch("intervention.target_property_id")
+        );
     }
 
     #[test]
