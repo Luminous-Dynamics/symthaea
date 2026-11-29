@@ -281,13 +281,16 @@ A hypothesis is not supported by correlation on the same fixtures used to define
 ## 10. Execution order
 
 1. Keep #14290 and #14346 as exact correctness work; do not add option metrics to their recurrence.
-2. Implement #14318's exact belief/history information-state oracle and independent reference.
-3. Implement #14349's centralized/decentralized policy-tree comparison, delivered-message semantics and TTEV.
-4. Add this specification's exact option-class enumerator only for tiny games, behind explicit state/policy caps.
-5. Add the 18 paired fixtures and negative controls.
-6. Add matched sensing/communication baselines.
-7. Freeze graph-family splits, benchmark manifests and metric estimands before approximate learning.
-8. Transfer the metric contract to one domain only after a named physical/service model and evidence source are available.
+2. Implement #14318's exact belief/history information-state oracle and independent history-tree reference.
+3. Extend #14349's centralized/decentralized policy-tree comparison, delivered-message semantics and separate trajectory-TTEV / policy-exhaustion-TTPE clocks; #14391 is the bounded one-decision starting fixture, not the multi-step endpoint.
+4. Add this specification's exact canonical continuation-option enumeration only for tiny games, behind explicit state/policy caps.
+5. Add the 18 paired fixtures and negative controls, including shared-risk/common-cause and message-deadline controls.
+6. Add matched ask-type, periodic, event-triggered, entropy and decision-focused sensing/communication baselines; reproduce the published stochastic Dec-POMDP lane separately.
+7. Freeze graph-family splits, benchmark manifests, baseline versions and metric estimands before approximate learning.
+8. Develop sound regional/interface composition under #14394 before claiming scale-out from local kernels; reuse SE-RTA and the assumption-bound certificate-lease contract rather than creating new authority or lease systems.
+9. Transfer the metric contract to a hydraulic/utility domain only after a named physical model, simulator reference outputs, operational evidence and independent validation are available.
+
+The future-option metrics are an evaluation layer over the viability and decentralized-policy references, not a replacement for their mathematical semantics. Regional compositional soundness is a separate scale-out problem owned by #14394.
 
 ## 11. Claim boundary
 
