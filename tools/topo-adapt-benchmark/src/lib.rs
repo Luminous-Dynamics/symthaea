@@ -559,6 +559,15 @@ pub use trajectory::{
     ExogenousEventKind, PolicyAction, TickReceipt,
 };
 
+mod decentralized;
+pub use decentralized::{
+    AgentAction, AgentPolicyWitness, AgentSpec, DecentralizedWitness, JointOutcome,
+    JointTransition, MessageOption, OperationalState, TwoAgentGame,
+    TwoAgentViabilityReport, MAX_POLICIES_PER_AGENT, MAX_POLICY_INPUTS_PER_AGENT,
+    MAX_POLICY_PAIRS, MAX_TWO_AGENT_ACTIONS, MAX_TWO_AGENT_MESSAGES,
+    MAX_TWO_AGENT_STATES,
+};
+
 mod viability;
 pub use viability::{
     Action, FiniteHorizonGame, GameState, Outcome, RecoveryLayer, RecoveryReport,
