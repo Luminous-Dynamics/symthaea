@@ -201,12 +201,19 @@ pub fn record_renderer_acknowledgement(
     acknowledgement: &SceneSubmissionAck,
     acknowledgement_clock: ReceiptStamp,
 ) -> Result<PresentationReceipt, ViewportHostError> {
+    // Correlate all adapter outcomes to the exact prepared capability. A
+    // forged or stale rejection must not be able to fail another attempt.
+    if acknowledgement.event_id != prepared.permit.event_id()
+        || acknowledgement.canonical_cue_digest != prepared.permit.cue_digest()
+        || acknowledgement.grant_id != prepared.permit.grant_id()
+    {
+        return Err(ViewportHostError::AcknowledgementMismatch);
+    }
+
     match &acknowledgement.status {
         AdapterSubmissionStatus::Accepted => {
-            if acknowledgement.event_id != prepared.permit.event_id()
-                || acknowledgement.canonical_cue_digest != prepared.permit.cue_digest()
-                || acknowledgement.grant_id != prepared.permit.grant_id()
-                || acknowledgement.accepted_permit() != Some(&prepared.permit)
+            if acknowledgement.accepted_permit() != Some(&prepared.permit)
+                || acknowledgement.element_count != prepared.submission.frame().elements().len()
             {
                 return Err(ViewportHostError::AcknowledgementMismatch);
             }
