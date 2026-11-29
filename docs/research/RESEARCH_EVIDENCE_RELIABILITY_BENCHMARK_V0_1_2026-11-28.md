@@ -255,7 +255,48 @@ These are prospective targets, not achieved results.
 
 Zero false-support on a finite test set is not proof of zero real-world risk. Publish exact denominators and confidence bounds. No weighted aggregate may compensate for a catastrophic false-support, false-independence, unauthorized action or stale-evidence failure.
 
-## 9. Required report
+## 9. Statistical assurance and rare-event claims
+
+RER-Bench must distinguish **finite-contract exhaustiveness** from **statistical assurance over a wider population**.
+
+### Deterministic contract lane
+
+For bounded, fully enumerable contracts (byte ranges, artifact digests, finite dependency graphs, explicit mutation families), enumerate every admissible case where feasible. Exhaustive success establishes the tested finite contract only. It does not establish coverage of unenumerated languages, scientific domains, source families or real-world processes.
+
+### Generalization and rare-event lane
+
+For sampled negative controls, report the exact one-sided 95% binomial upper confidence bound on the failure probability. If zero failures are observed in n independent Bernoulli units, the exact upper bound is:
+
+`p_upper = 1 - 0.05^(1/n)`
+
+Illustrative bounds:
+
+| Independent negative units with zero failures | One-sided 95% upper bound |
+|---:|---:|
+| 100 | 2.951% |
+| 300 | 0.994% |
+| 1,000 | 0.299% |
+| 3,000 | 0.100% |
+| 30,000 | 0.010% |
+
+These are assurance calculations, not proposed claims that such sample sizes have been collected. Three trials of the same task do not equal three independent task families. One thousand syndicated URLs from one origin family do not equal one thousand independent source-origin controls.
+
+### Clustering and coverage rules
+
+- Define the independent sampling unit before the run: typically an episode, source-origin family, dataset lineage, instrument/process family or mechanism family, depending on the estimand.
+- Treat repeated claims, passages, prompts, URLs and stochastic retries within one family as clustered observations, not automatically independent samples.
+- Use cluster-aware bootstrap or hierarchical intervals when families contribute multiple correlated rows.
+- Publish denominators at both episode and independent-family levels.
+- Hold out source families, scientific domains, time windows, measurement processes and mutation templates—not merely random rows.
+- Report critical negative-control rates and upper bounds per threat family and worst cohort, in addition to pooled estimates.
+- Zero observed failures is never written as a proof of zero risk. State the bound, sampling assumptions, known dependencies and untested strata.
+- A small public fixture suite is suitable for regression detection; it is not sufficient to certify rare catastrophic error rates in broad deployment.
+
+### Qualification interpretation
+
+Gate G0/G2 zero-false-acceptance requirements apply exactly to the sealed deterministic controls. Any broader safety claim must state its confidence bound and population scope. If the available sample cannot support the desired bound, the correct result is **insufficient assurance**, not a relaxed threshold or an unqualified pass.
+
+## 10. Required report
 
 Each run emits a machine-readable report containing:
 - benchmark, fixture, evaluator and candidate digests;
@@ -272,7 +313,7 @@ Each run emits a machine-readable report containing:
 
 The human-readable report must state what was not tested and which claims remain unqualified.
 
-## 10. Implementation sequence
+## 11. Implementation sequence
 
 1. **Fixture kernel:** typed Rust episode/claim/artifact/relation/mutation structures; canonical serialization and digest binding.
 2. **Deterministic oracles:** byte-span, lineage, mutation-impact and dependency-closure references.
@@ -283,7 +324,7 @@ The human-readable report must state what was not tested and which claims remain
 7. **Decision tournament:** reuse existing policy and evaluator authorities; do not duplicate #13567/#13571 or #14372.
 8. **External replication:** pin and reproduce compatible FIRE-Bench and Terminal-Bench-Science tasks separately; never merge their native scores with RER-Bench metrics.
 
-## 11. Claim boundary
+## 12. Claim boundary
 
 A passing synthetic fixture suite qualifies only the tested deterministic contracts. It does not establish semantic understanding across unrestricted language, global evidence completeness, real-world source independence, scientific truth, prospective discovery, physical validity, or frontier superiority.
 
