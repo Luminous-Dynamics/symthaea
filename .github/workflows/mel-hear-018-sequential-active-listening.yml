@@ -40,5 +40,7 @@ jobs:
         run: cargo test --locked --all-targets
       - name: Run strict Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
-      - name: Replay XOR complementary-probe fixture
+      - name: Replay XOR complementary-probe planner fixture
         run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-018-xor-complementary-probes-v0-1.json
+      - name: Replay receipt-bound actual-observation state machine
+        run: cargo test --locked --all-targets xor_runtime_replays_actual_receipts_and_replans
