@@ -1,0 +1,49 @@
+name: Sym-RSI ActiveSciBench Adapter
+
+on:
+  push:
+    branches:
+      - research/sym-rsi-activesci-adapter-v0
+    paths:
+      - "tools/sym-rsi-activesci-adapter-reference/**"
+      - ".github/workflows/sym-rsi-activesci-adapter.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "tools/sym-rsi-activesci-adapter-reference/**"
+      - ".github/workflows/sym-rsi-activesci-adapter.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-contract:
+    name: Rust 1.96 offline manifest and query contracts
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Generate isolated lockfile
+        run: cargo generate-lockfile --manifest-path tools/sym-rsi-activesci-adapter-reference/Cargo.toml
+      - name: Verify formatting
+        run: cargo fmt --manifest-path tools/sym-rsi-activesci-adapter-reference/Cargo.toml -- --check
+      - name: Run offline contract tests
+        run: cargo test --manifest-path tools/sym-rsi-activesci-adapter-reference/Cargo.toml --locked --all-targets
+      - name: Strict Clippy
+        run: cargo clippy --manifest-path tools/sym-rsi-activesci-adapter-reference/Cargo.toml --locked --all-targets -- -D warnings
+      - name: Validate exact public fixture pins
+        run: cargo run --manifest-path tools/sym-rsi-activesci-adapter-reference/Cargo.toml --locked
+      - name: Upload generated isolated lockfile
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: activesci-adapter-cargo-lock
+          path: tools/sym-rsi-activesci-adapter-reference/Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
