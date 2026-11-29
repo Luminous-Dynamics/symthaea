@@ -424,6 +424,7 @@ mod tests {
             likelihood_status: LikelihoodStatus::CalibratedInDomain,
             net_decision_value: 25,
             hard_budgets_feasible: true,
+            addresses_scenario_set_gap: false,
             receipt_bound: true,
         }
     }
@@ -649,7 +650,9 @@ mod tests {
             scenario("omega-b", &["phrase-b"], true, true, true),
         ]);
         input.scenario_set_status = ScenarioSetStatus::Incomplete;
-        input.measurement_offer = Some(calibrated_offer());
+        let mut offer = calibrated_offer();
+        offer.addresses_scenario_set_gap = true;
+        input.measurement_offer = Some(offer);
 
         let result = evaluate(&input).expect("valid input");
 
