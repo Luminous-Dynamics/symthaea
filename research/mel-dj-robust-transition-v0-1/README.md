@@ -5,6 +5,7 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 ## Scope
 
 - Evaluates a candidate against an explicit finite set of jointly admissible scenarios.
+- Requires a non-empty admission-receipt reference and an explicit scenario-set status; incomplete/rejected sets cannot yield a qualified result.
 - Keeps hard feasibility separate from required-claim support and soft outcome envelopes.
 - Emits RobustlyQualified, ConditionallyQualified, EvidenceAcquisitionRecommended, or Abstained.
 - Recommends evidence acquisition only for a calibrated, in-domain, receipt-bound action with positive net decision value and all hard resource budgets feasible.
@@ -13,7 +14,7 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 
 ## Non-goals
 
-This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
+This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It checks that the scenario-set admission reference is present but does not authenticate it or independently prove scenario-set completeness. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
 
 The structs are currently adapter-local research types. Before production integration, map them to the canonical source, reference-envelope, likelihood and resource contracts rather than copying those schemas.
 
