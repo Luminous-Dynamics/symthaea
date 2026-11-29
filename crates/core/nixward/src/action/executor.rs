@@ -56,6 +56,8 @@ pub enum NixOSCommand {
     Custom {
         command: String,
         args: Vec<String>,
+        /// Legacy serialized hint only. It is deliberately ignored by
+        /// authorization logic; arbitrary subprocesses are always destructive.
         safety_level: SafetyLevel,
     },
 }
@@ -107,22 +109,17 @@ impl SafetyLevel {
 }
 
 impl NixOSCommand {
-    /// Create a Custom command with auto-classified safety level.
+    /// Construct an arbitrary subprocess request.
     ///
-    /// Uses `classify_command_destructiveness` from `phi_gate` to infer
-    /// the safety level from the command string, rather than requiring
-    /// the caller to specify it manually.
+    /// String-based command classification is not an authorization boundary.
+    /// The legacy safety field is retained in the enum for serialized API
+    /// compatibility, but `safety_level()` always treats custom commands as
+    /// destructive. Prefer typed `NixOSCommand` variants for supported actions.
     pub fn custom_auto(command: &str, args: Vec<String>) -> Self {
-        let full_cmd = if args.is_empty() {
-            command.to_string()
-        } else {
-            format!("{} {}", command, args.join(" "))
-        };
-        let safety_level = super::phi_gate::classify_command_destructiveness(&full_cmd);
         Self::Custom {
             command: command.to_string(),
             args,
-            safety_level,
+            safety_level: SafetyLevel::Destructive,
         }
     }
 
@@ -167,7 +164,9 @@ impl NixOSCommand {
 
             Self::CollectGarbage { .. } => SafetyLevel::Destructive,
 
-            Self::Custom { safety_level, .. } => *safety_level,
+            // Never trust caller-controlled metadata to lower the authority
+            // required for an arbitrary executable/argument vector.
+            Self::Custom { .. } => SafetyLevel::Destructive,
         }
     }
 
@@ -642,6 +641,17 @@ impl NixOSExecutor {
     /// not checked. Only call this when the command was already confirmed by
     /// a real gate elsewhere (e.g. an explicit human approval) — this
     /// function performs no safety check of its own.
+    /// Execute a command after an authorization decision made by a trusted
+    /// external control path (currently the NixWard daemon watchdog).
+    ///
+    /// # Privileged API
+    ///
+    /// This method deliberately bypasses the Φ threshold. Callers MUST perform
+    /// independent human/policy authorization and bind it to the exact target
+    /// and command before calling. It remains public because the daemon is a
+    /// separate binary crate; a signed, target-bound approval receipt is a
+    /// follow-up requirement. Never expose this method directly to untrusted
+    /// model output, plugins or remote clients.
     pub async fn execute_confirmed(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
         let safety = command.safety_level();
         let (cmd, args) = command.to_command();
@@ -783,6 +793,51 @@ impl NixOSExecutor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    #[test]
+    fn custom_commands_cannot_downgrade_authority_with_legacy_safety_field() {
+        let hostile = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "rm -rf /tmp/nixward-test".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+
+        assert_eq!(hostile.safety_level(), SafetyLevel::Destructive);
+        assert_eq!(
+            hostile.safety_level().required_phi(),
+            SafetyLevel::Destructive.required_phi()
+        );
+    }
+
+    #[test]
+    fn custom_auto_never_uses_string_heuristics_as_authority() {
+        let harmless_looking = NixOSCommand::custom_auto(
+            "sh",
+            vec!["-c".into(), "echo list; rm -rf /tmp/nixward-test".into()],
+        );
+        assert_eq!(harmless_looking.safety_level(), SafetyLevel::Destructive);
+    }
+
+    #[tokio::test]
+    async fn custom_readonly_label_cannot_bypass_phi_gate() {
+        let mut executor = NixOSExecutor::new().with_dry_run(true);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "echo this-would-mutate".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+
+        let result = executor.execute(command, 0.2).await;
+        assert!(matches!(
+            result,
+            ExecutionResult::PendingConfirmation {
+                required_phi,
+                ..
+            } if required_phi == SafetyLevel::Destructive.required_phi()
+        ));
+        assert!(executor.history().is_empty());
+    }
 
     #[test]
     fn test_command_safety_levels() {

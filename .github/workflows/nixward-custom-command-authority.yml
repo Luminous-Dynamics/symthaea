@@ -1,0 +1,44 @@
+name: NixWard custom-command authority
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "crates/core/nixward/src/action/executor.rs"
+      - "crates/core/nixward/src/action/plan_executor.rs"
+      - "crates/core/nixward/src/bin/nixward_daemon.rs"
+      - ".github/workflows/nixward-custom-command-authority.yml"
+  push:
+    branches:
+      - "fix/nixward-custom-command-authority-v0-1-20261129"
+    paths:
+      - "crates/core/nixward/src/action/executor.rs"
+      - "crates/core/nixward/src/action/plan_executor.rs"
+      - ".github/workflows/nixward-custom-command-authority.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixward-custom-command-authority-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  custom-command-authority:
+    name: custom-command-authority
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: rustfmt +1.96.0 --check --edition 2024 crates/core/nixward/src/action/executor.rs
+      - name: Run custom-command authority regression tests
+        run: |
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::custom_commands_cannot_downgrade_authority_with_legacy_safety_field
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::custom_auto_never_uses_string_heuristics_as_authority
+          cargo +1.96.0 test --locked -p nixward --lib action::executor::tests::custom_readonly_label_cannot_bypass_phi_gate
