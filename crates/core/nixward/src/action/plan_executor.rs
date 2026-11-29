@@ -122,6 +122,15 @@ impl PlanExecutor {
             .collect()
     }
 
+    /// A plan is successful only when every requested step reached the
+    /// Completed state. Previewed and optional-failed steps are not success.
+    /// The empty plan is a successful no-op by vacuous completion.
+    fn all_steps_completed(&self) -> bool {
+        self.steps
+            .iter()
+            .all(|step| step.status == StepStatus::Completed)
+    }
+
     /// Number of steps in the plan.
     pub fn step_count(&self) -> usize {
         self.steps.len()
@@ -226,7 +235,7 @@ impl PlanExecutor {
 
         PlanExecutionResult {
             steps: results,
-            success: true,
+            success: self.all_steps_completed(),
             completed_count: completed,
             previewed_count: previewed,
             reconciliation_required: false,
@@ -642,6 +651,10 @@ mod tests {
         plan.steps[2].status = StepStatus::Skipped;
 
         assert_eq!(plan.completed_step_indices(), vec![1]);
+        assert!(
+            !plan.all_steps_completed(),
+            "a failed optional step makes the overall plan incomplete"
+        );
     }
 
     #[test]
