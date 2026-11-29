@@ -62,7 +62,7 @@ Exact:
 - total variance: 18 nm²;
 - standard uncertainty: sqrt(18) = 4.2426406871 nm.
 
-First-order linearization at the mean gives variance 16 nm² and misses the 2 nm² curvature contribution (12.5% of the exact variance).
+First-order linearization at the mean gives variance 16 nm² and misses the 2 nm² curvature contribution (11.11% of the exact variance, or 12.5% relative to the linearized estimate).
 
 ### 3.2 Two correlated outputs
 
