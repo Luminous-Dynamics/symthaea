@@ -150,14 +150,33 @@ impl fmt::Display for PlannerError {
             Self::InvalidIdentifier(field) => write!(f, "{field} must not be empty"),
             Self::InvalidDigest(field) => write!(f, "{field} must be lowercase SHA-256"),
             Self::DuplicateIdentifier(field) => write!(f, "duplicate {field}"),
-            Self::InvalidPrior => write!(f, "prior probabilities must be finite, non-negative and sum to one"),
+            Self::InvalidPrior => write!(
+                f,
+                "prior probabilities must be finite, non-negative and sum to one"
+            ),
             Self::InvalidLoss => write!(f, "losses must be finite and non-negative"),
-            Self::InvalidLikelihood => write!(f, "likelihood probabilities must be finite and within [0, 1]"),
-            Self::IncompleteLossMatrix => write!(f, "every decision/hypothesis loss pair must occur exactly once"),
-            Self::IncompleteLikelihoodTable => write!(f, "each action outcome must provide every hypothesis once and outcomes must normalize"),
-            Self::InvalidCost => write!(f, "cost and cost penalty must be finite and strictly positive"),
-            Self::InvalidBudget => write!(f, "resource budget must be finite and strictly positive"),
-            Self::InvalidHorizon => write!(f, "lookahead horizon is outside the bounded v0.1 domain"),
+            Self::InvalidLikelihood => write!(
+                f,
+                "likelihood probabilities must be finite and within [0, 1]"
+            ),
+            Self::IncompleteLossMatrix => write!(
+                f,
+                "every decision/hypothesis loss pair must occur exactly once"
+            ),
+            Self::IncompleteLikelihoodTable => write!(
+                f,
+                "each action outcome must provide every hypothesis once and outcomes must normalize"
+            ),
+            Self::InvalidCost => write!(
+                f,
+                "cost and cost penalty must be finite and strictly positive"
+            ),
+            Self::InvalidBudget => {
+                write!(f, "resource budget must be finite and strictly positive")
+            }
+            Self::InvalidHorizon => {
+                write!(f, "lookahead horizon is outside the bounded v0.1 domain")
+            }
             Self::ResourceLimit => write!(f, "problem exceeds the bounded v0.1 search limits"),
         }
     }
@@ -259,9 +278,18 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
         return Err(PlannerError::InvalidBudget);
     }
 
-    unique(problem.hypotheses.iter().map(|x| x.hypothesis_id.as_str()), "hypothesis_id")?;
-    unique(problem.decisions.iter().map(|x| x.decision_id.as_str()), "decision_id")?;
-    unique(problem.actions.iter().map(|x| x.action_id.as_str()), "action_id")?;
+    unique(
+        problem.hypotheses.iter().map(|x| x.hypothesis_id.as_str()),
+        "hypothesis_id",
+    )?;
+    unique(
+        problem.decisions.iter().map(|x| x.decision_id.as_str()),
+        "decision_id",
+    )?;
+    unique(
+        problem.actions.iter().map(|x| x.action_id.as_str()),
+        "action_id",
+    )?;
 
     let mut hypotheses: Vec<_> = problem.hypotheses.iter().collect();
     hypotheses.sort_by(|a, b| a.hypothesis_id.cmp(&b.hypothesis_id));
@@ -273,7 +301,11 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
         return Err(PlannerError::InvalidPrior);
     }
 
-    let mut decisions: Vec<_> = problem.decisions.iter().map(|x| x.decision_id.clone()).collect();
+    let mut decisions: Vec<_> = problem
+        .decisions
+        .iter()
+        .map(|x| x.decision_id.clone())
+        .collect();
     decisions.sort();
 
     let mut loss_map = BTreeMap::new();
@@ -283,13 +315,15 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
         if !entry.loss.is_finite() || entry.loss < 0.0 {
             return Err(PlannerError::InvalidLoss);
         }
-        if !decisions.contains(&entry.decision_id)
-            || !hypothesis_ids.contains(&entry.hypothesis_id)
+        if !decisions.contains(&entry.decision_id) || !hypothesis_ids.contains(&entry.hypothesis_id)
         {
             return Err(PlannerError::IncompleteLossMatrix);
         }
         if loss_map
-            .insert((entry.decision_id.clone(), entry.hypothesis_id.clone()), entry.loss)
+            .insert(
+                (entry.decision_id.clone(), entry.hypothesis_id.clone()),
+                entry.loss,
+            )
             .is_some()
         {
             return Err(PlannerError::DuplicateIdentifier("loss_pair"));
@@ -317,7 +351,10 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
         if action.outcomes.is_empty() || action.outcomes.len() > MAX_OUTCOMES {
             return Err(PlannerError::ResourceLimit);
         }
-        unique(action.outcomes.iter().map(|x| x.outcome_id.as_str()), "outcome_id")?;
+        unique(
+            action.outcomes.iter().map(|x| x.outcome_id.as_str()),
+            "outcome_id",
+        )?;
 
         let mut canonical_outcomes = Vec::new();
         for outcome in &action.outcomes {
@@ -332,16 +369,16 @@ fn canonicalize(problem: &ProblemV1) -> Result<CanonicalProblem, PlannerError> {
                 .likelihoods
                 .iter()
                 .map(|entry| {
-                    if !entry.probability.is_finite()
-                        || !(0.0..=1.0).contains(&entry.probability)
-                    {
+                    if !entry.probability.is_finite() || !(0.0..=1.0).contains(&entry.probability) {
                         return Err(PlannerError::InvalidLikelihood);
                     }
                     Ok((entry.hypothesis_id.as_str(), entry.probability))
                 })
                 .collect::<Result<_, PlannerError>>()?;
             if likelihood_map.len() != hypothesis_ids.len()
-                || hypothesis_ids.iter().any(|id| !likelihood_map.contains_key(id.as_str()))
+                || hypothesis_ids
+                    .iter()
+                    .any(|id| !likelihood_map.contains_key(id.as_str()))
             {
                 return Err(PlannerError::IncompleteLikelihoodTable);
             }
@@ -431,9 +468,7 @@ fn solve(
 
     let mut best = stop;
     for (action_index, action) in problem.actions.iter().enumerate() {
-        if used_actions & (1_u64 << action_index) != 0
-            || action.cost > remaining_budget + EPS
-        {
+        if used_actions & (1_u64 << action_index) != 0 || action.cost > remaining_budget + EPS {
             continue;
         }
         let mut branches = Vec::new();
@@ -597,7 +632,10 @@ mod tests {
         }
         let permuted = plan(&problem).unwrap();
         assert_eq!(original.plan, permuted.plan);
-        assert_eq!(original.expected_decision_risk, permuted.expected_decision_risk);
+        assert_eq!(
+            original.expected_decision_risk,
+            permuted.expected_decision_risk
+        );
         assert_eq!(original.expected_total_cost, permuted.expected_total_cost);
     }
 
@@ -606,13 +644,25 @@ mod tests {
         let mut problem = fixture();
         problem.task_id = "redundant-probe-control".to_owned();
         for (index, hypothesis) in problem.hypotheses.iter().enumerate() {
-            let bit1 = if hypothesis.hypothesis_id.ends_with("00") || hypothesis.hypothesis_id.ends_with("01") { 0 } else { 1 };
+            let bit1 = if hypothesis.hypothesis_id.ends_with("00")
+                || hypothesis.hypothesis_id.ends_with("01")
+            {
+                0
+            } else {
+                1
+            };
             let decision = if bit1 == 0 { "xor_0" } else { "xor_1" };
             let other = if bit1 == 0 { "xor_1" } else { "xor_0" };
             let _ = index;
             for loss in &mut problem.losses {
                 if loss.hypothesis_id == hypothesis.hypothesis_id {
-                    loss.loss = if loss.decision_id == decision { 0.0 } else if loss.decision_id == other { 1.0 } else { 1.0 };
+                    loss.loss = if loss.decision_id == decision {
+                        0.0
+                    } else if loss.decision_id == other {
+                        1.0
+                    } else {
+                        1.0
+                    };
                 }
             }
         }
@@ -629,32 +679,82 @@ mod tests {
         let mut problem = fixture();
         problem.task_id = "cost-trap".to_owned();
         problem.hypotheses = vec![
-            HypothesisV1 { hypothesis_id: "no".to_owned(), prior: 0.5 },
-            HypothesisV1 { hypothesis_id: "yes".to_owned(), prior: 0.5 },
+            HypothesisV1 {
+                hypothesis_id: "no".to_owned(),
+                prior: 0.5,
+            },
+            HypothesisV1 {
+                hypothesis_id: "yes".to_owned(),
+                prior: 0.5,
+            },
         ];
-        problem.decisions = vec![DecisionV1 { decision_id: "no".to_owned() }, DecisionV1 { decision_id: "yes".to_owned() }];
+        problem.decisions = vec![
+            DecisionV1 {
+                decision_id: "no".to_owned(),
+            },
+            DecisionV1 {
+                decision_id: "yes".to_owned(),
+            },
+        ];
         problem.losses = vec![
-            LossEntryV1 { decision_id: "no".to_owned(), hypothesis_id: "no".to_owned(), loss: 0.0 },
-            LossEntryV1 { decision_id: "no".to_owned(), hypothesis_id: "yes".to_owned(), loss: 1.0 },
-            LossEntryV1 { decision_id: "yes".to_owned(), hypothesis_id: "no".to_owned(), loss: 1.0 },
-            LossEntryV1 { decision_id: "yes".to_owned(), hypothesis_id: "yes".to_owned(), loss: 0.0 },
+            LossEntryV1 {
+                decision_id: "no".to_owned(),
+                hypothesis_id: "no".to_owned(),
+                loss: 0.0,
+            },
+            LossEntryV1 {
+                decision_id: "no".to_owned(),
+                hypothesis_id: "yes".to_owned(),
+                loss: 1.0,
+            },
+            LossEntryV1 {
+                decision_id: "yes".to_owned(),
+                hypothesis_id: "no".to_owned(),
+                loss: 1.0,
+            },
+            LossEntryV1 {
+                decision_id: "yes".to_owned(),
+                hypothesis_id: "yes".to_owned(),
+                loss: 0.0,
+            },
         ];
         let make_action = |id: &str, cost: f64, accuracy: f64| ActionV1 {
             action_id: id.to_owned(),
             cost,
             likelihood_model_sha256: "dd".repeat(32),
             outcomes: vec![
-                OutcomeV1 { outcome_id: "no".to_owned(), likelihoods: vec![
-                    LikelihoodV1 { hypothesis_id: "no".to_owned(), probability: accuracy },
-                    LikelihoodV1 { hypothesis_id: "yes".to_owned(), probability: 1.0 - accuracy },
-                ]},
-                OutcomeV1 { outcome_id: "yes".to_owned(), likelihoods: vec![
-                    LikelihoodV1 { hypothesis_id: "no".to_owned(), probability: 1.0 - accuracy },
-                    LikelihoodV1 { hypothesis_id: "yes".to_owned(), probability: accuracy },
-                ]},
+                OutcomeV1 {
+                    outcome_id: "no".to_owned(),
+                    likelihoods: vec![
+                        LikelihoodV1 {
+                            hypothesis_id: "no".to_owned(),
+                            probability: accuracy,
+                        },
+                        LikelihoodV1 {
+                            hypothesis_id: "yes".to_owned(),
+                            probability: 1.0 - accuracy,
+                        },
+                    ],
+                },
+                OutcomeV1 {
+                    outcome_id: "yes".to_owned(),
+                    likelihoods: vec![
+                        LikelihoodV1 {
+                            hypothesis_id: "no".to_owned(),
+                            probability: 1.0 - accuracy,
+                        },
+                        LikelihoodV1 {
+                            hypothesis_id: "yes".to_owned(),
+                            probability: accuracy,
+                        },
+                    ],
+                },
             ],
         };
-        problem.actions = vec![make_action("expensive-perfect", 10.0, 1.0), make_action("cheap-90", 1.0, 0.9)];
+        problem.actions = vec![
+            make_action("expensive-perfect", 10.0, 1.0),
+            make_action("cheap-90", 1.0, 0.9),
+        ];
         problem.resource_budget = 10.0;
         problem.max_steps = 1;
         let result = plan(&problem).unwrap();
@@ -684,7 +784,10 @@ mod tests {
     fn invalid_action_digest_rejects() {
         let mut problem = fixture();
         problem.actions[0].likelihood_model_sha256 = "not-a-digest".to_owned();
-        assert_eq!(plan(&problem), Err(PlannerError::InvalidDigest("likelihood_model_sha256")));
+        assert_eq!(
+            plan(&problem),
+            Err(PlannerError::InvalidDigest("likelihood_model_sha256"))
+        );
     }
 
     #[test]
@@ -692,14 +795,18 @@ mod tests {
         let mut problem = fixture();
         problem.actions[0].action_id = "same".to_owned();
         problem.actions[1].action_id = "same".to_owned();
-        assert_eq!(plan(&problem), Err(PlannerError::DuplicateIdentifier("action_id")));
+        assert_eq!(
+            plan(&problem),
+            Err(PlannerError::DuplicateIdentifier("action_id"))
+        );
     }
 
     #[test]
     fn unknown_json_fields_reject_during_deserialization() {
         let mut value: Value = serde_json::from_str(include_str!(
             "../../../benchmarks/mel/fixtures/mel-hear-018-xor-complementary-probes-v0-1.json"
-        )).unwrap();
+        ))
+        .unwrap();
         value["future_outcome_leak"] = Value::Bool(true);
         assert!(serde_json::from_value::<ProblemV1>(value).is_err());
     }
