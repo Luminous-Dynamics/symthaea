@@ -920,18 +920,58 @@ mod tests {
 
     #[test]
     fn campaign_rejects_duplicate_job_receipts_and_duplicate_payloads() {
-        let batch = batch();
-        let mut value = campaign(&batch);
+        let first_batch = batch();
+        let mut second_batch = first_batch.clone();
+        second_batch.stage = 2;
+        let mut value = campaign(&first_batch);
+        let first_job_ref = value.stage_receipts[0].lab_job_receipt_ref.clone();
+        let second_attempt = AsBenchAttemptReceiptRefV1 {
+            attempt_id: "attempt-stage-2-1".into(),
+            stage: 2,
+            attempt_index: 1,
+            request_payload_sha256: second_batch.payload_sha256().unwrap(),
+            disposition: AsBenchAttemptDisposition::Completed,
+            lab_job_receipt_ref: Some("asb-lab-job:job-2".into()),
+            lab_job_receipt_sha256: Some(h('6')),
+            result_manifest_sha256: Some(h('7')),
+            cost_receipt_ref: "cost:attempt-stage-2-1".into(),
+            cost_receipt_sha256: h('8'),
+            cost_completeness: CostCompleteness::Partial,
+            terminal_reason: None,
+        };
         value.expected_stage_count = 2;
-        let mut second = value.stage_receipts[0].clone();
-        second.stage = 2;
-        second.lab_job_receipt_ref = "asb-lab-job:job-2".into();
-        value.stage_receipts.push(second.clone());
-        assert!(value.validate().is_err());
-        value.stage_receipts[1].request_payload_sha256 = h('9');
-        value.stage_receipts[1].lab_job_receipt_ref =
-            value.stage_receipts[0].lab_job_receipt_ref.clone();
-        assert!(value.validate().is_err());
+        value.attempt_receipts.push(second_attempt.clone());
+        value.stage_receipts.push(AsBenchStageReceiptRefV1 {
+            stage: 2,
+            attempt_id: second_attempt.attempt_id.clone(),
+            request_payload_sha256: second_attempt.request_payload_sha256.clone(),
+            lab_job_receipt_ref: second_attempt.lab_job_receipt_ref.clone().unwrap(),
+            lab_job_receipt_sha256: second_attempt.lab_job_receipt_sha256.clone().unwrap(),
+            result_manifest_sha256: second_attempt.result_manifest_sha256.clone().unwrap(),
+        });
+        value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
+        assert!(value.validate().is_ok());
+
+        let mut duplicate_job = value.clone();
+        duplicate_job.stage_receipts[1].lab_job_receipt_ref = first_job_ref;
+        duplicate_job.attempt_receipts[1].lab_job_receipt_ref =
+            Some(duplicate_job.stage_receipts[1].lab_job_receipt_ref.clone());
+        duplicate_job.attempt_ledger_sha256 = duplicate_job.computed_attempt_ledger_sha256().unwrap();
+        duplicate_job.attempt_ledger_receipt_ledger_sha256 =
+            duplicate_job.attempt_ledger_sha256.clone();
+        assert!(duplicate_job.validate().is_err());
+
+        let mut duplicate_payload = value;
+        duplicate_payload.stage_receipts[1].request_payload_sha256 =
+            duplicate_payload.stage_receipts[0].request_payload_sha256.clone();
+        duplicate_payload.attempt_receipts[1].request_payload_sha256 =
+            duplicate_payload.attempt_receipts[0].request_payload_sha256.clone();
+        duplicate_payload.attempt_ledger_sha256 =
+            duplicate_payload.computed_attempt_ledger_sha256().unwrap();
+        duplicate_payload.attempt_ledger_receipt_ledger_sha256 =
+            duplicate_payload.attempt_ledger_sha256.clone();
+        assert!(duplicate_payload.validate().is_err());
     }
 
     #[test]
