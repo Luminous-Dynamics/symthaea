@@ -37,7 +37,12 @@
         "adjustment_profile_sha256",
         "family_adjustment_verifier_receipt_sha256",
         "members",
-        "claim_boundary"
+        "claim_boundary",
+        "adjustment_profile_id",
+        "familywise_alpha",
+        "family_registered_at_unix_ms",
+        "sampling_design_receipt_sha256",
+        "family_verifier_authority_sha256"
       ],
       "properties": {
         "schema_version": {
@@ -161,7 +166,8 @@
               "expected_effect",
               "familywise_qualified",
               "measurement_acquired_at_unix_ms",
-              "canonical_property_query_sha256"
+              "canonical_property_query_sha256",
+              "adjusted_decision_receipt_sha256"
             ],
             "properties": {
               "member_id": {
@@ -215,6 +221,16 @@
               },
               "canonical_property_query_sha256": {
                 "$ref": "#/$defs/sha256"
+              },
+              "adjusted_decision_receipt_sha256": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/sha256"
+                  }
+                ]
               }
             }
           }
@@ -222,6 +238,47 @@
         "claim_boundary": {
           "type": "string",
           "minLength": 1
+        },
+        "adjustment_profile_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "familywise_alpha": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "family_registered_at_unix_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        },
+        "sampling_design_receipt_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "family_verifier_authority_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
         }
       }
     }
