@@ -356,23 +356,27 @@ impl AttemptLedgerV1 {
             next_index.insert(attempt.stage, expected);
         }
 
-        let mut completed_counts = BTreeMap::<u32, usize>::new();
+        let mut completed_jobs = BTreeMap::<u32, BTreeSet<&str>>::new();
         for attempt in &self.attempts {
             if attempt.disposition == AttemptDisposition::JobObserved
                 && attempt.job_status == Some(JobStatus::Completed)
             {
-                *completed_counts.entry(attempt.stage).or_default() += 1;
+                let job_id = attempt
+                    .job_id
+                    .as_deref()
+                    .ok_or(AttemptLedgerError::MissingJobId)?;
+                completed_jobs.entry(attempt.stage).or_default().insert(job_id);
             }
         }
-        if completed_counts.values().any(|count| *count > 1) {
+        if completed_jobs.values().any(|jobs| jobs.len() > 1) {
             return Err(AttemptLedgerError::InvalidCampaignLifecycle);
         }
-        let completed_stages: BTreeSet<u32> = completed_counts.keys().copied().collect();
+        let completed_stages: BTreeSet<u32> = completed_jobs.keys().copied().collect();
         match self.lifecycle_status {
             CampaignLifecycleStatus::AwaitingAdjudication | CampaignLifecycleStatus::Completed => {
                 let expected: BTreeSet<u32> = (1..=self.expected_stage_count).collect();
                 if completed_stages != expected
-                    || completed_counts.values().any(|count| *count != 1)
+                    || completed_jobs.values().any(|jobs| jobs.len() != 1)
                 {
                     return Err(AttemptLedgerError::InvalidCampaignLifecycle);
                 }
@@ -548,6 +552,49 @@ mod tests {
         value.lifecycle_status = CampaignLifecycleStatus::Failed;
         value.terminal_reason = Some("budget exhausted before execution".into());
         assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn idempotent_resubmission_of_one_completed_job_counts_as_one_stage_batch() {
+        let mut first = attempt(AttemptDisposition::JobObserved);
+        first.job_status = Some(JobStatus::Completed);
+        first.lab_receipt_ref = Some("lab-receipt:first".into());
+        first.lab_receipt_sha256 = Some(h('d'));
+        first.job_id = Some("job-idempotent".into());
+        first.result_manifest_sha256 = Some(h('e'));
+
+        let mut replay = first.clone();
+        replay.attempt_id = "attempt-2".into();
+        replay.attempt_index = 2;
+        replay.lab_receipt_ref = Some("lab-receipt:replay".into());
+        replay.lab_receipt_sha256 = Some(h('f'));
+        replay.cost_receipt.receipt_ref = "cost:attempt-2".into();
+
+        let mut value = ledger(vec![first, replay]);
+        value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn two_distinct_completed_lab_jobs_cannot_both_complete_one_stage() {
+        let mut first = attempt(AttemptDisposition::JobObserved);
+        first.job_status = Some(JobStatus::Completed);
+        first.lab_receipt_ref = Some("lab-receipt:first".into());
+        first.lab_receipt_sha256 = Some(h('d'));
+        first.job_id = Some("job-first".into());
+        first.result_manifest_sha256 = Some(h('e'));
+
+        let mut second = first.clone();
+        second.attempt_id = "attempt-2".into();
+        second.attempt_index = 2;
+        second.lab_receipt_ref = Some("lab-receipt:second".into());
+        second.lab_receipt_sha256 = Some(h('f'));
+        second.job_id = Some("job-second".into());
+        second.cost_receipt.receipt_ref = "cost:attempt-2".into();
+
+        let mut value = ledger(vec![first, second]);
+        value.lifecycle_status = CampaignLifecycleStatus::AwaitingAdjudication;
+        assert_eq!(value.validate(), Err(AttemptLedgerError::InvalidCampaignLifecycle));
     }
 
     #[test]
