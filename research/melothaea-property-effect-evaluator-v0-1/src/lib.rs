@@ -554,7 +554,7 @@ mod tests {
 
     fn base() -> PropertyEffectCaseV1 {
         serde_json::from_str(include_str!(
-            "../../../benchmarks/mel/fixtures/mel-hear-022-chord-quality-stay-v0-1.json"
+            "../../../benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json"
         )).expect("known-answer case fixture must parse")
     }
 
