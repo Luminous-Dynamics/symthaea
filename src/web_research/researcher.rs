@@ -297,41 +297,11 @@ impl WebResearcher {
                 .clone()
                 .unwrap_or_else(|| page.candidate.url.clone());
 
-            // The acquisition digest is for the raw fetched response. This
-            // second digest binds the exact normalized parser output referenced
-            // by ExtractedClaim byte offsets. Neither is a durable custody ref.
-            let normalized_body_text_sha256 = sha256_hex(extraction.body_text.as_bytes());
-            let source_record_id = format!(
-                "q{}-s{}-{}",
-                page.candidate.query_rank,
-                page.candidate.source_rank,
-                &normalized_body_text_sha256[..16]
-            );
-            source_extractions.push(SourceExtractionRecord {
-                source_record_id,
-                acquisition_attempt_id: page.receipt.attempt_id.clone(),
-                query_rank: page.candidate.query_rank,
-                source_rank: page.candidate.source_rank,
-                query: page.candidate.query.clone(),
-                requested_url: page.candidate.url.clone(),
-                final_url: page.receipt.final_url.clone(),
-                raw_response_sha256: page.receipt.content_sha256.clone(),
-                raw_response_bytes: page.receipt.captured_bytes,
-                http_content_type: page.receipt.content_type.clone(),
-                normalized_body_text: extraction.body_text.clone(),
-                normalized_body_text_sha256,
-                extractor_version: page.receipt.extractor_version.clone(),
-                title: extraction.title.clone(),
-                summary: extraction.summary.clone(),
-                metadata: SourceExtractionMetadata {
-                    author: extraction.metadata.author.clone(),
-                    published_date: extraction.metadata.date.clone(),
-                    site_name: extraction.metadata.site_name.clone(),
-                    extracted_content_type: format!("{:?}", extraction.metadata.content_type),
-                },
-                claim_spans: extraction.claim_spans.clone(),
-                extraction_quality: extraction.quality,
-            });
+            source_extractions.push(source_extraction_record(
+                &page.candidate,
+                &page.receipt,
+                &extraction,
+            ));
 
             println!(
                 "\x1b[32m    [🧠 EXTRACT] Harvested {} raw claims (Structural Quality: {:.2}) from {}\x1b[0m",
@@ -1692,6 +1662,48 @@ fn status_without_usable_sources(receipts: &[AcquisitionReceipt]) -> ResearchSta
         ResearchStatus::RateLimited
     } else {
         ResearchStatus::RetrievalIncomplete
+    }
+}
+
+/// Build one report-local source record from the exact acquisition and
+/// parser output. Raw response identity remains on the acquisition receipt;
+/// normalized text identity is computed over the string used by claim spans.
+fn source_extraction_record(
+    candidate: &PageCandidate,
+    receipt: &AcquisitionReceipt,
+    extraction: &ExtractedContent,
+) -> SourceExtractionRecord {
+    let normalized_body_text_sha256 = sha256_hex(extraction.body_text.as_bytes());
+    let source_record_id = format!(
+        "q{}-s{}-{}",
+        candidate.query_rank,
+        candidate.source_rank,
+        &normalized_body_text_sha256[..16]
+    );
+    SourceExtractionRecord {
+        source_record_id,
+        acquisition_attempt_id: receipt.attempt_id.clone(),
+        query_rank: candidate.query_rank,
+        source_rank: candidate.source_rank,
+        query: candidate.query.clone(),
+        requested_url: candidate.url.clone(),
+        final_url: receipt.final_url.clone(),
+        raw_response_sha256: receipt.content_sha256.clone(),
+        raw_response_bytes: receipt.captured_bytes,
+        http_content_type: receipt.content_type.clone(),
+        normalized_body_text: extraction.body_text.clone(),
+        normalized_body_text_sha256,
+        extractor_version: receipt.extractor_version.clone(),
+        title: extraction.title.clone(),
+        summary: extraction.summary.clone(),
+        metadata: SourceExtractionMetadata {
+            author: extraction.metadata.author.clone(),
+            published_date: extraction.metadata.date.clone(),
+            site_name: extraction.metadata.site_name.clone(),
+            extracted_content_type: format!("{:?}", extraction.metadata.content_type),
+        },
+        claim_spans: extraction.claim_spans.clone(),
+        extraction_quality: extraction.quality,
     }
 }
 
