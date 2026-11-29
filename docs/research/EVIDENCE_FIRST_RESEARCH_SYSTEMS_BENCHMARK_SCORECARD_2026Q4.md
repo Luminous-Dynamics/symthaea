@@ -631,6 +631,56 @@ The exact-source Rust 1.96 workflow passed Rustfmt, `rustc -D warnings --test`, 
 
 This contract is only a fail-closed reference. It shape-checks receipt hashes but does not authenticate them, verify reviewer authority, prove model adequacy or detect arbitrary dependence. Production integration must place the envelope behind an independent attestation boundary, bind it to exact calibration/test episode custody, and show that an inconclusive/out-of-envelope state cannot authorize a downstream mutation. It does not change production SDCB assessment.
 
+## 10. Adaptive benchmark lifecycle and complete campaign denominators (2026-11-29)
+
+The scientific-agent benchmark lane now needs two lifecycle properties in addition to its frozen task comparisons: protection against benchmark saturation and a denominator that preserves every attempted action/campaign transition.
+
+### 10.1 Immutable anchor plus sealed refresh
+
+AutoSciBench (arXiv:2610.05140, 4 October 2026) explores iterative scientific benchmark generation/refinement to close solver shortcuts as agent capabilities evolve. Its paper reports average solver accuracy reductions of 22.4 and 25.5 percentage points versus human-curated task sets in computational biology and materials science respectively. This is evidence that generated/refined tasks can change benchmark difficulty and discrimination—not proof that a harder task necessarily preserves the intended scientific construct. [AutoSciBench paper](https://arxiv.org/abs/2610.05140)
+
+Use three separate lanes:
+1. **Immutable anchor:** exact task and evaluator versions retained indefinitely for paired longitudinal comparisons.
+2. **Sealed refresh:** new expert-reviewed task concepts/recipes/instances generated from precommitted generator revisions and evaluator-held seeds; publish commitments before the run and reveal reproducibility material after the run.
+3. **Public development/canary:** intentionally visible tasks for implementation and adversarial debugging; never count these as confirmatory transfer.
+
+Never silently replace old tasks or pool refresh scores into the anchor trendline. Compose with AR-5D #9332's concept/recipe/instance separation, evaluator quality #10756, and immutable-anchor/sealed-refresh owner #8771. Do not create a competing generator, oracle, task registry or promotion authority.
+
+A refresh task is admitted only after independent checks for scientific construct continuity, oracle determinacy or intentional non-identifiability, baseline solvability, shortcut resistance, contamination/near-duplicate risk, domain-expert approval and resource feasibility. Lower solver accuracy alone is not an admission criterion. The task generator, solver and sealed oracle must remain separate.
+
+### 10.2 Attempt-complete campaign evidence
+
+For interactive discovery benchmarks such as AS-Bench, score the complete campaign attempt ledger rather than only the final successful stage summary. Every record should preserve:
+- proposed but not submitted actions and preflight rejections;
+- Lab API rejections, accepted submissions and idempotent resubmissions;
+- queued/running jobs, completion, failure, timeout and abort;
+- exact request payload, campaign/stage identity, job receipt and validated result manifest;
+- a cost receipt with `Complete`, `Partial` or `Unknown` completeness; and
+- the reason for terminal failure/abstention where applicable.
+
+The ordered ledger digest and adapter receipt must bind the exact campaign ID, compatibility manifest and attempt-list digest. The independent verifier must retrieve the receipt bytes, recompute the digest, authenticate the adapter identity and reconcile against the authoritative Lab API ledger. A self-consistent hash does not prove that failed records were not omitted.
+
+Report separately:
+- cost per attempted action, per accepted experiment batch, per completed stage, per discovery-gate pass, per learning-gate pass and per dual-gate campaign;
+- failure, retry, timeout, rejected, not-run and unknown-cost rates;
+- discovery and held-out learning gates and their joint pass;
+- false discovery/false unique, calibration, transfer and worst-campaign regression;
+- model, retrieval, coder, compute/energy, measurement, evaluator, retry and human-review costs.
+
+Unknown cost must not be coerced to zero; absent attempts must not disappear from the denominator. A campaign is not a joint pass unless both native discovery and held-out-learning gates pass independently.
+
+### 10.3 AS-Bench 0.1 challenge targets (prospective)
+
+The public AS-Bench leaderboard currently lists ten configurations over six pilot tasks and three trials per task. GPT-6 Astra/Codex is at 72.2% resolution, $190.23 and 557 agent minutes; Opus 5.5/Claude Code is at 66.7%, $172.91 and 1,142 minutes. The benchmark authors caution that small gaps are not meaningful at this trial count. These are whole-system model+agent+tools+harness outcomes, not controller-isolated results. [Official leaderboard](https://asb.open-ssi.org/leaderboard) · [Benchmark methodology](https://asb.open-ssi.org/about)
+
+Prospective Symthaea targets:
+- **Pilot screen:** at least 15/18 joint campaign resolutions (83.3%) on the exact pinned six-task release, while preserving both gates and reporting each campaign; zero campaigns at 0/3.
+- **Confirmatory set:** at least 60 matched campaign trials (10 per campaign) with paired task-family uncertainty, all attempts/costs retained, and a sealed evaluator.
+- **Economic frontier:** at least 20% lower all-in cost per dual-gate success than the strongest matched controller baseline, without worse false-discovery, worst-campaign or held-out-learning performance.
+- **Transfer:** repeat on fresh task families/versioned campaigns not used to select the controller.
+
+The 15/18 pilot target is only a screening threshold, not statistical evidence of SOTA. A claim of controller superiority requires the same base model, tools, context, task/version, budget and execution environment, with only the decision controller varied. A complete-system comparison must be reported separately.
+
 ## References
 - Terminal-Bench Science v0.1 Vals AI methodology and leaderboard (retrieved 28 November 2026): https://vals-ai.com/benchmarks/terminal-bench-science
 - Terminal-Bench Science-AA / Artificial Analysis snapshot (data 27 November 2026): https://www.mypriors.com/benchmarks/aa-terminalbench-science
