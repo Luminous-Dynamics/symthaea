@@ -72,7 +72,8 @@
         "property_id",
         "role",
         "required",
-        "scalar_report"
+        "scalar_report",
+        "canonical_property_query_sha256"
       ],
       "properties": {
         "member_id": {
@@ -96,6 +97,9 @@
         },
         "scalar_report": {
           "$ref": "./mel-hear-022-property-effect-report-v0-1.schema.json"
+        },
+        "canonical_property_query_sha256": {
+          "$ref": "#/$defs/sha256"
         }
       }
     },
