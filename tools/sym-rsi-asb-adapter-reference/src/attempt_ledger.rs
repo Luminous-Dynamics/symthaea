@@ -384,8 +384,13 @@ impl AttemptLedgerV1 {
                     return Err(AttemptLedgerError::InvalidCampaignLifecycle);
                 }
             }
+            CampaignLifecycleStatus::InProgress => {
+                let expected: BTreeSet<u32> = (1..=self.expected_stage_count).collect();
+                if completed_stages == expected {
+                    return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+                }
+            }
             CampaignLifecycleStatus::NotStarted
-            | CampaignLifecycleStatus::InProgress
             | CampaignLifecycleStatus::Failed
             | CampaignLifecycleStatus::TimedOut
             | CampaignLifecycleStatus::Aborted
