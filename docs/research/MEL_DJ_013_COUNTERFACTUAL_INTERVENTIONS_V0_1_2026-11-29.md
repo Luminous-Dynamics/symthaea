@@ -232,7 +232,7 @@ Public references:
 
 ### P0 — deterministic isolation contract
 1. Freeze intervention/pair/receipt schema.
-2. Add one-factor, no-op, sham, source/config mismatch, dependency-group and order-invariance fixtures.
+2. Add one-factor, no-op, sham, source/config mismatch, dependency-group, valid/invalid conditional-selection and order-invariance fixtures.
 3. Implement a pure Rust isolation validator that consumes source-bound plan snapshots.
 4. Emit deterministic receipts with exact changed/preserved control paths and evidence references.
 5. Add strict JSON fixture replay and mutation tests.
@@ -258,6 +258,6 @@ Public references:
 
 ## 12. Current claim ceiling
 
-The MEL-DJ-013 stacked branch now contains a pure Rust intervention isolation validator at research/mel-dj-robust-transition-v0-1/src/intervention.rs, plus an eleven-case strict JSON fixture replay. The validator distinguishes single-control isolation, declared dependency groups and no-op; it checks source/support/intent/analysis/scenario/renderer identity, carries plan/decision/evidence identifiers, and requires a changed plan digest with an unchanged non-control payload digest. It checks declared digest references and equality but does not authenticate or recompute external digests. The module contains 19 authored Rust tests; no local Rust toolchain is available, so no compile/test/Clippy pass is claimed.
+The MEL-DJ-013 stacked branch now contains a pure Rust intervention isolation validator at research/mel-dj-robust-transition-v0-1/src/intervention.rs, plus a nineteen-case strict JSON fixture replay. The validator distinguishes single-control isolation, declared dependency groups and no-op; it checks source/support/intent/analysis/scenario/renderer identity, carries plan/decision/evidence identifiers, and requires a changed plan digest with an unchanged non-control payload digest. It checks declared digest references and equality but does not authenticate or recompute external digests. The module contains 20 authored Rust tests, including a positive case proving that a conditionally qualified plan may be edited only when both sides carry explicit selection receipts; no local Rust toolchain is available, so no compile/test/Clippy pass is claimed.
 
 This protocol and validator do not establish an implemented transition renderer, stem separator, predictive effect model, DJ preference result, hardware/runtime qualification or SOTA result. A passing synthetic oracle can establish only structural isolation correctness under its declared input contract. Real-audio, human and live claims need their own qualification evidence.
