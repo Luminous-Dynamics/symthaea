@@ -20,7 +20,7 @@ The scalar report hashes are computed over their assessment payloads using the M
 - Allowed: optional; changes are permitted but cannot earn required success credit.
 - Monitor: optional; report but do not gate.
 
-Required properties use strict all-of composition. One Contradicted required property makes the bundle Contradicted. Otherwise any Ambiguous/NotEstimable/Invalid required property makes the bundle Indeterminate. Any required Invalid member makes the bundle Invalid; otherwise any required Contradicted member makes it Contradicted; otherwise any required Ambiguous or NotEstimable member makes it Indeterminate. Only all-Supported required members yield logical Supported. Weighted means, majority votes and average confidence cannot compensate for a failed obligation.
+Required properties use strict all-of composition. One Contradicted required property makes the bundle Contradicted. Otherwise any Ambiguous/NotEstimable/Invalid required property makes the bundle Indeterminate. Any required Invalid member makes the bundle Invalid; otherwise any required Contradicted member makes it Contradicted; otherwise any required Ambiguous or NotEstimable member makes it Indeterminate. Invalid, contradicted and indeterminate required-member counts are reported separately. Only all-Supported required members yield logical Supported. Weighted means, majority votes and average confidence cannot compensate for a failed obligation.
 
 V0.1 allows one unique member per property ID per bundle and one source/output artifact pair.
 
