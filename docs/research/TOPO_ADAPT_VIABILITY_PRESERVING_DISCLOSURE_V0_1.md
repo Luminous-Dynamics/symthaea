@@ -33,9 +33,9 @@ The contribution to test is narrow: exact, independently checked characterizatio
 
 Let a finite-horizon game be described by:
 
-- hidden physical/resource world state (x_t);
-- finite set of possible worlds (B_t) consistent with the declared evidence;
-- (n) agents with local action/observation histories (h_i(t));
+- hidden physical/resource world state `x_t`;
+- finite set of possible worlds `B_t` consistent with the declared evidence;
+- (n) agents with local action/observation histories `h_i(t)`;
 - agent-specific action catalogs and authorization scopes;
 - a local observation map for each agent;
 - an admissible joint-action relation;
@@ -62,7 +62,7 @@ If the network model admits unbounded delay or loss, no finite deadline guarante
 
 ## 4. Robust decentralized viability under a protocol
 
-For protocol (P), define (K^D(P)) as the set of initial information/resource states for which there exists a decentralized policy tree satisfying all declared obligations.
+For protocol `P`, define `K^D(P)` as the set of initial information/resource states for which there exists a decentralized policy tree satisfying all declared obligations.
 
 For every hidden world and every admitted disturbance and communication-delivery trace:
 
@@ -74,35 +74,28 @@ For every hidden world and every admitted disturbance and communication-delivery
 6. action and recovery deadlines are met; and
 7. authority is valid for the exact action, configuration, scope and interval.
 
-A centralized-information kernel (K^C) is an information-rich upper bound, not a deployable controller. The no-communication kernel (K^D(arnothing)) is a lower reference. The existence of a viable centralized joint action does not imply that local agents can select it.
+A centralized-information kernel `K^C` is an information-rich upper bound, not a deployable controller. The no-communication kernel (K^D(Ø)) is a lower reference. The existence of a viable centralized joint action does not imply that local agents can select it.
 
 A positive report must include an inspectable policy-tree witness and the exact information/delivery transcript. A negative result should include a counterexample trace when available. Unsupported model states, missing receipts, expired authority, stale messages, or solver-cap exhaustion return UNKNOWN/unsupported, never positive viability.
 
 ## 5. VPDF and RVCC
 
-Let the set of protocols preserving viability from initial information state (B) be:
+Let the set of protocols preserving viability from initial information state `B` be:
 
-[
-\mathrm{VP}(B)=\{P\mid B\in K^D(P)\}.
-]
+`VP(B) = { P | B ∈ K^D(P) }`
 
 Each protocol has a cost vector, not an arbitrary weighted sum:
 
-[
-C(P)=(
-b_{tx},b_{rx},r_{round},\ell_{max},c_{compute},
-e_{measured},d_{shared},R_{terminal}
-).
-]
+`C(P) = (tx_bytes, rx_bytes, round_trips, max_latency, compute, measured_energy, shared_resource_debit)`
 
 The exact coordinates depend on what the environment can measure. Unknown physical energy remains unknown; message bytes are not silently converted to joules; abstract paper communication units remain abstract.
 
-The **VPDF** is the nondominated set of complete cost vectors for protocols in \(\mathrm{VP}(B)\). Publish the raw vectors and the protocol witnesses. Pareto hypervolume is optional and requires a frozen normalization and reference point.
+The **VPDF** is the nondominated set of complete cost vectors for protocols in \(\mathrm{VP}`B`\). Publish the raw vectors and the protocol witnesses. Pareto hypervolume is optional and requires a frozen normalization and reference point.
 
 **RVCC** is a family of constrained queries, for example:
 
-- minimum worst-case transmitted bytes subject to maximum latency (L) and remaining reserve at least (R);
-- minimum round trips subject to byte budget (B) and decision deadline (D);
+- minimum worst-case transmitted bytes subject to maximum latency `L` and remaining reserve at least `R`;
+- minimum round trips subject to byte budget `B` and decision deadline `D`;
 - minimum worst-case latency subject to a fixed communication/energy budget;
 - whether any protocol preserves viability under the full declared resource envelope.
 
@@ -178,7 +171,7 @@ DEPLOY-RL is an adjacent certification comparator, not a communication baseline.
 
 Primary measurements:
 
-- exact (K^D(P)) set agreement and false-viable count;
+- exact `K^D(P)` set agreement and false-viable count;
 - centralized-to-operational viability gap;
 - VPDF cost coordinates and protocol witness;
 - sent/received bytes, rounds, worst-case latency, retries and measured energy;
