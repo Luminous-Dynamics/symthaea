@@ -179,8 +179,17 @@ fn evaluate_case(case: &Value) -> &'static str {
         }
     }
 
-    // ECS acceptance, or a frame without independent output evidence, is not
-    // promoted to Observed. Keep that outcome distinct from a denial.
+    // A local backpressure rejection happened before the message reached
+    // the renderer, so it is definitely NotSubmitted.
+    if case.get("dispatch_outcome").and_then(Value::as_str) == Some("not_submitted") {
+        return match case.get("not_submitted_reason").and_then(Value::as_str) {
+            Some("host_backpressure" | "renderer_unavailable" | "permit_expired" | "policy_denied" | "user_cancelled") => "not_submitted",
+            _ => "reject",
+        };
+    }
+
+    // ECS acceptance or scene-frame submission without independent output
+    // evidence remains unresolved; it is never promoted to Observed.
     if case
         .get("renderer_ack")
         .and_then(|ack| ack.get("status"))
@@ -188,7 +197,7 @@ fn evaluate_case(case: &Value) -> &'static str {
         == Some("accepted")
         || frame.is_some()
     {
-        return "not_observed";
+        return "outcome_unknown";
     }
 
     "accept"
@@ -204,7 +213,7 @@ fn uiwc_adversarial_fixture_expectations_are_satisfied() {
         .expect("fixture bundle must contain cases");
 
     assert_eq!(bundle.get("fixture_version").and_then(Value::as_str), Some("0.1"));
-    assert_eq!(cases.len(), 8, "fixture count is intentionally explicit");
+    assert_eq!(cases.len(), 9, "fixture count is intentionally explicit");
 
     for case in cases {
         let case_id = case.get("case_id").and_then(Value::as_str).unwrap_or("<missing-id>");
