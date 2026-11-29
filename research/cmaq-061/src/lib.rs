@@ -132,7 +132,8 @@ impl PredictableEncoder {
     /// Construct a frozen unary map. Each row is one output coordinate.
     /// The output is deterministically clipped to the closed L2 ball.
     pub fn new(weights: Vec<Vec<f64>>, norm_bound: f64) -> Result<Self, EncoderError> {
-        if weights.is_empty() || weights[0].is_empty()
+        if weights.is_empty()
+            || weights[0].is_empty()
             || weights.iter().any(|row| row.len() != weights[0].len())
         {
             return Err(EncoderError::InvalidDimensions);
@@ -154,11 +155,21 @@ impl PredictableEncoder {
         })
     }
 
-    pub fn version(&self) -> u64 { self.version }
-    pub fn digest(&self) -> &str { &self.digest }
-    pub fn is_quarantined(&self) -> bool { self.quarantined }
-    pub fn input_dimension(&self) -> usize { self.weights[0].len() }
-    pub fn output_dimension(&self) -> usize { self.weights.len() }
+    pub fn version(&self) -> u64 {
+        self.version
+    }
+    pub fn digest(&self) -> &str {
+        &self.digest
+    }
+    pub fn is_quarantined(&self) -> bool {
+        self.quarantined
+    }
+    pub fn input_dimension(&self) -> usize {
+        self.weights[0].len()
+    }
+    pub fn output_dimension(&self) -> usize {
+        self.weights.len()
+    }
 
     /// Apply the same frozen unary map to both members of the current pair.
     /// No state is mutated by this operation.
@@ -196,7 +207,11 @@ impl PredictableEncoder {
         let pair_sha256 = digest_pair(sequence, context, x, y);
         let encoded_x = self.encode_one(x);
         let encoded_y = self.encode_one(y);
-        let difference = encoded_y.iter().zip(&encoded_x).map(|(a, b)| a - b).collect::<Vec<_>>();
+        let difference = encoded_y
+            .iter()
+            .zip(&encoded_x)
+            .map(|(a, b)| a - b)
+            .collect::<Vec<_>>();
         let encoded_pair_sha256 = digest_encoded_pair(
             sequence,
             self.version,
@@ -251,7 +266,11 @@ impl PredictableEncoder {
         }
 
         let mut next = self.weights.clone();
-        let mean = x.iter().zip(y).map(|(a, b)| a * 0.5 + b * 0.5).collect::<Vec<_>>();
+        let mean = x
+            .iter()
+            .zip(y)
+            .map(|(a, b)| a * 0.5 + b * 0.5)
+            .collect::<Vec<_>>();
         for (row_index, row) in next.iter_mut().enumerate() {
             let activation = dot(&self.weights[row_index], &mean).tanh();
             for (weight, input) in row.iter_mut().zip(&mean) {
@@ -288,7 +307,12 @@ impl PredictableEncoder {
         max_parameter_step: f64,
     ) -> Result<PreparedEncoderUpdate, EncoderError> {
         self.prepare_next_version_for_contextual_pair(
-            pair, &[], raw_x, raw_y, learning_rate, max_parameter_step,
+            pair,
+            &[],
+            raw_x,
+            raw_y,
+            learning_rate,
+            max_parameter_step,
         )
     }
 
@@ -306,7 +330,8 @@ impl PredictableEncoder {
         if self.quarantined {
             return Err(EncoderError::AlreadyQuarantined);
         }
-        if pair.version != self.version || pair.encoder_digest != self.digest
+        if pair.version != self.version
+            || pair.encoder_digest != self.digest
             || pair.sequence == 0
             || self.last_sequence.is_some_and(|last| pair.sequence <= last)
         {
@@ -315,14 +340,17 @@ impl PredictableEncoder {
         if raw_x.len() != self.input_dimension() || raw_y.len() != self.input_dimension() {
             return Err(EncoderError::InvalidDimensions);
         }
-        if context.iter().chain(raw_x).chain(raw_y).any(|v| !v.is_finite()) {
+        if context
+            .iter()
+            .chain(raw_x)
+            .chain(raw_y)
+            .any(|v| !v.is_finite())
+        {
             return Err(EncoderError::NonFiniteInput);
         }
         let actual_context_sha256 = digest_context(context);
         let actual_pair_sha256 = digest_pair(pair.sequence, context, raw_x, raw_y);
-        if actual_context_sha256 != pair.context_sha256
-            || actual_pair_sha256 != pair.pair_sha256
-        {
+        if actual_context_sha256 != pair.context_sha256 || actual_pair_sha256 != pair.pair_sha256 {
             return Err(EncoderError::EvidenceReceiptMismatch);
         }
         let actual_encoded_sha256 = digest_encoded_pair(
@@ -367,18 +395,30 @@ impl PredictableEncoder {
         if self.quarantined {
             return Err(EncoderError::AlreadyQuarantined);
         }
-        if prepared.base_version != self.version || prepared.base_digest != self.digest
-            || self.last_sequence.is_some_and(|last| prepared.pair_sequence <= last)
+        if prepared.base_version != self.version
+            || prepared.base_digest != self.digest
+            || self
+                .last_sequence
+                .is_some_and(|last| prepared.pair_sequence <= last)
         {
             return Err(EncoderError::StaleTransaction);
         }
-        let context_sha256 = prepared.context_sha256.as_ref()
+        let context_sha256 = prepared
+            .context_sha256
+            .as_ref()
             .ok_or(EncoderError::UnboundEvidenceTransaction)?;
-        let pair_sha256 = prepared.pair_sha256.as_ref()
+        let pair_sha256 = prepared
+            .pair_sha256
+            .as_ref()
             .ok_or(EncoderError::UnboundEvidenceTransaction)?;
-        let encoded_pair_sha256 = prepared.encoded_pair_sha256.as_ref()
+        let encoded_pair_sha256 = prepared
+            .encoded_pair_sha256
+            .as_ref()
             .ok_or(EncoderError::UnboundEvidenceTransaction)?;
-        let next_version = self.version.checked_add(1).ok_or(EncoderError::StaleTransaction)?;
+        let next_version = self
+            .version
+            .checked_add(1)
+            .ok_or(EncoderError::StaleTransaction)?;
         let request = EvidenceCommitRequest {
             sequence: prepared.pair_sequence,
             context_sha256: context_sha256.clone(),
@@ -437,12 +477,18 @@ impl PredictableEncoder {
         if self.quarantined {
             return Err(EncoderError::AlreadyQuarantined);
         }
-        if prepared.base_version != self.version || prepared.base_digest != self.digest
-            || self.last_sequence.is_some_and(|last| prepared.pair_sequence <= last)
+        if prepared.base_version != self.version
+            || prepared.base_digest != self.digest
+            || self
+                .last_sequence
+                .is_some_and(|last| prepared.pair_sequence <= last)
         {
             return Err(EncoderError::StaleTransaction);
         }
-        let next_version = self.version.checked_add(1).ok_or(EncoderError::StaleTransaction)?;
+        let next_version = self
+            .version
+            .checked_add(1)
+            .ok_or(EncoderError::StaleTransaction)?;
         if !commit_evidence(self.version, &self.digest) {
             return Err(EncoderError::EvidenceCommitRejected);
         }
@@ -454,13 +500,17 @@ impl PredictableEncoder {
     }
 
     fn encode_one(&self, input: &[f64]) -> Vec<f64> {
-        let mut output = self.weights.iter()
+        let mut output = self
+            .weights
+            .iter()
             .map(|row| dot(row, input).tanh())
             .collect::<Vec<_>>();
         let norm = output.iter().map(|v| v * v).sum::<f64>().sqrt();
         if norm > self.norm_bound {
             let scale = self.norm_bound / norm;
-            for value in &mut output { *value *= scale; }
+            for value in &mut output {
+                *value *= scale;
+            }
         }
         output
     }
@@ -541,7 +591,11 @@ fn digest_weights(weights: &[Vec<f64>], norm_bound: f64) -> String {
 }
 
 fn canonical(value: f64) -> u64 {
-    if value == 0.0 { 0.0f64.to_bits() } else { value.to_bits() }
+    if value == 0.0 {
+        0.0f64.to_bits()
+    } else {
+        value.to_bits()
+    }
 }
 
 #[cfg(test)]
@@ -554,22 +608,24 @@ mod tests {
         let x = [0.2, 0.4];
         let y = [0.7, -0.1];
         let pair = encoder.encode_pair(7, &x, &y).unwrap();
-        let prepared = encoder.prepare_next_version_for_pair(
-            &pair, &x, &y, 0.01, 0.001,
-        ).unwrap();
+        let prepared = encoder
+            .prepare_next_version_for_pair(&pair, &x, &y, 0.01, 0.001)
+            .unwrap();
         let old_digest = encoder.digest().to_string();
-        let receipt = encoder.commit_after_evidence_receipt(prepared, |request| {
-            assert_eq!(request.sequence, 7);
-            assert_eq!(request.pair_sha256, pair.pair_sha256);
-            assert_eq!(request.encoded_pair_sha256, pair.encoded_pair_sha256);
-            assert_eq!(request.encoder_version, pair.version);
-            assert_eq!(request.encoder_digest, old_digest);
-            EvidenceCommitReceipt::from_request(
-                request,
-                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-            )
-        }).unwrap();
+        let receipt = encoder
+            .commit_after_evidence_receipt(prepared, |request| {
+                assert_eq!(request.sequence, 7);
+                assert_eq!(request.pair_sha256, pair.pair_sha256);
+                assert_eq!(request.encoded_pair_sha256, pair.encoded_pair_sha256);
+                assert_eq!(request.encoder_version, pair.version);
+                assert_eq!(request.encoder_digest, old_digest);
+                EvidenceCommitReceipt::from_request(
+                    request,
+                    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                )
+            })
+            .unwrap();
         assert_eq!(receipt.sequence, 7);
         assert_eq!(encoder.version(), 1);
         assert_ne!(encoder.digest(), old_digest);
@@ -581,7 +637,9 @@ mod tests {
         let context = [0.25, -0.5];
         let x = [0.2, 0.4];
         let y = [0.7, -0.1];
-        let pair = encoder.encode_pair_with_context(3, &context, &x, &y).unwrap();
+        let pair = encoder
+            .encode_pair_with_context(3, &context, &x, &y)
+            .unwrap();
 
         assert_eq!(pair.context_sha256, digest_context(&context));
         assert!(matches!(
@@ -595,14 +653,11 @@ mod tests {
             ),
             Err(EncoderError::EvidenceReceiptMismatch)
         ));
-        assert!(encoder.prepare_next_version_for_contextual_pair(
-            &pair,
-            &context,
-            &x,
-            &y,
-            0.01,
-            0.001,
-        ).is_ok());
+        assert!(
+            encoder
+                .prepare_next_version_for_contextual_pair(&pair, &context, &x, &y, 0.01, 0.001,)
+                .is_ok()
+        );
     }
 
     #[test]
@@ -629,9 +684,9 @@ mod tests {
         let x = [0.2, 0.4];
         let y = [0.7, -0.1];
         let pair = encoder.encode_pair(1, &x, &y).unwrap();
-        let prepared = encoder.prepare_next_version_for_pair(
-            &pair, &x, &y, 0.01, 0.001,
-        ).unwrap();
+        let prepared = encoder
+            .prepare_next_version_for_pair(&pair, &x, &y, 0.01, 0.001)
+            .unwrap();
         let old_digest = encoder.digest().to_string();
         let result = encoder.commit_after_evidence_receipt(prepared, |request| {
             let mut wrong = request.clone();
@@ -658,9 +713,9 @@ mod tests {
         let x = [0.2, 0.4];
         let y = [0.7, -0.1];
         let pair = encoder.encode_pair(1, &x, &y).unwrap();
-        let prepared = encoder.prepare_next_version_for_pair(
-            &pair, &x, &y, 0.01, 0.001,
-        ).unwrap();
+        let prepared = encoder
+            .prepare_next_version_for_pair(&pair, &x, &y, 0.01, 0.001)
+            .unwrap();
         let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
             Err(EncoderError::InvalidEvidenceDigest)
         });
@@ -683,9 +738,9 @@ mod tests {
         let x = [0.2, 0.4];
         let y = [0.7, -0.1];
         let pair = encoder.encode_pair(1, &x, &y).unwrap();
-        let prepared = encoder.prepare_next_version_for_pair(
-            &pair, &x, &y, 0.01, 0.001,
-        ).unwrap();
+        let prepared = encoder
+            .prepare_next_version_for_pair(&pair, &x, &y, 0.01, 0.001)
+            .unwrap();
         let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
             Err(EncoderError::EvidenceCommitRejected)
         });
@@ -698,17 +753,18 @@ mod tests {
     #[test]
     fn unbound_update_cannot_use_receipt_commit_path() {
         let mut encoder = encoder();
-        let prepared = encoder.prepare_next_version(
-            1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001,
-        ).unwrap();
+        let prepared = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
         let result = encoder.commit_after_evidence_receipt(prepared, |_request| {
             unreachable!("unbound updates must be rejected before the parent callback")
         });
-        assert!(matches!(result, Err(EncoderError::UnboundEvidenceTransaction)));
+        assert!(matches!(
+            result,
+            Err(EncoderError::UnboundEvidenceTransaction)
+        ));
         assert_eq!(encoder.version(), 0);
     }
-
-
 
     fn encoder() -> PredictableEncoder {
         PredictableEncoder::new(vec![vec![0.5, -0.25], vec![0.1, 0.8]], 1.0).unwrap()
@@ -739,7 +795,9 @@ mod tests {
         let encoder = encoder();
         let version = encoder.version();
         let digest = encoder.digest().to_string();
-        let staged = encoder.prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001).unwrap();
+        let staged = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
         assert_eq!(encoder.version(), version);
         assert_eq!(encoder.digest(), digest);
         assert_ne!(staged.next_digest, digest);
@@ -748,12 +806,12 @@ mod tests {
     #[test]
     fn next_version_update_is_pair_order_invariant() {
         let encoder = encoder();
-        let forward = encoder.prepare_next_version(
-            1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001
-        ).unwrap();
-        let reverse = encoder.prepare_next_version(
-            1, &[0.7, -0.1], &[0.2, 0.4], 0.01, 0.001
-        ).unwrap();
+        let forward = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
+        let reverse = encoder
+            .prepare_next_version(1, &[0.7, -0.1], &[0.2, 0.4], 0.01, 0.001)
+            .unwrap();
         assert_eq!(forward.next_digest, reverse.next_digest);
     }
 
@@ -770,17 +828,30 @@ mod tests {
     #[test]
     fn only_commit_advances_version_and_rejects_replay() {
         let mut encoder = encoder();
-        let staged = encoder.prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001).unwrap();
-        encoder.commit_after_evidence(staged.clone(), |_, _| true).unwrap();
+        let staged = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
+        encoder
+            .commit_after_evidence(staged.clone(), |_, _| true)
+            .unwrap();
         assert_eq!(encoder.version(), 1);
-        assert!(matches!(encoder.commit_after_evidence(staged, |_, _| true), Err(EncoderError::StaleTransaction)));
+        assert!(matches!(
+            encoder.commit_after_evidence(staged, |_, _| true),
+            Err(EncoderError::StaleTransaction)
+        ));
     }
 
     #[test]
     fn nonfinite_and_invalid_inputs_fail_closed() {
         let encoder = encoder();
-        assert!(matches!(encoder.encode_pair(1, &[f64::NAN, 0.0], &[0.0, 0.0]), Err(EncoderError::NonFiniteInput)));
-        assert!(matches!(encoder.prepare_next_version(1, &[0.0, 0.0], &[0.0, 0.0], 1.1, 0.01), Err(EncoderError::InvalidLearningRate)));
+        assert!(matches!(
+            encoder.encode_pair(1, &[f64::NAN, 0.0], &[0.0, 0.0]),
+            Err(EncoderError::NonFiniteInput)
+        ));
+        assert!(matches!(
+            encoder.prepare_next_version(1, &[0.0, 0.0], &[0.0, 0.0], 1.1, 0.01),
+            Err(EncoderError::InvalidLearningRate)
+        ));
         assert!(PredictableEncoder::new(vec![vec![1.0], vec![1.0, 2.0]], 1.0).is_err());
     }
 
@@ -788,7 +859,9 @@ mod tests {
     fn rejected_evidence_commit_does_not_advance_encoder() {
         let mut encoder = encoder();
         let digest = encoder.digest().to_string();
-        let staged = encoder.prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001).unwrap();
+        let staged = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
         assert!(matches!(
             encoder.commit_after_evidence(staged, |_, _| false),
             Err(EncoderError::EvidenceCommitRejected)
@@ -800,13 +873,17 @@ mod tests {
     #[test]
     fn evidence_callback_observes_old_encoder_version() {
         let mut encoder = encoder();
-        let staged = encoder.prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001).unwrap();
+        let staged = encoder
+            .prepare_next_version(1, &[0.2, 0.4], &[0.7, -0.1], 0.01, 0.001)
+            .unwrap();
         let encoder_digest = encoder.digest().to_string();
-        encoder.commit_after_evidence(staged, |version, digest| {
-            assert_eq!(version, 0);
-            assert_eq!(digest, encoder_digest.as_str());
-            true
-        }).unwrap();
+        encoder
+            .commit_after_evidence(staged, |version, digest| {
+                assert_eq!(version, 0);
+                assert_eq!(digest, encoder_digest.as_str());
+                true
+            })
+            .unwrap();
         assert_eq!(encoder.version(), 1);
     }
 
@@ -814,9 +891,7 @@ mod tests {
     fn overflowing_parameter_update_fails_closed() {
         let encoder = PredictableEncoder::new(vec![vec![1.0e308]], 1.0).unwrap();
         assert!(matches!(
-            encoder.prepare_next_version(
-                1, &[f64::MAX], &[f64::MAX], 1.0, f64::MAX
-            ),
+            encoder.prepare_next_version(1, &[f64::MAX], &[f64::MAX], 1.0, f64::MAX),
             Err(EncoderError::NonFiniteParameter)
         ));
     }
@@ -824,8 +899,13 @@ mod tests {
     #[test]
     fn sequence_must_increase() {
         let mut encoder = encoder();
-        let staged = encoder.prepare_next_version(4, &[0.0, 0.0], &[1.0, 1.0], 0.1, 0.01).unwrap();
+        let staged = encoder
+            .prepare_next_version(4, &[0.0, 0.0], &[1.0, 1.0], 0.1, 0.01)
+            .unwrap();
         encoder.commit_after_evidence(staged, || true).unwrap();
-        assert!(matches!(encoder.encode_pair(4, &[0.0, 0.0], &[1.0, 1.0]), Err(EncoderError::StaleTransaction)));
+        assert!(matches!(
+            encoder.encode_pair(4, &[0.0, 0.0], &[1.0, 1.0]),
+            Err(EncoderError::StaleTransaction)
+        ));
     }
 }
