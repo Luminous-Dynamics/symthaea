@@ -798,7 +798,7 @@ mod tests {
         let mut matching: Vec<&MessageOption> = agent
             .outgoing_messages
             .iter()
-            .filter(|message| message.observation_id == *observation_id)
+            .filter(|message| message.observation_id.as_str() == observation_id.as_str())
             .collect();
         matching.sort_by(|left, right| left.id.cmp(&right.id));
         for message in matching {
@@ -923,7 +923,7 @@ mod tests {
                     else {
                         return false;
                     };
-                    if message.observation_id != *observation_id {
+                    if message.observation_id.as_str() != observation_id.as_str() {
                         return false;
                     }
                     let Some(next_debit) = message_debit.checked_add(message.cost_units) else {
