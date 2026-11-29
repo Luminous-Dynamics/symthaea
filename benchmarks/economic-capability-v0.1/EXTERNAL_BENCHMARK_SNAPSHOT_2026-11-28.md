@@ -47,6 +47,31 @@ Scale/Reflection's September 22, 2026 SWE-Bench Pro V2 update has 642 public tas
 - Claim boundary: its own authors disclose residual trust/execution risks in verifier operation; a two-sided gate reduces, but does not eliminate, the need for independent task and grader assurance.
 
 
+## Terminal-agent execution: Terminal-Bench 4.1 (November 29, 2026 addendum)
+
+Terminal-Bench 4.1 measures real terminal environments and professional software/computing workflows. Its current release retains the 66 v4.0 task identities but modifies all 66 and hardens verifiers for correctness and resistance to reward hacking; a separately listed CPU-only dataset contains 63 tasks. Do not confuse this release with Terminal-Bench 2.1 or 3.0: task sets, resource budgets and verifier generations differ.
+
+The official 4.1 leaderboard currently reports:
+- **Copilot Fusion / GitHub Copilot (max): 71.2% ±2.9**, $2.0k and 3.3B tokens.
+- **Claude Opus 5.5 / Claude Code (max): 65.8% ±3.1**, $4.7k and 8.0B tokens.
+- **Claude Fable 5.2 / Claude Code (max): 65.8% ±2.8**, $16.5k and 15.7B tokens.
+- **GPT-6.2 Astra / Codex (max): 62.1% ±2.3**, $1.4k and 1.1B tokens.
+- **GPT-6.2 Sol / Codex (max): 61.5% ±2.8**, $0.3k and 1.1B tokens.
+
+These are system configurations, not isolated model measurements. Compare the same agent/harness and cost/compute boundaries; the Copilot Fusion lead is not a model-only comparison against GPT-6.2 Astra. The official table reports 95% confidence intervals. The 1.4k/2.0k values are reported benchmark run costs, not full deployment TCO.
+
+- Official leaderboard and benchmark version: https://www.tbench.ai/?efforts=all&version=4.1
+- Hosted results and task counts: https://snorkel.ai/leaderboard/terminal-bench/
+- Snapshot: accessed 2026-11-29.
+- Interpretation for CEB: Terminal-Bench is an essential command-line/engineering-agent comparator beside SWE-Bench Pro V2 and SWE Atlas. It exposes terminal environment setup, long-running tool workflows and verifier robustness. Report resolution, confidence interval, tokens, cost and harness together.
+- Claim boundary: the public leaderboard does not establish Luminous performance, production engineering reliability, security or capability outside its 66-task operating envelope.
+
+**Prospective challenge targets (not Luminous results):**
+- First establish a matched A0 replication of the GPT-6.2 Astra/Codex max row (62.1% ±2.3) on the exact 4.1 release.
+- Require at least **+3 percentage points over matched A0** under identical model, harness, tools, permissions and budgets, with no worse critical regression or security outcomes.
+- Stretch frontier target: **≥74.2%** on the same 66-task 4.1 release at no more than **$2.0k per benchmark run**, with the candidate's confidence interval and a paired task-level difference reported against the 71.2% Copilot Fusion reference.
+- Re-run the 63-task CPU-only dataset as a separate stratum; do not pool or average it into the 66-task main score.
+
 ## Software engineering breadth: SWE Atlas
 
 SWE Atlas complements issue-resolution benchmarks with three professional coding workflows: **Codebase Q&A (124 tasks), Test Writing (90 tasks), and Refactoring (70 tasks)**. Its evaluation combines programmatic checks with rubric-based assessment of test/refactor completeness, maintainability, reusable abstractions and codebase hygiene. It is therefore a different construct from patch-resolution benchmarks such as SWE-Bench Pro V2.
