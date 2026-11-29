@@ -16,7 +16,7 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 
 ## Test inventory
 
-The prototype currently contains 19 authored Rust unit tests. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
+The prototype currently contains 21 authored Rust unit tests. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
 
 ## Non-goals
 
@@ -28,7 +28,7 @@ The structs are currently adapter-local research types. Before production integr
 
 From this directory:
 
-    cargo fmt --check
+    cargo fmt --all -- --check
     cargo test --locked --all-targets
     cargo clippy --locked --all-targets -- -D warnings
 
