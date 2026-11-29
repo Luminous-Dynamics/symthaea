@@ -197,11 +197,41 @@ The synthetic exact game is a correctness instrument, not an industrial benchmar
 - **Dec-POMDP planning:** use the MADP Toolbox and its supported discrete multi-agent decision-process algorithms as a comparator family on matched finite Dec-POMDP instances. Preserve exact small-instance brute-force/JESP-style references where feasible. Do not compare our robust adversarial game directly with a stochastic Dec-POMDP without publishing the model conversion and objective differences.
 - **Operations research:** compare exact DP with robust MILP / mixed-integer formulations on instances where the state, action, disturbance and information constraints can be represented equivalently. Report solver, version, hardware, optimality gap, time limit and feasibility status. Commercial solvers are strong baselines, not strawmen.
 
+### Exact ask-type reproduction suite
+
+The IEEE RA-L 2026 ask-type paper provides a concrete reproduction target rather than a generic communication baseline. Its experiment section uses a centralized policy computed with SARSOP and compares:
+- ACOM: always communicate / MPOMDP execution;
+- APJC: an implementation with the logic of ACE-PJB-Comm;
+- OURS: the ask-type policy.
+
+Its four reported Dec-POMDP benchmarks are:
+
+| Benchmark | Agents | State count | Joint action count as reported | Joint observation count as reported | Horizon | MC runs |
+|---|---:|---:|---:|---:|---:|---:|
+| Multi-Agent Tiger | 2 | 2 | 9 | 4 | 6 | 100 |
+| Meeting in a Grid | 2 | 16 | 25 | 16 | 5 | 15 |
+| Mars Rovers | 2 | 256 | 36 | 64 | 15 | 15 |
+| Warehouse | 2 | 100 | 25 | 256 | 15 | 50 |
+
+The published report includes mean cumulative reward with 95% confidence intervals, communication frequency and runtime; tables also report joint-history complexity and an action-mismatch statistic. Reproduce the paper's exact metric definitions from its full text before implementing the latter two metrics. The published VOI trigger is based on expected reward gain from sharing local action-observation histories relative to communication cost; it is not a robust viability objective.
+
+Our matched comparison must retain this stochastic reward/Monte-Carlo reproduction lane unchanged, then add a separately labelled robust/adversarial lane on identical underlying support where an exact finite reference is possible. Add our measurements: exact viability, false-viable outcomes on the finite robust lane, local-policy feasibility, deadline-sensitive message delivery, TTPE/TTEV, service deficit, recovery deadline success, complete resource debit and future-option retention. Do not retroactively reinterpret their reward VOI as robust viability or their communication-frequency result as packet-cost savings without measuring bytes, retries and latency.
+
+Primary source: Trombetta, Capello, Shell and Rossi (2026), IEEE Robotics and Automation Letters 11(8), 9144–9150, DOI: https://doi.org/10.1109/LRA.2026.3703246. The article is open access. The benchmark table and experimental protocol are reproduced as source targets, not new results from TOPO-ADAPT.
+
+### Viability-theory prior-art boundary
+
+Ivanov (2026), *Analytical and agent-based extensions of supply chain viability modeling in intertwined supply networks*, already connects viability kernels, structural dynamics and decentralized multi-agent coordination, and introduces trajectory TTEV. It explicitly distinguishes theoretical viability from operational viability under non-coordinated agent decisions. Its own conclusion identifies small-scale illustrative examples and one-dimensional inventory viability thresholds as limitations and calls for larger industry-driven MAS models. Our novelty claim must therefore concern the exact, bounded graph-control contract and independently checked observation/message/resource semantics, not decentralized viability or TTEV in general.
+
+Ivanov's 2026 review, *Supply chain viability: Foundations, perspectives, and future research agenda*, further emphasizes prolonged systemic shocks, engineered variety, capability-centric viability and digital twins. These reinforce the need for held-out systemic-shock families and domain adapters, but do not validate our proposed metrics.
+
 ### Industrial transfer: water distribution as a first candidate
 
 Use established water-network benchmark models rather than inventing a synthetic-to-real mapping:
-- University of Exeter Centre for Water Systems benchmark library, including operation and design/resilience cases: https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/
-- EPANET-compatible benchmark problem library (44 cases described in the 2025 technical note): https://doi.org/10.1590/2318-0331.302520240134
+- University of Exeter Centre for Water Systems benchmark library, including operation and design/resilience cases and EPANET input files: https://www.exeter.ac.uk/research/centres/cws/resources/benchmarks/
+- The Exeter library includes useful operational cases such as Richmond, plus design/resilience cases such as D-Town and Anytown. Select by task; do not treat a skeletonized Richmond topology as an equivalent hydraulic model.
+- The 2025 EPANET benchmark-library technical note compiles 44 problems and classifies them by topology and operational features: https://doi.org/10.1590/2318-0331.302520240134
+- Use the U.S. EPA's official EPANET 2.2 engine / toolkit as the hydraulic reference implementation: https://www.epa.gov/water-research/epanet and https://github.com/USEPA/EPANET2.2
 - BWSN, C-Town and Anytown benchmark families where the published model and scenario contracts are available.
 - DHALSIM as a cyber-physical co-simulation comparator for hydraulic process simulation plus network/host emulation, where its implementation and benchmark configuration can be reproduced: https://doi.org/10.1061/JWRMD5.WRENG-5853
 
@@ -209,7 +239,7 @@ The adapter must preserve hydraulic feasibility and service semantics (pressure,
 
 ### Industrial assurance boundary
 
-IEC 61508 and sector-specific IEC 62061 establish functional-safety lifecycle requirements for safety-related control systems; they are not benchmark algorithms and cannot be replaced by a viability score or a research certificate. Use them as a lifecycle/assurance mapping: hazard and safety-function definition, requirements traceability, verification, validation, modification control and operational evidence. The current specification supports research evidence generation only and does not claim compliance or certification.
+IEC 61508 and sector-specific IEC 62061 establish functional-safety lifecycle requirements for safety-related control systems; they are not benchmark algorithms and cannot be replaced by a viability score or a research certificate. The current IEC 62061 consolidated edition is IEC 62061:2021+AMD1:2024+AMD2:2026 (Edition 2.2; Amendment 2 published 20 March 2026): https://webstore.iec.ch/en/publication/112847. Its machinery-specific scope must not be generalized to water infrastructure or all distributed networks. Use them as a lifecycle/assurance mapping: hazard and safety-function definition, requirements traceability, verification, validation, modification control and operational evidence. The current specification supports research evidence generation only and does not claim compliance or certification.
 
 ### Fair comparison contract
 
