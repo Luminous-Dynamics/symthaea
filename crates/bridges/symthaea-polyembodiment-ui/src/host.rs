@@ -221,18 +221,30 @@ pub fn record_renderer_acknowledgement(
     }
 }
 
-/// Record a host-side single-in-flight/backpressure rejection. The attempt
-/// never entered the Bevy message channel, so it is definitely NotSubmitted.
+/// Record a definite no-dispatch outcome. This is valid only when the
+/// transport or admission layer has positively established that the scene
+/// never entered the renderer queue.
+pub fn record_submission_not_sent(
+    ledger: &mut PresentationReceiptLedger,
+    prepared: &PreparedViewportScene,
+    rejected_at: ReceiptStamp,
+    reason: NotSubmittedReason,
+) -> Result<PresentationReceipt, ViewportHostError> {
+    Ok(ledger.record_not_submitted(&prepared.attempt_id, rejected_at, reason)?)
+}
+
+/// Record a host-side single-in-flight/backpressure rejection.
 pub fn record_submission_backpressured(
     ledger: &mut PresentationReceiptLedger,
     prepared: &PreparedViewportScene,
     rejected_at: ReceiptStamp,
 ) -> Result<PresentationReceipt, ViewportHostError> {
-    Ok(ledger.record_not_submitted(
-        &prepared.attempt_id,
+    record_submission_not_sent(
+        ledger,
+        prepared,
         rejected_at,
         NotSubmittedReason::HostBackpressure,
-    )?)
+    )
 }
 
 /// Record a definite transport failure. The typed channel reports a send
@@ -243,11 +255,12 @@ pub fn record_channel_closed(
     prepared: &PreparedViewportScene,
     failed_at: ReceiptStamp,
 ) -> Result<PresentationReceipt, ViewportHostError> {
-    Ok(ledger.record_not_submitted(
-        &prepared.attempt_id,
+    record_submission_not_sent(
+        ledger,
+        prepared,
         failed_at,
         NotSubmittedReason::RendererUnavailable,
-    )?)
+    )
 }
 
 /// Record an unresolved handoff after a successful channel send when the
