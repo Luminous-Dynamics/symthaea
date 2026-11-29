@@ -532,30 +532,7 @@ mod tests {
                 let equivalent = receipts
                     .get(equivalent_id)
                     .unwrap_or_else(|| panic!("missing equivalent fixture {equivalent_id}"));
-                assert_eq!(current.disposition, equivalent.disposition);
-                assert_eq!(current.reason_codes, equivalent.reason_codes);
-                assert_eq!(
-                    current.supporting_scenario_ids,
-                    equivalent.supporting_scenario_ids
-                );
-                assert_eq!(
-                    current.invalidating_scenario_ids,
-                    equivalent.invalidating_scenario_ids
-                );
-                assert_eq!(current.scenarios, equivalent.scenarios);
-                assert_eq!(current.outcome_envelopes, equivalent.outcome_envelopes);
-                assert_eq!(
-                    current.recommended_measurement_action,
-                    equivalent.recommended_measurement_action
-                );
-                assert_eq!(
-                    current.measurement_evidence_receipt_id,
-                    equivalent.measurement_evidence_receipt_id
-                );
-                assert_eq!(
-                    current.scenario_set_receipt_id,
-                    equivalent.scenario_set_receipt_id
-                );
+                assert_eq!(current, equivalent);
             }
         }
     }
