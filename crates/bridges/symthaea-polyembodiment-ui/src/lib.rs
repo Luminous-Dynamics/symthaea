@@ -17,7 +17,7 @@ use leptos::prelude::*;
 use leptos_bevy_canvas::prelude::BevyCanvas;
 use symthaea_soma_bevy::SymthaeaSceneRendererPlugin;
 
-#[cfg(all(feature = "webgl2", feature = "webgpu"))]
+#[cfg(all(target_arch = "wasm32", feature = "webgl2", feature = "webgpu"))]
 compile_error!("Select one Symthaea polyembodiment WASM backend: webgl2 or webgpu.");
 
 const CANVAS_ID: &str = "symthaea-polyembodiment-canvas";
