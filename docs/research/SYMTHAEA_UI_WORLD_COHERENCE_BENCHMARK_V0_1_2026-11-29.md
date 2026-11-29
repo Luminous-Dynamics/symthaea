@@ -176,6 +176,30 @@ Compare architectures, not cherry-picked headline frame rates:
 
 The first comparison should be A0–A6 above. External engine comparisons are a second phase using the same neutral scene manifest and interaction trace. No framework is declared faster or better until the matched runs exist.
 
+### 7A. Current implementation ecosystem references (reviewed 2026-11-29)
+
+This comparison separates renderer capability, application-shell ergonomics and assurance semantics. It is not a performance ranking.
+
+- **Bevy 0.20.1:** Cargo profiles allow default-features-off 2D builds; the platform feature collection includes browser/windowing support such as `bevy_winit` and `webgl2`. The `web` feature is required for browser APIs, and `webgpu` overrides the WebGL2 path. Build WebGL2 and WebGPU separately and inspect the feature union. Reference: https://docs.rs/crate/bevy/0.20.1/source/docs/cargo_features.md
+- **Leptos + Bevy canvas:** `leptos-bevy-canvas 0.7.0` explicitly matches Leptos 0.8 and Bevy 0.20; its dependency on Bevy disables Bevy default features. It provides an app lifecycle wrapper and message/resource/query synchronization. It does not provide our host authorization or independent output observer. Reference: https://docs.rs/crate/leptos-bevy-canvas/0.7.0
+- **React Three Fiber:** the current stable v9 line pairs with React 19; v10 remains alpha and brings a WebGPU-first renderer and a new frame-loop scheduler. It is a serious comparison target, especially for WebGPU lifecycle, multi-canvas sharing and render scheduling. Symthaea should not claim stronger rendering performance without matched scene runs. References: https://r3f.docs.pmnd.rs/getting-started/introduction and https://github.com/pmndrs/react-three-fiber/releases
+- **Godot 4 web export:** current docs describe WebAssembly + WebGL 2.0, the Compatibility renderer only, and no WebGPU support. Multithreaded web exports require SharedArrayBuffer and cross-origin isolation; the single-thread export is the preferred general-compatible default. This makes Godot a strong engine-workflow baseline but a different web rendering trade-off. Reference: https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html
+- **Tauri 2:** an app uses the OS WebView and bridges HTML with a Rust backend through message passing. This is a desktop packaging/control-shell comparison, not a browser-renderer competitor. Reference: https://v2.tauri.app/concept/architecture/
+- **Full-duplex avatar systems:** Meta's September 2026 Muse report claims 448×768 at 25 FPS and about 870 ms from end-of-user-turn to first synchronized voice/video byte; it is a vendor report, not independent validation. VideoFDB v1.4 (25 November 2026) reports 13 entries, split into 10 full-duplex and 3 cascaded; its architecture-matched full-duplex lane reports Tavus Griffin Lite at 90.63% TOR alignment / 200 ms and 4.05 fluency, 3.39 conversation flow, 4.12 visual grounding, 3.85 overall. These are model/interaction performance benchmarks and must remain distinct from UIWC renderer metrics. References: https://research.meta.ai/blog/bringing-your-muse-to-life and https://research.nvidia.com/labs/amri/projects/video-fdb/leaderboard.html
+
+### 7B. Strategy for surpassing current systems
+
+Do not try to beat mature graphics engines at every renderer feature. Pick a falsifiable advantage that is native to Symthaea's architecture:
+
+1. **Same semantic contract, many embodiments:** publish exact cross-form invariance and human meaning-preservation results for all 42 directed transformations between seven forms.
+2. **Authority that survives rendering faults:** show zero unauthorized or stale frames across revocation, expiry, policy rollback, clock failure, renderer crash and remount faults; report hard gates separately from latency.
+3. **Truthful presentation receipts:** prove the difference between semantic intent, authorization, ECS acceptance, actual compositor presentation and output cessation. Independent observer evidence is mandatory.
+4. **Accessible degradation:** demonstrate that DOM controls, scene summaries, pause/cancel and task completion survive a failed or unsupported GPU path. Compare against a DOM-only reference.
+5. **Cost-to-capability frontier:** compare the same scenes at matched visual and task quality, reporting WASM bytes, cold start, p99 latency, GPU/CPU, memory, energy and accessibility—not just FPS.
+6. **Independent replication:** publish frozen traces, scene manifests, fixture hashes, hardware manifests and a reference verifier so outside teams can reproduce or falsify the claims.
+
+A credible initial competitive result would be a Pareto frontier: no worse than a chosen graphics baseline on the agreed scene-quality and responsiveness envelope, while strictly better on cross-form semantic invariance, revocation correctness, output-truthfulness and accessible fallback. If the renderer is slower or larger, quantify exactly what additional assurance capability that cost buys. Do not call the system SOTA until an external, matched replication supports a defined claim.
+
 ## 8. Paradigm-shift research hypotheses
 
 ### H1 — Proof-carrying presentation
@@ -219,27 +243,3 @@ No level is inferred from a later level's paperwork. Skipped, queued or unavaila
 - Leptos bridge: initial opt-in mount slice authored in crates/bridges/symthaea-polyembodiment-ui/.
 - Browser/WASM compile, browser runtime, compositor observation, performance measurements and accessibility study: pending.
 - No benchmark result or SOTA claim is made.
-
-## 7.1 Current implementation ecosystem references (reviewed 2026-11-29)
-
-This comparison separates renderer capability, application-shell ergonomics and assurance semantics. It is not a performance ranking.
-
-- **Bevy 0.20.1:** Cargo profiles allow default-features-off 2D builds; the platform feature collection includes browser/windowing support such as `bevy_winit` and `webgl2`. The `web` feature is required for browser APIs, and `webgpu` overrides the WebGL2 path. Build WebGL2 and WebGPU separately and inspect the feature union. Reference: https://docs.rs/crate/bevy/0.20.1/source/docs/cargo_features.md
-- **Leptos + Bevy canvas:** `leptos-bevy-canvas 0.7.0` explicitly matches Leptos 0.8 and Bevy 0.20; its dependency on Bevy disables Bevy default features. It provides an app lifecycle wrapper and message/resource/query synchronization. It does not provide our host authorization or independent output observer. Reference: https://docs.rs/crate/leptos-bevy-canvas/0.7.0
-- **React Three Fiber:** the current stable v9 line pairs with React 19; v10 remains alpha and brings a WebGPU-first renderer and a new frame-loop scheduler. It is a serious comparison target, especially for WebGPU lifecycle, multi-canvas sharing and render scheduling. Symthaea should not claim stronger rendering performance without matched scene runs. References: https://r3f.docs.pmnd.rs/getting-started/introduction and https://github.com/pmndrs/react-three-fiber/releases
-- **Godot 4 web export:** current docs describe WebAssembly + WebGL 2.0, the Compatibility renderer only, and no WebGPU support. Multithreaded web exports require SharedArrayBuffer and cross-origin isolation; the single-thread export is the preferred general-compatible default. This makes Godot a strong engine-workflow baseline but a different web rendering trade-off. Reference: https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_web.html
-- **Tauri 2:** an app uses the OS WebView and bridges HTML with a Rust backend through message passing. This is a desktop packaging/control-shell comparison, not a browser-renderer competitor. Reference: https://v2.tauri.app/concept/architecture/
-- **Full-duplex avatar systems:** Meta's September 2026 Muse report claims 448×768 at 25 FPS and about 870 ms from end-of-user-turn to first synchronized voice/video byte; it is a vendor report, not independent validation. VideoFDB v1.4 (25 November 2026) reports 13 entries, split into 10 full-duplex and 3 cascaded; its architecture-matched full-duplex lane reports Tavus Griffin Lite at 90.63% TOR alignment / 200 ms and 4.05 fluency, 3.39 conversation flow, 4.12 visual grounding, 3.85 overall. These are model/interaction performance benchmarks and must remain distinct from UIWC renderer metrics. References: https://research.meta.ai/blog/bringing-your-muse-to-life and https://research.nvidia.com/labs/amri/projects/video-fdb/leaderboard.html
-
-## 7.2 Strategy for surpassing current systems
-
-Do not try to beat mature graphics engines at every renderer feature. Pick a falsifiable advantage that is native to Symthaea's architecture:
-
-1. **Same semantic contract, many embodiments:** publish exact cross-form invariance and human meaning-preservation results for all 42 directed transformations between seven forms.
-2. **Authority that survives rendering faults:** show zero unauthorized or stale frames across revocation, expiry, policy rollback, clock failure, renderer crash and remount faults; report hard gates separately from latency.
-3. **Truthful presentation receipts:** prove the difference between semantic intent, authorization, ECS acceptance, actual compositor presentation and output cessation. Independent observer evidence is mandatory.
-4. **Accessible degradation:** demonstrate that DOM controls, scene summaries, pause/cancel and task completion survive a failed or unsupported GPU path. Compare against a DOM-only reference.
-5. **Cost-to-capability frontier:** compare the same scenes at matched visual and task quality, reporting WASM bytes, cold start, p99 latency, GPU/CPU, memory, energy and accessibility—not just FPS.
-6. **Independent replication:** publish frozen traces, scene manifests, fixture hashes, hardware manifests and a reference verifier so outside teams can reproduce or falsify the claims.
-
-A credible initial competitive result would be a Pareto frontier: no worse than a chosen graphics baseline on the agreed scene-quality and responsiveness envelope, while strictly better on cross-form semantic invariance, revocation correctness, output-truthfulness and accessible fallback. If the renderer is slower or larger, quantify exactly what additional assurance capability that cost buys. Do not call the system SOTA until an external, matched replication supports a defined claim.
