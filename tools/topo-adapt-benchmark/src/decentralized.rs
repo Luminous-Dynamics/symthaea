@@ -482,7 +482,7 @@ impl TwoAgentGame {
             });
         }
 
-        let mut incoming_payloads: BTreeSet<String> = other
+        let incoming_payloads: BTreeSet<String> = other
             .outgoing_messages
             .iter()
             .filter(|message| message.delay_units <= self.communication_deadline_units)
@@ -511,8 +511,6 @@ impl TwoAgentGame {
                 agent.id
             ));
         }
-        incoming_payloads.clear();
-
         Ok(AgentPolicySpace {
             message_rows,
             action_rows,
@@ -714,7 +712,7 @@ mod tests {
             },
         ];
 
-        let action_b = if same_action_works { "left" } else { "right" };
+        let state_b_action_for_agent_a = if same_action_works { "left" } else { "right" };
         let state_a = OperationalState {
             id: "hidden-a".to_string(),
             central_observation_id: if common_central_observation {
@@ -726,19 +724,7 @@ mod tests {
             admissible: true,
             terminal: false,
             maintenance_cost_units: 0,
-            transitions: vec![
-                transition("left", "terminal-a"),
-                transition("right", "terminal-a"),
-            ]
-            .into_iter()
-            .filter(|transition| {
-                if same_action_works {
-                    transition.action_a_id == "left"
-                } else {
-                    transition.action_a_id == "left"
-                }
-            })
-            .collect(),
+            transitions: vec![transition("left", "terminal-a")],
         };
         let state_b = OperationalState {
             id: "hidden-b".to_string(),
@@ -751,7 +737,7 @@ mod tests {
             admissible: true,
             terminal: false,
             maintenance_cost_units: 0,
-            transitions: vec![transition(action_b, "terminal-b")],
+            transitions: vec![transition(state_b_action_for_agent_a, "terminal-b")],
         };
 
         TwoAgentGame {
