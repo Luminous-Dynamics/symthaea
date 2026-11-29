@@ -1,0 +1,265 @@
+{
+  "schema_version": "mel-hear-018-runtime-replay-v0.1",
+  "session_id": "synthetic-xor-session-001",
+  "contract": {
+    "schema_version": "mel-hear-018-execution-contract-v0.1",
+    "source_audio_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+    "source_sample_count": 48000,
+    "sample_rate_hz": 48000,
+    "channel_count": 2,
+    "action_bindings": [
+      {
+        "action_id": "probe_A_bit1",
+        "implementation_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "configuration_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+        "support_start_sample": 0,
+        "support_end_sample": 24000
+      },
+      {
+        "action_id": "probe_B_bit2",
+        "implementation_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "configuration_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "support_start_sample": 24000,
+        "support_end_sample": 48000
+      }
+    ],
+    "problem": {
+      "schema_version": "mel-hear-018-sequential-active-listening-v0.1",
+      "task_id": "xor-complementary-probe-001",
+      "hypotheses": [
+        {
+          "hypothesis_id": "h00",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h01",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h10",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h11",
+          "prior": 0.25
+        }
+      ],
+      "decisions": [
+        {
+          "decision_id": "xor_0"
+        },
+        {
+          "decision_id": "xor_1"
+        }
+      ],
+      "losses": [
+        {
+          "decision_id": "xor_0",
+          "hypothesis_id": "h00",
+          "loss": 0
+        },
+        {
+          "decision_id": "xor_0",
+          "hypothesis_id": "h01",
+          "loss": 1
+        },
+        {
+          "decision_id": "xor_0",
+          "hypothesis_id": "h10",
+          "loss": 1
+        },
+        {
+          "decision_id": "xor_0",
+          "hypothesis_id": "h11",
+          "loss": 0
+        },
+        {
+          "decision_id": "xor_1",
+          "hypothesis_id": "h00",
+          "loss": 1
+        },
+        {
+          "decision_id": "xor_1",
+          "hypothesis_id": "h01",
+          "loss": 0
+        },
+        {
+          "decision_id": "xor_1",
+          "hypothesis_id": "h10",
+          "loss": 0
+        },
+        {
+          "decision_id": "xor_1",
+          "hypothesis_id": "h11",
+          "loss": 1
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "probe_A_bit1",
+          "cost": 1,
+          "likelihood_model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "outcomes": [
+            {
+              "outcome_id": "bit1_0",
+              "likelihoods": [
+                {
+                  "hypothesis_id": "h00",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h01",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h10",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h11",
+                  "probability": 0
+                }
+              ]
+            },
+            {
+              "outcome_id": "bit1_1",
+              "likelihoods": [
+                {
+                  "hypothesis_id": "h00",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h01",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h10",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h11",
+                  "probability": 1
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action_id": "probe_B_bit2",
+          "cost": 1,
+          "likelihood_model_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "outcomes": [
+            {
+              "outcome_id": "bit2_0",
+              "likelihoods": [
+                {
+                  "hypothesis_id": "h00",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h01",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h10",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h11",
+                  "probability": 0
+                }
+              ]
+            },
+            {
+              "outcome_id": "bit2_1",
+              "likelihoods": [
+                {
+                  "hypothesis_id": "h00",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h01",
+                  "probability": 1
+                },
+                {
+                  "hypothesis_id": "h10",
+                  "probability": 0
+                },
+                {
+                  "hypothesis_id": "h11",
+                  "probability": 1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "cost_penalty": 0.1,
+      "resource_budget": 2,
+      "max_steps": 2,
+      "cost_profile_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+    }
+  },
+  "receipts": [
+    {
+      "receipt_id": "receipt-xor-step-0",
+      "session_id": "synthetic-xor-session-001",
+      "step_index": 0,
+      "task_id": "xor-complementary-probe-001",
+      "source_audio_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "action_id": "probe_A_bit1",
+      "action_implementation_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "action_configuration_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "likelihood_model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "cost_profile_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "support_start_sample": 0,
+      "support_end_sample": 24000,
+      "sample_rate_hz": 48000,
+      "channel_count": 2,
+      "outcome_id": "bit1_0",
+      "result_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+      "evidence_receipt_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "actual_cost": 1
+    },
+    {
+      "receipt_id": "receipt-xor-step-1",
+      "session_id": "synthetic-xor-session-001",
+      "step_index": 1,
+      "task_id": "xor-complementary-probe-001",
+      "source_audio_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "action_id": "probe_B_bit2",
+      "action_implementation_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "action_configuration_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+      "likelihood_model_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "cost_profile_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "support_start_sample": 24000,
+      "support_end_sample": 48000,
+      "sample_rate_hz": 48000,
+      "channel_count": 2,
+      "outcome_id": "bit2_0",
+      "result_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "evidence_receipt_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "actual_cost": 1
+    }
+  ],
+  "expected_status": "stopped",
+  "expected_posterior": [
+    {
+      "hypothesis_id": "h00",
+      "probability": 1
+    },
+    {
+      "hypothesis_id": "h01",
+      "probability": 0
+    },
+    {
+      "hypothesis_id": "h10",
+      "probability": 0
+    },
+    {
+      "hypothesis_id": "h11",
+      "probability": 0
+    }
+  ],
+  "expected_decision_id": "xor_0"
+}
