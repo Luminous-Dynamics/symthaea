@@ -124,10 +124,7 @@
         "decision_disposition",
         "conditional_selection_receipt_id",
         "plan_digest",
-        "non_control_plan_digest",
-        "decision_receipt_id",
-        "decision_disposition",
-        "conditional_selection_receipt_id"
+        "non_control_plan_digest"
       ],
       "properties": {
         "plan_id": {
