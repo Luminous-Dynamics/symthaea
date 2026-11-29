@@ -404,7 +404,10 @@ impl CandidateQueryV1 {
     /// Digest of the exact selected query, excluding no candidate-visible fields.
     pub fn payload_sha256(&self) -> Result<String, QueryValidationError> {
         let bytes = serde_json::to_vec(self).map_err(|_| QueryValidationError::Serialization)?;
-        Ok(encode_hex(&Sha256::digest(bytes)))
+        let mut hasher = Sha256::new();
+        hasher.update(b"sym-rsi-activesci-query-v1\\0");
+        hasher.update(&bytes);
+        Ok(encode_hex(&hasher.finalize()))
     }
 }
 
@@ -546,6 +549,7 @@ pub enum QueryValidationError {
     InvalidRiskBound,
     UnexpectedRobustEvidence,
     MissingAcquisitionMathEvidence,
+    InvalidDigest,
     Serialization,
     MissingObservationTime,
     MissingAvailabilityTime,
@@ -590,14 +594,17 @@ fn require_nonempty(value: &str) -> Result<(), QueryValidationError> {
 }
 
 fn require_digest(value: Option<&str>) -> Result<(), QueryValidationError> {
-    require_sha256(value.unwrap_or_default())
+    match value {
+        Some(value) => require_sha256(value),
+        None => Err(QueryValidationError::MissingAcquisitionMathEvidence),
+    }
 }
 
 fn require_sha256(value: &str) -> Result<(), QueryValidationError> {
     if valid_sha256(value) {
         Ok(())
     } else {
-        Err(QueryValidationError::MissingAcquisitionMathEvidence)
+        Err(QueryValidationError::InvalidDigest)
     }
 }
 
@@ -690,6 +697,16 @@ mod tests {
                 },
             ],
         }
+    }
+
+    #[test]
+    fn authority_offer_rejects_zero_budget_and_domain_kind_conflict() {
+        let mut invalid = offer();
+        invalid.max_cost_units = 0;
+        assert_eq!(invalid.validate(), Err(QueryValidationError::InvalidOffer));
+        let mut invalid = offer();
+        invalid.kind = QueryKind::GrnIntervention;
+        assert_eq!(invalid.validate(), Err(QueryValidationError::InvalidOffer));
     }
 
     #[test]
