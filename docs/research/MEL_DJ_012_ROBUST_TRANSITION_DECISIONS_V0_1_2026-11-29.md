@@ -213,7 +213,7 @@ A first documentation-level fixture seed and JSON Schema are checked in:
 - `benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json`
 - `benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json`
 
-The ten cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, input-order invariance, incomplete scenario-set abstention, and targeted measurement that explicitly addresses missing joint-scenario coverage. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
+The eleven cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, input-order invariance, incomplete scenario-set abstention, targeted measurement that addresses missing joint-scenario coverage, and rejection of a generic probe that cannot address that gap. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
 
 ## 9. Benchmark scorecards
 
@@ -366,7 +366,7 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 
 ## 14. Current status and explicit claim ceiling
 
-The MEL-DJ-012 branch now contains a research specification, ten synthetic JSON fixture cases/schema, a standalone Rust decision-kernel prototype, and a dedicated exact-head Rust workflow. The prototype is not integrated into the Muse protocol crate, does not parse the checked-in JSON fixture, does not generate transitions, and is not a production evaluator. No transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this workstream.
+The MEL-DJ-012 branch now contains a research specification, eleven synthetic JSON fixture cases/schema, a standalone Rust decision-kernel prototype, and a dedicated exact-head Rust workflow. The prototype is not integrated into the Muse protocol crate, does not parse the checked-in JSON fixture, does not generate transitions, and is not a production evaluator. No transition optimizer, beat tracker, stem separator, native multi-deck playback engine or live copilot is implemented by this workstream.
 
 At the time of authoring:
 - #14240 is a draft architecture/research PR.
