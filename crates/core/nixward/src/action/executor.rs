@@ -12,8 +12,7 @@
 use crate::traits::{ActionType, ConsciousnessThresholds, PhiAwareScoring};
 use serde::{Deserialize, Serialize};
 use std::collections::VecDeque;
-use std::process::Stdio;
-use tokio::process::Command;
+use super::process_supervision::{run_command, ProcessLimits, ProcessOutcome};
 use tracing::{info, warn};
 
 /// NixOS-specific commands with structured parameters
@@ -161,8 +160,8 @@ impl NixOSCommand {
             } => SafetyLevel::UserModify,
             Self::HomeManagerSwitch { .. } => SafetyLevel::UserModify,
 
-            Self::RebuildTest { .. } => SafetyLevel::SystemModify,
-            Self::RebuildBoot { .. } => SafetyLevel::SystemModify,
+            Self::RebuildTest { .. } => SafetyLevel::SystemCritical,
+            Self::RebuildBoot { .. } => SafetyLevel::SystemCritical,
 
             Self::RebuildSwitch { .. } => SafetyLevel::SystemCritical,
 
@@ -355,6 +354,23 @@ pub enum ExecutionResult {
         stderr: String,
         execution_time_ms: u64,
     },
+    /// The direct child exceeded its deadline. System effects are unknown,
+    /// even when the child was successfully killed and reaped.
+    TimedOut {
+        timeout_ms: u64,
+        child_reaped: bool,
+        stdout: String,
+        stderr: String,
+        capture_complete: bool,
+        kill_error: Option<String>,
+    },
+    /// Child finality or output-pipe completion could not be established.
+    OutcomeUnknown {
+        reason: String,
+        child_reaped: bool,
+        stdout: String,
+        stderr: String,
+    },
     PendingConfirmation {
         command: NixOSCommand,
         phi: f32,
@@ -381,6 +397,7 @@ pub struct NixOSExecutor {
     thresholds: ConsciousnessThresholds,
     history: VecDeque<ExecutionRecord>,
     dry_run: bool,
+    process_limits: ProcessLimits,
 }
 
 /// Record of an execution for learning
@@ -405,6 +422,7 @@ impl NixOSExecutor {
             thresholds: ConsciousnessThresholds::default(),
             history: VecDeque::with_capacity(1000),
             dry_run: false,
+            process_limits: ProcessLimits::default(),
         }
     }
 
@@ -413,23 +431,60 @@ impl NixOSExecutor {
         self
     }
 
+    /// Configure bounded child-process runtime and output retention.
+    pub fn with_process_limits(mut self, limits: ProcessLimits) -> Self {
+        self.process_limits = limits;
+        self
+    }
+
     pub fn with_thresholds(mut self, thresholds: ConsciousnessThresholds) -> Self {
         self.thresholds = thresholds;
         self
     }
 
-    /// Capture the current NixOS generation for rollback
+    /// Capture the current NixOS generation for rollback.
+    ///
+    /// This read-only probe uses the same time and output bounds as mutations.
     pub async fn capture_generation(&mut self) -> anyhow::Result<u32> {
-        let output = Command::new("nixos-rebuild")
-            .args(["list-generations"])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .await?;
+        let output = match run_command(
+            "nixos-rebuild",
+            &["list-generations".to_string()],
+            self.process_limits,
+        )
+        .await
+        {
+            ProcessOutcome::Exited {
+                success: true,
+                stdout,
+                ..
+            } => stdout,
+            ProcessOutcome::Exited {
+                stderr, exit_code, ..
+            } => {
+                return Err(anyhow::anyhow!(
+                    "generation probe exited with {exit_code:?}: {stderr}"
+                ));
+            }
+            ProcessOutcome::SpawnFailed { error } => {
+                return Err(anyhow::anyhow!("could not spawn generation probe: {error}"));
+            }
+            ProcessOutcome::TimedOut {
+                child_reaped,
+                stderr,
+                ..
+            } => {
+                return Err(anyhow::anyhow!(
+                    "generation probe timed out; child_reaped={child_reaped}; stderr={stderr}"
+                ));
+            }
+            ProcessOutcome::OutcomeUnknown { reason, stderr, .. } => {
+                return Err(anyhow::anyhow!(
+                    "generation probe outcome unknown: {reason}; stderr={stderr}"
+                ));
+            }
+        };
 
-        let stdout = String::from_utf8_lossy(&output.stdout);
-
-        for line in stdout.lines() {
+        for line in output.lines() {
             if line.contains("(current)")
                 && let Some(gen_str) = line.split_whitespace().next()
                 && let Ok(r#gen) = gen_str.trim().parse::<u32>()
@@ -441,19 +496,6 @@ impl NixOSExecutor {
         }
 
         Err(anyhow::anyhow!("Could not determine current generation"))
-    }
-
-    /// Produce a non-executing preview. This never spawns a process and
-    /// is never classified as a successful command execution.
-    pub fn preview(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
-        let (executable, args) = command.to_command();
-        let result = ExecutionResult::PreviewOnly {
-            command: command.clone(),
-            executable,
-            args,
-        };
-        self.record_execution(&command, phi, &result);
-        result
     }
 
     /// Execute a NixOS command, gated on `phi` clearing the command's safety
@@ -487,7 +529,6 @@ impl NixOSExecutor {
         }
 
         let (cmd, args) = command.to_command();
-
         info!(
             command = %cmd,
             args = ?args,
@@ -501,82 +542,94 @@ impl NixOSExecutor {
         }
 
         let start = std::time::Instant::now();
-
-        let result = Command::new(&cmd)
-            .args(&args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .await;
-
+        let result = run_command(&cmd, &args, self.process_limits).await;
         let elapsed = start.elapsed().as_millis() as u64;
 
         match result {
-            Ok(output) if output.status.success() => {
+            ProcessOutcome::Exited {
+                success: true,
+                stdout,
+                stderr,
+                ..
+            } => {
                 let exec_result = ExecutionResult::Success {
-                    stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-                    stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+                    stdout,
+                    stderr,
                     execution_time_ms: elapsed,
                 };
-
                 self.record_execution(&command, phi, &exec_result);
                 exec_result
             }
-            Ok(output) => {
-                let error = String::from_utf8_lossy(&output.stderr).to_string();
-                warn!(error = %error, "Command failed, attempting rollback");
-
-                if let Some(rollback_cmd) = command.rollback_command() {
-                    let (rb_cmd, rb_args) = rollback_cmd.to_command();
-                    let rb_result = Command::new(&rb_cmd)
-                        .args(&rb_args)
-                        .stdout(Stdio::piped())
-                        .stderr(Stdio::piped())
-                        .output()
-                        .await;
-
-                    match rb_result {
-                        Ok(rb_output) if rb_output.status.success() => {
-                            let exec_result = ExecutionResult::RolledBack {
-                                error,
-                                rollback_output: String::from_utf8_lossy(&rb_output.stdout)
-                                    .to_string(),
-                            };
-                            self.record_execution(&command, phi, &exec_result);
-                            exec_result
-                        }
-                        Ok(rb_output) => {
-                            let exec_result = ExecutionResult::FailedNoRollback {
-                                error,
-                                rollback_error: Some(
-                                    String::from_utf8_lossy(&rb_output.stderr).to_string(),
-                                ),
-                            };
-                            self.record_execution(&command, phi, &exec_result);
-                            exec_result
-                        }
-                        Err(e) => {
-                            let exec_result = ExecutionResult::FailedNoRollback {
-                                error,
-                                rollback_error: Some(e.to_string()),
-                            };
-                            self.record_execution(&command, phi, &exec_result);
-                            exec_result
-                        }
+            ProcessOutcome::Exited {
+                success: false,
+                exit_code,
+                stdout,
+                stderr,
+            } => {
+                let exec_result = if safety == SafetyLevel::ReadOnly {
+                    ExecutionResult::FailedNoRollback {
+                        error: format!("read-only command exited with {exit_code:?}: {stderr}"),
+                        rollback_error: None,
                     }
                 } else {
-                    let exec_result = ExecutionResult::FailedNoRollback {
-                        error,
-                        rollback_error: None,
-                    };
-                    self.record_execution(&command, phi, &exec_result);
-                    exec_result
-                }
+                    // A non-zero exit proves only that the process ended. It
+                    // does not prove that a mutating command had no effects.
+                    warn!(
+                        command = %cmd,
+                        exit_code = ?exit_code,
+                        "Mutating command exited unsuccessfully; host state requires reconciliation"
+                    );
+                    ExecutionResult::OutcomeUnknown {
+                        reason: format!(
+                            "mutating command exited with {exit_code:?}; partial effects cannot be ruled out"
+                        ),
+                        child_reaped: true,
+                        stdout,
+                        stderr,
+                    }
+                };
+                self.record_execution(&command, phi, &exec_result);
+                exec_result
             }
-            Err(e) => {
+            ProcessOutcome::SpawnFailed { error } => {
                 let exec_result = ExecutionResult::FailedNoRollback {
-                    error: e.to_string(),
+                    error: format!("could not spawn command: {error}"),
                     rollback_error: None,
+                };
+                self.record_execution(&command, phi, &exec_result);
+                exec_result
+            }
+            ProcessOutcome::TimedOut {
+                child_reaped,
+                stdout,
+                stderr,
+                capture_complete,
+                kill_error,
+            } => {
+                let exec_result = ExecutionResult::TimedOut {
+                    timeout_ms: self.process_limits.timeout.as_millis().min(u64::MAX as u128)
+                        as u64,
+                    child_reaped,
+                    stdout,
+                    stderr,
+                    capture_complete,
+                    kill_error,
+                };
+                self.record_execution(&command, phi, &exec_result);
+                exec_result
+            }
+            ProcessOutcome::OutcomeUnknown {
+                reason,
+                child_reaped,
+                stdout,
+                stderr,
+                ..
+            } => {
+                let exec_result = ExecutionResult::OutcomeUnknown {
+                    reason,
+                    child_reaped,
+                    stdout,
+                    stderr,
                 };
                 self.record_execution(&command, phi, &exec_result);
                 exec_result
@@ -590,6 +643,7 @@ impl NixOSExecutor {
     /// a real gate elsewhere (e.g. an explicit human approval) — this
     /// function performs no safety check of its own.
     pub async fn execute_confirmed(&mut self, command: NixOSCommand, phi: f32) -> ExecutionResult {
+        let safety = command.safety_level();
         let (cmd, args) = command.to_command();
 
         info!(
@@ -605,31 +659,84 @@ impl NixOSExecutor {
         }
 
         let start = std::time::Instant::now();
-
-        let result = Command::new(&cmd)
-            .args(&args)
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-            .await;
-
+        let result = run_command(&cmd, &args, self.process_limits).await;
         let elapsed = start.elapsed().as_millis() as u64;
 
-        match result {
-            Ok(output) if output.status.success() => ExecutionResult::Success {
-                stdout: String::from_utf8_lossy(&output.stdout).to_string(),
-                stderr: String::from_utf8_lossy(&output.stderr).to_string(),
+        let exec_result = match result {
+            ProcessOutcome::Exited {
+                success: true,
+                stdout,
+                stderr,
+                ..
+            } => ExecutionResult::Success {
+                stdout,
+                stderr,
                 execution_time_ms: elapsed,
             },
-            Ok(output) => ExecutionResult::FailedNoRollback {
-                error: String::from_utf8_lossy(&output.stderr).to_string(),
+            ProcessOutcome::Exited {
+                success: false,
+                stdout,
+                stderr,
+                exit_code,
+                ..
+            } => {
+                if safety == SafetyLevel::ReadOnly {
+                    ExecutionResult::FailedNoRollback {
+                        error: format!("read-only command exited with {exit_code:?}: {stderr}"),
+                        rollback_error: None,
+                    }
+                } else {
+                    warn!(
+                        command = %cmd,
+                        exit_code = ?exit_code,
+                        confirmed = true,
+                        "Confirmed mutation exited unsuccessfully; host state requires reconciliation"
+                    );
+                    ExecutionResult::OutcomeUnknown {
+                        reason: format!(
+                            "confirmed mutating command exited with {exit_code:?}; partial effects cannot be ruled out"
+                        ),
+                        child_reaped: true,
+                        stdout,
+                        stderr,
+                    }
+                }
+            }
+            ProcessOutcome::SpawnFailed { error } => ExecutionResult::FailedNoRollback {
+                error: format!("could not spawn command: {error}"),
                 rollback_error: None,
             },
-            Err(e) => ExecutionResult::FailedNoRollback {
-                error: e.to_string(),
-                rollback_error: None,
+            ProcessOutcome::TimedOut {
+                child_reaped,
+                stdout,
+                stderr,
+                capture_complete,
+                kill_error,
+            } => ExecutionResult::TimedOut {
+                timeout_ms: self.process_limits.timeout.as_millis().min(u64::MAX as u128)
+                    as u64,
+                child_reaped,
+                stdout,
+                stderr,
+                capture_complete,
+                kill_error,
             },
-        }
+            ProcessOutcome::OutcomeUnknown {
+                reason,
+                child_reaped,
+                stdout,
+                stderr,
+                ..
+            } => ExecutionResult::OutcomeUnknown {
+                reason,
+                child_reaped,
+                stdout,
+                stderr,
+            },
+        };
+
+        self.record_execution(&command, phi, &exec_result);
+        exec_result
     }
 
     fn record_execution(&mut self, command: &NixOSCommand, phi: f32, result: &ExecutionResult) {
@@ -993,7 +1100,7 @@ mod tests {
         for level in [
             SafetyLevel::ReadOnly,
             SafetyLevel::UserModify,
-            SafetyLevel::SystemModify,
+            SafetyLevel::SystemCritical,
             SafetyLevel::SystemCritical,
             SafetyLevel::Destructive,
         ] {
@@ -1138,4 +1245,120 @@ mod tests {
         assert_eq!(bin, "nixos-rebuild");
         assert!(args.contains(&".#host".to_string()));
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn confirmed_timeout_is_unknown_and_recorded() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_millis(100),
+            kill_grace: std::time::Duration::from_secs(2),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "sleep 5".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+
+        let result = executor.execute_confirmed(command, 0.2).await;
+        assert!(matches!(result, ExecutionResult::TimedOut { .. }));
+        assert_eq!(executor.history().len(), 1);
+        assert_eq!(executor.success_rate(SafetyLevel::ReadOnly), Some(0.0));
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn nonzero_mutating_exit_requires_reconciliation() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let marker = std::env::temp_dir().join(format!(
+            "nixward-partial-mutation-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|duration| duration.as_nanos())
+                .unwrap_or_default()
+        ));
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec![
+                "-c".into(),
+                "printf partial > \"$1\"; exit 7".into(),
+                "nixward-partial-mutation-test".into(),
+                marker.to_string_lossy().into_owned(),
+            ],
+            safety_level: SafetyLevel::UserModify,
+        };
+
+        let result = executor.execute_confirmed(command, 0.3).await;
+        assert!(matches!(
+            result,
+            ExecutionResult::OutcomeUnknown {
+                child_reaped: true,
+                ..
+            }
+        ));
+        assert_eq!(
+            std::fs::read_to_string(&marker).expect("partial mutation marker"),
+            "partial",
+            "the command changed state before returning non-zero"
+        );
+        std::fs::remove_file(marker).expect("remove partial mutation marker");
+        assert_eq!(executor.success_rate(SafetyLevel::UserModify), Some(0.0));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn nonzero_read_only_exit_remains_a_known_failure() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "exit 7".into()],
+            safety_level: SafetyLevel::ReadOnly,
+        };
+
+        let result = executor.execute_confirmed(command, 0.2).await;
+        assert!(matches!(result, ExecutionResult::FailedNoRollback { .. }));
+        assert_eq!(executor.history().len(), 1);
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn execute_nonzero_mutating_exit_requires_reconciliation() {
+        let limits = ProcessLimits {
+            timeout: std::time::Duration::from_secs(3),
+            kill_grace: std::time::Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut executor = NixOSExecutor::new().with_process_limits(limits);
+        let command = NixOSCommand::Custom {
+            command: "sh".into(),
+            args: vec!["-c".into(), "echo partial; exit 8".into()],
+            safety_level: SafetyLevel::SystemCritical,
+        };
+
+        let result = executor.execute(command, 0.4).await;
+        assert!(matches!(
+            result,
+            ExecutionResult::OutcomeUnknown {
+                child_reaped: true,
+                ..
+            }
+        ));
+        assert_eq!(executor.history().len(), 1);
+        assert_eq!(executor.success_rate(SafetyLevel::SystemCritical), Some(0.0));
+    }
+
 }

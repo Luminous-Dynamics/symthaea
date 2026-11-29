@@ -16,6 +16,8 @@ pub enum StepStatus {
     Completed,
     /// The command was previewed and no process or system effect occurred.
     Previewed,
+    /// Execution finality is uncertain; stop mutations pending reconciliation.
+    ReconciliationRequired(String),
     Failed(String),
     RolledBack,
     Skipped,
@@ -47,7 +49,10 @@ pub struct PlanExecutionResult {
     pub completed_count: usize,
     /// Number of steps previewed without executing a process.
     pub previewed_count: usize,
-    /// Number of steps rolled back (if any).
+    /// Whether execution stopped because a child or its effects are uncertain.
+    pub reconciliation_required: bool,
+    /// Number of rollback commands attempted (attempted does not mean
+    /// independently verified as restored).
     pub rolled_back_count: usize,
     /// Rollback failures: (step_index, error_description).
     pub rollback_failures: Vec<(usize, String)>,
@@ -103,6 +108,29 @@ impl PlanExecutor {
         self.steps.last_mut().expect("just pushed")
     }
 
+    /// Return the exact step indexes that reached Completed.
+    ///
+    /// Do not infer indexes from a count: optional failures may appear before
+    /// successful steps, so completed positions are not necessarily a prefix.
+    fn completed_step_indices(&self) -> Vec<usize> {
+        self.steps
+            .iter()
+            .enumerate()
+            .filter_map(|(index, step)| {
+                (step.status == StepStatus::Completed).then_some(index)
+            })
+            .collect()
+    }
+
+    /// A plan is successful only when every requested step reached the
+    /// Completed state. Previewed and optional-failed steps are not success.
+    /// The empty plan is a successful no-op by vacuous completion.
+    fn all_steps_completed(&self) -> bool {
+        self.steps
+            .iter()
+            .all(|step| step.status == StepStatus::Completed)
+    }
+
     /// Number of steps in the plan.
     pub fn step_count(&self) -> usize {
         self.steps.len()
@@ -125,7 +153,9 @@ impl PlanExecutor {
             .collect()
     }
 
-    /// Execute the plan, stopping and rolling back on critical failure.
+    /// Execute the plan. Known critical failures use the existing compensation
+    /// path; timeouts and uncertain child outcomes stop immediately without
+    /// compensation because the current machine state must be reconciled first.
     pub async fn execute(&mut self, executor: &mut NixOSExecutor) -> PlanExecutionResult {
         let mut results: Vec<(PlanStep, Option<ExecutionResult>)> = Vec::new();
         let mut completed = 0;
@@ -150,16 +180,16 @@ impl PlanExecutor {
                 self.steps[i].status = StepStatus::Previewed;
                 previewed += 1;
                 results.push((self.steps[i].clone(), Some(result)));
-            } else if self.steps[i].critical {
-                // Critical failure — rollback previous steps
-                self.steps[i].status = StepStatus::Failed(format!("{result:?}"));
+            } else if matches!(
+                &result,
+                ExecutionResult::TimedOut { .. } | ExecutionResult::OutcomeUnknown { .. }
+            ) {
+                self.steps[i].status =
+                    StepStatus::ReconciliationRequired(format!("{result:?}"));
                 results.push((self.steps[i].clone(), Some(result)));
 
-                let (rolled_back, rollback_failures) = self
-                    .rollback_completed(executor, &mut results, completed)
-                    .await;
-
-                // Mark remaining steps as skipped
+                // An unknown current state invalidates the assumptions behind
+                // every remaining mutation and every blind compensating action.
                 for j in (i + 1)..self.steps.len() {
                     self.steps[j].status = StepStatus::Skipped;
                     results.push((self.steps[j].clone(), None));
@@ -170,11 +200,34 @@ impl PlanExecutor {
                     success: false,
                     completed_count: completed,
                     previewed_count: previewed,
+                    reconciliation_required: true,
+                    rolled_back_count: 0,
+                    rollback_failures: Vec::new(),
+                };
+            } else if self.steps[i].critical {
+                self.steps[i].status = StepStatus::Failed(format!("{result:?}"));
+                results.push((self.steps[i].clone(), Some(result)));
+
+                let completed_step_indices = self.completed_step_indices();
+                let (rolled_back, rollback_failures, reconciliation_required) = self
+                    .rollback_completed(executor, &mut results, &completed_step_indices)
+                    .await;
+
+                for j in (i + 1)..self.steps.len() {
+                    self.steps[j].status = StepStatus::Skipped;
+                    results.push((self.steps[j].clone(), None));
+                }
+
+                return PlanExecutionResult {
+                    steps: results,
+                    success: false,
+                    completed_count: completed,
+                    previewed_count: previewed,
+                    reconciliation_required,
                     rolled_back_count: rolled_back,
                     rollback_failures,
                 };
             } else {
-                // Non-critical failure — continue
                 self.steps[i].status = StepStatus::Failed(format!("{result:?}"));
                 results.push((self.steps[i].clone(), Some(result)));
             }
@@ -182,29 +235,30 @@ impl PlanExecutor {
 
         PlanExecutionResult {
             steps: results,
-            // A plan consisting only of previews is not a successful system
-            // mutation. Empty plans retain their historical no-op success.
-            success: previewed == 0,
+            success: self.all_steps_completed(),
             completed_count: completed,
             previewed_count: previewed,
+            reconciliation_required: false,
             rolled_back_count: 0,
             rollback_failures: Vec::new(),
         }
     }
 
-    /// Roll back completed steps in reverse order.
+    /// Roll back completed steps in reverse order. Stop compensation as soon
+    /// as a rollback itself has an uncertain outcome; older compensations may
+    /// no longer be valid against the unknown intermediate state.
     ///
-    /// Returns `(rolled_back_count, rollback_failures)`.
+    /// Returns (attempted rollback count, failures, reconciliation required).
     async fn rollback_completed(
         &self,
         executor: &mut NixOSExecutor,
         _results: &mut Vec<(PlanStep, Option<ExecutionResult>)>,
-        completed: usize,
-    ) -> (usize, Vec<(usize, String)>) {
+        completed_step_indices: &[usize],
+    ) -> (usize, Vec<(usize, String)>, bool) {
         let mut rolled_back = 0;
         let mut failures = Vec::new();
 
-        for i in (0..completed).rev() {
+        for &i in completed_step_indices.iter().rev() {
             if let Some(rollback_cmd) = self.steps[i].command.rollback_command() {
                 let rb_result = executor.execute_confirmed(rollback_cmd, self.phi).await;
                 match &rb_result {
@@ -215,6 +269,15 @@ impl PlanExecutor {
                         rolled_back += 1; // attempted
                         failures.push((i, format!("rollback failed: {error}")));
                     }
+                    ExecutionResult::TimedOut { .. }
+                    | ExecutionResult::OutcomeUnknown { .. } => {
+                        rolled_back += 1; // attempted; result is not proof of restoration
+                        failures.push((
+                            i,
+                            format!("rollback outcome uncertain; reconciliation required: {rb_result:?}"),
+                        ));
+                        return (rolled_back, failures, true);
+                    }
                     other => {
                         rolled_back += 1;
                         failures.push((i, format!("rollback unexpected result: {other:?}")));
@@ -223,7 +286,7 @@ impl PlanExecutor {
             }
         }
 
-        (rolled_back, failures)
+        (rolled_back, failures, false)
     }
 }
 
@@ -557,6 +620,43 @@ mod tests {
         assert_eq!(blocked[1].1, SafetyLevel::Destructive);
     }
 
+
+    #[test]
+    fn completed_step_indices_do_not_assume_a_completed_prefix() {
+        let mut plan = PlanExecutor::new(0.5);
+        plan.add_optional_step(
+            NixOSCommand::Search {
+                query: "first".into(),
+                json: false,
+            },
+            "Optional step that failed",
+        );
+        plan.add_step(
+            NixOSCommand::Search {
+                query: "second".into(),
+                json: false,
+            },
+            "Later step that completed",
+        );
+        plan.add_step(
+            NixOSCommand::Search {
+                query: "third".into(),
+                json: false,
+            },
+            "Not executed",
+        );
+
+        plan.steps[0].status = StepStatus::Failed("optional failure".into());
+        plan.steps[1].status = StepStatus::Completed;
+        plan.steps[2].status = StepStatus::Skipped;
+
+        assert_eq!(plan.completed_step_indices(), vec![1]);
+        assert!(
+            !plan.all_steps_completed(),
+            "a failed optional step makes the overall plan incomplete"
+        );
+    }
+
     #[test]
     fn test_step_status_enum_variants() {
         assert_eq!(StepStatus::Pending, StepStatus::Pending);
@@ -777,4 +877,107 @@ mod tests {
         // Only EnvInstall has rollback, Search doesn't → 1 rolled back
         assert_eq!(result.rolled_back_count, 1);
     }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn timeout_stops_plan_without_rollback_or_following_mutations() {
+        use std::time::Duration;
+
+        let limits = super::super::executor::ProcessLimits {
+            timeout: Duration::from_millis(100),
+            kill_grace: Duration::from_secs(2),
+            output_limit_bytes: 4096,
+        };
+        let mut nix_executor = NixOSExecutor::new().with_process_limits(limits);
+        let mut plan = PlanExecutor::new(0.5);
+
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "exit 0".into()],
+                safety_level: SafetyLevel::ReadOnly,
+            },
+            "Known completed first step",
+        );
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "sleep 5".into()],
+                safety_level: SafetyLevel::ReadOnly,
+            },
+            "Uncertain timed-out step",
+        );
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "exit 0".into()],
+                safety_level: SafetyLevel::ReadOnly,
+            },
+            "Must not run after uncertain outcome",
+        );
+
+        let result = plan.execute(&mut nix_executor).await;
+        assert!(!result.success);
+        assert!(result.reconciliation_required);
+        assert_eq!(result.completed_count, 1);
+        assert_eq!(result.rolled_back_count, 0);
+        assert!(matches!(
+            result.steps[1].0.status,
+            StepStatus::ReconciliationRequired(_)
+        ));
+        assert_eq!(result.steps[2].0.status, StepStatus::Skipped);
+        assert!(result.steps[2].1.is_none());
+    }
+
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn nonzero_mutation_exit_stops_plan_for_reconciliation() {
+        use std::time::Duration;
+
+        let limits = super::super::executor::ProcessLimits {
+            timeout: Duration::from_secs(3),
+            kill_grace: Duration::from_secs(1),
+            output_limit_bytes: 4096,
+        };
+        let mut nix_executor = NixOSExecutor::new().with_process_limits(limits);
+        let mut plan = PlanExecutor::new(0.5);
+
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "exit 0".into()],
+                safety_level: SafetyLevel::ReadOnly,
+            },
+            "Known read-only success",
+        );
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "echo partial; exit 9".into()],
+                safety_level: SafetyLevel::UserModify,
+            },
+            "Mutation with non-zero exit",
+        );
+        plan.add_step(
+            NixOSCommand::Custom {
+                command: "sh".into(),
+                args: vec!["-c".into(), "exit 0".into()],
+                safety_level: SafetyLevel::ReadOnly,
+            },
+            "Must not execute",
+        );
+
+        let result = plan.execute(&mut nix_executor).await;
+        assert!(!result.success);
+        assert!(result.reconciliation_required);
+        assert_eq!(result.completed_count, 1);
+        assert_eq!(result.rolled_back_count, 0);
+        assert!(matches!(
+            result.steps[1].0.status,
+            StepStatus::ReconciliationRequired(_)
+        ));
+        assert_eq!(result.steps[2].0.status, StepStatus::Skipped);
+    }
+
 }
