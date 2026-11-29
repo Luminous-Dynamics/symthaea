@@ -17,7 +17,7 @@ use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
-use crate::action::executor::SafetyLevel;
+use crate::action::executor::{NixOSCommand, SafetyLevel};
 
 pub const APPROVAL_RECEIPT_VERSION: u32 = 1;
 pub const DEFAULT_MAX_APPROVAL_TTL_SECS: u64 = 300;
@@ -493,6 +493,29 @@ mod tests {
 
     fn receipt(signer: &ApprovalSigner, binding: &ApprovalBinding) -> ApprovalReceipt {
         signer.issue(binding, 1_000, 60).expect("valid receipt")
+    }
+
+
+    #[test]
+    fn typed_nixos_command_digest_tracks_structured_arguments_and_effect_class() {
+        let first = NixOSCommand::Custom {
+            command: "systemctl".into(),
+            args: vec!["restart".into(), "sshd.service".into()],
+            safety_level: SafetyLevel::SystemCritical,
+        };
+        let changed = NixOSCommand::Custom {
+            command: "systemctl".into(),
+            args: vec!["restart".into(), "nginx.service".into()],
+            safety_level: SafetyLevel::SystemCritical,
+        };
+
+        let first_digest = ApprovalBinding::command_digest(&first).unwrap();
+        let changed_digest = ApprovalBinding::command_digest(&changed).unwrap();
+        assert_ne!(first_digest, changed_digest);
+        assert_eq!(
+            ApprovalEffectClass::from(first.safety_level()),
+            ApprovalEffectClass::SystemCritical
+        );
     }
 
     #[test]
