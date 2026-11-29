@@ -98,3 +98,44 @@ Run:
 Fifteen viability/recoverability tests are authored. The source has not been compiled or executed on this final PR head; CI and formatting results must be checked on that exact head before promotion. The module is a synthetic reference oracle, not a learned policy or industrial/physical qualification.
 
 See docs/research/TOPO_ADAPT_VIABILITY_ORACLE_V0_1.md for the formal contract, benchmark tournament, research hypotheses, falsifiers and promotion gates.
+
+
+## Exact two-agent one-decision operational viability reference
+
+The `decentralized` module adds a deliberately bounded two-agent reference for the
+centralized-versus-operational distinction in issue #14349.
+
+- The centralized reference respects a declared global observation partition.
+- Each decentralized agent chooses an outgoing message using only its own local
+  observation.
+- A recipient sees only the declared payload, and only when delivery meets the
+  decision deadline.
+- Each local action depends only on that agent's local observation and the
+  payload actually delivered by the other agent.
+- The joint action must be admitted in every possible initial hidden world.
+- Every declared adversarial outcome must reach an admissible terminal state
+  while preserving the complete action/message/maintenance/disturbance budget
+  and protected terminal reserve.
+- The exact local policy tables are exhaustively enumerated under explicit
+  caps. Cap exhaustion is an error, not a partial viability result.
+
+This first slice supports one joint decision followed by terminal outcomes.
+It does not yet implement multi-step decentralized policy trees, request/answer
+protocols, packet loss/duplication/queueing, agent churn, probability models,
+or a production message runtime. Message costs in this reference are explicit
+model inputs; the existing sequential replay still treats message-byte traces
+as unmeasured until a real adapter supplies them.
+
+Eleven unit tests are authored for information asymmetry, timely and late
+messages, terminal reserve protection, zero-communication policies, centralized
+observation aliasing, adversarial unsafe outcomes, invalid successors,
+cumulative action/maintenance/disturbance debits, input-order invariance and independently written exhaustive centralized and decentralized policy-table
+cross-checks over a tiny parameter sweep.
+
+Run:
+
+    cargo test -p topo-adapt-benchmark
+
+No compile/test result is implied by the presence of authored tests. The exact
+PR head must pass the repository's actual Rust formatting, compilation, tests
+and independent review before promotion.
