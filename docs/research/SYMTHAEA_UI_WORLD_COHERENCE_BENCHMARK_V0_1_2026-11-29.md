@@ -120,6 +120,26 @@ Targets after 100 automated mount/unmount cycles:
 - zero post-unmount frames;
 - no stale scene after resume until source clock and policy are revalidated.
 
+### 4.8 Host-to-renderer flow control and clock freshness
+
+The first bridge uses a single-in-flight scene submission gate because the existing Bevy renderer queue is a latest-scene queue, not an unbounded FIFO. This is intentional backpressure, not a throughput claim.
+
+Measure:
+- submission attempts, accepted dispatches, definite NotSubmitted outcomes, OutcomeUnknown outcomes, and adapter rejections;
+- time from parent send to renderer acknowledgement;
+- time from renderer acknowledgement to Leptos consumption;
+- percentage of attempted overlapping submissions rejected as HostBackpressure;
+- source-clock refresh interval, p50/p95/p99 refresh gap, missed Bevy-update samples, clock regressions and stale-clock hide events.
+
+Hard invariants:
+- never silently overwrite a pending prepared scene;
+- every pre-dispatch rejection is explicitly NotSubmitted with a reason;
+- successful dispatch without acknowledgement remains OutcomeUnknown;
+- never retry a non-idempotent or already-dispatched attempt merely because an acknowledgement is missing;
+- keep the scene hidden if the source clock is absent, stale, regressed or from another domain.
+
+The host must refresh the renderer's source clock on every Bevy update, using the same monotonic clock domain as the event stream. Browser RAF, Bevy game time and wall-clock time are not drop-in substitutes. A future clock-provider resource may reduce per-frame crossbeam messages, but only after the clock relationship is proven on the target host.
+
 ### 4.7 Resource efficiency
 
 Report, without hiding trade-offs:
@@ -291,7 +311,7 @@ Keep the default portal profile free of the optional bridge. If the enabled-prof
 
 - Protocol and proposed targets: authored in this document.
 - Structural run-report schema: `SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json`.
-- A parent-host bridge path is authored: it accepts a parent-supplied initial policy, prepared submissions, and monotonic clock refreshes; child UI messages cannot install or replace policy snapshots.
+- A parent-host bridge path is authored: it accepts a parent-supplied initial policy, prepared submissions, and monotonic clock refreshes; child UI messages cannot install or replace policy snapshots. The bridge serializes one outstanding submission and returns exact-attempt acknowledgements.
 - Receipt traces now distinguish Permitted, Authorized, Submitted, OutcomeUnknown, Observed, Stopped, Failed and NotSubmitted, including definite disconnected-channel failure versus successful dispatch with missing acknowledgement.
 - UIWC traces include exact Soma receipt transition fields and observer provenance; browser frame scheduling is explicitly not counted as compositor presentation.
 - A Rust source-level test is authored to compare all seven `compile_scene` outputs for invariant semantic fields. It has not been compiled or executed.
