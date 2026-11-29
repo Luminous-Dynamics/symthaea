@@ -6,6 +6,8 @@
 
 This crate supplies a deterministic reference model for EQC-LIFECYCLE-001. It exercises:
 
+The current reference source contains **26 authored unit/adversarial tests**. These are reference cases, not benchmark results; compilation and execution remain subject to the exact-head CI run.
+
 - exact claim/scope/graph revision and event-frontier binding;
 - ordered, non-duplicated owner-classified lifecycle events;
 - explicit no-impact evidence versus unknown impact;
