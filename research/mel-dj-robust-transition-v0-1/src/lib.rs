@@ -26,6 +26,13 @@ pub enum LikelihoodStatus {
     Invalid,
 }
 
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum ScenarioSetStatus {
+    AdmittedComplete,
+    Incomplete,
+    Rejected,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Scenario {
     pub scenario_id: String,
@@ -54,6 +61,11 @@ pub struct MeasurementOffer {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct CandidateInput {
     pub candidate_id: String,
+    /// Status supplied by the canonical joint-scenario admission owner.
+    pub scenario_set_status: ScenarioSetStatus,
+    /// Receipt identifier from the owner that admitted the complete joint set.
+    /// This crate checks presence, not cryptographic authenticity.
+    pub scenario_set_receipt_id: String,
     pub scenarios: Vec<Scenario>,
     pub measurement_offer: Option<MeasurementOffer>,
     /// Set only when selecting this candidate requires calibrated probabilities.
@@ -104,6 +116,7 @@ pub enum InputError {
         hypothesis_id: String,
     },
     EmptyMeasurementActionId,
+    MissingScenarioSetReceipt,
 }
 
 impl fmt::Display for InputError {
@@ -131,6 +144,9 @@ impl fmt::Display for InputError {
             Self::EmptyMeasurementActionId => {
                 write!(formatter, "measurement action ID must not be empty")
             }
+            Self::MissingScenarioSetReceipt => {
+                write!(formatter, "joint scenario-set admission receipt must not be empty")
+            }
         }
     }
 }
@@ -140,6 +156,9 @@ impl Error for InputError {}
 fn validate_input(input: &CandidateInput) -> Result<(), InputError> {
     if input.candidate_id.trim().is_empty() {
         return Err(InputError::EmptyCandidateId);
+    }
+    if input.scenario_set_receipt_id.trim().is_empty() {
+        return Err(InputError::MissingScenarioSetReceipt);
     }
     if input.scenarios.is_empty() {
         return Err(InputError::EmptyScenarioSet);
@@ -280,6 +299,9 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
         })
         .collect();
 
+    let scenario_set_admitted =
+        input.scenario_set_status == ScenarioSetStatus::AdmittedComplete;
+    let scenario_set_rejected = input.scenario_set_status == ScenarioSetStatus::Rejected;
     let all_evidence_complete = scenario_results
         .iter()
         .all(|scenario| scenario.evidence_complete);
@@ -292,29 +314,50 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
     let mut reason_codes = Vec::new();
     let mut recommended_measurement_action = None;
 
-    let disposition = if all_evidence_complete && all_feasible {
+    let disposition = if scenario_set_admitted && all_evidence_complete && all_feasible {
         reason_codes.push("all_jointly_admissible_scenarios_feasible".to_string());
         Disposition::RobustlyQualified
-    } else if let Some(offer) = input
-        .measurement_offer
-        .as_ref()
-        .filter(|offer| measurement_is_eligible(offer))
+    } else if !scenario_set_rejected
+        && input.scenario_set_status == ScenarioSetStatus::Incomplete
+        && input
+            .measurement_offer
+            .as_ref()
+            .is_some_and(measurement_is_eligible)
     {
+        let offer = input.measurement_offer.as_ref().expect("eligible offer checked");
+        reason_codes.push("joint_scenario_set_incomplete".to_string());
         reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
         reason_codes.push("all_hard_resource_budgets_feasible".to_string());
         recommended_measurement_action = Some(offer.action_id.clone());
         Disposition::EvidenceAcquisitionRecommended
-    } else if input.requires_probability_based_selection {
-        reason_codes.push("probability_model_not_qualified_for_selection".to_string());
-        Disposition::Abstained
-    } else if !all_evidence_complete {
-        reason_codes.push("admissible_scenario_evidence_incomplete".to_string());
-        Disposition::Abstained
-    } else if feasible_count > 0 {
-        reason_codes.push("candidate_valid_only_for_admissible_scenario_subset".to_string());
-        Disposition::ConditionallyQualified
+    } else if !scenario_set_rejected && scenario_set_admitted {
+        if let Some(offer) = input
+            .measurement_offer
+            .as_ref()
+            .filter(|offer| measurement_is_eligible(offer))
+        {
+            reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
+            reason_codes.push("all_hard_resource_budgets_feasible".to_string());
+            recommended_measurement_action = Some(offer.action_id.clone());
+            Disposition::EvidenceAcquisitionRecommended
+        } else if input.requires_probability_based_selection {
+            reason_codes.push("probability_model_not_qualified_for_selection".to_string());
+            Disposition::Abstained
+        } else if !scenario_set_admitted {
+            reason_codes.push("joint_scenario_set_not_admitted_complete".to_string());
+            Disposition::Abstained
+        } else if !all_evidence_complete {
+            reason_codes.push("admissible_scenario_evidence_incomplete".to_string());
+            Disposition::Abstained
+        } else if feasible_count > 0 {
+            reason_codes.push("candidate_valid_only_for_admissible_scenario_subset".to_string());
+            Disposition::ConditionallyQualified
+        } else {
+            reason_codes.push("no_feasible_scenario".to_string());
+            Disposition::Abstained
+        }
     } else {
-        reason_codes.push("no_feasible_scenario".to_string());
+        reason_codes.push("joint_scenario_set_rejected".to_string());
         Disposition::Abstained
     };
 
@@ -369,6 +412,8 @@ mod tests {
     fn candidate(scenarios: Vec<Scenario>) -> CandidateInput {
         CandidateInput {
             candidate_id: "candidate-a".to_string(),
+            scenario_set_status: ScenarioSetStatus::AdmittedComplete,
+            scenario_set_receipt_id: "fixture-admission-receipt".to_string(),
             scenarios,
             measurement_offer: None,
             requires_probability_based_selection: false,
@@ -582,4 +627,73 @@ mod tests {
 
         assert_eq!(result.disposition, Disposition::RobustlyQualified);
     }
+
+    #[test]
+    fn incomplete_joint_scenario_set_cannot_be_called_robust() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, true, true),
+            scenario("omega-b", &["grid-b"], true, true, true),
+        ]);
+        input.scenario_set_status = ScenarioSetStatus::Incomplete;
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"joint_scenario_set_not_admitted_complete".to_string()));
+    }
+
+    #[test]
+    fn incomplete_scenario_set_can_request_qualified_measurement() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["phrase-a"], true, true, true),
+            scenario("omega-b", &["phrase-b"], true, true, true),
+        ]);
+        input.scenario_set_status = ScenarioSetStatus::Incomplete;
+        input.measurement_offer = Some(calibrated_offer());
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(
+            result.disposition,
+            Disposition::EvidenceAcquisitionRecommended
+        );
+        assert!(result
+            .reason_codes
+            .contains(&"joint_scenario_set_incomplete".to_string()));
+    }
+
+    #[test]
+    fn rejected_scenario_set_cannot_recommend_measurement() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["phrase-a"], true, true, false),
+            scenario("omega-b", &["phrase-b"], true, true, false),
+        ]);
+        input.scenario_set_status = ScenarioSetStatus::Rejected;
+        input.measurement_offer = Some(calibrated_offer());
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"joint_scenario_set_rejected".to_string()));
+        assert!(result.recommended_measurement_action.is_none());
+    }
+
+    #[test]
+    fn scenario_set_admission_requires_receipt_reference() {
+        let mut input = candidate(vec![scenario(
+            "omega-a",
+            &["grid-a"],
+            true,
+            true,
+            true,
+        )]);
+        input.scenario_set_receipt_id.clear();
+
+        assert_eq!(evaluate(&input), Err(InputError::MissingScenarioSetReceipt));
+    }
+
 }
