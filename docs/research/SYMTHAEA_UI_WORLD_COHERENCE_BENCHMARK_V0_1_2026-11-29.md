@@ -200,6 +200,17 @@ Do not try to beat mature graphics engines at every renderer feature. Pick a fal
 
 A credible initial competitive result would be a Pareto frontier: no worse than a chosen graphics baseline on the agreed scene-quality and responsiveness envelope, while strictly better on cross-form semantic invariance, revocation correctness, output-truthfulness and accessible fallback. If the renderer is slower or larger, quantify exactly what additional assurance capability that cost buys. Do not call the system SOTA until an external, matched replication supports a defined claim.
 
+### 7C. Public benchmark alignment
+
+Use existing public suites as calibration points, not as substitutes for the workload-specific UIWC tests.
+
+- **MotionMark:** include a pinned BrowserBench MotionMark version for CSS/SVG/HTML/canvas animation and browser graphics calibration. It progressively increases scene complexity around the browser's target frame rate and reports a bootstrapped interval. Do not use its score as a proxy for Bevy's GPU renderer: its focus is web drawing primitives, and WebKit's benchmark discussion explicitly distinguishes it from hardware-accelerated WebGL/WebGPU rendering. Run it alongside A0/A6, not in place of A2–A5. References: https://browserbench.org/MotionMark/about.html and https://docs.webkit.org/Other/Contributor%20Meetings/ContributorMeeting2024.html
+- **Basemark Web 3.0:** use its WebGL 1/2, shader-pipeline, draw-call, geometry, Canvas and SVG suites as a device/browser calibration point. It is a proprietary external suite; retain its raw run and version, and do not equate its score with task quality or authorization assurance. Reference: https://web.gpuscore.com/browsermark/index.action
+- **Core Web Vitals:** record field p75 Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS) for the portal and the embodiment route separately. Google's published good thresholds are LCP <=2.5 s, INP <=200 ms and CLS <=0.1 at p75. These are minimum web-experience parity targets, not renderer frame-time targets. UIWC retains its stricter local p95 interaction target and p99 frame-time targets. Reference: https://web.dev/articles/defining-core-web-vitals-thresholds
+- **WebGPU-specific comparisons:** MotionMark and Basemark Web 3.0 do not replace a matched WebGPU application workload. Add React Three Fiber v10 alpha/WebGPU and a minimal direct WebGPU scene as exploratory comparison arms only after pinning exact versions. Keep stable React Three Fiber v9/WebGL2, Bevy WebGL2, and Godot Compatibility/WebGL2 as separate matched WebGL baselines. Never compare unlike backends as if they were a controlled head-to-head.
+
+The UIWC Rust verifier fixtures and the 42-edge cross-form transformation matrix are the project-specific layer above these public device/browser suites. External scores calibrate the environment; the frozen event/scene traces determine semantic correctness.
+
 ## 8. Paradigm-shift research hypotheses
 
 ### H1 — Proof-carrying presentation
@@ -239,6 +250,10 @@ No level is inferred from a later level's paperwork. Skipped, queued or unavaila
 ## 10. Current status
 
 - Protocol and proposed targets: authored in this document.
+- Structural run-report schema: `SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json`.
+- Six positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
+- Complete directed seven-form transformation matrix (42 edges): `SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json`.
+- Rust reference verifier and matrix coverage test: `crates/bridges/symthaea-polyembodiment-ui/tests/uiwc_verifier.rs`; source authored, not yet compiled or executed.
 - Bevy renderer: existing source adapter, not built in this execution environment.
 - Leptos bridge: initial opt-in mount slice authored in crates/bridges/symthaea-polyembodiment-ui/.
 - Browser/WASM compile, browser runtime, compositor observation, performance measurements and accessibility study: pending.
