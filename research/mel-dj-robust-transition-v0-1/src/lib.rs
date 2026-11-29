@@ -1,0 +1,572 @@
+//! MEL-DJ-012: deterministic robust transition decision kernel.
+//!
+//! This crate evaluates finite sets of jointly admissible musical scenarios.
+//! It does not infer probabilities, estimate EVSI, process audio, or authorize
+//! playback. Probability-based evidence acquisition is accepted only when a
+//! caller supplies an explicitly calibrated, in-domain, receipt-bound offer.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::error::Error;
+use std::fmt;
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum Disposition {
+    RobustlyQualified,
+    ConditionallyQualified,
+    EvidenceAcquisitionRecommended,
+    Abstained,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+pub enum LikelihoodStatus {
+    NotUsed,
+    CalibratedInDomain,
+    Uncalibrated,
+    OutOfDomain,
+    Invalid,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Scenario {
+    pub scenario_id: String,
+    pub hypothesis_ids: Vec<String>,
+    pub evidence_complete: bool,
+    pub hard_constraints_pass: bool,
+    pub required_claims_supported: bool,
+    pub failure_codes: Vec<String>,
+    /// Integer outcome units (for example, milli-units); never probabilities.
+    pub soft_outcomes: BTreeMap<String, i64>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct MeasurementOffer {
+    pub action_id: String,
+    pub likelihood_status: LikelihoodStatus,
+    /// Net predicted decision value in a caller-declared integer unit.
+    /// Positive values are necessary but not sufficient for admission.
+    pub net_decision_value: i64,
+    /// Must cover every applicable hard resource limit independently.
+    pub hard_budgets_feasible: bool,
+    /// Binds action, source, support, configuration, model and cost evidence.
+    pub receipt_bound: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct CandidateInput {
+    pub candidate_id: String,
+    pub scenarios: Vec<Scenario>,
+    pub measurement_offer: Option<MeasurementOffer>,
+    /// Set only when selecting this candidate requires calibrated probabilities.
+    pub requires_probability_based_selection: bool,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct ScenarioResult {
+    pub scenario_id: String,
+    pub hypothesis_ids: Vec<String>,
+    pub evidence_complete: bool,
+    pub hard_constraints_pass: bool,
+    pub required_claims_supported: bool,
+    pub feasible: bool,
+    pub failure_codes: Vec<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct OutcomeEnvelope {
+    pub minimum: Option<i64>,
+    pub maximum: Option<i64>,
+    pub covered_scenarios: usize,
+    pub total_scenarios: usize,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct DecisionReceipt {
+    pub candidate_id: String,
+    pub disposition: Disposition,
+    pub reason_codes: Vec<String>,
+    pub supporting_scenario_ids: Vec<String>,
+    pub invalidating_scenario_ids: Vec<String>,
+    pub scenarios: Vec<ScenarioResult>,
+    pub outcome_envelopes: BTreeMap<String, OutcomeEnvelope>,
+    pub recommended_measurement_action: Option<String>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum InputError {
+    EmptyCandidateId,
+    EmptyScenarioSet,
+    EmptyScenarioId,
+    DuplicateScenarioId(String),
+    EmptyHypothesisSet(String),
+    EmptyHypothesisId(String),
+    DuplicateHypothesisId {
+        scenario_id: String,
+        hypothesis_id: String,
+    },
+    EmptyMeasurementActionId,
+}
+
+impl fmt::Display for InputError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyCandidateId => write!(formatter, "candidate_id must not be empty"),
+            Self::EmptyScenarioSet => write!(formatter, "scenario set must not be empty"),
+            Self::EmptyScenarioId => write!(formatter, "scenario_id must not be empty"),
+            Self::DuplicateScenarioId(id) => {
+                write!(formatter, "duplicate scenario_id: {id}")
+            }
+            Self::EmptyHypothesisSet(id) => {
+                write!(formatter, "scenario {id} has no hypothesis IDs")
+            }
+            Self::EmptyHypothesisId(id) => {
+                write!(formatter, "scenario {id} has an empty hypothesis ID")
+            }
+            Self::DuplicateHypothesisId {
+                scenario_id,
+                hypothesis_id,
+            } => write!(
+                formatter,
+                "scenario {scenario_id} repeats hypothesis ID {hypothesis_id}"
+            ),
+            Self::EmptyMeasurementActionId => {
+                write!(formatter, "measurement action ID must not be empty")
+            }
+        }
+    }
+}
+
+impl Error for InputError {}
+
+fn validate_input(input: &CandidateInput) -> Result<(), InputError> {
+    if input.candidate_id.trim().is_empty() {
+        return Err(InputError::EmptyCandidateId);
+    }
+    if input.scenarios.is_empty() {
+        return Err(InputError::EmptyScenarioSet);
+    }
+
+    let mut scenario_ids = BTreeSet::new();
+    for scenario in &input.scenarios {
+        if scenario.scenario_id.trim().is_empty() {
+            return Err(InputError::EmptyScenarioId);
+        }
+        if !scenario_ids.insert(scenario.scenario_id.as_str()) {
+            return Err(InputError::DuplicateScenarioId(
+                scenario.scenario_id.clone(),
+            ));
+        }
+        if scenario.hypothesis_ids.is_empty() {
+            return Err(InputError::EmptyHypothesisSet(
+                scenario.scenario_id.clone(),
+            ));
+        }
+
+        let mut hypothesis_ids = BTreeSet::new();
+        for hypothesis_id in &scenario.hypothesis_ids {
+            if hypothesis_id.trim().is_empty() {
+                return Err(InputError::EmptyHypothesisId(
+                    scenario.scenario_id.clone(),
+                ));
+            }
+            if !hypothesis_ids.insert(hypothesis_id.as_str()) {
+                return Err(InputError::DuplicateHypothesisId {
+                    scenario_id: scenario.scenario_id.clone(),
+                    hypothesis_id: hypothesis_id.clone(),
+                });
+            }
+        }
+    }
+
+    if let Some(offer) = &input.measurement_offer {
+        if offer.action_id.trim().is_empty() {
+            return Err(InputError::EmptyMeasurementActionId);
+        }
+    }
+
+    Ok(())
+}
+
+fn measurement_is_eligible(offer: &MeasurementOffer) -> bool {
+    offer.likelihood_status == LikelihoodStatus::CalibratedInDomain
+        && offer.net_decision_value > 0
+        && offer.hard_budgets_feasible
+        && offer.receipt_bound
+}
+
+fn build_outcome_envelopes(scenarios: &[Scenario]) -> BTreeMap<String, OutcomeEnvelope> {
+    let dimensions: BTreeSet<String> = scenarios
+        .iter()
+        .flat_map(|scenario| scenario.soft_outcomes.keys().cloned())
+        .collect();
+
+    dimensions
+        .into_iter()
+        .map(|dimension| {
+            let values: Vec<i64> = scenarios
+                .iter()
+                .filter_map(|scenario| scenario.soft_outcomes.get(&dimension).copied())
+                .collect();
+            let covered_scenarios = values.len();
+            let total_scenarios = scenarios.len();
+
+            let (minimum, maximum) = if covered_scenarios == total_scenarios {
+                (
+                    values.iter().min().copied(),
+                    values.iter().max().copied(),
+                )
+            } else {
+                // A partial range must not masquerade as a full-envelope bound.
+                (None, None)
+            };
+
+            (
+                dimension,
+                OutcomeEnvelope {
+                    minimum,
+                    maximum,
+                    covered_scenarios,
+                    total_scenarios,
+                },
+            )
+        })
+        .collect()
+}
+
+/// Evaluate one candidate against all jointly admissible scenarios.
+///
+/// This function does not multiply independent hypothesis lists together.
+/// The caller supplies the coherent joint scenario set and its provenance.
+/// No probability is inferred from scenario count or annotator agreement.
+pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
+    validate_input(input)?;
+
+    let mut normalized = input.scenarios.clone();
+    for scenario in &mut normalized {
+        scenario.hypothesis_ids.sort();
+        scenario.failure_codes.sort();
+        scenario.failure_codes.dedup();
+    }
+    normalized.sort_by(|left, right| left.scenario_id.cmp(&right.scenario_id));
+
+    let scenario_results: Vec<ScenarioResult> = normalized
+        .iter()
+        .map(|scenario| {
+            let feasible = scenario.evidence_complete
+                && scenario.hard_constraints_pass
+                && scenario.required_claims_supported;
+
+            ScenarioResult {
+                scenario_id: scenario.scenario_id.clone(),
+                hypothesis_ids: scenario.hypothesis_ids.clone(),
+                evidence_complete: scenario.evidence_complete,
+                hard_constraints_pass: scenario.hard_constraints_pass,
+                required_claims_supported: scenario.required_claims_supported,
+                feasible,
+                failure_codes: scenario.failure_codes.clone(),
+            }
+        })
+        .collect();
+
+    let all_evidence_complete = scenario_results
+        .iter()
+        .all(|scenario| scenario.evidence_complete);
+    let feasible_count = scenario_results
+        .iter()
+        .filter(|scenario| scenario.feasible)
+        .count();
+    let all_feasible = feasible_count == scenario_results.len();
+
+    let mut reason_codes = Vec::new();
+    let mut recommended_measurement_action = None;
+
+    let disposition = if all_evidence_complete && all_feasible {
+        reason_codes.push("all_jointly_admissible_scenarios_feasible".to_string());
+        Disposition::RobustlyQualified
+    } else if let Some(offer) = input
+        .measurement_offer
+        .as_ref()
+        .filter(|offer| measurement_is_eligible(offer))
+    {
+        reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
+        reason_codes.push("all_hard_resource_budgets_feasible".to_string());
+        recommended_measurement_action = Some(offer.action_id.clone());
+        Disposition::EvidenceAcquisitionRecommended
+    } else if input.requires_probability_based_selection {
+        reason_codes.push("probability_model_not_qualified_for_selection".to_string());
+        Disposition::Abstained
+    } else if !all_evidence_complete {
+        reason_codes.push("admissible_scenario_evidence_incomplete".to_string());
+        Disposition::Abstained
+    } else if feasible_count > 0 {
+        reason_codes.push("candidate_valid_only_for_admissible_scenario_subset".to_string());
+        Disposition::ConditionallyQualified
+    } else {
+        reason_codes.push("no_feasible_scenario".to_string());
+        Disposition::Abstained
+    };
+
+    let supporting_scenario_ids: Vec<String> = scenario_results
+        .iter()
+        .filter(|scenario| scenario.feasible)
+        .map(|scenario| scenario.scenario_id.clone())
+        .collect();
+    let invalidating_scenario_ids: Vec<String> = scenario_results
+        .iter()
+        .filter(|scenario| !scenario.feasible)
+        .map(|scenario| scenario.scenario_id.clone())
+        .collect();
+
+    reason_codes.sort();
+    reason_codes.dedup();
+
+    Ok(DecisionReceipt {
+        candidate_id: input.candidate_id.clone(),
+        disposition,
+        reason_codes,
+        supporting_scenario_ids,
+        invalidating_scenario_ids,
+        scenarios: scenario_results,
+        outcome_envelopes: build_outcome_envelopes(&normalized),
+        recommended_measurement_action,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn scenario(
+        id: &str,
+        hypotheses: &[&str],
+        evidence_complete: bool,
+        hard_pass: bool,
+        claims_supported: bool,
+    ) -> Scenario {
+        Scenario {
+            scenario_id: id.to_string(),
+            hypothesis_ids: hypotheses.iter().map(|value| value.to_string()).collect(),
+            evidence_complete,
+            hard_constraints_pass: hard_pass,
+            required_claims_supported: claims_supported,
+            failure_codes: Vec::new(),
+            soft_outcomes: BTreeMap::new(),
+        }
+    }
+
+    fn candidate(scenarios: Vec<Scenario>) -> CandidateInput {
+        CandidateInput {
+            candidate_id: "candidate-a".to_string(),
+            scenarios,
+            measurement_offer: None,
+            requires_probability_based_selection: false,
+        }
+    }
+
+    fn calibrated_offer() -> MeasurementOffer {
+        MeasurementOffer {
+            action_id: "inspect-vocal-onset".to_string(),
+            likelihood_status: LikelihoodStatus::CalibratedInDomain,
+            net_decision_value: 25,
+            hard_budgets_feasible: true,
+            receipt_bound: true,
+        }
+    }
+
+    #[test]
+    fn all_joint_scenarios_feasible_is_robust() {
+        let input = candidate(vec![
+            scenario("omega-a", &["grid-a", "phrase-a"], true, true, true),
+            scenario("omega-b", &["grid-b", "phrase-b"], true, true, true),
+        ]);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::RobustlyQualified);
+        assert_eq!(
+            result.supporting_scenario_ids,
+            vec!["omega-a".to_string(), "omega-b".to_string()]
+        );
+        assert!(result.invalidating_scenario_ids.is_empty());
+    }
+
+    #[test]
+    fn one_valid_subset_is_conditional_not_robust() {
+        let input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, true, true),
+            scenario("omega-b", &["grid-b"], true, false, true),
+        ]);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::ConditionallyQualified);
+        assert_eq!(result.supporting_scenario_ids, vec!["omega-a".to_string()]);
+        assert_eq!(result.invalidating_scenario_ids, vec!["omega-b".to_string()]);
+    }
+
+    #[test]
+    fn no_feasible_scenario_abstains() {
+        let input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, false, true),
+            scenario("omega-b", &["grid-b"], true, false, true),
+        ]);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result.reason_codes.contains(&"no_feasible_scenario".to_string()));
+    }
+
+    #[test]
+    fn calibrated_receipt_bound_measurement_can_be_recommended() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["phrase-a"], true, true, false),
+            scenario("omega-b", &["phrase-b"], true, true, false),
+        ]);
+        input.measurement_offer = Some(calibrated_offer());
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(
+            result.disposition,
+            Disposition::EvidenceAcquisitionRecommended
+        );
+        assert_eq!(
+            result.recommended_measurement_action,
+            Some("inspect-vocal-onset".to_string())
+        );
+    }
+
+    #[test]
+    fn uncalibrated_likelihood_cannot_drive_probability_based_selection() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["phrase-a"], true, true, true),
+            scenario("omega-b", &["phrase-b"], true, false, true),
+        ]);
+        input.requires_probability_based_selection = true;
+        let mut offer = calibrated_offer();
+        offer.likelihood_status = LikelihoodStatus::Uncalibrated;
+        input.measurement_offer = Some(offer);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"probability_model_not_qualified_for_selection".to_string()));
+        assert!(result.recommended_measurement_action.is_none());
+    }
+
+    #[test]
+    fn evidence_overrides_soft_preference_and_hard_gate_never_does() {
+        let mut valid = scenario("omega-valid", &["grid-a"], true, true, true);
+        valid.soft_outcomes.insert("preference".to_string(), -10_000);
+        let mut invalid = scenario("omega-invalid", &["grid-b"], true, false, true);
+        invalid.soft_outcomes.insert("preference".to_string(), 1_000_000);
+
+        let result = evaluate(&candidate(vec![valid, invalid])).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::ConditionallyQualified);
+        assert_eq!(result.supporting_scenario_ids, vec!["omega-valid".to_string()]);
+    }
+
+    #[test]
+    fn input_permutation_does_not_change_structural_receipt() {
+        let first = candidate(vec![
+            scenario("omega-a", &["grid-a", "phrase-a"], true, true, true),
+            scenario("omega-b", &["grid-b", "phrase-b"], true, true, true),
+        ]);
+        let second = candidate(vec![
+            scenario("omega-b", &["phrase-b", "grid-b"], true, true, true),
+            scenario("omega-a", &["phrase-a", "grid-a"], true, true, true),
+        ]);
+
+        let first_result = evaluate(&first).expect("valid input");
+        let second_result = evaluate(&second).expect("valid input");
+
+        assert_eq!(first_result, second_result);
+    }
+
+    #[test]
+    fn incomplete_scenario_evidence_cannot_be_called_robust() {
+        let input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, true, true),
+            scenario("omega-b", &["grid-b"], false, true, true),
+        ]);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result
+            .reason_codes
+            .contains(&"admissible_scenario_evidence_incomplete".to_string()));
+    }
+
+    #[test]
+    fn resource_overrun_or_unbound_measurement_is_not_recommended() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["phrase-a"], true, true, false),
+            scenario("omega-b", &["phrase-b"], true, true, false),
+        ]);
+        let mut offer = calibrated_offer();
+        offer.hard_budgets_feasible = false;
+        input.measurement_offer = Some(offer);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::Abstained);
+        assert!(result.recommended_measurement_action.is_none());
+    }
+
+    #[test]
+    fn partial_outcome_coverage_is_not_reported_as_a_full_range() {
+        let mut first = scenario("omega-a", &["grid-a"], true, true, true);
+        first.soft_outcomes.insert("energy".to_string(), 120);
+        let second = scenario("omega-b", &["grid-b"], true, true, true);
+
+        let result = evaluate(&candidate(vec![first, second])).expect("valid input");
+        let envelope = result
+            .outcome_envelopes
+            .get("energy")
+            .expect("energy envelope exists");
+
+        assert_eq!(envelope.covered_scenarios, 1);
+        assert_eq!(envelope.total_scenarios, 2);
+        assert_eq!(envelope.minimum, None);
+        assert_eq!(envelope.maximum, None);
+    }
+
+    #[test]
+    fn duplicate_scenario_ids_are_rejected() {
+        let input = candidate(vec![
+            scenario("same", &["grid-a"], true, true, true),
+            scenario("same", &["grid-b"], true, true, true),
+        ]);
+
+        assert_eq!(
+            evaluate(&input),
+            Err(InputError::DuplicateScenarioId("same".to_string()))
+        );
+    }
+
+    #[test]
+    fn empty_scenario_set_is_rejected() {
+        let input = candidate(Vec::new());
+
+        assert_eq!(evaluate(&input), Err(InputError::EmptyScenarioSet));
+    }
+
+    #[test]
+    fn robust_candidate_does_not_need_an_uncalibrated_optional_measurement() {
+        let mut input = candidate(vec![
+            scenario("omega-a", &["grid-a"], true, true, true),
+            scenario("omega-b", &["grid-b"], true, true, true),
+        ]);
+        let mut offer = calibrated_offer();
+        offer.likelihood_status = LikelihoodStatus::Uncalibrated;
+        input.measurement_offer = Some(offer);
+
+        let result = evaluate(&input).expect("valid input");
+
+        assert_eq!(result.disposition, Disposition::RobustlyQualified);
+    }
+}
