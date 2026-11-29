@@ -340,8 +340,8 @@ Keep the default portal profile free of the optional bridge. If the enabled-prof
 - A parent-host bridge path is authored: it accepts a parent-supplied initial policy, prepared submissions, and monotonic clock refreshes; the parent receives host controls and receipt acknowledgements through explicit signal props, not descendant context. Child UI messages cannot install or replace policy snapshots. The bridge serializes one outstanding submission and keeps its backpressure gate closed until the parent records the exact attempt receipt.
 - Receipt traces now distinguish Permitted, Authorized, Submitted, OutcomeUnknown, Observed, Stopped, Failed and NotSubmitted, including definite disconnected-channel failure versus successful dispatch with missing acknowledgement.
 - UIWC traces include exact Soma receipt transition fields and observer provenance; browser frame scheduling is explicitly not counted as compositor presentation.
-- Rust source-level tests are authored for the nine UIWC fixtures, all 42 directed form transforms, and canonical `compile_scene` invariants across all seven forms. They have not been compiled or executed.
-- Nine positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
+- Rust source-level tests are authored for the ten UIWC fixtures, all 42 directed form transforms, and canonical `compile_scene` invariants across all seven forms. They have not been compiled or executed.
+- Ten positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
 - End-to-end opportunity → decision → authorized presentation benchmark: `SYMTHAEA_END_TO_END_EMBODIMENT_LOOP_BENCHMARK_V0_1_2026-11-29.md`.
 - Complete directed seven-form transformation matrix (42 edges): `SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json`.
 - Rust reference verifier and matrix coverage test: `crates/bridges/symthaea-polyembodiment-ui/tests/uiwc_verifier.rs`; source authored, not yet compiled or executed.
