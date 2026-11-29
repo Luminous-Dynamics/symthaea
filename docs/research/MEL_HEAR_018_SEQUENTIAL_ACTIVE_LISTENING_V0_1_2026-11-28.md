@@ -109,3 +109,38 @@ These are research targets and require real measurements before any performance 
 ## Claim boundary
 
 The planner optimizes the supplied finite hypothesis set, likelihoods, loss, costs and lookahead. It does not prove the hypothesis set is complete, calibrate the likelihood model, establish causal identifiability, or guarantee global optimality beyond its finite horizon/action catalogue.
+
+## Receipt-bound execution extension — 29 November 2026
+
+The finite-horizon planner is now paired with an executable state-transition contract in `research/melothaea-sequential-active-listening-v0-1/src/runtime.rs`.
+
+### Execution lifecycle
+
+`Ready → Planned → ReceiptValidated → PosteriorUpdated → Replanned → (Planned | Stopped)`
+
+Every observation receipt is checked against:
+- session ID, step/plan epoch and task ID;
+- exact original source-audio digest and sample clock;
+- the action selected by the freshly recomputed current plan;
+- action implementation and complete configuration digests;
+- likelihood-model and cost-profile digests;
+- exact half-open sample support, sample rate and channel count;
+- declared outcome vocabulary, materialized result digest and upstream evidence-receipt digest;
+- measured positive cost, which is deducted from the remaining budget.
+
+An observation is consumed once. Repeated action IDs and receipt IDs, stale step numbers, wrong-source receipts, wrong supports, changed action configurations and unknown outcomes are rejected before belief mutation.
+
+### Fail-closed realized outcomes
+
+- A valid outcome performs one Bayesian update and triggers replanning from the posterior and measured cost.
+- An outcome with zero probability under the current belief/model is retained in history and ends the session as `likelihood_contradiction`; the posterior is not silently renormalized.
+- A cost that exceeds the remaining hard budget is recorded as an actual overrun and terminates further measurement. Forecast cost is not substituted for measured cost.
+- If the budget or horizon is exhausted, or the replanned policy chooses Stop, the session terminates with the Bayes decision under the supplied posterior/loss matrix. That decision is not asserted to be ground truth.
+
+The synthetic XOR runtime fixture replays two actual receipts: probe A identifies the first bit; the runtime then recalculates and selects probe B; the second observation resolves XOR. The fixture is a deterministic state-machine check, not an audio experiment.
+
+### Operational boundary
+
+The runtime verifies receipt fields and their digest bindings. The host remains responsible for recomputing the audio/result hashes and obtaining the upstream source/support receipt from the audio evidence substrate. Durable production storage must be monotonic or append-only to prevent rollback to an earlier session snapshot. The module is not a signature authority, secure storage implementation, PCM decoder, or calibrator.
+
+Qualification still requires exact-head Rust formatting, tests and strict Clippy. All real-audio EVSI claims remain gated on MEL-HEAR-020 likelihood calibration and actual-outcome evaluation.
