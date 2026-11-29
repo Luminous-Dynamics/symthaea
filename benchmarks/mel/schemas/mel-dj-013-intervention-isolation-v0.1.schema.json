@@ -95,6 +95,13 @@
               "ScenarioSetReceiptMismatch",
               "PlanDigestNotUpdated",
               "NonControlPlanDigestMismatch",
+              "SourceSupportMismatch",
+              "RendererDigestMismatch",
+              "DecisionNotAdmissible",
+              "MissingConditionalSelectionReceipt",
+              "DecisionReceiptMissing",
+              "PlanDigestUnexpectedChange",
+              "SourceAssetMismatch",
               null
             ]
           },
