@@ -143,6 +143,7 @@ pub struct BundleAssessmentPayloadV1 {
     pub supported_required_count: usize,
     pub contradicted_required_count: usize,
     pub indeterminate_required_count: usize,
+    pub invalid_required_count: usize,
     pub allowed_member_count: usize,
     pub monitor_member_count: usize,
     pub family_id: Option<String>,
@@ -553,8 +554,22 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         .iter()
         .filter(|member| member.required && member.scalar_disposition == DispositionV1::Contradicted)
         .count();
-    let indeterminate_required_count =
-        required_member_count - supported_required_count - contradicted_required_count;
+    let indeterminate_required_count = assessments
+        .iter()
+        .filter(|member| {
+            member.required
+                && matches!(
+                    member.scalar_disposition,
+                    DispositionV1::Ambiguous | DispositionV1::NotEstimable
+                )
+        })
+        .count();
+    let invalid_required_count = assessments
+        .iter()
+        .filter(|member| {
+            member.required && member.scalar_disposition == DispositionV1::Invalid
+        })
+        .count();
 
     let payload = BundleAssessmentPayloadV1 {
         schema_version: REPORT_SCHEMA.to_owned(),
@@ -571,6 +586,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
         supported_required_count,
         contradicted_required_count,
         indeterminate_required_count,
+        invalid_required_count,
         allowed_member_count: allowed_count,
         monitor_member_count: monitor_count,
         family_id,
@@ -1043,6 +1059,9 @@ mod tests {
             evaluate(&bundle).unwrap().assessment.logical_disposition,
             BundleDispositionV1::Invalid
         );
+        let report = evaluate(&bundle).unwrap();
+        assert_eq!(report.assessment.invalid_required_count, 1);
+        assert_eq!(report.assessment.indeterminate_required_count, 0);
     }
 
     #[test]
