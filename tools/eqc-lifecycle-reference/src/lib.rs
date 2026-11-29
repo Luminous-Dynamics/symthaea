@@ -934,6 +934,8 @@ mod tests {
             ))
             .expect("valid event");
         let request = UseRequest {
+            claim_id: claim.claim_id().to_owned(),
+            claim_revision: claim.claim_revision().to_owned(),
             scope_id: claim.scope_id().to_owned(),
             graph_revision: claim.graph_revision().to_owned(),
             observed_event_frontier: 1,
