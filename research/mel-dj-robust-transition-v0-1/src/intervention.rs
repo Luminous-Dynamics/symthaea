@@ -755,6 +755,32 @@ mod tests {
     }
 
     #[test]
+    fn conditionally_qualified_plan_with_selection_receipt_can_be_intervened() {
+        let mut spec = single_change_spec();
+        spec.baseline.decision_disposition = Disposition::ConditionallyQualified;
+        spec.baseline.conditional_selection_receipt_id =
+            Some("receipt:baseline-selection".to_string());
+        spec.candidate.decision_disposition = Disposition::ConditionallyQualified;
+        spec.candidate.conditional_selection_receipt_id =
+            Some("receipt:candidate-selection".to_string());
+
+        let receipt = verify_intervention(&spec).expect("explicit selection permits edit");
+
+        assert_eq!(
+            receipt.disposition,
+            InterventionDisposition::SingleControlIsolated
+        );
+        assert_eq!(
+            receipt.baseline_conditional_selection_receipt_id.as_deref(),
+            Some("receipt:baseline-selection")
+        );
+        assert_eq!(
+            receipt.candidate_conditional_selection_receipt_id.as_deref(),
+            Some("receipt:candidate-selection")
+        );
+    }
+
+    #[test]
     fn conditional_plan_requires_a_selection_receipt() {
         let mut spec = single_change_spec();
         spec.candidate.decision_disposition = Disposition::ConditionallyQualified;
