@@ -313,7 +313,36 @@ Each run emits a machine-readable report containing:
 
 The human-readable report must state what was not tested and which claims remain unqualified.
 
-## 11. Implementation sequence
+## 11. Cross-program ownership and composition
+
+RER-Bench must qualify evidence-lifecycle properties without creating parallel production authorities. Compose these existing owners:
+
+| Existing owner | RER-Bench relationship |
+|---|---|
+| #11171 | Sole production research-policy adapter; RER tests its public ResearchState behavior, not a second scheduler |
+| #13665 / #13663 | Typed public ResearchState projection and conformance contract |
+| #14257 / #14214 | Exact extracted claim spans and unclassified-by-default source relations |
+| #13679 | Source assertion identity/version lineage, corrections, retractions and claim/decision propagation; RER consumes these events and tests outcomes rather than creating a second source-assertion ledger |
+| #13969 | Epistemic adjudication and separation of confidence from correctness |
+| #11015 / #13933 | Prospective action traces, decision receipts and replay provenance |
+| #13567 / #13571 | Evaluator-only exact sequential policy oracle and independent exhaustive reference |
+| #14161 / #14372 / #13739 | Joint intervention/measurement design and matched experiment-policy tournaments |
+| #10490 | Existing SPECTRA method-level EIG/R-IDeA comparisons; use as a methodological precedent and preserve its domain-specific assumptions rather than copying its psychometric policy |
+| #14304 | End-to-end independently verified scientific discovery; RER is a complementary evidence-integrity and correction qualification plane, not a replacement for full discovery evaluation |
+| #14352 / #14376 | Benchmark validity, open-world challenge coverage, verifier mutation, holdout and meta-evaluator contracts; reuse these authorities for T8 rather than creating a competing benchmark-of-benchmarks |
+| #14378 | Cross-domain capability validity, selective invalidation and requalification; reuse its capability lifecycle contract for claims about continuing system capability |
+
+### Authority rules
+
+1. **RER-Bench is a benchmark/reference package.** It does not become the source-of-truth store, source lineage service, truth adjudicator, permissions authority, decision policy, experiment scheduler or external verifier.
+2. A typed adjudication receipt in the reference kernel validates declared scope and binding only. It does not authenticate the signer, establish institutional independence, or replace #13679/#14076 authority and observer verification.
+3. A dependency-closure result is a deterministic graph result. Whether a real correction event is authentic and which source assertions it affects must come from their existing owner.
+4. The research-policy implementation remains #11171's responsibility. Exact policy/value oracles remain evaluator-only.
+5. The full scientific-discovery qualification remains #14304's responsibility. Passing RER tracks alone never establishes discovery, novelty, physical validity or autonomous laboratory competence.
+
+This composition is a substantive design constraint: the benchmark must test whether the whole system preserves boundaries across owners, not silently duplicate those owners inside a new benchmark crate.
+
+## 12. Implementation sequence
 
 1. **Fixture kernel:** typed Rust episode/claim/artifact/relation/mutation structures; canonical serialization and digest binding.
 2. **Deterministic oracles:** byte-span, lineage, mutation-impact and dependency-closure references.
@@ -324,7 +353,7 @@ The human-readable report must state what was not tested and which claims remain
 7. **Decision tournament:** reuse existing policy and evaluator authorities; do not duplicate #13567/#13571 or #14372.
 8. **External replication:** pin and reproduce compatible FIRE-Bench and Terminal-Bench-Science tasks separately; never merge their native scores with RER-Bench metrics.
 
-## 12. Claim boundary
+## 13. Claim boundary
 
 A passing synthetic fixture suite qualifies only the tested deterministic contracts. It does not establish semantic understanding across unrestricted language, global evidence completeness, real-world source independence, scientific truth, prospective discovery, physical validity, or frontier superiority.
 
