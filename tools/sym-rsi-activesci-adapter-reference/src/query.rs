@@ -300,7 +300,6 @@ pub enum ObservationDisposition {
     Observed,
     Failed,
     TimedOut,
-    NotRun,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -343,8 +342,10 @@ impl ObservationReceiptV1 {
                     return Err(QueryValidationError::InvalidMeasurement);
                 }
             }
-            ObservationDisposition::Failed | ObservationDisposition::TimedOut | ObservationDisposition::NotRun => {
-                if !self.numeric_measurements.is_empty() || self.observed_at_ms.is_some()
+            ObservationDisposition::Failed | ObservationDisposition::TimedOut => {
+                if !self.numeric_measurements.is_empty()
+                    || self.observed_at_ms.is_some()
+                    || self.available_at_ms.is_some()
                     || self.terminal_reason.as_deref().is_none_or(|reason| reason.trim().is_empty())
                 {
                     return Err(QueryValidationError::FailedAttemptHasMeasurement);
@@ -664,6 +665,58 @@ mod tests {
         assert_eq!(candidate.validate_against(&offer()), Err(QueryValidationError::MissingAcquisitionMathEvidence));
         candidate.retained_mechanism_posterior_sha256 = Some(h('9'));
         assert!(candidate.validate_against(&offer()).is_ok());
+    }
+
+    #[test]
+    fn valid_observation_receipt_binds_exact_query_and_available_measurements() {
+        let query = query();
+        let observation = ObservationReceiptV1 {
+            task_id: query.task_id.clone(),
+            query_payload_sha256: query.payload_sha256().unwrap(),
+            oracle_receipt_ref: "oracle:obs-1".into(),
+            oracle_receipt_sha256: h('e'),
+            disposition: ObservationDisposition::Observed,
+            observed_at_ms: Some(110),
+            available_at_ms: Some(120),
+            numeric_measurements: BTreeMap::from([("rate".into(), 0.5)]),
+            terminal_reason: None,
+        };
+        assert!(observation.validate_against(&query).is_ok());
+    }
+
+    #[test]
+    fn observation_receipt_cannot_be_replayed_for_a_different_query() {
+        let query = query();
+        let mut observation = ObservationReceiptV1 {
+            task_id: query.task_id.clone(),
+            query_payload_sha256: query.payload_sha256().unwrap(),
+            oracle_receipt_ref: "oracle:obs-1".into(),
+            oracle_receipt_sha256: h('e'),
+            disposition: ObservationDisposition::Observed,
+            observed_at_ms: Some(110),
+            available_at_ms: Some(120),
+            numeric_measurements: BTreeMap::from([("rate".into(), 0.5)]),
+            terminal_reason: None,
+        };
+        observation.query_payload_sha256 = h('f');
+        assert_eq!(observation.validate_against(&query), Err(QueryValidationError::OfferMismatch));
+    }
+
+    #[test]
+    fn failed_observation_receipt_cannot_carry_numeric_science_result() {
+        let query = query();
+        let observation = ObservationReceiptV1 {
+            task_id: query.task_id.clone(),
+            query_payload_sha256: query.payload_sha256().unwrap(),
+            oracle_receipt_ref: "oracle:failed-1".into(),
+            oracle_receipt_sha256: h('e'),
+            disposition: ObservationDisposition::Failed,
+            observed_at_ms: None,
+            available_at_ms: None,
+            numeric_measurements: BTreeMap::from([("rate".into(), 0.5)]),
+            terminal_reason: Some("oracle backend failed".into()),
+        };
+        assert_eq!(observation.validate_against(&query), Err(QueryValidationError::FailedAttemptHasMeasurement));
     }
 
     #[test]
