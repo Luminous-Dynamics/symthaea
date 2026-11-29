@@ -113,7 +113,7 @@ fn span_identity_digest(
     quote_sha256: &str,
 ) -> String {
     let identity = format!(
-        "rer-span-v1\0{artifact_id}\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
+        "rer-span-v2\0{artifact_id}\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
     );
     sha256_hex(identity.as_bytes())
 }
