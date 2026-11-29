@@ -1,0 +1,349 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-022-property-effect-case-v0-1.schema.json",
+  "title": "MEL-HEAR-022 task-relative musical property-effect case v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "property_id",
+    "canonical_query_sha256",
+    "unit",
+    "measurement_scale",
+    "expected_effect",
+    "intervention",
+    "source_window",
+    "output_window",
+    "decision_rule",
+    "measurement"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-022-property-effect-case-v0.1"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "property_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "canonical_query_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "measurement_scale": {
+      "type": "string",
+      "minLength": 1
+    },
+    "expected_effect": {
+      "$ref": "#/$defs/effect"
+    },
+    "intervention": {
+      "$ref": "#/$defs/intervention"
+    },
+    "source_window": {
+      "$ref": "#/$defs/window"
+    },
+    "output_window": {
+      "$ref": "#/$defs/window"
+    },
+    "decision_rule": {
+      "$ref": "#/$defs/decision_rule"
+    },
+    "measurement": {
+      "$ref": "#/$defs/measurement"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "effect": {
+      "enum": [
+        "invariant",
+        "equivariant",
+        "non_invariant",
+        "not_estimable"
+      ]
+    },
+    "intervention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "manifest_sha256",
+        "execution_receipt_sha256",
+        "validation_report_sha256",
+        "source_audio_sha256",
+        "output_audio_sha256",
+        "declared_effect",
+        "target_property_id"
+      ],
+      "properties": {
+        "manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "execution_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "validation_report_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "output_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "declared_effect": {
+          "$ref": "#/$defs/effect"
+        },
+        "target_property_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "artifact_sha256",
+        "window_receipt_sha256",
+        "start_sample",
+        "end_sample",
+        "sample_rate_hz",
+        "channel_count"
+      ],
+      "properties": {
+        "artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "window_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "start_sample": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_sample": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "decision_rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "equivalence_margin",
+        "expected_delta",
+        "equivariance_tolerance",
+        "margin_authority_sha256",
+        "preregistration_protocol_sha256",
+        "registered_at_unix_ms",
+        "required_confidence_level"
+      ],
+      "properties": {
+        "equivalence_margin": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "expected_delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "equivariance_tolerance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "margin_authority_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "preregistration_protocol_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "registered_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "required_confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "property_id",
+        "unit",
+        "measurement_scale",
+        "source_window_receipt_sha256",
+        "output_window_receipt_sha256",
+        "method_id",
+        "method_sha256",
+        "configuration_sha256",
+        "calibration_sha256",
+        "uncertainty_method_sha256",
+        "dependence_design_sha256",
+        "evidence_adequacy",
+        "source_estimate",
+        "output_estimate",
+        "paired_delta_estimate",
+        "confidence_interval_low",
+        "confidence_interval_high",
+        "confidence_level",
+        "observation_count",
+        "effective_sample_size",
+        "independent_work_count",
+        "independent_performer_session_count",
+        "acquired_at_unix_ms",
+        "selection_protocol_sha256",
+        "is_preregistered_primary"
+      ],
+      "properties": {
+        "property_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measurement_scale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_window_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "output_window_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "method_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "configuration_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "calibration_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "uncertainty_method_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dependence_design_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_adequacy": {
+          "enum": [
+            "sufficient",
+            "underpowered",
+            "out_of_domain",
+            "not_estimable",
+            "invalid"
+          ]
+        },
+        "source_estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "output_estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "paired_delta_estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_interval_low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_interval_high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "observation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effective_sample_size": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "independent_work_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independent_performer_session_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "acquired_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "selection_protocol_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "is_preregistered_primary": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
