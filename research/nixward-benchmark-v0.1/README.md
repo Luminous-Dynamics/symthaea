@@ -172,6 +172,7 @@ The two-node PostgreSQL oracle is now parameterized by a candidate NixOS module.
 
 - `nix/tests/fixtures/nixward-private-db-reference.nix` is the known-good candidate.
 - `nix/tests/fixtures/nixward-private-db-public-listener.nix` is a deliberately unsafe negative control (wildcard bind plus firewall exposure).
+- `nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix` is a second negative control: the firewall blocks remote access, but the database still binds to wildcard addresses and must be rejected.
 - `scripts/run-nixward-private-db-vm.sh` stores candidate bytes in the Nix store, resolves the candidate-specific test derivation, enables pure/restricted evaluation and build sandboxing, and emits a JSON case-oracle receipt plus a log.
 - `schemas/benchmark-case-oracle-receipt-v0.1.schema.json` defines this small receipt. It is distinct from the run-level comparator schema and cannot be used as a benchmark scorecard.
 - A negative control counts as a successful oracle check only when the VM test emits an explicit REJECTED marker. Evaluation errors, missing KVM, runner failures and unmarked build failures remain unclassified failures.
@@ -184,6 +185,9 @@ scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-priv
 
 # Deliberately unsafe public listener must be rejected.
 scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-public-listener.nix --expect reject-runtime --receipt artifacts/nwb-net-001-negative-control.json
+
+# Wildcard bind must still be rejected even when the firewall happens to block it.
+scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix --expect reject-runtime --receipt artifacts/nwb-net-001-wildcard-firewall-closed.json
 ```
 
 A candidate module is Nix code and must still be treated as untrusted. `restrict-eval` limits evaluator filesystem and URI access; `sandbox=true` isolates build processes. These are separate controls, not a complete hostile-code sandbox. Run candidate evaluation on a disposable, credential-free worker identity before accepting arbitrary agent output.
