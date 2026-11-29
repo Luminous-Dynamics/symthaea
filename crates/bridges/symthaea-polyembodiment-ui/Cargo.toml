@@ -17,8 +17,7 @@ serde_json = "1"
 
 [features]
 default = []
-# The Bevy 0.20 "2d" profile already enables its WebGL2 rendering path.
-# This feature adds browser APIs for wasm32 builds.
-webgl2 = ["bevy/web"]
+# Select the browser API and WebGL2 backend explicitly for wasm32 builds.
+webgl2 = ["bevy/web", "bevy/webgl2"]
 # Bevy documents WebGPU as overriding the WebGL2 path. Build this separately.
 webgpu = ["bevy/web", "bevy/webgpu"]
