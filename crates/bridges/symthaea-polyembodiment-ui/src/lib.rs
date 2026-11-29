@@ -96,9 +96,10 @@ impl ViewportRendererAck {
     }
 }
 
-/// Context handle for trusted host code and child components nested inside
-/// EmbodimentViewport. The sender cannot manufacture a PresentationPermit;
-/// scene submission requires a PreparedViewportScene returned by host policy.
+/// Host-only control handle returned to the parent Leptos component through
+/// an explicit signal prop. It is not installed as descendant context. The
+/// sender cannot manufacture a PresentationPermit; scene submission requires
+/// a PreparedViewportScene returned by the host policy pipeline.
 #[derive(Clone)]
 pub struct ViewportHostSender {
     sender: LeptosMessageSender<ViewportHostMessage>,
