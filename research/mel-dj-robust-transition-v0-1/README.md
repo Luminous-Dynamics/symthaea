@@ -12,6 +12,10 @@ This standalone research crate contains the first pure-Rust decision kernel for 
 - Sorts scenario, hypothesis and reason outputs so equivalent input permutations produce the same structural receipt.
 - Uses integer outcome units; it does not make floating-point probability or calibration claims.
 
+## Test inventory
+
+The prototype currently contains 18 authored Rust unit tests. These test cases are source code, not execution results; exact-head Rust 1.96 CI must complete before any pass is claimed.
+
 ## Non-goals
 
 This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It checks that the scenario-set admission reference is present but does not authenticate it or independently prove scenario-set completeness. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
