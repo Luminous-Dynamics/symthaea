@@ -161,7 +161,35 @@ impl EvidenceGraph {
             return Ok(Independence::Dependent);
         }
 
+        // Shared metadata can live above the two leaf records. Compare the
+        // complete ancestry closures, not only the direct evidence nodes.
+        let markers_a = self.ancestry_markers(&ancestors_a)?;
+        let markers_b = self.ancestry_markers(&ancestors_b)?;
+        if !markers_a.physical_ids.is_disjoint(&markers_b.physical_ids)
+            || !markers_a.source_blocks.is_disjoint(&markers_b.source_blocks)
+            || !markers_a.dependence_domains.is_disjoint(&markers_b.dependence_domains)
+        {
+            return Ok(Independence::Dependent);
+        }
+
         Ok(Independence::IndependentUnderDeclaredModel)
+    }
+
+    fn ancestry_markers(&self, ancestry: &HashSet<String>) -> Result<AncestryMarkers, Error> {
+        let mut markers = AncestryMarkers::default();
+        for id in ancestry {
+            let record = self.records.get(id).ok_or(Error::UnknownEvidence)?;
+            if let Some(physical_id) = &record.physical_id {
+                markers.physical_ids.insert(physical_id.clone());
+            }
+            if let Some(source_block) = &record.source_block {
+                markers.source_blocks.insert(source_block.clone());
+            }
+            for domain in &record.dependence_domains {
+                markers.dependence_domains.insert(domain.clone());
+            }
+        }
+        Ok(markers)
     }
 
     fn counts(&self) -> Counts {
@@ -191,6 +219,13 @@ impl EvidenceGraph {
             records_without_source_block: unlabelled_blocks,
         }
     }
+}
+
+#[derive(Clone, Debug, Default)]
+struct AncestryMarkers {
+    physical_ids: HashSet<String>,
+    source_blocks: HashSet<String>,
+    dependence_domains: HashSet<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -422,6 +457,46 @@ mod tests {
         assert_eq!(
             graph.relation("cycle-a", "cycle-b").unwrap(),
             Independence::Unknown
+        );
+    }
+
+    #[test]
+    fn shared_parent_failure_domain_is_inherited_by_leaf_evidence() {
+        let graph = EvidenceGraph::new(vec![
+            EvidenceRecord::new("cause-path-a").domain("shared-weather-front"),
+            EvidenceRecord::new("cause-path-b").domain("shared-weather-front"),
+            EvidenceRecord::new("reference-child-a")
+                .physical("ref-child-a")
+                .parent("cause-path-a")
+                .source("block-child-a"),
+            EvidenceRecord::new("reference-child-b")
+                .physical("ref-child-b")
+                .parent("cause-path-b")
+                .source("block-child-b"),
+        ]).unwrap();
+        assert_eq!(
+            graph.relation("reference-child-a", "reference-child-b").unwrap(),
+            Independence::Dependent
+        );
+    }
+
+    #[test]
+    fn shared_parent_physical_alias_is_inherited_by_leaf_evidence() {
+        let graph = EvidenceGraph::new(vec![
+            EvidenceRecord::new("physical-parent-a").physical("same-upstream-instrument"),
+            EvidenceRecord::new("physical-parent-b").physical("same-upstream-instrument"),
+            EvidenceRecord::new("reference-child-a")
+                .physical("ref-child-a")
+                .parent("physical-parent-a")
+                .source("block-child-a"),
+            EvidenceRecord::new("reference-child-b")
+                .physical("ref-child-b")
+                .parent("physical-parent-b")
+                .source("block-child-b"),
+        ]).unwrap();
+        assert_eq!(
+            graph.relation("reference-child-a", "reference-child-b").unwrap(),
+            Independence::Dependent
         );
     }
 
