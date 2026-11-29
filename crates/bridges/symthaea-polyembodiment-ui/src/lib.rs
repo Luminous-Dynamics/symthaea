@@ -23,7 +23,7 @@ use leptos_bevy_canvas::prelude::{
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::PresentationPolicy;
-use symthaea_soma::embodiment_receipt::{PresentationReceipt, ReceiptStamp};
+use symthaea_soma::embodiment_receipt::{NotSubmittedReason, PresentationReceipt, ReceiptStamp};
 use symthaea_soma_bevy::{
     LatestSceneSubmissionAck, PresentationPolicyState, SceneClock, SceneSubmissionQueue,
     SceneSubmissionAck,
@@ -35,7 +35,7 @@ pub mod host;
 pub use host::{
     prepare_visual_submission, record_channel_closed, record_renderer_acknowledgement,
     record_submission_backpressured,
-    record_unknown_handoff,
+    record_submission_not_sent, record_unknown_handoff,
     PreparedViewportScene, ViewportHostError,
 };
 
@@ -53,10 +53,11 @@ enum ViewportHostMessage {
 
 /// Acknowledgement copied from the renderer's existing exact submission
 /// receipt. It is adapter acceptance only, never proof that pixels were shown.
-#[derive(Message, Clone)]
+#[derive(Clone)]
 pub enum ViewportRendererOutcome {
     Adapter(SceneSubmissionAck),
     OutcomeUnknown,
+    NotSubmitted(NotSubmittedReason),
 }
 
 #[derive(Message, Clone)]
@@ -78,6 +79,9 @@ impl ViewportRendererAck {
             }
             ViewportRendererOutcome::OutcomeUnknown => {
                 record_unknown_handoff(ledger, &self.prepared, clock)
+            }
+            ViewportRendererOutcome::NotSubmitted(reason) => {
+                record_submission_not_sent(ledger, &self.prepared, clock, *reason)
             }
         }
     }
@@ -116,7 +120,11 @@ impl ViewportHostSender {
     /// Refresh the Bevy source clock. The host must update this during every
     /// app update with the exact monotonic domain used by the canonical event.
     pub fn update_clock(&self, stamp: ReceiptStamp) -> Result<(), ViewportHostError> {
-        self.sender.send(ViewportHostMessage::Clock(stamp))
+        let validated = ReceiptStamp::new(
+            stamp.clock_domain_id.clone(),
+            stamp.monotonic_ns.clone(),
+        )?;
+        self.sender.send(ViewportHostMessage::Clock(validated))
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
 
@@ -126,11 +134,6 @@ impl ViewportHostSender {
         self.sender.send(ViewportHostMessage::PauseAndClear)
             .map_err(|_| ViewportHostError::ChannelClosed)
     }
-}
-
-#[derive(Resource, Default)]
-struct ViewportBridgeDiagnostics {
-    last_error: Option<String>,
 }
 
 #[derive(Resource, Default)]
@@ -146,7 +149,7 @@ fn apply_viewport_host_messages(
     mut clock: ResMut<SceneClock>,
     mut queue: ResMut<SceneSubmissionQueue>,
     mut active: ResMut<ViewportActiveSubmission>,
-    mut diagnostics: ResMut<ViewportBridgeDiagnostics>,
+    mut acknowledgement_writer: MessageWriter<ViewportRendererAck>,
 ) {
     let mut policy = current_policy.map(|value| (*value).clone());
     let mut policy_changed = false;
@@ -160,28 +163,29 @@ fn apply_viewport_host_messages(
                     // latest-scene queue entry and silently lose its receipt.
                     // Do not clear the flag: it may be shared with the active
                     // submission and must remain locked until reconciliation.
-                    diagnostics.last_error = Some("a viewport submission is already awaiting renderer acknowledgement".to_owned());
-                } else if let Err(error) = queue.enqueue(prepared.clone_submission()) {
+                    let shares_active_flag = active.in_flight.as_ref()
+                        .is_some_and(|active_flag| Arc::ptr_eq(active_flag, in_flight));
+                    if !shares_active_flag {
+                        in_flight.store(false, Ordering::Release);
+                    }
+                    acknowledgement_writer.write(ViewportRendererAck {
+                        prepared: prepared.clone(),
+                        outcome: ViewportRendererOutcome::NotSubmitted(NotSubmittedReason::HostBackpressure),
+                    });
+                } else if queue.enqueue(prepared.clone_submission()).is_err() {
                     in_flight.store(false, Ordering::Release);
-                    diagnostics.last_error = Some(format!("scene queue rejected submission: {error:?}"));
+                    acknowledgement_writer.write(ViewportRendererAck {
+                        prepared: prepared.clone(),
+                        outcome: ViewportRendererOutcome::NotSubmitted(NotSubmittedReason::RendererUnavailable),
+                    });
                 } else {
                     active.prepared = Some(prepared.clone());
                     active.in_flight = Some(Arc::clone(in_flight));
-                    diagnostics.last_error = None;
                 }
             }
             ViewportHostMessage::Clock(stamp) => {
-                match stamp.monotonic_ns.parse::<u64>() {
-                    Ok(now) => {
-                        if let Err(error) = clock.update(stamp.clock_domain_id.clone(), now) {
-                            diagnostics.last_error = Some(format!("source clock rejected: {error:?}"));
-                        } else {
-                            diagnostics.last_error = None;
-                        }
-                    }
-                    Err(_) => {
-                        diagnostics.last_error = Some("source clock timestamp is not an unsigned decimal nanosecond value".to_owned());
-                    }
+                if let Ok(now) = stamp.monotonic_ns.parse::<u64>() {
+                    let _ = clock.update(stamp.clock_domain_id.clone(), now);
                 }
             }
             ViewportHostMessage::PauseAndClear => {
@@ -189,11 +193,7 @@ fn apply_viewport_host_messages(
                     snapshot.policy_mut().set_paused(true);
                     policy_changed = true;
                 }
-                if let Err(error) = queue.clear() {
-                    diagnostics.last_error = Some(format!("scene queue could not be cleared: {error:?}"));
-                } else {
-                    diagnostics.last_error = None;
-                }
+                let _ = queue.clear();
             }
         }
     }
@@ -233,8 +233,7 @@ fn enqueue_host_receiver(
     receiver: BevyMessageReceiver<ViewportHostMessage>,
     ack_sender: BevyMessageSender<ViewportRendererAck>,
 ) {
-    app.init_resource::<ViewportBridgeDiagnostics>()
-        .init_resource::<ViewportActiveSubmission>()
+    app.init_resource::<ViewportActiveSubmission>()
         .import_message_from_leptos(receiver)
         .export_message_to_leptos(ack_sender)
         .add_systems(
