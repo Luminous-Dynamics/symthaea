@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt;
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Deserialize)]
 pub enum Disposition {
     RobustlyQualified,
     ConditionallyQualified,
@@ -17,7 +17,7 @@ pub enum Disposition {
     Abstained,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Deserialize)]
 pub enum LikelihoodStatus {
     NotUsed,
     CalibratedInDomain,
@@ -26,14 +26,15 @@ pub enum LikelihoodStatus {
     Invalid,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd)]
+#[derive(Clone, Debug, Eq, PartialEq, Ord, PartialOrd, serde::Deserialize)]
 pub enum ScenarioSetStatus {
     AdmittedComplete,
     Incomplete,
     Rejected,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Scenario {
     pub scenario_id: String,
     pub hypothesis_ids: Vec<String>,
@@ -45,7 +46,8 @@ pub struct Scenario {
     pub soft_outcomes: BTreeMap<String, i64>,
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MeasurementOffer {
     pub action_id: String,
     pub likelihood_status: LikelihoodStatus,
@@ -57,8 +59,9 @@ pub struct MeasurementOffer {
     /// Explicitly declares that this action can resolve/narrow an incomplete
     /// joint-scenario admission gap. Ignored for already admitted complete sets.
     pub addresses_scenario_set_gap: bool,
-    /// Binds action, source, support, configuration, model and cost evidence.
-    pub receipt_bound: bool,
+    /// External receipt binds action, source, support, model/configuration and cost.
+    /// Presence is checked here; authenticity belongs to the canonical owner.
+    pub evidence_receipt_id: String,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -97,6 +100,8 @@ pub struct OutcomeEnvelope {
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct DecisionReceipt {
     pub candidate_id: String,
+    pub scenario_set_status: ScenarioSetStatus,
+    pub scenario_set_receipt_id: String,
     pub disposition: Disposition,
     pub reason_codes: Vec<String>,
     pub supporting_scenario_ids: Vec<String>,
@@ -104,6 +109,7 @@ pub struct DecisionReceipt {
     pub scenarios: Vec<ScenarioResult>,
     pub outcome_envelopes: BTreeMap<String, OutcomeEnvelope>,
     pub recommended_measurement_action: Option<String>,
+    pub measurement_evidence_receipt_id: Option<String>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -120,6 +126,7 @@ pub enum InputError {
     },
     EmptyMeasurementActionId,
     MissingScenarioSetReceipt,
+    MissingMeasurementReceipt,
 }
 
 impl fmt::Display for InputError {
@@ -149,6 +156,9 @@ impl fmt::Display for InputError {
             }
             Self::MissingScenarioSetReceipt => {
                 write!(formatter, "joint scenario-set admission receipt must not be empty")
+            }
+            Self::MissingMeasurementReceipt => {
+                write!(formatter, "measurement evidence receipt must not be empty")
             }
         }
     }
@@ -203,6 +213,9 @@ fn validate_input(input: &CandidateInput) -> Result<(), InputError> {
         if offer.action_id.trim().is_empty() {
             return Err(InputError::EmptyMeasurementActionId);
         }
+        if offer.evidence_receipt_id.trim().is_empty() {
+            return Err(InputError::MissingMeasurementReceipt);
+        }
     }
 
     Ok(())
@@ -212,7 +225,7 @@ fn measurement_is_eligible(offer: &MeasurementOffer) -> bool {
     offer.likelihood_status == LikelihoodStatus::CalibratedInDomain
         && offer.net_decision_value > 0
         && offer.hard_budgets_feasible
-        && offer.receipt_bound
+        && !offer.evidence_receipt_id.trim().is_empty()
 }
 
 fn build_outcome_envelopes(scenarios: &[Scenario]) -> BTreeMap<String, OutcomeEnvelope> {
@@ -373,8 +386,15 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
     reason_codes.sort();
     reason_codes.dedup();
 
+    let measurement_evidence_receipt_id = recommended_measurement_action
+        .as_ref()
+        .and_then(|_| input.measurement_offer.as_ref())
+        .map(|offer| offer.evidence_receipt_id.clone());
+
     Ok(DecisionReceipt {
         candidate_id: input.candidate_id.clone(),
+        scenario_set_status: input.scenario_set_status.clone(),
+        scenario_set_receipt_id: input.scenario_set_receipt_id.clone(),
         disposition,
         reason_codes,
         supporting_scenario_ids,
@@ -382,6 +402,7 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
         scenarios: scenario_results,
         outcome_envelopes: build_outcome_envelopes(&normalized),
         recommended_measurement_action,
+        measurement_evidence_receipt_id,
     })
 }
 
@@ -425,7 +446,7 @@ mod tests {
             net_decision_value: 25,
             hard_budgets_feasible: true,
             addresses_scenario_set_gap: false,
-            receipt_bound: true,
+            evidence_receipt_id: "measurement-receipt-v1".to_string(),
         }
     }
 
