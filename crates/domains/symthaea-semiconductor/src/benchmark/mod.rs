@@ -11,6 +11,7 @@ pub mod manufacturing_uncertainty_budget;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
 pub mod metrology_semantics;
+pub mod meub_moment_ambiguity;
 pub mod meub_quadratic_gaussian;
 pub mod mf_acquisition;
 pub mod pair_manifest;
@@ -76,6 +77,17 @@ pub use secom_raw::{
 
 pub use dtco_manifest::{
     DtcoLineageError, DtcoLineageManifestV1, DtcoLineageReportV1, validate_dtco_lineage_v1,
+};
+
+pub use meub_moment_ambiguity::{
+    evaluate_meub_moment_ambiguity_v1, solve_meub_moment_ambiguity_v1,
+    verify_meub_moment_ambiguity_report_v1, verify_optimality_certificates_v1,
+    verify_report_digest_v1, MeubEvidenceQualificationV1, MeubEvidenceReferenceV1,
+    MeubMomentAmbiguityErrorV1, MeubMomentAmbiguityInputV1, MeubMomentAmbiguityReportV1,
+    MeubMomentAmbiguityStatusV1, MeubMomentDualCertificateV1, MeubMomentSupportPointV1,
+    RationalV1, MEUB_MOMENT_AMBIGUITY_INPUT_SCHEMA_V1,
+    MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1, MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1,
+    MEUB_MOMENT_AMBIGUITY_REPORT_SCHEMA_V1,
 };
 
 pub use meub_quadratic_gaussian::{
