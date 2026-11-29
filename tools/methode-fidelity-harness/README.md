@@ -10,7 +10,7 @@ This package distinguishes:
 - work rejected before execution;
 - unresolved/incomplete or untrusted execution evidence.
 
-It deliberately keeps scientific result validation separate from method fidelity. A faithful method can produce an unsupported scientific result. A positive producer exit code or a self-reported success flag is never sufficient. The `scientific_result` field is preserved only as a producer declaration for audit context; this harness never grants `may_claim_scientific_result_supported`. Scientific support requires a separate, independently controlled scientific adjudicator.
+It deliberately keeps scientific result validation separate from method fidelity. A faithful method can produce an unsupported scientific result. A positive producer exit code or a self-reported success flag is never sufficient. When the typed method fields and supplied replay receipt match, the disposition is `MethodConformantPendingAuthenticatedReplay`; `method_contract_conformant` may be true, but `may_claim_reference_protocol_reproduced` remains false. This harness cannot authenticate the replay service or prove process isolation. Only #13818's independent service may grant reproduction status after authenticating the actual receipt and service identity. The `scientific_result` field is preserved only as a producer declaration for audit context; this harness never grants `may_claim_scientific_result_supported`. Scientific support requires a separate, independently controlled scientific adjudicator.
 
 ## Contents
 
@@ -31,7 +31,7 @@ The auditor binds:
 - exact reviewed output allowlist and output digests; output IDs are single-segment opaque identifiers, not file paths;
 - independently pinned replay-verifier identity/implementation version, separate from the protocol reviewer; replay result bound to the reviewed contract and exact output artifact list.
 
-A declared, non-critical mismatch is classified as `ExecutedWithDeclaredDeviation`, never as reference reproduction. An undeclared mismatch is unresolved. Resource overruns, incomplete execution, missing or extra output artifacts, path-like output IDs, invalid reference review or missing/failed independent replay remain unresolved even when the producer claims success.
+A declared, non-critical mismatch is classified as `ExecutedWithDeclaredDeviation`, never as authenticated reproduction. An undeclared mismatch is unresolved. Resource overruns, incomplete execution, missing or extra output artifacts, path-like output IDs, invalid reference review or missing/failed independent replay remain unresolved even when the producer claims success.
 
 ## Run locally
 
