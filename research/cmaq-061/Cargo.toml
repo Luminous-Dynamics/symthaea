@@ -1,0 +1,20 @@
+[package]
+name = "cmaq-061-previsible-learned-representations"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Previsible bounded unary representations for sequential conditional paired monitoring"
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.145"
+cmaq-046-convex-target-approachability = { path = "../cmaq-046" }
+cmaq-048-fourier-kernel-approachability = { path = "../cmaq-048" }
+cmaq-053-compositional-risk-budget = { path = "../cmaq-053" }
+cmaq-054-evidence-adaptive-kernel-family = { path = "../cmaq-054" }
+cmaq-056-typed-null-manifest = { path = "../cmaq-056" }
+cmaq-058-exact-restart-renewal = { path = "../cmaq-058" }
+sha2 = "=0.10.9"
+
+[workspace]
