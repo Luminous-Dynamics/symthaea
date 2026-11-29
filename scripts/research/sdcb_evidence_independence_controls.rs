@@ -500,4 +500,24 @@ mod tests {
         );
     }
 
+    #[test]
+    fn shared_parent_source_block_is_inherited_by_leaf_evidence() {
+        let graph = EvidenceGraph::new(vec![
+            EvidenceRecord::new("source-parent-a").source("same-upstream-raw-block"),
+            EvidenceRecord::new("source-parent-b").source("same-upstream-raw-block"),
+            EvidenceRecord::new("reference-child-a")
+                .physical("ref-child-a")
+                .parent("source-parent-a")
+                .source("block-child-a"),
+            EvidenceRecord::new("reference-child-b")
+                .physical("ref-child-b")
+                .parent("source-parent-b")
+                .source("block-child-b"),
+        ]).unwrap();
+        assert_eq!(
+            graph.relation("reference-child-a", "reference-child-b").unwrap(),
+            Independence::Dependent
+        );
+    }
+
 }
