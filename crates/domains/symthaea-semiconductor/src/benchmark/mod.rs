@@ -7,9 +7,9 @@ pub mod conformal_interval_builder;
 pub mod delayed_conformal_aci;
 pub mod dtco_manifest;
 pub mod label_consumption_guard;
+pub mod manufacturing_uncertainty_budget;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
-pub mod manufacturing_uncertainty_budget;
 pub mod metrology_semantics;
 pub mod mf_acquisition;
 pub mod pair_manifest;
@@ -78,12 +78,11 @@ pub use dtco_manifest::{
 };
 
 pub use manufacturing_uncertainty_budget::{
-    evaluate_linear_uncertainty_v1, verify_linear_uncertainty_report_v1,
-    LinearUncertaintyInputV1, LinearUncertaintyReportV1,
-    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1,
-    MeubDependenceModelV1, MeubEvaluationStatusV1, MeubSourceContributionV1,
-    MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1,
-    MEUB_LINEAR_REPORT_SCHEMA_V1,
+    LinearUncertaintyInputV1, LinearUncertaintyReportV1, MEUB_COVARIANCE_REL_TOLERANCE_V1,
+    MEUB_LINEAR_INPUT_SCHEMA_V1, MEUB_LINEAR_REPORT_SCHEMA_V1,
+    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1, MeubDependenceModelV1,
+    MeubEvaluationStatusV1, MeubSourceContributionV1, evaluate_linear_uncertainty_v1,
+    verify_linear_uncertainty_report_v1,
 };
 
 pub use metrology_qualification_gate::{
