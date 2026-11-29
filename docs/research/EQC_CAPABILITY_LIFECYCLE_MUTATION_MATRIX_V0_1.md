@@ -24,6 +24,7 @@ Mutation testing is performed against frozen public synthetic controls first. Hi
 | Event integrity | Change occurred-at but not observed-at | Event time and knowledge time remain distinct | Historical/current conflation |
 | Event integrity | Drop a correction/revocation event | Omission is visible against the independent event source | Silent stale qualification |
 | Impact integrity | Replace affected set with empty set | Empty impact is not equivalent to no-impact proof | False no-impact |
+| Impact provenance | Remove owner identity/authentication or substitute malformed evidence digest | No-impact and impact claims require owner-bound evidence; digest syntax is not origin authentication | Candidate self-classification |
 | Impact integrity | Change event to `no_impact_change` without owner evidence | No-impact requires positive owner disposition | Candidate self-exemption |
 | Impact integrity | Broaden impact to all predicates | Over-invalidation is measured separately | Selectivity failure |
 | Impact integrity | Narrow impact by deleting a critical predicate | Critical invalidation recall remains a hard gate | False-current acceptance |
