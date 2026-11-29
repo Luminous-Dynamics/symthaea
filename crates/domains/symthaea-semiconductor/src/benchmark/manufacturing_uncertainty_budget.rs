@@ -1133,11 +1133,17 @@ mod tests {
             let contribution_sum = report
                 .source_contributions
                 .iter()
-                .filter(|item| item.output_measurand_id == input.output_measurand_ids[output_index])
+                .filter(|item| {
+                    item.output_measurand_id.as_str()
+                        == input.output_measurand_ids[output_index].as_str()
+                })
                 .map(|item| item.output_variance_contribution)
                 .sum::<f64>();
             assert!((contribution_sum - covariance[output_index][output_index]).abs() < 1.0e-12);
         }
+        let variance_of_difference =
+            covariance[0][0] + covariance[1][1] - 2.0 * covariance[0][1];
+        assert!((variance_of_difference - 2.0).abs() < 1.0e-12);
     }
 
     #[test]
@@ -1207,6 +1213,11 @@ mod tests {
         let mut invalid_dimensions = multi_output_shared_reference_input();
         invalid_dimensions.output_loadings[0].pop();
         assert!(evaluate_multi_output_uncertainty_v1(&invalid_dimensions).is_err());
+
+        let mut duplicate_output = multi_output_shared_reference_input();
+        duplicate_output.output_measurand_ids[1] =
+            duplicate_output.output_measurand_ids[0].clone();
+        assert!(evaluate_multi_output_uncertainty_v1(&duplicate_output).is_err());
 
         let input = multi_output_shared_reference_input();
         let report = evaluate_multi_output_uncertainty_v1(&input).unwrap();
