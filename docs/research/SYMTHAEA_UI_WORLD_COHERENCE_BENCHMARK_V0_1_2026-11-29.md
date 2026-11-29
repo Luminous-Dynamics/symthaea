@@ -216,6 +216,20 @@ The general graphics lane and GPU conformance lane answer different questions: C
 
 For accessibility, keep WCAG 2.2 as the current normative target for conformance claims. WCAG 3.0 and WAI-ARIA 1.3 are still W3C Working Drafts; they are useful exploratory design inputs but not conformance bases. References: https://www.w3.org/TR/wcag3/ and https://www.w3.org/TR/wai-aria-1.3/
 
+### 7F. Existing independent compositor-feedback work
+
+The repository already has a renderer-neutral Wayland feedback correlator in `crates/domains/symthaea-soma/src/embodiment_presentation_feedback.rs`. It binds a compositor-reported `wp_presentation` Presented/Discarded outcome to the exact request, session, event, cue digest, grant, policy version, surface, frame, backend commit and compositor clock domain. A Presented callback can produce an `ObservationSource::Compositor` / Started receipt observation; a Discarded callback cannot. The module deliberately never emits Stopped from a single presented frame.
+
+This is a reusable contract, not yet a qualified native Wayland observer or browser-canvas observer. The Wayland protocol adapter, surface/commit correlation, compositor capability discovery and runtime qualification remain tracked in [#14027](https://github.com/Luminous-Dynamics/symthaea/issues/14027).
+
+For the Leptos-in-browser profile:
+- a Bevy ECS acknowledgement is only adapter acceptance;
+- a Bevy/WebGPU queue completion callback is not compositor presentation;
+- `requestAnimationFrame` is a browser scheduling callback, not proof that a given frame was displayed;
+- no browser-only signal should be promoted to `Observed` or `Stopped` without an independently qualified observer.
+
+Keep browser results at `Submitted` or `OutcomeUnknown` when no output observer is available. A later Tauri/native Wayland experiment can correlate the WebView's actual surface commits using the existing normalized feedback ledger, but it must prove that the observed surface is the one containing the Bevy canvas and preserve compositor clock provenance. A presented safe frame can be evidence for stop only if the observer also proves it superseded the exact prior output; a simple presented frame is not itself Stopped.
+
 ### 7E. Renderer-backend research hypothesis
 
 A 2025 Web Conference paper, GL2GPU, reports large workload-specific frame-time reductions from translating selected WebGL workloads to WebGPU across desktop and mobile devices. This is a reason to benchmark WebGPU, not evidence that Bevy/WebGPU will be faster for Symthaea's scene graph. Compare Bevy WebGL2, Bevy WebGPU, and a minimal direct-WebGPU baseline at identical scene, output quality and device conditions. Report startup, shader/pipeline compilation, device loss, power, memory and p99 frame time as well as throughput. Reference: https://gl2gpu.github.io/
@@ -279,6 +293,7 @@ Keep the default portal profile free of the optional bridge. If the enabled-prof
 - Structural run-report schema: `SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json`.
 - A parent-host bridge path is authored: it accepts a parent-supplied initial policy, prepared submissions, and monotonic clock refreshes; child UI messages cannot install or replace policy snapshots.
 - Receipt traces now distinguish Permitted, Authorized, Submitted, OutcomeUnknown, Observed, Stopped, Failed and NotSubmitted, including definite disconnected-channel failure versus successful dispatch with missing acknowledgement.
+- UIWC traces include exact Soma receipt transition fields and observer provenance; browser frame scheduling is explicitly not counted as compositor presentation.
 - A Rust source-level test is authored to compare all seven `compile_scene` outputs for invariant semantic fields. It has not been compiled or executed.
 - Six positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
 - Complete directed seven-form transformation matrix (42 edges): `SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json`.
