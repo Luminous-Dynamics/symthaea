@@ -343,59 +343,87 @@ fn validate_and_symmetrize_covariance(
     Ok(symmetric)
 }
 
-/// Pivot-free semidefinite Cholesky check. Zero pivots are accepted only when
-/// the corresponding residual row is also zero within the same declared
-/// tolerance. This catches indefinite matrices without silently regularizing.
+/// Symmetric diagonal-pivoted Schur-complement PSD check.
+///
+/// Pivoting on the largest remaining diagonal reduces the numerical
+/// sensitivity of semidefinite Cholesky checks to source ordering. No jitter,
+/// diagonal loading, or eigenvalue clipping is applied. The declared tolerance
+/// is the only accepted numerical relaxation.
 fn validate_positive_semidefinite(
     matrix: &[Vec<f64>],
     tolerance: f64,
 ) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
     let count = matrix.len();
-    let mut lower = vec![vec![0.0; count]; count];
+    let mut schur = matrix.to_vec();
 
-    for (pivot, matrix_row) in matrix.iter().enumerate() {
-        let mut diagonal = matrix_row[pivot];
-        for value in lower[pivot].iter().take(pivot) {
-            diagonal -= value * value;
+    for pivot in 0..count {
+        // A covariance diagonal is a variance and cannot be materially negative.
+        for (index, row) in schur.iter().enumerate().skip(pivot) {
+            if !row[index].is_finite() || row[index] < -tolerance {
+                return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                    "covariance is not positive semidefinite: negative diagonal at {index}"
+                )));
+            }
         }
-        if !diagonal.is_finite() || diagonal < -tolerance {
+
+        let pivot_index = (pivot..count)
+            .max_by(|left, right| schur[*left][*left].total_cmp(&schur[*right][*right]))
+            .ok_or_else(|| {
+                ManufacturingUncertaintyBudgetErrorV1(
+                    "covariance PSD validation encountered an empty pivot range".into(),
+                )
+            })?;
+        let pivot_value = schur[pivot_index][pivot_index];
+
+        if pivot_value <= tolerance {
+            // For a PSD matrix, a zero-variance residual direction must have
+            // zero covariance with every remaining direction. Anything larger
+            // than the declared tolerance is an invalid residual block.
+            for row in pivot..count {
+                for column in pivot..count {
+                    if !schur[row][column].is_finite()
+                        || schur[row][column].abs() > tolerance
+                    {
+                        return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
+                            "covariance has a non-zero residual after semidefinite pivot {pivot}"
+                        )));
+                    }
+                }
+            }
+            return Ok(());
+        }
+
+        if pivot_index != pivot {
+            schur.swap(pivot, pivot_index);
+            for row in &mut schur {
+                row.swap(pivot, pivot_index);
+            }
+        }
+
+        let diagonal = schur[pivot][pivot];
+        if !diagonal.is_finite() || diagonal <= 0.0 {
             return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
-                "covariance is not positive semidefinite at pivot {pivot}"
+                "covariance has an invalid pivot at {pivot}"
             )));
         }
 
-        let pivot_prefix = lower[pivot][..pivot].to_vec();
-        if diagonal <= 0.0 {
-            lower[pivot][pivot] = 0.0;
-            for (row_index, lower_row) in lower.iter_mut().enumerate().skip(pivot + 1) {
-                let mut residual = matrix[row_index][pivot];
-                for (row_value, pivot_value) in lower_row.iter().zip(pivot_prefix.iter()) {
-                    residual -= row_value * pivot_value;
-                }
-                if !residual.is_finite() || residual.abs() > tolerance {
-                    return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
-                        "covariance has non-zero residual at semidefinite pivot {pivot}"
-                    )));
-                }
-                lower_row[pivot] = 0.0;
-            }
-        } else {
-            let pivot_diagonal = diagonal.sqrt();
-            lower[pivot][pivot] = pivot_diagonal;
-            for (row_index, lower_row) in lower.iter_mut().enumerate().skip(pivot + 1) {
-                let mut residual = matrix[row_index][pivot];
-                for (row_value, pivot_value) in lower_row.iter().zip(pivot_prefix.iter()) {
-                    residual -= row_value * pivot_value;
-                }
-                lower_row[pivot] = residual / pivot_diagonal;
-                if !lower_row[pivot].is_finite() {
+        // Update only the upper triangle, then mirror each result. This keeps
+        // the Schur complement exactly symmetric in the stored representation.
+        for row in (pivot + 1)..count {
+            for column in row..count {
+                let updated = schur[row][column]
+                    - (schur[row][pivot] * schur[column][pivot]) / diagonal;
+                if !updated.is_finite() {
                     return Err(ManufacturingUncertaintyBudgetErrorV1(
-                        "covariance factorization produced a non-finite value".into(),
+                        "covariance Schur complement produced a non-finite value".into(),
                     ));
                 }
+                schur[row][column] = updated;
+                schur[column][row] = updated;
             }
         }
     }
+
     Ok(())
 }
 
@@ -731,6 +759,33 @@ mod tests {
         let report = evaluate_linear_uncertainty_v1(&correlated).unwrap();
         assert!((report.output_variance.unwrap() - 0.45).abs() < 1.0e-12);
         assert!(report.source_contributions[1].output_variance_contribution < 0.0);
+    }
+
+    #[test]
+    fn near_singular_psd_is_permutation_invariant() {
+        let original_covariance = vec![vec![1.0e-24, 1.0e-12], vec![1.0e-12, 1.0]];
+        let original = input(MeubDependenceModelV1::FullCovariance {
+            covariance: original_covariance.clone(),
+            evidence_ref: EVIDENCE_REF.into(),
+            evidence_sha256: EVIDENCE_SHA256.into(),
+        });
+        let mut original = original;
+        original.output_loadings = vec![1.0, 0.5];
+        let original_report = evaluate_linear_uncertainty_v1(&original).unwrap();
+
+        let transposed_order = input(MeubDependenceModelV1::FullCovariance {
+            covariance: vec![vec![1.0, 1.0e-12], vec![1.0e-12, 1.0e-24]],
+            evidence_ref: EVIDENCE_REF.into(),
+            evidence_sha256: EVIDENCE_SHA256.into(),
+        });
+        let mut transposed_order = transposed_order;
+        transposed_order.output_loadings = vec![0.5, 1.0];
+        let permuted_report = evaluate_linear_uncertainty_v1(&transposed_order).unwrap();
+
+        let original_variance = original_report.output_variance.unwrap();
+        let permuted_variance = permuted_report.output_variance.unwrap();
+        assert!((original_variance - permuted_variance).abs() < 1.0e-12);
+        assert!((original_variance - 0.250000000001).abs() < 1.0e-12);
     }
 
     #[test]
