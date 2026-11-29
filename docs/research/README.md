@@ -82,6 +82,8 @@ event contract.
 - [Visual language and perceptual qualification](SYMTHAEA_VISUAL_LANGUAGE_AND_PERCEPTUAL_QUALIFICATION_V0_1_2026-11-27.md)
 - [Polyembodiment Visual System v1 — seven grammars, lifecycle semantics, and PCSC](SYMTHAEA_POLYEMBODIMENT_VISUAL_SYSTEM_V1_2026-11-28.md)
 - [Leptos ↔ Bevy embedding ADR — Leptos app shell with Bevy canvas viewport](SYMTHAEA_LEPTOS_BEVY_EMBEDDING_ADR_V0_1_2026-11-28.md)
+- [UI/World Coherence Benchmark v0.1 — semantic fidelity, lifecycle, performance and failure containment](SYMTHAEA_UI_WORLD_COHERENCE_BENCHMARK_V0_1_2026-11-29.md)
+- [Optional Leptos/Bevy viewport bridge crate](../../crates/bridges/symthaea-polyembodiment-ui/)
 - [Explicit scene relationship graph v2](SYMTHAEA_SCENE_RELATIONSHIP_GRAPH_V0_1_2026-11-27.md)
 - [Scene graph v2 JSON Schema](SYMTHAEA_SCENE_GRAPH_SCHEMA_V2_2026-11-27.json)
 - [Scene graph v2 fixtures](SYMTHAEA_SCENE_GRAPH_FIXTURES_V2_2026-11-27.json)
