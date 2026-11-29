@@ -15,6 +15,7 @@
     "scene_manifest_sha256",
     "semantic_state",
     "dom_summary",
+    "receipt_transitions",
     "renderer_acks",
     "frames",
     "observers",
@@ -209,6 +210,12 @@
     },
     "notes": {
       "type": "string"
+    },
+    "receipt_transitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/receiptTransition"
+      }
     }
   },
   "$defs": {
@@ -613,6 +620,92 @@
             "null"
           ],
           "minimum": 0
+        }
+      }
+    },
+    "receiptTransition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempt_id",
+        "transition_index",
+        "phase",
+        "event_id",
+        "canonical_cue_digest",
+        "grant_id",
+        "clock_domain_id",
+        "monotonic_ns",
+        "previous_digest",
+        "digest"
+      ],
+      "properties": {
+        "attempt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transition_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "phase": {
+          "enum": [
+            "permitted",
+            "authorized",
+            "submitted",
+            "observed",
+            "outcome_unknown",
+            "stopped",
+            "failed",
+            "not_submitted"
+          ]
+        },
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_cue_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "grant_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "clock_domain_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "monotonic_ns": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "observer_source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "compositor",
+            "audio_device_loopback",
+            "haptic_driver_acknowledgement",
+            "external_observer",
+            null
+          ]
+        },
+        "evidence_ref": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "previous_digest": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
         }
       }
     }
