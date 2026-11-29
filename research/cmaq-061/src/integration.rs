@@ -13,12 +13,9 @@ use cmaq_058_exact_restart_renewal::{CapitalRestartRenewalMonitor, RenewalUpdate
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use crate::{
-    EncoderError, EvidenceCommitReceipt, EvidenceCommitRequest, PredictableEncoder,
-};
+use crate::{EncoderError, EvidenceCommitReceipt, EvidenceCommitRequest, PredictableEncoder};
 
-const RECEIPT_DOMAIN: &[u8] =
-    b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-RECEIPT/V1\0";
+const RECEIPT_DOMAIN: &[u8] = b"LUMINOUS-DYNAMICS/CMAQ-061/C058-PARENT-RECEIPT/V1\0";
 
 /// One replayable event in the combined encoder/C058 state machine.
 /// The raw context and ordered pair are retained so a fresh genesis instance
@@ -41,8 +38,7 @@ pub const RENEWAL_JOURNAL_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-JOURNAL-
 pub const RENEWAL_CHECKPOINT_SCHEMA_VERSION: &str = "CMAQ-061-C058-RENEWAL-CHECKPOINT-V1";
 const RENEWAL_JOURNAL_RECORD_DOMAIN: &[u8] =
     b"LUMINOUS-DYNAMICS/CMAQ-061/RENEWAL-JOURNAL-RECORD/V1\0";
-const ZERO_JOURNAL_HEAD: &str =
-    "0000000000000000000000000000000000000000000000000000000000000000";
+const ZERO_JOURNAL_HEAD: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const MAX_RENEWAL_JOURNAL_ROWS: u64 = 5_000_000;
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -99,10 +95,10 @@ impl JsonlEvidenceJournal {
     pub fn open(path: impl AsRef<Path>) -> Result<Self, std::io::Error> {
         let path = path.as_ref().to_path_buf();
         let (head_sha256, record_count) = if path.exists() {
-            let envelopes = Self::read_envelopes(&path).map_err(|error| {
-                std::io::Error::new(std::io::ErrorKind::InvalidData, error)
-            })?;
-            let head = envelopes.last()
+            let envelopes = Self::read_envelopes(&path)
+                .map_err(|error| std::io::Error::new(std::io::ErrorKind::InvalidData, error))?;
+            let head = envelopes
+                .last()
                 .map(|record| record.record_sha256.clone())
                 .unwrap_or_else(|| ZERO_JOURNAL_HEAD.to_string());
             (head, envelopes.len() as u64)
@@ -110,7 +106,11 @@ impl JsonlEvidenceJournal {
             (ZERO_JOURNAL_HEAD.to_string(), 0)
         };
         OpenOptions::new().create(true).append(true).open(&path)?;
-        Ok(Self { path, head_sha256, record_count })
+        Ok(Self {
+            path,
+            head_sha256,
+            record_count,
+        })
     }
 
     /// The current chain head should be pinned in a separate trusted checkpoint
@@ -129,26 +129,38 @@ impl JsonlEvidenceJournal {
         let mut envelopes = Vec::new();
         let mut expected_previous = ZERO_JOURNAL_HEAD.to_string();
         for (line_index, line) in reader.lines().enumerate() {
-            let line = line.map_err(|error| format!("read journal line {}: {error}", line_index + 1))?;
+            let line =
+                line.map_err(|error| format!("read journal line {}: {error}", line_index + 1))?;
             if line.trim().is_empty() {
                 return Err(format!("blank renewal journal line {}", line_index + 1));
             }
             if envelopes.len() as u64 >= MAX_RENEWAL_JOURNAL_ROWS {
-                return Err(format!("renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"));
+                return Err(format!(
+                    "renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"
+                ));
             }
             let envelope = serde_json::from_str::<JournalEnvelope>(&line)
                 .map_err(|error| format!("journal line {}: {error}", line_index + 1))?;
             if envelope.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION
                 || envelope.entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION
             {
-                return Err(format!("unexpected renewal journal schema on line {}", line_index + 1));
+                return Err(format!(
+                    "unexpected renewal journal schema on line {}",
+                    line_index + 1
+                ));
             }
             if envelope.previous_record_sha256 != expected_previous {
-                return Err(format!("renewal journal chain predecessor mismatch on line {}", line_index + 1));
+                return Err(format!(
+                    "renewal journal chain predecessor mismatch on line {}",
+                    line_index + 1
+                ));
             }
             let actual_digest = journal_record_sha256(&envelope)?;
             if actual_digest != envelope.record_sha256 {
-                return Err(format!("renewal journal record digest mismatch on line {}", line_index + 1));
+                return Err(format!(
+                    "renewal journal record digest mismatch on line {}",
+                    line_index + 1
+                ));
             }
             expected_previous = envelope.record_sha256.clone();
             envelopes.push(envelope);
@@ -167,7 +179,9 @@ impl JsonlEvidenceJournal {
 impl EvidenceJournal for JsonlEvidenceJournal {
     fn append(&mut self, entry: &EncoderRenewalJournalEntry) -> Result<(), String> {
         if self.record_count >= MAX_RENEWAL_JOURNAL_ROWS {
-            return Err(format!("renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"));
+            return Err(format!(
+                "renewal journal exceeds {MAX_RENEWAL_JOURNAL_ROWS} rows"
+            ));
         }
         if entry.schema_version != RENEWAL_JOURNAL_SCHEMA_VERSION {
             return Err("refusing to append an unknown renewal journal schema".into());
@@ -327,9 +341,7 @@ impl EncoderRenewalMonitor {
         journal: &JsonlEvidenceJournal,
     ) -> Result<RenewalJournalCheckpoint, EncoderRenewalError> {
         let parent_sequence = self.parent.observations_seen();
-        if parent_sequence != self.encoder.version()
-            || journal.record_count() != parent_sequence
-        {
+        if parent_sequence != self.encoder.version() || journal.record_count() != parent_sequence {
             return Err(EncoderRenewalError::ReplayMismatch(
                 "encoder, parent and journal sequence counts do not agree".into(),
             ));
@@ -354,9 +366,7 @@ impl EncoderRenewalMonitor {
         journal: &JsonlEvidenceJournal,
     ) -> Result<(), EncoderRenewalError> {
         let actual = self.create_journal_checkpoint(journal)?;
-        if checkpoint.schema_version != RENEWAL_CHECKPOINT_SCHEMA_VERSION
-            || checkpoint != &actual
-        {
+        if checkpoint.schema_version != RENEWAL_CHECKPOINT_SCHEMA_VERSION || checkpoint != &actual {
             return Err(EncoderRenewalError::ReplayMismatch(
                 "replayed monitor/journal state differs from the pinned checkpoint".into(),
             ));
@@ -422,14 +432,13 @@ impl EncoderRenewalMonitor {
         expected_receipt: Option<&EvidenceCommitReceipt>,
     ) -> Result<EncoderRenewalUpdate, EncoderRenewalError> {
         if self.parent.is_quarantined() {
-            return Err(EncoderRenewalError::Encoder(EncoderError::AlreadyQuarantined));
+            return Err(EncoderRenewalError::Encoder(
+                EncoderError::AlreadyQuarantined,
+            ));
         }
-        let encoded = self.encoder.encode_pair_with_context(
-            sequence,
-            context,
-            raw_x,
-            raw_y,
-        )?;
+        let encoded = self
+            .encoder
+            .encode_pair_with_context(sequence, context, raw_x, raw_y)?;
         let prepared = self.encoder.prepare_next_version_for_contextual_pair(
             &encoded,
             context,
@@ -450,22 +459,17 @@ impl EncoderRenewalMonitor {
         let receipt_result = self.encoder.commit_after_evidence_receipt(
             prepared,
             |request: &EvidenceCommitRequest| {
-                let renewal = match parent.observe_pair(
-                    sequence,
-                    pair_id,
-                    context,
-                    &encoded.x,
-                    &encoded.y,
-                ) {
-                    Ok(update) => update,
-                    Err(error) => {
-                        // C058 validates and stages every fallible operation
-                        // before committing its child policy; after that it
-                        // performs only already-staged in-memory assignments.
-                        parent_rejection = Some(error.to_string());
-                        return Err(EncoderError::EvidenceCommitRejected);
-                    }
-                };
+                let renewal =
+                    match parent.observe_pair(sequence, pair_id, context, &encoded.x, &encoded.y) {
+                        Ok(update) => update,
+                        Err(error) => {
+                            // C058 validates and stages every fallible operation
+                            // before committing its child policy; after that it
+                            // performs only already-staged in-memory assignments.
+                            parent_rejection = Some(error.to_string());
+                            return Err(EncoderError::EvidenceCommitRejected);
+                        }
+                    };
 
                 let factor_digest = renewal.factor_batch_sha256.clone();
                 let evidence_trace_digest = parent_receipt_digest(request, &renewal);
@@ -519,9 +523,8 @@ impl EncoderRenewalMonitor {
             }
             Err(EncoderError::PersistenceOutcomeUncertain) => {
                 return Err(EncoderRenewalError::JournalWriteFailed(
-                    journal_error.unwrap_or_else(|| {
-                        "journal append outcome is uncertain".to_string()
-                    }),
+                    journal_error
+                        .unwrap_or_else(|| "journal append outcome is uncertain".to_string()),
                 ));
             }
             Err(EncoderError::EvidenceReceiptMismatch) if replay_error.is_some() => {
@@ -559,10 +562,7 @@ fn parent_state_sha256(parent: &CapitalRestartRenewalMonitor) -> String {
 
 /// Digest the complete parent receipt payload after C058 has committed its
 /// in-memory update. The factor-batch digest is carried separately as factor_sha256.
-fn parent_receipt_digest(
-    request: &EvidenceCommitRequest,
-    update: &RenewalUpdate,
-) -> String {
+fn parent_receipt_digest(request: &EvidenceCommitRequest, update: &RenewalUpdate) -> String {
     let mut h = Sha256::new();
     h.update(RECEIPT_DOMAIN);
     h.update(request.sequence.to_be_bytes());
@@ -636,16 +636,8 @@ mod tests {
         vec![
             KernelExpertConfig {
                 expert_id: "low-frequency".into(),
-                response_map: FourierFeatureMap::new(
-                    2,
-                    vec![vec![0.5, 0.25]],
-                    A.into(),
-                ).unwrap(),
-                covariate_map: FourierFeatureMap::new(
-                    1,
-                    vec![vec![0.5]],
-                    B.into(),
-                ).unwrap(),
+                response_map: FourierFeatureMap::new(2, vec![vec![0.5, 0.25]], A.into()).unwrap(),
+                covariate_map: FourierFeatureMap::new(1, vec![vec![0.5]], B.into()).unwrap(),
                 target: target.clone(),
                 prior_weight: Rational::new(1, 2).unwrap(),
                 target_sha256: C.into(),
@@ -654,16 +646,8 @@ mod tests {
             },
             KernelExpertConfig {
                 expert_id: "high-frequency".into(),
-                response_map: FourierFeatureMap::new(
-                    2,
-                    vec![vec![2.0, 1.5]],
-                    D.into(),
-                ).unwrap(),
-                covariate_map: FourierFeatureMap::new(
-                    1,
-                    vec![vec![1.5]],
-                    E.into(),
-                ).unwrap(),
+                response_map: FourierFeatureMap::new(2, vec![vec![2.0, 1.5]], D.into()).unwrap(),
+                covariate_map: FourierFeatureMap::new(1, vec![vec![1.5]], E.into()).unwrap(),
                 target,
                 prior_weight: Rational::new(1, 2).unwrap(),
                 target_sha256: C.into(),
@@ -675,13 +659,9 @@ mod tests {
 
     fn parent(horizon: u64) -> CapitalRestartRenewalMonitor {
         let configs = configurations();
-        let manifest =
-            KernelFamilyManifest::build(&configs, NullCalibration::direct_v1()).unwrap();
-        let fleet = FleetBudgetPlan::new(
-            Rational::probability(1, 20).unwrap(),
-            A.into(),
-            B.into(),
-        ).unwrap();
+        let manifest = KernelFamilyManifest::build(&configs, NullCalibration::direct_v1()).unwrap();
+        let fleet = FleetBudgetPlan::new(Rational::probability(1, 20).unwrap(), A.into(), B.into())
+            .unwrap();
         let scope = FleetScope {
             stream_id: "cmaq061-encoder-c058".into(),
             asset_id: "asset-encoder".into(),
@@ -696,21 +676,13 @@ mod tests {
             scope,
             local.divided_by_integer(2).unwrap(),
             &manifest,
-        ).unwrap();
-        CapitalRestartRenewalMonitor::new(
-            &plan,
-            &manifest,
-            &configs,
-            0.5,
-            horizon,
-        ).unwrap()
+        )
+        .unwrap();
+        CapitalRestartRenewalMonitor::new(&plan, &manifest, &configs, 0.5, horizon).unwrap()
     }
 
     fn adapter() -> EncoderRenewalMonitor {
-        let encoder = PredictableEncoder::new(
-            vec![vec![0.5, -0.25], vec![0.1, 0.8]],
-            1.0,
-        ).unwrap();
+        let encoder = PredictableEncoder::new(vec![vec![0.5, -0.25], vec![0.1, 0.8]], 1.0).unwrap();
         EncoderRenewalMonitor::new(encoder, parent(64), 0.01, 0.001).unwrap()
     }
 
@@ -735,22 +707,26 @@ mod tests {
         let checkpoint;
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
-            source.observe_pair_with_journal(
-                1,
-                "pair-1",
-                &[0.25],
-                &[0.2, 0.4],
-                &[0.7, -0.1],
-                &mut journal,
-            ).unwrap();
-            source.observe_pair_with_journal(
-                2,
-                "pair-2",
-                &[-0.5],
-                &[0.1, -0.2],
-                &[0.3, 0.6],
-                &mut journal,
-            ).unwrap();
+            source
+                .observe_pair_with_journal(
+                    1,
+                    "pair-1",
+                    &[0.25],
+                    &[0.2, 0.4],
+                    &[0.7, -0.1],
+                    &mut journal,
+                )
+                .unwrap();
+            source
+                .observe_pair_with_journal(
+                    2,
+                    "pair-2",
+                    &[-0.5],
+                    &[0.1, -0.2],
+                    &[0.3, 0.6],
+                    &mut journal,
+                )
+                .unwrap();
             journal_head = journal.head_sha256().to_string();
             checkpoint = source.create_journal_checkpoint(&journal).unwrap();
         }
@@ -761,12 +737,17 @@ mod tests {
         let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         assert_eq!(entries.len(), 2);
         let mut replay = adapter();
-        replay.replay_verified_checkpoint(&entries, &checkpoint, &reopened).unwrap();
+        replay
+            .replay_verified_checkpoint(&entries, &checkpoint, &reopened)
+            .unwrap();
 
         assert_eq!(replay.encoder_version(), source.encoder_version());
         assert_eq!(replay.encoder_digest(), source.encoder_digest());
         assert_eq!(replay.observations_seen(), source.observations_seen());
-        assert_eq!(replay.parent().policy_trace_sha256(), source.parent().policy_trace_sha256());
+        assert_eq!(
+            replay.parent().policy_trace_sha256(),
+            source.parent().policy_trace_sha256()
+        );
         std::fs::remove_file(path).unwrap();
     }
 
@@ -781,12 +762,26 @@ mod tests {
         let checkpoint;
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
-            source.observe_pair_with_journal(
-                1, "pair-1", &[0.25], &[0.2, 0.4], &[0.7, -0.1], &mut journal,
-            ).unwrap();
-            source.observe_pair_with_journal(
-                2, "pair-2", &[-0.5], &[0.1, -0.2], &[0.3, 0.6], &mut journal,
-            ).unwrap();
+            source
+                .observe_pair_with_journal(
+                    1,
+                    "pair-1",
+                    &[0.25],
+                    &[0.2, 0.4],
+                    &[0.7, -0.1],
+                    &mut journal,
+                )
+                .unwrap();
+            source
+                .observe_pair_with_journal(
+                    2,
+                    "pair-2",
+                    &[-0.5],
+                    &[0.1, -0.2],
+                    &[0.3, 0.6],
+                    &mut journal,
+                )
+                .unwrap();
             checkpoint = source.create_journal_checkpoint(&journal).unwrap();
         }
 
@@ -801,7 +796,10 @@ mod tests {
         let entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         let mut replay = adapter();
         let result = replay.replay_verified_checkpoint(&entries, &checkpoint, &truncated);
-        assert!(matches!(result, Err(EncoderRenewalError::ReplayMismatch(_))));
+        assert!(matches!(
+            result,
+            Err(EncoderRenewalError::ReplayMismatch(_))
+        ));
         assert_eq!(replay.observations_seen(), 1);
         assert_eq!(replay.encoder_version(), 1);
         assert!(replay.is_quarantined());
@@ -818,20 +816,26 @@ mod tests {
         let mut source = adapter();
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
-            source.observe_pair_with_journal(
-                1,
-                "pair-1",
-                &[0.25],
-                &[0.2, 0.4],
-                &[0.7, -0.1],
-                &mut journal,
-            ).unwrap();
+            source
+                .observe_pair_with_journal(
+                    1,
+                    "pair-1",
+                    &[0.25],
+                    &[0.2, 0.4],
+                    &[0.7, -0.1],
+                    &mut journal,
+                )
+                .unwrap();
         }
         let contents = std::fs::read_to_string(&path).unwrap();
         let tampered = contents.replace("\"pair-1\"", "\"pair-x\"");
         assert_ne!(contents, tampered);
         std::fs::write(&path, tampered).unwrap();
-        assert!(JsonlEvidenceJournal::read_all(&path).unwrap_err().contains("digest mismatch"));
+        assert!(
+            JsonlEvidenceJournal::read_all(&path)
+                .unwrap_err()
+                .contains("digest mismatch")
+        );
         std::fs::remove_file(path).unwrap();
     }
 
@@ -867,21 +871,26 @@ mod tests {
         let mut source = adapter();
         {
             let mut journal = JsonlEvidenceJournal::open(&path).unwrap();
-            source.observe_pair_with_journal(
-                1,
-                "pair-1",
-                &[0.25],
-                &[0.2, 0.4],
-                &[0.7, -0.1],
-                &mut journal,
-            ).unwrap();
+            source
+                .observe_pair_with_journal(
+                    1,
+                    "pair-1",
+                    &[0.25],
+                    &[0.2, 0.4],
+                    &[0.7, -0.1],
+                    &mut journal,
+                )
+                .unwrap();
         }
         let mut entries = JsonlEvidenceJournal::read_all(&path).unwrap();
         entries[0].receipt.factor_sha256 = "0".repeat(64);
 
         let mut replay = adapter();
         let result = replay.replay_verified(&entries);
-        assert!(matches!(result, Err(EncoderRenewalError::ReplayMismatch(_))));
+        assert!(matches!(
+            result,
+            Err(EncoderRenewalError::ReplayMismatch(_))
+        ));
         assert_eq!(replay.encoder_version(), 0);
         assert_eq!(replay.observations_seen(), 1);
         assert!(replay.is_quarantined());
@@ -891,21 +900,23 @@ mod tests {
     #[test]
     fn parent_c058_commit_receipt_advances_encoder_after_matching_context_pair() {
         let mut monitor = adapter();
-        let update = monitor.observe_pair(
-            1,
-            "pair-1",
-            &[0.25],
-            &[0.2, 0.4],
-            &[0.7, -0.1],
-        ).unwrap();
+        let update = monitor
+            .observe_pair(1, "pair-1", &[0.25], &[0.2, 0.4], &[0.7, -0.1])
+            .unwrap();
 
         assert_eq!(update.encoder_version_before, 0);
         assert_eq!(update.encoder_version_after, 1);
         assert_eq!(monitor.observations_seen(), 1);
         assert_eq!(update.parent.sequence, 1);
         assert_eq!(update.receipt.sequence, 1);
-        assert_eq!(update.receipt.context_sha256, super::super::digest_context(&[0.25]));
-        assert_eq!(update.receipt.factor_sha256, update.parent.factor_batch_sha256);
+        assert_eq!(
+            update.receipt.context_sha256,
+            super::super::digest_context(&[0.25])
+        );
+        assert_eq!(
+            update.receipt.factor_sha256,
+            update.parent.factor_batch_sha256
+        );
         assert_eq!(update.receipt.evidence_trace_sha256.len(), 64);
         assert_ne!(update.encoder_digest_before, update.encoder_digest_after);
     }
@@ -913,13 +924,7 @@ mod tests {
     #[test]
     fn c058_precommit_rejection_leaves_encoder_and_parent_unchanged() {
         let mut monitor = adapter();
-        let result = monitor.observe_pair(
-            1,
-            "",
-            &[0.25],
-            &[0.2, 0.4],
-            &[0.7, -0.1],
-        );
+        let result = monitor.observe_pair(1, "", &[0.25], &[0.2, 0.4], &[0.7, -0.1]);
         assert!(matches!(
             result,
             Err(EncoderRenewalError::ParentRejected(_))
