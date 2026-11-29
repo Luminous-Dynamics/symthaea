@@ -8,9 +8,13 @@
 //! validate a grant cryptographically, or establish browser/runtime qualification.
 
 use serde_json::Value;
+use std::collections::HashSet;
 
 const FIXTURES: &str = include_str!(
     "../../../../docs/research/SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json"
+);
+const FORM_MATRIX: &str = include_str!(
+    "../../../../docs/research/SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json"
 );
 
 const SEMANTIC_FIELDS: &[&str] = &[
@@ -155,5 +159,77 @@ fn uiwc_adversarial_fixture_expectations_are_satisfied() {
             expected,
             "UIWC verifier fixture failed: {case_id}"
         );
+    }
+}
+
+#[test]
+fn cross_form_matrix_covers_every_directed_non_identity_pair() {
+    let matrix: Value =
+        serde_json::from_str(FORM_MATRIX).expect("UIWC form matrix must be valid JSON");
+    let forms: Vec<String> = matrix
+        .get("forms")
+        .and_then(Value::as_array)
+        .expect("matrix must declare forms")
+        .iter()
+        .map(|form| form.as_str().expect("form names must be strings").to_owned())
+        .collect();
+    let transformations = matrix
+        .get("transformations")
+        .and_then(Value::as_array)
+        .expect("matrix must declare transformations");
+
+    assert_eq!(forms.len(), 7);
+    assert_eq!(matrix.get("expected_directed_transformations").and_then(Value::as_u64), Some(42));
+    assert_eq!(matrix.get("transformation_count").and_then(Value::as_u64), Some(42));
+    assert_eq!(transformations.len(), 42);
+
+    let form_set: HashSet<&str> = forms.iter().map(String::as_str).collect();
+    let mut pairs = HashSet::new();
+
+    for item in transformations {
+        let source = item
+            .get("source_form")
+            .and_then(Value::as_str)
+            .expect("source form required");
+        let target = item
+            .get("target_form")
+            .and_then(Value::as_str)
+            .expect("target form required");
+
+        assert!(form_set.contains(source), "unknown source form: {source}");
+        assert!(form_set.contains(target), "unknown target form: {target}");
+        assert_ne!(source, target, "identity transforms are not part of the 42-edge matrix");
+        assert!(
+            pairs.insert((source.to_owned(), target.to_owned())),
+            "duplicate directed transform: {source} -> {target}"
+        );
+
+        let preserved: HashSet<&str> = item
+            .get("preserved_fields")
+            .and_then(Value::as_array)
+            .expect("preserved_fields required")
+            .iter()
+            .map(|field| field.as_str().expect("field names must be strings"))
+            .collect();
+        let required: HashSet<&str> = matrix
+            .get("invariant_fields")
+            .and_then(Value::as_array)
+            .expect("invariant_fields required")
+            .iter()
+            .map(|field| field.as_str().expect("field names must be strings"))
+            .collect();
+        assert_eq!(preserved, required, "semantic invariant drift on {source} -> {target}");
+    }
+
+    for source in &forms {
+        for target in &forms {
+            if source == target {
+                continue;
+            }
+            assert!(
+                pairs.contains(&(source.clone(), target.clone())),
+                "missing directed transform: {source} -> {target}"
+            );
+        }
     }
 }
