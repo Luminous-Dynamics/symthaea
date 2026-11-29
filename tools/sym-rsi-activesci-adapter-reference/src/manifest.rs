@@ -82,6 +82,8 @@ pub enum ManifestValidationError {
     FullCoverageMisrepresented,
     MissingRequiredPin(String),
     InvalidGitBlobSha(String),
+    InvalidPinnedFile(String),
+    DuplicatePinnedPath(String),
     FixtureBlobMismatch(String),
     FixtureNotArray(String),
     WrongFixtureCount { name: String, expected: usize, actual: usize },
@@ -154,6 +156,24 @@ pub fn validate_compatibility_fixtures(
         || !manifest.hidden_truth_policy.contains("evaluator-only")
     {
         return Err(ManifestValidationError::FullCoverageMisrepresented);
+    }
+
+    // Validate the entire pin table before resolving required authority files.
+    // Otherwise a duplicate/path-confused extra entry could hide behind find().
+    let mut pinned_paths = BTreeSet::new();
+    for item in &manifest.files {
+        let unsafe_path = item.path.trim().is_empty()
+            || item.path.starts_with('/')
+            || item.path.contains('\\\\')
+            || item.path.split('/').any(|segment| {
+                segment.is_empty() || segment == "." || segment == ".."
+            });
+        if unsafe_path || item.role.trim().is_empty() || !is_git_sha1(&item.git_blob_sha) {
+            return Err(ManifestValidationError::InvalidPinnedFile(item.path.clone()));
+        }
+        if !pinned_paths.insert(item.path.as_str()) {
+            return Err(ManifestValidationError::DuplicatePinnedPath(item.path.clone()));
+        }
     }
 
     let expected_pins = [
@@ -303,6 +323,46 @@ mod tests {
             GRN_NOISE.as_bytes(),
         );
         assert_eq!(result, Err(ManifestValidationError::FullCoverageMisrepresented));
+    }
+
+    #[test]
+    fn duplicate_upstream_pin_paths_are_rejected() {
+        let mut manifest: CompatibilityManifestV0 = serde_json::from_str(MANIFEST).unwrap();
+        manifest.files.push(manifest.files[0].clone());
+        let bytes = serde_json::to_vec(&manifest).unwrap();
+        let result = validate_compatibility_fixtures(
+            &bytes,
+            CHEM.as_bytes(),
+            GRN_EXAMPLES.as_bytes(),
+            GRN_NOISE.as_bytes(),
+        );
+        assert_eq!(
+            result,
+            Err(ManifestValidationError::DuplicatePinnedPath("README.md".into()))
+        );
+    }
+
+    #[test]
+    fn path_traversal_in_extra_upstream_pin_is_rejected() {
+        let mut manifest: CompatibilityManifestV0 = serde_json::from_str(MANIFEST).unwrap();
+        let extra = PinnedFileV1 {
+            path: "../outside.txt".into(),
+            git_blob_sha: "a".repeat(40),
+            role: "untrusted_extra".into(),
+            public_records: None,
+        };
+        manifest.files.push(extra);
+        let bytes = serde_json::to_vec(&manifest).unwrap();
+        let result = validate_compatibility_fixtures(
+            &bytes,
+            CHEM.as_bytes(),
+            GRN_EXAMPLES.as_bytes(),
+            GRN_NOISE.as_bytes(),
+        );
+        assert_eq!(
+            result,
+            Err(ManifestValidationError::InvalidPinnedFile("../outside.txt".into()))
+        );
     }
 
     #[test]
