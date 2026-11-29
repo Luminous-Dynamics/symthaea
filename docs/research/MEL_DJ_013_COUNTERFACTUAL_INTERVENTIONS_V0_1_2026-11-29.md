@@ -256,7 +256,11 @@ Public references:
 3. Keep native playback/device qualification under MEL-DJ-005.
 4. Do not infer live performance from offline render evidence.
 
-## 12. Current claim ceiling
+## 12. Industry and research comparison register
+
+The dated public competitor/research snapshot and the matched benchmark scorecard are maintained at [MEL-DJ Industry and Research Comparator Snapshot — 2026-11-29](MEL_DJ_INDUSTRY_AND_RESEARCH_COMPARATOR_SNAPSHOT_2026-11-29.md). Use exact vendor versions and tested device profiles; do not infer performance parity from documented feature presence.
+
+## 13. Current claim ceiling
 
 The MEL-DJ-013 stacked branch now contains a pure Rust intervention isolation validator at research/mel-dj-robust-transition-v0-1/src/intervention.rs, plus a nineteen-case strict JSON fixture replay. The validator distinguishes single-control isolation, declared dependency groups and no-op; it checks source/support/intent/analysis/scenario/renderer identity, carries plan/decision/evidence identifiers, and requires a changed plan digest with an unchanged non-control payload digest. It checks declared digest references and equality but does not authenticate or recompute external digests. The module contains 20 authored Rust tests, including a positive case proving that a conditionally qualified plan may be edited only when both sides carry explicit selection receipts; no local Rust toolchain is available, so no compile/test/Clippy pass is claimed.
 
