@@ -806,6 +806,7 @@ mod tests {
         let syndicated = SourceLineage {
             artifact_id: "b".into(),
             origin_family: Some("wire-service".into()),
+            shared_dependencies: BTreeSet::new(),
         };
         let unknown = SourceLineage {
             artifact_id: "c".into(),
