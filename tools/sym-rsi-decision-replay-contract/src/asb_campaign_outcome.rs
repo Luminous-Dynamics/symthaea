@@ -927,6 +927,7 @@ mod tests {
             attempt_index: 1,
             request_payload_sha256: batch.payload_sha256().unwrap(),
             disposition: AsBenchAttemptDisposition::Failed,
+            lab_job_id: Some("job-failed-1".into()),
             lab_job_receipt_ref: Some("asb-lab-job:failed-1".into()),
             lab_job_receipt_sha256: Some(h('6')),
             result_manifest_sha256: None,
@@ -1040,6 +1041,7 @@ mod tests {
             attempt_index: 1,
             request_payload_sha256: batch.payload_sha256().unwrap(),
             disposition: AsBenchAttemptDisposition::Failed,
+            lab_job_id: Some("job-failed".into()),
             lab_job_receipt_ref: Some("asb-job:failed".into()),
             lab_job_receipt_sha256: Some(h('6')),
             result_manifest_sha256: None,
@@ -1105,6 +1107,37 @@ mod tests {
         value.terminal_reason = Some("operator stopped after evaluation".into());
         assert!(value.validate().is_ok());
         assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn idempotent_completed_resubmissions_share_one_stage_job_identity() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let mut replay = value.attempt_receipts[0].clone();
+        replay.attempt_id = "attempt-stage-1-2-idempotent".into();
+        replay.attempt_index = 2;
+        replay.lab_job_receipt_ref = Some("asb-lab-job:job-1-replay-response".into());
+        replay.lab_job_receipt_sha256 = Some(h('6'));
+        replay.cost_receipt_ref = "cost:attempt-stage-1-2".into();
+        replay.cost_receipt_sha256 = h('7');
+        value.attempt_receipts.push(replay);
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn distinct_completed_lab_jobs_for_one_stage_are_rejected() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let mut second = value.attempt_receipts[0].clone();
+        second.attempt_id = "attempt-stage-1-second-job".into();
+        second.attempt_index = 2;
+        second.lab_job_id = Some("job-other".into());
+        second.lab_job_receipt_ref = Some("asb-lab-job:job-other".into());
+        second.lab_job_receipt_sha256 = Some(h('6'));
+        second.cost_receipt_ref = "cost:attempt-stage-1-second-job".into();
+        second.cost_receipt_sha256 = h('7');
+        value.attempt_receipts.push(second);
+        assert!(value.validate().is_err());
     }
 
     #[test]
@@ -1234,6 +1267,7 @@ mod tests {
             attempt_index: 1,
             request_payload_sha256: second_batch.payload_sha256().unwrap(),
             disposition: AsBenchAttemptDisposition::Completed,
+            lab_job_id: Some("job-2".into()),
             lab_job_receipt_ref: Some("asb-lab-job:job-2".into()),
             lab_job_receipt_sha256: Some(h('6')),
             result_manifest_sha256: Some(h('7')),
@@ -1247,6 +1281,7 @@ mod tests {
         value.stage_receipts.push(AsBenchStageReceiptRefV1 {
             stage: 2,
             attempt_id: second_attempt.attempt_id.clone(),
+            lab_job_id: second_attempt.lab_job_id.clone().unwrap(),
             request_payload_sha256: second_attempt.request_payload_sha256.clone(),
             lab_job_receipt_ref: second_attempt.lab_job_receipt_ref.clone().unwrap(),
             lab_job_receipt_sha256: second_attempt.lab_job_receipt_sha256.clone().unwrap(),
