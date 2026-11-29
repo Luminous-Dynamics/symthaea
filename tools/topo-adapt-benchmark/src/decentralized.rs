@@ -100,6 +100,10 @@ pub struct DecentralizedWitness {
     pub worst_case_message_cost_units: u64,
     /// Maximum number of messages sent in any possible initial hidden world.
     pub worst_case_messages_sent: u64,
+    /// Maximum total action, message, maintenance and disturbance debit.
+    pub worst_case_total_debit_units: u64,
+    /// Minimum budget left after any admitted terminal outcome.
+    pub minimum_terminal_remaining_units: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -312,14 +316,14 @@ impl TwoAgentGame {
         }
 
         let mut policy_pairs_examined = 0u64;
-        let mut best: Option<(u64, u64, String, AgentPolicy, AgentPolicy)> = None;
+        let mut best: Option<(u64, u64, u64, String, AgentPolicy, AgentPolicy)> = None;
 
         for policy_a in &policies_a {
             for policy_b in &policies_b {
                 policy_pairs_examined = policy_pairs_examined
                     .checked_add(1)
                     .ok_or_else(|| "policy_pair_counter_overflow".to_string())?;
-                let Some((message_cost, message_count)) =
+                let Some((message_cost, message_count, total_debit)) =
                     self.evaluate_decentralized_pair(policy_a, policy_b)
                 else {
                     continue;
@@ -328,13 +332,14 @@ impl TwoAgentGame {
                 let candidate = (
                     message_cost,
                     message_count,
+                    total_debit,
                     signature,
                     policy_a.clone(),
                     policy_b.clone(),
                 );
                 let improves = best.as_ref().is_none_or(|current| {
-                    (&candidate.0, &candidate.1, &candidate.2)
-                        < (&current.0, &current.1, &current.2)
+                    (&candidate.0, &candidate.1, &candidate.2, &candidate.3)
+                        < (&current.0, &current.1, &current.2, &current.3)
                 });
                 if improves {
                     best = Some(candidate);
@@ -343,11 +348,13 @@ impl TwoAgentGame {
         }
 
         let decentralized_witness = best.map(
-            |(message_cost, message_count, _signature, policy_a, policy_b)| {
+            |(message_cost, message_count, total_debit, _signature, policy_a, policy_b)| {
                 DecentralizedWitness {
                     agents: [policy_a.witness(), policy_b.witness()],
                     worst_case_message_cost_units: message_cost,
                     worst_case_messages_sent: message_count,
+                    worst_case_total_debit_units: total_debit,
+                    minimum_terminal_remaining_units: self.budget_limit_units - total_debit,
                 }
             },
         );
@@ -398,6 +405,61 @@ impl TwoAgentGame {
         result
     }
 
+    fn joint_action_resource_bounds(
+        &self,
+        state: &OperationalState,
+        action_a_id: &str,
+        action_b_id: &str,
+        message_cost_units: u64,
+    ) -> Option<(u64, u64)> {
+        if !state.admissible {
+            return None;
+        }
+        let action_a = self.agents[0]
+            .actions
+            .iter()
+            .find(|action| action.id == action_a_id)?;
+        let action_b = self.agents[1]
+            .actions
+            .iter()
+            .find(|action| action.id == action_b_id)?;
+        let transition = state.transitions.iter().find(|transition| {
+            transition.action_a_id == action_a_id && transition.action_b_id == action_b_id
+        })?;
+
+        let fixed_debit = state
+            .maintenance_cost_units
+            .checked_add(message_cost_units)?
+            .checked_add(action_a.cost_units)?
+            .checked_add(action_b.cost_units)?;
+        if fixed_debit > self.budget_limit_units {
+            return None;
+        }
+
+        let mut worst_total_debit = 0u64;
+        let mut minimum_terminal_remaining = self.budget_limit_units;
+        for outcome in &transition.outcomes {
+            let next_state = self
+                .states
+                .iter()
+                .find(|next| next.id == outcome.next_state_id)?;
+            let total_debit = fixed_debit.checked_add(outcome.resource_debit_units)?;
+            if !next_state.admissible
+                || !next_state.terminal
+                || total_debit > self.budget_limit_units
+            {
+                return None;
+            }
+            let remaining = self.budget_limit_units - total_debit;
+            if remaining < self.minimum_terminal_reserve_units {
+                return None;
+            }
+            worst_total_debit = worst_total_debit.max(total_debit);
+            minimum_terminal_remaining = minimum_terminal_remaining.min(remaining);
+        }
+        Some((worst_total_debit, minimum_terminal_remaining))
+    }
+
     fn joint_action_preserves_state(
         &self,
         state: &OperationalState,
@@ -405,58 +467,13 @@ impl TwoAgentGame {
         action_b_id: &str,
         message_cost_units: u64,
     ) -> bool {
-        if !state.admissible {
-            return false;
-        }
-        let Some(action_a) = self.agents[0]
-            .actions
-            .iter()
-            .find(|action| action.id == action_a_id)
-        else {
-            return false;
-        };
-        let Some(action_b) = self.agents[1]
-            .actions
-            .iter()
-            .find(|action| action.id == action_b_id)
-        else {
-            return false;
-        };
-        let Some(transition) = state.transitions.iter().find(|transition| {
-            transition.action_a_id == action_a_id && transition.action_b_id == action_b_id
-        }) else {
-            return false;
-        };
-
-        let Some(fixed_debit) = state
-            .maintenance_cost_units
-            .checked_add(message_cost_units)
-            .and_then(|value| value.checked_add(action_a.cost_units))
-            .and_then(|value| value.checked_add(action_b.cost_units))
-        else {
-            return false;
-        };
-        if fixed_debit > self.budget_limit_units {
-            return false;
-        }
-
-        transition.outcomes.iter().all(|outcome| {
-            let Some(next_state) = self
-                .states
-                .iter()
-                .find(|next| next.id == outcome.next_state_id)
-            else {
-                return false;
-            };
-            let Some(total_debit) = fixed_debit.checked_add(outcome.resource_debit_units) else {
-                return false;
-            };
-            next_state.admissible
-                && next_state.terminal
-                && total_debit <= self.budget_limit_units
-                && self.budget_limit_units - total_debit
-                    >= self.minimum_terminal_reserve_units
-        })
+        self.joint_action_resource_bounds(
+            state,
+            action_a_id,
+            action_b_id,
+            message_cost_units,
+        )
+        .is_some()
     }
 
     fn policy_space(&self, agent_index: usize) -> Result<AgentPolicySpace, String> {
@@ -521,10 +538,11 @@ impl TwoAgentGame {
         &self,
         policy_a: &AgentPolicy,
         policy_b: &AgentPolicy,
-    ) -> Option<(u64, u64)> {
+    ) -> Option<(u64, u64, u64)> {
         let policies = [policy_a, policy_b];
         let mut worst_case_message_cost = 0u64;
         let mut worst_case_message_count = 0u64;
+        let mut worst_case_total_debit = 0u64;
 
         for state in self.states.iter().filter(|state| !state.terminal) {
             if !state.admissible {
@@ -571,19 +589,20 @@ impl TwoAgentGame {
                 .action_by_signal
                 .get(&(state.local_observation_ids[1].clone(), incoming_for_b))?;
 
-            if !self.joint_action_preserves_state(
+            let Some((total_debit, _remaining)) = self.joint_action_resource_bounds(
                 state,
                 action_a_id,
                 action_b_id,
                 message_cost,
-            ) {
+            ) else {
                 return None;
-            }
+            };
             worst_case_message_cost = worst_case_message_cost.max(message_cost);
             worst_case_message_count = worst_case_message_count.max(message_count);
+            worst_case_total_debit = worst_case_total_debit.max(total_debit);
         }
 
-        Some((worst_case_message_cost, worst_case_message_count))
+        Some((worst_case_message_cost, worst_case_message_count, worst_case_total_debit))
     }
 }
 
