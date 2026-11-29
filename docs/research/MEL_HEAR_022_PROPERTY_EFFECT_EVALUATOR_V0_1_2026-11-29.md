@@ -70,7 +70,7 @@ The case binds:
 - observation count, effective sample size, independent work count and independent performer-session count;
 - timestamp of measurement acquisition.
 
-The measurement layer must compute uncertainty using a dependence-aware procedure appropriate to the sampling design. Repeated crops, frames, events or transforms from one work or performer are not independent people/works. This evaluator does not calculate standard errors or certify those methods; it checks that the chosen method/design is identified and that the reported interval is internally consistent.
+The measurement layer must compute uncertainty using a dependence-aware procedure appropriate to the sampling design. Repeated crops, frames, events or transforms from one work or performer are not independent people/works. #14019 owns the work-clustered paired interval; #14026 classifies work-disjoint, nested, crossed or descriptive-only performer×work designs and owns the corresponding inference profile. This evaluator does not calculate standard errors or certify those methods; it checks that the chosen method/design is identified and that the reported interval is internally consistent.
 
 The SESOI is domain-specific. The authority must justify the smallest musically meaningful effect for the exact property, task and unit. Do not use one global tolerance for chord quality, pulse rate, relative pitch, loudness, spatial cues and timbre.
 
@@ -145,6 +145,7 @@ External references:
 - #13815 — exact materialized PCM evidence windows.
 - #14365 / #14367 — set-valued human reference envelopes.
 - #14030 / #13908 — independent musician annotations and property-relative musical identity.
+- #14019 / #14026 — paired work-clustered and crossed performer×source-work inference; the evaluator consumes their qualified interval summaries rather than inventing an item-wise independence assumption.
 - #14335 / #14337 — source/event hypergraphs and identifiability.
 - #14373 — calibrated likelihoods / achieved EVSI.
 - #10417 — external benchmark and reproducibility ledger.
