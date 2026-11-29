@@ -9,8 +9,8 @@
 use anyhow::Result;
 use once_cell::sync::Lazy;
 use regex::Regex;
-use serde::{Deserialize, Serialize};
 use scraper::{Html, Selector};
+use serde::{Deserialize, Serialize};
 
 /// One extracted claim with byte offsets into the exact `ExtractedContent.body_text` string.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
