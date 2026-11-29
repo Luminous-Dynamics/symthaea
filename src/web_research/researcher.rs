@@ -19,7 +19,8 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use super::extractor::{ContentExtractor, ContentType, ExtractedContent};
 use super::types::{
     AcquisitionOutcome, AcquisitionReceipt, AcquisitionStage, EpistemicStatus, ResearchSource,
-    ResearchStatus, VerifiedClaim, WebResearchConfig, WebResearchReport, WebResearchResult,
+    ResearchStatus, SourceExtractionMetadata, SourceExtractionRecord, VerifiedClaim,
+    WebResearchConfig, WebResearchReport, WebResearchResult,
 };
 use super::verifier::{EpistemicVerifier, SourceEvidence, VerificationContext};
 
@@ -160,6 +161,7 @@ impl WebResearcher {
             return Ok(WebResearchReport {
                 result: WebResearchResult::with_status(ResearchStatus::RetrievalIncomplete),
                 acquisition_receipts,
+                source_extractions: Vec::new(),
             });
         }
 
@@ -274,6 +276,9 @@ impl WebResearcher {
 
         let mut all_sources: Vec<SourceEvidence> = Vec::new();
         let mut all_claims: Vec<String> = Vec::new();
+        // Preserve the original source-local parser outputs before the legacy
+        // aggregate result flattens claims and retains only its primary body.
+        let mut source_extractions: Vec<SourceExtractionRecord> = Vec::new();
         let mut primary_content = String::new();
         let mut primary_title = String::new();
 
@@ -290,6 +295,42 @@ impl WebResearcher {
                 .final_url
                 .clone()
                 .unwrap_or_else(|| page.candidate.url.clone());
+
+            // The acquisition digest is for the raw fetched response. This
+            // second digest binds the exact normalized parser output referenced
+            // by ExtractedClaim byte offsets. Neither is a durable custody ref.
+            let normalized_body_text_sha256 = sha256_hex(extraction.body_text.as_bytes());
+            let source_record_id = format!(
+                "q{}-s{}-{}",
+                page.candidate.query_rank,
+                page.candidate.source_rank,
+                &normalized_body_text_sha256[..16]
+            );
+            source_extractions.push(SourceExtractionRecord {
+                source_record_id,
+                acquisition_attempt_id: page.receipt.attempt_id.clone(),
+                query_rank: page.candidate.query_rank,
+                source_rank: page.candidate.source_rank,
+                query: page.candidate.query.clone(),
+                requested_url: page.candidate.url.clone(),
+                final_url: page.receipt.final_url.clone(),
+                raw_response_sha256: page.receipt.content_sha256.clone(),
+                raw_response_bytes: page.receipt.captured_bytes,
+                http_content_type: page.receipt.content_type.clone(),
+                normalized_body_text: extraction.body_text.clone(),
+                normalized_body_text_sha256,
+                extractor_version: page.receipt.extractor_version.clone(),
+                title: extraction.title.clone(),
+                summary: extraction.summary.clone(),
+                metadata: SourceExtractionMetadata {
+                    author: extraction.metadata.author.clone(),
+                    published_date: extraction.metadata.date.clone(),
+                    site_name: extraction.metadata.site_name.clone(),
+                    extracted_content_type: format!("{:?}", extraction.metadata.content_type),
+                },
+                claim_spans: extraction.claim_spans.clone(),
+                extraction_quality: extraction.quality,
+            });
 
             println!(
                 "\x1b[32m    [🧠 EXTRACT] Harvested {} raw claims (Structural Quality: {:.2}) from {}\x1b[0m",
@@ -325,6 +366,7 @@ impl WebResearcher {
             return Ok(WebResearchReport {
                 result: WebResearchResult::with_status(status),
                 acquisition_receipts,
+                source_extractions,
             });
         }
 
@@ -400,6 +442,7 @@ impl WebResearcher {
         Ok(WebResearchReport {
             result,
             acquisition_receipts,
+            source_extractions,
         })
     }
 
