@@ -12,6 +12,8 @@ on:
       - "research/eqc-capability-lifecycle-v0-1-20261129"
     paths:
       - "tools/eqc-lifecycle-reference/**"
+      - "docs/research/eqc-capability-lifecycle-episode-v0.1.schema.json"
+      - "docs/research/eqc-capability-lifecycle-episode-v0.1.json"
       - ".github/workflows/eqc-lifecycle-reference.yml"
 
 permissions:
@@ -35,7 +37,6 @@ jobs:
         with:
           toolchain: "1.96.0"
           components: rustfmt, clippy
-
 
       - name: Check episode schema and fixture JSON
         run: |
