@@ -116,22 +116,24 @@ Official pages:
 - https://asibench.apexin.ai/
 - https://asibench.apexin.ai/leaderboard/
 
-The live page on 2026-11-29 reports 60 tasks across 11 scientific domains and a B1–B4 guidance ladder. The latest supplied aggregate snapshot lists 26 Agent×Model configurations:
+The benchmark describes 60 tasks across 11 scientific domains and a B1–B4 guidance ladder. A leaderboard snapshot marked updated **2026-11-10** surfaced in the 2026-11-29 search and listed 26 Agent×Model configurations:
 
-| Configuration | Overall |
+| Configuration | Snapshot overall |
 |---|---:|
 | GPT-6.1 Sol + Codex, ultra | 63.90 |
 | GPT-6 Astra + Codex, ultra | 62.23 |
 | Gemini 4 Argon + Claude Code, Max | 56.61 |
 | GPT-5.6 Sol + Codex, ultra | 55.84 |
 
-Across the 26 configurations, the benchmark page reports B1/B2/B3/B4 means of 55.60 / 33.84 / 31.40 / 31.48. B1 gives the full procedure, B2 retains the method but removes procedural detail, B3 requires method selection, and B4 adds non-essential context.
+That snapshot reports across-configuration B1/B2/B3/B4 means of 55.60 / 33.84 / 31.40 / 31.48. B1 gives the full procedure, B2 retains the method but removes procedural detail, B3 requires method selection, and B4 adds non-essential context.
 
-Critical limitations are stated by the benchmark itself:
-- The published evaluation was conducted without external tool access.
+**Volatility note:** the live site render fetched on 2026-11-29 showed the task count, round count and leaderboard rows as blank placeholders, while its search-indexed snapshot retained the 2026-11-10 results above. Treat the scores as a dated supplied snapshot, not a verified current live leaderboard, and re-fetch task/result bundles before any comparison.
+
+Critical limitations stated in the benchmark's published methodology:
+- The cited evaluation was conducted without external tool access.
 - The scored task-set identifier was not supplied, so exact task-set identity remains unverified.
-- Twenty-four configurations use three adopted rounds; two configurations use a single round.
-- The page publishes supplied aggregate results, not independent task-level recomputations.
+- Twenty-four configurations used three adopted rounds; two configurations used a single round.
+- The displayed values are supplied aggregates, not independently recomputed task-level results.
 
 Symthaea use: compare guidance-retention and method operationalization using the same ASI-Bench version, then separately evaluate full external-tool research workflows. Do not treat ASI-Bench as a complete autonomy or laboratory benchmark.
 
