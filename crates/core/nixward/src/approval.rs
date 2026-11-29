@@ -7,12 +7,12 @@
 //! It does not decide whether a command is safe. Context digests must be
 //! produced from trusted, current target observations.
 
-use std::fs::{self, File, OpenOptions};
+use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt, PermissionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt};
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use serde::{Deserialize, Serialize};
@@ -411,9 +411,17 @@ fn consume_nonce(
 ) -> Result<(), ApprovalError> {
     validate_nonce(nonce)?;
     if !ledger.exists() {
-        fs::create_dir_all(ledger)?;
+        if let Some(parent) = ledger.parent().filter(|path| !path.as_os_str().is_empty()) {
+            fs::create_dir_all(parent)?;
+        }
+        let mut builder = DirBuilder::new();
         #[cfg(unix)]
-        fs::set_permissions(ledger, fs::Permissions::from_mode(0o700))?;
+        builder.mode(0o700);
+        match builder.create(ledger) {
+            Ok(()) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(ApprovalError::Io(error)),
+        }
     }
 
     let metadata = fs::symlink_metadata(ledger)?;
