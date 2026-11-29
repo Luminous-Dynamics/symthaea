@@ -132,6 +132,27 @@ The exact state-dependent DP results are:
 
 The physical process distribution is unchanged. The sampling policy alone changes exposure-time false-alarm probability by more than sixfold. This is a synthetic exact subject, not fab data.
 
+### 6.3 Change-point detection and censored exposure
+
+A second closed-form subject tests detection after a process shift at wafer 51:
+
+- physical horizon: 100 wafers;
+- (p_0=0.01) before the change and (p_1=0.20) from wafer 51 onward;
+- inspection policy (pi(0)=0.1,;pi(1)=0.8);
+- alarm after two admitted positive measurements.
+
+The closed-form state-mass oracle (separate from the production DP transition) gives:
+
+| Quantity | Exact result |
+|---|---:|
+| False alarm before change | 0.8513946% |
+| Survival to change point | 99.1486054% |
+| Detection by wafer 100, conditional on surviving to change | 60.0730288% |
+| Expected post-change wafer exposure until alarm or horizon, conditional on surviving to change | 34.2545081 wafers |
+| Expected post-change inspections until alarm or horizon, conditional on surviving to change | 6.0536458 |
+
+The two expected post-change quantities include right-censored paths that have not alarmed by the end of the 100-wafer horizon. They are not the mean delay conditional only on successful detection. The distinction is retained in the receipt schema.
+
 ## 7. Next benchmark tournament
 
 V0.1 begins with the exact Bernoulli subject. Subsequent chart families should include:
