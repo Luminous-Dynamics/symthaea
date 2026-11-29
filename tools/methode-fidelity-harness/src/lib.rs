@@ -779,6 +779,7 @@ mod tests {
         let c = contract();
         let r = receipt(&c);
         let report = audit_method(&c, &r);
+        assert!(report.permissions.method_contract_conformant);
         assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
         assert!(!report.permissions.may_claim_reference_protocol_reproduced);
         assert!(!report.permissions.may_claim_scientific_result_supported);
@@ -987,6 +988,8 @@ mod tests {
         let report = audit_method(&c, &r);
         assert_eq!(report.disposition, Disposition::NotExecuted);
         assert_eq!(report.scientific_result, ScientificResult::NotEvaluated);
+        assert!(!report.permissions.method_contract_conformant);
+        assert!(!report.permissions.may_claim_reference_protocol_reproduced);
         assert!(!report.permissions.may_claim_scientific_result_supported);
     }
 
@@ -999,8 +1002,9 @@ mod tests {
         r.preprocessing_fit_scope = FitScope::AllRecords;
         r.preprocessing_fitted_record_count = 1_400;
         let report = audit_method(&c, &r);
+        assert!(report.permissions.method_contract_conformant);
         assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
-        assert!(report.permissions.may_claim_reference_protocol_reproduced);
+        assert!(!report.permissions.may_claim_reference_protocol_reproduced);
     }
 
     #[test]
@@ -1009,6 +1013,7 @@ mod tests {
         let mut r = receipt(&c);
         r.scientific_result = ScientificResult::Supported;
         let report = audit_method(&c, &r);
+        assert!(report.permissions.method_contract_conformant);
         assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
         assert_eq!(report.scientific_result, ScientificResult::Supported);
         assert!(!report.permissions.may_claim_scientific_result_supported);
@@ -1020,8 +1025,9 @@ mod tests {
         let mut r = receipt(&c);
         r.scientific_result = ScientificResult::Unsupported;
         let report = audit_method(&c, &r);
+        assert!(report.permissions.method_contract_conformant);
         assert_eq!(report.disposition, Disposition::MethodConformantPendingAuthenticatedReplay);
-        assert!(report.permissions.may_claim_reference_protocol_reproduced);
+        assert!(!report.permissions.may_claim_reference_protocol_reproduced);
         assert!(!report.permissions.may_claim_scientific_result_supported);
     }
 
