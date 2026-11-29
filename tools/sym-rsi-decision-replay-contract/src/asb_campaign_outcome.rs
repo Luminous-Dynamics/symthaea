@@ -778,6 +778,7 @@ mod tests {
         value.attempt_receipts = vec![failed, completed];
         value.stage_receipts[0].attempt_id = "attempt-stage-1-2-completed".into();
         value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_ok());
         assert_eq!(value.attempt_receipts.len(), 2);
         assert_eq!(
@@ -829,6 +830,7 @@ mod tests {
         second.terminal_reason = Some("retry failed".into());
         value.attempt_receipts.push(second);
         value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_err());
     }
 
@@ -839,6 +841,7 @@ mod tests {
         value.attempt_receipts[0].cost_completeness = CostCompleteness::Unknown;
         value.attempt_receipts[0].cost_receipt_ref.clear();
         value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         assert!(value.validate().is_err());
     }
 
@@ -863,6 +866,7 @@ mod tests {
         value.attempt_receipts.insert(0, failed);
         value.attempt_receipts[1].attempt_index = 2;
         value.attempt_ledger_sha256 = value.computed_attempt_ledger_sha256().unwrap();
+        value.attempt_ledger_receipt_ledger_sha256 = value.attempt_ledger_sha256.clone();
         value.stage_receipts[0].attempt_id = "attempt-failed".into();
         assert!(value.validate().is_err());
     }
