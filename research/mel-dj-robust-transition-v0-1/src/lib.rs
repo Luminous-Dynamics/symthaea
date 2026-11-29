@@ -314,50 +314,45 @@ pub fn evaluate(input: &CandidateInput) -> Result<DecisionReceipt, InputError> {
     let mut reason_codes = Vec::new();
     let mut recommended_measurement_action = None;
 
+    let eligible_measurement = input
+        .measurement_offer
+        .as_ref()
+        .filter(|offer| measurement_is_eligible(offer));
+
     let disposition = if scenario_set_admitted && all_evidence_complete && all_feasible {
         reason_codes.push("all_jointly_admissible_scenarios_feasible".to_string());
         Disposition::RobustlyQualified
-    } else if !scenario_set_rejected
-        && input.scenario_set_status == ScenarioSetStatus::Incomplete
-        && input
-            .measurement_offer
-            .as_ref()
-            .is_some_and(measurement_is_eligible)
+    } else if input.scenario_set_status == ScenarioSetStatus::Incomplete
+        && eligible_measurement.is_some()
     {
-        let offer = input.measurement_offer.as_ref().expect("eligible offer checked");
+        let offer = eligible_measurement.expect("eligible measurement checked");
         reason_codes.push("joint_scenario_set_incomplete".to_string());
         reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
         reason_codes.push("all_hard_resource_budgets_feasible".to_string());
         recommended_measurement_action = Some(offer.action_id.clone());
         Disposition::EvidenceAcquisitionRecommended
-    } else if !scenario_set_rejected && scenario_set_admitted {
-        if let Some(offer) = input
-            .measurement_offer
-            .as_ref()
-            .filter(|offer| measurement_is_eligible(offer))
-        {
-            reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
-            reason_codes.push("all_hard_resource_budgets_feasible".to_string());
-            recommended_measurement_action = Some(offer.action_id.clone());
-            Disposition::EvidenceAcquisitionRecommended
-        } else if input.requires_probability_based_selection {
-            reason_codes.push("probability_model_not_qualified_for_selection".to_string());
-            Disposition::Abstained
-        } else if !scenario_set_admitted {
-            reason_codes.push("joint_scenario_set_not_admitted_complete".to_string());
-            Disposition::Abstained
-        } else if !all_evidence_complete {
-            reason_codes.push("admissible_scenario_evidence_incomplete".to_string());
-            Disposition::Abstained
-        } else if feasible_count > 0 {
-            reason_codes.push("candidate_valid_only_for_admissible_scenario_subset".to_string());
-            Disposition::ConditionallyQualified
-        } else {
-            reason_codes.push("no_feasible_scenario".to_string());
-            Disposition::Abstained
-        }
-    } else {
+    } else if scenario_set_rejected {
         reason_codes.push("joint_scenario_set_rejected".to_string());
+        Disposition::Abstained
+    } else if !scenario_set_admitted {
+        reason_codes.push("joint_scenario_set_not_admitted_complete".to_string());
+        Disposition::Abstained
+    } else if let Some(offer) = eligible_measurement {
+        reason_codes.push("calibrated_measurement_has_positive_net_value".to_string());
+        reason_codes.push("all_hard_resource_budgets_feasible".to_string());
+        recommended_measurement_action = Some(offer.action_id.clone());
+        Disposition::EvidenceAcquisitionRecommended
+    } else if input.requires_probability_based_selection {
+        reason_codes.push("probability_model_not_qualified_for_selection".to_string());
+        Disposition::Abstained
+    } else if !all_evidence_complete {
+        reason_codes.push("admissible_scenario_evidence_incomplete".to_string());
+        Disposition::Abstained
+    } else if feasible_count > 0 {
+        reason_codes.push("candidate_valid_only_for_admissible_scenario_subset".to_string());
+        Disposition::ConditionallyQualified
+    } else {
+        reason_codes.push("no_feasible_scenario".to_string());
         Disposition::Abstained
     };
 
