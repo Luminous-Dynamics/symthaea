@@ -592,7 +592,7 @@ fn transition_allowed(from: Option<ReceiptPhase>, to: ReceiptPhase) -> bool {
     match (from, to) {
         (None, ReceiptPhase::Permitted) => true,
         (Some(ReceiptPhase::Permitted), ReceiptPhase::Authorized | ReceiptPhase::NotSubmitted) => true,
-        (Some(ReceiptPhase::Authorized), ReceiptPhase::Submitted | ReceiptPhase::NotSubmitted | ReceiptPhase::Failed) => true,
+        (Some(ReceiptPhase::Authorized), ReceiptPhase::Submitted | ReceiptPhase::OutcomeUnknown | ReceiptPhase::NotSubmitted | ReceiptPhase::Failed) => true,
         (Some(ReceiptPhase::Submitted), ReceiptPhase::Observed | ReceiptPhase::OutcomeUnknown | ReceiptPhase::Failed) => true,
         (Some(ReceiptPhase::OutcomeUnknown), ReceiptPhase::Observed | ReceiptPhase::Failed) => true,
         (Some(ReceiptPhase::Observed), ReceiptPhase::Stopped | ReceiptPhase::Failed) => true,
@@ -821,6 +821,39 @@ mod tests {
         ledger.record_stopped("attempt-1", stamp(OUTPUT_CLOCK, "20"), stopped()).unwrap();
         assert_eq!(ledger.status("attempt-1").unwrap().phase, ReceiptPhase::Stopped);
         assert!(ledger.status("attempt-1").unwrap().phase.is_terminal());
+        ledger.verify_chain().unwrap();
+    }
+
+    #[test]
+    fn dispatched_but_unacknowledged_output_can_be_marked_unknown_and_reconciled() {
+        let (policy, permit, mut ledger) = fixture();
+        begin(&mut ledger, &permit);
+        let (authorized, _) = ledger
+            .record_authorized("attempt-1", &policy, stamp(CLOCK, "121"))
+            .unwrap();
+
+        // The host successfully dispatched the message but the adapter
+        // acknowledgement was lost. Do not invent Submitted or NotSubmitted.
+        ledger
+            .record_outcome_unknown("attempt-1", stamp(OUTPUT_CLOCK, "10"))
+            .unwrap();
+        assert_eq!(
+            ledger.status("attempt-1").unwrap().phase,
+            ReceiptPhase::OutcomeUnknown
+        );
+
+        // A delayed independent observer can still resolve the attempt.
+        ledger
+            .record_observed("attempt-1", stamp(OUTPUT_CLOCK, "20"), started())
+            .unwrap();
+        ledger
+            .record_stopped("attempt-1", stamp(OUTPUT_CLOCK, "30"), stopped())
+            .unwrap();
+        assert_eq!(
+            ledger.status("attempt-1").unwrap().phase,
+            ReceiptPhase::Stopped
+        );
+        assert_ne!(authorized.event_id(), "");
         ledger.verify_chain().unwrap();
     }
 
