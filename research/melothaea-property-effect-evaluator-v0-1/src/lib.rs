@@ -91,6 +91,8 @@ pub struct DecisionRuleV1 {
     /// Required for equivariant claims.
     pub expected_delta: Option<f64>,
     pub equivariance_tolerance: Option<f64>,
+    /// Required inferential confidence level, registered before acquisition.
+    pub required_confidence_level: Option<f64>,
     /// Preregistered authority and rule before measurement acquisition.
     pub margin_authority_sha256: String,
     pub preregistration_protocol_sha256: String,
@@ -112,6 +114,8 @@ pub struct MeasurementSummaryV1 {
     pub uncertainty_method_sha256: String,
     /// Binds the upstream clustered/dependent-sample inference design.
     pub dependence_design_sha256: String,
+    pub selection_protocol_sha256: String,
+    pub is_preregistered_primary: bool,
     pub evidence_adequacy: EvidenceAdequacyV1,
     pub source_estimate: Option<f64>,
     pub output_estimate: Option<f64>,
@@ -166,6 +170,8 @@ pub struct AssessmentPayloadV1 {
     pub measurement_configuration_sha256: String,
     pub uncertainty_method_sha256: String,
     pub dependence_design_sha256: String,
+    pub selection_protocol_sha256: String,
+    pub required_confidence_level: Option<f64>,
     pub measurement_acquired_at_unix_ms: u64,
     pub source_estimate: Option<f64>,
     pub output_estimate: Option<f64>,
@@ -288,8 +294,12 @@ fn validate_decision_rule(case: &PropertyEffectCaseV1) -> Result<(), EvaluationE
                 .decision_rule
                 .equivalence_margin
                 .ok_or(EvaluationError::InvalidDecisionRule)?;
+            let confidence = case.decision_rule.required_confidence_level
+                .ok_or(EvaluationError::InvalidDecisionRule)?;
             finite(margin)?;
+            finite(confidence)?;
             if margin <= 0.0
+                || !(0.0 < confidence && confidence < 1.0)
                 || case.decision_rule.expected_delta.is_some()
                 || case.decision_rule.equivariance_tolerance.is_some()
             {
@@ -305,9 +315,14 @@ fn validate_decision_rule(case: &PropertyEffectCaseV1) -> Result<(), EvaluationE
                 .decision_rule
                 .equivariance_tolerance
                 .ok_or(EvaluationError::InvalidDecisionRule)?;
+            let confidence = case.decision_rule.required_confidence_level
+                .ok_or(EvaluationError::InvalidDecisionRule)?;
             finite(expected)?;
+            finite(confidence)?;
             finite(tolerance)?;
-            if tolerance <= 0.0 || case.decision_rule.equivalence_margin.is_some() {
+            if tolerance <= 0.0
+                || !(0.0 < confidence && confidence < 1.0)
+                || case.decision_rule.equivalence_margin.is_some() {
                 return Err(EvaluationError::InvalidDecisionRule);
             }
         }
@@ -315,6 +330,7 @@ fn validate_decision_rule(case: &PropertyEffectCaseV1) -> Result<(), EvaluationE
             if case.decision_rule.equivalence_margin.is_some()
                 || case.decision_rule.expected_delta.is_some()
                 || case.decision_rule.equivariance_tolerance.is_some()
+                || case.decision_rule.required_confidence_level.is_some()
             {
                 return Err(EvaluationError::InvalidDecisionRule);
             }
@@ -351,6 +367,7 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
         (case.measurement.calibration_sha256.as_str(), "measurement.calibration_sha256"),
         (case.measurement.uncertainty_method_sha256.as_str(), "measurement.uncertainty_method_sha256"),
         (case.measurement.dependence_design_sha256.as_str(), "measurement.dependence_design_sha256"),
+        (case.measurement.selection_protocol_sha256.as_str(), "measurement.selection_protocol_sha256"),
         (case.measurement.source_window_receipt_sha256.as_str(), "measurement.source_window_receipt_sha256"),
         (case.measurement.output_window_receipt_sha256.as_str(), "measurement.output_window_receipt_sha256"),
     ] {
@@ -381,6 +398,7 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
     }
     if case.measurement.acquired_at_unix_ms == 0
         || case.decision_rule.registered_at_unix_ms == 0
+        || !case.measurement.is_preregistered_primary
     {
         return Err(EvaluationError::InvalidDecisionRule);
     }
@@ -396,12 +414,14 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
         let low = case.measurement.confidence_interval_low.ok_or(EvaluationError::MissingStatisticalSummary)?;
         let high = case.measurement.confidence_interval_high.ok_or(EvaluationError::MissingStatisticalSummary)?;
         let level = case.measurement.confidence_level.ok_or(EvaluationError::MissingStatisticalSummary)?;
+        let required_level = case.decision_rule.required_confidence_level.ok_or(EvaluationError::InvalidDecisionRule)?;
         let effective_n = case.measurement.effective_sample_size.ok_or(EvaluationError::MissingStatisticalSummary)?;
-        for value in [source, output, delta, low, high, level, effective_n] {
+        for value in [source, output, delta, low, high, level, required_level, effective_n] {
             finite(value)?;
         }
         if low > delta || delta > high || low > high
             || !(0.0 < level && level < 1.0)
+            || !near(level, required_level)
             || effective_n <= 0.0
             || case.measurement.observation_count == 0
             || case.measurement.independent_work_count == 0
@@ -501,6 +521,8 @@ pub fn evaluate(case: &PropertyEffectCaseV1) -> Result<EvaluationReportV1, Evalu
         measurement_configuration_sha256: case.measurement.configuration_sha256.clone(),
         uncertainty_method_sha256: case.measurement.uncertainty_method_sha256.clone(),
         dependence_design_sha256: case.measurement.dependence_design_sha256.clone(),
+        selection_protocol_sha256: case.measurement.selection_protocol_sha256.clone(),
+        required_confidence_level: case.decision_rule.required_confidence_level,
         measurement_acquired_at_unix_ms: case.measurement.acquired_at_unix_ms,
         source_estimate: case.measurement.source_estimate,
         output_estimate: case.measurement.output_estimate,
