@@ -54,24 +54,24 @@
     "upper_bound": "11/40",
     "lower_witness_masses": [
       "0/1",
-      "1/2",
+      "11/20",
       "0/1",
-      "1/2",
+      "9/20",
       "0/1"
     ],
     "upper_witness_masses": [
-      "11/80",
+      "13/80",
       "0/1",
       "29/40",
       "0/1",
-      "11/80"
+      "9/80"
     ],
     "lower_witness_moments": {
-      "mean": "0/1",
+      "mean": "-1/10",
       "raw_second_moment": "1/1"
     },
     "upper_witness_moments": {
-      "mean": "0/1",
+      "mean": "-1/10",
       "raw_second_moment": "11/10"
     },
     "lower_dual_certificate": {
