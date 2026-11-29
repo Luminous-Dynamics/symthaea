@@ -55,12 +55,6 @@ v0.1 does not establish real Kafka group commits, offset acknowledgement, rebala
 
 MON058-FAULT-MATRIX-v0.1.json defines 13 positive, negative and indeterminate control seeds. The same-transaction trigger rejects late outbox insertion for historical or previously committed ledger rows. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
 
-
-## Follow-up
-
-MON-059 (#14371) adds a real Kafka consumer-group process, database-commit/offset-commit crash tests, rebalance/fencing controls, and reconciliation of Debezium transaction metadata into MON-056 typed partition/source cuts. MON-051 (#14286) owns the preregistered matched cross-vendor experiment.
-
-
 ## Follow-up
 
 MON-059 (#14371) adds a real Kafka consumer-group process, database-commit/offset-commit crash tests, rebalance/fencing controls, and reconciliation of Debezium transaction metadata into MON-056 typed partition/source cuts. MON-051 (#14286) owns the preregistered matched cross-vendor experiment.

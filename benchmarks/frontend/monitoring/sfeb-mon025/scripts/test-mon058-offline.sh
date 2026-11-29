@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 EXPECTED="$ROOT/../sfeb-mon058/fixtures/EXPECTED-POSITIVE-v0.1.json"
 FILTER="$ROOT/../sfeb-mon058/evaluate-cdc.jq"
 FIX="$ROOT/../sfeb-mon058/fixtures"
