@@ -82,6 +82,11 @@ pub struct LifecycleEvent {
     pub graph_revision: String,
     pub kind: EventKind,
     pub impact: ImpactResolution,
+    /// Test-fixture representation of the owner that classified impact.
+    pub impact_owner_id: String,
+    /// Test-fixture marker; production integrations must verify external proof.
+    pub impact_owner_authenticated: bool,
+    pub impact_evidence_digest: String,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -109,6 +114,8 @@ impl RevalidationPolicy {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RevalidationEvidence {
     pub evidence_id: String,
+    pub owner_id: String,
+    pub evidence_digest: String,
     pub claim_id: String,
     pub scope_id: String,
     pub graph_revision: String,
@@ -144,6 +151,8 @@ pub enum LifecycleError {
         actual: String,
     },
     InvalidImpactForEventKind,
+    InvalidEvidenceDigest,
+    ImpactOwnerUntrusted,
     EmptyImpactSet,
     UnknownPredicate(String),
     ClaimMismatch,
@@ -171,6 +180,13 @@ impl fmt::Display for LifecycleError {
 }
 
 impl std::error::Error for LifecycleError {}
+
+fn is_sha256_digest(value: &str) -> bool {
+    let Some(hex) = value.strip_prefix("sha256:") else {
+        return false;
+    };
+    hex.len() == 64 && hex.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ClaimState {
@@ -318,6 +334,14 @@ impl ClaimState {
         if event.event_id.trim().is_empty() {
             return Err(LifecycleError::EmptyIdentity);
         }
+        if event.impact_owner_id.trim().is_empty()
+            || !event.impact_owner_authenticated
+        {
+            return Err(LifecycleError::ImpactOwnerUntrusted);
+        }
+        if !is_sha256_digest(&event.impact_evidence_digest) {
+            return Err(LifecycleError::InvalidEvidenceDigest);
+        }
         if self.applied_event_ids.contains(&event.event_id) {
             return Err(LifecycleError::DuplicateEvent(
                 event.event_id.clone(),
@@ -416,6 +440,12 @@ impl ClaimState {
     ) -> Result<(), LifecycleError> {
         if evidence.evidence_id.trim().is_empty() {
             return Err(LifecycleError::EmptyIdentity);
+        }
+        if evidence.owner_id.trim().is_empty() || !evidence.owner_authenticated {
+            return Err(LifecycleError::OwnerEvidenceUntrusted);
+        }
+        if !is_sha256_digest(&evidence.evidence_digest) {
+            return Err(LifecycleError::InvalidEvidenceDigest);
         }
         if self.accepted_revalidation_ids.contains(&evidence.evidence_id) {
             return Err(LifecycleError::DuplicateEvent(
@@ -553,6 +583,9 @@ mod tests {
             graph_revision: "graph-v1".to_owned(),
             kind,
             impact,
+            impact_owner_id: "test-owner".to_owned(),
+            impact_owner_authenticated: true,
+            impact_evidence_digest: format!("sha256:{}", "a".repeat(64)),
         }
     }
 
@@ -569,6 +602,8 @@ mod tests {
     ) -> RevalidationEvidence {
         RevalidationEvidence {
             evidence_id: id.to_owned(),
+            owner_id: "test-owner".to_owned(),
+            evidence_digest: format!("sha256:{}", "b".repeat(64)),
             claim_id: state.claim_id().to_owned(),
             scope_id: state.scope_id().to_owned(),
             graph_revision: state.graph_revision().to_owned(),
@@ -1131,6 +1166,82 @@ mod tests {
             claim.check_use(&request),
             Err(LifecycleError::InsufficientObserverLevel { .. })
         ));
+    }
+
+    #[test]
+    fn event_without_owner_admission_is_rejected() {
+        let mut claim = state();
+        let mut change = event(
+            "unadmitted-source-change",
+            1,
+            EventKind::SourceCorrected,
+            affected(&["p.amounts"]),
+        );
+        change.impact_owner_authenticated = false;
+
+        assert_eq!(
+            claim.apply_event(&change),
+            Err(LifecycleError::ImpactOwnerUntrusted)
+        );
+        assert_eq!(claim.event_frontier(), 0);
+    }
+
+    #[test]
+    fn no_impact_decision_requires_owner_identity_and_digest() {
+        let mut claim = state();
+        let mut change = event(
+            "unproven-no-impact",
+            1,
+            EventKind::NoImpactChange,
+            ImpactResolution::NoImpact,
+        );
+        change.impact_owner_id.clear();
+
+        assert_eq!(
+            claim.apply_event(&change),
+            Err(LifecycleError::ImpactOwnerUntrusted)
+        );
+        assert_eq!(claim.event_frontier(), 0);
+    }
+
+    #[test]
+    fn malformed_owner_impact_digest_is_rejected() {
+        let mut claim = state();
+        let mut change = event(
+            "malformed-impact-digest",
+            1,
+            EventKind::DependencyChanged,
+            affected(&["p.amounts"]),
+        );
+        change.impact_evidence_digest = "sha256:short".to_owned();
+
+        assert_eq!(
+            claim.apply_event(&change),
+            Err(LifecycleError::InvalidEvidenceDigest)
+        );
+        assert_eq!(claim.event_frontier(), 0);
+    }
+
+    #[test]
+    fn malformed_revalidation_evidence_digest_is_rejected() {
+        let mut claim = state();
+        claim.apply_event(&event(
+            "tool-change",
+            1,
+            EventKind::DependencyChanged,
+            affected(&["p.amounts"]),
+        )).expect("valid event");
+        let mut proof = evidence("bad-proof", &claim, &["p.amounts"]);
+        proof.evidence_digest = "not-a-digest".to_owned();
+
+        assert_eq!(
+            claim.apply_revalidation(&proof, POLICY),
+            Err(LifecycleError::InvalidEvidenceDigest)
+        );
+        assert_eq!(
+            claim.predicate_disposition("p.amounts"),
+            Some(PredicateDisposition::RevalidationRequired)
+        );
     }
 
     #[test]
