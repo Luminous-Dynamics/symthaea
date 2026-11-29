@@ -74,7 +74,7 @@ For every hidden world and every admitted disturbance and communication-delivery
 6. action and recovery deadlines are met; and
 7. authority is valid for the exact action, configuration, scope and interval.
 
-A centralized-information kernel `K^C` is an information-rich upper bound, not a deployable controller. The no-communication kernel (K^D(Ø)) is a lower reference. The existence of a viable centralized joint action does not imply that local agents can select it.
+A no-communication kernel `K^D(Ø)` is a lower reference. The existence of a viable centralized joint action does not imply that local agents can select it.
 
 A positive report must include an inspectable policy-tree witness and the exact information/delivery transcript. A negative result should include a counterexample trace when available. Unsupported model states, missing receipts, expired authority, stale messages, or solver-cap exhaustion return UNKNOWN/unsupported, never positive viability.
 
@@ -90,7 +90,7 @@ Each protocol has a cost vector, not an arbitrary weighted sum:
 
 The exact coordinates depend on what the environment can measure. Unknown physical energy remains unknown; message bytes are not silently converted to joules; abstract paper communication units remain abstract.
 
-The **VPDF** is the nondominated set of complete cost vectors for protocols in \(\mathrm{VP}`B`\). Publish the raw vectors and the protocol witnesses. Pareto hypervolume is optional and requires a frozen normalization and reference point.
+The **VPDF** is the nondominated set of complete cost vectors for protocols in `VP(B)`. Publish the raw vectors and the protocol witnesses. Pareto hypervolume is optional and requires a frozen normalization and reference point.
 
 **RVCC** is a family of constrained queries, for example:
 
