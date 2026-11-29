@@ -74,7 +74,7 @@ The measurement layer must compute uncertainty using a dependence-aware procedur
 
 The SESOI is domain-specific. The authority must justify the smallest musically meaningful effect for the exact property, task and unit. Do not use one global tolerance for chord quality, pulse rate, relative pitch, loudness, spatial cues and timbre.
 
-The input confidence level is part of the preregistered rule and must equal the supplied interval's level. It cannot be lowered after seeing an interval to force a Support disposition. For classical TOST at α=0.05, a 90% two-sided interval is a familiar equivalent CI procedure; the contract leaves the exact level to a frozen protocol and reports it explicitly.
+The input confidence level is part of the preregistered rule and must equal the supplied interval's level. The measurement must also declare itself as the preregistered primary analysis under a bound selection protocol; a post-hoc metric cannot replace it. Confidence cannot be lowered after seeing an interval to force a Support disposition. For classical TOST at α=0.05, a 90% two-sided interval is a familiar equivalent CI procedure; the contract leaves the exact level to a frozen protocol and reports it explicitly.
 
 ## V0.1 implementation
 
@@ -84,6 +84,7 @@ Standalone crate:
 Schema and synthetic fixture:
 - `benchmarks/mel/schemas/mel-hear-022-property-effect-case-v0-1.schema.json`
 - `benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json`
+- `benchmarks/mel/schemas/mel-hear-022-property-effect-report-v0-1.schema.json`
 
 The evaluator:
 - checks source/output artifact and evidence-window lineage;
@@ -99,7 +100,7 @@ It is one scalar property per case. Secondary properties and methods must be sep
 
 ## Known-answer and adversarial test plan
 
-The Rust source currently authors 17 tests:
+The Rust source currently authors 22 tests:
 - invariant interval inside the SESOI;
 - invariant interval outside the SESOI;
 - wide near-zero interval is ambiguous, not “same”;
