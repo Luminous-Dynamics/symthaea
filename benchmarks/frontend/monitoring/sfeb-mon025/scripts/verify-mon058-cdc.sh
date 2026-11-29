@@ -27,7 +27,10 @@ curl -fsS "$CONNECT_URL/connectors/mon058-pg-source/status" |
   -v ON_ERROR_STOP=1 -v batch_id="$BATCH_ID" -f /lab/postgres/expected-outbox-batch.sql \
   >"$OUT/expected-outbox.json"
 jq -e '.ledger_count > 0 and .ledger_count == .outbox_count and
-  .ledger_without_outbox_count == 0 and (.events | length) == .outbox_count' \
+  .ledger_without_outbox_count == 0 and .ledger_without_source_xid_count == 0 and
+  .ledger_outbox_xid_mismatch_count == 0 and .ledger_outbox_batch_mismatch_count == 0 and
+  .outbox_payload_mismatch_count == 0 and .outbox_without_ledger_count == 0 and
+  (.events | length) == .outbox_count' \
   "$OUT/expected-outbox.json" >/dev/null || {
     echo "Source ledger/outbox event closure is incomplete." >&2; exit 1;
   }

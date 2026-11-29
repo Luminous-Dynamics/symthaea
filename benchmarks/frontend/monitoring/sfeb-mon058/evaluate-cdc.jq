@@ -36,6 +36,11 @@
     equal:(
       ($source.ledger_count == $source.outbox_count) and
       ($source.ledger_without_outbox_count == 0) and
+      ($source.ledger_without_source_xid_count == 0) and
+      ($source.ledger_outbox_xid_mismatch_count == 0) and
+      ($source.ledger_outbox_batch_mismatch_count == 0) and
+      ($source.outbox_payload_mismatch_count == 0) and
+      ($source.outbox_without_ledger_count == 0) and
       (($want|length) == $source.outbox_count) and
       (($ledger_xids|length) == 1) and ($ledger_xids == $outbox_xids) and
       ($observed_xids == $outbox_xids) and

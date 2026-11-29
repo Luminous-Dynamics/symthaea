@@ -19,9 +19,9 @@ This is at-least-once delivery plus idempotent-effect assurance, not universal e
 
 ## Source evidence
 
-The prepare script adds a textual source_xid to ledger rows using PostgreSQL pg_current_xact_id() (xid8), creates an outbox table with a foreign key to the business event, creates a dedicated logical publication and grants the connector read access. The seed script inserts ledger rows and outbox records in one explicit source transaction. The xid8 value is persisted on both sides and identifies the top-level transaction. It is a source-side durable join key; it is not the same representation as Debezium's transaction metadata ID, which includes the PostgreSQL transaction ID and an LSN.
+The prepare script adds a textual source_xid defaulted from PostgreSQL pg_current_xact_id() (xid8). Historical ledger rows remain NULL: the migration must not attribute their creation to the migration transaction. It creates an outbox table and an insert/update trigger requiring the source row's xid8 to equal the current top-level transaction ID, the batch identity to match, and the payload to be reconstructed canonically from the source ledger row. A later transaction cannot attach an outbox event to an older row by copying an ID. The seed script inserts ledger rows and outbox records in one explicit source transaction. The xid8 value is a durable source-side join key; it is not the same representation as Debezium's transaction metadata ID, which includes the PostgreSQL transaction ID and an LSN.
 
-The payload includes stable event identity, batch, account, integer-cent delta and effect key. The CDC verifier compares a source-generated manifest to topic readback, reporting exact duplicate deliveries separately while rejecting missing, extra, conflicting and mismatched events. The current batch profile expects one source xid8. Although the connector requests Debezium transaction metadata, v0.1 does not yet consume and reconcile its BEGIN/END topic or per-event total_order; this is explicitly deferred to MON-059. Debezium only provides transaction metadata for transactions that occur after the connector is deployed, so the first snapshot is not a historical transaction-boundary witness.
+The payload includes stable event identity, batch, account, integer-cent delta and effect key. The CDC verifier compares a source-generated manifest to topic readback, reporting exact duplicate deliveries separately while rejecting missing, extra, conflicting and mismatched events. Before it can pass, the source query must also prove no ledger row lacks an outbox row or xid8, no ledger/outbox transaction or batch identity differs, no payload differs from the canonical source-row projection, and no outbox row lacks its source row. The current batch profile expects one source xid8. Although the connector requests Debezium transaction metadata, v0.1 does not yet consume and reconcile its BEGIN/END topic or per-event total_order; this is explicitly deferred to MON-059. Debezium only provides transaction metadata for transactions that occur after the connector is deployed, so the first snapshot is not a historical transaction-boundary witness.
 
 ## Consumer evidence
 
@@ -53,7 +53,7 @@ v0.1 does not establish real Kafka group commits, offset acknowledgement, rebala
 
 ## Fault corpus and validation
 
-MON058-FAULT-MATRIX-v0.1.json defines 12 positive, negative and indeterminate control seeds. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
+MON058-FAULT-MATRIX-v0.1.json defines 12 positive, negative and indeterminate control seeds. The same-transaction trigger rejects late outbox insertion for historical or previously committed ledger rows. The manifest is a seed corpus, not a test result. Static preflight checks JSON and shell syntax; live integration is not claimed until every named scenario is actually exercised and the evidence is hashed.
 
 
 ## Follow-up
