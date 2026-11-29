@@ -788,7 +788,8 @@
           "enum": [
             "visual",
             "audio",
-            "haptic"
+            "haptic",
+            "spatial"
           ]
         },
         "destination": {
@@ -796,8 +797,11 @@
           "minLength": 1
         },
         "motion_mode": {
-          "type": "string",
-          "minLength": 1
+          "minLength": 1,
+          "enum": [
+            "dynamic",
+            "static"
+          ]
         },
         "requested_intensity": {
           "type": "number",
