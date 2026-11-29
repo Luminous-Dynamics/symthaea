@@ -1,0 +1,151 @@
+{
+  "schema": "symthaea.semi.meub.moment_region.fixture.v0.1",
+  "fixture_id": "MEUB-MOMENT-REGION-001-KA-001",
+  "status": "SYNTHETIC_MATHEMATICAL_ORACLE_ONLY",
+  "production_admissibility": "INDETERMINATE_WITHOUT_JOINT_REGION_AND_PHYSICAL_SUPPORT_EVIDENCE",
+  "support": {
+    "measurand": "synthetic_scalar_X",
+    "unit": "nm",
+    "values": [
+      "-2/1",
+      "-1/1",
+      "0/1",
+      "1/1",
+      "2/1"
+    ],
+    "evidence": null,
+    "note": "Finite mathematical support only; not a qualified process envelope."
+  },
+  "moment_region": {
+    "kind": "axis_aligned_joint_region",
+    "mean": {
+      "lower": "-1/10",
+      "upper": "1/10",
+      "unit": "nm"
+    },
+    "raw_second_moment": {
+      "lower": "9/10",
+      "upper": "11/10",
+      "unit": "nm^2"
+    },
+    "simultaneous_coverage_level": null,
+    "coverage_method": null,
+    "joint_region_evidence": null,
+    "sampling_design_digest": null,
+    "population_frame_digest": null
+  },
+  "objective": {
+    "id": "ABS_SPEC_LIMIT_2NM",
+    "kind": "binary_event",
+    "comparator": "absolute_value_greater_than_or_equal",
+    "threshold": "2/1",
+    "unit": "nm",
+    "per_support_values": [
+      "1/1",
+      "0/1",
+      "0/1",
+      "0/1",
+      "1/1"
+    ]
+  },
+  "expected_solver_result": {
+    "status": "FEASIBLE_EXACT",
+    "lower_bound": "0/1",
+    "upper_bound": "11/40",
+    "lower_witness_masses": [
+      "0/1",
+      "1/2",
+      "0/1",
+      "1/2",
+      "0/1"
+    ],
+    "upper_witness_masses": [
+      "11/80",
+      "0/1",
+      "29/40",
+      "0/1",
+      "11/80"
+    ],
+    "lower_witness_moments": {
+      "mean": "0/1",
+      "raw_second_moment": "1/1"
+    },
+    "upper_witness_moments": {
+      "mean": "0/1",
+      "raw_second_moment": "11/10"
+    },
+    "lower_dual_certificate": {
+      "polynomial_coefficients": [
+        "0/1",
+        "0/1",
+        "0/1"
+      ],
+      "pointwise_slacks": [
+        "1/1",
+        "0/1",
+        "0/1",
+        "0/1",
+        "1/1"
+      ],
+      "selected_mean": "-1/10",
+      "selected_raw_second_moment": "9/10",
+      "dual_objective": "0/1",
+      "direction": "q(x) <= objective(x)"
+    },
+    "upper_dual_certificate": {
+      "polynomial_coefficients": [
+        "0/1",
+        "0/1",
+        "1/4"
+      ],
+      "pointwise_slacks": [
+        "0/1",
+        "1/4",
+        "0/1",
+        "1/4",
+        "0/1"
+      ],
+      "selected_mean": "1/10",
+      "selected_raw_second_moment": "11/10",
+      "dual_objective": "11/40",
+      "direction": "q(x) >= objective(x)"
+    },
+    "unique_feasible_vertex_count": 20,
+    "vertex_objective_values": [
+      "0/1",
+      "1/30",
+      "2/15",
+      "1/6",
+      "1/5",
+      "9/40",
+      "11/40"
+    ]
+  },
+  "expected_admission_without_evidence": {
+    "status": "INDETERMINATE",
+    "reasons": [
+      "SUPPORT_EVIDENCE_MISSING",
+      "JOINT_MOMENT_REGION_EVIDENCE_MISSING",
+      "JOINT_COVERAGE_UNATTESTED"
+    ]
+  },
+  "monotonicity": {
+    "widening_moment_region_cannot_narrow_risk_interval": true,
+    "narrowing_feasible_moment_region_cannot_widen_risk_interval": true,
+    "exact_point_region_matches_meub_dist_ambiguity_v0_1": true
+  },
+  "invariants": {
+    "total_probability_mass": "1/1",
+    "lower_risk": "0/1",
+    "upper_risk": "11/40",
+    "out_of_support_policy": "OUT_OF_ENVELOPE",
+    "exact_rational_arithmetic_required": true,
+    "simultaneous_coverage_required": true,
+    "marginal_intervals_alone_are_insufficient": true
+  },
+  "notes": [
+    "The fixture is for mathematical LP reference only.",
+    "It does not establish physical support, moment-region coverage, or any real-fab tail probability.",
+    "Production admission must fail closed without the joint region receipt and physical support evidence."
+  ]
+}
