@@ -1092,6 +1092,15 @@ EOF
           };
         };
 
+        nixward = {
+          # Function-valued output lets the runner inject a candidate module
+          # while preserving the same pinned nixpkgs, VM harness and oracle.
+          privateDbVmTest = { candidateModule ? ./nix/tests/fixtures/nixward-private-db-reference.nix }:
+            import ./nix/tests/nixward-benchmark-private-db-vm.nix {
+              inherit pkgs candidateModule;
+            };
+        };
+
         checks = {
           nixward-benchmark-private-db-vm = import ./nix/tests/nixward-benchmark-private-db-vm.nix { inherit pkgs; };
           installer-iso-security = import ./nix/tests/installer-iso-security.nix { inherit pkgs; };
