@@ -81,6 +81,11 @@ pub struct AospcBernoulliReportV1 {
     /// Probability of an alarm after the change point conditional on no
     /// pre-change alarm. This is conditional power for this finite episode.
     pub post_change_detection_probability_given_survival: Option<f64>,
+    /// Expected post-change wafer exposure until alarm or horizon, conditional
+    /// on surviving to the change point.
+    pub expected_post_change_exposure_wafers_until_alarm_or_horizon: Option<f64>,
+    /// Expected post-change physical inspections under the same conditioning.
+    pub expected_post_change_inspections_until_alarm_or_horizon: Option<f64>,
     pub survival_probability_at_change_point: Option<f64>,
     pub zero_inspection_probability_state_count: usize,
     /// This reference assumes immediate, perfectly qualified labels.
@@ -292,7 +297,7 @@ fn post_change_detection_probability(
     in_control_probability: f64,
     out_of_control_probability: f64,
     inspection_policy: &[f64],
-) -> Result<(f64, f64, f64), AospcBenchmarkErrorV1> {
+) -> Result<(f64, f64, f64, f64, f64), AospcBenchmarkErrorV1> {
     let threshold = inspection_policy.len();
     let mut state = vec![0.0; threshold];
     state[0] = 1.0;
@@ -307,18 +312,30 @@ fn post_change_detection_probability(
     }
     let survival_at_change = state.iter().sum::<f64>();
     if survival_at_change <= 0.0 {
-        return Ok((pre_change_alarm, 0.0, survival_at_change));
+        return Ok((pre_change_alarm, 0.0, survival_at_change, 0.0, 0.0));
     }
 
     let mut post_change_alarm = 0.0;
+    let mut post_change_expected_exposure = 0.0;
+    let mut post_change_expected_inspections = 0.0;
     for _ in change_point_wafer..=horizon_wafers {
         let (next, step) =
             advance_one_wafer(&state, out_of_control_probability, inspection_policy)?;
         post_change_alarm += step.alarm_probability;
+        post_change_expected_exposure += step.expected_exposure_steps;
+        post_change_expected_inspections += step.expected_inspections;
         state = next;
     }
     let conditional_detection = (post_change_alarm / survival_at_change).clamp(0.0, 1.0);
-    Ok((pre_change_alarm, conditional_detection, survival_at_change))
+    let conditional_expected_exposure = post_change_expected_exposure / survival_at_change;
+    let conditional_expected_inspections = post_change_expected_inspections / survival_at_change;
+    Ok((
+        pre_change_alarm,
+        conditional_detection,
+        survival_at_change,
+        conditional_expected_exposure,
+        conditional_expected_inspections,
+    ))
 }
 
 fn finish_report(
@@ -360,6 +377,8 @@ pub fn evaluate_aospc_bernoulli_v1(
         expected_inspections_until_alarm_or_horizon: None,
         pre_change_false_alarm_probability: None,
         post_change_detection_probability_given_survival: None,
+        expected_post_change_exposure_wafers_until_alarm_or_horizon: None,
+        expected_post_change_inspections_until_alarm_or_horizon: None,
         survival_probability_at_change_point: None,
         zero_inspection_probability_state_count,
         delayed_feedback_modeled: false,
@@ -397,8 +416,13 @@ pub fn evaluate_aospc_bernoulli_v1(
         input.out_of_control_positive_probability,
         input.change_point_wafer,
     ) {
-        let (pre_false_alarm, post_detection, survival_at_change) =
-            post_change_detection_probability(
+        let (
+            pre_false_alarm,
+            post_detection,
+            survival_at_change,
+            expected_post_change_exposure,
+            expected_post_change_inspections,
+        ) = post_change_detection_probability(
                 input.horizon_wafers,
                 change_point,
                 input.in_control_positive_probability,
@@ -407,6 +431,10 @@ pub fn evaluate_aospc_bernoulli_v1(
             )?;
         report.pre_change_false_alarm_probability = Some(pre_false_alarm);
         report.post_change_detection_probability_given_survival = Some(post_detection);
+        report.expected_post_change_exposure_wafers_until_alarm_or_horizon =
+            Some(expected_post_change_exposure);
+        report.expected_post_change_inspections_until_alarm_or_horizon =
+            Some(expected_post_change_inspections);
         report.survival_probability_at_change_point = Some(survival_at_change);
     }
 
@@ -518,6 +546,18 @@ mod tests {
                 > 0.0
         );
         assert!(report.survival_probability_at_change_point.unwrap() > 0.0);
+        assert!(
+            report
+                .expected_post_change_exposure_wafers_until_alarm_or_horizon
+                .unwrap()
+                > 0.0
+        );
+        assert!(
+            report
+                .expected_post_change_inspections_until_alarm_or_horizon
+                .unwrap()
+                > 0.0
+        );
     }
 
     #[test]
