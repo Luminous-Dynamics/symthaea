@@ -1,0 +1,57 @@
+{
+  "schema": "semi.meub.known_answer.v0.1",
+  "case_id": "shared-reference-two-gauges-average",
+  "units": "nm",
+  "assumptions": {
+    "measurand": "theta is fixed/conditioned for this uncertainty calculation",
+    "shared_reference_offset_variance_nm2": 4,
+    "gauge_a_repeatability_variance_nm2": 1,
+    "gauge_b_repeatability_variance_nm2": 1,
+    "gauge_repeatability_errors_independent": true,
+    "both_gauges_share_the_same_reference_offset": true,
+    "no_other_uncertainty_sources": true
+  },
+  "model": {
+    "gauge_a": "y_a = theta + b + e_a",
+    "gauge_b": "y_b = theta + b + e_b",
+    "estimator": "y_bar = 0.5*y_a + 0.5*y_b",
+    "combined_error": "b + 0.5*e_a + 0.5*e_b",
+    "primitive_source_order": [
+      "shared_reference_offset_b",
+      "gauge_a_error_e_a",
+      "gauge_b_error_e_b"
+    ],
+    "primitive_covariance_nm2": [
+      [
+        4,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "estimator_loading_vector": [
+      1,
+      0.5,
+      0.5
+    ]
+  },
+  "expected": {
+    "correct_variance_nm2": 4.5,
+    "correct_standard_uncertainty_nm": 2.1213203435596424,
+    "naive_independent_gauges_variance_nm2": 2.5,
+    "naive_standard_uncertainty_nm": 1.5811388300841898,
+    "variance_ratio_correct_over_naive": 1.8,
+    "standard_uncertainty_understatement_fraction": 0.2546440075000701
+  },
+  "invariant": "The shared reference contribution is not divided by two when the two gauge readings are averaged.",
+  "status": "synthetic_analytic_known_answer_not_a_physical_measurement"
+}
