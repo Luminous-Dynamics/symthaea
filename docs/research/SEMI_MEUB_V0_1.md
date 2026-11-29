@@ -179,12 +179,13 @@ The MEUB evaluator consumes existing bitemporal/qualification receipts. It does 
 Keep the first executable slice deliberately narrow:
 
 1. Standard-library Rust types for measurands, primitive sources, shared latent causes, covariance blocks, linear transforms, report and decision envelope.
-2. Exact linear-Gaussian propagation for one or more outputs using full covariance, with dimensional validation.
-3. Shared-latent reference example from §2 as a frozen known-answer fixture.
-4. Independent closed-form oracle and negative controls for naive independence, variable-order substitution, non-PSD covariance, unit mismatch and source-digest substitution.
-5. Bitemporal currentness adapter that consumes—not reimplements—the existing calibration/decision requalification receipts.
-6. Deterministic serialization/digest contract and read-only replay.
-7. First-order nonlinear and Monte Carlo modes remain later increments, after their assumptions and oracle fixtures are reviewed.
+2. Exact linear second-moment propagation for one output using full covariance, with dimensional validation (implemented as the scalar reference kernel in #14366).
+3. Joint multi-output propagation using Sigma_y = A * Sigma_x * transpose(A), preserving off-diagonal measurand covariance (implemented as a follow-on in #14386; same-unit v0.1 contract).
+4. Shared-reference scalar and joint two-gauge examples as frozen known-answer fixtures.
+5. Independent closed-form oracles and negative controls for naive independence, variable-order substitution, non-PSD covariance, unit mismatch and source-digest substitution.
+6. Bitemporal currentness adapter that consumes—not reimplements—the existing calibration/decision requalification receipts.
+7. Deterministic serialization/digest contract and read-only replay.
+8. First-order nonlinear and Monte Carlo modes remain later increments, after their assumptions and oracle fixtures are reviewed.
 
 No external crate or production dependency is required for the first reference evaluator. Do not claim compilation until the exact-head Rust workflow passes.
 
