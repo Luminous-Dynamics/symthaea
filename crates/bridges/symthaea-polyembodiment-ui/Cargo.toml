@@ -1,0 +1,21 @@
+[package]
+name = "symthaea-polyembodiment-ui"
+version = "0.1.0"
+edition = "2024"
+description = "Optional Leptos host component for the Symthaea Bevy polyembodiment viewport"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[dependencies]
+bevy = { version = "=0.20.1", default-features = false, features = ["2d"] }
+leptos = { version = "0.8", default-features = false, features = ["csr"] }
+leptos-bevy-canvas = "=0.7.0"
+symthaea-soma-bevy = { path = "../../../renderers/symthaea-soma-bevy" }
+
+[features]
+default = []
+# The Bevy 0.20 "2d" profile already enables its WebGL2 rendering path.
+# This feature adds browser APIs for wasm32 builds.
+webgl2 = ["bevy/web"]
+# Bevy documents WebGPU as overriding the WebGL2 path. Build this separately.
+webgpu = ["bevy/web", "bevy/webgpu"]
