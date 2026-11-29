@@ -623,7 +623,6 @@ pub fn apply_observation(
         .find(|outcome| outcome.outcome_id == receipt.outcome_id)
         .ok_or(RuntimeError::UnknownOutcome)?;
 
-    let belief_before = posterior_map(&session.posterior)?;
     let mut likelihood_by_hypothesis = BTreeMap::new();
     for likelihood in &outcome.likelihoods {
         likelihood_by_hypothesis.insert(likelihood.hypothesis_id.as_str(), likelihood.probability);
@@ -644,7 +643,6 @@ pub fn apply_observation(
         .collect();
     let outcome_mass: f64 = unnormalized.iter().map(|(_, value)| value).sum();
     let posterior_before = session.posterior.clone();
-    let mut posterior_after = posterior_before.clone();
     let cumulative_actual_cost = session
         .history
         .last()
@@ -688,7 +686,6 @@ pub fn apply_observation(
         .collect();
     // Canonical hypothesis order is stable across receipt and input order.
     posterior_after.sort_by(|left, right| left.hypothesis_id.cmp(&right.hypothesis_id));
-    let _ = belief_before; // validated above; the exact prior is retained in history.
     session.posterior = posterior_after.clone();
     session.remaining_budget =
         (session.remaining_budget - receipt.actual_cost).max(0.0);
@@ -874,30 +871,41 @@ mod tests {
 
     #[test]
     fn impossible_observation_is_recorded_and_stops_without_renormalizing() {
-        let mut session = active_session();
-        let mut receipt = first_receipt();
-        receipt.outcome_id = "bit1_0".to_owned();
-        // The selected action is A. A validly named result is impossible only
-        // when the session prior is externally narrowed to the other bit.
-        session.posterior = vec![
-            PosteriorEntryV1 { hypothesis_id: "h00".to_owned(), probability: 0.0 },
-            PosteriorEntryV1 { hypothesis_id: "h01".to_owned(), probability: 0.0 },
-            PosteriorEntryV1 { hypothesis_id: "h10".to_owned(), probability: 0.5 },
-            PosteriorEntryV1 { hypothesis_id: "h11".to_owned(), probability: 0.5 },
-        ];
-        // The stored plan must be recomputed for this altered belief; starting
-        // a valid session with this posterior is done via an exact state copy.
-        let mut narrowed_problem = session.contract.problem.clone();
-        for hypothesis in &mut narrowed_problem.hypotheses {
-            hypothesis.prior = session.posterior.iter()
-                .find(|entry| entry.hypothesis_id == hypothesis.hypothesis_id)
-                .unwrap().probability;
+        let mut fixture = fixture();
+        for hypothesis in &mut fixture.contract.problem.hypotheses {
+            hypothesis.prior = match hypothesis.hypothesis_id.as_str() {
+                "h00" | "h01" => 0.5,
+                _ => 0.0,
+            };
         }
-        session.current_plan = Some(plan(&narrowed_problem).expect("narrowed plan"));
-        let result = apply_observation(session, receipt).expect("retain contradictory observation");
+        let action = fixture.contract.problem.actions.iter_mut()
+            .find(|action| action.action_id == "probe_B_bit2")
+            .expect("second probe");
+        action.outcomes.push(crate::OutcomeV1 {
+            outcome_id: "outside_current_support".to_owned(),
+            likelihoods: vec![
+                crate::LikelihoodV1 { hypothesis_id: "h00".to_owned(), probability: 0.0 },
+                crate::LikelihoodV1 { hypothesis_id: "h01".to_owned(), probability: 0.0 },
+                crate::LikelihoodV1 { hypothesis_id: "h10".to_owned(), probability: 1.0 },
+                crate::LikelihoodV1 { hypothesis_id: "h11".to_owned(), probability: 1.0 },
+            ],
+        });
+        let mut session = start_execution(fixture.contract, fixture.session_id)
+            .expect("start narrowed session");
+        assert_eq!(
+            session.current_plan.as_ref().and_then(plan_action),
+            Some("probe_B_bit2")
+        );
+        let mut receipt = fixture.receipts[1].clone();
+        receipt.step_index = 0;
+        receipt.action_id = "probe_B_bit2".to_owned();
+        receipt.outcome_id = "outside_current_support".to_owned();
+        receipt.actual_cost = 1.0;
+        let result = apply_observation(session, receipt)
+            .expect("retain contradictory observation");
         assert_eq!(result.status, ExecutionStatusV1::LikelihoodContradiction);
-        assert_eq!(result.posterior[2].probability, 0.5);
-        assert_eq!(result.posterior[3].probability, 0.5);
+        assert_eq!(result.posterior[0].probability, 0.5);
+        assert_eq!(result.posterior[1].probability, 0.5);
         assert_eq!(result.history.len(), 1);
         assert_eq!(result.history[0].outcome_probability_mass, 0.0);
     }
