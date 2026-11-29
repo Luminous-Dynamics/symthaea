@@ -84,7 +84,12 @@ inputs_archive="$receipt.inputs.json"
 
 # Trusted acquisition phase: archive only the sources named by flake.lock
 # before entering the restricted candidate-evaluation phase.
-nix --extra-experimental-features "nix-command flakes" flake archive --json . >"$inputs_archive"
+archive_timeout_seconds=1800
+evaluation_timeout_seconds=600
+build_timeout_seconds=4200
+timeout --signal=TERM --kill-after=30s "${archive_timeout_seconds}s" \
+  nix --extra-experimental-features "nix-command flakes" \
+  flake archive --json --no-write-lock-file --no-update-lock-file --no-registries . >"$inputs_archive"
 inputs_archive_sha="$(sha256sum "$inputs_archive" | awk '{print $1}')"
 
 {
@@ -109,14 +114,15 @@ fi
 eval_apply="factory: (factory { candidateModule = $candidate_store_path; }).drvPath"
 set +e
 drv_path="$(
-  nix --extra-experimental-features "nix-command flakes" \
-    --option restrict-eval true \
-    --option pure-eval true \
-    --option allow-import-from-derivation false \
-    --option allowed-uris "" \
-    --option allow-unsafe-native-code-during-evaluation false \
-    eval --raw --apply "$eval_apply" \
-    ".#nixward.$system.privateDbVmTest" 2>>"$log"
+  timeout --signal=TERM --kill-after=30s "${evaluation_timeout_seconds}s" \
+    nix --extra-experimental-features "nix-command flakes" \
+      --option restrict-eval true \
+      --option pure-eval true \
+      --option allow-import-from-derivation false \
+      --option allowed-uris "" \
+      --option allow-unsafe-native-code-during-evaluation false \
+      eval --raw --apply "$eval_apply" \
+      ".#nixward.$system.privateDbVmTest" 2>>"$log"
 )"
 eval_status=$?
 set -e
@@ -128,13 +134,15 @@ marker="none"
 if ((eval_status == 0)); then
   echo "Candidate VM test derivation: $drv_path" | tee -a "$log"
   set +e
-  nix --extra-experimental-features "nix-command flakes" \
-    --option restrict-eval true \
-    --option allow-import-from-derivation false \
-    --option allowed-uris "" \
-    --option allow-unsafe-native-code-during-evaluation false \
-    --option sandbox true \
-    build "$drv_path" --no-link --print-build-logs 2>&1 | tee -a "$log"
+  timeout --signal=TERM --kill-after=30s "${build_timeout_seconds}s" \
+    nix --extra-experimental-features "nix-command flakes" \
+      --option restrict-eval true \
+      --option pure-eval true \
+      --option allow-import-from-derivation false \
+      --option allowed-uris "" \
+      --option allow-unsafe-native-code-during-evaluation false \
+      --option sandbox true \
+      build "$drv_path" --no-link --print-build-logs 2>&1 | tee -a "$log"
   build_status=$?
   set -e
 
@@ -191,6 +199,9 @@ cat >"$receipt" <<EOF
   "nixpkgs_revision": "$nixpkgs_revision",
   "flake_lock_sha256": "$lock_sha",
   "inputs_archive_sha256": "$inputs_archive_sha",
+  "archive_timeout_seconds": $archive_timeout_seconds,
+  "evaluation_timeout_seconds": $evaluation_timeout_seconds,
+  "build_timeout_seconds": $build_timeout_seconds,
   "evaluation_restricted": true,
   "evaluation_pure": true,
   "import_from_derivation_disabled": true,

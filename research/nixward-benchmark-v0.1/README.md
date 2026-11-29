@@ -173,7 +173,7 @@ The two-node PostgreSQL oracle is now parameterized by a candidate NixOS module.
 - `nix/tests/fixtures/nixward-private-db-reference.nix` is the known-good candidate.
 - `nix/tests/fixtures/nixward-private-db-public-listener.nix` is a deliberately unsafe negative control (wildcard bind plus firewall exposure).
 - `nix/tests/fixtures/nixward-private-db-wildcard-firewall-closed.nix` is a second negative control: the firewall blocks remote access, but the database still binds to wildcard addresses and must be rejected.
-- `scripts/run-nixward-private-db-vm.sh` stores candidate bytes in the Nix store, resolves the candidate-specific test derivation, enables pure/restricted evaluation and build sandboxing, and emits a JSON case-oracle receipt plus a log.
+- `scripts/run-nixward-private-db-vm.sh` stores candidate bytes in the Nix store, archives the lock-pinned flake inputs before evaluation, then resolves the candidate-specific test derivation with restricted/pure evaluation and import-from-derivation disabled, and builds with sandboxing. Each stage has an explicit deadline and emits a JSON case-oracle receipt plus a log.
 - `schemas/benchmark-case-oracle-receipt-v0.1.schema.json` defines this small receipt. It is distinct from the run-level comparator schema and cannot be used as a benchmark scorecard.
 - A negative control counts as a successful oracle check only when the VM test emits an explicit REJECTED marker. Evaluation errors, missing KVM, runner failures and unmarked build failures remain unclassified failures.
 

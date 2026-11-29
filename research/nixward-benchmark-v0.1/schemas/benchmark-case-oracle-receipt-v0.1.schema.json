@@ -24,6 +24,9 @@
     "nixpkgs_revision",
     "flake_lock_sha256",
     "inputs_archive_sha256",
+    "archive_timeout_seconds",
+    "evaluation_timeout_seconds",
+    "build_timeout_seconds",
     "evaluation_restricted",
     "evaluation_pure",
     "import_from_derivation_disabled",
@@ -173,6 +176,18 @@
     },
     "import_from_derivation_disabled": {
       "const": true
+    },
+    "archive_timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "evaluation_timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "build_timeout_seconds": {
+      "type": "integer",
+      "minimum": 1
     }
   }
 }
