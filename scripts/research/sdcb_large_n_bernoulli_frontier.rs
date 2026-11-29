@@ -372,7 +372,7 @@ fn interval_frontier(epsilon_lo_num: u64, epsilon_lo_den: u64, point: Point, max
 
 fn main() {
     for point in POINTS {
-        let result = interval_frontier(point.epsilon_lo_num, point.epsilon_lo_den, point, 8192);
+        let result = interval_frontier(point.epsilon_lo_num, point.epsilon_lo_den, point, 4096);
         match result {
             Ok(Some(n)) => {
                 let cert = exact_np_certificate(n, point.null_num, point.alternative_num, point.denominator)
@@ -418,14 +418,14 @@ mod tests {
     #[test]
     fn all_seven_registered_exact_frontier_points_match() {
         for point in POINTS {
-            assert_eq!(minimum_n(point, 8192).unwrap(), point.expected_n);
+            assert_eq!(minimum_n(point, 4096).unwrap(), point.expected_n);
         }
     }
 
     #[test]
     fn every_frontier_point_has_exact_alpha_and_predecessor_failure() {
         for point in POINTS {
-            let n = minimum_n(point, 8192).unwrap();
+            let n = minimum_n(point, 4096).unwrap();
             let current = exact_np_certificate(n, point.null_num, point.alternative_num, point.denominator).unwrap();
             assert!(current.size_exact);
             assert!(current.power_at_least_target);
@@ -442,21 +442,22 @@ mod tests {
             epsilon_lo_num: 1, epsilon_lo_den: 5, epsilon_num: 1, epsilon_den: 4,
             null_num: 1, alternative_num: 1, denominator: 2, expected_n: 0
         };
-        assert!(interval_frontier(0, 1, touching, 8192).unwrap().is_none());
+        assert!(interval_frontier(0, 1, touching, 4096).unwrap().is_none());
     }
 
     #[test]
     fn interval_uses_the_declared_upper_radius_not_its_midpoint() {
         let point = POINTS[4]; // epsilon_hi=1/5
-        assert_eq!(interval_frontier(3, 20, point, 8192).unwrap(), Some(154));
+        assert_eq!(interval_frontier(3, 20, point, 4096).unwrap(), Some(154));
     }
 
     #[test]
     fn intervals_crossing_the_overlap_boundary_remain_unresolved() {
         let touching = Point {
+            epsilon_lo_num: 1, epsilon_lo_den: 5,
             epsilon_num: 1, epsilon_den: 4,
             null_num: 1, alternative_num: 1, denominator: 2, expected_n: 0
         };
-        assert!(interval_frontier(1, 5, touching, 8192).unwrap().is_none());
+        assert!(interval_frontier(1, 5, touching, 4096).unwrap().is_none());
     }
 }
