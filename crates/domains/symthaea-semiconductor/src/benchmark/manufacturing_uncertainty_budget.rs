@@ -118,7 +118,7 @@ pub struct LinearUncertaintyReportV1 {
 #[error("{0}")]
 pub struct ManufacturingUncertaintyBudgetErrorV1(pub String);
 
-fn require_text(value: &str, field: &str) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
+pub(super) fn require_text(value: &str, field: &str) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
     if value.trim().is_empty() {
         return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
             "{field}: expected non-empty text"
@@ -138,7 +138,7 @@ fn sha256_hex(bytes: &[u8]) -> String {
     format!("{:x}", Sha256::digest(bytes))
 }
 
-fn json_sha256<T: Serialize + ?Sized>(
+pub(super) fn json_sha256<T: Serialize + ?Sized>(
     value: &T,
 ) -> Result<String, ManufacturingUncertaintyBudgetErrorV1> {
     let bytes = serde_json::to_vec(value).map_err(|error| {
@@ -237,7 +237,7 @@ fn validate_dependence_evidence(
     Ok(())
 }
 
-fn covariance_from_dependence(
+pub(super) fn covariance_from_dependence(
     input: &LinearUncertaintyInputV1,
 ) -> Result<
     (Vec<Vec<f64>>, MeubDependenceKindV1, Option<String>),
@@ -296,7 +296,7 @@ fn covariance_from_dependence(
     }
 }
 
-fn validate_and_symmetrize_covariance(
+pub(super) fn validate_and_symmetrize_covariance(
     covariance: &[Vec<f64>],
 ) -> Result<Vec<Vec<f64>>, ManufacturingUncertaintyBudgetErrorV1> {
     let count = covariance.len();
@@ -343,7 +343,7 @@ fn validate_and_symmetrize_covariance(
 /// sensitivity of semidefinite Cholesky checks to source ordering. No jitter,
 /// diagonal loading, or eigenvalue clipping is applied. The declared tolerance
 /// is the only accepted numerical relaxation.
-fn validate_positive_semidefinite(
+pub(super) fn validate_positive_semidefinite(
     matrix: &[Vec<f64>],
     tolerance: f64,
 ) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {

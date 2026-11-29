@@ -11,6 +11,7 @@ pub mod manufacturing_uncertainty_budget;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
 pub mod metrology_semantics;
+pub mod meub_quadratic_gaussian;
 pub mod mf_acquisition;
 pub mod pair_manifest;
 pub mod process_event_graph;
@@ -75,6 +76,15 @@ pub use secom_raw::{
 
 pub use dtco_manifest::{
     DtcoLineageError, DtcoLineageManifestV1, DtcoLineageReportV1, validate_dtco_lineage_v1,
+};
+
+pub use meub_quadratic_gaussian::{
+    evaluate_quadratic_gaussian_multi_output_v1,
+    verify_quadratic_gaussian_multi_output_report_v1,
+    MeubDistributionAssumptionV1, QuadraticGaussianMultiOutputInputV1,
+    QuadraticGaussianMultiOutputReportV1,
+    MEUB_QUADRATIC_GAUSSIAN_INPUT_SCHEMA_V1,
+    MEUB_QUADRATIC_GAUSSIAN_REPORT_SCHEMA_V1,
 };
 
 pub use manufacturing_uncertainty_budget::{
