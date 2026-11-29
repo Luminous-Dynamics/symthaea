@@ -220,6 +220,17 @@ Do not try to beat mature graphics engines at every renderer feature. Pick a fal
 
 A credible initial competitive result would be a Pareto frontier: no worse than a chosen graphics baseline on the agreed scene-quality and responsiveness envelope, while strictly better on cross-form semantic invariance, revocation correctness, output-truthfulness and accessible fallback. If the renderer is slower or larger, quantify exactly what additional assurance capability that cost buys. Do not call the system SOTA until an external, matched replication supports a defined claim.
 
+### 7C. Public benchmark alignment
+
+Use existing public suites as calibration points, not as substitutes for the workload-specific UIWC tests.
+
+- **MotionMark:** include a pinned BrowserBench MotionMark version for CSS/SVG/HTML/canvas animation and browser graphics calibration. It progressively increases scene complexity around the browser's target frame rate and reports a bootstrapped interval. Do not use its score as a proxy for Bevy's GPU renderer: its focus is web drawing primitives, and WebKit's benchmark discussion explicitly distinguishes it from hardware-accelerated WebGL/WebGPU rendering. Run it alongside A0/A6, not in place of A2–A5. References: https://browserbench.org/MotionMark/about.html and https://docs.webkit.org/Other/Contributor%20Meetings/ContributorMeeting2024.html
+- **Basemark Web 3.0:** use its WebGL 1/2, shader-pipeline, draw-call, geometry, Canvas and SVG suites as a device/browser calibration point. It is a proprietary external suite; retain its raw run and version, and do not equate its score with task quality or authorization assurance. Reference: https://web.gpuscore.com/browsermark/index.action
+- **Core Web Vitals:** record field p75 Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS) for the portal and the embodiment route separately. Google's published good thresholds are LCP <=2.5 s, INP <=200 ms and CLS <=0.1 at p75. These are minimum web-experience parity targets, not renderer frame-time targets. UIWC retains its stricter local p95 interaction target and p99 frame-time targets. Reference: https://web.dev/articles/defining-core-web-vitals-thresholds
+- **WebGPU-specific comparisons:** MotionMark and Basemark Web 3.0 do not replace a matched WebGPU application workload. Add React Three Fiber v10 alpha/WebGPU and a minimal direct WebGPU scene as exploratory comparison arms only after pinning exact versions. Keep stable React Three Fiber v9/WebGL2, Bevy WebGL2, and Godot Compatibility/WebGL2 as separate matched WebGL baselines. Never compare unlike backends as if they were a controlled head-to-head.
+
+The UIWC Rust verifier fixtures and the 42-edge cross-form transformation matrix are the project-specific layer above these public device/browser suites. External scores calibrate the environment; the frozen event/scene traces determine semantic correctness.
+
 ### 7D. GPU standards and conformance discipline
 
 WebGPU's current W3C publication is a Candidate Recommendation Draft dated 16 November 2026, not a final Recommendation. Pin the exact browser/runtime and spec/CTS revision for every run; do not assume the API or implementation behaviour is frozen. Reference: https://www.w3.org/TR/2026/CRD-webgpu-20261116/
@@ -236,6 +247,10 @@ The general graphics lane and GPU conformance lane answer different questions: C
 
 For accessibility, keep WCAG 2.2 as the current normative target for conformance claims. WCAG 3.0 and WAI-ARIA 1.3 are still W3C Working Drafts; they are useful exploratory design inputs but not conformance bases. References: https://www.w3.org/TR/wcag3/ and https://www.w3.org/TR/wai-aria-1.3/
 
+### 7E. Renderer-backend research hypothesis
+
+A 2025 Web Conference paper, GL2GPU, reports large workload-specific frame-time reductions from translating selected WebGL workloads to WebGPU across desktop and mobile devices. This is a reason to benchmark WebGPU, not evidence that Bevy/WebGPU will be faster for Symthaea's scene graph. Compare Bevy WebGL2, Bevy WebGPU, and a minimal direct-WebGPU baseline at identical scene, output quality and device conditions. Report startup, shader/pipeline compilation, device loss, power, memory and p99 frame time as well as throughput. Reference: https://gl2gpu.github.io/
+
 ### 7F. Existing independent compositor-feedback work
 
 The repository already has a renderer-neutral Wayland feedback correlator in `crates/domains/symthaea-soma/src/embodiment_presentation_feedback.rs`. It binds a compositor-reported `wp_presentation` Presented/Discarded outcome to the exact request, session, event, cue digest, grant, policy version, surface, frame, backend commit and compositor clock domain. A Presented callback can produce an `ObservationSource::Compositor` / Started receipt observation; a Discarded callback cannot. The module deliberately never emits Stopped from a single presented frame.
@@ -250,20 +265,31 @@ For the Leptos-in-browser profile:
 
 Keep browser results at `Submitted` or `OutcomeUnknown` when no output observer is available. A later Tauri/native Wayland experiment can correlate the WebView's actual surface commits using the existing normalized feedback ledger, but it must prove that the observed surface is the one containing the Bevy canvas and preserve compositor clock provenance. A presented safe frame can be evidence for stop only if the observer also proves it superseded the exact prior output; a simple presented frame is not itself Stopped.
 
-### 7E. Renderer-backend research hypothesis
+### 7G. Current WebGPU implementation matrix — browser and platform stratification
 
-A 2025 Web Conference paper, GL2GPU, reports large workload-specific frame-time reductions from translating selected WebGL workloads to WebGPU across desktop and mobile devices. This is a reason to benchmark WebGPU, not evidence that Bevy/WebGPU will be faster for Symthaea's scene graph. Compare Bevy WebGL2, Bevy WebGPU, and a minimal direct-WebGPU baseline at identical scene, output quality and device conditions. Report startup, shader/pipeline compilation, device loss, power, memory and p99 frame time as well as throughput. Reference: https://gl2gpu.github.io/
+The GPUWeb Working Group's implementation-status matrix (updated 2 October 2026) gives a more useful test matrix than a browser-family-only label:
 
-### 7C. Public benchmark alignment
+| Browser/platform | Current documented status | EELI/UIWC treatment |
+|---|---|---|
+| Chromium desktop macOS/Windows/ChromeOS | Supported from Chrome 113 | Primary WebGPU candidate |
+| Chromium Android 12+ with Qualcomm/ARM/Intel GPUs | Supported from Chrome 121; Imagination Android 16+ from 139 | Mobile WebGPU candidate; test exact device/adapter |
+| Chromium Linux Intel Gen12+ | Supported from 144 | Linux candidate |
+| Chromium Linux NVIDIA Wayland, driver ≥535.183.01 | Supported from 147 | Linux/NVIDIA candidate, but qualify exact browser build, driver and Wayland compositor |
+| Chromium Linux other GPUs / X11 combinations | Some configurations still behind flags | Exploratory only; never generalize |
+| Firefox Windows | Enabled from 141 | WebGPU candidate |
+| Firefox macOS Apple Silicon | Enabled from 145 on macOS 26+, extended to all supported macOS from 147 | WebGPU candidate |
+| Firefox Linux and non-Apple-Silicon macOS | Nightly implementation, not general stable availability in the status matrix | Exploratory only |
+| Firefox Android | Behind flags / work in progress | Exploratory only |
+| Safari macOS, iOS/iPadOS, visionOS | Enabled from Safari 26 | WebGPU candidate |
 
-Use existing public suites as calibration points, not as substitutes for the workload-specific UIWC tests.
+A visible `navigator.gpu` property is not sufficient proof of a usable device: `requestAdapter()` may resolve to null. At startup, capture successful adapter/device acquisition and its features/limits; treat failure or device loss as a renderer capability failure and fall back to the independently qualified WebGL2 or DOM-only path.
 
-- **MotionMark:** include a pinned BrowserBench MotionMark version for CSS/SVG/HTML/canvas animation and browser graphics calibration. It progressively increases scene complexity around the browser's target frame rate and reports a bootstrapped interval. Do not use its score as a proxy for Bevy's GPU renderer: its focus is web drawing primitives, and WebKit's benchmark discussion explicitly distinguishes it from hardware-accelerated WebGL/WebGPU rendering. Run it alongside A0/A6, not in place of A2–A5. References: https://browserbench.org/MotionMark/about.html and https://docs.webkit.org/Other/Contributor%20Meetings/ContributorMeeting2024.html
-- **Basemark Web 3.0:** use its WebGL 1/2, shader-pipeline, draw-call, geometry, Canvas and SVG suites as a device/browser calibration point. It is a proprietary external suite; retain its raw run and version, and do not equate its score with task quality or authorization assurance. Reference: https://web.gpuscore.com/browsermark/index.action
-- **Core Web Vitals:** record field p75 Largest Contentful Paint (LCP), Interaction to Next Paint (INP), and Cumulative Layout Shift (CLS) for the portal and the embodiment route separately. Google's published good thresholds are LCP <=2.5 s, INP <=200 ms and CLS <=0.1 at p75. These are minimum web-experience parity targets, not renderer frame-time targets. UIWC retains its stricter local p95 interaction target and p99 frame-time targets. Reference: https://web.dev/articles/defining-core-web-vitals-thresholds
-- **WebGPU-specific comparisons:** MotionMark and Basemark Web 3.0 do not replace a matched WebGPU application workload. Add React Three Fiber v10 alpha/WebGPU and a minimal direct WebGPU scene as exploratory comparison arms only after pinning exact versions. Keep stable React Three Fiber v9/WebGL2, Bevy WebGL2, and Godot Compatibility/WebGL2 as separate matched WebGL baselines. Never compare unlike backends as if they were a controlled head-to-head.
+This matrix is mutable. Every UIWC result must name exact browser version, OS build, GPU/adapter, driver, display server/compositor, renderer backend and relevant feature flags. Keep WebGL2 as the compatibility lane; do not advertise universal WebGPU from a Chrome-only Linux/Windows result.
 
-The UIWC Rust verifier fixtures and the 42-edge cross-form transformation matrix are the project-specific layer above these public device/browser suites. External scores calibrate the environment; the frozen event/scene traces determine semantic correctness.
+References:
+- GPUWeb implementation status: https://github.com/gpuweb/gpuweb/wiki/Implementation-Status
+- MDN Firefox WebGPU rollout: https://developer.mozilla.org/en-US/docs/Mozilla/Firefox/Experimental_features
+- Adapter availability caveat: https://openpwa.net/compatibility/webgpu/
 
 ## 8. Paradigm-shift research hypotheses
 
@@ -316,6 +342,7 @@ Keep the default portal profile free of the optional bridge. If the enabled-prof
 - UIWC traces include exact Soma receipt transition fields and observer provenance; browser frame scheduling is explicitly not counted as compositor presentation.
 - Rust source-level tests are authored for the nine UIWC fixtures, all 42 directed form transforms, and canonical `compile_scene` invariants across all seven forms. They have not been compiled or executed.
 - Nine positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
+- End-to-end opportunity → decision → authorized presentation benchmark: `SYMTHAEA_END_TO_END_EMBODIMENT_LOOP_BENCHMARK_V0_1_2026-11-29.md`.
 - Complete directed seven-form transformation matrix (42 edges): `SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json`.
 - Rust reference verifier and matrix coverage test: `crates/bridges/symthaea-polyembodiment-ui/tests/uiwc_verifier.rs`; source authored, not yet compiled or executed.
 - Bevy renderer: existing source adapter, not built in this execution environment.
