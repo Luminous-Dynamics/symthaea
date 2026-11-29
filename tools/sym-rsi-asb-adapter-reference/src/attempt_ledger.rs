@@ -198,6 +198,9 @@ impl AttemptRecordV1 {
                     self.job_id.as_deref(),
                 ) {
                     (None, None, None, None) => {}
+                    (None, None, Some(_), None) => {
+                        return Err(AttemptLedgerError::IncompleteJobMetadata);
+                    }
                     (Some(_), Some(receipt), Some(digest), Some(job_id))
                         if !receipt.trim().is_empty() && !job_id.trim().is_empty() =>
                     {
