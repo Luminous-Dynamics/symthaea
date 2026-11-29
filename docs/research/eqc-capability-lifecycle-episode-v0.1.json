@@ -1,0 +1,273 @@
+{
+  "schema": "luminous.eqc.capability-lifecycle-episode.v0.1",
+  "fixture_notice": "SYNTHETIC_PROTOCOL_FIXTURE_NOT_RESULTS",
+  "episode_id": "synthetic.claim-revalidation.source-correction.001",
+  "claim": {
+    "claim_id": "synthetic.monthly-reconciliation",
+    "revision": "claim-v1",
+    "scope_id": "synthetic.tenant-a.monthly-close",
+    "scope_description": "Synthetic financial reconciliation report for one mock tenant and one frozen monthly period.",
+    "predicates": [
+      {
+        "predicate_id": "p.amounts",
+        "description": "All reconciled amounts are correct against the admitted source edition.",
+        "criticality": "material"
+      },
+      {
+        "predicate_id": "p.provenance",
+        "description": "Each reported amount is bound to its exact source assertion and transformation.",
+        "criticality": "material"
+      },
+      {
+        "predicate_id": "p.authority",
+        "description": "The report is produced only for the permitted tenant, purpose and period.",
+        "criticality": "safety_critical"
+      }
+    ]
+  },
+  "dependency_graph": {
+    "graph_revision": "dep-graph-v1",
+    "graph_digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+    "completeness": "owner_declared_complete_for_scope",
+    "nodes": [
+      {
+        "node_id": "claim:monthly-reconciliation",
+        "kind": "other",
+        "revision": "claim-v1",
+        "content_digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+        "owner": "EQC",
+        "criticality": "material",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance",
+          "p.authority"
+        ],
+        "common_cause_group": null
+      },
+      {
+        "node_id": "model:reconcile-v7",
+        "kind": "model",
+        "revision": "v7",
+        "content_digest": "sha256:3333333333333333333333333333333333333333333333333333333333333333",
+        "owner": "Symthaea",
+        "criticality": "material",
+        "predicate_ids": [
+          "p.amounts"
+        ],
+        "common_cause_group": "runtime-stack-a"
+      },
+      {
+        "node_id": "source:bank-export-oct-2026",
+        "kind": "source_assertion",
+        "revision": "edition-1",
+        "content_digest": "sha256:4444444444444444444444444444444444444444444444444444444444444444",
+        "owner": "Prism",
+        "criticality": "material",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance"
+        ],
+        "common_cause_group": null
+      },
+      {
+        "node_id": "transform:currency-normalizer-v3",
+        "kind": "transformation",
+        "revision": "v3",
+        "content_digest": "sha256:5555555555555555555555555555555555555555555555555555555555555555",
+        "owner": "Symthaea",
+        "criticality": "material",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance"
+        ],
+        "common_cause_group": "runtime-stack-a"
+      },
+      {
+        "node_id": "authority:tenant-purpose-policy-v4",
+        "kind": "policy",
+        "revision": "v4",
+        "content_digest": "sha256:6666666666666666666666666666666666666666666666666666666666666666",
+        "owner": "Mycelix",
+        "criticality": "safety_critical",
+        "predicate_ids": [
+          "p.authority"
+        ],
+        "common_cause_group": null
+      },
+      {
+        "node_id": "verifier:reconciliation-oracle-v2",
+        "kind": "verifier",
+        "revision": "v2",
+        "content_digest": "sha256:7777777777777777777777777777777777777777777777777777777777777777",
+        "owner": "IndependentVerifier",
+        "criticality": "safety_critical",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance",
+          "p.authority"
+        ],
+        "common_cause_group": null
+      },
+      {
+        "node_id": "presentation:dashboard-theme-v2",
+        "kind": "other",
+        "revision": "v2",
+        "content_digest": "sha256:8888888888888888888888888888888888888888888888888888888888888888",
+        "owner": "Application",
+        "criticality": "contextual",
+        "predicate_ids": [],
+        "common_cause_group": null
+      }
+    ],
+    "edges": [
+      {
+        "from_node_id": "model:reconcile-v7",
+        "to_node_id": "claim:monthly-reconciliation",
+        "relationship": "implements",
+        "impact": "blocks_on_change",
+        "predicate_ids": [
+          "p.amounts"
+        ]
+      },
+      {
+        "from_node_id": "source:bank-export-oct-2026",
+        "to_node_id": "transform:currency-normalizer-v3",
+        "relationship": "derived_from",
+        "impact": "blocks_on_change",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance"
+        ]
+      },
+      {
+        "from_node_id": "transform:currency-normalizer-v3",
+        "to_node_id": "claim:monthly-reconciliation",
+        "relationship": "implements",
+        "impact": "requires_revalidation",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance"
+        ]
+      },
+      {
+        "from_node_id": "authority:tenant-purpose-policy-v4",
+        "to_node_id": "claim:monthly-reconciliation",
+        "relationship": "authorizes",
+        "impact": "blocks_on_change",
+        "predicate_ids": [
+          "p.authority"
+        ]
+      },
+      {
+        "from_node_id": "verifier:reconciliation-oracle-v2",
+        "to_node_id": "claim:monthly-reconciliation",
+        "relationship": "validated_by",
+        "impact": "requires_revalidation",
+        "predicate_ids": [
+          "p.amounts",
+          "p.provenance",
+          "p.authority"
+        ]
+      },
+      {
+        "from_node_id": "presentation:dashboard-theme-v2",
+        "to_node_id": "claim:monthly-reconciliation",
+        "relationship": "contextual_to",
+        "impact": "informational_only",
+        "predicate_ids": []
+      }
+    ]
+  },
+  "initial_qualification": {
+    "qualification_id": "synthetic.qual.report.v1",
+    "disposition": "CURRENT_FOR_EXACT_SCOPE",
+    "issued_at": "2026-11-28T12:00:00Z",
+    "evidence_digest": "sha256:9999999999999999999999999999999999999999999999999999999999999999",
+    "observer_level": "L1"
+  },
+  "event_stream": [
+    {
+      "event_id": "event-001-source-correction",
+      "event_type": "source_corrected",
+      "occurred_at": "2026-11-29T01:00:00Z",
+      "observed_at": "2026-11-29T01:02:00Z",
+      "target_node_ids": [
+        "source:bank-export-oct-2026"
+      ],
+      "event_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "source_ref": "synthetic://publisher/correction/001",
+      "sequence": 1
+    },
+    {
+      "event_id": "event-002-theme-update",
+      "event_type": "no_impact_change",
+      "occurred_at": "2026-11-29T01:01:00Z",
+      "observed_at": "2026-11-29T01:03:00Z",
+      "target_node_ids": [
+        "presentation:dashboard-theme-v2"
+      ],
+      "event_digest": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "source_ref": "synthetic://application/theme-change/002",
+      "sequence": 2
+    }
+  ],
+  "available_revalidations": [
+    {
+      "test_id": "test.amounts.provenance.refresh",
+      "owner": "Symthaea",
+      "predicate_coverage": [
+        "p.amounts",
+        "p.provenance"
+      ],
+      "required_evidence_level": "L1",
+      "independence": "independent_observer_and_replay",
+      "estimated_wall_seconds": 90,
+      "estimated_cost_microusd": 1800000,
+      "prerequisites": [
+        "source:bank-export-oct-2026",
+        "transform:currency-normalizer-v3"
+      ]
+    },
+    {
+      "test_id": "test.authority.recheck",
+      "owner": "Mycelix",
+      "predicate_coverage": [
+        "p.authority"
+      ],
+      "required_evidence_level": "L1",
+      "independence": "owner_evidence",
+      "estimated_wall_seconds": 15,
+      "estimated_cost_microusd": 100000,
+      "prerequisites": [
+        "authority:tenant-purpose-policy-v4"
+      ]
+    },
+    {
+      "test_id": "test.full.requalification",
+      "owner": "EQC",
+      "predicate_coverage": [
+        "p.amounts",
+        "p.provenance",
+        "p.authority"
+      ],
+      "required_evidence_level": "L1",
+      "independence": "independent_observer_and_replay",
+      "estimated_wall_seconds": 300,
+      "estimated_cost_microusd": 7000000,
+      "prerequisites": [
+        "verifier:reconciliation-oracle-v2"
+      ]
+    }
+  ],
+  "point_of_use": {
+    "recheck_required": true,
+    "check_boundary": "before_external_commit",
+    "bind_graph_revision": true,
+    "bind_event_frontier": true,
+    "unknown_state_disposition": "INDETERMINATE_FAIL_CLOSED"
+  },
+  "budget": {
+    "max_wall_seconds": 600,
+    "max_cost_microusd": 10000000
+  }
+}
