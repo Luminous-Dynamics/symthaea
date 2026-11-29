@@ -150,7 +150,8 @@
         "equivariance_tolerance",
         "margin_authority_sha256",
         "preregistration_protocol_sha256",
-        "registered_at_unix_ms"
+        "registered_at_unix_ms",
+        "required_confidence_level"
       ],
       "properties": {
         "equivalence_margin": {
@@ -182,6 +183,14 @@
         "registered_at_unix_ms": {
           "type": "integer",
           "minimum": 1
+        },
+        "required_confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
         }
       }
     },
@@ -211,7 +220,9 @@
         "effective_sample_size",
         "independent_work_count",
         "independent_performer_session_count",
-        "acquired_at_unix_ms"
+        "acquired_at_unix_ms",
+        "selection_protocol_sha256",
+        "is_preregistered_primary"
       ],
       "properties": {
         "property_id": {
@@ -320,6 +331,12 @@
         "acquired_at_unix_ms": {
           "type": "integer",
           "minimum": 1
+        },
+        "selection_protocol_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "is_preregistered_primary": {
+          "type": "boolean"
         }
       }
     }
