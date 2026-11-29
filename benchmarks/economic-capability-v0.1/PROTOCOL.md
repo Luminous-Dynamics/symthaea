@@ -201,6 +201,7 @@ External benchmarks are versioned comparators with different task sets and scori
 | GDPval | Professional deliverable quality across occupations/industries | Does not by itself measure physical work, full deployment economics or net employment |
 | OSWorld 2.0 / 2.1 | End-to-end computer-use workflows in real desktop/web applications | Release, task set, binary-vs-partial metric and grader audit must be pinned; v2.1 has an independent evaluator-quality warning |
 | SWE-Bench Pro V2 | Multi-file software engineering, repository repair and regression avoidance | Full/HARD split, coding-agent harness, network boundary, turn/cost cap and regrade mode must be pinned; near-ceiling public scores do not prove a general workflow contribution |
+| Terminal-Bench 4.1 | Real terminal environments and professional command-line workflows | Pin the exact 66-task 4.1 release, hardened verifier, model/agent harness, run cost and token budget; keep its 63-task CPU-only dataset separate from 4.1 main score and do not mix it with 2.1/3.0 |
 | SWE Atlas | Codebase Q&A, test writing and refactoring quality | Preserve the three workflow subscores; programmatic checks and rubric judgments are not interchangeable with issue-resolution tests |
 | ITBench-AA / SWEOps-Bench | Distinguish Kubernetes root-cause attribution from end-to-end source repair and verified service recovery | Diagnosis and recovery are separate outcomes on different task sets; do not use RCA precision as a restoration rate |
 | EnterpriseOps-Gym-AA | Stateful, cross-application enterprise workflows graded on final database state | Strict all-verifiers success is different from partial credit, diagnosis or SRE code repair; retain domain-specific results and oracle-tool mode |
@@ -209,7 +210,7 @@ External benchmarks are versioned comparators with different task sets and scori
 | CEB | Engineering/repository comprehension, review, security and correctness | A design-only task catalogue or schema pass is not agent performance |
 | MFG-VALUE / ROB-OPERATIONAL-UTILITY | Production and accepted robot work | Domain-specific outcome metrics; not a universal occupational score |
 
-The dated external snapshot is in [EXTERNAL_BENCHMARK_SNAPSHOT_2026-11-28.md](EXTERNAL_BENCHMARK_SNAPSHOT_2026-11-28.md). All external figures must be rechecked and version-pinned before any public report.
+The dated external snapshot is in [EXTERNAL_BENCHMARK_SNAPSHOT_2026-11-28.md](EXTERNAL_BENCHMARK_SNAPSHOT_2026-11-28.md); it includes a November 29, 2026 Terminal-Bench 4.1 addendum. All external figures must be rechecked and version-pinned before any public report.
 
 ## 10a. Long-horizon and dynamic-state stress profile
 
