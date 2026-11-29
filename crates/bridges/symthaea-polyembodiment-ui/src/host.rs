@@ -220,6 +220,21 @@ pub fn record_renderer_acknowledgement(
     }
 }
 
+/// Record a definite transport failure. The typed channel reports a send
+/// error only when its Bevy receiver has disconnected, so the message was not
+/// accepted by that receiver. This is NotSubmitted, not OutcomeUnknown.
+pub fn record_channel_closed(
+    ledger: &mut PresentationReceiptLedger,
+    prepared: &PreparedViewportScene,
+    failed_at: ReceiptStamp,
+) -> Result<PresentationReceipt, ViewportHostError> {
+    Ok(ledger.record_not_submitted(
+        &prepared.attempt_id,
+        failed_at,
+        NotSubmittedReason::RendererUnavailable,
+    )?)
+}
+
 /// Record an unresolved handoff when the host cannot establish whether the
 /// renderer accepted a submission (for example, a closed channel after send).
 /// This does not authorize an automatic retry.
@@ -347,6 +362,48 @@ mod tests {
         assert_eq!(ledger.receipts().len(), 2);
         assert_eq!(ledger.receipts()[0].phase(), ReceiptPhase::Permitted);
         assert_eq!(ledger.receipts()[1].phase(), ReceiptPhase::Authorized);
+    }
+
+    #[test]
+    fn closed_channel_is_recorded_as_definitely_not_submitted() {
+        let mut stream = EmbodimentStreamValidator::new(SESSION).unwrap();
+        let mut ledger = ledger();
+        let prepared = prepare_visual_submission(
+            &event(),
+            &mut stream,
+            &policy(true),
+            &mut ledger,
+            &request(),
+            stamp("100"),
+        ).unwrap();
+
+        let receipt = record_channel_closed(&mut ledger, &prepared, stamp("110")).unwrap();
+        assert_eq!(receipt.phase(), ReceiptPhase::NotSubmitted);
+        assert_eq!(
+            ledger.status(prepared.attempt_id()).unwrap().phase,
+            ReceiptPhase::NotSubmitted
+        );
+    }
+
+    #[test]
+    fn successful_dispatch_without_ack_is_outcome_unknown_not_submitted() {
+        let mut stream = EmbodimentStreamValidator::new(SESSION).unwrap();
+        let mut ledger = ledger();
+        let prepared = prepare_visual_submission(
+            &event(),
+            &mut stream,
+            &policy(true),
+            &mut ledger,
+            &request(),
+            stamp("100"),
+        ).unwrap();
+
+        let receipt = record_unknown_handoff(&mut ledger, &prepared, stamp("110")).unwrap();
+        assert_eq!(receipt.phase(), ReceiptPhase::OutcomeUnknown);
+        assert_eq!(
+            ledger.status(prepared.attempt_id()).unwrap().phase,
+            ReceiptPhase::OutcomeUnknown
+        );
     }
 
     #[test]
