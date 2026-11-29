@@ -9,7 +9,7 @@ Standalone Rust evaluator for whether an independently measured, materialized ac
     cargo clippy --locked --all-targets -- -D warnings
     cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json
 
-The committed fixture is synthetic: source pulse rate 120.00 BPM, output 120.02 BPM, paired delta 0.02 BPM, 90% interval [-0.02, 0.06] BPM and a pre-registered ±0.10 BPM equivalence margin. The full interval lies inside the margin, so the evaluator returns Supported. This proves only the deterministic rule on the fixture; it is not an audio measurement or claim about a real recording.
+The committed fixture is synthetic: source pulse rate 120.00 BPM, output 120.02 BPM, paired delta 0.02 BPM, preregistered 90% interval [-0.02, 0.06] BPM and ±0.10 BPM equivalence margin. The full interval lies inside the margin, so the evaluator returns Supported. The confidence level and primary-analysis selection protocol are themselves frozen before acquisition. This proves only the deterministic rule on the fixture; it is not an audio measurement or claim about a real recording.
 
 ## Decision rules
 
