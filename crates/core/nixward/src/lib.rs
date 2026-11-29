@@ -72,6 +72,10 @@ pub mod support;
 #[cfg(feature = "native")]
 pub mod approval;
 
+/// Bounded Unix-domain transport for signed approval receipts.
+#[cfg(feature = "native")]
+pub mod approval_transport;
+
 /// Daemon ↔ TUI inter-process communication
 pub mod ipc;
 
