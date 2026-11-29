@@ -1,0 +1,17 @@
+[package]
+name = "melothaea-compositional-claim-bundles"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Non-compensatory composition of independently qualified musical property reports"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
+melothaea-property-effect-evaluator = { path = "../melothaea-property-effect-evaluator-v0-1" }
+serde = { version = "=1.0.228", features = ["derive"] }
+serde_json = "=1.0.150"
+sha2 = "=0.10.9"
