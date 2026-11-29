@@ -11,7 +11,8 @@ The current scientific-agent landscape has no single benchmark that establishes 
 - AstaBench: broad coverage from literature understanding through data analysis and end-to-end discovery, including cost reporting.
 - PaperArena: multi-paper evidence synthesis using external tools.
 - ASI-Bench: project-level method autonomy as methodological guidance is withdrawn.
-- Taste-Bench: emerging research judgment and critique dimensions, with several listed evaluations still marked as coming soon.
+- LifeSciBench: expert-authored life-sciences work across evidence handling, analysis, design/optimization, validation and translation, with explicit artifact-heavy task subsets.
+- Taste-Bench: long-horizon decision quality at real research and engineering trajectory forks.
 - R-IDeA: a methodological comparator for active experiment acquisition under model misspecification, not a full research-agent benchmark.
 
 Symthaea should reproduce compatible external protocols and compete on their native metrics. Its differentiated internal contribution should be RER-Bench: evidence integrity, source lineage, temporal correction, model/observation adequacy, decision value and recovery.
@@ -30,6 +31,18 @@ Official pages:
 The official contribution page currently advertises Terminal-Bench-Science 1.0 submissions through **2026-12-01**. It describes 0.1 as 70 tasks and reports the strongest 0.1 system at 30% resolution at launch; 1.0 is being calibrated against Claude Opus 5.5 and GPT-6 Astra.
 
 The upstream repository and contribution guide currently advertise Terminal-Bench-Science 2.0 pull requests through **2026-12-15**. These are different release calls; do not assume a 1.0 proposal deadline and a 2.0 implementation deadline are interchangeable. Confirm the intended target release with maintainers before submitting.
+
+#### Result-snapshot discipline
+
+The official 0.1 announcement records 70 tasks and three independent trials per task; it reports Claude Opus 5 at 30.0%, GPT-5.6 Sol at 22.4% and Fable 5 at 21.4%. The official 1.0 contribution page says that release is calibrated against Claude Opus 5.5 and GPT-6 Astra, but does not expose a comparable 1.0 score table in the contribution page itself.
+
+A third-party evaluation aggregator (OpenResearch, synced 2026-11-29 00:25 UTC) displays a GPT-6 Astra + Codex Max result of 68.10 ±3.22, with $4,997 reported cost, and Opus 5.5 + Claude Code Max at 63.33 ±3.33. The same page explicitly marks GPT-6.2 Astra 77.10, Mythos 5.2 75.30 and Fable 5.2 74.60 as maker-reported results not yet on the official leaderboard. Do not collapse these into one official leaderboard or compare them to the original 0.1 scores without confirming the exact release/task set, harness, safeguards, attempts and scorer.
+
+Sources:
+- Official 0.1 announcement: https://www.tbench.ai/news/terminal-bench-science-0-1
+- Official contribution roadmap: https://www.terminal-bench-science.ai/contribute
+- Third-party snapshot with explicit source labels: https://www.openresearch.sh/evals
+
 
 What it measures well:
 - Complete terminal/container research workflows.
@@ -122,16 +135,44 @@ Critical limitations are stated by the benchmark itself:
 
 Symthaea use: compare guidance-retention and method operationalization using the same ASI-Bench version, then separately evaluate full external-tool research workflows. Do not treat ASI-Bench as a complete autonomy or laboratory benchmark.
 
-### 2.6 Taste-Bench
+### 2.6 LifeSciBench
 
-Project:
-- https://www.taste-bench.com/benchmarks
+Official benchmark description and result report:
+- https://openai.com/index/introducing-life-sci-bench/
+- https://www.biorxiv.org/content/10.64898/2026.08.13.744657v1.full
 
-The project describes judgment-oriented evaluations including discernment, formation, authenticity and critique. Several are explicitly listed as coming soon. There is no stable numerical leaderboard in the cited page that should be treated as a current baseline.
+LifeSciBench comprises 750 expert-authored tasks across seven workflows and seven biological domains, with 1,062 task artifacts, 173 scientist contributors, 19,020 rubric criteria and 453 expert reviewers. Its workflow categories include evidence handling, analysis, design/optimization, scientific reasoning, validation/operations, translation and scientific communication.
 
-Symthaea use: monitor as a research-taste and experiment-selection comparator when a versioned task set and scoring protocol become available. Do not invent current scores.
+The publisher's June 2026 report gives GPT-Rosalind a mean normalized rubric score of 0.576 and a task pass rate of 36.1%, versus GPT-5.5 at 0.519 and 25.7%. In the reported analysis, GPT-Rosalind's pass rate falls from 45.1% on text-only tasks to 28.1% for tasks with artifacts or URLs. The authors also identify design/optimization/prediction and analysis as difficult areas.
 
-### 2.7 R-IDeA
+Interpretation limits:
+- This is a life-sciences benchmark, not a general scientific-agent leaderboard.
+- The reported metrics come from the benchmark publisher and a bioRxiv preprint; cite the version and competing-interest statement when publishing comparisons.
+- Pass rate and mean rubric reward are distinct. Partial rubric reward is not complete task success.
+
+Symthaea use:
+- Prioritize artifact-heavy subsets, not only text-only tasks.
+- Evaluate exact table/figure/sequence/structure extraction and source locator retention separately from answer quality.
+- Track completion and rubric reward separately.
+- Use domain experts to assess the scientific validity of any new task family.
+
+### 2.7 Taste-Bench
+
+Official project and paper:
+- https://github.com/wbopan/tastebench
+- https://arxiv.org/abs/2609.25804
+
+Taste-Bench has a public 502-question dataset mined from engineering and machine-learning research trajectories. It measures whether an agent selects the better next step at a real decision fork, without access to the later outcome. The set comprises 390 engineering and 112 research questions and uses two constructions: parallel attempts and detours/recoveries within one trajectory.
+
+Its published leaderboard's top entry is GPT-5.6 Sol at 59.7 average; GPT-5.5 is at 59.5 and Claude Opus 5 at 55.5. A question is counted correct only when the model chooses correctly in both option orders; position-guessing therefore cannot earn credit. The published set is not a pure scientific research benchmark: its larger engineering subset and the source trajectories must be reported.
+
+Symthaea use:
+- Reproduce the pinned paired_order_v1 protocol and preserve its native D-Eng, D-Res, P-Eng and P-Res breakdowns.
+- Report the 390/112 subset distinction and do not use the 59.7 average as a scientific-only score.
+- Add a separately held-out scientific decision-fork cohort derived from domain-expert workflows, with hidden downstream outcomes and option-order reversal.
+- Compare EVSI/EIG/minimax research policies at the decision fork, but do not equate taste accuracy with end-to-end research success.
+
+### 2.8 R-IDeA
 
 Peer-reviewed AISTATS 2026 paper:
 - https://proceedings.mlr.press/v300/tang26d.html
@@ -153,8 +194,10 @@ The evidence above points to several different bottlenecks. They must not be con
 2. **Research planning and execution:** published rediscovery benchmarks report weak full-cycle performance and planning-related failures (FIRE-Bench).
 3. **End-to-end completion and economics:** broad scientific suites show that difficult complete workflows cost more and remain much harder than component tasks (AstaBench).
 4. **Multi-paper synthesis:** literature reasoning remains substantially below expert baselines in PaperArena.
-5. **Evidence lifecycle:** none of the listed suites is primarily designed to qualify correction-aware provenance, dependency-scoped invalidation and historical decision replay as one coherent system.
-6. **Decision under misspecification:** information gain alone does not guarantee robust decisions; R-IDeA provides an important method-level comparator.
+5. **Artifact-heavy science:** LifeSciBench reports lower pass rates when tasks require external artifacts or URLs, making artifact intake and exact source locators a key unresolved capability.
+6. **Research judgment:** Taste-Bench reports only 59.7% top performance on a mixed engineering/research decision-fork set; long-horizon choices remain difficult even when the immediate options look plausible.
+7. **Evidence lifecycle:** none of the listed suites is primarily designed to qualify correction-aware provenance, dependency-scoped invalidation and historical decision replay as one coherent system.
+8. **Decision under misspecification:** information gain alone does not guarantee robust decisions; R-IDeA provides an important method-level comparator.
 
 The most defensible Symthaea differentiation is therefore not “we have a better research chatbot.” It is a claim to be tested: **a research system that can maintain the validity of evidence and decisions over time, detect when its measurement/model assumptions are inadequate, and recover without discarding unaffected knowledge.**
 
@@ -218,7 +261,7 @@ Zero errors on a finite sample are not proof of zero risk. The report must give 
 
 1. Complete the typed ResearchState production projection without building a second evidence store or scheduler.
 2. Qualify the deterministic RER-Bench core, then extend to evaluator mutations and sealed source-lineage/correction fixtures.
-3. Reproduce FIRE-Bench, ASI-Bench, PaperArena and compatible AstaBench sub-suites separately.
+3. Reproduce FIRE-Bench, ASI-Bench, Taste-Bench, LifeSciBench, PaperArena and compatible AstaBench sub-suites separately.
 4. Extend the existing experimental policy tournament with R-IDeA and strong decision-focused/minimax comparators.
 5. Pursue Terminal-Bench-Science only with a consenting domain expert who owns the scientific workflow and interpretation.
 6. Publish a Pareto frontier across verified capability, cost, latency, energy and human intervention.
