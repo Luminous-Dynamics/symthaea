@@ -49,3 +49,8 @@ Prospective target: at least 4× fewer feature-map evaluations than C057/C058, w
 - The probe uses CMAQ-059 common seeded streams and writes stream digests, selected expert, probability, factor, reward, evidence and trace receipts.
 
 The deterministic probe is a wiring check, not a Type-I study. Full confirmation still requires the CMAQ-059 preregistered null/alternative grid, exact confidence intervals, worst-family results and faithful SCPT comparison. No SOTA, deployment or safety claim is made.
+
+
+## 29 November dependency repair
+
+This branch now incorporates the latest C059 dependency base. That base makes the C053 exact representation-weight accumulator type explicit and removes the inherited unused C046 regret-tolerance variable. These are compile/lint hygiene fixes only; they do not change C060's selector, null contract, factor or claimed regret semantics. The refreshed exact-head workflow is the only qualification evidence; prior failed runs remain historical failures.
