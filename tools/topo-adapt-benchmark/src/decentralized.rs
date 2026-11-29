@@ -489,7 +489,7 @@ impl TwoAgentGame {
             let mut matching: Vec<&MessageOption> = agent
                 .outgoing_messages
                 .iter()
-                .filter(|message| message.observation_id == *observation_id)
+                .filter(|message| message.observation_id.as_str() == observation_id.as_str())
                 .collect();
             matching.sort_by(|left, right| left.id.cmp(&right.id));
             choices.extend(matching.into_iter().map(|message| Some(message.id.clone())));
@@ -562,7 +562,7 @@ impl TwoAgentGame {
                         .outgoing_messages
                         .iter()
                         .find(|message| message.id == *message_id)?;
-                    if message.observation_id != *observation_id {
+                    if message.observation_id.as_str() != observation_id.as_str() {
                         return None;
                     }
                     selected_messages[agent_index] = Some(message);
@@ -919,7 +919,7 @@ mod tests {
                     let Some(message) = game.agents[index]
                         .outgoing_messages
                         .iter()
-                        .find(|candidate| candidate.id == *message_id)
+                        .find(|candidate| candidate.id.as_str() == message_id.as_str())
                     else {
                         return false;
                     };
@@ -957,20 +957,20 @@ mod tests {
             let Some(action_a) = game.agents[0]
                 .actions
                 .iter()
-                .find(|action| action.id == *action_a_id)
+                .find(|action| action.id.as_str() == action_a_id.as_str())
             else {
                 return false;
             };
             let Some(action_b) = game.agents[1]
                 .actions
                 .iter()
-                .find(|action| action.id == *action_b_id)
+                .find(|action| action.id.as_str() == action_b_id.as_str())
             else {
                 return false;
             };
             let Some(transition) = state.transitions.iter().find(|candidate| {
-                candidate.action_a_id == *action_a_id
-                    && candidate.action_b_id == *action_b_id
+                candidate.action_a_id.as_str() == action_a_id.as_str()
+                    && candidate.action_b_id.as_str() == action_b_id.as_str()
             }) else {
                 return false;
             };
@@ -988,7 +988,7 @@ mod tests {
                 let Some(next_state) = game
                     .states
                     .iter()
-                    .find(|candidate| candidate.id == outcome.next_state_id)
+                    .find(|candidate| candidate.id.as_str() == outcome.next_state_id.as_str())
                 else {
                     return false;
                 };
