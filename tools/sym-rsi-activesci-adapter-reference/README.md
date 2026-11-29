@@ -15,6 +15,22 @@
 
 The paper/project page describes a larger benchmark (57 Chem and 45 GRN tasks, plus NewtonBench). The three public manifests pinned here do **not** establish a complete reproduction of those 57/45 task sets. This adapter labels the local coverage `PUBLIC_FIXTURE_SUBSET_ONLY`; it must never promote a paper-level reproduction claim without the full task package, evaluator, data rights and exact official splits.
 
+### Verified runner-to-manifest mapping at the pinned commit
+
+The pinned upstream runner source confirms which public task files the released scripts actually default to:
+- `scripts/run_chembench_llm_autoscilab_budget.py` defaults to `configs/noise_studies/chembench_llm_autoscilab_noise27.json` (27 entries).
+- `scripts/run_grn_prompt_budget.py` defaults to `configs/noise_studies/grnbench_prompt_noise18.json` (18 entries), then delegates to the GRN graph runner.
+- `scripts/run_llm_autoscilab_grn_graph_examples.py` defaults to `configs/grnbench_llm_autoscilab_examples.json` (five curated entries) when run directly.
+- `scripts/run_all_benchmarks.py` dispatches the family-specific runners and allows explicit manifest overrides.
+
+The README's “paper release” launcher therefore does not itself prove that the 57/45 task counts are present locally. The actual task input is the selected manifest path, and each run must record the exact manifest blob, entry IDs and count. These runner files and the launcher are now pinned in the adapter manifest alongside the fixture manifests and oracle source files.
+
+### Dependency and license provenance
+
+The upstream `THIRD_PARTY_LICENSES.md` is now pinned by Git blob SHA-1. It identifies NewtonBench (MIT), PySR and NOTEARS (Apache-2.0), GENIE3 and pcalg (GPL-2.0-or-later), and Qwen2.5-7B-Instruct (Apache-2.0); hosted model services have separate terms. This inventory is a provenance record, not a legal clearance for each dataset, benchmark artifact, package or model use. Dataset-level rights and third-party terms remain **NOT ADMITTED** until independently reviewed.
+
+The pinned `requirements.txt` uses lower-bounded versions (for example `numpy>=1.26`, `scipy>=1.11`, `pysr>=0.18`) rather than a complete dependency lock. A reproduction environment must therefore resolve and record exact package versions, transitive dependencies, OS/container image, compiler and model/API configuration separately. The Rust adapter does not import these Python packages and does not vendor the upstream Python implementation.
+
 All three fixture JSON files are pinned byte-for-byte using Git blob SHA-1, including Git's `blob <length>\\0` framing. The compatibility manifest separately pins the upstream commit, README, root LICENSE, both oracle source files and all three public manifests. Task-level dataset rights and the upstream third-party license inventory still require audit before any dataset/vendor reuse.
 
 ## Paradigm: distinguish mechanisms, not just fit curves
