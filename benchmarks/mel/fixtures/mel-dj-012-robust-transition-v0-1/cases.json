@@ -165,7 +165,8 @@
         "likelihood_status": "CalibratedInDomain",
         "net_decision_value": 25,
         "hard_budgets_feasible": true,
-        "receipt_bound": true
+        "receipt_bound": true,
+        "addresses_scenario_set_gap": false
       },
       "expected_disposition": "EvidenceAcquisitionRecommended",
       "expected_reason_codes": [
@@ -211,7 +212,8 @@
         "likelihood_status": "Uncalibrated",
         "net_decision_value": 25,
         "hard_budgets_feasible": true,
-        "receipt_bound": true
+        "receipt_bound": true,
+        "addresses_scenario_set_gap": false
       },
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
@@ -245,7 +247,8 @@
         "likelihood_status": "Invalid",
         "net_decision_value": 0,
         "hard_budgets_feasible": false,
-        "receipt_bound": false
+        "receipt_bound": false,
+        "addresses_scenario_set_gap": false
       },
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
@@ -370,6 +373,52 @@
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
         "joint_scenario_set_not_admitted_complete"
+      ]
+    },
+    {
+      "case_id": "incomplete-joint-set-with-gap-resolving-measurement",
+      "candidate_id": "candidate-incomplete-joint-set-with-gap-resolving-measurement",
+      "purpose": "incomplete_joint_scenario_set",
+      "scenario_set_status": "Incomplete",
+      "scenario_set_receipt_id": "synthetic-admission-incomplete-with-gap",
+      "requires_probability_based_selection": false,
+      "scenarios": [
+        {
+          "scenario_id": "omega-known-a",
+          "hypothesis_ids": [
+            "grid-a"
+          ],
+          "evidence_complete": true,
+          "hard_constraints_pass": true,
+          "required_claims_supported": true,
+          "failure_codes": [],
+          "soft_outcomes": {}
+        },
+        {
+          "scenario_id": "omega-known-b",
+          "hypothesis_ids": [
+            "grid-b"
+          ],
+          "evidence_complete": true,
+          "hard_constraints_pass": true,
+          "required_claims_supported": true,
+          "failure_codes": [],
+          "soft_outcomes": {}
+        }
+      ],
+      "measurement_offer": {
+        "action_id": "qualify-missing-grid-hypotheses",
+        "likelihood_status": "CalibratedInDomain",
+        "net_decision_value": 15,
+        "hard_budgets_feasible": true,
+        "addresses_scenario_set_gap": true,
+        "receipt_bound": true
+      },
+      "expected_disposition": "EvidenceAcquisitionRecommended",
+      "expected_reason_codes": [
+        "all_hard_resource_budgets_feasible",
+        "calibrated_measurement_has_positive_net_value",
+        "joint_scenario_set_incomplete"
       ]
     }
   ]
