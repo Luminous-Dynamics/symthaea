@@ -291,9 +291,9 @@ fn changed_and_preserved_paths(
     for path in paths {
         match (baseline.get(path), candidate.get(path)) {
             (Some(before), Some(after)) if before == after => {
-                preserved.push(path.clone());
+                preserved.push(path.to_string());
             }
-            _ => changed.push(path.clone()),
+            _ => changed.push(path.to_string()),
         }
     }
 
