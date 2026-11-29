@@ -442,7 +442,7 @@ mod tests {
             epsilon_lo_num: 1, epsilon_lo_den: 5, epsilon_num: 1, epsilon_den: 4,
             null_num: 1, alternative_num: 1, denominator: 2, expected_n: 0
         };
-        assert!(interval_frontier(0, 1, touching, 4096).unwrap().is_none());
+        assert!(interval_frontier(1, 5, touching, 4096).unwrap().is_none());
     }
 
     #[test]
