@@ -29,7 +29,7 @@ cargo test --locked
 cargo clippy --locked --all-targets -- -D warnings
 ```
 
-The repository CI workflow runs these commands with the pinned Rust 1.96.0 toolchain for changes to this crate.
+The repository CI workflow runs these commands with the pinned Rust 1.96.0 toolchain for changes to this crate and performs JSON parse/fixture-reference smoke checks for the public episode files. Those smoke checks are not a complete Draft 2020-12 schema-validation claim.
 
 ## Deliberate trust model
 
