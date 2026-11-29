@@ -7,7 +7,7 @@
 MEL-HEAR-012 (#14282) gives the intervention a strong provenance contract. It binds exact input/output bytes, transform parameters, implementation, environment, seed and sample scope. However, its own claim ceiling is correct: validating an intervention receipt does not show that the intervention produced the expected musical effect.
 
 MEL-HEAR-022 is the downstream evaluator between a validated intervention receipt and a musical claim. It consumes:
-- exact source and materialized output artifact identities;
+- exact source and materialized output artifact identities, with the intervention manifest's target-property identifier equal to the evaluated property;
 - upstream intervention manifest, execution receipt and validation report digests;
 - separately verified source/output evidence windows;
 - one task-indexed target property and canonical query;
@@ -100,7 +100,7 @@ It is one scalar property per case. Secondary properties and methods must be sep
 
 ## Known-answer and adversarial test plan
 
-The Rust source currently authors 22 tests:
+The Rust source currently authors 23 tests:
 - invariant interval inside the SESOI;
 - invariant interval outside the SESOI;
 - wide near-zero interval is ambiguous, not “same”;
@@ -111,7 +111,7 @@ The Rust source currently authors 22 tests:
 - equivariant interval contradicts map;
 - underpowered and OOD cases return NotEstimable;
 - margin registration after acquisition is rejected;
-- wrong output artifact and wrong measurement property are rejected;
+- wrong output artifact, manifest-target property substitution and wrong measurement property are rejected;
 - interval not containing the paired estimate is rejected;
 - inconsistent source/output/delta arithmetic is rejected;
 - deterministic report digest replay;
