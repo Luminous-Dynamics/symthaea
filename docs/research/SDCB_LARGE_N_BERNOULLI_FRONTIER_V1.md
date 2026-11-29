@@ -59,4 +59,4 @@ For interval-valued radius knowledge, this symmetric fixture uses the declared u
 - docs/research/SDCB_LARGE_N_BERNOULLI_FRONTIER_V1.json
 - docs/research/SDCB_LARGE_N_BERNOULLI_FRONTIER_V1.md
 
-Seven Rust tests are authored for BigNat operations, all seven exact frontier points, size/power/minimality, and overlap/upper-radius behavior. Compile/test and hosted CI remain pending.
+Eight Rust tests are authored for BigNat operations, all seven exact frontier points, size/power/minimality, overlap/upper-radius behavior, and an explicit RADIUS_UNRESOLVED outcome when the upper radius is missing. OVERLAP and missing radius remain distinct dispositions. Compile/test and hosted CI remain pending.
