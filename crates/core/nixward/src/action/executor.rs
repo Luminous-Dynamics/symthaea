@@ -668,7 +668,9 @@ impl NixOSExecutor {
         let expected_effect = ApprovalEffectClass::from(command.safety_level());
 
         let binding_matches =
-            current_binding.command_digest == command_digest
+            !current_binding.request_id.is_empty()
+                && claims.request_id == current_binding.request_id
+                && current_binding.command_digest == command_digest
                 && claims.command_digest == command_digest
                 && claims.target_identity_digest == current_binding.target_identity_digest
                 && claims.pre_state_digest == current_binding.pre_state_digest
@@ -1364,6 +1366,7 @@ mod tests {
             safety_level: SafetyLevel::SystemCritical,
         };
         let binding = ApprovalBinding {
+            request_id: "request-drift".into(),
             command_digest: ApprovalBinding::command_digest(&approved_command).unwrap(),
             target_identity_digest: blake3::hash(b"target").to_hex().to_string(),
             pre_state_digest: blake3::hash(b"pre-state").to_hex().to_string(),
@@ -1401,6 +1404,7 @@ mod tests {
             safety_level: SafetyLevel::ReadOnly,
         };
         let binding = ApprovalBinding {
+            request_id: "request-exact".into(),
             command_digest: ApprovalBinding::command_digest(&command).unwrap(),
             target_identity_digest: blake3::hash(b"target").to_hex().to_string(),
             pre_state_digest: blake3::hash(b"pre-state").to_hex().to_string(),
