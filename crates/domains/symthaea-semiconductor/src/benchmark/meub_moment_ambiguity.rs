@@ -952,6 +952,27 @@ mod tests {
             report.upper_witness_masses,
             vec![q(1, 8), q(0, 1), q(3, 4), q(0, 1), q(1, 8)]
         );
+        let lower_certificate = report.lower_dual_certificate.as_ref().unwrap();
+        assert_eq!(
+            lower_certificate.polynomial_coefficients,
+            [q(-1, 3), q(0, 1), q(1, 3)]
+        );
+        assert_eq!(lower_certificate.dual_objective, q(0, 1));
+        assert_eq!(
+            lower_certificate.per_support_slacks,
+            vec![q(0, 1), q(1, 3), q(1, 3), q(1, 3), q(0, 1)]
+        );
+        let upper_certificate = report.upper_dual_certificate.as_ref().unwrap();
+        assert_eq!(
+            upper_certificate.polynomial_coefficients,
+            [q(0, 1), q(0, 1), q(1, 4)]
+        );
+        assert_eq!(upper_certificate.dual_objective, q(1, 4));
+        assert_eq!(
+            upper_certificate.per_support_slacks,
+            vec![q(0, 1), q(1, 4), q(0, 1), q(1, 4), q(0, 1)]
+        );
+        assert!(verify_optimality_certificates_v1(&fixture_input(), &report).unwrap());
     }
 
     #[test]
