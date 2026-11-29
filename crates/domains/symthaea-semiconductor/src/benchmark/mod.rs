@@ -1,5 +1,6 @@
 //! Versioned benchmark protocols and independent scoring primitives.
 
+pub mod adaptive_observation_spc;
 pub mod binary_metrics;
 pub mod calibration_requalification;
 pub mod capacity_aware_feedback;
@@ -7,11 +8,11 @@ pub mod conformal_interval_builder;
 pub mod delayed_conformal_aci;
 pub mod dtco_manifest;
 pub mod label_consumption_guard;
+pub mod manufacturing_uncertainty_budget;
 pub mod metrology_audit;
 pub mod metrology_qualification_gate;
-pub mod adaptive_observation_spc;
-pub mod manufacturing_uncertainty_budget;
 pub mod metrology_semantics;
+pub mod adaptive_observation_spc;
 pub mod mf_acquisition;
 pub mod pair_manifest;
 pub mod process_event_graph;
@@ -79,19 +80,17 @@ pub use dtco_manifest::{
 };
 
 pub use adaptive_observation_spc::{
-    evaluate_aospc_bernoulli_v1, verify_aospc_bernoulli_report_v1,
-    AospcBernoulliInputV1, AospcBernoulliReportV1, AospcBenchmarkErrorV1,
-    AospcEvaluationStatusV1, AospcSelectionClassV1,
-    AOSPC_INPUT_SCHEMA_V1, AOSPC_REPORT_SCHEMA_V1,
+    AOSPC_INPUT_SCHEMA_V1, AOSPC_REPORT_SCHEMA_V1, AospcBernoulliInputV1,
+    AospcBernoulliReportV1, AospcBenchmarkErrorV1, AospcEvaluationStatusV1,
+    AospcSelectionClassV1, evaluate_aospc_bernoulli_v1, verify_aospc_bernoulli_report_v1,
 };
 
 pub use manufacturing_uncertainty_budget::{
-    evaluate_linear_uncertainty_v1, verify_linear_uncertainty_report_v1,
-    LinearUncertaintyInputV1, LinearUncertaintyReportV1,
-    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1,
-    MeubDependenceModelV1, MeubEvaluationStatusV1, MeubSourceContributionV1,
-    MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1,
-    MEUB_LINEAR_REPORT_SCHEMA_V1,
+    LinearUncertaintyInputV1, LinearUncertaintyReportV1, MEUB_COVARIANCE_REL_TOLERANCE_V1,
+    MEUB_LINEAR_INPUT_SCHEMA_V1, MEUB_LINEAR_REPORT_SCHEMA_V1,
+    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1, MeubDependenceModelV1,
+    MeubEvaluationStatusV1, MeubSourceContributionV1, evaluate_linear_uncertainty_v1,
+    verify_linear_uncertainty_report_v1,
 };
 
 pub use metrology_qualification_gate::{
