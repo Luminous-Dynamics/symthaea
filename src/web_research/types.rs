@@ -158,6 +158,15 @@ pub struct SourceExtractionMetadata {
     pub extracted_content_type: String,
 }
 
+/// Disposition for a source-local extraction record. Failed or empty
+/// parser attempts remain represented by AcquisitionReceipt outcomes and do
+/// not produce a SourceExtractionRecord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceParseDisposition {
+    ExtractedNonEmpty,
+}
+
 /// Report-local source extraction record. Raw response and parsed normalized
 /// text digests are distinct. Neither digest is asserted to be a durable
 /// custody reference or publisher-authentication proof.
@@ -180,6 +189,7 @@ pub struct SourceExtractionRecord {
     pub normalized_body_text: String,
     pub normalized_body_text_sha256: String,
     pub extractor_version: Option<String>,
+    pub parse_disposition: SourceParseDisposition,
     pub title: String,
     pub summary: String,
     pub metadata: SourceExtractionMetadata,
