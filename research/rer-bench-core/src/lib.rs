@@ -50,6 +50,7 @@ impl EvidenceArtifactRef {
     ) -> Result<&'a str, IntegrityError> {
         self.verify(body_text)?;
         let identity = span_identity_digest(
+            &self.artifact_id,
             &self.sha256,
             span.byte_start,
             span.byte_end,
@@ -94,6 +95,7 @@ impl ByteSpan {
         }
         let quote_sha256 = sha256_hex(quoted.as_bytes());
         let span_sha256 = span_identity_digest(
+            &artifact.artifact_id,
             &artifact.sha256,
             byte_start,
             byte_end,
@@ -104,13 +106,14 @@ impl ByteSpan {
 }
 
 fn span_identity_digest(
+    artifact_id: &str,
     artifact_sha256: &str,
     byte_start: usize,
     byte_end: usize,
     quote_sha256: &str,
 ) -> String {
     let identity = format!(
-        "rer-span-v1\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
+        "rer-span-v1\0{artifact_id}\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
     );
     sha256_hex(identity.as_bytes())
 }
@@ -187,6 +190,11 @@ impl ClaimSourceRelation {
             (_, None, _) => return Err(RelationError::ClassifiedMissingReceipt),
             (_, Some(_), None) => return Err(RelationError::ClassifierSpanMissing),
             (_, Some(receipt), Some(span)) => {
+                if receipt.classified_relation == ClaimRelationState::Unclassified
+                    || receipt.classified_relation != self.state
+                {
+                    return Err(RelationError::RelationOutputMismatch);
+                }
                 if receipt.claim_sha256 != sha256_hex(claim_statement.as_bytes()) {
                     return Err(RelationError::ClaimDigestMismatch);
                 }
@@ -231,6 +239,7 @@ pub enum RelationError {
     ClaimDigestMismatch,
     EvidencePrefixMismatch,
     SpanBindingMismatch,
+    RelationOutputMismatch,
     SpanNotBoundByClassifier,
     ClassifierSpanMissing,
     Integrity(IntegrityError),
@@ -267,7 +276,7 @@ pub struct IndependentAdjudicationReceipt {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AdjudicationError {
     MissingAuthorityOrReceipt,
-    AdjudicatorMatchesClassifier,
+    AuthorityMatchesClassifier,
     ClaimDigestMismatch,
     EvidencePrefixMismatch,
 }
@@ -286,8 +295,8 @@ impl IndependentAdjudicationReceipt {
         {
             return Err(AdjudicationError::MissingAuthorityOrReceipt);
         }
-        if classifier_id.is_some_and(|id| id == self.adjudicator_id) {
-            return Err(AdjudicationError::AdjudicatorMatchesClassifier);
+        if classifier_id.is_some_and(|id| id == self.authority_id) {
+            return Err(AdjudicationError::AuthorityMatchesClassifier);
         }
         if self.claim_sha256 != sha256_hex(claim_statement.as_bytes()) {
             return Err(AdjudicationError::ClaimDigestMismatch);
@@ -642,6 +651,20 @@ mod tests {
     }
 
     #[test]
+    fn identical_bytes_in_distinct_artifacts_have_distinct_span_identity() {
+        let body = "The same source sentence is captured twice.";
+        let first_artifact = EvidenceArtifactRef::capture("artifact-capture-a", body);
+        let second_artifact = EvidenceArtifactRef::capture("artifact-capture-b", body);
+        let start = body.find("same source sentence").unwrap();
+        let end = start + "same source sentence".len();
+        let first = ByteSpan::capture(&first_artifact, body, start, end).unwrap();
+        let second = ByteSpan::capture(&second_artifact, body, start, end).unwrap();
+        assert_eq!(first.quote_sha256, second.quote_sha256);
+        assert_eq!(first_artifact.sha256, second_artifact.sha256);
+        assert_ne!(first.span_sha256, second.span_sha256);
+    }
+
+    #[test]
     fn artifact_byte_mutation_is_detected() {
         let body = "A source statement with stable content.";
         let artifact = EvidenceArtifactRef::capture("a1", body);
@@ -700,6 +723,7 @@ mod tests {
             classifier: Some(ClassifierReceipt {
                 classifier_id: "semantic-classifier".into(),
                 classifier_version: "1".into(),
+                classified_relation: ClaimRelationState::Supports,
                 claim_sha256: sha256_hex(b"Claim one"),
                 evidence_prefix_sha256: "prefix-1".into(),
                 span_sha256: Some(span.span_sha256.clone()),
@@ -723,6 +747,7 @@ mod tests {
             classifier: Some(ClassifierReceipt {
                 classifier_id: "semantic-classifier".into(),
                 classifier_version: "1".into(),
+                classified_relation: ClaimRelationState::Supports,
                 claim_sha256: sha256_hex(b"Claim one"),
                 evidence_prefix_sha256: "prefix-1".into(),
                 span_sha256: None,
@@ -732,6 +757,31 @@ mod tests {
         assert_eq!(
             relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
             Err(RelationError::ClassifierSpanMissing)
+        );
+    }
+
+    #[test]
+    fn classifier_relation_label_cannot_be_rewritten_after_emission() {
+        let body = "A classified passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        let relation = ClaimSourceRelation {
+            claim_id: "c1".into(),
+            artifact_id: "a1".into(),
+            state: ClaimRelationState::Refutes,
+            classifier: Some(ClassifierReceipt {
+                classifier_id: "semantic-classifier".into(),
+                classifier_version: "1".into(),
+                classified_relation: ClaimRelationState::Supports,
+                claim_sha256: sha256_hex(b"Claim one"),
+                evidence_prefix_sha256: "prefix-1".into(),
+                span_sha256: Some(span.span_sha256.clone()),
+            }),
+            span: Some(span),
+        };
+        assert_eq!(
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
+            Err(RelationError::RelationOutputMismatch)
         );
     }
 
@@ -747,6 +797,7 @@ mod tests {
             classifier: Some(ClassifierReceipt {
                 classifier_id: "semantic-classifier".into(),
                 classifier_version: "1".into(),
+                classified_relation: ClaimRelationState::Supports,
                 claim_sha256: sha256_hex(b"Claim one"),
                 evidence_prefix_sha256: "prefix-1".into(),
                 span_sha256: Some("different-span".into()),
@@ -779,8 +830,8 @@ mod tests {
             Err(AdjudicationError::EvidencePrefixMismatch)
         );
         assert_eq!(
-            receipt.validate("Claim one", "prefix-1", Some("independent-reviewer")),
-            Err(AdjudicationError::AdjudicatorMatchesClassifier)
+            receipt.validate("Claim one", "prefix-1", Some("review-board")),
+            Err(AdjudicationError::AuthorityMatchesClassifier)
         );
     }
 
