@@ -5,12 +5,15 @@ on:
     paths:
       - "research/mel-dj-robust-transition-v0-1/**"
       - "benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/**"
+      - "benchmarks/mel/fixtures/mel-dj-013-counterfactual-interventions-v0-1/**"
       - "benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json"
+      - "benchmarks/mel/schemas/mel-dj-013-intervention-isolation-v0.1.schema.json"
       - ".github/workflows/mel-dj-012-robust-transition.yml"
   push:
     branches:
       - main
       - research/mel-dj-robust-transition-v0-1-2026-11-29
+      - research/mel-dj-counterfactual-interventions-v0-1-2026-11-29
     paths:
       - "research/mel-dj-robust-transition-v0-1/**"
       - "benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/**"

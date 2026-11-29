@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-dj-013-intervention-isolation-v0.1.schema.json",
+  "title": "MEL-DJ-013 Synthetic Counterfactual Intervention Fixture",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "fixture_kind",
+    "claim_ceiling",
+    "note",
+    "cases"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-dj-013-intervention-isolation-v0.1"
+    },
+    "fixture_kind": {
+      "const": "synthetic_exact_intervention_contract"
+    },
+    "claim_ceiling": {
+      "const": "intervention_isolation_correctness_only"
+    },
+    "note": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "case_id",
+          "intervention_id",
+          "baseline",
+          "candidate",
+          "target_control_path",
+          "dependency_paths",
+          "dependency_closure_receipt_id",
+          "expected_disposition",
+          "expected_error"
+        ],
+        "properties": {
+          "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "intervention_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "baseline": {
+            "$ref": "#/$defs/plan"
+          },
+          "candidate": {
+            "$ref": "#/$defs/plan"
+          },
+          "target_control_path": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "dependency_paths": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "dependency_closure_receipt_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "minLength": 1
+          },
+          "expected_disposition": {
+            "enum": [
+              "SingleControlIsolated",
+              "DeclaredDependencyGroup",
+              "NoOp",
+              null
+            ]
+          },
+          "expected_error": {
+            "enum": [
+              "DeclaredChangesMismatch",
+              "SourceDigestMismatch",
+              "RendererConfigMismatch",
+              "ScenarioSetReceiptMismatch",
+              "PlanDigestNotUpdated",
+              "NonControlPlanDigestMismatch",
+              "SourceSupportMismatch",
+              "RendererDigestMismatch",
+              "DecisionNotAdmissible",
+              "MissingConditionalSelectionReceipt",
+              "DecisionReceiptMissing",
+              "PlanDigestUnexpectedChange",
+              "SourceAssetMismatch",
+              null
+            ]
+          },
+          "expected_equivalent_to_case_id": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "plan_id",
+        "source_asset_id",
+        "source_digest",
+        "source_support_digest",
+        "intent_digest",
+        "analysis_evidence_digest",
+        "scenario_set_receipt_id",
+        "renderer_digest",
+        "renderer_config_digest",
+        "controls",
+        "decision_receipt_id",
+        "decision_disposition",
+        "conditional_selection_receipt_id",
+        "plan_digest",
+        "non_control_plan_digest"
+      ],
+      "properties": {
+        "plan_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_asset_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_support_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "intent_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "analysis_evidence_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scenario_set_receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "renderer_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "renderer_config_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "controls": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/controlValue"
+          }
+        },
+        "decision_receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_disposition": {
+          "enum": [
+            "RobustlyQualified",
+            "ConditionallyQualified",
+            "EvidenceAcquisitionRecommended",
+            "Abstained"
+          ]
+        },
+        "conditional_selection_receipt_id": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
+        },
+        "plan_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "non_control_plan_digest": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "controlValue": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "kind": {
+              "const": "integer"
+            },
+            "value": {
+              "type": "integer"
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "flag"
+            },
+            "value": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "text"
+            },
+            "value": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "value"
+          ],
+          "properties": {
+            "kind": {
+              "const": "digest"
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}
