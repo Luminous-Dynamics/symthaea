@@ -1008,6 +1008,97 @@ mod tests {
         true
     }
 
+    fn independent_reference_joint_action_viable(
+        game: &TwoAgentGame,
+        state: &OperationalState,
+        action_a_id: &str,
+        action_b_id: &str,
+    ) -> bool {
+        if !state.admissible {
+            return false;
+        }
+        let Some(action_a) = game.agents[0]
+            .actions
+            .iter()
+            .find(|action| action.id.as_str() == action_a_id)
+        else {
+            return false;
+        };
+        let Some(action_b) = game.agents[1]
+            .actions
+            .iter()
+            .find(|action| action.id.as_str() == action_b_id)
+        else {
+            return false;
+        };
+        let Some(transition) = state.transitions.iter().find(|candidate| {
+            candidate.action_a_id.as_str() == action_a_id
+                && candidate.action_b_id.as_str() == action_b_id
+        }) else {
+            return false;
+        };
+        let Some(fixed_debit) = state
+            .maintenance_cost_units
+            .checked_add(action_a.cost_units)
+            .and_then(|value| value.checked_add(action_b.cost_units))
+        else {
+            return false;
+        };
+        for outcome in &transition.outcomes {
+            let Some(next_state) = game
+                .states
+                .iter()
+                .find(|candidate| candidate.id.as_str() == outcome.next_state_id.as_str())
+            else {
+                return false;
+            };
+            let Some(total_debit) = fixed_debit.checked_add(outcome.resource_debit_units) else {
+                return false;
+            };
+            if !next_state.terminal
+                || !next_state.admissible
+                || total_debit > game.budget_limit_units
+                || game.budget_limit_units - total_debit
+                    < game.minimum_terminal_reserve_units
+            {
+                return false;
+            }
+        }
+        true
+    }
+
+    fn independent_reference_centralized_by_state(
+        game: &TwoAgentGame,
+    ) -> BTreeMap<String, bool> {
+        let mut groups: BTreeMap<&str, Vec<&OperationalState>> = BTreeMap::new();
+        for state in game.states.iter().filter(|state| !state.terminal) {
+            groups
+                .entry(state.central_observation_id.as_str())
+                .or_default()
+                .push(state);
+        }
+
+        let mut result = BTreeMap::new();
+        for states in groups.values() {
+            let group_viable = game.agents[0].actions.iter().any(|action_a| {
+                game.agents[1].actions.iter().any(|action_b| {
+                    states.iter().all(|state| {
+                        independent_reference_joint_action_viable(
+                            game,
+                            state,
+                            action_a.id.as_str(),
+                            action_b.id.as_str(),
+                        )
+                    })
+                })
+            });
+            for state in states {
+                result.insert(state.id.clone(), group_viable);
+            }
+        }
+        result
+    }
+
     fn independent_reference_has_decentralized_policy(game: &TwoAgentGame) -> bool {
         let policies_a = independent_reference_policies(game, 0);
         let policies_b = independent_reference_policies(game, 1);
@@ -1170,12 +1261,19 @@ mod tests {
                             let implementation = input
                                 .solve_two_agent_one_step()
                                 .expect("valid parameterized game");
-                            let independent =
+                            let independent_central =
+                                independent_reference_centralized_by_state(&input);
+                            let independent_decentralized =
                                 independent_reference_has_decentralized_policy(&input);
                             assert_eq!(
+                                implementation.centralized_viable_by_state,
+                                independent_central,
+                                "centralized reference: delay={message_delay}, budget={budget}, reserve={reserve}, central_alias={common_central_observation}, shared_action={same_action_works}"
+                            );
+                            assert_eq!(
                                 implementation.all_initial_states_decentralized_viable,
-                                independent,
-                                "delay={message_delay}, budget={budget}, reserve={reserve}, central_alias={common_central_observation}, shared_action={same_action_works}"
+                                independent_decentralized,
+                                "decentralized reference: delay={message_delay}, budget={budget}, reserve={reserve}, central_alias={common_central_observation}, shared_action={same_action_works}"
                             );
                         }
                     }
