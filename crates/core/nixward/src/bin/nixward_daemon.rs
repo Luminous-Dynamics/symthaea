@@ -46,6 +46,169 @@ use symthaea_core::hdc::ContinuousHV;
 #[cfg(feature = "observability")]
 use nixward::observability::{Metrics, PhaseTimer, init_tracing};
 
+fn approval_request_id() -> Result<String, String> {
+    let mut bytes = [0_u8; 16];
+    getrandom::getrandom(&mut bytes).map_err(|error| error.to_string())?;
+    Ok(bytes.iter().map(|byte| format!("{byte:02x}")).collect())
+}
+
+fn collect_nixos_config_digest(
+    root: &std::path::Path,
+) -> Result<String, String> {
+    fn walk(
+        root: &std::path::Path,
+        current: &std::path::Path,
+        records: &mut Vec<(String, String)>,
+        total_bytes: &mut usize,
+    ) -> Result<(), String> {
+        if records.len() >= 2048 {
+            return Err("NixOS config tree exceeds the 2048-entry approval limit".into());
+        }
+        let mut entries = std::fs::read_dir(current)
+            .map_err(|error| format!("cannot read {}: {error}", current.display()))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|error| format!("cannot enumerate {}: {error}", current.display()))?;
+        entries.sort_by_key(|entry| entry.file_name());
+
+        for entry in entries {
+            let path = entry.path();
+            let relative = path
+                .strip_prefix(root)
+                .map_err(|error| error.to_string())?
+                .to_string_lossy()
+                .into_owned();
+            let metadata = std::fs::symlink_metadata(&path)
+                .map_err(|error| format!("cannot inspect {}: {error}", path.display()))?;
+
+            if metadata.file_type().is_symlink() {
+                let target = std::fs::read_link(&path)
+                    .map_err(|error| format!("cannot read symlink {}: {error}", path.display()))?;
+                records.push((relative, format!("symlink:{}", target.to_string_lossy())));
+            } else if metadata.is_dir() {
+                records.push((relative.clone(), "directory".into()));
+                walk(root, &path, records, total_bytes)?;
+            } else if metadata.is_file() {
+                let length = metadata.len() as usize;
+                if length > 2 * 1024 * 1024
+                    || total_bytes.saturating_add(length) > 32 * 1024 * 1024
+                {
+                    return Err("NixOS config tree exceeds the 32 MiB approval digest budget".into());
+                }
+                let bytes = std::fs::read(&path)
+                    .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+                *total_bytes += bytes.len();
+                records.push((relative, blake3::hash(&bytes).to_hex().to_string()));
+            } else {
+                return Err(format!(
+                    "unsupported filesystem object in NixOS config tree: {}",
+                    path.display()
+                ));
+            }
+
+            if records.len() >= 2048 {
+                return Err("NixOS config tree exceeds the 2048-entry approval limit".into());
+            }
+        }
+        Ok(())
+    }
+
+    let metadata = std::fs::symlink_metadata(root)
+        .map_err(|error| format!("cannot inspect {}: {error}", root.display()))?;
+    if metadata.file_type().is_symlink() || !metadata.is_dir() {
+        return Err("NixOS configuration root must be a real directory".into());
+    }
+
+    let mut records = Vec::new();
+    let mut total_bytes = 0usize;
+    walk(root, root, &mut records, &mut total_bytes)?;
+    let encoded = serde_json::to_vec(&records).map_err(|error| error.to_string())?;
+    Ok(blake3::hash(&encoded).to_hex().to_string())
+}
+
+fn target_identity_digest() -> Result<String, String> {
+    let hostname = std::fs::read_to_string("/etc/hostname")
+        .map_err(|error| format!("cannot read /etc/hostname: {error}"))?
+        .trim()
+        .to_string();
+    let os_release = std::fs::read_to_string("/etc/os-release")
+        .map_err(|error| format!("cannot read /etc/os-release: {error}"))?;
+    let current_system = std::fs::read_link("/run/current-system")
+        .map_err(|error| format!("cannot resolve /run/current-system: {error}"))?
+        .to_string_lossy()
+        .into_owned();
+    let nixos_config_digest =
+        collect_nixos_config_digest(std::path::Path::new("/etc/nixos"))?;
+
+    let identity = serde_json::json!({
+        "hostname": hostname,
+        "architecture": std::env::consts::ARCH,
+        "operating_system": std::env::consts::OS,
+        "os_release": os_release,
+        "current_system": current_system,
+        "nixos_config_digest": nixos_config_digest,
+    });
+    let encoded = serde_json::to_vec(&identity).map_err(|error| error.to_string())?;
+    Ok(blake3::hash(&encoded).to_hex().to_string())
+}
+
+fn pre_state_digest(
+    snapshot: &nixward::encoding::system_state_encoder::SystemStateSnapshot,
+) -> Result<String, String> {
+    let services: Vec<_> = snapshot
+        .services
+        .iter()
+        .map(|(name, state)| (name.clone(), format!("{state:?}")))
+        .collect();
+    let mut packages = snapshot.packages.clone();
+    packages.sort();
+    let mut config_options = snapshot.config_options.clone();
+    config_options.sort();
+    let state = serde_json::json!({
+        "services": services,
+        "packages": packages,
+        "generation": snapshot.generation,
+        "store_size_bytes": snapshot.store_size_bytes,
+        "store_path_count": snapshot.store_path_count,
+        "config_options": config_options,
+    });
+    let encoded = serde_json::to_vec(&state).map_err(|error| error.to_string())?;
+    Ok(blake3::hash(&encoded).to_hex().to_string())
+}
+
+fn build_approval_binding(
+    request_id: String,
+    command: &nixward::action::executor::NixOSCommand,
+    patch_tweak: &Option<(String, String, String)>,
+    snapshot: &nixward::encoding::system_state_encoder::SystemStateSnapshot,
+) -> Result<ApprovalBinding, String> {
+    let command_digest = ApprovalBinding::command_digest(command)
+        .map_err(|error| format!("cannot digest typed command: {error}"))?;
+    let target_identity_digest = target_identity_digest()?;
+    let pre_state_digest = pre_state_digest(snapshot)?;
+    let diff_material = serde_json::to_vec(&(command, patch_tweak))
+        .map_err(|error| format!("cannot encode proposed diff: {error}"))?;
+    let proposed_diff_digest = blake3::hash(&diff_material).to_hex().to_string();
+
+    Ok(ApprovalBinding {
+        request_id,
+        command_digest,
+        target_identity_digest,
+        pre_state_digest,
+        proposed_diff_digest,
+        effect_class: ApprovalEffectClass::from(command.safety_level()),
+    })
+}
+
+fn effect_class_wire(value: ApprovalEffectClass) -> &'static str {
+    match value {
+        ApprovalEffectClass::ReadOnly => "read_only",
+        ApprovalEffectClass::UserModify => "user_modify",
+        ApprovalEffectClass::SystemModify => "system_modify",
+        ApprovalEffectClass::SystemCritical => "system_critical",
+        ApprovalEffectClass::Destructive => "destructive",
+    }
+}
+
 /// Mutable daemon state collected across cycles.
 struct DaemonState {
     codebook: NixCodebook,
