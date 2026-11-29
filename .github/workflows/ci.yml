@@ -1738,3 +1738,42 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
       - name: Run gitleaks
         run: gitleaks detect --source . --config .gitleaks.toml --verbose --exit-code 1
+
+  # Draft-PR-safe exact-head qualifier for the independent Melothaea effect evaluator.
+  # This remains runnable while ordinary draft CI jobs are intentionally skipped.
+  mel-hear-022-property-effect:
+    name: MEL-HEAR-022 Property-Effect Evaluator
+    if: github.event_name == 'pull_request' && startsWith(github.event.pull_request.head.ref, 'research/mel-hear-022-property-effect-evaluator-v0-1-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: research/melothaea-property-effect-evaluator-v0-1
+    steps:
+      - name: Check out exact pull-request head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify checked-out commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha }}"
+          test "$actual" = "$expected"
+          printf 'MEL_HEAR_022_HEAD=%s\\n' "$actual" >> "$GITHUB_ENV"
+      - name: Install pinned Rust 1.96.0
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check evaluator formatting
+        run: cargo fmt --all -- --check
+      - name: Run locked evaluator tests
+        run: cargo test --locked --all-targets
+      - name: Run warnings-denied Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Replay synthetic pulse-rate fixture
+        run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json
