@@ -16,7 +16,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
 
-The current reference suite contains 20 deterministic unit tests.
+The current reference suite contains 22 deterministic unit tests.
 
 ## Run
 
