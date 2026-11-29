@@ -61,3 +61,6 @@ jobs:
           cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::timeout_stops_plan_without_rollback_or_following_mutations
           cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::nonzero_mutation_exit_stops_plan_for_reconciliation
           cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::completed_step_indices_do_not_assume_a_completed_prefix
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::test_dry_run_plan_execution
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::test_noncritical_failure_continues
+          cargo +1.96.0 test --locked -p nixward --lib action::plan_executor::tests::test_empty_plan_succeeds
