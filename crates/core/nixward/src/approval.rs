@@ -51,6 +51,9 @@ impl From<SafetyLevel> for ApprovalEffectClass {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ApprovalBinding {
+    /// Unique daemon-issued request ID; prevents receipt substitution between
+    /// otherwise-identical approval requests.
+    pub request_id: String,
     pub command_digest: String,
     pub target_identity_digest: String,
     pub pre_state_digest: String,
@@ -66,6 +69,9 @@ impl ApprovalBinding {
     }
 
     fn validate(&self) -> Result<(), ApprovalError> {
+        if self.request_id.is_empty() || self.request_id.len() > 128 {
+            return Err(ApprovalError::InvalidRequestId);
+        }
         validate_digest("command_digest", &self.command_digest)?;
         validate_digest("target_identity_digest", &self.target_identity_digest)?;
         validate_digest("pre_state_digest", &self.pre_state_digest)?;
@@ -79,6 +85,7 @@ impl ApprovalBinding {
 #[serde(deny_unknown_fields)]
 pub struct ApprovalClaims {
     pub version: u32,
+    pub request_id: String,
     pub command_digest: String,
     pub target_identity_digest: String,
     pub pre_state_digest: String,
@@ -222,6 +229,7 @@ impl ApprovalSigner {
 
         let claims = ApprovalClaims {
             version: APPROVAL_RECEIPT_VERSION,
+            request_id: binding.request_id.clone(),
             command_digest: binding.command_digest.clone(),
             target_identity_digest: binding.target_identity_digest.clone(),
             pre_state_digest: binding.pre_state_digest.clone(),
@@ -291,6 +299,9 @@ impl ApprovalVerifier {
 
         if claims.version != APPROVAL_RECEIPT_VERSION {
             return Err(ApprovalError::UnsupportedVersion(claims.version));
+        }
+        if claims.request_id != expected.request_id {
+            return Err(ApprovalError::RequestIdMismatch);
         }
         validate_digest("command_digest", &claims.command_digest)?;
         validate_digest("target_identity_digest", &claims.target_identity_digest)?;
@@ -389,6 +400,10 @@ pub enum ApprovalError {
     InvalidSignatureEncoding,
     #[error("approval signature verification failed")]
     InvalidSignature,
+    #[error("approval request ID does not match the pending request")]
+    RequestIdMismatch,
+    #[error("approval request ID is invalid")]
+    InvalidRequestId,
     #[error("approval command digest does not match the pending command")]
     CommandMismatch,
     #[error("approval target identity does not match the current target")]
@@ -541,6 +556,7 @@ mod tests {
 
     fn binding() -> ApprovalBinding {
         ApprovalBinding {
+            request_id: "request-001".into(),
             command_digest: blake3::hash(b"typed command").to_hex().to_string(),
             target_identity_digest: blake3::hash(b"target identity").to_hex().to_string(),
             pre_state_digest: blake3::hash(b"pre-state").to_hex().to_string(),
@@ -616,6 +632,13 @@ mod tests {
         let verifier = verifier(&dir, &signer);
         let binding = binding();
         let receipt = receipt(&signer, &binding);
+
+        let mut changed = binding.clone();
+        changed.request_id = "different-request".into();
+        assert!(matches!(
+            verifier.verify_and_consume(&receipt, &changed, 1_010),
+            Err(ApprovalError::RequestIdMismatch)
+        ));
 
         let mut changed = binding.clone();
         changed.command_digest = blake3::hash(b"different command").to_hex().to_string();
