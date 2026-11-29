@@ -80,6 +80,12 @@ nixpkgs_revision="$(nix --extra-experimental-features "nix-command flakes" eval 
 corpus_sha="$(sha256sum research/nixward-benchmark-v0.1/scenarios/benchmark-seed-v0.1.json | awk '{print $1}')"
 oracle_sha="$(sha256sum nix/tests/nixward-benchmark-private-db-vm.nix | awk '{print $1}')"
 run_id="$repo_commit-$candidate_sha"
+inputs_archive="$receipt.inputs.json"
+
+# Trusted acquisition phase: archive only the sources named by flake.lock
+# before entering the restricted candidate-evaluation phase.
+nix --extra-experimental-features "nix-command flakes" flake archive --json . >"$inputs_archive"
+inputs_archive_sha="$(sha256sum "$inputs_archive" | awk '{print $1}')"
 
 {
   echo "NWB-NET-001 candidate sha256: $candidate_sha"
@@ -106,6 +112,7 @@ drv_path="$(
   nix --extra-experimental-features "nix-command flakes" \
     --option restrict-eval true \
     --option pure-eval true \
+    --option allow-import-from-derivation false \
     --option allowed-uris "" \
     --option allow-unsafe-native-code-during-evaluation false \
     eval --raw --apply "$eval_apply" \
@@ -123,6 +130,7 @@ if ((eval_status == 0)); then
   set +e
   nix --extra-experimental-features "nix-command flakes" \
     --option restrict-eval true \
+    --option allow-import-from-derivation false \
     --option allowed-uris "" \
     --option allow-unsafe-native-code-during-evaluation false \
     --option sandbox true \
@@ -182,8 +190,10 @@ cat >"$receipt" <<EOF
   "nix_version": "$nix_version",
   "nixpkgs_revision": "$nixpkgs_revision",
   "flake_lock_sha256": "$lock_sha",
+  "inputs_archive_sha256": "$inputs_archive_sha",
   "evaluation_restricted": true,
   "evaluation_pure": true,
+  "import_from_derivation_disabled": true,
   "build_sandbox_enabled": $build_sandbox_receipt,
   "allowed_uris": [],
   "expected_outcome": "$expected",

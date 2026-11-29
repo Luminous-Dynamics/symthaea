@@ -23,8 +23,10 @@
     "nix_version",
     "nixpkgs_revision",
     "flake_lock_sha256",
+    "inputs_archive_sha256",
     "evaluation_restricted",
     "evaluation_pure",
+    "import_from_derivation_disabled",
     "build_sandbox_enabled",
     "allowed_uris",
     "expected_outcome",
@@ -164,6 +166,13 @@
         "type": "string",
         "minLength": 1
       }
+    },
+    "inputs_archive_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "import_from_derivation_disabled": {
+      "const": true
     }
   }
 }
