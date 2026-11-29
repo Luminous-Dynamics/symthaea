@@ -33,14 +33,20 @@
         "additionalProperties": false,
         "required": [
           "case_id",
+          "candidate_id",
           "purpose",
-          "joint_scenarios",
-          "measurement",
+          "requires_probability_based_selection",
+          "scenarios",
+          "measurement_offer",
           "expected_disposition",
           "expected_reason_codes"
         ],
         "properties": {
           "case_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "candidate_id": {
             "type": "string",
             "minLength": 1
           },
@@ -56,7 +62,10 @@
               "determinism"
             ]
           },
-          "joint_scenarios": {
+          "requires_probability_based_selection": {
+            "type": "boolean"
+          },
+          "scenarios": {
             "type": "array",
             "minItems": 1,
             "items": {
@@ -65,8 +74,11 @@
               "required": [
                 "scenario_id",
                 "hypothesis_ids",
+                "evidence_complete",
                 "hard_constraints_pass",
-                "required_claims_supported"
+                "required_claims_supported",
+                "failure_codes",
+                "soft_outcomes"
               ],
               "properties": {
                 "scenario_id": {
@@ -82,42 +94,73 @@
                     "minLength": 1
                   }
                 },
+                "evidence_complete": {
+                  "type": "boolean"
+                },
                 "hard_constraints_pass": {
                   "type": "boolean"
                 },
                 "required_claims_supported": {
                   "type": "boolean"
                 },
-                "failure_code": {
-                  "type": "string"
+                "failure_codes": {
+                  "type": "array",
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "soft_outcomes": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "integer"
+                  }
                 }
               }
             }
           },
-          "measurement": {
-            "type": "object",
-            "additionalProperties": false,
-            "required": [
-              "status",
-              "positive_decision_value",
-              "hard_budgets_feasible"
-            ],
-            "properties": {
-              "status": {
-                "enum": [
-                  "not_requested",
-                  "calibrated_in_domain",
-                  "uncalibrated",
-                  "invalid"
-                ]
+          "measurement_offer": {
+            "oneOf": [
+              {
+                "type": "null"
               },
-              "positive_decision_value": {
-                "type": "boolean"
-              },
-              "hard_budgets_feasible": {
-                "type": "boolean"
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "action_id",
+                  "likelihood_status",
+                  "net_decision_value",
+                  "hard_budgets_feasible",
+                  "receipt_bound"
+                ],
+                "properties": {
+                  "action_id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "likelihood_status": {
+                    "enum": [
+                      "NotUsed",
+                      "CalibratedInDomain",
+                      "Uncalibrated",
+                      "OutOfDomain",
+                      "Invalid"
+                    ]
+                  },
+                  "net_decision_value": {
+                    "type": "integer"
+                  },
+                  "hard_budgets_feasible": {
+                    "type": "boolean"
+                  },
+                  "receipt_bound": {
+                    "type": "boolean"
+                  }
+                }
               }
-            }
+            ]
           },
           "expected_disposition": {
             "enum": [
