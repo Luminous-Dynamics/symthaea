@@ -320,7 +320,7 @@ fn validate_family(
     {
         return Err(BundleError::InvalidFamilyAlpha);
     }
-    if family.registered_at_unix_ms == 0 || family.registered_at_unix_ms > max_acquired_at {
+    if family.registered_at_unix_ms == 0 || family.registered_at_unix_ms >= max_acquired_at {
         return Err(BundleError::FamilyRegistrationAfterMeasurement);
     }
 
@@ -783,7 +783,7 @@ mod tests {
 
     #[test]
     fn duplicate_member_ids_are_rejected() {
-        let mut first = preserve_member("same", "chord_quality", "supported_invariant");
+        let first = preserve_member("same", "chord_quality", "supported_invariant");
         let mut second = preserve_member("same", "groove_ratio", "supported_invariant");
         second.member_id = first.member_id.clone();
         let bundle = bundle(vec![first, second], ClaimModeV1::Exploratory);
