@@ -687,7 +687,7 @@ mod tests {
     #[test]
     fn missing_exact_history_never_falls_back_to_marginal_independence() {
         let mut request = fixture().shared_noise_correlated;
-        request.observations[0].outcome_id = "other_outcome".to_owned();
+        request.observations[0].outcome_id = "o1".to_owned();
         assert_eq!(replay(&request).unwrap_err(), EvidenceError::UnmodeledHistory);
     }
 
@@ -727,7 +727,7 @@ mod tests {
     #[test]
     fn impossible_observation_is_retained_as_contradiction_without_renormalization() {
         let mut request = fixture().duplicate_probe;
-        request.observations[1].outcome_id = "impossible".to_owned();
+        request.observations[1].outcome_id = "o1".to_owned();
         let report = replay(&request).unwrap();
         assert_eq!(report.report.status, ReplayStatusV1::LikelihoodContradiction);
         assert_eq!(report.report.steps.len(), 2);
