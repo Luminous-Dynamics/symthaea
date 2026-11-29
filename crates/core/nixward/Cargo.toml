@@ -31,6 +31,8 @@ symthaea-core = { path = "../symthaea-core" }
 tree-sitter = { workspace = true, optional = true }
 tree-sitter-nix = { workspace = true, optional = true }
 tokio = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+getrandom = { workspace = true, optional = true }
 
 # WASM-safe
 blake3 = { workspace = true }
@@ -81,7 +83,7 @@ harness = false
 [features]
 default = ["native"]
 # Native: includes parser (tree-sitter), filesystem ops, async (tokio), SQLite
-native = ["nix", "rusqlite", "tree-sitter", "tree-sitter-nix", "tokio"]
+native = ["nix", "rusqlite", "tree-sitter", "tree-sitter-nix", "tokio", "dep:ed25519-dalek", "dep:getrandom"]
 # WASM-safe subset: sovereign_config, sovereign_conversation, app_database, encoding, mind
 # Use: nixward = { default-features = false }
 cli = ["clap", "clap_complete", "native"]

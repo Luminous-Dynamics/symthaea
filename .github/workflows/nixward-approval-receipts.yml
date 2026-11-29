@@ -1,0 +1,44 @@
+name: NixWard signed approval receipts
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "crates/core/nixward/src/approval.rs"
+      - "crates/core/nixward/src/lib.rs"
+      - "crates/core/nixward/Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/nixward-approval-receipts.yml"
+  push:
+    branches:
+      - "feat/nixward-signed-approval-receipts-v0-1-20261129"
+    paths:
+      - "crates/core/nixward/src/approval.rs"
+      - "crates/core/nixward/src/lib.rs"
+      - "crates/core/nixward/Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/nixward-approval-receipts.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nixward-approval-receipts
+  cancel-in-progress: true
+
+jobs:
+  approval-receipts:
+    name: signed-approval-receipts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+      - name: Check formatting
+        run: rustfmt +1.96.0 --check --edition 2024 crates/core/nixward/src/approval.rs crates/core/nixward/src/lib.rs
+      - name: Run approval receipt tests
+        run: cargo +1.96.0 test --locked -p nixward --lib approval::tests

@@ -68,6 +68,10 @@ pub mod plugin;
 #[cfg(feature = "native")]
 pub mod support;
 
+/// Signed, target-bound, replay-resistant operator approval receipts.
+#[cfg(feature = "native")]
+pub mod approval;
+
 /// Daemon ↔ TUI inter-process communication
 pub mod ipc;
 
