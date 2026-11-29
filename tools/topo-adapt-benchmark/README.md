@@ -126,9 +126,10 @@ or a production message runtime. Message costs in this reference are explicit
 model inputs; the existing sequential replay still treats message-byte traces
 as unmeasured until a real adapter supplies them.
 
-Eight unit tests are authored for information asymmetry, timely and late
+Ten unit tests are authored for information asymmetry, timely and late
 messages, terminal reserve protection, zero-communication policies, centralized
-observation aliasing, adversarial unsafe outcomes and invalid successors.
+observation aliasing, adversarial unsafe outcomes, invalid successors,
+cumulative action/maintenance/disturbance debits and input-order invariance.
 
 Run:
 
