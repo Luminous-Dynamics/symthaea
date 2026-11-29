@@ -675,6 +675,7 @@ mod tests {
         ClaimMemberV1 {
             member_id: id.to_owned(),
             property_id: property.to_owned(),
+            canonical_property_query_sha256: canonical_property_query(property),
             role: MemberRoleV1::Preserve,
             required: true,
             scalar_report: scalar_report(property, ExpectedEffectV1::Invariant, disposition_case),
