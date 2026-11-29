@@ -129,9 +129,8 @@ as unmeasured until a real adapter supplies them.
 Eleven unit tests are authored for information asymmetry, timely and late
 messages, terminal reserve protection, zero-communication policies, centralized
 observation aliasing, adversarial unsafe outcomes, invalid successors,
-cumulative action/maintenance/disturbance debits, input-order invariance and an
-independently written exhaustive policy-table cross-check over a tiny parameter
-sweep.
+cumulative action/maintenance/disturbance debits, input-order invariance and independently written exhaustive centralized and decentralized policy-table
+cross-checks over a tiny parameter sweep.
 
 Run:
 
