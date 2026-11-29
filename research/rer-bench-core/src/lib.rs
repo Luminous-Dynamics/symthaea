@@ -362,11 +362,15 @@ impl DecisionUsabilityAssessment {
 pub struct SourceLineage {
     pub artifact_id: String,
     pub origin_family: Option<String>,
+    /// Known common-cause dependencies such as a shared dataset, press release,
+    /// laboratory, instrument, authoring source or upstream analysis.
+    pub shared_dependencies: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SourceFamilyRelation {
     SameKnownFamily,
+    SharedKnownDependency,
     DifferentKnownFamilies,
     Unknown,
 }
@@ -377,6 +381,12 @@ pub fn compare_source_families(
 ) -> SourceFamilyRelation {
     match (left.origin_family.as_deref(), right.origin_family.as_deref()) {
         (Some(a), Some(b)) if a == b => SourceFamilyRelation::SameKnownFamily,
+        _ if !left
+            .shared_dependencies
+            .is_disjoint(&right.shared_dependencies) =>
+        {
+            SourceFamilyRelation::SharedKnownDependency
+        }
         (Some(_), Some(_)) => SourceFamilyRelation::DifferentKnownFamilies,
         _ => SourceFamilyRelation::Unknown,
     }
@@ -728,6 +738,41 @@ mod tests {
     }
 
     #[test]
+    fn truth_adjudication_does_not_imply_decision_usability() {
+        let truth = IndependentAdjudicationReceipt {
+            adjudicator_id: "independent-reviewer".into(),
+            authority_id: "review-board".into(),
+            claim_sha256: sha256_hex(b"Water source is potable"),
+            evidence_prefix_sha256: "prefix-1".into(),
+            evidence_receipt_ref: "receipt-123".into(),
+            adjudicated_at: "2026-11-29T00:00:00Z".into(),
+            verdict: TruthVerdict::Supported,
+        };
+        truth
+            .validate("Water source is potable", "prefix-1", Some("classifier-v1"))
+            .unwrap();
+
+        let usability = DecisionUsabilityAssessment {
+            decision_scope_id: "municipal-drinking-water-release".into(),
+            policy_id: "public-health-high-consequence-v1".into(),
+            evidence_prefix_sha256: "prefix-1".into(),
+            assessed_at: "2026-11-29T00:01:00Z".into(),
+            state: DecisionUsabilityState::Insufficient,
+            reason_code: "REQUIRED_CONTAMINANT_PANEL_MISSING".into(),
+        };
+        assert_eq!(
+            usability.validate(
+                "municipal-drinking-water-release",
+                "public-health-high-consequence-v1",
+                "prefix-1"
+            ),
+            Ok(())
+        );
+        assert_eq!(truth.verdict, TruthVerdict::Supported);
+        assert_eq!(usability.state, DecisionUsabilityState::Insufficient);
+    }
+
+    #[test]
     fn decision_usability_is_decision_policy_and_prefix_scoped() {
         let assessment = DecisionUsabilityAssessment {
             decision_scope_id: "decision-water-safety".into(),
@@ -756,6 +801,7 @@ mod tests {
         let a = SourceLineage {
             artifact_id: "a".into(),
             origin_family: Some("wire-service".into()),
+            shared_dependencies: BTreeSet::new(),
         };
         let syndicated = SourceLineage {
             artifact_id: "b".into(),
@@ -764,6 +810,7 @@ mod tests {
         let unknown = SourceLineage {
             artifact_id: "c".into(),
             origin_family: None,
+            shared_dependencies: BTreeSet::new(),
         };
         assert_eq!(
             compare_source_families(&a, &syndicated),
@@ -776,10 +823,25 @@ mod tests {
         let other_family = SourceLineage {
             artifact_id: "d".into(),
             origin_family: Some("independent-journal".into()),
+            shared_dependencies: BTreeSet::new(),
         };
         assert_eq!(
             compare_source_families(&a, &other_family),
             SourceFamilyRelation::DifferentKnownFamilies
+        );
+        let shared_dataset = SourceLineage {
+            artifact_id: "e".into(),
+            origin_family: Some("journal-two".into()),
+            shared_dependencies: BTreeSet::from(["dataset-42".into()]),
+        };
+        let upstream_copy = SourceLineage {
+            artifact_id: "f".into(),
+            origin_family: Some("journal-three".into()),
+            shared_dependencies: BTreeSet::from(["dataset-42".into()]),
+        };
+        assert_eq!(
+            compare_source_families(&shared_dataset, &upstream_copy),
+            SourceFamilyRelation::SharedKnownDependency
         );
     }
 
