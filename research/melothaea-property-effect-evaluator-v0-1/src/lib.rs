@@ -440,6 +440,12 @@ fn validate_case(case: &PropertyEffectCaseV1) -> Result<(), EvaluationError> {
         {
             return Err(EvaluationError::InvalidStatisticalSummary);
         }
+        if case.expected_effect == ExpectedEffectV1::Equivariant {
+            let expected = case.decision_rule.expected_delta.ok_or(EvaluationError::InvalidDecisionRule)?;
+            if !(low - expected).is_finite() || !(high - expected).is_finite() {
+                return Err(EvaluationError::ArithmeticOverflow);
+            }
+        }
     }
     Ok(())
 }
@@ -697,6 +703,47 @@ mod tests {
         let mut case = base();
         case.measurement.property_id = "root_pitch_class".to_owned();
         assert_eq!(evaluate(&case).unwrap_err(), EvaluationError::BindingMismatch("measurement property or units"));
+    }
+
+    #[test]
+    fn non_invariant_interval_touching_margin_is_ambiguous() {
+        let mut case = base();
+        case.expected_effect = ExpectedEffectV1::NonInvariant;
+        case.intervention.declared_effect = ExpectedEffectV1::NonInvariant;
+        set_interval(&mut case, 0.10, 0.20);
+        assert_eq!(evaluate(&case).unwrap().assessment.disposition, DispositionV1::Ambiguous);
+    }
+
+    #[test]
+    fn invariant_interval_at_both_inclusive_bounds_is_supported() {
+        let mut case = base();
+        set_interval(&mut case, -0.10, 0.10);
+        assert_eq!(evaluate(&case).unwrap().assessment.disposition, DispositionV1::Supported);
+    }
+
+    #[test]
+    fn wrong_window_receipt_is_rejected() {
+        let mut case = base();
+        case.measurement.output_window_receipt_sha256 =
+            "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff".to_owned();
+        assert_eq!(
+            evaluate(&case).unwrap_err(),
+            EvaluationError::BindingMismatch("measurement output window receipt")
+        );
+    }
+
+    #[test]
+    fn non_primary_analysis_cannot_determine_primary_disposition() {
+        let mut case = base();
+        case.measurement.is_preregistered_primary = false;
+        assert_eq!(evaluate(&case).unwrap_err(), EvaluationError::InvalidDecisionRule);
+    }
+
+    #[test]
+    fn confidence_level_must_match_preregistered_level() {
+        let mut case = base();
+        case.measurement.confidence_level = Some(0.95);
+        assert_eq!(evaluate(&case).unwrap_err(), EvaluationError::InvalidStatisticalSummary);
     }
 
     #[test]
