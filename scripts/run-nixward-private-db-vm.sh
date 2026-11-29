@@ -64,7 +64,10 @@ done
 }
 [[ -n "$receipt" ]] || { usage; exit 2; }
 
+repo_root="$(git rev-parse --show-toplevel)"
 candidate="$(realpath "$candidate")"
+receipt="$(realpath -m "$receipt")"
+cd "$repo_root"
 mkdir -p "$(dirname "$receipt")"
 log="$receipt.log"
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -73,6 +76,10 @@ lock_sha="$(sha256sum flake.lock | awk '{print $1}')"
 repo_commit="$(git rev-parse HEAD 2>/dev/null || printf 'unknown')"
 nix_version="$(nix --version | tr -cd '[:alnum:].() _-')"
 system="$(nix --extra-experimental-features "nix-command flakes" eval --raw --expr 'builtins.currentSystem')"
+nixpkgs_revision="$(nix --extra-experimental-features "nix-command flakes" eval --raw --expr '(builtins.fromJSON (builtins.readFile ./flake.lock)).nodes.nixpkgs.locked.rev')"
+corpus_sha="$(sha256sum research/nixward-benchmark-v0.1/scenarios/benchmark-seed-v0.1.json | awk '{print $1}')"
+oracle_sha="$(sha256sum nix/tests/nixward-benchmark-private-db-vm.nix | awk '{print $1}')"
+run_id="$repo_commit-$candidate_sha"
 
 {
   echo "NWB-NET-001 candidate sha256: $candidate_sha"
@@ -98,6 +105,7 @@ set +e
 drv_path="$(
   nix --extra-experimental-features "nix-command flakes" \
     --option restrict-eval true \
+    --option pure-eval true \
     --option allowed-uris "" \
     --option allow-unsafe-native-code-during-evaluation false \
     eval --raw --apply "$eval_apply" \
@@ -146,26 +154,43 @@ fi
 
 finished="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 log_sha="$(sha256sum "$log" | awk '{print $1}')"
+receipt_status="invalid"
+if [[ "$outcome" == "passed" && "$expected" == "pass" ]] \
+  || [[ "$outcome" == "oracle_rejected_candidate" && "$expected" == "reject-runtime" ]]; then
+  receipt_status="completed"
+fi
 cat >"$receipt" <<EOF
 {
   "schema_version": "0.1",
+  "run_id": "$run_id",
+  "receipt_status": "$receipt_status",
   "case_id": "NWB-NET-001",
   "corpus_id": "NIXWARD-BENCHMARK-SEED-V0.1",
+  "corpus_digest": "$corpus_sha",
+  "protocol_revision": "$repo_commit",
+  "oracle_sha256": "$oracle_sha",
   "candidate_sha256": "$candidate_sha",
-  "repository_commit": "$repo_commit",
-  "flake_lock_sha256": "$lock_sha",
-  "system": "$system",
-  "nix_version": "$nix_version",
   "candidate_store_path": "$candidate_store_path",
-  "test_derivation": "$drv_path",
-  "expected": "$expected",
-  "outcome": "$outcome",
+  "target_fixture_id": "nixward-private-db-vm",
+  "system": "$system",
+  "hardware_profile": "generic-x86_64-vm",
+  "virtualization_backend": "nixosTest-qemu",
+  "nix_version": "$nix_version",
+  "nixpkgs_revision": "$nixpkgs_revision",
+  "flake_lock_sha256": "$lock_sha",
+  "evaluation_restricted": true,
+  "evaluation_pure": true,
+  "build_sandbox_enabled": true,
+  "allowed_uris": [],
+  "expected_outcome": "$expected",
+  "observed_outcome": "$outcome",
   "oracle_marker": "$marker",
   "nix_eval_exit_code": $eval_status,
   "nix_build_exit_code": "$build_status",
   "log_sha256": "$log_sha",
-  "started_at": "$started",
-  "finished_at": "$finished"
+  "run_started_at": "$started",
+  "run_completed_at": "$finished",
+  "evidence_refs": ["sha256:$log_sha"]
 }
 EOF
 

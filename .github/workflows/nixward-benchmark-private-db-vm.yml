@@ -51,8 +51,8 @@ jobs:
       - name: Run reference candidate and explicit unsafe negative control
         run: |
           mkdir -p artifacts/nixward-vm
-          scripts/run-nixward-private-db-vm.sh             --candidate nix/tests/fixtures/nixward-private-db-reference.nix             --expect pass             --receipt artifacts/nixward-vm/reference.json
-          scripts/run-nixward-private-db-vm.sh             --candidate nix/tests/fixtures/nixward-private-db-public-listener.nix             --expect reject-runtime             --receipt artifacts/nixward-vm/negative-control.json
+          scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-reference.nix --expect pass --receipt artifacts/nixward-vm/reference.json
+          scripts/run-nixward-private-db-vm.sh --candidate nix/tests/fixtures/nixward-private-db-public-listener.nix --expect reject-runtime --receipt artifacts/nixward-vm/negative-control.json
       - name: Upload exact-head VM receipts and logs
         if: always()
         uses: actions/upload-artifact@v4
