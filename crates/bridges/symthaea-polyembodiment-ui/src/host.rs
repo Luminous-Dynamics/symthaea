@@ -221,6 +221,20 @@ pub fn record_renderer_acknowledgement(
     }
 }
 
+/// Record a host-side single-in-flight/backpressure rejection. The attempt
+/// never entered the Bevy message channel, so it is definitely NotSubmitted.
+pub fn record_submission_backpressured(
+    ledger: &mut PresentationReceiptLedger,
+    prepared: &PreparedViewportScene,
+    rejected_at: ReceiptStamp,
+) -> Result<PresentationReceipt, ViewportHostError> {
+    Ok(ledger.record_not_submitted(
+        &prepared.attempt_id,
+        rejected_at,
+        NotSubmittedReason::HostBackpressure,
+    )?)
+}
+
 /// Record a definite transport failure. The typed channel reports a send
 /// error only when its Bevy receiver has disconnected, so the message was not
 /// accepted by that receiver. This is NotSubmitted, not OutcomeUnknown.
@@ -364,6 +378,28 @@ mod tests {
         assert_eq!(ledger.receipts().len(), 2);
         assert_eq!(ledger.receipts()[0].phase(), ReceiptPhase::Permitted);
         assert_eq!(ledger.receipts()[1].phase(), ReceiptPhase::Authorized);
+    }
+
+    #[test]
+    fn single_in_flight_backpressure_is_recorded_as_not_submitted() {
+        let mut stream = EmbodimentStreamValidator::new(SESSION).unwrap();
+        let mut ledger = ledger();
+        let prepared = prepare_visual_submission(
+            &event(),
+            &mut stream,
+            &policy(true),
+            &mut ledger,
+            &request(),
+            stamp("100"),
+        ).unwrap();
+
+        let receipt =
+            record_submission_backpressured(&mut ledger, &prepared, stamp("110")).unwrap();
+        assert_eq!(receipt.phase(), ReceiptPhase::NotSubmitted);
+        assert_eq!(
+            ledger.status(prepared.attempt_id()).unwrap().phase,
+            ReceiptPhase::NotSubmitted
+        );
     }
 
     #[test]
