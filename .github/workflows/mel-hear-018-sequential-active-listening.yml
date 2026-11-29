@@ -1,0 +1,46 @@
+name: MEL HEAR-018 sequential active listening planner
+
+on:
+  pull_request:
+    paths:
+      - "research/melothaea-sequential-active-listening-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-018-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-018-*.json"
+      - ".github/workflows/mel-hear-018-sequential-active-listening.yml"
+  push:
+    branches: [main]
+    paths:
+      - "research/melothaea-sequential-active-listening-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-018-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-018-*.json"
+      - ".github/workflows/mel-hear-018-sequential-active-listening.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  planner-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: research/melothaea-sequential-active-listening-v0-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run planner tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Replay XOR complementary-probe planner fixture
+        run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-018-xor-complementary-probes-v0-1.json
+      - name: Replay receipt-bound actual-observation state machine
+        run: cargo test --locked --all-targets xor_runtime_replays_actual_receipts_and_replans

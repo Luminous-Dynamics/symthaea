@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-018-execution-v0-1.schema.json",
+  "title": "MEL-HEAR-018 receipt-bound sequential execution replay v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "session_id",
+    "contract",
+    "receipts",
+    "expected_status",
+    "expected_posterior",
+    "expected_decision_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-018-runtime-replay-v0.1"
+    },
+    "session_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "contract": {
+      "$ref": "#/$defs/contract"
+    },
+    "receipts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/receipt"
+      }
+    },
+    "expected_status": {
+      "enum": [
+        "active",
+        "stopped",
+        "budget_exceeded",
+        "likelihood_contradiction"
+      ]
+    },
+    "expected_posterior": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "$ref": "#/$defs/posterior"
+      }
+    },
+    "expected_decision_id": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "contract": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "source_audio_sha256",
+        "source_sample_count",
+        "sample_rate_hz",
+        "channel_count",
+        "action_bindings",
+        "problem"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-018-execution-contract-v0.1"
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_sample_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "action_bindings": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/action_binding"
+          }
+        },
+        "problem": {
+          "$ref": "./mel-hear-018-sequential-active-listening-v0-1.schema.json"
+        }
+      }
+    },
+    "action_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action_id",
+        "implementation_sha256",
+        "configuration_sha256",
+        "support_start_sample",
+        "support_end_sample"
+      ],
+      "properties": {
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "configuration_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "support_start_sample": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "support_end_sample": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "receipt_id",
+        "session_id",
+        "step_index",
+        "task_id",
+        "source_audio_sha256",
+        "action_id",
+        "action_implementation_sha256",
+        "action_configuration_sha256",
+        "likelihood_model_sha256",
+        "cost_profile_sha256",
+        "support_start_sample",
+        "support_end_sample",
+        "sample_rate_hz",
+        "channel_count",
+        "outcome_id",
+        "result_sha256",
+        "evidence_receipt_sha256",
+        "actual_cost"
+      ],
+      "properties": {
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "step_index": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 3
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action_implementation_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "action_configuration_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "likelihood_model_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "cost_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "support_start_sample": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "support_end_sample": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "outcome_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "actual_cost": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "posterior": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "hypothesis_id",
+        "probability"
+      ],
+      "properties": {
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    }
+  }
+}
