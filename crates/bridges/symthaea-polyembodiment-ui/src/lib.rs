@@ -31,7 +31,8 @@ use symthaea_soma_bevy::{
 
 pub mod host;
 pub use host::{
-    prepare_visual_submission, record_renderer_acknowledgement, record_unknown_handoff,
+    prepare_visual_submission, record_channel_closed, record_renderer_acknowledgement,
+    record_unknown_handoff,
     PreparedViewportScene, ViewportHostError,
 };
 
