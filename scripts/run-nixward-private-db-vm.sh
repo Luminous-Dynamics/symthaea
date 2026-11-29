@@ -70,6 +70,7 @@ receipt="$(realpath -m "$receipt")"
 cd "$repo_root"
 mkdir -p "$(dirname "$receipt")"
 log="$receipt.log"
+touch "$log"
 started="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 candidate_sha="$(sha256sum "$candidate" | awk '{print $1}')"
 lock_sha="$(sha256sum flake.lock | awk '{print $1}')"
@@ -82,16 +83,6 @@ oracle_sha="$(sha256sum nix/tests/nixward-benchmark-private-db-vm.nix | awk '{pr
 run_id="$repo_commit-$candidate_sha"
 inputs_archive="$receipt.inputs.json"
 
-# Trusted acquisition phase: archive only the sources named by flake.lock
-# before entering the restricted candidate-evaluation phase.
-archive_timeout_seconds=1800
-evaluation_timeout_seconds=600
-build_timeout_seconds=4200
-timeout --signal=TERM --kill-after=30s "${archive_timeout_seconds}s" \
-  nix --extra-experimental-features "nix-command flakes" \
-  flake archive --json --no-write-lock-file --no-update-lock-file --no-registries . >"$inputs_archive"
-inputs_archive_sha="$(sha256sum "$inputs_archive" | awk '{print $1}')"
-
 {
   echo "NWB-NET-001 candidate sha256: $candidate_sha"
   echo "Repository commit: $repo_commit"
@@ -101,6 +92,22 @@ inputs_archive_sha="$(sha256sum "$inputs_archive" | awk '{print $1}')"
   echo "Expected candidate result: $expected"
 } | tee "$log"
 
+# Trusted acquisition phase: archive only the sources named by flake.lock
+# before entering the restricted candidate-evaluation phase.
+archive_timeout_seconds=1800
+evaluation_timeout_seconds=600
+build_timeout_seconds=4200
+set +e
+timeout --signal=TERM --kill-after=30s "${archive_timeout_seconds}s" \
+  nix --extra-experimental-features "nix-command flakes" \
+  flake archive --json --no-write-lock-file --no-update-lock-file --no-use-registries . >"$inputs_archive" 2>>"$log"
+archive_status=$?
+set -e
+if ((archive_status != 0)); then
+  echo "NIXWARD_PRIVATE_DB_ORACLE: UNCLASSIFIED: locked-input acquisition failed (exit $archive_status)" >>"$log"
+  exit 2
+fi
+inputs_archive_sha="$(sha256sum "$inputs_archive" | awk '{print $1}')"
 # Freeze candidate bytes as a store object before evaluation.
 candidate_store_path="$(
   nix --extra-experimental-features "nix-command flakes" \
