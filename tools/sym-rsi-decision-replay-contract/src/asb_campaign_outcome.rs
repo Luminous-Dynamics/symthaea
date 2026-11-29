@@ -313,6 +313,7 @@ pub struct AsBenchCampaignOutcomeV1 {
     pub campaign_id: String,
     pub backend: AsBenchBackend,
     pub expected_stage_count: u32,
+    /// Projection of the adapter-owned AttemptLedgerV1 lifecycle state.
     pub lifecycle_status: CampaignLifecycleStatus,
     /// Required for NotStarted and terminal failure/stop outcomes.
     pub terminal_reason: Option<String>,
@@ -434,6 +435,7 @@ impl AsBenchCampaignOutcomeV1 {
         }
 
         let mut attempt_ids = HashSet::with_capacity(self.attempt_receipts.len());
+        let mut cost_receipt_refs = HashSet::with_capacity(self.attempt_receipts.len());
         let mut next_index_by_stage = BTreeMap::<u32, u32>::new();
         let mut last_stage = 0_u32;
         for attempt in &self.attempt_receipts {
@@ -447,6 +449,9 @@ impl AsBenchCampaignOutcomeV1 {
             last_stage = attempt.stage;
             if !attempt_ids.insert(attempt.attempt_id.as_str()) {
                 return Err("duplicate attempt ID in campaign ledger".into());
+            }
+            if !cost_receipt_refs.insert(attempt.cost_receipt_ref.as_str()) {
+                return Err("each attempt must have a unique cost receipt reference".into());
             }
             let expected_index = next_index_by_stage
                 .get(&attempt.stage)
@@ -1023,6 +1028,8 @@ mod tests {
         value.attempt_receipts[0].disposition = AsBenchAttemptDisposition::Failed;
         value.attempt_receipts[0].result_manifest_sha256 = None;
         value.attempt_receipts[0].terminal_reason = Some("worker failed".into());
+        value.discovery_gate = gate(CampaignGate::Discovery, GateVerdict::NotEvaluated);
+        value.learning_gate = gate(CampaignGate::Learning, GateVerdict::NotEvaluated);
         assert!(value.validate().is_ok());
         assert!(!value.joint_pass());
     }
@@ -1036,6 +1043,35 @@ mod tests {
         value.learning_gate = gate(CampaignGate::Learning, GateVerdict::NotEvaluated);
         assert!(value.validate().is_ok());
         assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn non_completed_campaign_cannot_claim_joint_pass_even_when_gate_refs_pass() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.lifecycle_status = CampaignLifecycleStatus::Stopped;
+        value.terminal_reason = Some("operator stopped after evaluation".into());
+        assert!(value.validate().is_ok());
+        assert!(!value.joint_pass());
+    }
+
+    #[test]
+    fn cost_receipt_refs_must_be_unique_across_attempts() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        let mut failed = value.attempt_receipts[0].clone();
+        failed.attempt_id = "failed-attempt".into();
+        failed.attempt_index = 1;
+        failed.disposition = AsBenchAttemptDisposition::Failed;
+        failed.result_manifest_sha256 = None;
+        failed.terminal_reason = Some("first job failed".into());
+        let mut completed = value.attempt_receipts[0].clone();
+        completed.attempt_id = "completed-attempt".into();
+        completed.attempt_index = 2;
+        completed.cost_receipt_ref = failed.cost_receipt_ref.clone();
+        value.attempt_receipts = vec![failed, completed];
+        value.stage_receipts[0].attempt_id = "completed-attempt".into();
+        assert!(value.validate().is_err());
     }
 
     #[test]
