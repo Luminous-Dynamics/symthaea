@@ -35,6 +35,8 @@
           "case_id",
           "candidate_id",
           "purpose",
+          "scenario_set_status",
+          "scenario_set_receipt_id",
           "requires_probability_based_selection",
           "scenarios",
           "measurement_offer",
@@ -59,7 +61,8 @@
               "calibration_negative_control",
               "non_estimability",
               "joint_scenario_support",
-              "determinism"
+              "determinism",
+              "incomplete_joint_scenario_set"
             ]
           },
           "requires_probability_based_selection": {
@@ -181,6 +184,17 @@
           },
           "expected_equivalent_to_case_id": {
             "type": "string"
+          },
+          "scenario_set_status": {
+            "enum": [
+              "AdmittedComplete",
+              "Incomplete",
+              "Rejected"
+            ]
+          },
+          "scenario_set_receipt_id": {
+            "type": "string",
+            "minLength": 1
           }
         }
       }
