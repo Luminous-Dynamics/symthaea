@@ -215,7 +215,7 @@ Files:
 - `benchmarks/mel/fixtures/mel-dj-012-robust-transition-v0-1/cases.json`
 - `benchmarks/mel/schemas/mel-dj-012-synthetic-oracle-v0.1.schema.json`
 
-The eleven cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, input-order invariance, incomplete scenario-set abstention, targeted measurement that addresses missing joint-scenario coverage, and rejection of a generic probe that cannot address that gap. They intentionally contain no likelihood probabilities or real-audio labels. These are normative synthetic examples, not yet an executable evaluator or CI pass.
+The eleven cases cover conditional grid-dependent feasibility, robust qualification, no-feasible-scenario abstention, calibrated complementary measurement, normalized-but-uncalibrated likelihood rejection, not-estimable protected properties, preservation of joint support, input-order invariance, incomplete scenario-set abstention, targeted measurement that addresses missing joint-scenario coverage, and rejection of a generic probe that cannot address that gap. They intentionally contain no likelihood probabilities or real-audio labels. The Rust unit-test harness now deserializes and executes these cases through the decision kernel; no execution pass is claimed until exact-head CI completes.
 
 ## 9. Benchmark scorecards
 
