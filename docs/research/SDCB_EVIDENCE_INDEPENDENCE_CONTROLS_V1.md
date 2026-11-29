@@ -40,7 +40,7 @@ The parents relation represents calibration/error lineage and data derivation. I
 
 - Renaming or aliasing an existing physical instrument cannot increase independent evidence.
 - Reusing a raw block under different scenario labels cannot increase replication count.
-- Shared standards and common failure domains prevent an independence claim.
+- Shared standards and common failure domains prevent an independence claim, including when their metadata is attached to distinct upstream ancestors rather than the leaf records.
 - Incomplete lineage or unqualified dependence scope produces UNKNOWN.
 - Complete disjoint lineage produces only INDEPENDENT_UNDER_DECLARED_MODEL.
 - No effective sample size is inferred from pairwise labels. Joint independence requires a joint dependence model; pairwise non-overlap is not enough.
@@ -50,7 +50,7 @@ The Rust reference implements only these frozen checks. It is not a generic grap
 
 ## Validation ledger
 
-- Rust source and eleven tests authored, including direct shared-source-block and cyclic-lineage controls.
+- Rust source and thirteen tests authored, including direct shared-source-block, cyclic-lineage, and ancestor-inherited physical/common-domain controls.
 - JSON known-answer manifest authored and parsed at authoring time.
 - Rust compilation / execution: pending (no Rust compiler in this authoring environment).
 - Hosted CI / Governance: pending.
