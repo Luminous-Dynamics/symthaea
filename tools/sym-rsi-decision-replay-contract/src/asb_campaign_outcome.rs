@@ -934,6 +934,7 @@ mod tests {
         value.attempt_receipts[0].lab_job_receipt_sha256 = None;
         value.attempt_receipts[0].result_manifest_sha256 = None;
         value.attempt_receipts[0].terminal_reason = Some("submission deadline elapsed".into());
+        assert!(value.attempt_receipts[0].validate().is_ok());
         assert!(value.validate().is_err());
         // The stage receipt still claims a completed measurement from this attempt,
         // so the campaign-level stage join must reject it even though the attempt
@@ -947,6 +948,7 @@ mod tests {
         value.attempt_receipts[0].disposition = AsBenchAttemptDisposition::TimedOut;
         value.attempt_receipts[0].result_manifest_sha256 = None;
         value.attempt_receipts[0].terminal_reason = Some("client polling deadline elapsed".into());
+        assert!(value.attempt_receipts[0].validate().is_ok());
         assert!(value.validate().is_err());
         // As above, a campaign stage cannot be promoted from a timed-out attempt.
     }
