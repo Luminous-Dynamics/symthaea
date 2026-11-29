@@ -636,7 +636,6 @@ mod tests {
         candidate.task_id = "grn-task-1".into();
         candidate.domain = TaskDomain::Grn;
         candidate.kind = QueryKind::GrnIntervention;
-        candidate.parameter_constraints = BTreeMap::new();
         offer.task_id = "grn-task-1".into();
         offer.domain = TaskDomain::Grn;
         offer.kind = QueryKind::GrnIntervention;
@@ -659,6 +658,7 @@ mod tests {
     fn parameter_refinement_requires_a_retained_mechanism_posterior() {
         let mut candidate = query();
         candidate.regime = QueryRegime::ParameterRefinement;
+        candidate.acquisition_semantics = AcquisitionSemantics::HeuristicProxy;
         candidate.hypotheses.truncate(1);
         candidate.forecasts.truncate(1);
         assert_eq!(candidate.validate_against(&offer()), Err(QueryValidationError::MissingAcquisitionMathEvidence));
