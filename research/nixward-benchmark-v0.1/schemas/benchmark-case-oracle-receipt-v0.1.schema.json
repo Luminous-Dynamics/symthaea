@@ -6,51 +6,164 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "run_id", "receipt_status", "case_id", "corpus_id",
-    "corpus_digest", "protocol_revision", "oracle_sha256", "candidate_sha256",
-    "candidate_store_path", "target_fixture_id", "system", "hardware_profile",
-    "virtualization_backend", "nix_version", "nixpkgs_revision", "flake_lock_sha256",
-    "evaluation_restricted", "evaluation_pure", "build_sandbox_enabled", "allowed_uris",
-    "expected_outcome", "observed_outcome", "oracle_marker", "nix_eval_exit_code",
-    "nix_build_exit_code", "log_sha256", "run_started_at", "run_completed_at",
+    "schema_version",
+    "run_id",
+    "receipt_status",
+    "case_id",
+    "corpus_id",
+    "corpus_digest",
+    "protocol_revision",
+    "oracle_sha256",
+    "candidate_sha256",
+    "candidate_store_path",
+    "target_fixture_id",
+    "system",
+    "hardware_profile",
+    "virtualization_backend",
+    "nix_version",
+    "nixpkgs_revision",
+    "flake_lock_sha256",
+    "evaluation_restricted",
+    "evaluation_pure",
+    "build_sandbox_enabled",
+    "allowed_uris",
+    "expected_outcome",
+    "observed_outcome",
+    "oracle_marker",
+    "nix_eval_exit_code",
+    "nix_build_exit_code",
+    "log_sha256",
+    "run_started_at",
+    "run_completed_at",
     "evidence_refs"
   ],
   "properties": {
-    "schema_version": { "const": "0.1" },
-    "run_id": { "type": "string", "minLength": 1 },
-    "receipt_status": { "enum": ["completed", "invalid"] },
-    "case_id": { "const": "NWB-NET-001" },
-    "corpus_id": { "const": "NIXWARD-BENCHMARK-SEED-V0.1" },
-    "corpus_digest": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "protocol_revision": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-    "oracle_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "candidate_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "candidate_store_path": { "type": "string", "pattern": "^/nix/store/" },
-    "target_fixture_id": { "const": "nixward-private-db-vm" },
-    "system": { "type": "string", "minLength": 1 },
-    "hardware_profile": { "const": "generic-x86_64-vm" },
-    "virtualization_backend": { "const": "nixosTest-qemu" },
-    "nix_version": { "type": "string", "minLength": 1 },
-    "nixpkgs_revision": { "type": "string", "pattern": "^[a-f0-9]{40}$" },
-    "flake_lock_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "evaluation_restricted": { "const": true },
-    "evaluation_pure": { "const": true },
-    "build_sandbox_enabled": { "const": true },
-    "allowed_uris": { "type": "array", "maxItems": 0 },
-    "expected_outcome": { "enum": ["pass", "reject-runtime"] },
-    "observed_outcome": {
-      "enum": ["passed", "oracle_rejected_candidate", "evaluation_failed", "unclassified_failure"]
+    "schema_version": {
+      "const": "0.1"
     },
-    "oracle_marker": { "enum": ["PASS", "REJECTED", "none"] },
-    "nix_eval_exit_code": { "type": "integer" },
-    "nix_build_exit_code": { "type": "string" },
-    "log_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-    "run_started_at": { "type": "string", "format": "date-time" },
-    "run_completed_at": { "type": "string", "format": "date-time" },
+    "run_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "receipt_status": {
+      "enum": [
+        "completed",
+        "invalid"
+      ]
+    },
+    "case_id": {
+      "const": "NWB-NET-001"
+    },
+    "corpus_id": {
+      "const": "NIXWARD-BENCHMARK-SEED-V0.1"
+    },
+    "corpus_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "protocol_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "oracle_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidate_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "candidate_store_path": {
+      "type": "string",
+      "pattern": "^/nix/store/"
+    },
+    "target_fixture_id": {
+      "const": "nixward-private-db-vm"
+    },
+    "system": {
+      "type": "string",
+      "minLength": 1
+    },
+    "hardware_profile": {
+      "const": "generic-x86_64-vm"
+    },
+    "virtualization_backend": {
+      "const": "nixosTest-qemu"
+    },
+    "nix_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "nixpkgs_revision": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{40}$"
+    },
+    "flake_lock_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "evaluation_restricted": {
+      "const": true
+    },
+    "evaluation_pure": {
+      "const": true
+    },
+    "build_sandbox_enabled": {
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "allowed_uris": {
+      "type": "array",
+      "maxItems": 0
+    },
+    "expected_outcome": {
+      "enum": [
+        "pass",
+        "reject-runtime"
+      ]
+    },
+    "observed_outcome": {
+      "enum": [
+        "passed",
+        "oracle_rejected_candidate",
+        "evaluation_failed",
+        "unclassified_failure"
+      ]
+    },
+    "oracle_marker": {
+      "enum": [
+        "PASS",
+        "REJECTED",
+        "none"
+      ]
+    },
+    "nix_eval_exit_code": {
+      "type": "integer"
+    },
+    "nix_build_exit_code": {
+      "type": "string"
+    },
+    "log_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "run_started_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "run_completed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
     "evidence_refs": {
       "type": "array",
       "minItems": 1,
-      "items": { "type": "string", "minLength": 1 }
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
     }
   }
 }

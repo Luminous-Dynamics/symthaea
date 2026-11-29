@@ -159,6 +159,10 @@ if [[ "$outcome" == "passed" && "$expected" == "pass" ]] \
   || [[ "$outcome" == "oracle_rejected_candidate" && "$expected" == "reject-runtime" ]]; then
   receipt_status="completed"
 fi
+build_sandbox_receipt=null
+if [[ "$build_status" != "not_run" ]]; then
+  build_sandbox_receipt=true
+fi
 cat >"$receipt" <<EOF
 {
   "schema_version": "0.1",
@@ -180,7 +184,7 @@ cat >"$receipt" <<EOF
   "flake_lock_sha256": "$lock_sha",
   "evaluation_restricted": true,
   "evaluation_pure": true,
-  "build_sandbox_enabled": true,
+  "build_sandbox_enabled": $build_sandbox_receipt,
   "allowed_uris": [],
   "expected_outcome": "$expected",
   "observed_outcome": "$outcome",
