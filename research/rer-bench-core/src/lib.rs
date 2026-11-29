@@ -176,34 +176,35 @@ impl ClaimSourceRelation {
             return Err(RelationError::ArtifactIdentityMismatch);
         }
 
-        match (self.state, self.classifier.as_ref()) {
-            (ClaimRelationState::Unclassified, None) => {}
-            (ClaimRelationState::Unclassified, Some(_)) => {
+        match (self.state, self.classifier.as_ref(), self.span.as_ref()) {
+            (ClaimRelationState::Unclassified, None, None) => {}
+            (ClaimRelationState::Unclassified, Some(_), _) => {
                 return Err(RelationError::UnclassifiedHasClassifierReceipt);
             }
-            (_, None) => return Err(RelationError::ClassifiedMissingReceipt),
-            (_, Some(receipt)) => {
+            (ClaimRelationState::Unclassified, None, Some(_)) => {
+                return Err(RelationError::UnclassifiedHasSpan);
+            }
+            (_, None, _) => return Err(RelationError::ClassifiedMissingReceipt),
+            (_, Some(_), None) => return Err(RelationError::ClassifierSpanMissing),
+            (_, Some(receipt), Some(span)) => {
                 if receipt.claim_sha256 != sha256_hex(claim_statement.as_bytes()) {
                     return Err(RelationError::ClaimDigestMismatch);
                 }
                 if receipt.evidence_prefix_sha256 != evidence_prefix_sha256 {
                     return Err(RelationError::EvidencePrefixMismatch);
                 }
-                match (self.span.as_ref(), receipt.span_sha256.as_ref()) {
-                    (Some(span), Some(bound)) if &span.span_sha256 == bound => {}
-                    (Some(_), Some(_)) => return Err(RelationError::SpanBindingMismatch),
-                    (Some(_), None) => return Err(RelationError::SpanNotBoundByClassifier),
-                    (None, Some(_)) => return Err(RelationError::ClassifierSpanMissing),
-                    (None, None) => {}
+                match receipt.span_sha256.as_ref() {
+                    Some(bound) if &span.span_sha256 == bound => {}
+                    Some(_) => return Err(RelationError::SpanBindingMismatch),
+                    None => return Err(RelationError::SpanNotBoundByClassifier),
                 }
+                expected_artifact
+                    .resolve_span(body_text, span)
+                    .map_err(RelationError::Integrity)?;
             }
         }
 
-        if let Some(span) = self.span.as_ref() {
-            expected_artifact
-                .resolve_span(body_text, span)
-                .map_err(RelationError::Integrity)?;
-        } else {
+        if self.span.is_none() {
             expected_artifact
                 .verify(body_text)
                 .map_err(RelationError::Integrity)?;
@@ -225,6 +226,7 @@ pub enum RelationError {
     ClaimIdentityMismatch,
     ArtifactIdentityMismatch,
     UnclassifiedHasClassifierReceipt,
+    UnclassifiedHasSpan,
     ClassifiedMissingReceipt,
     ClaimDigestMismatch,
     EvidencePrefixMismatch,
@@ -656,17 +658,62 @@ mod tests {
     fn retrieval_and_quote_identity_do_not_promote_unclassified_relation() {
         let body = "This quoted sentence is authentic but irrelevant.";
         let artifact = EvidenceArtifactRef::capture("a1", body);
-        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
-        let mut relation = ClaimSourceRelation::unclassified("c1", "a1");
-        relation.span = Some(span);
+        let extracted_span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+
+        // The extracted span remains independently verifiable as an extraction
+        // artifact, but the ResearchState claim/source relation must keep its
+        // quote_span null while UNCLASSIFIED.
+        assert_eq!(
+            artifact.resolve_span(body, &extracted_span).unwrap(),
+            "This quoted sentence is authentic but irrelevant."
+        );
+        let relation = ClaimSourceRelation::unclassified("c1", "a1");
         relation
             .validate("c1", "A different scientific claim", &artifact, body, "prefix-1")
             .unwrap();
         assert_eq!(relation.state, ClaimRelationState::Unclassified);
+        assert_eq!(relation.span, None);
+    }
+
+    #[test]
+    fn unclassified_relation_rejects_even_a_valid_extracted_quote_span() {
+        let body = "A valid extracted passage with no relation adjudication.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        let mut relation = ClaimSourceRelation::unclassified("c1", "a1");
+        relation.span = Some(span);
+        assert_eq!(
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
+            Err(RelationError::UnclassifiedHasSpan)
+        );
     }
 
     #[test]
     fn classifier_must_bind_claim_and_evidence_prefix() {
+        let body = "A passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        let relation = ClaimSourceRelation {
+            claim_id: "c1".into(),
+            artifact_id: "a1".into(),
+            state: ClaimRelationState::Supports,
+            classifier: Some(ClassifierReceipt {
+                classifier_id: "semantic-classifier".into(),
+                classifier_version: "1".into(),
+                claim_sha256: sha256_hex(b"Claim one"),
+                evidence_prefix_sha256: "prefix-1".into(),
+                span_sha256: Some(span.span_sha256.clone()),
+            }),
+            span: Some(span),
+        };
+        assert_eq!(
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-2"),
+            Err(RelationError::EvidencePrefixMismatch)
+        );
+    }
+
+    #[test]
+    fn classified_relation_requires_classifier_bound_span() {
         let body = "A passage.";
         let artifact = EvidenceArtifactRef::capture("a1", body);
         let relation = ClaimSourceRelation {
@@ -683,8 +730,8 @@ mod tests {
             span: None,
         };
         assert_eq!(
-            relation.validate("c1", "Claim one", &artifact, body, "prefix-2"),
-            Err(RelationError::EvidencePrefixMismatch)
+            relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
+            Err(RelationError::ClassifierSpanMissing)
         );
     }
 
