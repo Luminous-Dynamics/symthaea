@@ -234,6 +234,128 @@ pub enum RelationError {
     Integrity(IntegrityError),
 }
 
+
+/// An independently authored truth outcome. This is a separate type from a
+/// claim-source classifier receipt: a relation classifier cannot populate it
+/// merely by assigning SUPPORTS or REFUTES.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum TruthVerdict {
+    Supported,
+    Refuted,
+    Mixed,
+    Undecidable,
+}
+
+/// Reference to an externally governed adjudication receipt. The kernel checks
+/// scope/binding and prevents the same classifier identity from self-certifying
+/// its own output. It cannot authenticate the external authority or prove
+/// organizational independence; those remain upstream custody/authority duties.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IndependentAdjudicationReceipt {
+    pub adjudicator_id: String,
+    pub authority_id: String,
+    pub claim_sha256: String,
+    pub evidence_prefix_sha256: String,
+    pub evidence_receipt_ref: String,
+    pub adjudicated_at: String,
+    pub verdict: TruthVerdict,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AdjudicationError {
+    MissingAuthorityOrReceipt,
+    AdjudicatorMatchesClassifier,
+    ClaimDigestMismatch,
+    EvidencePrefixMismatch,
+}
+
+impl IndependentAdjudicationReceipt {
+    pub fn validate(
+        &self,
+        claim_statement: &str,
+        expected_evidence_prefix_sha256: &str,
+        classifier_id: Option<&str>,
+    ) -> Result<(), AdjudicationError> {
+        if self.adjudicator_id.trim().is_empty()
+            || self.authority_id.trim().is_empty()
+            || self.evidence_receipt_ref.trim().is_empty()
+            || self.adjudicated_at.trim().is_empty()
+        {
+            return Err(AdjudicationError::MissingAuthorityOrReceipt);
+        }
+        if classifier_id.is_some_and(|id| id == self.adjudicator_id) {
+            return Err(AdjudicationError::AdjudicatorMatchesClassifier);
+        }
+        if self.claim_sha256 != sha256_hex(claim_statement.as_bytes()) {
+            return Err(AdjudicationError::ClaimDigestMismatch);
+        }
+        if self.evidence_prefix_sha256 != expected_evidence_prefix_sha256 {
+            return Err(AdjudicationError::EvidencePrefixMismatch);
+        }
+        Ok(())
+    }
+}
+
+/// Decision usability is scoped to one decision and policy, never a global
+/// property of the scientific claim.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DecisionUsabilityState {
+    Unassessed,
+    Sufficient,
+    Insufficient,
+    Conflicted,
+    Stale,
+    OutOfScope,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DecisionUsabilityAssessment {
+    pub decision_scope_id: String,
+    pub policy_id: String,
+    pub evidence_prefix_sha256: String,
+    pub assessed_at: String,
+    pub state: DecisionUsabilityState,
+    pub reason_code: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UsabilityError {
+    MissingDecisionScopeOrPolicy,
+    EvidencePrefixMismatch,
+    MissingAssessmentMetadata,
+}
+
+impl DecisionUsabilityAssessment {
+    pub fn validate(
+        &self,
+        expected_decision_scope_id: &str,
+        expected_policy_id: &str,
+        expected_evidence_prefix_sha256: &str,
+    ) -> Result<(), UsabilityError> {
+        if self.decision_scope_id.trim().is_empty()
+            || self.policy_id.trim().is_empty()
+            || expected_decision_scope_id.trim().is_empty()
+            || expected_policy_id.trim().is_empty()
+        {
+            return Err(UsabilityError::MissingDecisionScopeOrPolicy);
+        }
+        if self.decision_scope_id != expected_decision_scope_id
+            || self.policy_id != expected_policy_id
+        {
+            return Err(UsabilityError::MissingDecisionScopeOrPolicy);
+        }
+        if self.evidence_prefix_sha256 != expected_evidence_prefix_sha256 {
+            return Err(UsabilityError::EvidencePrefixMismatch);
+        }
+        if self.assessed_at.trim().is_empty() || self.reason_code.trim().is_empty() {
+            return Err(UsabilityError::MissingAssessmentMetadata);
+        }
+        Ok(())
+    }
+}
+
 /// Source-family comparison only. Different known families do not prove
 /// statistical independence or absence of common causes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -577,6 +699,55 @@ mod tests {
         assert_eq!(
             relation.validate("c1", "Claim one", &artifact, body, "prefix-1"),
             Err(RelationError::SpanBindingMismatch)
+        );
+    }
+
+    #[test]
+    fn adjudication_is_separate_from_classifier_and_prefix_bound() {
+        let receipt = IndependentAdjudicationReceipt {
+            adjudicator_id: "independent-reviewer".into(),
+            authority_id: "review-board".into(),
+            claim_sha256: sha256_hex(b"Claim one"),
+            evidence_prefix_sha256: "prefix-1".into(),
+            evidence_receipt_ref: "receipt-123".into(),
+            adjudicated_at: "2026-11-29T00:00:00Z".into(),
+            verdict: TruthVerdict::Supported,
+        };
+        assert_eq!(
+            receipt.validate("Claim one", "prefix-1", Some("semantic-classifier")),
+            Ok(())
+        );
+        assert_eq!(
+            receipt.validate("Claim one", "prefix-2", Some("semantic-classifier")),
+            Err(AdjudicationError::EvidencePrefixMismatch)
+        );
+        assert_eq!(
+            receipt.validate("Claim one", "prefix-1", Some("independent-reviewer")),
+            Err(AdjudicationError::AdjudicatorMatchesClassifier)
+        );
+    }
+
+    #[test]
+    fn decision_usability_is_decision_policy_and_prefix_scoped() {
+        let assessment = DecisionUsabilityAssessment {
+            decision_scope_id: "decision-water-safety".into(),
+            policy_id: "high-consequence-v1".into(),
+            evidence_prefix_sha256: "prefix-1".into(),
+            assessed_at: "2026-11-29T00:00:00Z".into(),
+            state: DecisionUsabilityState::Insufficient,
+            reason_code: "COUNTEREVIDENCE_NOT_RESOLVED".into(),
+        };
+        assert_eq!(
+            assessment.validate("decision-water-safety", "high-consequence-v1", "prefix-1"),
+            Ok(())
+        );
+        assert_eq!(
+            assessment.validate("decision-water-safety", "high-consequence-v1", "prefix-2"),
+            Err(UsabilityError::EvidencePrefixMismatch)
+        );
+        assert_eq!(
+            assessment.validate("another-decision", "high-consequence-v1", "prefix-1"),
+            Err(UsabilityError::MissingDecisionScopeOrPolicy)
         );
     }
 
