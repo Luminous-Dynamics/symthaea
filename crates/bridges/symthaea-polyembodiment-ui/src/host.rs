@@ -302,7 +302,7 @@ mod tests {
                     clock_domain_id: CLOCK.to_owned(),
                     channel: OutputChannel::Visual,
                     destination: OutputDestination::LocalPrivate,
-                    allowed_forms: vec![EmbodimentForm::LivingConstellation],
+                    allowed_forms: EmbodimentForm::ALL.to_vec(),
                     expires_at_monotonic_ns: "800".to_owned(),
                     max_intensity: 0.5,
                 },
@@ -404,6 +404,56 @@ mod tests {
             ledger.status(prepared.attempt_id()).unwrap().phase,
             ReceiptPhase::OutcomeUnknown
         );
+    }
+
+    #[test]
+    fn scene_compilation_preserves_semantics_across_all_seven_forms() {
+        let canonical_event = event();
+        let cue = CanonicalCue::from_event(&canonical_event).unwrap();
+        let policy = policy(true);
+        let mut baseline: Option<symthaea_soma::embodiment_scene::EmbodimentSceneFrame> = None;
+
+        for form in EmbodimentForm::ALL {
+            let request = PresentationRequest {
+                form,
+                channel: OutputChannel::Visual,
+                destination: OutputDestination::LocalPrivate,
+                requested_intensity: 0.8,
+            };
+            let permit = policy.evaluate(&cue, &request, "100", CLOCK).unwrap();
+            let frame = compile_scene(&cue, &permit).unwrap();
+
+            assert_eq!(frame.form(), form);
+            assert_eq!(frame.session_id(), cue.session_id);
+            assert_eq!(frame.clock_domain_id(), cue.clock_domain_id);
+            assert_eq!(frame.event_id(), cue.event_id);
+            assert_eq!(frame.sequence(), cue.sequence);
+            assert_eq!(frame.event_kind(), cue.event_kind);
+            assert_eq!(frame.canonical_cue_digest(), permit.cue_digest());
+            assert_eq!(frame.semantic_key(), cue.semantic.semantic_key());
+            assert_eq!(frame.source(), &cue.source);
+            assert_eq!(frame.epistemic_status(), cue.epistemic_status);
+            assert_eq!(frame.privacy_class(), cue.privacy_class);
+            assert_eq!(frame.accessible_description(), cue.accessible_description());
+            assert_eq!(frame.event_expires_at_monotonic_ns(), cue.expires_at_monotonic_ns);
+            assert_eq!(frame.grant_expires_at_monotonic_ns(), permit.grant_expires_at_monotonic_ns());
+            assert_eq!(frame.effective_permit_expires_at_monotonic_ns(), permit.expires_at_monotonic_ns());
+
+            if let Some(first) = baseline.as_ref() {
+                assert_eq!(frame.canonical_cue_digest(), first.canonical_cue_digest());
+                assert_eq!(frame.event_id(), first.event_id());
+                assert_eq!(frame.sequence(), first.sequence());
+                assert_eq!(frame.event_kind(), first.event_kind());
+                assert_eq!(frame.semantic_key(), first.semantic_key());
+                assert_eq!(frame.source(), first.source());
+                assert_eq!(frame.epistemic_status(), first.epistemic_status());
+                assert_eq!(frame.privacy_class(), first.privacy_class());
+                assert_eq!(frame.accessible_description(), first.accessible_description());
+                assert_eq!(frame.event_expires_at_monotonic_ns(), first.event_expires_at_monotonic_ns());
+            } else {
+                baseline = Some(frame);
+            }
+        }
     }
 
     #[test]
