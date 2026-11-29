@@ -341,7 +341,7 @@ Separate an algorithm failure from an unobservable property, invalid reference, 
 2. Freeze the jointly admissible scenario representation and disposition rules.
 3. Author small, exhaustive synthetic fixtures and independent oracle.
 4. The candidate input now requires a joint-scenario admission status and non-empty receipt reference. Incomplete/rejected sets cannot be called robust or conditional. The prototype checks receipt-reference presence only; canonical receipt authentication/completeness remains with the owning evidence system.
-5. A first dependency-free Rust decision-kernel prototype now exists at `research/mel-dj-robust-transition-v0-1/`. It evaluates the explicit joint scenario set, implements the four dispositions, preserves scenario-level outcomes, and contains 17 authored unit tests. Its types are adapter-local research types, not production protocol replacements.
+5. A first dependency-free Rust decision-kernel prototype now exists at `research/mel-dj-robust-transition-v0-1/`. It evaluates the explicit joint scenario set, implements the four dispositions, preserves scenario-level outcomes, and contains 18 authored unit tests. Its types are adapter-local research types, not production protocol replacements.
 6. Add schema, canonical deterministic receipt, mutation tests and exact-head workflow. A dedicated Rust 1.96 workflow is now checked in at `.github/workflows/mel-dj-012-robust-transition.yml`.
 7. Before production integration, map the prototype to canonical source/reference/likelihood/resource contracts and wire the JSON fixture seed into the executable test harness.
 
