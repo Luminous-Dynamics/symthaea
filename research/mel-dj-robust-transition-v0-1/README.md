@@ -20,7 +20,7 @@ The prototype currently contains 21 authored Rust unit tests. These test cases a
 
 ## Non-goals
 
-This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It checks that the scenario-set admission reference is present but does not authenticate it or independently prove scenario-set completeness. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
+This is not integrated into Muse's protocol crate, not an audio processor, not a transition renderer, not a beat tracker, and not a live runtime. It checks that scenario-set and measurement evidence-receipt IDs are present and carries them in the decision receipt, but does not authenticate them or independently prove scenario-set completeness. It does not compute EVSI or verify likelihood calibration itself. Those claims must arrive through qualified evidence from MEL-HEAR-020 / #14373 and receipt/resource owners #14370 / #14385.
 
 The structs are currently adapter-local research types. Before production integration, map them to the canonical source, reference-envelope, likelihood and resource contracts rather than copying those schemas.
 
