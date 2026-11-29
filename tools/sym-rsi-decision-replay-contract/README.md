@@ -55,7 +55,7 @@ Unknown cost is retained as `Unknown`, never coerced to zero. The evaluator must
 
 Campaign lifecycle semantics are non-compensatory:
 - NotStarted is an explicit denominator entry with no attempt records, no stage receipts, unevaluated gates and a reason.
-- InProgress may contain only a prefix of stages and has no terminal reason.
+- InProgress preserves a completed-stage prefix plus any pending/failing next-stage attempts and has no terminal reason; it is rejected when the attempt ledger shows every declared stage has a completed batch.
 - AwaitingAdjudication requires every stage to have exactly one validated completed batch; the two native gate evaluations may be pending independently, so one gate may be resolved while the other remains not evaluated.
 - Completed requires every stage and both gate evaluations; a joint pass additionally requires both native gates to pass.
 - Failed, TimedOut, Aborted and Stopped retain the attempts made, any completed-stage prefix, and an explicit terminal reason. They can never become joint passes merely because one or both gate receipts say Passed.
