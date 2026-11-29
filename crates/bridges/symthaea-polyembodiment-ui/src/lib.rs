@@ -89,7 +89,7 @@ impl ViewportRendererAck {
         ledger: &mut symthaea_soma::embodiment_receipt::PresentationReceiptLedger,
         clock: ReceiptStamp,
     ) -> Result<PresentationReceipt, ViewportHostError> {
-        let unknown = matches!(self.outcome, ViewportRendererOutcome::OutcomeUnknown);
+        let unknown = matches!(&self.outcome, ViewportRendererOutcome::OutcomeUnknown);
         let receipt = match &self.outcome {
             ViewportRendererOutcome::Adapter(ack) => {
                 record_renderer_acknowledgement(ledger, &self.prepared, ack, clock)
