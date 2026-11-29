@@ -165,8 +165,8 @@
         "likelihood_status": "CalibratedInDomain",
         "net_decision_value": 25,
         "hard_budgets_feasible": true,
-        "receipt_bound": true,
-        "addresses_scenario_set_gap": false
+        "addresses_scenario_set_gap": false,
+        "evidence_receipt_id": "synthetic-measurement-receipt-calibrated-complementary-measurement-is-worthwhile"
       },
       "expected_disposition": "EvidenceAcquisitionRecommended",
       "expected_reason_codes": [
@@ -212,8 +212,8 @@
         "likelihood_status": "Uncalibrated",
         "net_decision_value": 25,
         "hard_budgets_feasible": true,
-        "receipt_bound": true,
-        "addresses_scenario_set_gap": false
+        "addresses_scenario_set_gap": false,
+        "evidence_receipt_id": "synthetic-measurement-receipt-normalized-but-uncalibrated-likelihood"
       },
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
@@ -247,8 +247,8 @@
         "likelihood_status": "Invalid",
         "net_decision_value": 0,
         "hard_budgets_feasible": false,
-        "receipt_bound": false,
-        "addresses_scenario_set_gap": false
+        "addresses_scenario_set_gap": false,
+        "evidence_receipt_id": "synthetic-measurement-receipt-not-estimable-protected-property"
       },
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
@@ -298,7 +298,7 @@
     },
     {
       "case_id": "same-inputs-permuted",
-      "candidate_id": "candidate-same-inputs-permuted",
+      "candidate_id": "candidate-all-joint-scenarios-feasible",
       "purpose": "determinism",
       "requires_probability_based_selection": false,
       "scenarios": [
@@ -336,7 +336,7 @@
       ],
       "expected_equivalent_to_case_id": "all-joint-scenarios-feasible",
       "scenario_set_status": "AdmittedComplete",
-      "scenario_set_receipt_id": "synthetic-admission-same-inputs-permuted"
+      "scenario_set_receipt_id": "synthetic-admission-all-joint-scenarios-feasible"
     },
     {
       "case_id": "incomplete-joint-scenario-set-cannot-be-robust",
@@ -412,7 +412,7 @@
         "net_decision_value": 15,
         "hard_budgets_feasible": true,
         "addresses_scenario_set_gap": true,
-        "receipt_bound": true
+        "evidence_receipt_id": "synthetic-measurement-receipt-incomplete-joint-set-with-gap-resolving-measurement"
       },
       "expected_disposition": "EvidenceAcquisitionRecommended",
       "expected_reason_codes": [
@@ -458,7 +458,7 @@
         "net_decision_value": 40,
         "hard_budgets_feasible": true,
         "addresses_scenario_set_gap": false,
-        "receipt_bound": true
+        "evidence_receipt_id": "synthetic-measurement-receipt-incomplete-joint-set-generic-probe-is-insufficient"
       },
       "expected_disposition": "Abstained",
       "expected_reason_codes": [
