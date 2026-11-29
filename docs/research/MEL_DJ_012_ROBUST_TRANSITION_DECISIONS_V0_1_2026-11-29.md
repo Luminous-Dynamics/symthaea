@@ -269,18 +269,22 @@ MixWeaver (ISMIR 2026) is a valuable transition-optimisation comparator, not an 
 
 The MIREX JSIR beat cohort is an estimator benchmark, not a transition-quality benchmark. The reported Beat This! reference values (beat F1 94.70, CMLt 83.50, downbeat F-measure 87.27) belong to that cohort and scoring protocol. JSIR requires valid regions to be scored independently and duration-weighted. Keep the unresolved five-second trim clock-origin question explicit until it is confirmed against the exact annotation/evaluator representation. Do not claim JSIR equivalence from full-track or pooled-event scoring.
 
-### 9.3 Industry parity vs differentiation
+### 9.3 Stem quality: separate bleed from missing content
 
-| Product | Publicly documented capabilities | Melothaea response |
+Do not judge stem separation by SDR/SI-SDR alone. The November 2026 MVSep Quality Checker research introduces two complementary dimensions: **Bleedless** for unwanted non-target source bleed and **Fullness** for missing target-source content. A stem can suppress interference while also deleting wanted material, or retain wanted content while leaking other sources. Report both dimensions alongside SDR/SI-SDR, reconstruction residual, phase/stereo consistency, transient preservation, event/role accuracy, latency and compute. These are separate measurements, not a single quality number. See [Solovyev et al., TISMIR 2026](https://doi.org/10.5334/tismir.366).
+
+### 9.4 Industry parity vs differentiation
+
+| Product | Dated public release / documented capabilities | Melothaea response |
 |---|---|---|
-| rekordbox 7 | Stem controls, AI vocal-position/cue workflows, library/cloud features and hardware ecosystem | Parity and lawful interoperability; differentiate through evidence-bounded edits and portable intent |
-| Serato DJ Pro | Live/prepared stems, four-deck workflows, Lucid Beatgrids, hardware and streaming integrations | Compare variable-tempo phase tracking and recovery; do not claim variable BPM as unique |
-| Traktor Pro 4 | Four decks, flexible beatgrids, stem separation, DVS and controller mapping | Match professional transport/control quality; differentiate in robust scenario planning and set intelligence |
-| Engine DJ 5.3 | Standalone workflows, stem rendering and library import/reimport paths | Treat round-trip portability and explicit metadata-loss reports as parity; extend with sidecars and replay receipts |
+| rekordbox 7.2.20 (19 Nov 2026) | Four-stem VOCAL/INST/BASS/DRUMS control, AI vocal-position detection, cue-personalisation workflows, Mix Point Link and cloud library sync | Parity and lawful interoperability; differentiate through evidence-bounded edits, role confidence and portable intent |
+| Serato DJ Pro 5.1.0 | Current download lists 5.1.0; 5.0 introduced Lucid Beatgrids (automatic tempo tracking), Open Streaming and Cue Loops | Compare phase tracking and reacquisition under drift; do not claim variable BPM as unique |
+| Traktor Pro 4.5.1 | Four-deck professional workflow, flexible beatgrids, stem separation, DVS and broad controller mapping | Match transport/control reliability; differentiate in robust scenario planning and set intelligence |
+| Engine DJ 5.3.0 (5 Nov 2026) | Third-party playlist import/reimport from Serato, Apple Music/iTunes, rekordbox and Traktor; export is gated while stems are rendering | Treat round-trip portability and explicit metadata-loss reports as parity; extend with sidecars and replay receipts |
 
-This is a dated public capability snapshot, not proof of equal feature quality or universal hardware compatibility. Record exact release, OS, hardware, subscription and tested workflow for each comparison.
+This is a dated public capability snapshot, not proof of equal feature quality or universal hardware compatibility. Exact release evidence is available from the [rekordbox 7.2.20 release notes](https://rekordbox.com/en/2026/11/rekordbox-v7220-release-information/), [Serato DJ Pro downloads](https://serato.com/dj/pro/downloads), [Traktor Pro 4 feature page](https://www.native-instruments.com/products/traktor-pro) and [Engine DJ 5.3.0 downloads/release notes](https://enginedj.com/downloads). Record exact release, OS, hardware, subscription and tested workflow for each comparison.
 
-### 9.4 Defensible leadership claims
+### 9.5 Defensible leadership claims
 
 A real SOTA claim must be earned independently in at least one narrow scorecard. Good candidate claims:
 - lower false-safe rate at equal or better useful coverage;
@@ -383,3 +387,8 @@ No claim in this document is a measured Melothaea result. Targets are prospectiv
 - MIREX 2026 beat results: https://music-ir.org/mirex/wiki/2026:Audio_Beat_Tracking_Results
 - MIREX 2026 downbeat results: https://music-ir.org/mirex/wiki/2026:Audio_Downbeat_Estimation_Results
 - MixWeaver, ISMIR 2026: https://ismir2026program.ismir.net/poster_428.html
+- TISMIR 2026 music source-separation evaluation / MVSep Quality Checker: https://doi.org/10.5334/tismir.366
+- rekordbox 7.2.20 (19 Nov 2026): https://rekordbox.com/en/2026/11/rekordbox-v7220-release-information/
+- Serato DJ Pro downloads and 5.1.0: https://serato.com/dj/pro/downloads
+- Traktor Pro 4: https://www.native-instruments.com/products/traktor-pro
+- Engine DJ 5.3.0 (5 Nov 2026): https://enginedj.com/downloads
