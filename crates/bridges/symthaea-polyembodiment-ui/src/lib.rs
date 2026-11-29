@@ -194,6 +194,12 @@ impl ViewportHostSender {
             }
             return Err(ViewportHostError::ChannelClosed);
         }
+        if paused {
+            // Clearing is ordered after policy pause on the same channel.
+            // This prevents a fast pause/resume pair from reviving a queued scene.
+            self.sender.send(ViewportHostMessage::PauseAndClear)
+                .map_err(|_| ViewportHostError::ChannelClosed)?;
+        }
         Ok(())
     }
 
@@ -275,9 +281,7 @@ impl ViewportHostSender {
         &self,
         local_policy: &mut PresentationPolicy,
     ) -> Result<(), ViewportHostError> {
-        self.set_paused(local_policy, true)?;
-        self.sender.send(ViewportHostMessage::PauseAndClear)
-            .map_err(|_| ViewportHostError::ChannelClosed)
+        self.set_paused(local_policy, true)
     }
 }
 
