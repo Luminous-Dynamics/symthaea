@@ -565,7 +565,7 @@ pub fn evaluate(bundle: &ClaimBundleV1) -> Result<BundleReportV1, BundleError> {
 mod tests {
     use super::*;
     use melothaea_property_effect_evaluator::{
-        evaluate as evaluate_scalar, EvidenceAdequacyV1, PropertyEffectCaseV1,
+        evaluate as evaluate_scalar, EvidenceAdequacyV1, PropertyEffectCaseV1, ReasonCodeV1,
     };
 
     fn scalar_case() -> PropertyEffectCaseV1 {
@@ -986,6 +986,7 @@ mod tests {
     fn invalid_required_member_makes_bundle_invalid() {
         let mut member = preserve_member("p1", "chord_quality", "supported_invariant");
         member.scalar_report.assessment.disposition = DispositionV1::Invalid;
+        member.scalar_report.assessment.reason = ReasonCodeV1::EvidenceInvalid;
         // Update the report digest to model an internally consistent Invalid report.
         member.scalar_report.report_sha256 = {
             let payload = serde_json::to_vec(&member.scalar_report.assessment).unwrap();
