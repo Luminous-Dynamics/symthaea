@@ -156,6 +156,20 @@ Minimum confirmatory trial count should be established by a preregistered power 
 
 A target is not an achieved score. If a target is missed, publish the failure and retain the metric; do not lower the gate post hoc. A superiority claim must identify the exact lane, task release, model/harness, baseline, budget and confidence interval.
 
+### External full-system target ladder (separate from the mechanism-discovery metrics)
+
+| Track | Published reference | First superiority target | Stretch target |
+|---|---:|---:|---:|
+| Vals Science Index | GPT-6.2 Astra 68.44% (19 Nov 2026) | ≥69.5% | ≥72% |
+| Terminal-Bench-Science | GPT-6.2 Astra / Mini-SWE-agent 71.43% (19 Nov 2026) | ≥72.5% | ≥75% |
+| ResearchClawBench | 50 means match the original paper; paper's strongest autonomous agent average 21.5 | ≥50 | ≥55 |
+| Evaluation-first rubric control | AutoSciRub paper-reported +2.08 to +2.95 points in its matched settings | ≥3-point improvement over no-rubric control | ≥5-point improvement |
+
+These are prospective targets, not measured Symthaea scores. The Vals targets require the same published Science Index release and compatible evaluation settings; the Terminal-Bench target requires the same workflow release and harness. ResearchClawBench must use the benchmark's per-task rubric and scoring scale, with exact task-set version recorded; its live dashboard was unscored on 29 November 2026 when checked. AutoSciRub gains are not a leaderboard metric, so its target applies only to a matched same-task, same-model, same-harness rubric ablation. The benchmark source dates and definitions are recorded in the external-context section above.
+
+A first superiority claim should require both an absolute score above the published reference and a paired uncertainty interval that excludes zero improvement on the same frozen task subset. A cost-efficiency claim should additionally report dollars, tokens, elapsed time, oracle calls, human review and failed-attempt cost. If the evaluation providers or task versions change, establish a new baseline rather than carrying the old score forward.
+
+
 ## 8. Execution order
 
 1. Finish the pinned compatibility and rights audit; preserve subset-only status until full task coverage is proven.
