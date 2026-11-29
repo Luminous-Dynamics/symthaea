@@ -1,0 +1,102 @@
+{
+  "schema": "symthaea.semi.meub.distribution_free_moment_bounds.fixture.v0.1",
+  "fixture_id": "MEUB-DIST-AMBIGUITY-001-KA-001",
+  "status": "SYNTHETIC_MATHEMATICAL_ORACLE_ONLY",
+  "production_admissibility": "INDETERMINATE_WITHOUT_PHYSICAL_SUPPORT_AND_MOMENT_EVIDENCE",
+  "support": {
+    "measurand": "synthetic_scalar_X",
+    "unit": "nm",
+    "values": [
+      "-2/1",
+      "-1/1",
+      "0/1",
+      "1/1",
+      "2/1"
+    ],
+    "order": "strictly_increasing",
+    "evidence": null,
+    "note": "The support values are mathematical fixture inputs, not a qualified physical envelope."
+  },
+  "moments": {
+    "mean": {
+      "value": "0/1",
+      "unit": "nm",
+      "evidence": null
+    },
+    "variance": {
+      "value": "1/1",
+      "unit": "nm^2",
+      "evidence": null
+    },
+    "raw_second_moment": {
+      "value": "1/1",
+      "unit": "nm^2",
+      "identity": "variance + mean^2",
+      "evidence": null
+    }
+  },
+  "objective": {
+    "id": "ABS_SPEC_LIMIT_2NM",
+    "kind": "binary_event",
+    "comparator": "absolute_value_greater_than_or_equal",
+    "threshold": "2/1",
+    "unit": "nm",
+    "per_support_values": [
+      "1/1",
+      "0/1",
+      "0/1",
+      "0/1",
+      "1/1"
+    ]
+  },
+  "expected_solver_result": {
+    "solver_status": "FEASIBLE_EXACT",
+    "lower_bound": "0/1",
+    "upper_bound": "1/4",
+    "lower_witness_masses": [
+      "0/1",
+      "1/2",
+      "0/1",
+      "1/2",
+      "0/1"
+    ],
+    "upper_witness_masses": [
+      "1/8",
+      "0/1",
+      "3/4",
+      "0/1",
+      "1/8"
+    ],
+    "all_equalities_exact": true,
+    "witness_support_order": [
+      "-2/1",
+      "-1/1",
+      "0/1",
+      "1/1",
+      "2/1"
+    ]
+  },
+  "expected_admission_without_evidence": {
+    "status": "INDETERMINATE",
+    "reasons": [
+      "SUPPORT_EVIDENCE_MISSING",
+      "MEAN_EVIDENCE_MISSING",
+      "VARIANCE_EVIDENCE_MISSING"
+    ]
+  },
+  "invariants": {
+    "total_mass": "1/1",
+    "mean": "0/1",
+    "variance": "1/1",
+    "event_probability_lower": "0/1",
+    "event_probability_upper": "1/4",
+    "out_of_support_policy": "OUT_OF_ENVELOPE",
+    "exact_arithmetic_required": true,
+    "floating_point_tolerance_allowed": false
+  },
+  "notes": [
+    "This fixture validates the finite LP kernel only.",
+    "It is not evidence that any physical process variable is bounded by [-2,2] nm.",
+    "Production use requires separate qualified support and moment provenance."
+  ]
+}
