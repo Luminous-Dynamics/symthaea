@@ -175,15 +175,15 @@ P(|X|\ge2\ \mathrm{nm})\in[0,11/40]=[0,0.275].
 Lower primal witness:
 
 \[
-p_L=[0,1/2,0,1/2,0],\quad
-\mu_L^{(w)}=0,\quad m_{2,L}^{(w)}=1,\quad g^Tp_L=0.
+p_L=[0,11/20,0,9/20,0],\quad
+\mu_L^{(w)}=-1/10,\quad m_{2,L}^{(w)}=1,\quad g^Tp_L=0.
 \]
 
 Upper primal witness:
 
 \[
-p_U=[11/80,0,29/40,0,11/80],\quad
-\mu_U^{(w)}=0,\quad m_{2,U}^{(w)}=11/10,\quad g^Tp_U=11/40.
+p_U=[13/80,0,29/40,0,9/80],\quad
+\mu_U^{(w)}=-1/10,\quad m_{2,U}^{(w)}=11/10,\quad g^Tp_U=11/40.
 \]
 
 Lower dual certificate is \(q_L(x)=0\); all slacks equal \(g_j\), and its dual objective is 0.
