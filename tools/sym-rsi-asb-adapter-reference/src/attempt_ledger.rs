@@ -250,6 +250,7 @@ pub enum AttemptLedgerError {
     StageOutOfRange,
     StageOrderDecreased,
     DuplicateAttemptId,
+    DuplicateCostReceipt,
     DuplicateLabJobId,
     NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
 }
@@ -279,6 +280,7 @@ impl AttemptLedgerV1 {
         }
 
         let mut attempt_ids = BTreeSet::new();
+        let mut cost_receipt_ids = BTreeSet::new();
         let mut job_ids = BTreeSet::new();
         let mut next_index = BTreeMap::<u32, u32>::new();
         let mut previous_stage = 0_u32;
@@ -293,6 +295,9 @@ impl AttemptLedgerV1 {
             previous_stage = attempt.stage;
             if !attempt_ids.insert(attempt.attempt_id.as_str()) {
                 return Err(AttemptLedgerError::DuplicateAttemptId);
+            }
+            if !cost_receipt_ids.insert(attempt.cost_receipt.receipt_ref.as_str()) {
+                return Err(AttemptLedgerError::DuplicateCostReceipt);
             }
             if let Some(job_id) = attempt.job_id.as_deref() {
                 if !job_ids.insert(job_id) {
@@ -570,6 +575,20 @@ mod tests {
         assert_eq!(
             ledger(vec![first, second]).validate(),
             Err(AttemptLedgerError::DuplicateAttemptId)
+        );
+    }
+
+    #[test]
+    fn each_attempt_requires_its_own_cost_receipt_identity() {
+        let first = attempt(AttemptDisposition::NotSubmitted);
+        let mut second = attempt(AttemptDisposition::NotSubmitted);
+        second.attempt_id = "attempt-2".into();
+        second.attempt_index = 2;
+        assert!(ledger(vec![first.clone(), second.clone()]).validate().is_ok());
+        second.cost_receipt.receipt_ref = first.cost_receipt.receipt_ref;
+        assert_eq!(
+            ledger(vec![first, second]).validate(),
+            Err(AttemptLedgerError::DuplicateCostReceipt)
         );
     }
 
