@@ -12776,8 +12776,6 @@ name = "nixward"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "ed25519-dalek",
- "getrandom",
  "blake3",
  "chrono",
  "clap",
@@ -12785,6 +12783,8 @@ dependencies = [
  "criterion",
  "crossterm 0.27.0",
  "dashmap 5.5.3",
+ "ed25519-dalek",
+ "getrandom",
  "http-body-util",
  "hyper",
  "hyper-util",
