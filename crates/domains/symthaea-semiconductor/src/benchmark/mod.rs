@@ -78,11 +78,14 @@ pub use dtco_manifest::{
 };
 
 pub use manufacturing_uncertainty_budget::{
-    LinearUncertaintyInputV1, LinearUncertaintyReportV1, MEUB_COVARIANCE_REL_TOLERANCE_V1,
-    MEUB_LINEAR_INPUT_SCHEMA_V1, MEUB_LINEAR_REPORT_SCHEMA_V1,
+    LinearMultiOutputUncertaintyInputV1, LinearUncertaintyInputV1, LinearUncertaintyReportV1,
+    MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1, MEUB_LINEAR_REPORT_SCHEMA_V1,
+    MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1, MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1,
     ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1, MeubDependenceModelV1,
-    MeubEvaluationStatusV1, MeubSourceContributionV1, evaluate_linear_uncertainty_v1,
-    verify_linear_uncertainty_report_v1,
+    MeubEvaluationStatusV1, MeubSourceContributionV1, MultiOutputSourceContributionV1,
+    MultiOutputUncertaintyReportV1, evaluate_linear_uncertainty_v1,
+    evaluate_multi_output_uncertainty_v1, verify_linear_uncertainty_report_v1,
+    verify_multi_output_uncertainty_report_v1,
 };
 
 pub use metrology_qualification_gate::{
