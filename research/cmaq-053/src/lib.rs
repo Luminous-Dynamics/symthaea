@@ -569,7 +569,7 @@ fn validate_representation_weights(
     }
 
     let mut ids = HashSet::with_capacity(members.len());
-    let mut total = None;
+    let mut total: Option<Rational> = None;
     for member in members {
         validate_identifier(&member.member_id, "representation_member_id")?;
         validate_probability_or_one(member.weight)?;
