@@ -475,9 +475,9 @@ mod tests {
             let frame = compile_scene(&cue, &permit).unwrap();
 
             assert_eq!(frame.form(), form);
-            assert_eq!(frame.session_id(), cue.session_id);
-            assert_eq!(frame.clock_domain_id(), cue.clock_domain_id);
-            assert_eq!(frame.event_id(), cue.event_id);
+            assert_eq!(frame.session_id(), cue.session_id.as_str());
+            assert_eq!(frame.clock_domain_id(), cue.clock_domain_id.as_str());
+            assert_eq!(frame.event_id(), cue.event_id.as_str());
             assert_eq!(frame.sequence(), cue.sequence);
             assert_eq!(frame.event_kind(), cue.event_kind);
             assert_eq!(frame.canonical_cue_digest(), permit.cue_digest());
@@ -485,8 +485,8 @@ mod tests {
             assert_eq!(frame.source(), &cue.source);
             assert_eq!(frame.epistemic_status(), cue.epistemic_status);
             assert_eq!(frame.privacy_class(), cue.privacy_class);
-            assert_eq!(frame.accessible_description(), cue.accessible_description());
-            assert_eq!(frame.event_expires_at_monotonic_ns(), cue.expires_at_monotonic_ns);
+            assert_eq!(frame.accessible_description(), cue.accessible_description().as_str());
+            assert_eq!(frame.event_expires_at_monotonic_ns(), cue.expires_at_monotonic_ns.as_str());
             assert_eq!(frame.grant_expires_at_monotonic_ns(), permit.grant_expires_at_monotonic_ns());
             assert_eq!(frame.effective_permit_expires_at_monotonic_ns(), permit.expires_at_monotonic_ns());
 
