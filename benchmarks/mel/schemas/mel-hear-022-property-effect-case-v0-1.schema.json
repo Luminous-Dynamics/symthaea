@@ -82,7 +82,8 @@
         "validation_report_sha256",
         "source_audio_sha256",
         "output_audio_sha256",
-        "declared_effect"
+        "declared_effect",
+        "target_property_id"
       ],
       "properties": {
         "manifest_sha256": {
@@ -102,6 +103,10 @@
         },
         "declared_effect": {
           "$ref": "#/$defs/effect"
+        },
+        "target_property_id": {
+          "type": "string",
+          "minLength": 1
         }
       }
     },
