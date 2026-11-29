@@ -133,6 +133,9 @@ pub enum ClaimRelationState {
 pub struct ClassifierReceipt {
     pub classifier_id: String,
     pub classifier_version: String,
+    /// Relation emitted by the classifier; the candidate-visible relation
+    /// must match this value exactly and may not be UNCLASSIFIED.
+    pub classified_relation: ClaimRelationState,
     pub claim_sha256: String,
     pub evidence_prefix_sha256: String,
     pub span_sha256: Option<String>,
