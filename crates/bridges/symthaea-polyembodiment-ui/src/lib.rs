@@ -64,6 +64,7 @@ pub enum ViewportRendererOutcome {
 pub struct ViewportRendererAck {
     pub prepared: PreparedViewportScene,
     pub outcome: ViewportRendererOutcome,
+    in_flight: Arc<AtomicBool>,
 }
 impl ViewportRendererAck {
     /// Reconcile the exact attempt that travelled through the Bevy queue.
@@ -73,7 +74,7 @@ impl ViewportRendererAck {
         ledger: &mut symthaea_soma::embodiment_receipt::PresentationReceiptLedger,
         clock: ReceiptStamp,
     ) -> Result<PresentationReceipt, ViewportHostError> {
-        match &self.outcome {
+        let receipt = match &self.outcome {
             ViewportRendererOutcome::Adapter(ack) => {
                 record_renderer_acknowledgement(ledger, &self.prepared, ack, clock)
             }
@@ -83,7 +84,11 @@ impl ViewportRendererAck {
             ViewportRendererOutcome::NotSubmitted(reason) => {
                 record_submission_not_sent(ledger, &self.prepared, clock, *reason)
             }
-        }
+        }?;
+        // Backpressure is held until the parent has committed this receipt.
+        // If reconciliation fails or the ack is dropped, the gate stays closed.
+        self.in_flight.store(false, Ordering::Release);
+        Ok(receipt)
     }
 
     pub fn attempt_id(&self) -> &str {
@@ -171,12 +176,13 @@ fn apply_viewport_host_messages(
                     acknowledgement_writer.write(ViewportRendererAck {
                         prepared: prepared.clone(),
                         outcome: ViewportRendererOutcome::NotSubmitted(NotSubmittedReason::HostBackpressure),
+                        in_flight: Arc::clone(in_flight),
                     });
                 } else if queue.enqueue(prepared.clone_submission()).is_err() {
-                    in_flight.store(false, Ordering::Release);
                     acknowledgement_writer.write(ViewportRendererAck {
                         prepared: prepared.clone(),
                         outcome: ViewportRendererOutcome::NotSubmitted(NotSubmittedReason::RendererUnavailable),
+                        in_flight: Arc::clone(in_flight),
                     });
                 } else {
                     active.prepared = Some(prepared.clone());
@@ -222,9 +228,12 @@ fn forward_latest_renderer_ack(
         Some(ack) => ViewportRendererOutcome::Adapter(ack.clone()),
         None => ViewportRendererOutcome::OutcomeUnknown,
     };
-    writer.write(ViewportRendererAck { prepared, outcome });
     if let Some(flag) = active.in_flight.take() {
-        flag.store(false, Ordering::Release);
+        writer.write(ViewportRendererAck {
+            prepared,
+            outcome,
+            in_flight: flag,
+        });
     }
 }
 
