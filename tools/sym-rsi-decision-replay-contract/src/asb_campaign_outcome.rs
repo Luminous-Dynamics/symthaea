@@ -17,7 +17,7 @@ use super::scientific_decision_replay::{
     ExecutionStatus, OutcomeStatus,
 };
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 
 pub const ASB_CAMPAIGN_OUTCOME_SCHEMA_VERSION: u16 = 1;
 pub const ASB_CAMPAIGN_OUTCOME_LAB_API_VERSION: u32 = 1;
@@ -515,6 +515,14 @@ impl AsBenchCampaignOutcomeV1 {
             }
         }
 
+        let expected_stage_ids: BTreeSet<u32> = (1..=self.expected_stage_count).collect();
+        let completed_attempt_stage_ids: BTreeSet<u32> = self
+            .attempt_receipts
+            .iter()
+            .filter(|attempt| attempt.disposition == AsBenchAttemptDisposition::Completed)
+            .map(|attempt| attempt.stage)
+            .collect();
+        let all_attempt_stages_completed = completed_attempt_stage_ids == expected_stage_ids;
         let all_stages_completed = self.stage_receipts.len() == self.expected_stage_count as usize
             && self.stage_receipts.iter().enumerate().all(|(index, receipt)| {
                 receipt.stage == (index + 1) as u32
@@ -526,7 +534,7 @@ impl AsBenchCampaignOutcomeV1 {
                 }
             }
             CampaignLifecycleStatus::InProgress => {
-                if all_stages_completed {
+                if all_stages_completed || all_attempt_stages_completed {
                     return Err("all stages are complete; campaign must await adjudication".into());
                 }
             }
@@ -1078,11 +1086,32 @@ mod tests {
     }
 
     #[test]
-    fn in_progress_cannot_claim_all_stages_are_complete() {
+    fn in_progress_cannot_claim_all_stages_are_complete_even_without_stage_projection() {
         let batch = batch();
         let mut value = campaign(&batch);
         value.lifecycle_status = CampaignLifecycleStatus::InProgress;
+        value.stage_receipts.clear();
         assert!(value.validate().is_err());
+    }
+
+    #[test]
+    fn in_progress_may_preserve_completed_prefix_and_pending_next_stage() {
+        let batch = batch();
+        let mut value = campaign(&batch);
+        value.expected_stage_count = 2;
+        value.lifecycle_status = CampaignLifecycleStatus::InProgress;
+        let mut pending = value.attempt_receipts[0].clone();
+        pending.attempt_id = "stage-2-pending".into();
+        pending.stage = 2;
+        pending.attempt_index = 1;
+        pending.disposition = AsBenchAttemptDisposition::Running;
+        pending.lab_job_receipt_ref = Some("asb-lab-job:stage-2".into());
+        pending.lab_job_receipt_sha256 = Some(h('6'));
+        pending.result_manifest_sha256 = None;
+        pending.cost_receipt_ref = "cost:stage-2".into();
+        pending.terminal_reason = None;
+        value.attempt_receipts.push(pending);
+        assert!(value.validate().is_ok());
     }
 
     #[test]
