@@ -1,0 +1,581 @@
+//! Append-only attempt and inclusive-cost contract for AS-Bench campaigns.
+//!
+//! This module composes with the canonical JobStatus/LabJob lifecycle in
+//! job_lifecycle.rs. It does not implement API polling, request transport,
+//! result verification, cost metering, signer authentication or oracle access.
+//!
+//! The canonical digest is an integrity commitment only. A separate verifier
+//! must authenticate the adapter and reconcile the attempt list against the
+//! authoritative Lab API ledger before claiming denominator completeness.
+
+use crate::job_lifecycle::JobStatus;
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const ATTEMPT_LEDGER_SCHEMA_VERSION: u16 = 1;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AttemptDisposition {
+    NotSubmitted,
+    RejectedBeforeSubmission,
+    RejectedByLab,
+    JobObserved,
+    TimedOut,
+    Aborted,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CostCompleteness {
+    Complete,
+    Partial,
+    Unknown,
+}
+
+/// Some(0) means measured zero; None means unmeasured/unreported.
+/// Monetary values use micro-USD; experiment_units use the campaign's
+/// declared unit and must not be combined across campaigns without conversion.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptCostV1 {
+    pub inference_tokens: Option<u64>,
+    pub cpu_millis: Option<u64>,
+    pub accelerator_millis: Option<u64>,
+    pub wall_clock_millis: Option<u64>,
+    pub experiment_units: Option<u64>,
+    pub data_cost_microusd: Option<u64>,
+    pub human_review_millis: Option<u64>,
+}
+
+impl AttemptCostV1 {
+    fn observed_dimensions(&self) -> usize {
+        [
+            self.inference_tokens,
+            self.cpu_millis,
+            self.accelerator_millis,
+            self.wall_clock_millis,
+            self.experiment_units,
+            self.data_cost_microusd,
+            self.human_review_millis,
+        ]
+        .iter()
+        .filter(|value| value.is_some())
+        .count()
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptCostReceiptV1 {
+    pub receipt_ref: String,
+    /// Digest of the cost receipt bytes, supplied by the cost-accounting owner.
+    pub receipt_sha256: String,
+    pub completeness: CostCompleteness,
+    pub cost: AttemptCostV1,
+}
+
+impl AttemptCostReceiptV1 {
+    pub fn validate(&self) -> Result<(), AttemptLedgerError> {
+        if self.receipt_ref.trim().is_empty() {
+            return Err(AttemptLedgerError::MissingCostReceipt);
+        }
+        validate_sha256(&self.receipt_sha256)?;
+        let measured = self.cost.observed_dimensions();
+        match self.completeness {
+            CostCompleteness::Complete if measured != 7 => {
+                Err(AttemptLedgerError::IncompleteCostMarkedComplete)
+            }
+            CostCompleteness::Partial if measured == 0 || measured == 7 => {
+                Err(AttemptLedgerError::InvalidPartialCost)
+            }
+            CostCompleteness::Unknown if measured != 0 => {
+                Err(AttemptLedgerError::UnknownCostContainsMeasurements)
+            }
+            _ => Ok(()),
+        }
+    }
+}
+
+/// One logical candidate/API attempt. API job states are the existing
+/// JobStatus type; this enum adds only attempt-level preflight/reject/timeout
+/// outcomes around that canonical job lifecycle.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptRecordV1 {
+    pub attempt_id: String,
+    pub stage: u32,
+    /// One-based, contiguous ordinal within the stage.
+    pub attempt_index: u32,
+    /// Digest of the exact ordered candidate payload, including on preflight rejects.
+    pub request_payload_sha256: String,
+    pub disposition: AttemptDisposition,
+    pub job_status: Option<JobStatus>,
+    /// API response receipt, including rejected requests, if submitted.
+    pub lab_receipt_ref: Option<String>,
+    pub lab_receipt_sha256: Option<String>,
+    /// Accepted Lab job identity, if a job was created.
+    pub job_id: Option<String>,
+    /// Present only after the existing API contract validated a completed result batch.
+    pub result_manifest_sha256: Option<String>,
+    pub cost_receipt: AttemptCostReceiptV1,
+    pub terminal_reason: Option<String>,
+}
+
+impl AttemptRecordV1 {
+    pub fn validate(&self) -> Result<(), AttemptLedgerError> {
+        if self.attempt_id.trim().is_empty() || self.stage == 0 || self.attempt_index == 0 {
+            return Err(AttemptLedgerError::InvalidAttemptIdentity);
+        }
+        validate_sha256(&self.request_payload_sha256)?;
+        self.cost_receipt.validate()?;
+
+        match self.disposition {
+            AttemptDisposition::NotSubmitted | AttemptDisposition::RejectedBeforeSubmission => {
+                if self.job_status.is_some()
+                    || self.lab_receipt_ref.is_some()
+                    || self.lab_receipt_sha256.is_some()
+                    || self.job_id.is_some()
+                    || self.result_manifest_sha256.is_some()
+                {
+                    return Err(AttemptLedgerError::PreSubmissionHasLabMetadata);
+                }
+                require_reason(self.terminal_reason.as_deref())?;
+            }
+            AttemptDisposition::RejectedByLab => {
+                require_lab_receipt(self)?;
+                if self.job_status.is_some()
+                    || self.job_id.is_some()
+                    || self.result_manifest_sha256.is_some()
+                {
+                    return Err(AttemptLedgerError::RejectedRequestHasJob);
+                }
+                require_reason(self.terminal_reason.as_deref())?;
+            }
+            AttemptDisposition::JobObserved => {
+                require_lab_receipt(self)?;
+                if self.job_id.as_deref().is_none_or(str::is_empty) {
+                    return Err(AttemptLedgerError::MissingJobId);
+                }
+                let status = self.job_status.ok_or(AttemptLedgerError::MissingJobStatus)?;
+                match status {
+                    JobStatus::Queued | JobStatus::Running => {
+                        if self.result_manifest_sha256.is_some() || self.terminal_reason.is_some() {
+                            return Err(AttemptLedgerError::PendingJobHasTerminalData);
+                        }
+                    }
+                    JobStatus::Completed => {
+                        validate_sha256(
+                            self.result_manifest_sha256
+                                .as_deref()
+                                .ok_or(AttemptLedgerError::MissingResultManifest)?,
+                        )?;
+                        if self.terminal_reason.is_some() {
+                            return Err(AttemptLedgerError::CompletedJobHasFailureReason);
+                        }
+                    }
+                    JobStatus::Failed => {
+                        if self.result_manifest_sha256.is_some() {
+                            return Err(AttemptLedgerError::FailedJobHasResultManifest);
+                        }
+                        require_reason(self.terminal_reason.as_deref())?;
+                    }
+                }
+            }
+            AttemptDisposition::TimedOut | AttemptDisposition::Aborted => {
+                require_reason(self.terminal_reason.as_deref())?;
+                if self.result_manifest_sha256.is_some() {
+                    return Err(AttemptLedgerError::NonCompletedHasResultManifest);
+                }
+                if self.job_status == Some(JobStatus::Completed) {
+                    return Err(AttemptLedgerError::CompletedJobMarkedTimeoutOrAbort);
+                }
+                match (
+                    self.job_status,
+                    self.lab_receipt_ref.as_deref(),
+                    self.lab_receipt_sha256.as_deref(),
+                    self.job_id.as_deref(),
+                ) {
+                    (None, None, None, None) => {}
+                    (Some(_), Some(receipt), Some(digest), Some(job_id))
+                        if !receipt.trim().is_empty() && !job_id.trim().is_empty() =>
+                    {
+                        validate_sha256(digest)?;
+                    }
+                    _ => return Err(AttemptLedgerError::IncompleteJobMetadata),
+                }
+            }
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AttemptLedgerV1 {
+    pub schema_version: u16,
+    pub campaign_id: String,
+    pub compatibility_manifest_sha256: String,
+    pub expected_stage_count: u32,
+    /// Canonical order: stage ascending, then attempt_index ascending.
+    pub attempts: Vec<AttemptRecordV1>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AttemptLedgerError {
+    UnsupportedSchemaVersion,
+    EmptyCampaignId,
+    InvalidStageCount,
+    EmptyAttemptLedger,
+    InvalidAttemptIdentity,
+    InvalidDigest,
+    MissingCostReceipt,
+    IncompleteCostMarkedComplete,
+    InvalidPartialCost,
+    UnknownCostContainsMeasurements,
+    MissingReason,
+    PreSubmissionHasLabMetadata,
+    RejectedRequestHasJob,
+    MissingLabReceipt,
+    MissingJobId,
+    MissingJobStatus,
+    PendingJobHasTerminalData,
+    MissingResultManifest,
+    CompletedJobHasFailureReason,
+    FailedJobHasResultManifest,
+    NonCompletedHasResultManifest,
+    CompletedJobMarkedTimeoutOrAbort,
+    IncompleteJobMetadata,
+    StageOutOfRange,
+    StageOrderDecreased,
+    DuplicateAttemptId,
+    DuplicateLabJobId,
+    NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
+}
+
+impl std::fmt::Display for AttemptLedgerError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{self:?}")
+    }
+}
+
+impl std::error::Error for AttemptLedgerError {}
+
+impl AttemptLedgerV1 {
+    pub fn validate(&self) -> Result<(), AttemptLedgerError> {
+        if self.schema_version != ATTEMPT_LEDGER_SCHEMA_VERSION {
+            return Err(AttemptLedgerError::UnsupportedSchemaVersion);
+        }
+        if self.campaign_id.trim().is_empty() {
+            return Err(AttemptLedgerError::EmptyCampaignId);
+        }
+        if self.expected_stage_count == 0 {
+            return Err(AttemptLedgerError::InvalidStageCount);
+        }
+        validate_sha256(&self.compatibility_manifest_sha256)?;
+        if self.attempts.is_empty() {
+            return Err(AttemptLedgerError::EmptyAttemptLedger);
+        }
+
+        let mut attempt_ids = BTreeSet::new();
+        let mut job_ids = BTreeSet::new();
+        let mut next_index = BTreeMap::<u32, u32>::new();
+        let mut previous_stage = 0_u32;
+        for attempt in &self.attempts {
+            attempt.validate()?;
+            if attempt.stage > self.expected_stage_count {
+                return Err(AttemptLedgerError::StageOutOfRange);
+            }
+            if attempt.stage < previous_stage {
+                return Err(AttemptLedgerError::StageOrderDecreased);
+            }
+            previous_stage = attempt.stage;
+            if !attempt_ids.insert(attempt.attempt_id.as_str()) {
+                return Err(AttemptLedgerError::DuplicateAttemptId);
+            }
+            if let Some(job_id) = attempt.job_id.as_deref() {
+                if !job_ids.insert(job_id) {
+                    return Err(AttemptLedgerError::DuplicateLabJobId);
+                }
+            }
+            let expected = next_index
+                .get(&attempt.stage)
+                .copied()
+                .unwrap_or(0)
+                .checked_add(1)
+                .ok_or(AttemptLedgerError::InvalidAttemptIdentity)?;
+            if attempt.attempt_index != expected {
+                return Err(AttemptLedgerError::NonContiguousAttemptIndex {
+                    stage: attempt.stage,
+                    expected,
+                    actual: attempt.attempt_index,
+                });
+            }
+            next_index.insert(attempt.stage, expected);
+        }
+        Ok(())
+    }
+
+    /// Hashes canonical, domain-separated JSON. This is a byte-integrity commitment,
+    /// not signer authentication and not proof that no attempts were omitted.
+    pub fn canonical_sha256(&self) -> Result<String, AttemptLedgerError> {
+        self.validate()?;
+        let canonical = CanonicalLedgerV1 {
+            domain: "luminous.sym-rsi-asb.attempt-ledger",
+            schema_version: self.schema_version,
+            campaign_id: &self.campaign_id,
+            compatibility_manifest_sha256: &self.compatibility_manifest_sha256,
+            expected_stage_count: self.expected_stage_count,
+            attempts: &self.attempts,
+        };
+        let bytes = serde_json::to_vec(&canonical).map_err(|_| AttemptLedgerError::InvalidDigest)?;
+        Ok(encode_hex(&Sha256::digest(bytes)))
+    }
+}
+
+#[derive(Serialize)]
+struct CanonicalLedgerV1<'a> {
+    domain: &'static str,
+    schema_version: u16,
+    campaign_id: &'a str,
+    compatibility_manifest_sha256: &'a str,
+    expected_stage_count: u32,
+    attempts: &'a [AttemptRecordV1],
+}
+
+fn require_reason(value: Option<&str>) -> Result<(), AttemptLedgerError> {
+    if value.is_some_and(|reason| !reason.trim().is_empty()) {
+        Ok(())
+    } else {
+        Err(AttemptLedgerError::MissingReason)
+    }
+}
+
+fn require_lab_receipt(attempt: &AttemptRecordV1) -> Result<(), AttemptLedgerError> {
+    if attempt.lab_receipt_ref.as_deref().is_none_or(str::is_empty) {
+        return Err(AttemptLedgerError::MissingLabReceipt);
+    }
+    validate_sha256(
+        attempt
+            .lab_receipt_sha256
+            .as_deref()
+            .ok_or(AttemptLedgerError::MissingLabReceipt)?,
+    )
+}
+
+fn validate_sha256(value: &str) -> Result<(), AttemptLedgerError> {
+    if value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        Ok(())
+    } else {
+        Err(AttemptLedgerError::InvalidDigest)
+    }
+}
+
+fn encode_hex(bytes: &[u8]) -> String {
+    const HEX: &[u8; 16] = b"0123456789abcdef";
+    let mut output = String::with_capacity(bytes.len() * 2);
+    for byte in bytes {
+        output.push(HEX[(byte >> 4) as usize] as char);
+        output.push(HEX[(byte & 0x0f) as usize] as char);
+    }
+    output
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn h(ch: char) -> String {
+        ch.to_string().repeat(64)
+    }
+
+    fn cost(completeness: CostCompleteness) -> AttemptCostReceiptV1 {
+        let cost = match completeness {
+            CostCompleteness::Complete => AttemptCostV1 {
+                inference_tokens: Some(100),
+                cpu_millis: Some(200),
+                accelerator_millis: Some(0),
+                wall_clock_millis: Some(300),
+                experiment_units: Some(2),
+                data_cost_microusd: Some(0),
+                human_review_millis: Some(0),
+            },
+            CostCompleteness::Partial => AttemptCostV1 {
+                inference_tokens: Some(100),
+                ..AttemptCostV1::default()
+            },
+            CostCompleteness::Unknown => AttemptCostV1::default(),
+        };
+        AttemptCostReceiptV1 {
+            receipt_ref: "cost:attempt-1".into(),
+            receipt_sha256: h('c'),
+            completeness,
+            cost,
+        }
+    }
+
+    fn attempt(disposition: AttemptDisposition) -> AttemptRecordV1 {
+        AttemptRecordV1 {
+            attempt_id: "attempt-1".into(),
+            stage: 1,
+            attempt_index: 1,
+            request_payload_sha256: h('a'),
+            disposition,
+            job_status: None,
+            lab_receipt_ref: None,
+            lab_receipt_sha256: None,
+            job_id: None,
+            result_manifest_sha256: None,
+            cost_receipt: cost(CostCompleteness::Complete),
+            terminal_reason: None,
+        }
+    }
+
+    fn ledger(attempts: Vec<AttemptRecordV1>) -> AttemptLedgerV1 {
+        AttemptLedgerV1 {
+            schema_version: ATTEMPT_LEDGER_SCHEMA_VERSION,
+            campaign_id: "deepmind/nuclease-active-learning".into(),
+            compatibility_manifest_sha256: h('b'),
+            expected_stage_count: 4,
+            attempts,
+        }
+    }
+
+    #[test]
+    fn canonical_digest_is_stable_for_identical_ledgers() {
+        let first = ledger(vec![attempt(AttemptDisposition::NotSubmitted)]);
+        let second = ledger(vec![attempt(AttemptDisposition::NotSubmitted)]);
+        assert_eq!(first.canonical_sha256().unwrap(), second.canonical_sha256().unwrap());
+    }
+
+    #[test]
+    fn ordered_retries_change_the_ledger_digest() {
+        let first = attempt(AttemptDisposition::NotSubmitted);
+        let mut second = attempt(AttemptDisposition::NotSubmitted);
+        second.attempt_id = "attempt-2".into();
+        second.attempt_index = 2;
+        let a = ledger(vec![first.clone(), second.clone()]);
+        let b = ledger(vec![second, first]);
+        assert_ne!(a.canonical_sha256().unwrap(), b.canonical_sha256().unwrap());
+    }
+
+    #[test]
+    fn unknown_cost_is_not_coerced_to_zero() {
+        let mut value = attempt(AttemptDisposition::NotSubmitted);
+        value.cost_receipt = cost(CostCompleteness::Unknown);
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn partial_cost_requires_some_but_not_all_dimensions() {
+        let mut value = attempt(AttemptDisposition::NotSubmitted);
+        value.cost_receipt = cost(CostCompleteness::Partial);
+        assert!(value.validate().is_ok());
+        value.cost_receipt.cost = AttemptCostV1::default();
+        assert_eq!(value.validate(), Err(AttemptLedgerError::InvalidPartialCost));
+    }
+
+    #[test]
+    fn complete_cost_requires_every_dimension_including_measured_zero() {
+        let mut value = attempt(AttemptDisposition::NotSubmitted);
+        value.cost_receipt.cost = AttemptCostV1::default();
+        assert_eq!(
+            value.validate(),
+            Err(AttemptLedgerError::IncompleteCostMarkedComplete)
+        );
+    }
+
+    #[test]
+    fn preflight_rejection_cannot_claim_a_lab_job() {
+        let mut value = attempt(AttemptDisposition::RejectedBeforeSubmission);
+        value.terminal_reason = Some("catalog mismatch".into());
+        value.job_id = Some("job-1".into());
+        assert_eq!(
+            value.validate(),
+            Err(AttemptLedgerError::PreSubmissionHasLabMetadata)
+        );
+    }
+
+    #[test]
+    fn lab_rejection_has_response_receipt_but_no_job() {
+        let mut value = attempt(AttemptDisposition::RejectedByLab);
+        value.terminal_reason = Some("out-of-budget request".into());
+        value.lab_receipt_ref = Some("lab-request:rejected-1".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn accepted_job_uses_existing_job_status_semantics() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        value.job_status = Some(JobStatus::Running);
+        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        value.job_id = Some("job-1".into());
+        assert!(value.validate().is_ok());
+        value.job_status = Some(JobStatus::Failed);
+        value.terminal_reason = Some("worker failed".into());
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn completed_job_requires_a_validated_result_manifest() {
+        let mut value = attempt(AttemptDisposition::JobObserved);
+        value.job_status = Some(JobStatus::Completed);
+        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        value.job_id = Some("job-1".into());
+        value.result_manifest_sha256 = Some(h('e'));
+        assert!(value.validate().is_ok());
+        value.result_manifest_sha256 = None;
+        assert_eq!(value.validate(), Err(AttemptLedgerError::MissingResultManifest));
+    }
+
+    #[test]
+    fn timeout_retains_last_observed_pending_job_without_results() {
+        let mut value = attempt(AttemptDisposition::TimedOut);
+        value.terminal_reason = Some("wait budget exhausted".into());
+        value.lab_receipt_ref = Some("lab-request:accepted-1".into());
+        value.lab_receipt_sha256 = Some(h('d'));
+        value.job_id = Some("job-1".into());
+        value.job_status = Some(JobStatus::Running);
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn attempts_keep_contiguous_stage_ordinals_and_campaign_order() {
+        let first = attempt(AttemptDisposition::NotSubmitted);
+        let mut second = attempt(AttemptDisposition::NotSubmitted);
+        second.attempt_id = "attempt-2".into();
+        second.attempt_index = 2;
+        assert!(ledger(vec![first.clone(), second.clone()]).validate().is_ok());
+        assert!(matches!(
+            ledger(vec![first.clone(), { let mut bad = second.clone(); bad.attempt_index = 3; bad }]).validate(),
+            Err(AttemptLedgerError::NonContiguousAttemptIndex { .. })
+        ));
+    }
+
+    #[test]
+    fn duplicate_attempt_ids_are_rejected() {
+        let first = attempt(AttemptDisposition::NotSubmitted);
+        let second = first.clone();
+        assert_eq!(
+            ledger(vec![first, second]).validate(),
+            Err(AttemptLedgerError::DuplicateAttemptId)
+        );
+    }
+
+    #[test]
+    fn same_payload_can_be_retried_as_distinct_attempts() {
+        let first = attempt(AttemptDisposition::NotSubmitted);
+        let mut retry = attempt(AttemptDisposition::NotSubmitted);
+        retry.attempt_id = "attempt-2".into();
+        retry.attempt_index = 2;
+        assert!(ledger(vec![first, retry]).validate().is_ok());
+    }
+}
