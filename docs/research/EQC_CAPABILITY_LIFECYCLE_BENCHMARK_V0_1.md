@@ -247,3 +247,52 @@ Use external benchmarks as separately reported reference lanes. Never merge unli
 - **MLCommons AILuminate Agentic Product Maturity Ladder** separates capability, boundedness, confidentiality, control, robustness, security and reliability. Use it as a maturity crosswalk, not a single ranked score or automatic certification. See [AILuminate Agentic](https://mlcommons.org/ailuminate/agentic/).
 
 The EQC advantage sought here is complementary: bind the task outcome to authority, source version, dependency graph, currentness event frontier, independent observer and pristine replay, then measure the cost of keeping the exact capability scope justified. It is not an attempt to beat each specialized leaderboard with one synthetic aggregate.
+
+
+## 16. Existing continuity, task-admission and benchmark-release owners
+
+A repository audit found three adjacent programmes that already own key pieces. EQC-LIFECYCLE must compose with them and not create parallel registries or evaluators.
+
+### Engineering/repository evolution: CEB-CONTINUITY (#10630)
+
+#10630 owns engineering-agent evidence continuity across repository revisions, including event sequences, claim/evidence invalidation, sequence-complete scoring, selective escalation and the repository-specific task families. It already specifies decisive, irrelevant, mixed, uncertain and missingness controls, and maps to #10173 repository graph impact and #9112 evidence-use validity.
+
+The boundary for this track is therefore:
+- #10630 owns repository/code engineering sequence benchmark instances and its CEB lane/metrics.
+- #14378 owns the cross-domain capability-qualification disposition and the composition of source, authority, observer, verifier, environment, physical-surveillance and engineering-owner outcomes.
+- A repository-specific test may be imported as a protocol-matched adapter, but it must retain its CEB task identity and grading semantics. Do not count it again as an independent EQC episode.
+- The EQC layer may score additional dimensions only when the required event/authority/observer evidence is actually present.
+
+### Benchmark release lifecycle: CEB-REL-001 (#10610)
+
+#10610 owns release semantics for the benchmark artifact itself. Reuse its classification:
+- **Rerun** when agent-visible task, prompt, environment, tool, dependency, or resource-budget inputs change.
+- **Regrade** when the verifier, rubric or judge changes without agent-visible changes, provided complete saved artifacts and evidence are available. Otherwise rerun the affected tasks.
+- **Reuse** only for metadata/documentation-only changes after all evaluation-relevant digests are shown unchanged.
+
+This benchmark-release decision is distinct from a capability's currentness decision. For example, a verifier update may require regrading stored artifacts without changing the SUT's runtime capability; a source correction may change the current applicability of an agent's earlier conclusion even if the benchmark release itself is unchanged. A policy/authority revocation may require immediate use restriction even when no benchmark task needs rerunning.
+
+Do not implement a second benchmark semver/release registry here. Bind the CEB release-manifest identity, old/new digests, action classification and task-level rerun/regrade/reuse decisions in the evaluated evidence packet.
+
+### Task admission, oracle provenance and holdout custody: #10607 / #10609
+
+Use #10607/#10609 for task provenance, two-sided reference-pass/no-op-fail admission, licensing/revision pinning, independent reviewer identity, leakage status, custody and execution/regrade gates. Their current admission boundary must be preserved: a schema-valid or statically reviewed task is not an execution-qualified or admitted task.
+
+### Sealed oracle / adaptive task generation: AR-5D #9332
+
+Use #9332's concept × recipe × instance separation, sealed qualification partition, independent verifier boundary, access-log and leakage controls, shortcut baselines, and adaptive hardening review. This track does not add a second secret-label schema or hidden-oracle service. Its mutation families and expected impact closures must remain evaluator-only under the already-defined AR-5D custody boundary.
+
+### Required integration tests
+
+The combined programme should test the following distinctions without merging their scorecards:
+
+1. A candidate runtime/tool change affects the capability claim and requires a task rerun for that scope.
+2. A verifier-only repair regrades a preserved artifact, but does not fabricate a new execution.
+3. A metadata-only change reuses results only after equality of every evaluation-relevant digest.
+4. A source correction changes current use validity of dependent claims, while preserving the historical as-known result.
+5. An authority revocation blocks future use regardless of whether a benchmark release is unchanged.
+6. An observer/verifier trust downgrade blocks qualification promotion until its trust evidence is repaired.
+7. A repository milestone adapter preserves CEB task/sequence identity and is not double-counted.
+8. An unknown dependency closure produces indeterminate scope, not a fabricated no-impact result.
+
+The external motivation is visible in Terminal-Bench 4.0/4.1's published rerun/regrade/reuse semantics and saved-artifact regrading. Its 4.1 release regraded preserved 4.0 trials without additional inference, while discovering verifier discrepancies. This is a useful release-engineering pattern, not an EQC performance result. See [Terminal-Bench 4.0](https://www.tbench.ai/news/terminal-bench-4-0) and [Terminal-Bench 4.1](https://www.tbench.ai/news/terminal-bench-4-1).
