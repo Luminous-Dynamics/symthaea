@@ -403,6 +403,7 @@ impl AttemptLedgerV1 {
         let mut attempt_ids = BTreeSet::new();
         let mut cost_receipt_ids = BTreeSet::new();
         let mut job_stage_by_id = BTreeMap::<&str, u32>::new();
+        let mut job_request_payloads = BTreeMap::<&str, &str>::new();
         let mut completed_job_payloads =
             BTreeMap::<(u32, &str), (&str, &str)>::new();
         let mut next_index = BTreeMap::<u32, u32>::new();
@@ -428,6 +429,12 @@ impl AttemptLedgerV1 {
                     .is_some_and(|prior_stage| prior_stage != attempt.stage)
                 {
                     return Err(AttemptLedgerError::LabJobIdReusedAcrossStages);
+                }
+                if job_request_payloads
+                    .insert(job_id, attempt.request_payload_sha256.as_str())
+                    .is_some_and(|prior_payload| prior_payload != attempt.request_payload_sha256)
+                {
+                    return Err(AttemptLedgerError::IdempotentJobAttemptMismatch);
                 }
                 if attempt.disposition == AttemptDisposition::JobObserved
                     && attempt.job_status == Some(JobStatus::Completed)
@@ -950,6 +957,18 @@ mod tests {
         value.lab_receipt_sha256 = Some(h('d'));
         value.job_id = Some("job-1".into());
         assert_eq!(value.validate(), Err(AttemptLedgerError::MissingJobStatusObservations));
+    }
+
+    #[test]
+    fn timed_out_attempt_cannot_hide_a_terminal_failed_job() {
+        let mut value = attempt(AttemptDisposition::TimedOut);
+        observe(&mut value, JobStatus::Failed, 100, "receipt:failed", h('d'));
+        value.job_id = Some("job-failed".into());
+        value.terminal_reason = Some("client marked timeout after observing failure".into());
+        assert_eq!(
+            value.validate(),
+            Err(AttemptLedgerError::TerminalJobMarkedTimeoutOrAbort)
+        );
     }
 
     #[test]
