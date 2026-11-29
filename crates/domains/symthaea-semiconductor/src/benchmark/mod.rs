@@ -12,6 +12,7 @@ pub mod metrology_audit;
 pub mod metrology_qualification_gate;
 pub mod metrology_semantics;
 pub mod meub_moment_ambiguity;
+pub mod meub_moment_region;
 pub mod meub_quadratic_gaussian;
 pub mod mf_acquisition;
 pub mod pair_manifest;
@@ -88,6 +89,17 @@ pub use meub_moment_ambiguity::{
     RationalV1, MEUB_MOMENT_AMBIGUITY_INPUT_SCHEMA_V1,
     MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1, MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1,
     MEUB_MOMENT_AMBIGUITY_REPORT_SCHEMA_V1,
+};
+
+pub use meub_moment_region::{
+    evaluate_meub_moment_region_v1, solve_meub_moment_region_v1,
+    verify_meub_moment_region_report_v1, verify_optimality_certificates_v1 as
+        verify_moment_region_optimality_certificates_v1,
+    MeubMomentRegionDualCertificateV1, MeubMomentRegionErrorV1,
+    MeubMomentRegionInputV1, MeubMomentRegionReportV1, MeubMomentRegionStatusV1,
+    MeubMomentWitnessV1, MEUB_MOMENT_REGION_INPUT_SCHEMA_V1,
+    MEUB_MOMENT_REGION_MAX_SUPPORT_V1, MEUB_MOMENT_REGION_MIN_SUPPORT_V1,
+    MEUB_MOMENT_REGION_REPORT_SCHEMA_V1,
 };
 
 pub use meub_quadratic_gaussian::{
