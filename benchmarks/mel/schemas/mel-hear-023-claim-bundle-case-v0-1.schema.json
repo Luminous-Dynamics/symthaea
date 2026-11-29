@@ -177,7 +177,7 @@
             "required": [
               "scalar_report_sha256",
               "adjusted_decision_receipt_sha256",
-              "familywise_qualified"
+              "receipt_claimed_familywise_qualified"
             ],
             "properties": {
               "scalar_report_sha256": {
@@ -186,7 +186,7 @@
               "adjusted_decision_receipt_sha256": {
                 "$ref": "#/$defs/sha256"
               },
-              "familywise_qualified": {
+              "receipt_claimed_familywise_qualified": {
                 "type": "boolean"
               }
             }
