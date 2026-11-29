@@ -363,15 +363,24 @@ impl AttemptLedgerV1 {
             next_index.insert(attempt.stage, expected);
         }
 
-        let completed_stages: BTreeSet<u32> = self.attempts.iter().filter_map(|attempt| {
-            (attempt.disposition == AttemptDisposition::JobObserved
-                && attempt.job_status == Some(JobStatus::Completed))
-                .then_some(attempt.stage)
-        }).collect();
+        let mut completed_counts = BTreeMap::<u32, usize>::new();
+        for attempt in &self.attempts {
+            if attempt.disposition == AttemptDisposition::JobObserved
+                && attempt.job_status == Some(JobStatus::Completed)
+            {
+                *completed_counts.entry(attempt.stage).or_default() += 1;
+            }
+        }
+        if completed_counts.values().any(|count| *count > 1) {
+            return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+        }
+        let completed_stages: BTreeSet<u32> = completed_counts.keys().copied().collect();
         match self.lifecycle_status {
             CampaignLifecycleStatus::AwaitingAdjudication | CampaignLifecycleStatus::Completed => {
                 let expected: BTreeSet<u32> = (1..=self.expected_stage_count).collect();
-                if completed_stages != expected {
+                if completed_stages != expected
+                    || completed_counts.values().any(|count| *count != 1)
+                {
                     return Err(AttemptLedgerError::InvalidCampaignLifecycle);
                 }
             }
@@ -434,14 +443,6 @@ fn require_lab_receipt(attempt: &AttemptRecordV1) -> Result<(), AttemptLedgerErr
             .as_deref()
             .ok_or(AttemptLedgerError::MissingLabReceipt)?,
     )
-}
-
-fn require_reason(value: Option<&str>) -> Result<(), AttemptLedgerError> {
-    if value.is_some_and(|reason| !reason.trim().is_empty()) {
-        Ok(())
-    } else {
-        Err(AttemptLedgerError::MissingReason)
-    }
 }
 
 fn validate_sha256(value: &str) -> Result<(), AttemptLedgerError> {
