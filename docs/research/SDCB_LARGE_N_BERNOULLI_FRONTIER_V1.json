@@ -15,43 +15,50 @@
       "epsilon_hi": "0/1",
       "null_probability": "1/4",
       "alternative_probability": "3/4",
-      "expected_minimum_n": 6
+      "expected_minimum_n": 6,
+      "epsilon_lo": "0/1"
     },
     {
       "epsilon_hi": "1/20",
       "null_probability": "3/10",
       "alternative_probability": "7/10",
-      "expected_minimum_n": 10
+      "expected_minimum_n": 10,
+      "epsilon_lo": "1/100"
     },
     {
       "epsilon_hi": "1/12",
       "null_probability": "1/3",
       "alternative_probability": "2/3",
-      "expected_minimum_n": 14
+      "expected_minimum_n": 14,
+      "epsilon_lo": "1/20"
     },
     {
       "epsilon_hi": "3/20",
       "null_probability": "2/5",
       "alternative_probability": "3/5",
-      "expected_minimum_n": 39
+      "expected_minimum_n": 39,
+      "epsilon_lo": "1/10"
     },
     {
       "epsilon_hi": "1/5",
       "null_probability": "9/20",
       "alternative_probability": "11/20",
-      "expected_minimum_n": 154
+      "expected_minimum_n": 154,
+      "epsilon_lo": "3/20"
     },
     {
       "epsilon_hi": "9/40",
       "null_probability": "19/40",
       "alternative_probability": "21/40",
-      "expected_minimum_n": 619
+      "expected_minimum_n": 619,
+      "epsilon_lo": "1/5"
     },
     {
       "epsilon_hi": "6/25",
       "null_probability": "49/100",
       "alternative_probability": "51/100",
-      "expected_minimum_n": 3864
+      "expected_minimum_n": 3864,
+      "epsilon_lo": "9/40"
     }
   ],
   "claim_boundary": [
@@ -60,5 +67,10 @@
     "No anytime-valid process is generated at the large n checkpoints; induced sequential-process regression remains the existing small-n track.",
     "Arbitrary precision implementation is authored but not compiled or hosted-CI qualified."
   ],
-  "authored_rust_tests": 7
+  "authored_rust_tests": 7,
+  "validation": {
+    "exact_rational_runtime_replay": "COMPLETED; all seven points independently recomputed with BigInt mass recurrence and predecessor checks",
+    "rust_compile_or_execution": "PENDING",
+    "hosted_ci": "PENDING"
+  }
 }
