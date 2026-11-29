@@ -200,6 +200,26 @@ Do not try to beat mature graphics engines at every renderer feature. Pick a fal
 
 A credible initial competitive result would be a Pareto frontier: no worse than a chosen graphics baseline on the agreed scene-quality and responsiveness envelope, while strictly better on cross-form semantic invariance, revocation correctness, output-truthfulness and accessible fallback. If the renderer is slower or larger, quantify exactly what additional assurance capability that cost buys. Do not call the system SOTA until an external, matched replication supports a defined claim.
 
+### 7D. GPU standards and conformance discipline
+
+WebGPU's current W3C publication is a Candidate Recommendation Draft dated 16 November 2026, not a final Recommendation. Pin the exact browser/runtime and spec/CTS revision for every run; do not assume the API or implementation behaviour is frozen. Reference: https://www.w3.org/TR/2026/CRD-webgpu-20261116/
+
+Add a distinct hardware-backed WebGPU qualification lane:
+- pin the WebGPU Conformance Test Suite (CTS) revision and browser's implementation version;
+- record adapter/device features and limits, backend, driver, and device-loss behaviour;
+- run the CTS on physical supported hardware where possible;
+- retain failures and unsupported/skipped tests as explicit outcomes, never as passes.
+
+Do not require a WebGPU CTS result from a generic headless CI runner and then report a false failure or false pass. W3C Web Platform Tests notes that WebGPU needs browser and hardware support and is commonly skipped when a suitable GPU is unavailable; browser teams may vendor pinned CTS revisions separately. Reference: https://chromium.googlesource.com/external/w3c/web-platform-tests/+/refs/tags/epochs/six_hourly/2026-09-12_15H/webgpu/README.md
+
+The general graphics lane and GPU conformance lane answer different questions: CTS tests API/implementation conformance; UIWC tests Symthaea semantics, permissions, display outcomes, responsiveness and energy. Neither substitutes for the other.
+
+For accessibility, keep WCAG 2.2 as the current normative target for conformance claims. WCAG 3.0 and WAI-ARIA 1.3 are still W3C Working Drafts; they are useful exploratory design inputs but not conformance bases. References: https://www.w3.org/TR/wcag3/ and https://www.w3.org/TR/wai-aria-1.3/
+
+### 7E. Renderer-backend research hypothesis
+
+A 2025 Web Conference paper, GL2GPU, reports large workload-specific frame-time reductions from translating selected WebGL workloads to WebGPU across desktop and mobile devices. This is a reason to benchmark WebGPU, not evidence that Bevy/WebGPU will be faster for Symthaea's scene graph. Compare Bevy WebGL2, Bevy WebGPU, and a minimal direct-WebGPU baseline at identical scene, output quality and device conditions. Report startup, shader/pipeline compilation, device loss, power, memory and p99 frame time as well as throughput. Reference: https://gl2gpu.github.io/
+
 ### 7C. Public benchmark alignment
 
 Use existing public suites as calibration points, not as substitutes for the workload-specific UIWC tests.
@@ -257,6 +277,9 @@ Keep the default portal profile free of the optional bridge. If the enabled-prof
 
 - Protocol and proposed targets: authored in this document.
 - Structural run-report schema: `SYMTHAEA_UIWC_TRACE_SCHEMA_V0_1_2026-11-29.json`.
+- A parent-host bridge path is authored: it accepts a parent-supplied initial policy, prepared submissions, and monotonic clock refreshes; child UI messages cannot install or replace policy snapshots.
+- Receipt traces now distinguish Permitted, Authorized, Submitted, OutcomeUnknown, Observed, Stopped, Failed and NotSubmitted, including definite disconnected-channel failure versus successful dispatch with missing acknowledgement.
+- A Rust source-level test is authored to compare all seven `compile_scene` outputs for invariant semantic fields. It has not been compiled or executed.
 - Six positive/negative semantic verifier fixtures: `SYMTHAEA_UIWC_VERIFIER_FIXTURES_V0_1_2026-11-29.json`.
 - Complete directed seven-form transformation matrix (42 edges): `SYMTHAEA_UIWC_CROSS_FORM_METAMORPHIC_MATRIX_V0_1_2026-11-29.json`.
 - Rust reference verifier and matrix coverage test: `crates/bridges/symthaea-polyembodiment-ui/tests/uiwc_verifier.rs`; source authored, not yet compiled or executed.
