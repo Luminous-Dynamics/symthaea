@@ -16,6 +16,10 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use nixward::NixParser;
+use nixward::approval::{
+    ApprovalBinding, ApprovalEffectClass, ApprovalReceipt, ApprovalSigner, ApprovalVerifier,
+};
+use nixward::approval_transport::ApprovalReceiptListener;
 use nixward::encoding::{NixCodebook, ServiceState, SystemStateEncoder, SystemStateSnapshot};
 use nixward::ipc::{
     AlertEntry, AlertSeverity, AnomalyEntry, CausalEdgeEntry, ConcernEntry, DaemonConfig,
@@ -98,6 +102,14 @@ struct DaemonState {
     active_healing: bool,
     /// The currently pending system command waiting for watchdog approval.
     pending_action: Option<String>,
+    /// Exact request binding exposed to the TUI for human signing.
+    pending_approval_request: Option<nixward::ipc::ApprovalRequest>,
+    /// Receipt received over the bounded Unix socket; consumed only after exact verification.
+    pending_approval_receipt: Option<ApprovalReceipt>,
+    /// Public-key verifier and durable nonce ledger; absent means mutations fail closed.
+    approval_verifier: Option<ApprovalVerifier>,
+    /// Bounded local IPC listener for signed approval receipts.
+    approval_listener: Option<ApprovalReceiptListener>,
     /// The currently pending conversational response from Ollama.
     pending_response: Option<String>,
     /// Custom user goal set via natural language input: (goal_description, target_name, expected_value)
@@ -114,6 +126,58 @@ struct DaemonState {
     /// baseline" (an EMA over calm states), not a claim that it's the only
     /// valid one.
     stable_baseline_hv: Option<ContinuousHV>,
+}
+
+
+fn load_approval_verifier_from_environment() -> Option<ApprovalVerifier> {
+    let key_path = match std::env::var_os("NIXWARD_APPROVAL_PUBLIC_KEY_FILE") {
+        Some(path) => std::path::PathBuf::from(path),
+        None => {
+            eprintln!("nixward-daemon: signed approvals disabled: NIXWARD_APPROVAL_PUBLIC_KEY_FILE is unset");
+            return None;
+        }
+    };
+    let metadata = match std::fs::symlink_metadata(&key_path) {
+        Ok(metadata) => metadata,
+        Err(error) => {
+            eprintln!("nixward-daemon: cannot inspect approval public key {}: {error}", key_path.display());
+            return None;
+        }
+    };
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        eprintln!("nixward-daemon: approval public key must be a regular non-symlink file");
+        return None;
+    }
+    let encoded = match std::fs::read_to_string(&key_path) {
+        Ok(value) => value,
+        Err(error) => {
+            eprintln!("nixward-daemon: cannot read approval public key: {error}");
+            return None;
+        }
+    };
+    let ledger = std::env::var_os("NIXWARD_APPROVAL_NONCE_LEDGER")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("/var/lib/nixward/approval-nonces"));
+    match ApprovalVerifier::from_hex(encoded.trim(), ledger, 300) {
+        Ok(verifier) => Some(verifier),
+        Err(error) => {
+            eprintln!("nixward-daemon: signed approvals disabled: invalid public key: {error}");
+            None
+        }
+    }
+}
+
+fn bind_approval_listener_from_environment() -> Option<ApprovalReceiptListener> {
+    let path = std::env::var_os("NIXWARD_APPROVAL_SOCKET_PATH")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| std::path::PathBuf::from("/run/nixward/approval.sock"));
+    match ApprovalReceiptListener::bind(&path) {
+        Ok(listener) => Some(listener),
+        Err(error) => {
+            eprintln!("nixward-daemon: signed approval socket unavailable at {}: {error}", path.display());
+            None
+        }
+    }
 }
 
 /// Tracks alert continuity across IPC cycles.
@@ -184,9 +248,36 @@ impl DaemonState {
             metacognitive_journal: Vec::new(),
             active_healing: config.active_healing,
             pending_action: None,
+            pending_approval_request: None,
+            pending_approval_receipt: None,
+            approval_verifier: load_approval_verifier_from_environment(),
+            approval_listener: bind_approval_listener_from_environment(),
             pending_response: None,
             custom_user_goal: None,
             stable_baseline_hv: None,
+        }
+    }
+
+
+    /// Poll one bounded receipt frame per daemon cycle. Receipt transport is
+    /// not authorization; signature, request and live-context checks happen
+    /// immediately before action dispatch.
+    fn poll_approval_receipt(&mut self) {
+        if self.pending_approval_request.is_none() || self.pending_approval_receipt.is_some() {
+            return;
+        }
+        let Some(listener) = self.approval_listener.as_ref() else {
+            return;
+        };
+        match listener.try_receive() {
+            Ok(Some(receipt)) => {
+                self.pending_approval_receipt = Some(receipt);
+                eprintln!("nixward-daemon: received signed approval receipt frame");
+            }
+            Ok(None) => {}
+            Err(error) => {
+                eprintln!("nixward-daemon: rejected approval transport frame: {error}");
+            }
         }
     }
 
