@@ -35,6 +35,14 @@ The initial contract separates two regimes:
 1. **Mechanism disambiguation:** choose an intervention whose predicted outcomes separate competing hypotheses.
 2. **Parameter refinement:** refine parameters only after a mechanism hypothesis is explicitly retained.
 
+### Forecast and robust-decision invariants
+
+All competing forecasts for one query must use the **same outcome-label partition**. A missing category must be represented explicitly with probability zero; silently changing the event space makes cross-hypothesis comparison invalid. For `HypothesisDisagreement`, the adapter computes the maximum pairwise total-variation distance from the normalized integer-micro distributions. Identical forecasts produce zero disagreement and are rejected as non-discriminating. This statistic is not expected information gain, does not incorporate utility or experiment cost, and does not prove that the selected query is optimal.
+
+A `RobustMinimax` query must bind an explicit ambiguity-set digest, risk-measure digest, utility/loss, outcome partition and cost model, as well as a candidate-reported worst-case risk estimate and a preregistered maximum acceptable risk. The offline contract checks presence and the numeric bound only. It does **not** recompute the uncertainty set, worst-case expectation, EIG, EVSI, calibration or utility. Those values remain untrusted until #10756/#13567 or another independently authorized evaluator recomputes the referenced evidence under #13818 replay.
+
+Permitted offers are themselves checked for non-empty identity, SHA-256 integrity reference, positive budget, non-empty typed parameter constraints and a domain-compatible query kind (Chem/enzyme assay or GRN/intervention). Observed measurement keys must be non-empty and values finite. These checks reject malformed contracts; they do not authenticate the AgentView offer or oracle.
+
 Predictive fit is not mechanism recovery. Evaluator-owned identifiability, symbolic law/graph recovery and predictive-fit dispositions are separate fields. Non-identifiable mechanisms must remain non-identifiable; the candidate cannot set evaluator truth.
 
 ## Candidate/evaluator separation
