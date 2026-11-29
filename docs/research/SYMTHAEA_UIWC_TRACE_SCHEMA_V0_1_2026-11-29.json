@@ -756,6 +756,15 @@
         },
         "digest": {
           "$ref": "#/$defs/digest"
+        },
+        "not_submitted_reason": {
+          "enum": [
+            "permit_expired",
+            "policy_denied",
+            "user_cancelled",
+            "renderer_unavailable",
+            "host_backpressure"
+          ]
         }
       }
     },
