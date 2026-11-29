@@ -8,7 +8,7 @@
 //! hash audio bytes; the host must recompute those digests before constructing
 //! an observation receipt and persist session transitions monotonically.
 
-use crate::{plan, ActionV1, PlanNodeV1, PlanReportV1, ProblemV1};
+use crate::{ActionV1, PlanNodeV1, PlanReportV1, ProblemV1, plan};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
@@ -158,7 +158,9 @@ impl fmt::Display for RuntimeError {
             Self::InvalidIdentifier(field) => field,
             Self::InvalidDigest(field) => field,
             Self::InvalidSourceClock => "invalid source sample clock or support",
-            Self::InvalidActionBindings => "action bindings must cover every planner action exactly once",
+            Self::InvalidActionBindings => {
+                "action bindings must cover every planner action exactly once"
+            }
             Self::InvalidSession => "execution session invariants do not hold",
             Self::SessionNotActive => "session is not accepting observations",
             Self::DuplicateReceipt => "observation receipt has already been consumed",
@@ -173,7 +175,9 @@ impl fmt::Display for RuntimeError {
             Self::WrongLikelihoodModel => "likelihood model digest mismatch",
             Self::WrongCostProfile => "cost profile digest mismatch",
             Self::WrongSupport => "receipt support or sample clock mismatch",
-            Self::UnknownOutcome => "observed outcome is not in the selected action's outcome space",
+            Self::UnknownOutcome => {
+                "observed outcome is not in the selected action's outcome space"
+            }
             Self::InvalidObservedCost => "actual action cost must be finite and strictly positive",
             Self::InvalidPosterior => "posterior must be finite, non-negative and normalized",
             Self::Planner(_) => "planner rejected the state derived from the actual observation",
@@ -218,7 +222,10 @@ fn action_binding<'a>(
 }
 
 fn planner_action<'a>(problem: &'a ProblemV1, action_id: &str) -> Option<&'a ActionV1> {
-    problem.actions.iter().find(|action| action.action_id == action_id)
+    problem
+        .actions
+        .iter()
+        .find(|action| action.action_id == action_id)
 }
 
 fn validate_contract(contract: &ExecutionContractV1) -> Result<(), RuntimeError> {
@@ -276,15 +283,15 @@ fn posterior_from_problem(problem: &ProblemV1) -> Vec<PosteriorEntryV1> {
     posterior
 }
 
-fn posterior_map(
-    posterior: &[PosteriorEntryV1],
-) -> Result<BTreeMap<&str, f64>, RuntimeError> {
+fn posterior_map(posterior: &[PosteriorEntryV1]) -> Result<BTreeMap<&str, f64>, RuntimeError> {
     let mut values = BTreeMap::new();
     for entry in posterior {
         check_id(&entry.hypothesis_id, "posterior.hypothesis_id")?;
         if !entry.probability.is_finite()
             || entry.probability < 0.0
-            || values.insert(entry.hypothesis_id.as_str(), entry.probability).is_some()
+            || values
+                .insert(entry.hypothesis_id.as_str(), entry.probability)
+                .is_some()
         {
             return Err(RuntimeError::InvalidPosterior);
         }
@@ -324,7 +331,9 @@ fn terminal_decision(
         let candidate = TerminalDecisionV1 {
             decision_id: decision.decision_id,
             expected_loss: risk,
-            interpretation: "Bayes-optimal under the supplied posterior and loss matrix; not ground-truth proof".to_owned(),
+            interpretation:
+                "Bayes-optimal under the supplied posterior and loss matrix; not ground-truth proof"
+                    .to_owned(),
         };
         if best
             .as_ref()
@@ -355,7 +364,9 @@ fn next_plan(
             .get(hypothesis.hypothesis_id.as_str())
             .ok_or(RuntimeError::InvalidPosterior)?;
     }
-    problem.actions.retain(|action| !used.contains(action.action_id.as_str()));
+    problem
+        .actions
+        .retain(|action| !used.contains(action.action_id.as_str()));
     if problem.actions.is_empty() {
         return Ok(None);
     }
@@ -480,7 +491,11 @@ fn validate_session(session: &ExecutionSessionV1) -> Result<(), RuntimeError> {
     }
     match session.status {
         ExecutionStatusV1::Active => {
-            if session.current_plan.as_ref().and_then(plan_action).is_none()
+            if session
+                .current_plan
+                .as_ref()
+                .and_then(plan_action)
+                .is_none()
                 || session.terminal_decision.is_some()
                 || cumulative_cost > session.contract.problem.resource_budget + EPS
             {
@@ -488,7 +503,11 @@ fn validate_session(session: &ExecutionSessionV1) -> Result<(), RuntimeError> {
             }
         }
         ExecutionStatusV1::Stopped => {
-            if session.current_plan.as_ref().and_then(plan_action).is_some()
+            if session
+                .current_plan
+                .as_ref()
+                .and_then(plan_action)
+                .is_some()
                 || cumulative_cost > session.contract.problem.resource_budget + EPS
             {
                 return Err(RuntimeError::InvalidSession);
@@ -503,16 +522,20 @@ fn validate_session(session: &ExecutionSessionV1) -> Result<(), RuntimeError> {
         }
         ExecutionStatusV1::LikelihoodContradiction => {
             if session.current_plan.is_some()
-                || session.history.last().is_none_or(|entry| entry.outcome_probability_mass > 0.0)
+                || session
+                    .history
+                    .last()
+                    .is_none_or(|entry| entry.outcome_probability_mass > 0.0)
             {
                 return Err(RuntimeError::InvalidSession);
             }
         }
     }
     let expected_terminal = match session.status {
-        ExecutionStatusV1::Stopped | ExecutionStatusV1::BudgetExceeded => {
-            Some(terminal_decision(&session.contract.problem, &session.posterior)?)
-        }
+        ExecutionStatusV1::Stopped | ExecutionStatusV1::BudgetExceeded => Some(terminal_decision(
+            &session.contract.problem,
+            &session.posterior,
+        )?),
         ExecutionStatusV1::Active | ExecutionStatusV1::LikelihoodContradiction => None,
     };
     if session.terminal_decision != expected_terminal {
@@ -571,7 +594,11 @@ pub fn apply_observation(
     }
     check_id(&receipt.receipt_id, "receipt_id")?;
     check_id(&receipt.outcome_id, "outcome_id")?;
-    if session.consumed_receipt_ids.iter().any(|id| id == &receipt.receipt_id) {
+    if session
+        .consumed_receipt_ids
+        .iter()
+        .any(|id| id == &receipt.receipt_id)
+    {
         return Err(RuntimeError::DuplicateReceipt);
     }
     if receipt.session_id != session.session_id {
@@ -590,10 +617,7 @@ pub fn apply_observation(
         return Err(RuntimeError::InvalidObservedCost);
     }
     check_digest(&receipt.result_sha256, "result_sha256")?;
-    check_digest(
-        &receipt.evidence_receipt_sha256,
-        "evidence_receipt_sha256",
-    )?;
+    check_digest(&receipt.evidence_receipt_sha256, "evidence_receipt_sha256")?;
 
     let expected_action_id = session
         .current_plan
@@ -603,7 +627,11 @@ pub fn apply_observation(
     if receipt.action_id != expected_action_id {
         return Err(RuntimeError::WrongAction);
     }
-    if session.used_action_ids.iter().any(|id| id == expected_action_id) {
+    if session
+        .used_action_ids
+        .iter()
+        .any(|id| id == expected_action_id)
+    {
         return Err(RuntimeError::DuplicateAction);
     }
     let action = planner_action(&session.contract.problem, expected_action_id)
@@ -649,10 +677,7 @@ pub fn apply_observation(
                 .get(entry.hypothesis_id.as_str())
                 .copied()
                 .unwrap_or(0.0);
-            (
-                entry.hypothesis_id.clone(),
-                entry.probability * likelihood,
-            )
+            (entry.hypothesis_id.clone(), entry.probability * likelihood)
         })
         .collect();
     let outcome_mass: f64 = unnormalized.iter().map(|(_, value)| value).sum();
@@ -665,7 +690,9 @@ pub fn apply_observation(
         + receipt.actual_cost;
 
     session.used_action_ids.push(receipt.action_id.clone());
-    session.consumed_receipt_ids.push(receipt.receipt_id.clone());
+    session
+        .consumed_receipt_ids
+        .push(receipt.receipt_id.clone());
     session.steps_used = session.steps_used.saturating_add(1);
 
     if !outcome_mass.is_finite() || outcome_mass <= 0.0 {
@@ -682,8 +709,7 @@ pub fn apply_observation(
             posterior_before: posterior_before.clone(),
             posterior_after: posterior_before,
         });
-        session.remaining_budget =
-            (session.remaining_budget - receipt.actual_cost).max(0.0);
+        session.remaining_budget = (session.remaining_budget - receipt.actual_cost).max(0.0);
         session.status = ExecutionStatusV1::LikelihoodContradiction;
         session.current_plan = None;
         session.terminal_decision = None;
@@ -701,8 +727,7 @@ pub fn apply_observation(
     // Canonical hypothesis order is stable across receipt and input order.
     posterior_after.sort_by(|left, right| left.hypothesis_id.cmp(&right.hypothesis_id));
     session.posterior = posterior_after.clone();
-    session.remaining_budget =
-        (session.remaining_budget - receipt.actual_cost).max(0.0);
+    session.remaining_budget = (session.remaining_budget - receipt.actual_cost).max(0.0);
     session.history.push(ExecutionHistoryEntryV1 {
         receipt_id: receipt.receipt_id,
         step_index: receipt.step_index,
@@ -773,12 +798,9 @@ mod tests {
     #[test]
     fn xor_runtime_replays_actual_receipts_and_replans() {
         let fixture = fixture();
-        assert_eq!(
-            fixture.schema_version,
-            "mel-hear-018-runtime-replay-v0.1"
-        );
-        let mut session = start_execution(fixture.contract, fixture.session_id)
-            .expect("start execution");
+        assert_eq!(fixture.schema_version, "mel-hear-018-runtime-replay-v0.1");
+        let mut session =
+            start_execution(fixture.contract, fixture.session_id).expect("start execution");
         assert_eq!(session.status, ExecutionStatusV1::Active);
         assert_eq!(
             session.current_plan.as_ref().and_then(plan_action),
@@ -791,8 +813,14 @@ mod tests {
         assert_eq!(session.status, fixture.expected_status);
         assert_eq!(session.posterior, fixture.expected_posterior);
         assert_eq!(session.steps_used, 2);
-        assert_eq!(session.terminal_decision.as_ref().unwrap().decision_id, fixture.expected_decision_id);
-        assert_eq!(session.terminal_decision.as_ref().unwrap().expected_loss, 0.0);
+        assert_eq!(
+            session.terminal_decision.as_ref().unwrap().decision_id,
+            fixture.expected_decision_id
+        );
+        assert_eq!(
+            session.terminal_decision.as_ref().unwrap().expected_loss,
+            0.0
+        );
         assert_eq!(session.remaining_budget, 0.0);
     }
 
@@ -809,7 +837,8 @@ mod tests {
     fn rejects_wrong_source_before_belief_update() {
         let session = active_session();
         let mut receipt = first_receipt();
-        receipt.source_audio_sha256 = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee".to_owned();
+        receipt.source_audio_sha256 =
+            "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee".to_owned();
         assert_eq!(
             apply_observation(session, receipt).unwrap_err(),
             RuntimeError::WrongSource
@@ -892,7 +921,11 @@ mod tests {
                 _ => 0.0,
             };
         }
-        let action = fixture.contract.problem.actions.iter_mut()
+        let action = fixture
+            .contract
+            .problem
+            .actions
+            .iter_mut()
             .find(|action| action.action_id == "probe_B_bit2")
             .expect("second probe");
         for outcome in &mut action.outcomes {
@@ -905,14 +938,26 @@ mod tests {
         action.outcomes.push(crate::OutcomeV1 {
             outcome_id: "outside_current_support".to_owned(),
             likelihoods: vec![
-                crate::LikelihoodV1 { hypothesis_id: "h00".to_owned(), probability: 0.0 },
-                crate::LikelihoodV1 { hypothesis_id: "h01".to_owned(), probability: 0.0 },
-                crate::LikelihoodV1 { hypothesis_id: "h10".to_owned(), probability: 1.0 },
-                crate::LikelihoodV1 { hypothesis_id: "h11".to_owned(), probability: 1.0 },
+                crate::LikelihoodV1 {
+                    hypothesis_id: "h00".to_owned(),
+                    probability: 0.0,
+                },
+                crate::LikelihoodV1 {
+                    hypothesis_id: "h01".to_owned(),
+                    probability: 0.0,
+                },
+                crate::LikelihoodV1 {
+                    hypothesis_id: "h10".to_owned(),
+                    probability: 1.0,
+                },
+                crate::LikelihoodV1 {
+                    hypothesis_id: "h11".to_owned(),
+                    probability: 1.0,
+                },
             ],
         });
-        let mut session = start_execution(fixture.contract, fixture.session_id)
-            .expect("start narrowed session");
+        let mut session =
+            start_execution(fixture.contract, fixture.session_id).expect("start narrowed session");
         assert_eq!(
             session.current_plan.as_ref().and_then(plan_action),
             Some("probe_B_bit2")
@@ -922,8 +967,7 @@ mod tests {
         receipt.action_id = "probe_B_bit2".to_owned();
         receipt.outcome_id = "outside_current_support".to_owned();
         receipt.actual_cost = 1.0;
-        let result = apply_observation(session, receipt)
-            .expect("retain contradictory observation");
+        let result = apply_observation(session, receipt).expect("retain contradictory observation");
         assert_eq!(result.status, ExecutionStatusV1::LikelihoodContradiction);
         assert_eq!(result.posterior[0].probability, 0.5);
         assert_eq!(result.posterior[1].probability, 0.5);
