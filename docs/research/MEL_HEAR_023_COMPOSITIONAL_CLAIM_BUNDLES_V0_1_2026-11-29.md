@@ -121,6 +121,8 @@ Key metrics:
 ## Ownership
 
 - #14388 / MEL-HEAR-022 — atomic scalar property-effect reports.
+- #12367 / MEL-MR-EVAL-044 — instruction-to-edit-plan grounding, target occurrences and protected-region scope; this bundle consumes its resolved edit obligations, not its parser or planner.
+- #11318 / MUSE-EVAL-008 — paired edit-preservation and temporal-control benchmark, retaining its independent symbolic/performance/audio/human scorecards.
 - #14385 / MEL-HEAR-021 — multi-resource active-listening policies.
 - #14019 / #14026 — work-clustered and crossed performer × source-work inference.
 - SYM-RSI-STAT-001 — generic cluster-aware metric-family correction; this evaluator consumes its receipt.
