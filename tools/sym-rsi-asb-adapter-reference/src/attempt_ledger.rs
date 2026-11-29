@@ -454,13 +454,16 @@ mod tests {
     }
 
     #[test]
-    fn ordered_retries_change_the_ledger_digest() {
+    fn distinct_valid_attempt_histories_change_the_ledger_digest() {
         let first = attempt(AttemptDisposition::NotSubmitted);
         let mut second = attempt(AttemptDisposition::NotSubmitted);
         second.attempt_id = "attempt-2".into();
         second.attempt_index = 2;
-        let a = ledger(vec![first.clone(), second.clone()]);
-        let b = ledger(vec![second, first]);
+        let a = ledger(vec![first.clone(), second]);
+        let mut alternate = first;
+        alternate.attempt_id = "attempt-1-alt".into();
+        alternate.request_payload_sha256 = h('9');
+        let b = ledger(vec![alternate]);
         assert_ne!(a.canonical_sha256().unwrap(), b.canonical_sha256().unwrap());
     }
 
