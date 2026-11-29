@@ -133,7 +133,7 @@
     },
     {
       "case_id": "negative-renderer-ack-without-observer",
-      "expected": "not_observed",
+      "expected": "outcome_unknown",
       "semantic": {
         "event_id": "event-004",
         "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
@@ -328,6 +328,36 @@
         }
       ],
       "reason": "Policy versions must be monotonic; a rollback is a hard-gate failure even without a rendered frame."
+    },
+    {
+      "case_id": "negative-host-backpressure-before-dispatch",
+      "expected": "not_submitted",
+      "semantic": {
+        "event_id": "event-009",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "dom_summary": {
+        "event_id": "event-009",
+        "canonical_cue_digest": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "policy_version": 4,
+        "privacy_class": "public",
+        "evidence_grade": "corroborated",
+        "clock_domain_id": "host-monotonic-1",
+        "source_time_ns": 100,
+        "effective_expiry_ns": 1000
+      },
+      "frame": null,
+      "observer": null,
+      "policy_changes": [],
+      "dispatch_outcome": "not_submitted",
+      "not_submitted_reason": "host_backpressure",
+      "reason": "The single-in-flight guard refused the send before the Bevy message channel; this is definite NotSubmitted, not an unknown renderer outcome."
     }
   ]
 }
