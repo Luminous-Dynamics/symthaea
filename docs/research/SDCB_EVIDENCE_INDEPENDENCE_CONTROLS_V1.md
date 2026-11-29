@@ -50,7 +50,7 @@ The Rust reference implements only these frozen checks. It is not a generic grap
 
 ## Validation ledger
 
-- Rust source and thirteen tests authored, including direct shared-source-block, cyclic-lineage, and ancestor-inherited physical/common-domain controls.
+- Rust source and fourteen tests authored, including direct shared-source-block, cyclic-lineage, and ancestor-inherited physical/source-block/common-domain controls.
 - JSON known-answer manifest authored and parsed at authoring time.
 - Rust compilation / execution: pending (no Rust compiler in this authoring environment).
 - Hosted CI / Governance: pending.
