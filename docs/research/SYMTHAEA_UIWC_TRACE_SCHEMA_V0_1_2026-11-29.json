@@ -627,18 +627,31 @@
       "type": "object",
       "additionalProperties": false,
       "required": [
+        "receipt_id",
         "attempt_id",
         "transition_index",
         "phase",
+        "session_id",
+        "policy_version",
+        "source_clock_domain_id",
         "event_id",
         "canonical_cue_digest",
         "grant_id",
-        "clock_domain_id",
-        "monotonic_ns",
+        "form",
+        "channel",
+        "destination",
+        "privacy_class",
+        "decision_clock",
+        "transition_clock",
+        "observer",
         "previous_digest",
         "digest"
       ],
       "properties": {
+        "receipt_id": {
+          "type": "string",
+          "minLength": 1
+        },
         "attempt_id": {
           "type": "string",
           "minLength": 1
@@ -659,6 +672,18 @@
             "not_submitted"
           ]
         },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_clock_domain_id": {
+          "type": "string",
+          "minLength": 1
+        },
         "event_id": {
           "type": "string",
           "minLength": 1
@@ -670,6 +695,78 @@
           "type": "string",
           "minLength": 1
         },
+        "form": {
+          "enum": [
+            "living_constellation",
+            "puppet_theatre",
+            "mycelial_being",
+            "swarm",
+            "living_instrument",
+            "hearth_companion",
+            "cognitive_mandala"
+          ]
+        },
+        "channel": {
+          "enum": [
+            "visual",
+            "audio",
+            "haptic",
+            "spatial"
+          ]
+        },
+        "destination": {
+          "enum": [
+            "local_private",
+            "local_shared",
+            "remote"
+          ]
+        },
+        "privacy_class": {
+          "enum": [
+            "public",
+            "local_sensitive",
+            "restricted"
+          ]
+        },
+        "decision_clock": {
+          "$ref": "#/$defs/receiptClock"
+        },
+        "transition_clock": {
+          "$ref": "#/$defs/receiptClock"
+        },
+        "observer": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/receiptObserver"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "previous_digest": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "digest": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "receiptClock": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "clock_domain_id",
+        "monotonic_ns"
+      ],
+      "properties": {
         "clock_domain_id": {
           "type": "string",
           "minLength": 1
@@ -677,35 +774,41 @@
         "monotonic_ns": {
           "type": "string",
           "pattern": "^(0|[1-9][0-9]*)$"
+        }
+      }
+    },
+    "receiptObserver": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observer_id",
+        "observer_build_digest",
+        "source",
+        "output_state"
+      ],
+      "properties": {
+        "observer_id": {
+          "type": "string",
+          "minLength": 1
         },
-        "observer_source": {
-          "type": [
-            "string",
-            "null"
-          ],
+        "observer_build_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source": {
           "enum": [
+            "adapter_callback",
             "compositor",
             "audio_device_loopback",
             "haptic_driver_acknowledgement",
-            "external_observer",
-            null
+            "external_observer"
           ]
         },
-        "evidence_ref": {
-          "type": [
-            "string",
-            "null"
+        "output_state": {
+          "enum": [
+            "started",
+            "stopped"
           ]
-        },
-        "previous_digest": {
-          "type": [
-            "string",
-            "null"
-          ],
-          "pattern": "^[a-f0-9]{64}$"
-        },
-        "digest": {
-          "$ref": "#/$defs/digest"
         }
       }
     }
