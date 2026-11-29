@@ -1,0 +1,46 @@
+name: MEL HEAR-022 property-effect evaluator
+
+on:
+  pull_request:
+    paths:
+      - "research/melothaea-property-effect-evaluator-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-022-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-022-*.json"
+      - "docs/research/MEL_HEAR_022_PROPERTY_EFFECT_EVALUATOR_V0_1_2026-11-29.md"
+      - ".github/workflows/mel-hear-022-property-effect-evaluator.yml"
+  push:
+    branches: [main]
+    paths:
+      - "research/melothaea-property-effect-evaluator-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-022-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-022-*.json"
+      - "docs/research/MEL_HEAR_022_PROPERTY_EFFECT_EVALUATOR_V0_1_2026-11-29.md"
+      - ".github/workflows/mel-hear-022-property-effect-evaluator.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  property-effect-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: research/melothaea-property-effect-evaluator-v0-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run property-effect evaluator tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Replay property-effect known-answer fixture
+        run: cargo run --locked -- ../../benchmarks/mel/fixtures/mel-hear-022-pulse-rate-stay-v0-1.json
