@@ -98,9 +98,10 @@ impl std::fmt::Display for ManifestValidationError {
 impl std::error::Error for ManifestValidationError {}
 
 pub fn git_blob_sha1(bytes: &[u8]) -> String {
-    let header = format!("blob {}\\0", bytes.len());
     let mut hasher = Sha1::new();
-    hasher.update(header.as_bytes());
+    hasher.update(b"blob ");
+    hasher.update(bytes.len().to_string().as_bytes());
+    hasher.update([0_u8]);
     hasher.update(bytes);
     encode_hex(&hasher.finalize())
 }
@@ -268,10 +269,11 @@ mod tests {
 
     #[test]
     fn wrong_blob_bytes_are_rejected() {
-        let changed = CHEM.replace(' ', "  ");
+        let mut changed = CHEM.as_bytes().to_vec();
+        changed.push(b' ');
         let result = validate_compatibility_fixtures(
             MANIFEST.as_bytes(),
-            changed.as_bytes(),
+            &changed,
             GRN_EXAMPLES.as_bytes(),
             GRN_NOISE.as_bytes(),
         );
@@ -294,13 +296,24 @@ mod tests {
     fn duplicate_task_ids_are_rejected() {
         let row = serde_json::json!({"id":"duplicate"});
         let data = serde_json::to_vec(&vec![row.clone(), row]).unwrap();
+        let mut manifest: CompatibilityManifestV0 = serde_json::from_str(MANIFEST).unwrap();
+        let pin = manifest.files.iter_mut()
+            .find(|item| item.path == "configs/noise_studies/chembench_llm_autoscilab_noise27.json")
+            .unwrap();
+        pin.git_blob_sha = git_blob_sha1(&data);
         let err = validate_fixture(
             "duplicate",
             &data,
             2,
             "configs/noise_studies/chembench_llm_autoscilab_noise27.json",
-            &serde_json::from_str(MANIFEST).unwrap(),
+            &manifest,
         );
-        assert_eq!(err, Err(ManifestValidationError::FixtureBlobMismatch("duplicate".into())));
+        assert_eq!(
+            err,
+            Err(ManifestValidationError::DuplicateTaskId {
+                name: "duplicate".into(),
+                id: "duplicate".into(),
+            })
+        );
     }
 }
