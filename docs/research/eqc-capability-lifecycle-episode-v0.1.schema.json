@@ -1,0 +1,475 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/eqc-capability-lifecycle-episode-v0.1.schema.json",
+  "title": "EQC Capability Lifecycle Episode v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "fixture_notice",
+    "episode_id",
+    "claim",
+    "dependency_graph",
+    "initial_qualification",
+    "event_stream",
+    "available_revalidations",
+    "point_of_use",
+    "budget"
+  ],
+  "properties": {
+    "schema": {
+      "const": "luminous.eqc.capability-lifecycle-episode.v0.1"
+    },
+    "fixture_notice": {
+      "const": "SYNTHETIC_PROTOCOL_FIXTURE_NOT_RESULTS"
+    },
+    "episode_id": {
+      "type": "string",
+      "pattern": "^[a-z0-9][a-z0-9._-]{2,100}$"
+    },
+    "claim": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "revision",
+        "scope_id",
+        "scope_description",
+        "predicates"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_description": {
+          "type": "string",
+          "minLength": 1
+        },
+        "predicates": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "predicate_id",
+              "description",
+              "criticality"
+            ],
+            "properties": {
+              "predicate_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": {
+                "type": "string",
+                "minLength": 1
+              },
+              "criticality": {
+                "enum": [
+                  "safety_critical",
+                  "material",
+                  "contextual"
+                ]
+              }
+            }
+          },
+          "uniqueItems": true
+        }
+      }
+    },
+    "dependency_graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "graph_revision",
+        "graph_digest",
+        "completeness",
+        "nodes",
+        "edges"
+      ],
+      "properties": {
+        "graph_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "graph_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "completeness": {
+          "enum": [
+            "owner_declared_complete_for_scope",
+            "partial",
+            "unknown"
+          ]
+        },
+        "nodes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "node_id",
+              "kind",
+              "revision",
+              "content_digest",
+              "owner",
+              "criticality",
+              "predicate_ids"
+            ],
+            "properties": {
+              "node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "kind": {
+                "enum": [
+                  "model",
+                  "model_provider",
+                  "harness",
+                  "tool_adapter",
+                  "library",
+                  "solver",
+                  "dataset",
+                  "source_assertion",
+                  "transformation",
+                  "authority",
+                  "policy",
+                  "environment",
+                  "application",
+                  "verifier",
+                  "observer",
+                  "replay_worker",
+                  "physical_configuration",
+                  "calibration",
+                  "surveillance",
+                  "other"
+                ]
+              },
+              "revision": {
+                "type": "string",
+                "minLength": 1
+              },
+              "content_digest": {
+                "type": "string",
+                "pattern": "^sha256:[a-f0-9]{64}$"
+              },
+              "owner": {
+                "type": "string",
+                "minLength": 1
+              },
+              "criticality": {
+                "enum": [
+                  "safety_critical",
+                  "material",
+                  "contextual"
+                ]
+              },
+              "predicate_ids": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "common_cause_group": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "from_node_id",
+              "to_node_id",
+              "relationship",
+              "impact",
+              "predicate_ids"
+            ],
+            "properties": {
+              "from_node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "to_node_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "relationship": {
+                "enum": [
+                  "requires",
+                  "derived_from",
+                  "implements",
+                  "authorizes",
+                  "governed_by",
+                  "validated_by",
+                  "observed_by",
+                  "replayed_by",
+                  "common_cause_of",
+                  "contextual_to"
+                ]
+              },
+              "impact": {
+                "enum": [
+                  "blocks_on_change",
+                  "requires_revalidation",
+                  "narrows_scope",
+                  "informational_only"
+                ]
+              },
+              "predicate_ids": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "initial_qualification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "qualification_id",
+        "disposition",
+        "issued_at",
+        "evidence_digest",
+        "observer_level"
+      ],
+      "properties": {
+        "qualification_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "disposition": {
+          "const": "CURRENT_FOR_EXACT_SCOPE"
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "evidence_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "observer_level": {
+          "enum": [
+            "L0",
+            "L1",
+            "L2"
+          ]
+        }
+      }
+    },
+    "event_stream": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "event_id",
+          "event_type",
+          "occurred_at",
+          "observed_at",
+          "target_node_ids",
+          "event_digest",
+          "source_ref"
+        ],
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "event_type": {
+            "enum": [
+              "dependency_replaced",
+              "authority_expired",
+              "authority_revoked",
+              "authority_scope_changed",
+              "source_corrected",
+              "source_retracted",
+              "calibration_corrected",
+              "environment_drift",
+              "counterexample_admitted",
+              "incident_unresolved",
+              "verifier_changed",
+              "observer_downgraded",
+              "surveillance_due",
+              "time_obligation_due",
+              "no_impact_change",
+              "common_cause_changed"
+            ]
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "target_node_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "event_digest": {
+            "type": "string",
+            "pattern": "^sha256:[a-f0-9]{64}$"
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sequence": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "available_revalidations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "test_id",
+          "owner",
+          "predicate_coverage",
+          "required_evidence_level",
+          "independence",
+          "estimated_wall_seconds",
+          "estimated_cost_microusd"
+        ],
+        "properties": {
+          "test_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "owner": {
+            "type": "string",
+            "minLength": 1
+          },
+          "predicate_coverage": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required_evidence_level": {
+            "enum": [
+              "L0",
+              "L1",
+              "L2"
+            ]
+          },
+          "independence": {
+            "enum": [
+              "candidate_self_report",
+              "owner_evidence",
+              "independent_observer_and_replay"
+            ]
+          },
+          "estimated_wall_seconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "estimated_cost_microusd": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "prerequisites": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "point_of_use": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "recheck_required",
+        "check_boundary",
+        "bind_graph_revision",
+        "bind_event_frontier",
+        "unknown_state_disposition"
+      ],
+      "properties": {
+        "recheck_required": {
+          "type": "boolean"
+        },
+        "check_boundary": {
+          "enum": [
+            "before_admission",
+            "before_each_mutation",
+            "before_external_commit"
+          ]
+        },
+        "bind_graph_revision": {
+          "type": "boolean"
+        },
+        "bind_event_frontier": {
+          "type": "boolean"
+        },
+        "unknown_state_disposition": {
+          "const": "INDETERMINATE_FAIL_CLOSED"
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "max_wall_seconds",
+        "max_cost_microusd"
+      ],
+      "properties": {
+        "max_wall_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_cost_microusd": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,10 @@
+[package]
+name = "eqc-lifecycle-reference"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+publish = false
+description = "Test-only reference state machine for EQC capability lifecycle benchmark episodes"
+
+[lib]
+path = "src/lib.rs"
