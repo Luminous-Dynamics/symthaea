@@ -61,3 +61,10 @@ Campaign lifecycle semantics are non-compensatory:
 - Failed, TimedOut, Aborted and Stopped retain the attempts made, any completed-stage prefix, and an explicit terminal reason. They can never become joint passes merely because one or both gate receipts say Passed.
 
 The higher-level projection is not the canonical ledger. The verifier must fetch and authenticate the adapter receipt, recompute its digest over the adapter's complete record bytes, and reconcile every attempt—including cost receipts and last-observed job state—against the authoritative Lab API ledger.
+
+
+### Idempotent Lab submissions and stage identity
+
+Each attempt projection carries the exact Lab job ID separately from its request-response receipt. This is necessary because two distinct request attempts can legitimately receive the same job identity when the Lab API treats resubmission idempotently. The two request attempts remain separate denominator/cost entries, but they represent one experiment execution.
+
+A stage summary binds one attempt, one exact Lab job ID, one ordered request payload and one validated result manifest. Other idempotent attempts may point to the same job ID with distinct response receipts and distinct cost receipts, but must agree on the exact request payload and result manifest. They do not create a second completed experiment. Two distinct completed job IDs for one stage are rejected, as is job ID reuse across stages.
