@@ -69,6 +69,9 @@ pub struct QuadraticGaussianMultiOutputReportV1 {
     pub dependence_kind: MeubDependenceKindV1,
     pub indeterminate_reason: Option<String>,
     pub distribution_assumption: MeubDistributionAssumptionV1,
+    pub source_ids: Vec<String>,
+    pub source_common_cause_ids: Vec<Option<String>>,
+    pub source_means: Vec<f64>,
     pub output_measurand_ids: Vec<String>,
     pub unit: String,
     /// E[Y_i] = c_i + 1/2 tr(H_i Sigma).
@@ -371,6 +374,9 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
         dependence_kind,
         indeterminate_reason,
         distribution_assumption: input.distribution_assumption.clone(),
+        source_ids: input.source_ids.clone(),
+        source_common_cause_ids: input.source_common_cause_ids.clone(),
+        source_means: input.source_means.clone(),
         output_measurand_ids: input.output_measurand_ids.clone(),
         unit: input.unit.clone(),
         output_means: None,
@@ -597,7 +603,10 @@ mod tests {
 
     #[test]
     fn two_output_quadratic_gaussian_joint_known_answer() {
-        let report = evaluate_quadratic_gaussian_multi_output_v1(&two_dimensional_input()).unwrap();
+        let input = two_dimensional_input();
+        let report = evaluate_quadratic_gaussian_multi_output_v1(&input).unwrap();
+        assert_eq!(report.source_ids, input.source_ids);
+        assert_eq!(report.source_common_cause_ids, input.source_common_cause_ids);
         let means = report.output_means.as_ref().unwrap();
         assert!((means[0] - 3.315).abs() < 1.0e-12);
         assert!((means[1] - 5.644).abs() < 1.0e-12);
