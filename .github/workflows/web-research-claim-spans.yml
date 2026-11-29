@@ -4,16 +4,19 @@ on:
   push:
     branches:
       - feat/web-research-claim-byte-spans-2026-11-28
+      - infra/exclude-examples-only-core-dir
     paths:
       - "src/web_research/extractor.rs"
       - "src/web_research/mod.rs"
       - ".github/workflows/web-research-claim-spans.yml"
+      - "Cargo.toml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "src/web_research/extractor.rs"
       - "src/web_research/mod.rs"
       - ".github/workflows/web-research-claim-spans.yml"
+      - "Cargo.toml"
 
 permissions:
   contents: read
