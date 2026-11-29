@@ -247,6 +247,12 @@ The DOM-only fallback is not a failure state. It is a separately benchmarked cap
 
 No level is inferred from a later level's paperwork. Skipped, queued or unavailable checks are not passes.
 
+### 9A. Bundle loading is not component mounting
+
+The feature-gated Leptos tab and `Show` component defer viewport construction until the tab is selected. They do **not** perform browser-level WASM code splitting: once the `polyembodiment-webgl2` or `polyembodiment-webgpu` feature is enabled, the Bevy bridge code belongs to that web build's WASM artifact and its incremental download/compile cost must be measured.
+
+Keep the default portal profile free of the optional bridge. If the enabled-profile bundle or cold-start cost is too high, a later experiment should package the renderer in a separately built WASM module and load it on demand, with an explicit versioned message protocol and independent lifecycle/failure containment. That architecture is not implemented by this PR.
+
 ## 10. Current status
 
 - Protocol and proposed targets: authored in this document.
