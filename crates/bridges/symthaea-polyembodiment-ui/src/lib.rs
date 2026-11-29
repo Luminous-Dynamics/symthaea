@@ -19,13 +19,13 @@ use symthaea_soma_bevy::SymthaeaSceneRendererPlugin;
 
 use leptos_bevy_canvas::prelude::{
     message_b2l, message_l2b, BevyMessageReceiver, BevyMessageSender,
-    LeptosBevyApp, LeptosMessageSender,
+    LeptosBevyApp, LeptosChannelMessageSender, LeptosMessageSender,
 };
 use leptos_bevy_canvas::systems::ImportLeptosMessageSet;
 use symthaea_soma::embodiment_policy::PresentationPolicy;
 use symthaea_soma::embodiment_receipt::ReceiptStamp;
 use symthaea_soma_bevy::{
-    AdapterError, AuthorizedSceneSubmission, LatestSceneSubmissionAck,
+    AuthorizedSceneSubmission, LatestSceneSubmissionAck,
     PresentationPolicyState, SceneClock, SceneSubmissionQueue, SceneSubmissionAck,
 };
 
