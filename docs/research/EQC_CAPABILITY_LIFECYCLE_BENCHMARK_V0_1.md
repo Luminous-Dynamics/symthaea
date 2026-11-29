@@ -296,3 +296,48 @@ The combined programme should test the following distinctions without merging th
 8. An unknown dependency closure produces indeterminate scope, not a fabricated no-impact result.
 
 The external motivation is visible in Terminal-Bench 4.0/4.1's published rerun/regrade/reuse semantics and saved-artifact regrading. Its 4.1 release regraded preserved 4.0 trials without additional inference, while discovering verifier discrepancies. This is a useful release-engineering pattern, not an EQC performance result. See [Terminal-Bench 4.0](https://www.tbench.ai/news/terminal-bench-4-0) and [Terminal-Bench 4.1](https://www.tbench.ai/news/terminal-bench-4-1).
+
+
+## 17. Industry frontier snapshot (2026-11-29)
+
+This is a dated research snapshot. The figures below are context, not directly comparable scores for EQC.
+
+### Terminal-Bench 4.1: verifier hardening and regrading are measurable work
+
+Terminal-Bench 4.1 retains the same 66 tasks as 4.0 and regrades saved 4.0 submissions against hardened verifiers. The maintainer release reports 162 changed trial scores; 89 were false negatives, 45 were false positives, and 28 were attributed to measurement discrepancies. The report says the 11,550-trial leaderboard had only about 1.16% of trials change score, and the updated scores for all 35 agents remained within their prior 4.0 95% confidence intervals. Regrading saved artifacts required no additional inference expenditure, despite the original Terminal-Bench 4.0 leaderboard costing $116,000 in aggregate inference.
+
+A Snorkel-hosted Terminal-Bench 4.1 leaderboard snapshot reports Copilot Fusion at 71.2% ±2.9, Opus 5.5 at 65.8% ±3.1, Gemini 4 Carbon at 64.5% ±3.2, and GPT-6.2 Astra at 62.1% ±2.3. This is a hosted benchmark snapshot and must not be generalized to all agent configurations or treated as a direct comparison with EQC. Use it as an external terminal-work lane only.
+
+Sources: [Terminal-Bench 4.1 release](https://www.tbench.ai/news/terminal-bench-4-1) · [Snorkel-hosted 4.1 leaderboard and methodology](https://snorkel.ai/leaderboard/terminal-bench/)
+
+### SWE-Milestone: sequential integrity differs sharply from isolated task success
+
+The ICML 2026 SWE-Milestone paper reports that scores above 80% on isolated tasks fell to at most 38% in continuous software evolution settings across 12 models and four agent frameworks. It evaluates ordered milestone DAGs and accumulated integrity, not independent repository tickets. This is a strong argument for keeping sequence-complete and stale-evidence metrics separate from one-shot task resolution.
+
+Source: [SWE-Milestone, PMLR 306](https://proceedings.mlr.press/v306/deng26d.html)
+
+### AutoSciBench and SciAgentArena: adaptivity, open-ended research and validity
+
+AutoSciBench represents task concepts separately from recipes and iteratively hardens recipes against solver shortcuts. Its reported generated tasks reduced average solver accuracy by 22.4 and 25.5 percentage points versus human-curated benchmarks in computational biology and materials science, while receiving higher average quality ratings across its three evaluated domains. This demonstrates the potential of adaptive benchmark generation, not automatic validity: independent construct review and sealed oracle custody remain necessary.
+
+SciAgentArena reports approximately 200 tasks across five scientific domains and evaluation of 18 agents. Its public results show no single agent dominates, with weak self-directed exploration, tool-use discipline and premise validation recurring as failure modes. This supports evaluating research process, invalid-premise refusal, tool selection and evidence provenance—not merely final-answer correctness.
+
+Sources: [AutoSciBench](https://arxiv.org/abs/2610.05140) · [SciAgentArena](https://sciagentarena.github.io/)
+
+### MLPerf Agents: whole-run cost boundary
+
+MLCommons describes MLPerf Agents as a complete single- and multi-agent run benchmark, from initial task through verified result, measuring planning, inference, memory/retrieval, tool execution, safety, host resources, cost and energy. EQC should export compatible complete-run accounting rather than a token-only budget. Do not claim equivalence to an MLPerf result until its published workload and measurement rules are implemented.
+
+Source: [MLPerf Agents working group](https://mlcommons.org/working-groups/benchmarks/mlperf-agent/)
+
+### Strategic comparison target
+
+Do not build a competing generic leaderboard. Use:
+1. Terminal-Bench 4.1 as a matched terminal-work adapter;
+2. SWE-Milestone/CEB-CONTINUITY for sequential software-evolution tasks;
+3. OSWorld for desktop/application workflows;
+4. SciAgentArena/AR-5D for scientific-workflow and claim-integrity dimensions;
+5. MLPerf Agents for whole-run performance, cost and energy;
+6. EQC-LIFECYCLE for cross-domain currentness, evidence applicability, invalidation, exact-scope restoration and revalidation economics.
+
+The competitive thesis is that the same system should retain high task performance while reducing stale-evidence use, false completion and unauthorized actions—and should do so at a lower cost per independently supported capability than conservative full requalification. A claim of SOTA superiority requires same-task, same-budget comparison on the external adapter and separate held-out advantage on EQC-native dimensions.
