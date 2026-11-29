@@ -69,6 +69,17 @@ Compare complete research agents separately from Lane B. Pin each base model, ha
 
 External workflow benchmarks are context, not substitutes for this task-native mechanism tournament. For example, Vals reports GPT-6.2 Astra at 71.43% on Terminal-Bench-Science (scientific terminal workflows) and 68.44% on its Science Index (an equal-weight average of BioMysteryBench, proprietary MysteryMechanism and Terminal-Bench-Science). These metrics do not equal ActiveSciBench symbolic accuracy or exact graph recovery. See [Terminal-Bench-Science](https://vals-ai.com/benchmarks/terminal-bench-science) and [Vals Science Index methodology](https://www.vals-ai.com/benchmarks/science_index).
 
+### External system-level context (separate tracks; never pooled with ActiveSci metrics)
+
+The controller-only tournament above is the primary scientific comparison. Full-system generalist comparisons may additionally report these external boards, each under its own published protocol:
+
+- **Vals Science Index:** its 19 November 2026 leaderboard reports GPT-6.2 Astra at 68.44% (USD 4.76 per test) and GPT-6 Astra at 65.09%. The index weights biology-data investigation, mechanism discovery and research workflows equally. It is a full-system composite, not Chem symbolic accuracy or GRN exact graph recovery. See [official leaderboard and methodology](https://www.vals.ai/benchmarks/science_index).
+- **Terminal-Bench-Science:** the 19 November 2026 leaderboard reports GPT-6.2 Astra with Mini-SWE-agent at 71.43% (USD 11.08 per test), measuring expert-authored scientific research workflow completion in a shell. It does not establish correct hidden-mechanism recovery. See [official leaderboard](https://vals-ai.com/benchmarks/terminal-bench-science).
+- **ResearchClawBench:** 40 end-to-end research tasks across 10 domains; its score scale defines 50 as matching the target paper and 100 as surpassing it. The published paper reports Claude Code at 21.5 average for the autonomous-agent group and Claude Opus 4.7 at 20.7 in ResearchHarness. The live dashboard returned “No scored runs yet” when checked on 29 November 2026, so those paper results are research baselines, not a verified live leaderboard. See [benchmark paper](https://arxiv.org/abs/2606.07591) and [live dashboard](https://internscience.github.io/ResearchClawBench-Home/).
+- **AutoSciRub:** evaluation-first executable rubrics are an important adjacent controller technique. Its 31 August 2026 paper reports average gains of 2.08 points across three LLM backbones on ResearchClawBench under a fixed Codex harness, 2.95 across three agent harnesses with a fixed DeepSeek-V4-Flash backbone, and 16.8 points on a sampled 20-task AstaBench E2E Discovery subset. These are paper-reported gains under those settings, not a universal improvement factor or a Symthaea result. See [AutoSciRub paper](https://arxiv.org/abs/2608.31076).
+
+Use these as separate external tracks. Do not compare the 68.44% Vals composite, 71.43% terminal workflow completion, ResearchClawBench paper score, Chem symbolic recovery or GRN exact graph recovery as if they shared a denominator. A full-system SOTA claim must name the exact benchmark release, model, harness, context, tools, budgets, pricing window, run date and failure handling.
+
 ## 4. Metrics — no compensatory aggregate
 
 ### Chem
