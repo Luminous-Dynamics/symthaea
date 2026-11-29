@@ -1,0 +1,475 @@
+{
+  "schema_version": "mel-hear-024-dependence-known-answers-v0.1",
+  "duplicate_probe": {
+    "schema_version": "mel-hear-024-conditional-evidence-replay-v0.1",
+    "replay_id": "duplicate-probe",
+    "problem": {
+      "schema_version": "mel-hear-024-conditional-evidence-problem-v0.1",
+      "task_id": "duplicate-probe",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "hypotheses": [
+        {
+          "hypothesis_id": "h0",
+          "prior": 0.5
+        },
+        {
+          "hypothesis_id": "h1",
+          "prior": 0.5
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "probe_a",
+          "implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+          "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8",
+          "histories": [
+            {
+              "history": [],
+              "history_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "outcomes": [
+                {
+                  "outcome_id": "o0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.8
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.2
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "o1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.2
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.8
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action_id": "probe_b_duplicate",
+          "implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+          "conditional_model_sha256": "7427472f5e51056f3650295b2fcf616194d06fdb99ed690b7e7236781632c537",
+          "histories": [
+            {
+              "history": [
+                {
+                  "action_id": "probe_a",
+                  "outcome_id": "o0",
+                  "result_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+                  "observation_receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+                  "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+                  "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+                  "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8"
+                }
+              ],
+              "history_sha256": "6a7b4c9682daa196381471594ba7e3fbeaf87a0b0f52a79705f8a164bc3e5bc2",
+              "outcomes": [
+                {
+                  "outcome_id": "o0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 1
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "o1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "observations": [
+      {
+        "action_id": "probe_a",
+        "outcome_id": "o0",
+        "result_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+        "observation_receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+        "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+        "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8"
+      },
+      {
+        "action_id": "probe_b_duplicate",
+        "outcome_id": "o0",
+        "result_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "observation_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "action_implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+        "action_configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+        "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+        "conditional_model_sha256": "7427472f5e51056f3650295b2fcf616194d06fdb99ed690b7e7236781632c537"
+      }
+    ]
+  },
+  "shared_noise_correlated": {
+    "schema_version": "mel-hear-024-conditional-evidence-replay-v0.1",
+    "replay_id": "shared-noise-correlation",
+    "problem": {
+      "schema_version": "mel-hear-024-conditional-evidence-problem-v0.1",
+      "task_id": "shared-noise-correlation",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "hypotheses": [
+        {
+          "hypothesis_id": "h0",
+          "prior": 0.5
+        },
+        {
+          "hypothesis_id": "h1",
+          "prior": 0.5
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "probe_a",
+          "implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+          "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8",
+          "histories": [
+            {
+              "history": [],
+              "history_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "outcomes": [
+                {
+                  "outcome_id": "o0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.8
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.2
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "o1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.2
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.8
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action_id": "probe_b_correlated",
+          "implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "2222222222222222222222222222222222222222222222222222222222222222"
+          ],
+          "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+          "conditional_model_sha256": "d6cbc650bf30d204a22b441d343e9b2c05924a863a0faeb007cf13c01ff0c1e3",
+          "histories": [
+            {
+              "history": [
+                {
+                  "action_id": "probe_a",
+                  "outcome_id": "o0",
+                  "result_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+                  "observation_receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                  "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+                  "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+                  "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+                  "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8"
+                }
+              ],
+              "history_sha256": "6a7b4c9682daa196381471594ba7e3fbeaf87a0b0f52a79705f8a164bc3e5bc2",
+              "outcomes": [
+                {
+                  "outcome_id": "o0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.95
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.8
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "o1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h0",
+                      "probability": 0.05
+                    },
+                    {
+                      "hypothesis_id": "h1",
+                      "probability": 0.2
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "observations": [
+      {
+        "action_id": "probe_a",
+        "outcome_id": "o0",
+        "result_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+        "observation_receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+        "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+        "conditional_model_sha256": "a1af561677a8ec5a5d1c3372922583bd10051b28559d064b82a502750327f1a8"
+      },
+      {
+        "action_id": "probe_b_correlated",
+        "outcome_id": "o0",
+        "result_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "observation_receipt_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "action_implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+        "action_configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+        "evidence_lineage_sha256": "055373d2d5916d7245990454c54ab62817bf787538ca4475c73a310b556aabef",
+        "conditional_model_sha256": "d6cbc650bf30d204a22b441d343e9b2c05924a863a0faeb007cf13c01ff0c1e3"
+      }
+    ]
+  },
+  "complementary_independent": {
+    "schema_version": "mel-hear-024-conditional-evidence-replay-v0.1",
+    "replay_id": "complementary-independent-bits",
+    "problem": {
+      "schema_version": "mel-hear-024-conditional-evidence-problem-v0.1",
+      "task_id": "complementary-independent-bits",
+      "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "hypotheses": [
+        {
+          "hypothesis_id": "h00",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h01",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h10",
+          "prior": 0.25
+        },
+        {
+          "hypothesis_id": "h11",
+          "prior": 0.25
+        }
+      ],
+      "actions": [
+        {
+          "action_id": "probe_bit_1",
+          "implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+          "configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "3333333333333333333333333333333333333333333333333333333333333333"
+          ],
+          "evidence_lineage_sha256": "d1646bbd02652e2f23b2d2f0c70c6ff97415e504f7886694c9db81292d3094d5",
+          "conditional_model_sha256": "e7ee13a24ef2b02699fbf44a7c01bc5dd9055f3a4786f3abeedd594330db0e71",
+          "histories": [
+            {
+              "history": [],
+              "history_sha256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+              "outcomes": [
+                {
+                  "outcome_id": "bit1_0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h00",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h01",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h10",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h11",
+                      "probability": 0
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "bit1_1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h00",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h01",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h10",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h11",
+                      "probability": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "action_id": "probe_bit_2",
+          "implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+          "configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+          "evidence_ancestor_sha256": [
+            "1111111111111111111111111111111111111111111111111111111111111111",
+            "4444444444444444444444444444444444444444444444444444444444444444"
+          ],
+          "evidence_lineage_sha256": "869dd52c07779a08382b0f3b4aabd0dbc6203ea198ffc6214ffc2f56d6295548",
+          "conditional_model_sha256": "4970930277cc64a72e7ea5a52f872ced1da1cb0262ba65ac9adc6594994d05c7",
+          "histories": [
+            {
+              "history": [
+                {
+                  "action_id": "probe_bit_1",
+                  "outcome_id": "bit1_0",
+                  "result_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+                  "observation_receipt_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                  "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+                  "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+                  "evidence_lineage_sha256": "d1646bbd02652e2f23b2d2f0c70c6ff97415e504f7886694c9db81292d3094d5",
+                  "conditional_model_sha256": "e7ee13a24ef2b02699fbf44a7c01bc5dd9055f3a4786f3abeedd594330db0e71"
+                }
+              ],
+              "history_sha256": "dccd35e778baedd9a3099c24b30b9ba1047d8124e8b7688441c604cc09053586",
+              "outcomes": [
+                {
+                  "outcome_id": "bit2_0",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h00",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h01",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h10",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h11",
+                      "probability": 0
+                    }
+                  ]
+                },
+                {
+                  "outcome_id": "bit2_1",
+                  "likelihoods": [
+                    {
+                      "hypothesis_id": "h00",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h01",
+                      "probability": 1
+                    },
+                    {
+                      "hypothesis_id": "h10",
+                      "probability": 0
+                    },
+                    {
+                      "hypothesis_id": "h11",
+                      "probability": 1
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "observations": [
+      {
+        "action_id": "probe_bit_1",
+        "outcome_id": "bit1_0",
+        "result_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "observation_receipt_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+        "action_implementation_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "action_configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+        "evidence_lineage_sha256": "d1646bbd02652e2f23b2d2f0c70c6ff97415e504f7886694c9db81292d3094d5",
+        "conditional_model_sha256": "e7ee13a24ef2b02699fbf44a7c01bc5dd9055f3a4786f3abeedd594330db0e71"
+      },
+      {
+        "action_id": "probe_bit_2",
+        "outcome_id": "bit2_0",
+        "result_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "observation_receipt_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "action_implementation_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+        "action_configuration_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+        "evidence_lineage_sha256": "869dd52c07779a08382b0f3b4aabd0dbc6203ea198ffc6214ffc2f56d6295548",
+        "conditional_model_sha256": "4970930277cc64a72e7ea5a52f872ced1da1cb0262ba65ac9adc6594994d05c7"
+      }
+    ]
+  }
+}
