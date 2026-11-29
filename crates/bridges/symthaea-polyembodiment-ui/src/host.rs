@@ -235,9 +235,10 @@ pub fn record_channel_closed(
     )?)
 }
 
-/// Record an unresolved handoff when the host cannot establish whether the
-/// renderer accepted a submission (for example, a closed channel after send).
-/// This does not authorize an automatic retry.
+/// Record an unresolved handoff after a successful channel send when the
+/// host cannot establish whether the renderer accepted the submission. A
+/// definite disconnected-channel error is NotSubmitted and should use
+/// record_channel_closed instead. Unknown never authorizes an automatic retry.
 pub fn record_unknown_handoff(
     ledger: &mut PresentationReceiptLedger,
     prepared: &PreparedViewportScene,
