@@ -396,15 +396,16 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
     }
 
     let covariance = validate_and_symmetrize_covariance(&raw_covariance)?;
-    let mut hessians = input.output_quadratic_hessians_per_unit.clone();
-    for hessian in &mut hessians {
-        for row in 0..source_count {
-            for column in (row + 1)..source_count {
-                let symmetric = 0.5 * hessian[row][column] + 0.5 * hessian[column][row];
-                hessian[row][column] = symmetric;
-                hessian[column][row] = symmetric;
+    let mut hessians = Vec::with_capacity(output_count);
+    for hessian in &input.output_quadratic_hessians_per_unit {
+        let mut symmetric_hessian = vec![vec![0.0; source_count]; source_count];
+        for (row_index, symmetric_row) in symmetric_hessian.iter_mut().enumerate() {
+            for (column_index, value) in symmetric_row.iter_mut().enumerate() {
+                *value = 0.5 * hessian[row_index][column_index]
+                    + 0.5 * hessian[column_index][row_index];
             }
         }
+        hessians.push(symmetric_hessian);
     }
 
     let mut hessian_times_covariance = Vec::with_capacity(output_count);
@@ -446,11 +447,11 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
         sigma_times_linear.push(result);
     }
 
-    for row in 0..output_count {
-        for column in row..output_count {
-            let linear = input.output_linear_coefficients[row]
+    for (row, linear_row) in input.output_linear_coefficients.iter().enumerate() {
+        for (column, sigma_linear_column) in sigma_times_linear.iter().enumerate().skip(row) {
+            let linear = linear_row
                 .iter()
-                .zip(sigma_times_linear[column].iter())
+                .zip(sigma_linear_column.iter())
                 .map(|(left, right)| left * right)
                 .sum::<f64>();
             let quadratic = 0.5 * trace_product(
