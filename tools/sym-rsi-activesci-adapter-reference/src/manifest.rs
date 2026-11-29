@@ -145,6 +145,8 @@ pub fn validate_compatibility_fixtures(
     if manifest.status != "PUBLIC_FIXTURE_SUBSET_ONLY"
         || !manifest.explicit_non_equivalence.contains("not evidence of a complete reproduction")
         || manifest.locally_pinned_public_scope.scope_status != "EXACT_PINNED_PUBLIC_MANIFESTS_ONLY"
+        || manifest.task_level_data_rights != "NOT_ADMITTED_UNTIL_TASK_AND_DATA_LICENSE_REVIEW"
+        || !manifest.hidden_truth_policy.contains("evaluator-only")
     {
         return Err(ManifestValidationError::FullCoverageMisrepresented);
     }
