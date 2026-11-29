@@ -211,6 +211,19 @@ impl AttemptRecordV1 {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CampaignLifecycleStatus {
+    NotStarted,
+    InProgress,
+    AwaitingAdjudication,
+    Completed,
+    Failed,
+    TimedOut,
+    Aborted,
+    Stopped,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AttemptLedgerV1 {
@@ -218,6 +231,9 @@ pub struct AttemptLedgerV1 {
     pub campaign_id: String,
     pub compatibility_manifest_sha256: String,
     pub expected_stage_count: u32,
+    pub lifecycle_status: CampaignLifecycleStatus,
+    /// Required for NotStarted and terminal non-success outcomes.
+    pub terminal_reason: Option<String>,
     /// Canonical order: stage ascending, then attempt_index ascending.
     pub attempts: Vec<AttemptRecordV1>,
 }
@@ -252,6 +268,7 @@ pub enum AttemptLedgerError {
     DuplicateAttemptId,
     DuplicateCostReceipt,
     DuplicateLabJobId,
+    InvalidCampaignLifecycle,
     NonContiguousAttemptIndex { stage: u32, expected: u32, actual: u32 },
 }
 
@@ -275,8 +292,34 @@ impl AttemptLedgerV1 {
             return Err(AttemptLedgerError::InvalidStageCount);
         }
         validate_sha256(&self.compatibility_manifest_sha256)?;
-        if self.attempts.is_empty() {
+        if self.attempts.is_empty()
+            && self.lifecycle_status != CampaignLifecycleStatus::NotStarted
+        {
             return Err(AttemptLedgerError::EmptyAttemptLedger);
+        }
+        if !self.attempts.is_empty()
+            && self.lifecycle_status == CampaignLifecycleStatus::NotStarted
+        {
+            return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+        }
+
+        match self.lifecycle_status {
+            CampaignLifecycleStatus::NotStarted => require_reason(self.terminal_reason.as_deref())?,
+            CampaignLifecycleStatus::InProgress | CampaignLifecycleStatus::AwaitingAdjudication
+                | CampaignLifecycleStatus::Completed => {
+                    if self.terminal_reason.is_some() {
+                        return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+                    }
+                }
+            CampaignLifecycleStatus::Failed
+            | CampaignLifecycleStatus::TimedOut
+            | CampaignLifecycleStatus::Aborted
+            | CampaignLifecycleStatus::Stopped => {
+                if self.attempts.is_empty() {
+                    return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+                }
+                require_reason(self.terminal_reason.as_deref())?;
+            }
         }
 
         let mut attempt_ids = BTreeSet::new();
@@ -319,6 +362,26 @@ impl AttemptLedgerV1 {
             }
             next_index.insert(attempt.stage, expected);
         }
+
+        let completed_stages: BTreeSet<u32> = self.attempts.iter().filter_map(|attempt| {
+            (attempt.disposition == AttemptDisposition::JobObserved
+                && attempt.job_status == Some(JobStatus::Completed))
+                .then_some(attempt.stage)
+        }).collect();
+        match self.lifecycle_status {
+            CampaignLifecycleStatus::AwaitingAdjudication | CampaignLifecycleStatus::Completed => {
+                let expected: BTreeSet<u32> = (1..=self.expected_stage_count).collect();
+                if completed_stages != expected {
+                    return Err(AttemptLedgerError::InvalidCampaignLifecycle);
+                }
+            }
+            CampaignLifecycleStatus::NotStarted
+            | CampaignLifecycleStatus::InProgress
+            | CampaignLifecycleStatus::Failed
+            | CampaignLifecycleStatus::TimedOut
+            | CampaignLifecycleStatus::Aborted
+            | CampaignLifecycleStatus::Stopped => {}
+        }
         Ok(())
     }
 
@@ -332,6 +395,8 @@ impl AttemptLedgerV1 {
             campaign_id: &self.campaign_id,
             compatibility_manifest_sha256: &self.compatibility_manifest_sha256,
             expected_stage_count: self.expected_stage_count,
+            lifecycle_status: self.lifecycle_status,
+            terminal_reason: self.terminal_reason.as_deref(),
             attempts: &self.attempts,
         };
         let bytes = serde_json::to_vec(&canonical).map_err(|_| AttemptLedgerError::InvalidDigest)?;
@@ -346,6 +411,8 @@ struct CanonicalLedgerV1<'a> {
     campaign_id: &'a str,
     compatibility_manifest_sha256: &'a str,
     expected_stage_count: u32,
+    lifecycle_status: CampaignLifecycleStatus,
+    terminal_reason: Option<&'a str>,
     attempts: &'a [AttemptRecordV1],
 }
 
@@ -367,6 +434,14 @@ fn require_lab_receipt(attempt: &AttemptRecordV1) -> Result<(), AttemptLedgerErr
             .as_deref()
             .ok_or(AttemptLedgerError::MissingLabReceipt)?,
     )
+}
+
+fn require_reason(value: Option<&str>) -> Result<(), AttemptLedgerError> {
+    if value.is_some_and(|reason| !reason.trim().is_empty()) {
+        Ok(())
+    } else {
+        Err(AttemptLedgerError::MissingReason)
+    }
 }
 
 fn validate_sha256(value: &str) -> Result<(), AttemptLedgerError> {
@@ -447,8 +522,58 @@ mod tests {
             campaign_id: "deepmind/nuclease-active-learning".into(),
             compatibility_manifest_sha256: h('b'),
             expected_stage_count: 4,
+            lifecycle_status: CampaignLifecycleStatus::InProgress,
+            terminal_reason: None,
             attempts,
         }
+    }
+
+    #[test]
+    fn not_started_campaign_can_be_recorded_without_attempts() {
+        let value = AttemptLedgerV1 {
+            schema_version: ATTEMPT_LEDGER_SCHEMA_VERSION,
+            campaign_id: "deepmind/nuclease-active-learning".into(),
+            compatibility_manifest_sha256: h('b'),
+            expected_stage_count: 4,
+            lifecycle_status: CampaignLifecycleStatus::NotStarted,
+            terminal_reason: Some("eligible episode was not dispatched".into()),
+            attempts: Vec::new(),
+        };
+        assert!(value.validate().is_ok());
+        assert!(value.canonical_sha256().is_ok());
+    }
+
+    #[test]
+    fn failed_campaign_can_end_with_a_partial_stage_prefix() {
+        let mut value = ledger(vec![attempt(AttemptDisposition::NotSubmitted)]);
+        value.lifecycle_status = CampaignLifecycleStatus::Failed;
+        value.terminal_reason = Some("budget exhausted before execution".into());
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn completed_campaign_requires_a_completed_attempt_in_every_stage() {
+        let mut attempts = Vec::new();
+        for stage in 1..=4 {
+            let mut value = attempt(AttemptDisposition::JobObserved);
+            value.attempt_id = format!("attempt-{stage}");
+            value.stage = stage;
+            value.job_status = Some(JobStatus::Completed);
+            value.lab_receipt_ref = Some(format!("lab-receipt-{stage}"));
+            value.lab_receipt_sha256 = Some(h('d'));
+            value.job_id = Some(format!("job-{stage}"));
+            value.result_manifest_sha256 = Some(h('e'));
+            value.cost_receipt.receipt_ref = format!("cost-{stage}");
+            attempts.push(value);
+        }
+        let mut value = ledger(attempts);
+        value.lifecycle_status = CampaignLifecycleStatus::Completed;
+        assert!(value.validate().is_ok());
+        value.attempts.pop();
+        assert_eq!(
+            value.validate(),
+            Err(AttemptLedgerError::InvalidCampaignLifecycle)
+        );
     }
 
     #[test]
