@@ -9,6 +9,9 @@ use crate::pages;
 use crate::state::AppState;
 use crate::worker::EngineWorker;
 
+#[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+use symthaea_polyembodiment_ui::EmbodimentViewport;
+
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Tab {
     Chat,
@@ -17,6 +20,8 @@ pub enum Tab {
     Dreams,
     Inoculate,
     Trends,
+    #[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+    Embodiment,
 }
 
 impl Tab {
@@ -29,6 +34,8 @@ impl Tab {
             Tab::Dreams => "dreams",
             Tab::Inoculate => "inoculate",
             Tab::Trends => "trends",
+            #[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+            Tab::Embodiment => "embodiment",
         }
     }
 }
@@ -51,6 +58,8 @@ pub fn App() -> impl IntoView {
             "dreams" => Tab::Dreams,
             "inoculate" | "install" => Tab::Inoculate,
             "trends" => Tab::Trends,
+            #[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+            "embodiment" => Tab::Embodiment,
             _ => Tab::Chat,
         }
     };
@@ -306,6 +315,22 @@ pub fn App() -> impl IntoView {
 
     #[cfg(not(any(feature = "installer", feature = "usb-creator", feature = "manage")))]
     {
+        #[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+        let embodiment_tab = view! {
+            <TabButton tab=Tab::Embodiment label="Embodiment" active=active_tab set_active=set_active_tab />
+        };
+        #[cfg(not(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu")))]
+        let embodiment_tab = ();
+
+        #[cfg(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu"))]
+        let embodiment_panel = view! {
+            <Show when=move || active_tab.get() == Tab::Embodiment>
+                <EmbodimentViewport />
+            </Show>
+        };
+        #[cfg(not(any(feature = "polyembodiment-webgl2", feature = "polyembodiment-webgpu")))]
+        let embodiment_panel = ();
+
         view! {
             <header class="hero">
                 <div class="hero-title-row">
@@ -322,6 +347,7 @@ pub fn App() -> impl IntoView {
                 <TabButton tab=Tab::Dreams label="Dreams" active=active_tab set_active=set_active_tab />
                 <TabButton tab=Tab::Inoculate label="Inoculate" active=active_tab set_active=set_active_tab />
                 <TabButton tab=Tab::Trends label="Trends" active=active_tab set_active=set_active_tab />
+                {embodiment_tab}
             </nav>
 
             <main class="tab-content" style="display: block;">
@@ -343,6 +369,7 @@ pub fn App() -> impl IntoView {
                 <Show when=move || active_tab.get() == Tab::Trends>
                     <pages::trends::TrendsPage />
                 </Show>
+                {embodiment_panel}
             </main>
 
             <footer class="portal-footer">
