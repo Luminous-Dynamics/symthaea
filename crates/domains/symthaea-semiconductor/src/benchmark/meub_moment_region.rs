@@ -285,6 +285,7 @@ fn validate_and_canonicalize_v1(
     Ok(CanonicalSupportV1 { points })
 }
 
+#[allow(clippy::too_many_arguments)]
 fn make_report_v1(
     input: &MeubMomentRegionInputV1,
     status: MeubMomentRegionStatusV1,
@@ -554,7 +555,6 @@ fn solve_dual_vertex_v1(
 }
 
 fn dual_feasible_v1(
-    input: &MeubMomentRegionInputV1,
     support: &[MeubMomentSupportPointV1],
     coefficients: [RationalV1; 3],
     is_lower: bool,
@@ -583,7 +583,6 @@ fn dual_feasible_v1(
             return Ok(false);
         }
     }
-    let _ = input;
     Ok(true)
 }
 
@@ -702,7 +701,6 @@ fn enumerate_dual_certificate_v1(
                             continue;
                         };
                         if !dual_feasible_v1(
-                            input,
                             support,
                             coefficients,
                             is_lower,
