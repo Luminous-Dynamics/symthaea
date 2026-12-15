@@ -31,6 +31,8 @@ pub mod evolutionary_scaffolder;
 pub mod formal_logic_scorer;
 pub mod gating;
 pub mod generator;
+#[cfg(feature = "mamba-rs-cpu")]
+pub mod mamba_rs_realizer;
 #[cfg(feature = "code-sheaf-eval")]
 pub mod geodesic_bridge;
 #[cfg(feature = "gpu")]

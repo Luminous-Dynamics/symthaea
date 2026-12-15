@@ -63,6 +63,7 @@ ureq = { version = "2.9" }
 candle-core = { version = "0.10.2", optional = true }
 candle-nn = { version = "0.10.2", optional = true }
 hf-hub = { version = "0.4", optional = true }
+mamba-rs = { version = "=0.8.5", features = ["hf"], optional = true }
 urlencoding = "2.1"
 tokenizers = { version = "0.21", optional = true }
 wasmtime = { version = "44.0.1", optional = true }
@@ -210,6 +211,7 @@ networking = ["symthaea-swarm/networking"]
 wasm-sandbox = ["dep:wasmtime"]
 # Mamba CPU-only: base Mamba SSM support without CUDA (for CI / non-GPU machines)
 mamba-cpu = ["dep:candle-core", "dep:candle-nn", "dep:hf-hub", "dep:tokenizers"]
+mamba-rs-cpu = ["dep:mamba-rs", "dep:hf-hub", "dep:tokenizers"]
 # Mamba with CUDA GPU acceleration (default for local dev)
 mamba = ["mamba-cpu", "candle-core/cuda"]
 # GPU-accelerated logit computation and training (candle-core matmul)
