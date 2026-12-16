@@ -767,6 +767,29 @@ mod tests {
     }
 
     #[test]
+    fn peer_forecast_calibration_is_separate_from_relationship_trust() {
+        let mut sc = SocialCoherence::default();
+        assert!(sc.get_relationship("peer").is_none());
+
+        for index in 0..30 {
+            sc.record_peer_forecast_outcome(
+                "peer",
+                "navigation/v1",
+                &format!("decision-{index}"),
+                0.9,
+                index < 27,
+            )
+            .unwrap();
+        }
+
+        let assessment = sc.peer_forecast_assessment("peer", "navigation/v1");
+        assert!(assessment.meets_policy());
+        assert!(sc.get_relationship("peer").is_none());
+        // Preserve the legacy API's historical behavior; it is not authorization.
+        assert!(sc.should_cooperate("peer"));
+    }
+
+    #[test]
     fn test_remove_agent() {
         let mut sc = SocialCoherence::default();
 
