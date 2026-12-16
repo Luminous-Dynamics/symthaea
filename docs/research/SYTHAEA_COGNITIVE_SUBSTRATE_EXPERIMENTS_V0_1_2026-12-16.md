@@ -1,0 +1,267 @@
+# Symthaea Cognitive Substrate: First Experiment Programme v0.1
+
+**Date:** 2026-12-16  
+**Status:** Proposed experiments and decision gates  
+**Execution rule:** runner-independent work may proceed now; no queued or unavailable runner is treated as a completed validation.
+
+## 1. Immediate objective
+
+Find out whether Symthaea's current memory and communication components can support a persistent, evidence-linked cognitive state, and whether this delivers measurable improvements over simpler baselines.
+
+Do not begin by rewriting the neural architecture. First test the system-level hypothesis with controlled memory and reasoning experiments.
+
+## 2. E0 — Repository and implementation qualification
+
+**Purpose:** identify existing code that can be reused, current boundaries, and false assumptions before writing runtime code.
+
+Already inspected:
+- memory crate module map and core source files;
+- Broca architecture and evaluation guide;
+- Mamba and Liquid-Mamba implementation surfaces;
+- communication graph/event structures referenced by Mamba-RS realizer;
+- benchmark guide and memory benchmark file;
+- the Mamba-RS candidate branch and its commit metadata.
+
+Still needed locally:
+- caller/call-graph inventory for each memory type;
+- identify actual serialization and database schemas;
+- trace whether the same experience is written to multiple stores;
+- inspect HDC store index construction and update semantics;
+- check exact event/time/provenance fields available in EventFrame and GroundedConceptGraph;
+- map which modules run in the default binary and which are optional features;
+- freeze the current memory and Broca baselines.
+
+**Pass condition:** an evidence-backed component map with ownership, caller, serialization, test, benchmark, and feature-gate references for every subsystem included in the first integrated experiment.
+
+## 3. E1 — Temporal Evidence Memory benchmark
+
+**Primary question:** can the current memory stack correctly answer questions whose answers depend on when a claim was true, what later changed, and which source supports each statement?
+
+### Dataset construction
+
+Create a deterministic synthetic generator before using large public datasets. Each scenario should include:
+- stable and changing entities;
+- event sequences;
+- valid-time intervals;
+- multiple sources with different reliability;
+- explicit contradictions;
+- later corrections and supersessions;
+- questions requiring temporal comparison;
+- questions where the answer is unknown;
+- evidence IDs and expected support sets.
+
+Freeze generator seed, schema version, scenario IDs, and expected answers. Keep train/tuning scenarios separate from the held-out test bank.
+
+### Arms
+
+1. Full conversation text in context.
+2. SQLite conversation persistence without semantic retrieval.
+3. Existing semantic HDC retrieval.
+4. BM25/lexical retrieval.
+5. Graph/event store with typed time and evidence links.
+6. Hybrid lexical + HDC + typed graph retrieval.
+7. Hybrid retrieval plus episodic/semantic consolidation.
+8. Full memory controller with learned or rule-based routing.
+
+Use the same answer generator and independent evaluator in each arm.
+
+### Metrics
+
+- exact answer accuracy;
+- temporal relation accuracy;
+- contradiction resolution accuracy;
+- source attribution exact match;
+- abstention precision/recall;
+- unsupported assertion rate;
+- update-after-correction accuracy;
+- retrieval candidate recall;
+- p50/p95 latency;
+- storage growth per episode.
+
+**Decision gate:** do not add another memory store unless it improves a predeclared metric or removes a documented correctness/scaling bottleneck.
+
+## 4. E2 — Claim-to-evidence verifier
+
+**Question:** does the structured grounding path prevent meaning drift, including errors a lexical heuristic cannot catch?
+
+Create paired examples where outputs may:
+- flip polarity;
+- change a quantity or unit;
+- strengthen or weaken modality;
+- drop attribution;
+- reverse temporal order;
+- substitute an entity;
+- make an unsupported causal connection;
+- combine individually supported concepts into an unsupported proposition;
+- omit a required condition.
+
+Compare:
+1. current heuristic checks;
+2. proposition extraction plus typed comparison;
+3. independent entailment/contradiction model;
+4. hybrid verifier with deterministic constraints first and model-assisted judgment second.
+
+The evaluator must be independent from the generator. Use hand-adjudicated examples and inter-annotator agreement for ambiguous cases.
+
+**Decision gate:** label outputs HeuristicsPassed, SemanticallySupported, or Inconclusive. Do not use SemanticVerified as a label until the verifier can establish proposition-level support and report its own error rates.
+
+## 5. E3 — Memory consolidation and nested learning
+
+**Question:** do multiple memory timescales improve useful retention compared with a flat store or one sequence hidden state?
+
+Arms:
+- no persistent memory;
+- flat exact store;
+- flat vector store;
+- episodic memory only;
+- episodic plus semantic consolidation;
+- episodic/semantic/procedural hierarchy;
+- hierarchy with learned salience/consolidation;
+- hierarchy plus bounded TTT-style adaptation when a reproducible implementation is available.
+
+Measure:
+- retained-fact accuracy by age;
+- temporal freshness;
+- update and contradiction handling;
+- irrelevant-memory interference;
+- useful recall under bounded token budgets;
+- memory write/read cost;
+- catastrophic interference on unrelated tasks.
+
+Use shadow memory first: new consolidated claims are staged and evaluated without changing the authoritative state. Promote only after tests and provenance checks pass.
+
+**Decision gate:** consolidation must improve held-out task performance and must not increase stale facts, privacy violations, or cross-task contamination.
+
+## 6. E4 — Adaptive cognitive routing
+
+**Question:** can Symthaea choose the correct type of computation more economically than a fixed architecture?
+
+Candidate routes:
+- exact lookup;
+- lexical retrieval;
+- HDC retrieval;
+- graph traversal;
+- symbolic solver;
+- SSM/CfC;
+- Transformer/LLM;
+- simulator;
+- independent verifier;
+- multi-stage combinations.
+
+Compare:
+- fixed Transformer route;
+- fixed retrieval + model;
+- hand-auditable rule policy;
+- contextual bandit or learned router after baseline data are available.
+
+Train routing only on a training split. Evaluate route choice, task success, cost, p95 latency, unnecessary calls, and unsafe action attempts on held-out tasks.
+
+The expected value of computation should include the value of new information, the probability of resolving uncertainty, the cost of the mechanism, and the severity of failure.
+
+**Decision gate:** a router that slightly increases task accuracy but greatly increases tail latency or cost does not qualify. Measure quality/cost Pareto dominance.
+
+## 7. E5 — Online adaptation with safety boundaries
+
+**Question:** does learning during use produce useful adaptation without contaminating other tasks or durable knowledge?
+
+Arms:
+- static model, no memory;
+- static model plus retrieval;
+- task-local scratch adaptation;
+- shadow parameter/memory adaptation;
+- committed update after independent qualification.
+
+Required controls:
+- poisoned and contradictory updates;
+- unrelated-task retention tests;
+- rollback after deliberate bad adaptation;
+- model/version lineage;
+- rate-limited updates;
+- explicit reset and privacy policy.
+
+Score adaptation speed, sample efficiency, held-out transfer, forgetting, regression, and rollback correctness.
+
+**Decision gate:** a learning method is not promoted if it improves the target task while materially degrading unrelated tasks, or if bad updates cannot be isolated and reversed.
+
+## 8. E6 — Causal and counterfactual model evaluation
+
+**Question:** does connecting Symtropy/simulators to the cognitive loop improve intervention decisions, not merely next-step prediction?
+
+Use deterministic simulator environments first. Generate train/test splits by parameter regime, topology, and intervention type. Freeze a trusted simulator oracle for synthetic tasks.
+
+Compare:
+- sequence prediction only;
+- structural causal model;
+- simulator-backed planning;
+- hybrid model with residual learner.
+
+Measure:
+- state prediction error;
+- intervention outcome error;
+- counterfactual consistency;
+- constraint violations;
+- planning success;
+- uncertainty calibration;
+- recovery after model misspecification.
+
+No result from a simulator may be reported as a physical measurement.
+
+## 9. E7 — Mechanism bakeoff
+
+This is the correct place to compare Transformer, Mamba-3, Mamba-RS, CfC/LTC, Titans/MIRAS-inspired memory, and TTT-inspired approaches.
+
+Do not compare only raw tokens per second. Each mechanism must be measured on the role it is assigned:
+- sequence prediction;
+- exact retrieval;
+- long-range dependency;
+- online adaptation;
+- multimodal temporal state;
+- memory read/write cost;
+- downstream task utility.
+
+When possible, hold parameter count, training data, context, hardware, and inference budget constant. When that is impossible, label the result as a system comparison rather than a controlled architecture comparison.
+
+Mamba-RS should first be qualified as a runtime/backend for the pinned checkpoint. Mamba-3 is a separate model-family experiment. Titans/MIRAS and TTT are optional arms pending reproducible assets and implementation availability.
+
+## 10. Runner-independent tasks to start immediately
+
+The following tasks do not require waiting for a large training run:
+1. complete the memory caller and schema inventory;
+2. define the cognitive contracts and stable event identity;
+3. implement a deterministic synthetic temporal-memory fixture generator;
+4. write an evaluator for time, contradiction, polarity, and exact source attribution;
+5. build a machine-readable benchmark manifest;
+6. map existing Broca outputs to typed Claim/VerificationReceipt semantics;
+7. review existing tests for skipped, placeholder, mock-only, and real-model-backed behavior;
+8. add an ablation plan and preregister primary metrics before running candidate systems.
+
+These are useful deliverables in their own right and establish the conditions for meaningful model experiments.
+
+## 11. Experiment selection order
+
+| Priority | Workstream | Why now | Runner dependency |
+|---|---|---|---|
+| P0 | Inventory and cognitive contracts | Avoid duplicate architecture and semantic drift | None |
+| P0 | Synthetic temporal evidence benchmark | Makes progress measurable with deterministic fixtures | None for design; small tests later |
+| P1 | Existing memory baseline evaluation | Reveals what current modules actually do | Small/medium |
+| P1 | Proposition-level verifier | Extends current Broca heuristic boundary | Small/medium |
+| P2 | Multi-tier consolidation ablation | Tests architecture's central memory claim | Medium |
+| P2 | Adaptive router | Needs reliable task and cost telemetry | Medium |
+| P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
+| P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
+
+## 12. Reporting template
+
+Every experiment report must include:
+
+- hypothesis and null;
+- exact code, dataset, model, and verifier revisions;
+- environment and budget;
+- predeclared primary and secondary metrics;
+- number of tasks and excluded cases;
+- raw results and uncertainty;
+- negative controls and ablations;
+- failures, skipped checks, and deviations;
+- decision: promote, revise, repeat, or reject.
+
+A green status without its corresponding artifacts is not evidence. A runner that has not executed is not a passing runner. This programme is designed so design, fixture generation, code inspection, and audit work can proceed independently of heavyweight model training.
