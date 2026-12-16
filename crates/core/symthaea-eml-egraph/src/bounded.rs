@@ -159,13 +159,7 @@ fn join_binary(
     left: &RecExpr<SymbolLang>,
     right: &RecExpr<SymbolLang>,
 ) -> RecExpr<SymbolLang> {
-    binary_node(operator).join_recexprs(|child| {
-        if usize::from(child) == 0 {
-            left
-        } else {
-            right
-        }
-    })
+    binary_node(operator).join_recexprs(|child| if usize::from(child) == 0 { left } else { right })
 }
 
 fn expression_depth(expression: &RecExpr<SymbolLang>) -> usize {
@@ -256,10 +250,7 @@ pub fn extract_exact_bounded_pareto(
     limits: BoundedEnumerationLimits,
 ) -> Result<BoundedParetoReport, EgraphSpikeError> {
     grammar.validate()?;
-    if limits.max_ast_nodes == 0
-        || limits.max_ast_depth == 0
-        || limits.max_generated_terms == 0
-    {
+    if limits.max_ast_nodes == 0 || limits.max_ast_depth == 0 || limits.max_generated_terms == 0 {
         return Err(invalid(
             "node, depth, and generated-term limits must all be positive",
         ));
@@ -276,8 +267,9 @@ pub fn extract_exact_bounded_pareto(
     let canonical_root = runner.egraph.find(root);
     let mut levels: Vec<Vec<RecExpr<SymbolLang>>> =
         (0..=limits.max_ast_nodes).map(|_| Vec::new()).collect();
-    let mut seen: Vec<BTreeSet<String>> =
-        (0..=limits.max_ast_nodes).map(|_| BTreeSet::new()).collect();
+    let mut seen: Vec<BTreeSet<String>> = (0..=limits.max_ast_nodes)
+        .map(|_| BTreeSet::new())
+        .collect();
     let mut generated_count = 0usize;
     let mut truncation_reason = None;
 
@@ -363,7 +355,10 @@ pub fn extract_exact_bounded_pareto(
 
     let enumeration_complete = truncation_reason.is_none();
     let saturation_stop_reason = format!("{:?}", runner.stop_reason);
-    let egraph_saturation_complete = matches!(runner.stop_reason.as_ref(), Some(egg::StopReason::Saturated));
+    let egraph_saturation_complete = matches!(
+        runner.stop_reason.as_ref(),
+        Some(egg::StopReason::Saturated)
+    );
     let mut equivalent_candidates = Vec::new();
     for terms in levels.iter().skip(1) {
         for expression in terms {
@@ -423,8 +418,7 @@ pub fn extract_exact_bounded_pareto(
         egraph_saturation_complete,
         saturation_stop_reason,
         truncation_reason,
-        exactness_scope:
-            "all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot",
+        exactness_scope: "all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot",
     })
 }
 
@@ -472,7 +466,12 @@ mod tests {
         assert_eq!(report.egraph_enode_count, runner.egraph.total_size());
         assert_eq!(report.egraph_class_count, runner.egraph.number_of_classes());
         assert_eq!(report.runner_iterations_completed, runner.iterations.len());
-        assert!(report.frontier.iter().any(|candidate| candidate.expression == "(exp x)"));
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|candidate| candidate.expression == "(exp x)")
+        );
 
         // Compare the profile-sampled result to the exact bounded reference.
         let sampled = super::super::pareto::extract_profiled_pareto(
@@ -484,8 +483,16 @@ mod tests {
             12,
         )
         .unwrap();
-        let exact_ids: BTreeSet<_> = report.frontier.iter().map(|c| c.expression.as_str()).collect();
-        let sampled_ids: BTreeSet<_> = sampled.frontier.iter().map(|c| c.expression.as_str()).collect();
+        let exact_ids: BTreeSet<_> = report
+            .frontier
+            .iter()
+            .map(|c| c.expression.as_str())
+            .collect();
+        let sampled_ids: BTreeSet<_> = sampled
+            .frontier
+            .iter()
+            .map(|c| c.expression.as_str())
+            .collect();
         let true_positives = exact_ids.intersection(&sampled_ids).count();
         let precision = true_positives as f64 / sampled_ids.len() as f64;
         let recall = true_positives as f64 / exact_ids.len() as f64;
@@ -566,5 +573,4 @@ mod tests {
         };
         assert!(extract_exact_bounded_pareto(&runner, root, &grammar(), oversized).is_err());
     }
-
 }
