@@ -1,0 +1,36 @@
+name: One-off rustfmt for ORSE coupling oracle
+
+on:
+  push:
+    branches:
+      - research/orse14-coupling-oracle-2026-12-16
+    paths:
+      - ".github/workflows/_oneoff-format-coupling.yml"
+      - "research/decision-predictability-benchmark/src/**"
+
+permissions:
+  contents: write
+
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+          components: rustfmt
+      - name: Apply rustfmt and commit only formatting changes
+        run: |
+          cargo fmt --manifest-path research/decision-predictability-benchmark/Cargo.toml
+          if git diff --quiet; then
+            echo "rustfmt produced no changes"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/decision-predictability-benchmark/src/coupling.rs research/decision-predictability-benchmark/src/lib.rs
+          git commit -m "style(research): format robust coupling oracle"
+          git push origin HEAD:${{ github.ref_name }}
