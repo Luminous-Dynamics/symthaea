@@ -126,6 +126,90 @@ pub struct BoundedParetoReport {
     pub exactness_scope: &'static str,
 }
 
+/// Objective dimension minimized by an epsilon-constraint selection.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum BoundedObjectiveDimension {
+    AstNodes,
+    TranscendentalOperators,
+    EmlOperators,
+    AstDepth,
+}
+
+/// Inclusive upper bounds for all four structural objective dimensions.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoundedEpsilonBounds {
+    pub max_ast_nodes: u64,
+    pub max_transcendental_operators: u64,
+    pub max_eml_operators: u64,
+    pub max_ast_depth: u64,
+}
+
+/// Selection produced by minimizing one objective under explicit epsilon bounds.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundedEpsilonSelection {
+    pub candidate: BoundedParetoCandidate,
+    pub objective: BoundedObjectiveDimension,
+    pub objective_value: u64,
+    pub exact_within_bounded_grammar: bool,
+    pub egraph_saturation_complete: bool,
+    pub exactness_scope: &'static str,
+}
+
+/// Minimize one objective among frontier candidates satisfying all inclusive epsilon bounds.
+///
+/// A missing feasible candidate returns `Ok(None)`. The selection inherits the
+/// source report's bounded-enumeration and Runner-saturation claims unchanged.
+pub fn select_epsilon_constrained(
+    report: &BoundedParetoReport,
+    objective: BoundedObjectiveDimension,
+    bounds: BoundedEpsilonBounds,
+) -> Option<BoundedEpsilonSelection> {
+    report
+        .frontier
+        .iter()
+        .filter(|candidate| {
+            candidate.costs.ast_nodes <= bounds.max_ast_nodes
+                && candidate.costs.transcendental_operators <= bounds.max_transcendental_operators
+                && candidate.costs.eml_operators <= bounds.max_eml_operators
+                && candidate.costs.ast_depth <= bounds.max_ast_depth
+        })
+        .min_by(|left, right| {
+            let left_objective = objective_value(&left.costs, objective);
+            let right_objective = objective_value(&right.costs, objective);
+            left_objective
+                .cmp(&right_objective)
+                .then(left.costs.ast_nodes.cmp(&right.costs.ast_nodes))
+                .then(
+                    left.costs
+                        .transcendental_operators
+                        .cmp(&right.costs.transcendental_operators),
+                )
+                .then(left.costs.eml_operators.cmp(&right.costs.eml_operators))
+                .then(left.costs.ast_depth.cmp(&right.costs.ast_depth))
+                .then(left.expression.cmp(&right.expression))
+        })
+        .map(|candidate| BoundedEpsilonSelection {
+            candidate: candidate.clone(),
+            objective,
+            objective_value: objective_value(&candidate.costs, objective),
+            exact_within_bounded_grammar: report.exact_within_bounded_grammar,
+            egraph_saturation_complete: report.egraph_saturation_complete,
+            exactness_scope: report.exactness_scope,
+        })
+}
+
+fn objective_value(
+    costs: &ExpressionCostVector,
+    objective: BoundedObjectiveDimension,
+) -> u64 {
+    match objective {
+        BoundedObjectiveDimension::AstNodes => costs.ast_nodes,
+        BoundedObjectiveDimension::TranscendentalOperators => costs.transcendental_operators,
+        BoundedObjectiveDimension::EmlOperators => costs.eml_operators,
+        BoundedObjectiveDimension::AstDepth => costs.ast_depth,
+    }
+}
+
 /// Positive weights for a weighted Chebyshev scalarization of the bounded frontier.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BoundedChebyshevWeights {
