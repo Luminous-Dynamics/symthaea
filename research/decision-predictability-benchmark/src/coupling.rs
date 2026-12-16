@@ -2405,6 +2405,121 @@ mod tests {
     }
 
     #[test]
+    fn clopper_pearson_intervals_match_scipy_known_answers() {
+        let zero = clopper_pearson_interval(0, 40, 0.00625).unwrap();
+        assert_eq!(zero.lower, 0.0);
+        assert!((zero.upper - 0.13429235941446302).abs() < 2.0e-12);
+
+        let eight = clopper_pearson_interval(8, 40, 0.00625).unwrap();
+        assert!((eight.lower - 0.0631095726949432).abs() < 2.0e-12);
+        assert!((eight.upper - 0.41819452119827355).abs() < 2.0e-12);
+
+        let thirty_two = clopper_pearson_interval(32, 40, 0.00625).unwrap();
+        assert!((thirty_two.lower - 0.581805478801726).abs() < 2.0e-12);
+        assert!((thirty_two.upper - 0.9368904273050567).abs() < 2.0e-12);
+
+        let all = clopper_pearson_interval(40, 40, 0.00625).unwrap();
+        assert!((all.lower - 0.8657076405855366).abs() < 2.0e-12);
+        assert_eq!(all.upper, 1.0);
+    }
+
+    #[test]
+    fn clopper_pearson_intervals_preserve_binomial_reflection_symmetry() {
+        for trials in [1, 2, 10, 40, 100] {
+            for successes in 0..=trials {
+                let interval = clopper_pearson_interval(successes, trials, 0.0125).unwrap();
+                let reflected =
+                    clopper_pearson_interval(trials - successes, trials, 0.0125).unwrap();
+                assert!((interval.lower - (1.0 - reflected.upper)).abs() < 2.0e-12);
+                assert!((interval.upper - (1.0 - reflected.lower)).abs() < 2.0e-12);
+            }
+        }
+    }
+
+    #[test]
+    fn clopper_pearson_builder_is_simultaneous_and_narrower_than_hoeffding_on_fixture() {
+        let inputs = hoeffding_inputs();
+        let hoeffding = build_hoeffding_bounded_problem(
+            inputs.states.clone(),
+            inputs.sources.clone(),
+            inputs.actions.clone(),
+            inputs.losses.clone(),
+            inputs.counts.clone(),
+            inputs.config.clone(),
+        )
+        .unwrap();
+        let exact = build_clopper_pearson_bounded_problem(
+            inputs.states,
+            inputs.sources,
+            inputs.actions,
+            inputs.losses,
+            inputs.counts,
+            inputs.config,
+        )
+        .unwrap();
+
+        assert_eq!(exact.probability_cell_count, 8);
+        assert!((exact.familywise_alpha - 0.05).abs() < TOLERANCE);
+        assert!(
+            (exact.conditional_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE
+        );
+        assert_eq!(
+            exact.problem.calibration.method_id,
+            "clopper-pearson-bonferroni-simultaneous-marginals-v1"
+        );
+        assert!(
+            exact.maximum_half_width < hoeffding.maximum_half_width,
+            "exact={} Hoeffding={}",
+            exact.maximum_half_width,
+            hoeffding.maximum_half_width
+        );
+
+        let policy = policy_using_source_a();
+        let result =
+            evaluate_policy_robust_with_marginal_intervals(&exact.problem, &policy).unwrap();
+        assert!(result.worst_case_expected_loss.is_finite());
+        assert_eq!(result.source_marginal_bounds, exact.problem.sources);
+    }
+
+    #[test]
+    fn clopper_pearson_builder_widens_at_higher_simultaneous_coverage() {
+        let inputs = hoeffding_inputs();
+        let narrow = build_clopper_pearson_bounded_problem(
+            inputs.states.clone(),
+            inputs.sources.clone(),
+            inputs.actions.clone(),
+            inputs.losses.clone(),
+            inputs.counts.clone(),
+            inputs.config.clone(),
+        )
+        .unwrap();
+        let mut stricter_config = inputs.config;
+        stricter_config.nominal_simultaneous_coverage = 0.99;
+        let wide = build_clopper_pearson_bounded_problem(
+            inputs.states,
+            inputs.sources,
+            inputs.actions,
+            inputs.losses,
+            inputs.counts,
+            stricter_config,
+        )
+        .unwrap();
+
+        assert!(wide.maximum_half_width > narrow.maximum_half_width);
+        for (source_index, source_narrow) in narrow.problem.sources.iter().enumerate() {
+            for (outcome_index, outcome_narrow) in source_narrow.outcomes.iter().enumerate() {
+                let outcome_wide = &wide.problem.sources[source_index].outcomes[outcome_index];
+                for state_id in ["H0", "H1"] {
+                    let before = outcome_narrow.bounds_by_state[state_id];
+                    let after = outcome_wide.bounds_by_state[state_id];
+                    assert!(after.lower <= before.lower + TOLERANCE);
+                    assert!(after.upper + TOLERANCE >= before.upper);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn hoeffding_builder_constructs_simultaneous_stratified_bounds() {
         let HoeffdingTestInputs {
             states,
