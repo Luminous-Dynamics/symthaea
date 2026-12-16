@@ -38,6 +38,9 @@ CREATE TABLE IF NOT EXISTS cognitive_memory_records (
     record_blob BLOB NOT NULL
 );
 
+CREATE INDEX IF NOT EXISTS idx_cognitive_memory_valid_time
+    ON cognitive_memory_records(recorded_at, valid_from, valid_until);
+
 CREATE TABLE IF NOT EXISTS cognitive_memory_lifecycle_events (
     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
     event_id TEXT NOT NULL UNIQUE,
