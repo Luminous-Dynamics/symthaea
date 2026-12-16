@@ -40,6 +40,7 @@ ACTION_DIM = 78
 LAMBDA0_ACTION_HORIZON = 50
 HUMANO_ACTION_HORIZON = 40
 NORMALIZATION_CONTRACT = "quantile_q01_q99_v1"
+COORDINATE_CONTRACT = "humano_g1_sonic_dex3_v1"
 _SEED_UNSET = object()
 
 STATE_PARTS: tuple[tuple[str, int], ...] = (
@@ -299,6 +300,10 @@ def _validate_model_config(config: Mapping[str, Any]) -> None:
 def _validate_normalization(stats: Mapping[str, Any], dataset_name: str) -> None:
     if stats.get("dataset_name") != dataset_name:
         raise AdapterConfigurationError("Normalization dataset_name does not match the selected dataset.")
+    if stats.get("coordinate_contract") != COORDINATE_CONTRACT:
+        raise AdapterConfigurationError(
+            f"Normalization coordinate_contract must be {COORDINATE_CONTRACT!r}."
+        )
     if stats.get("action_space") != LAMBDA0_ACTION_SPACE_NAME:
         raise AdapterConfigurationError("Normalization action_space is not robot_sonic_dex3.")
     if stats.get("normalization_contract") != NORMALIZATION_CONTRACT:
