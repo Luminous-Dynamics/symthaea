@@ -141,7 +141,7 @@ pub struct HoeffdingIntervalConstruction {
     pub probability_cell_count: usize,
     pub familywise_alpha: f64,
     pub maximum_half_width: f64,
-    pub guaranteed_simultaneous_coverage_lower_bound: f64,
+    pub conditional_simultaneous_coverage_lower_bound: f64,
 }
 
 /// Robust coupling problem when each source marginal is known only within
@@ -1052,6 +1052,47 @@ fn validate_bounded_problem(
     Ok((representative_problem, layout))
 }
 
+/// Calculate a common per-stratum sample size sufficient for a requested
+/// maximum two-sided Hoeffding half-width, with a Bonferroni union bound over
+/// the declared source × state × outcome probability cells.
+///
+/// This is a planning bound under the same IID sampling-unit assumption as
+/// build_hoeffding_bounded_problem.
+pub fn required_hoeffding_sample_size(
+    probability_cell_count: usize,
+    familywise_alpha: f64,
+    maximum_half_width: f64,
+) -> Result<usize, CouplingError> {
+    if probability_cell_count == 0 {
+        return Err(CouplingError::EmptyCollection("probability cells"));
+    }
+    if !familywise_alpha.is_finite() || !(0.0..1.0).contains(&familywise_alpha) {
+        return Err(CouplingError::InvalidCalibrationCoverage(
+            1.0 - familywise_alpha,
+        ));
+    }
+    if !maximum_half_width.is_finite()
+        || !(0.0..=1.0).contains(&maximum_half_width)
+        || maximum_half_width == 0.0
+    {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "maximum Hoeffding half-width must be in (0, 1]",
+        ));
+    }
+    let log_term = (2.0 * probability_cell_count as f64 / familywise_alpha).ln();
+    let required = log_term / (2.0 * maximum_half_width * maximum_half_width);
+    if !log_term.is_finite()
+        || !required.is_finite()
+        || required < 0.0
+        || required > usize::MAX as f64
+    {
+        return Err(CouplingError::NumericalFailure(
+            "required Hoeffding sample size is not representable",
+        ));
+    }
+    Ok((required.ceil() as usize).max(1))
+}
+
 /// Build simultaneous, finite-sample Hoeffding intervals from multinomial
 /// calibration counts.
 ///
@@ -1341,7 +1382,7 @@ pub fn build_hoeffding_bounded_problem(
         probability_cell_count,
         familywise_alpha: alpha,
         maximum_half_width,
-        guaranteed_simultaneous_coverage_lower_bound: 1.0 - alpha,
+        conditional_simultaneous_coverage_lower_bound: 1.0 - alpha,
     })
 }
 
@@ -2048,6 +2089,32 @@ mod tests {
     }
 
     #[test]
+    fn hoeffding_sample_size_calculator_meets_requested_half_width() {
+        let cells = 8;
+        let alpha = 0.05;
+        let target = 0.1;
+        let n = required_hoeffding_sample_size(cells, alpha, target).unwrap();
+        let half_width = ((2.0 * cells as f64 / alpha).ln() / (2.0 * n as f64)).sqrt();
+        let previous_half_width =
+            ((2.0 * cells as f64 / alpha).ln() / (2.0 * (n - 1) as f64)).sqrt();
+
+        assert!(half_width <= target);
+        assert!(previous_half_width > target);
+        assert!(matches!(
+            required_hoeffding_sample_size(0, alpha, target),
+            Err(CouplingError::EmptyCollection(_))
+        ));
+        assert!(matches!(
+            required_hoeffding_sample_size(cells, 1.0, target),
+            Err(CouplingError::InvalidCalibrationCoverage(_))
+        ));
+        assert!(matches!(
+            required_hoeffding_sample_size(cells, alpha, 0.0),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+    }
+
+    #[test]
     fn hoeffding_builder_constructs_simultaneous_stratified_bounds() {
         let HoeffdingTestInputs {
             states,
@@ -2064,7 +2131,7 @@ mod tests {
         assert_eq!(constructed.probability_cell_count, 8);
         assert!((constructed.familywise_alpha - 0.05).abs() < TOLERANCE);
         assert!(
-            (constructed.guaranteed_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE
+            (constructed.conditional_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE
         );
         let expected_n40 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 40.0)).sqrt();
         let expected_n60 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 60.0)).sqrt();
