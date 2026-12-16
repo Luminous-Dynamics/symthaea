@@ -1417,6 +1417,55 @@ mod tests {
         }
     }
 
+    fn calibration_receipt() -> MarginalCalibrationReceipt {
+        MarginalCalibrationReceipt {
+            calibration_id: "calibration-test-v1".into(),
+            method_id: "simultaneous-clopper-pearson-v1".into(),
+            dataset_sha256: "a".repeat(64),
+            sample_size: 120,
+            sampling_unit_id: "independent-episode".into(),
+            simultaneous_scope_sha256: "b".repeat(64),
+            multiplicity_method_id: "bonferroni-familywise-v1".into(),
+            nominal_simultaneous_coverage: 0.95,
+        }
+    }
+
+    fn bounded_from_point(problem: &CouplingProblem, radius: f64) -> BoundedCouplingProblem {
+        BoundedCouplingProblem {
+            states: problem.states.clone(),
+            sources: problem
+                .sources
+                .iter()
+                .map(|source| IntervalSourceMarginal {
+                    source_id: source.source_id.clone(),
+                    outcomes: source
+                        .outcomes
+                        .iter()
+                        .map(|outcome| IntervalMarginalOutcome {
+                            outcome_id: outcome.outcome_id.clone(),
+                            bounds_by_state: outcome
+                                .probability_by_state
+                                .iter()
+                                .map(|(state_id, probability)| {
+                                    (
+                                        state_id.clone(),
+                                        ProbabilityInterval {
+                                            lower: (*probability - radius).max(0.0),
+                                            upper: (*probability + radius).min(1.0),
+                                        },
+                                    )
+                                })
+                                .collect(),
+                        })
+                        .collect(),
+                })
+                .collect(),
+            action_ids: problem.action_ids.clone(),
+            loss_by_action_state: problem.loss_by_action_state.clone(),
+            calibration: calibration_receipt(),
+        }
+    }
+
     fn policy_using_source_a() -> DeterministicPolicy {
         // Profiles: (A0,B0), (A0,B1), (A1,B0), (A1,B1).
         DeterministicPolicy {
@@ -1428,6 +1477,123 @@ mod tests {
                 "choose_H1".into(),
             ],
         }
+    }
+
+    #[test]
+    fn degenerate_marginal_intervals_match_point_coupling_oracle() {
+        let point_problem = binary_problem();
+        let bounded_problem = bounded_from_point(&point_problem, 0.0);
+        let policy = policy_using_source_a();
+
+        let point = evaluate_policy_robust(&point_problem, &policy).unwrap();
+        let bounded =
+            evaluate_policy_robust_with_marginal_intervals(&bounded_problem, &policy).unwrap();
+
+        assert!(
+            (point.worst_case_expected_loss - bounded.worst_case_expected_loss).abs()
+                < WITNESS_TOLERANCE
+        );
+        assert_eq!(bounded.state_witnesses.len(), point.state_witnesses.len());
+        assert_eq!(bounded.calibration, bounded_problem.calibration);
+    }
+
+    #[test]
+    fn widening_marginal_intervals_cannot_improve_fixed_policy_worst_case_loss() {
+        let point_problem = binary_problem();
+        let policy = policy_using_source_a();
+        let narrow = bounded_from_point(&point_problem, 0.05);
+        let wide = bounded_from_point(&point_problem, 0.20);
+
+        let narrow_result =
+            evaluate_policy_robust_with_marginal_intervals(&narrow, &policy).unwrap();
+        let wide_result =
+            evaluate_policy_robust_with_marginal_intervals(&wide, &policy).unwrap();
+
+        assert!(
+            wide_result.worst_case_expected_loss + WITNESS_TOLERANCE
+                >= narrow_result.worst_case_expected_loss
+        );
+        for witness in &wide_result.state_witnesses {
+            let total: f64 = witness
+                .joint_probabilities
+                .iter()
+                .sum();
+            assert!((total - 1.0).abs() < WITNESS_TOLERANCE);
+            for (source_index, source) in wide.sources.iter().enumerate() {
+                let marginal = &witness.marginal_witnesses[source_index];
+                assert_eq!(marginal.source_id, source.source_id);
+                let state_id = &witness.state_id;
+                let mut marginal_sum = 0.0;
+                for (outcome_index, outcome) in source.outcomes.iter().enumerate() {
+                    let probability = marginal.probabilities_by_outcome[outcome_index];
+                    let bounds = outcome.bounds_by_state[state_id];
+                    assert!(probability >= bounds.lower - WITNESS_TOLERANCE);
+                    assert!(probability <= bounds.upper + WITNESS_TOLERANCE);
+                    marginal_sum += probability;
+                }
+                assert!((marginal_sum - 1.0).abs() < WITNESS_TOLERANCE);
+            }
+        }
+    }
+
+    #[test]
+    fn infeasible_interval_mass_is_rejected() {
+        let mut bounded = bounded_from_point(&binary_problem(), 0.0);
+        bounded.sources[0].outcomes[0]
+            .bounds_by_state
+            .insert(
+                "H0".into(),
+                ProbabilityInterval {
+                    lower: 0.7,
+                    upper: 0.9,
+                },
+            );
+        bounded.sources[0].outcomes[1]
+            .bounds_by_state
+            .insert(
+                "H0".into(),
+                ProbabilityInterval {
+                    lower: 0.7,
+                    upper: 0.9,
+                },
+            );
+
+        assert!(matches!(
+            validate_bounded_problem(&bounded),
+            Err(CouplingError::MarginalIntervalsInfeasible { .. })
+        ));
+    }
+
+    #[test]
+    fn malformed_interval_and_calibration_receipts_fail_closed() {
+        let mut invalid_interval = bounded_from_point(&binary_problem(), 0.0);
+        invalid_interval.sources[0].outcomes[0]
+            .bounds_by_state
+            .insert(
+                "H0".into(),
+                ProbabilityInterval {
+                    lower: 0.8,
+                    upper: 0.2,
+                },
+            );
+        assert!(matches!(
+            validate_bounded_problem(&invalid_interval),
+            Err(CouplingError::InvalidProbabilityInterval { .. })
+        ));
+
+        let mut invalid_digest = bounded_from_point(&binary_problem(), 0.0);
+        invalid_digest.calibration.dataset_sha256 = "not-a-digest".into();
+        assert!(matches!(
+            validate_bounded_problem(&invalid_digest),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+
+        let mut invalid_coverage = bounded_from_point(&binary_problem(), 0.0);
+        invalid_coverage.calibration.nominal_simultaneous_coverage = 1.0;
+        assert!(matches!(
+            validate_bounded_problem(&invalid_coverage),
+            Err(CouplingError::InvalidCalibrationCoverage(_))
+        ));
     }
 
     #[test]
