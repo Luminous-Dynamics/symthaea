@@ -794,6 +794,337 @@ fn solve_state_coupling(
     })
 }
 
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn validate_calibration_receipt(
+    receipt: &MarginalCalibrationReceipt,
+) -> Result<(), CouplingError> {
+    valid_id(&receipt.calibration_id, "calibration")?;
+    valid_id(&receipt.method_id, "calibration method")?;
+    valid_id(&receipt.sampling_unit_id, "sampling unit")?;
+    valid_id(&receipt.multiplicity_method_id, "multiplicity method")?;
+    if receipt.sample_size == 0 {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "sample size must be positive",
+        ));
+    }
+    if !receipt.nominal_simultaneous_coverage.is_finite()
+        || !(0.0..1.0).contains(&receipt.nominal_simultaneous_coverage)
+    {
+        return Err(CouplingError::InvalidCalibrationCoverage(
+            receipt.nominal_simultaneous_coverage,
+        ));
+    }
+    if !is_sha256_hex(&receipt.dataset_sha256) {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "dataset digest must be 64 hexadecimal characters",
+        ));
+    }
+    if !is_sha256_hex(&receipt.simultaneous_scope_sha256) {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "simultaneous scope digest must be 64 hexadecimal characters",
+        ));
+    }
+    Ok(())
+}
+
+/// Construct one feasible representative marginal distribution per source and
+/// state. This is used only to reuse the point-problem structural validation
+/// and canonical profile layout; the interval LP below still optimizes over
+/// the full interval ambiguity set.
+fn validate_bounded_problem(
+    problem: &BoundedCouplingProblem,
+) -> Result<(CouplingProblem, Layout), CouplingError> {
+    validate_calibration_receipt(&problem.calibration)?;
+
+    let known_states: BTreeSet<&str> =
+        problem.states.iter().map(|state| state.state_id.as_str()).collect();
+    let mut representative_sources = Vec::with_capacity(problem.sources.len());
+
+    for source in &problem.sources {
+        let mut representative_by_outcome: Vec<BTreeMap<String, f64>> =
+            source.outcomes.iter().map(|_| BTreeMap::new()).collect();
+
+        for outcome in &source.outcomes {
+            for state_id in outcome.bounds_by_state.keys() {
+                if !known_states.contains(state_id.as_str()) {
+                    return Err(CouplingError::UnknownState {
+                        field: "marginal interval",
+                        id: state_id.clone(),
+                    });
+                }
+            }
+        }
+
+        for state in &problem.states {
+            let mut lower_sum = 0.0;
+            let mut upper_sum = 0.0;
+            let mut intervals = Vec::with_capacity(source.outcomes.len());
+            for outcome in &source.outcomes {
+                let interval = outcome
+                    .bounds_by_state
+                    .get(&state.state_id)
+                    .copied()
+                    .ok_or_else(|| CouplingError::MissingStateProbability {
+                        source_id: source.source_id.clone(),
+                        outcome_id: outcome.outcome_id.clone(),
+                        state_id: state.state_id.clone(),
+                    })?;
+                if !interval.lower.is_finite()
+                    || !interval.upper.is_finite()
+                    || !(0.0..=1.0).contains(&interval.lower)
+                    || !(0.0..=1.0).contains(&interval.upper)
+                    || interval.lower > interval.upper
+                {
+                    return Err(CouplingError::InvalidProbabilityInterval {
+                        source_id: source.source_id.clone(),
+                        outcome_id: outcome.outcome_id.clone(),
+                        state_id: state.state_id.clone(),
+                        lower: interval.lower,
+                        upper: interval.upper,
+                    });
+                }
+                lower_sum += interval.lower;
+                upper_sum += interval.upper;
+                intervals.push(interval);
+            }
+
+            if !lower_sum.is_finite()
+                || !upper_sum.is_finite()
+                || lower_sum > 1.0 + TOLERANCE
+                || upper_sum < 1.0 - TOLERANCE
+            {
+                return Err(CouplingError::MarginalIntervalsInfeasible {
+                    source_id: source.source_id.clone(),
+                    state_id: state.state_id.clone(),
+                    lower_sum,
+                    upper_sum,
+                });
+            }
+
+            let mut remaining = (1.0 - lower_sum).max(0.0);
+            for (outcome_index, interval) in intervals.iter().enumerate() {
+                let available = (interval.upper - interval.lower).max(0.0);
+                let added = remaining.min(available);
+                let probability = interval.lower + added;
+                representative_by_outcome[outcome_index]
+                    .insert(state.state_id.clone(), probability);
+                remaining = (remaining - added).max(0.0);
+            }
+            if remaining > WITNESS_TOLERANCE {
+                return Err(CouplingError::MarginalIntervalsInfeasible {
+                    source_id: source.source_id.clone(),
+                    state_id: state.state_id.clone(),
+                    lower_sum,
+                    upper_sum,
+                });
+            }
+        }
+
+        representative_sources.push(SourceMarginal {
+            source_id: source.source_id.clone(),
+            outcomes: source
+                .outcomes
+                .iter()
+                .zip(representative_by_outcome)
+                .map(|(outcome, probability_by_state)| MarginalOutcome {
+                    outcome_id: outcome.outcome_id.clone(),
+                    probability_by_state,
+                })
+                .collect(),
+        });
+    }
+
+    let representative_problem = CouplingProblem {
+        states: problem.states.clone(),
+        sources: representative_sources,
+        action_ids: problem.action_ids.clone(),
+        loss_by_action_state: problem.loss_by_action_state.clone(),
+    };
+    let layout = validate_problem(&representative_problem)?;
+    Ok((representative_problem, layout))
+}
+
+fn solve_state_bounded_coupling(
+    problem: &BoundedCouplingProblem,
+    layout: &Layout,
+    policy: &DeterministicPolicy,
+    state_id: &str,
+) -> Result<BoundedStateCouplingWitness, CouplingError> {
+    let cell_count = layout.profiles.len();
+    let mut a: Vec<Vec<f64>> = Vec::with_capacity(
+        1 + problem
+            .sources
+            .iter()
+            .map(|source| source.outcomes.len() * 2)
+            .sum::<usize>(),
+    );
+    let mut b: Vec<f64> = Vec::with_capacity(a.capacity());
+
+    // The joint distribution must normalize to one.
+    a.push(vec![1.0; cell_count]);
+    b.push(1.0);
+    a.push(vec![-1.0; cell_count]);
+    b.push(-1.0);
+
+    // Every source/outcome marginal lies within its declared interval.
+    for (source_index, source) in problem.sources.iter().enumerate() {
+        for outcome in &source.outcomes {
+            let interval = outcome
+                .bounds_by_state
+                .get(state_id)
+                .copied()
+                .ok_or_else(|| CouplingError::MissingStateProbability {
+                    source_id: source.source_id.clone(),
+                    outcome_id: outcome.outcome_id.clone(),
+                    state_id: state_id.to_owned(),
+                })?;
+            let row: Vec<f64> = layout
+                .profiles
+                .iter()
+                .map(|profile| {
+                    if profile[source_index]
+                        == source
+                            .outcomes
+                            .iter()
+                            .position(|candidate| candidate.outcome_id == outcome.outcome_id)
+                            .unwrap_or(usize::MAX)
+                    {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            a.push(row.clone());
+            b.push(interval.upper);
+            a.push(row.iter().map(|value| -*value).collect());
+            b.push(-interval.lower);
+        }
+    }
+
+    let objective: Vec<f64> = layout
+        .profiles
+        .iter()
+        .map(|profile| {
+            let action_id = &policy.action_by_joint_profile[profile_index(layout, profile)];
+            problem.loss_by_action_state[action_id][state_id]
+        })
+        .collect();
+
+    let (mut joint_probabilities, simplex_objective, pivots) =
+        Simplex::new(&a, &b, &objective).solve()?;
+    for probability in &mut joint_probabilities {
+        if *probability < 0.0 && *probability >= -WITNESS_TOLERANCE {
+            *probability = 0.0;
+        }
+        if *probability < 0.0 || !probability.is_finite() {
+            return Err(CouplingError::NumericalFailure(
+                "invalid interval-coupling probability witness",
+            ));
+        }
+    }
+
+    let total_probability: f64 = joint_probabilities.iter().sum();
+    if (total_probability - 1.0).abs() > WITNESS_TOLERANCE {
+        return Err(CouplingError::NumericalFailure(
+            "interval-coupling witness does not normalize",
+        ));
+    }
+
+    let mut marginal_witnesses = Vec::with_capacity(problem.sources.len());
+    for (source_index, source) in problem.sources.iter().enumerate() {
+        let mut probabilities_by_outcome = Vec::with_capacity(source.outcomes.len());
+        for (outcome_index, outcome) in source.outcomes.iter().enumerate() {
+            let marginal_probability: f64 = layout
+                .profiles
+                .iter()
+                .zip(joint_probabilities.iter())
+                .filter_map(|(profile, probability)| {
+                    (profile[source_index] == outcome_index).then_some(*probability)
+                })
+                .sum();
+            let interval = outcome
+                .bounds_by_state
+                .get(state_id)
+                .copied()
+                .ok_or_else(|| CouplingError::MissingStateProbability {
+                    source_id: source.source_id.clone(),
+                    outcome_id: outcome.outcome_id.clone(),
+                    state_id: state_id.to_owned(),
+                })?;
+            if marginal_probability < interval.lower - WITNESS_TOLERANCE
+                || marginal_probability > interval.upper + WITNESS_TOLERANCE
+            {
+                return Err(CouplingError::NumericalFailure(
+                    "interval-coupling witness violates a marginal bound",
+                ));
+            }
+            probabilities_by_outcome.push(marginal_probability);
+        }
+        marginal_witnesses.push(BoundedMarginalWitness {
+            source_id: source.source_id.clone(),
+            probabilities_by_outcome,
+        });
+    }
+
+    let worst_case_expected_loss: f64 = joint_probabilities
+        .iter()
+        .zip(objective.iter())
+        .map(|(probability, loss)| probability * loss)
+        .sum();
+    if !worst_case_expected_loss.is_finite()
+        || (worst_case_expected_loss - simplex_objective).abs() > WITNESS_TOLERANCE
+        || !(-WITNESS_TOLERANCE..=1.0 + WITNESS_TOLERANCE)
+            .contains(&worst_case_expected_loss)
+    {
+        return Err(CouplingError::NumericalFailure(
+            "interval-coupling objective and witness disagree",
+        ));
+    }
+
+    Ok(BoundedStateCouplingWitness {
+        state_id: state_id.to_owned(),
+        worst_case_expected_loss: worst_case_expected_loss.clamp(0.0, 1.0),
+        joint_probabilities,
+        marginal_witnesses,
+        simplex_pivots: pivots,
+    })
+}
+
+/// Evaluate a fixed policy over all joint couplings whose state-conditional
+/// source marginals lie in the supplied intervals. The calibration receipt is
+/// carried through but its statistical coverage is not independently certified.
+pub fn evaluate_policy_robust_with_marginal_intervals(
+    problem: &BoundedCouplingProblem,
+    policy: &DeterministicPolicy,
+) -> Result<BoundedRobustPolicyEvaluation, CouplingError> {
+    let (representative_problem, layout) = validate_bounded_problem(problem)?;
+    validate_policy(&representative_problem, &layout, policy)?;
+
+    let mut state_witnesses = Vec::with_capacity(problem.states.len());
+    let mut worst_case_expected_loss = 0.0;
+    for state in &problem.states {
+        let witness =
+            solve_state_bounded_coupling(problem, &layout, policy, &state.state_id)?;
+        worst_case_expected_loss += state.probability * witness.worst_case_expected_loss;
+        state_witnesses.push(witness);
+    }
+    if !worst_case_expected_loss.is_finite() {
+        return Err(CouplingError::NumericalFailure(
+            "non-finite interval-bounded aggregate loss",
+        ));
+    }
+    Ok(BoundedRobustPolicyEvaluation {
+        policy_id: policy.policy_id.clone(),
+        worst_case_expected_loss: worst_case_expected_loss.clamp(0.0, 1.0),
+        calibration: problem.calibration.clone(),
+        state_witnesses,
+    })
+}
+
 fn profile_index(layout: &Layout, profile: &[usize]) -> usize {
     let mut index = 0usize;
     for (coordinate, radix) in profile.iter().zip(layout.radices.iter()) {
