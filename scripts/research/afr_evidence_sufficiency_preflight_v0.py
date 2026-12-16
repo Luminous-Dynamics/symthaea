@@ -201,7 +201,7 @@ def _system_report(cases, predmap, system_id, bootstrap_reps, seed):
     for lang in sorted({c['query_language'] for c in cases}):
         sub = [c for c in cases if c['query_language'] == lang]
         ids = [c['case_id'] for c in sub]
-        per_lang[lang] = {'n': len(sub), 'roc_auc': _auc([c['gold_sufficient'] for c in sub], [score[x] for x in ids]), 'insufficient_answer_rate': sum((1 for c in sub if not c['gold_sufficient'] and predmap[c['case_id']]['decision'] == 'allow_generation')) / max(1, sum((1 for c in sub if not c['gold_sufficient']))}
+        per_lang[lang] = {'n': len(sub), 'roc_auc': _auc([c['gold_sufficient'] for c in sub], [score[x] for x in ids]), 'insufficient_answer_rate': sum((1 for c in sub if not c['gold_sufficient'] and predmap[c['case_id']]['decision'] == 'allow_generation')) / max(1, sum((1 for c in sub if not c['gold_sufficient'])))}
     pairs = _pair_scores(cases, score)
     decisions = [predmap[c['case_id']] for c in cases]
     allow_n = tp + fp
