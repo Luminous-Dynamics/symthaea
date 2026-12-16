@@ -844,10 +844,16 @@ fn validate_calibration_receipt(
         ));
     }
 
-    let known_sources: BTreeSet<&str> =
-        problem.sources.iter().map(|source| source.source_id.as_str()).collect();
-    let known_states: BTreeSet<&str> =
-        problem.states.iter().map(|state| state.state_id.as_str()).collect();
+    let known_sources: BTreeSet<&str> = problem
+        .sources
+        .iter()
+        .map(|source| source.source_id.as_str())
+        .collect();
+    let known_states: BTreeSet<&str> = problem
+        .states
+        .iter()
+        .map(|state| state.state_id.as_str())
+        .collect();
     let mut seen = BTreeSet::new();
     for stratum in &receipt.strata {
         valid_id(&stratum.source_id, "calibration source")?;
@@ -1001,12 +1007,11 @@ fn solve_state_bounded_coupling(
     state_id: &str,
 ) -> Result<BoundedStateCouplingWitness, CouplingError> {
     let cell_count = layout.profiles.len();
-    let constraint_capacity = 2
-        + problem
-            .sources
-            .iter()
-            .map(|source| source.outcomes.len() * 2)
-            .sum::<usize>();
+    let constraint_capacity = 2 + problem
+        .sources
+        .iter()
+        .map(|source| source.outcomes.len() * 2)
+        .sum::<usize>();
     let mut a: Vec<Vec<f64>> = Vec::with_capacity(constraint_capacity);
     let mut b: Vec<f64> = Vec::with_capacity(constraint_capacity);
 
@@ -1658,8 +1663,7 @@ mod tests {
         ));
 
         let mut duplicate_stratum = bounded_from_point(&binary_problem(), 0.0);
-        duplicate_stratum.calibration.strata[1] =
-            duplicate_stratum.calibration.strata[0].clone();
+        duplicate_stratum.calibration.strata[1] = duplicate_stratum.calibration.strata[0].clone();
         assert!(matches!(
             validate_bounded_problem(&duplicate_stratum),
             Err(CouplingError::InvalidCalibrationReceipt(_))
