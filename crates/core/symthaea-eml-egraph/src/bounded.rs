@@ -1,0 +1,529 @@
+//! Exact bounded Pareto reference over an explicitly declared expression grammar.
+//!
+//! This enumerates every syntax tree admitted by the supplied grammar up to the
+//! declared node/depth limits, then keeps only trees present in the supplied
+//! e-graph root class. The result is exact only for that finite grammar and the
+//! exact e-graph snapshot supplied by the caller. It is not a global extractor.
+
+use std::collections::BTreeSet;
+
+use egg::{EGraph, Id, Language, RecExpr};
+
+use super::{EgraphSpikeError, SymbolLang, parse};
+use crate::pareto::ExpressionCostVector;
+
+/// Unary operators admitted by a bounded reference grammar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BoundedUnaryOperator {
+    Exp,
+    Ln,
+    Sin,
+    Sqrt,
+}
+
+/// Binary operators admitted by a bounded reference grammar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum BoundedBinaryOperator {
+    Add,
+    Div,
+    Eml,
+    Mul,
+    Pow,
+    Sub,
+}
+
+/// A finite syntax grammar. Atoms must each parse to exactly one leaf node.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundedExpressionGrammar {
+    pub atoms: Vec<String>,
+    pub unary_operators: Vec<BoundedUnaryOperator>,
+    pub binary_operators: Vec<BoundedBinaryOperator>,
+}
+
+impl BoundedExpressionGrammar {
+    pub fn validate(&self) -> Result<(), EgraphSpikeError> {
+        if self.atoms.is_empty() {
+            return Err(invalid("bounded grammar requires at least one atom"));
+        }
+
+        let mut seen_atoms = BTreeSet::new();
+        for atom in &self.atoms {
+            let parsed = parse(atom)?;
+            let nodes = parsed.as_ref();
+            if nodes.len() != 1 || !nodes[0].is_leaf() {
+                return Err(invalid(format!(
+                    "grammar atom must be a single leaf expression: {atom}"
+                )));
+            }
+            if !seen_atoms.insert(parsed.to_string()) {
+                return Err(invalid(format!("duplicate grammar atom: {atom}")));
+            }
+        }
+
+        let mut seen_unary = BTreeSet::new();
+        for operator in &self.unary_operators {
+            if !seen_unary.insert(*operator) {
+                return Err(invalid(format!("duplicate unary operator: {operator:?}")));
+            }
+        }
+
+        let mut seen_binary = BTreeSet::new();
+        for operator in &self.binary_operators {
+            if !seen_binary.insert(*operator) {
+                return Err(invalid(format!("duplicate binary operator: {operator:?}")));
+            }
+        }
+
+        Ok(())
+    }
+}
+
+/// Hard limits for exhaustive syntax-tree generation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoundedEnumerationLimits {
+    pub max_ast_nodes: usize,
+    pub max_ast_depth: usize,
+    /// Maximum number of unique syntax trees generated, including non-matches.
+    pub max_generated_terms: usize,
+}
+
+/// One expression found in the requested e-graph root class.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundedParetoCandidate {
+    pub expression: String,
+    pub costs: ExpressionCostVector,
+}
+
+/// Exactness is deliberately split into two independent statements:
+/// - enumeration_complete concerns the finite syntax grammar and stated bounds;
+/// - egraph_saturation_complete concerns whether the supplied e-graph is saturated.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundedParetoReport {
+    pub frontier: Vec<BoundedParetoCandidate>,
+    /// Every grammar term found in the requested root class, before dominance filtering.
+    pub equivalent_candidates: Vec<BoundedParetoCandidate>,
+    pub enumerated_expression_count: usize,
+    pub matching_root_class_count: usize,
+    pub max_ast_nodes: usize,
+    pub max_ast_depth: usize,
+    pub max_generated_terms: usize,
+    pub enumeration_complete: bool,
+    pub exact_within_bounded_grammar: bool,
+    pub egraph_saturation_complete: bool,
+    pub saturation_stop_reason: String,
+    pub truncation_reason: Option<String>,
+    pub exactness_scope: &'static str,
+}
+
+fn invalid(message: impl Into<String>) -> EgraphSpikeError {
+    EgraphSpikeError::InvalidCostProfile(message.into())
+}
+
+fn unary_node(operator: BoundedUnaryOperator) -> SymbolLang {
+    match operator {
+        BoundedUnaryOperator::Exp => SymbolLang::Exp(Id::from(0)),
+        BoundedUnaryOperator::Ln => SymbolLang::Ln(Id::from(0)),
+        BoundedUnaryOperator::Sin => SymbolLang::Sin(Id::from(0)),
+        BoundedUnaryOperator::Sqrt => SymbolLang::Sqrt(Id::from(0)),
+    }
+}
+
+fn binary_node(operator: BoundedBinaryOperator) -> SymbolLang {
+    match operator {
+        BoundedBinaryOperator::Add => SymbolLang::Add([Id::from(0), Id::from(1)]),
+        BoundedBinaryOperator::Div => SymbolLang::Div([Id::from(0), Id::from(1)]),
+        BoundedBinaryOperator::Eml => SymbolLang::Eml([Id::from(0), Id::from(1)]),
+        BoundedBinaryOperator::Mul => SymbolLang::Mul([Id::from(0), Id::from(1)]),
+        BoundedBinaryOperator::Pow => SymbolLang::Pow([Id::from(0), Id::from(1)]),
+        BoundedBinaryOperator::Sub => SymbolLang::Sub([Id::from(0), Id::from(1)]),
+    }
+}
+
+fn join_unary(operator: BoundedUnaryOperator, child: &RecExpr<SymbolLang>) -> RecExpr<SymbolLang> {
+    unary_node(operator).join_recexprs(|_| child)
+}
+
+fn join_binary(
+    operator: BoundedBinaryOperator,
+    left: &RecExpr<SymbolLang>,
+    right: &RecExpr<SymbolLang>,
+) -> RecExpr<SymbolLang> {
+    binary_node(operator).join_recexprs(|child| {
+        if usize::from(child) == 0 {
+            left
+        } else {
+            right
+        }
+    })
+}
+
+fn expression_depth(expression: &RecExpr<SymbolLang>) -> usize {
+    let mut depths = Vec::with_capacity(expression.as_ref().len());
+    for node in expression.as_ref() {
+        let child_depth = node
+            .children()
+            .iter()
+            .map(|child| depths[usize::from(*child)])
+            .max()
+            .unwrap_or(0);
+        depths.push(child_depth + 1);
+    }
+    *depths.last().unwrap_or(&0)
+}
+
+fn measure_bounded(expression: &RecExpr<SymbolLang>) -> ExpressionCostVector {
+    let nodes = expression.as_ref();
+    let transcendental_operators = nodes
+        .iter()
+        .filter(|node| {
+            matches!(
+                node,
+                SymbolLang::Exp(_) | SymbolLang::Ln(_) | SymbolLang::Sin(_) | SymbolLang::Sqrt(_)
+            )
+        })
+        .count() as u64;
+    let eml_operators = nodes
+        .iter()
+        .filter(|node| matches!(node, SymbolLang::Eml(_)))
+        .count() as u64;
+
+    ExpressionCostVector {
+        ast_nodes: nodes.len() as u64,
+        transcendental_operators,
+        eml_operators,
+        ast_depth: expression_depth(expression) as u64,
+    }
+}
+
+fn insert_term(
+    expression: RecExpr<SymbolLang>,
+    node_count: usize,
+    levels: &mut [Vec<RecExpr<SymbolLang>>],
+    seen: &mut [BTreeSet<String>],
+    generated_count: &mut usize,
+    cap: usize,
+) -> bool {
+    let key = expression.to_string();
+    if seen[node_count].contains(&key) {
+        return true;
+    }
+    if *generated_count >= cap {
+        return false;
+    }
+
+    seen[node_count].insert(key);
+    levels[node_count].push(expression);
+    *generated_count += 1;
+    true
+}
+
+fn dominates(left: &ExpressionCostVector, right: &ExpressionCostVector) -> bool {
+    let le_all = left.ast_nodes <= right.ast_nodes
+        && left.transcendental_operators <= right.transcendental_operators
+        && left.eml_operators <= right.eml_operators
+        && left.ast_depth <= right.ast_depth;
+    let lt_any = left.ast_nodes < right.ast_nodes
+        || left.transcendental_operators < right.transcendental_operators
+        || left.eml_operators < right.eml_operators
+        || left.ast_depth < right.ast_depth;
+    le_all && lt_any
+}
+
+/// Enumerate the exact nondominated frontier within a finite grammar and e-graph snapshot.
+///
+/// This performs exhaustive syntax-tree generation, not e-graph node traversal:
+/// each generated term is checked with `EGraph::lookup_expr` and retained only
+/// if it belongs to `root`. The grammar, node/depth limits, generation cap,
+/// e-graph stop reason and saturation-completeness flag are all returned.
+///
+/// Reaching `max_generated_terms` before the grammar is exhausted yields a
+/// truncated report and never sets `exact_within_bounded_grammar`.
+pub fn extract_exact_bounded_pareto(
+    egraph: &EGraph<SymbolLang, ()>,
+    root: Id,
+    grammar: &BoundedExpressionGrammar,
+    limits: BoundedEnumerationLimits,
+    egraph_saturation_complete: bool,
+    saturation_stop_reason: impl Into<String>,
+) -> Result<BoundedParetoReport, EgraphSpikeError> {
+    grammar.validate()?;
+    if limits.max_ast_nodes == 0
+        || limits.max_ast_depth == 0
+        || limits.max_generated_terms == 0
+    {
+        return Err(invalid(
+            "node, depth, and generated-term limits must all be positive",
+        ));
+    }
+
+    let canonical_root = egraph.find(root);
+    let mut levels: Vec<Vec<RecExpr<SymbolLang>>> =
+        (0..=limits.max_ast_nodes).map(|_| Vec::new()).collect();
+    let mut seen: Vec<BTreeSet<String>> =
+        (0..=limits.max_ast_nodes).map(|_| BTreeSet::new()).collect();
+    let mut generated_count = 0usize;
+    let mut truncation_reason = None;
+
+    for atom in &grammar.atoms {
+        let expression = parse(atom)?;
+        if limits.max_ast_depth < 1 {
+            continue;
+        }
+        if !insert_term(
+            expression,
+            1,
+            &mut levels,
+            &mut seen,
+            &mut generated_count,
+            limits.max_generated_terms,
+        ) {
+            truncation_reason = Some(format!(
+                "max_generated_terms={} reached while inserting grammar atoms",
+                limits.max_generated_terms
+            ));
+            break;
+        }
+    }
+
+    'sizes: for size in 2..=limits.max_ast_nodes {
+        let child_terms = levels[size - 1].clone();
+        for operator in &grammar.unary_operators {
+            for child in &child_terms {
+                if expression_depth(child) + 1 > limits.max_ast_depth {
+                    continue;
+                }
+                let expression = join_unary(*operator, child);
+                if !insert_term(
+                    expression,
+                    size,
+                    &mut levels,
+                    &mut seen,
+                    &mut generated_count,
+                    limits.max_generated_terms,
+                ) {
+                    truncation_reason = Some(format!(
+                        "max_generated_terms={} reached at ast_nodes={size}",
+                        limits.max_generated_terms
+                    ));
+                    break 'sizes;
+                }
+            }
+        }
+
+        for left_size in 1..(size - 1) {
+            let right_size = size - 1 - left_size;
+            let left_terms = levels[left_size].clone();
+            let right_terms = levels[right_size].clone();
+
+            for operator in &grammar.binary_operators {
+                for left in &left_terms {
+                    for right in &right_terms {
+                        if 1 + expression_depth(left).max(expression_depth(right))
+                            > limits.max_ast_depth
+                        {
+                            continue;
+                        }
+                        let expression = join_binary(*operator, left, right);
+                        if !insert_term(
+                            expression,
+                            size,
+                            &mut levels,
+                            &mut seen,
+                            &mut generated_count,
+                            limits.max_generated_terms,
+                        ) {
+                            truncation_reason = Some(format!(
+                                "max_generated_terms={} reached at ast_nodes={size}",
+                                limits.max_generated_terms
+                            ));
+                            break 'sizes;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let enumeration_complete = truncation_reason.is_none();
+    let mut equivalent_candidates = Vec::new();
+    for terms in levels.iter().skip(1) {
+        for expression in terms {
+            if egraph
+                .lookup_expr(expression)
+                .is_some_and(|candidate_root| egraph.find(candidate_root) == canonical_root)
+            {
+                equivalent_candidates.push(BoundedParetoCandidate {
+                    expression: expression.to_string(),
+                    costs: measure_bounded(expression),
+                });
+            }
+        }
+    }
+
+    equivalent_candidates.sort_by(|left, right| {
+        left.costs
+            .ast_nodes
+            .cmp(&right.costs.ast_nodes)
+            .then(
+                left.costs
+                    .transcendental_operators
+                    .cmp(&right.costs.transcendental_operators),
+            )
+            .then(left.costs.eml_operators.cmp(&right.costs.eml_operators))
+            .then(left.costs.ast_depth.cmp(&right.costs.ast_depth))
+            .then(left.expression.cmp(&right.expression))
+    });
+
+    let frontier: Vec<_> = equivalent_candidates
+        .iter()
+        .filter(|candidate| {
+            !equivalent_candidates.iter().any(|other| {
+                other.expression != candidate.expression
+                    && dominates(&other.costs, &candidate.costs)
+            })
+        })
+        .cloned()
+        .collect();
+
+    Ok(BoundedParetoReport {
+        frontier,
+        matching_root_class_count: equivalent_candidates.len(),
+        equivalent_candidates,
+        enumerated_expression_count: generated_count,
+        max_ast_nodes: limits.max_ast_nodes,
+        max_ast_depth: limits.max_ast_depth,
+        max_generated_terms: limits.max_generated_terms,
+        enumeration_complete,
+        exact_within_bounded_grammar: enumeration_complete,
+        egraph_saturation_complete,
+        saturation_stop_reason: saturation_stop_reason.into(),
+        truncation_reason,
+        exactness_scope:
+            "all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot",
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egg::{Runner, SymbolLang};
+
+    fn small_graph() -> (EGraph<SymbolLang, ()>, Id, bool, String) {
+        let original: RecExpr<SymbolLang> = "(exp x)".parse().unwrap();
+        let mut egraph = EGraph::<SymbolLang, ()>::default();
+        let root = egraph.add_expr(&original);
+        let runner = Runner::default()
+            .with_egraph(egraph)
+            .with_iter_limit(12)
+            .run(&super::super::rewrite_rules());
+        let reason = format!("{:?}", runner.stop_reason);
+        let saturated = reason.contains("Saturated");
+        let root = runner.egraph.find(root);
+        (runner.egraph, root, saturated, reason)
+    }
+
+    fn grammar() -> BoundedExpressionGrammar {
+        BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "1".to_string()],
+            unary_operators: vec![BoundedUnaryOperator::Exp],
+            binary_operators: vec![BoundedBinaryOperator::Eml],
+        }
+    }
+
+    fn limits() -> BoundedEnumerationLimits {
+        BoundedEnumerationLimits {
+            max_ast_nodes: 3,
+            max_ast_depth: 3,
+            max_generated_terms: 1_000,
+        }
+    }
+
+    #[test]
+    fn exhaustive_small_reference_finds_both_equivalent_tradeoffs() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let report =
+            extract_exact_bounded_pareto(&egraph, root, &grammar(), limits(), saturated, reason)
+                .unwrap();
+
+        assert!(report.enumeration_complete);
+        assert!(report.exact_within_bounded_grammar);
+        assert_eq!(report.matching_root_class_count, 2);
+        assert_eq!(report.frontier.len(), 2);
+        assert!(report.frontier.iter().any(|candidate| candidate.expression == "(exp x)"));
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|candidate| candidate.expression == "(eml x 1)")
+        );
+    }
+
+    #[test]
+    fn bounded_reference_records_truncation_instead_of_claiming_exactness() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let capped = BoundedEnumerationLimits {
+            max_generated_terms: 1,
+            ..limits()
+        };
+        let report =
+            extract_exact_bounded_pareto(&egraph, root, &grammar(), capped, saturated, reason)
+                .unwrap();
+
+        assert!(!report.enumeration_complete);
+        assert!(!report.exact_within_bounded_grammar);
+        assert!(report.truncation_reason.is_some());
+    }
+
+    #[test]
+    fn rewrite_saturation_and_bounded_enumeration_are_separate_claims() {
+        let (egraph, root, _saturated, reason) = small_graph();
+        let report = extract_exact_bounded_pareto(
+            &egraph,
+            root,
+            &grammar(),
+            limits(),
+            false,
+            reason,
+        )
+        .unwrap();
+
+        assert!(report.enumeration_complete);
+        assert!(!report.egraph_saturation_complete);
+    }
+
+    #[test]
+    fn depth_bound_excludes_deeper_equivalent_terms_without_claiming_truncation() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let bounded = BoundedEnumerationLimits {
+            max_ast_depth: 1,
+            ..limits()
+        };
+        let report =
+            extract_exact_bounded_pareto(&egraph, root, &grammar(), bounded, saturated, reason)
+                .unwrap();
+
+        assert!(report.enumeration_complete);
+        assert!(report.exact_within_bounded_grammar);
+        assert_eq!(report.matching_root_class_count, 0);
+    }
+
+    #[test]
+    fn duplicate_grammar_atoms_are_rejected() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let duplicate = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "x".to_string()],
+            ..grammar()
+        };
+        assert!(
+            extract_exact_bounded_pareto(
+                &egraph,
+                root,
+                &duplicate,
+                limits(),
+                saturated,
+                reason
+            )
+            .is_err()
+        );
+    }
+}
