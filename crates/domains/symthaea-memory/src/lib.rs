@@ -17,9 +17,10 @@ pub mod episodic_replay;
 pub mod hippocampus;
 pub mod semantic;
 
-pub use cognitive_store::{CognitiveMemoryStore, CognitiveMemoryStoreError};
+pub use cognitive_store::{CognitiveMemoryStore, CognitiveMemoryStoreError, TemporalMemoryView};
 pub use cognitive_record::{
-    replay_lifecycle, EvidenceLinkedMemoryRecord, InitialMemoryState, MemoryContractError,
+    replay_lifecycle, replay_lifecycle_as_of, EvidenceLinkedMemoryRecord, InitialMemoryState,
+    MemoryContractError,
     MemoryLifecycleEvent,
     MemoryLifecycleState, MemoryLifecycleTransition, MemoryRecordPayload, ValidTimeInterval,
     MEMORY_LIFECYCLE_SCHEMA_VERSION, MEMORY_RECORD_SCHEMA_VERSION,
