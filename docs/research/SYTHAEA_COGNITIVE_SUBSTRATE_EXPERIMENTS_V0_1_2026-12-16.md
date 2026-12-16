@@ -39,6 +39,14 @@ Still needed locally:
 
 ### Dataset construction
 
+Each scenario must carry two independent timestamps:
+- **valid time:** when the fact/event applied in the simulated world;
+- **known time:** when the observation or correction became available to the agent.
+
+Include delayed reporting, backdated validity, and queries that ask what was known at a prior point in time. Do not answer historical-knowledge questions using evidence recorded later.
+
+### Dataset construction
+
 Create a deterministic synthetic generator before using large public datasets. Each scenario should include:
 - stable and changing entities;
 - event sequences;
