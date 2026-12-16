@@ -34,7 +34,7 @@ Do not treat ancestry labels as biological mechanisms. Analyse alleles, haplotyp
 
 - The pVEP 2026 bioRxiv preprint applies background-conditioned predictions to thousands of human genomes and reports context-dependent predictions for approximately 85,000 missense, splice and UTR variants. This is a motivating preprint result, not a clinical validation. DOI: [10.64898/2026.04.04.715328](https://doi.org/10.64898/2026.04.04.715328).
 - hEVO v2 (bioRxiv, 2026-12-08) reports a haplotype-pretrained model trained on 4.784 billion distinct haplotype sequences reconstructed from 63,809 people across eight cohorts and reports leading results in 18/19 primary comparisons. It remains a preprint; its paper is CC-BY-NC-ND 4.0. Code, checkpoint, training-data access and reproducibility are not assumed. DOI: [10.64898/2026.10.19.760276](https://doi.org/10.64898/2026.10.19.760276).
-- AlphaGenome 1 provides a strong sequence-to-function baseline; its original paper reports 22/24 genome-track and 25/26 variant-effect task wins in its own evaluation. The authors state personal-genome prediction was not benchmarked and identify condition-specific effects as a continuing challenge. AlphaGenome 2 is documented as Preview and adds dynamic single-cell conditioning; do not mix v1 and v2 results.
+- AlphaGenome 1 provides a strong sequence-to-function baseline; its original paper reports 22/24 genome-track and 25/26 variant-effect task wins in its own evaluation. The authors state personal-genome prediction was not benchmarked. AlphaGenome 2 is a distinct condition-aware model with a 2026-11-17 bioRxiv preprint and a non-commercial research API announcement. Its authors report TenK10K single-cell eQTL causal-variant recall of 30% vs 16% at 90% precision and directional-effect recall of 43% vs 23% at 90% accuracy; these are preprint claims, not independent HRE reproductions. Keep versions separate.
 - SAIGE-QTL, jaxQTL and CASTIE establish serious donor-aware count and genotype-by-context baselines. CASTIE must be tested as a method in its own right, not represented by a generic OLS interaction approximation.
 - The TenK10K 2026 multiome work and its public data card record corrected colocalization files (2026-06-27) and updated state-interaction outputs using a newer CASTIE version (2026-11-16). Dataset and method versions must be pinned before intake.
 
@@ -44,6 +44,7 @@ This research directory defines:
 - competitive baseline ledger and artifact-rights audit;
 - HAP-002: background-conditioned, phased variant-effect benchmark;
 - STATE-002: donor-aware, cell-state interaction benchmark;
+- STATE-003: expression-conditioned cross-modality transfer to unseen cell states;
 - split/metric preregistration and synthetic counterexamples;
 - an evidence-claim ladder separating prediction, association, perturbational causality, tissue function and organism-level outcome.
 
