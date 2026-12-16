@@ -92,3 +92,6 @@ The bounded module also exposes `select_epsilon_constrained`, which minimizes on
 
 
 The current focused harness has **17 passing tests** (5 sampled-extractor tests + 12 bounded-reference tests). It now includes production rewrite-derived `exp→EML`, `ln→EML` and `pow2→mul` fixtures. The logarithm case is a real structural trade-off under the current objective dimensions. The power-squared pair receives equal structural cost because the present vector does not distinguish `pow` from `mul`; this is an intentional research gap to address with operator-aware and measured profiles, not evidence of equal execution cost.
+
+
+Each `BoundedParetoCandidate` now retains a `BoundedOperatorHistogram` (Add, Div, EML, Mul, Pow, Sub, Exp, Ln, Sin, Sqrt). This is audit metadata and does not alter the existing four-dimensional dominance relation. The `pow x 2 → mul x x` fixture verifies that these terms can have equal current structural vectors while their operator histograms differ.
