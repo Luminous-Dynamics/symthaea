@@ -72,3 +72,12 @@ This harness validates the module against `egg = 0.10.0`; it does not replace fu
 ## Algorithm-discovery benchmark protocol
 
 See [`docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md`](../../../docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md) for the current SOTA comparison, extraction baselines, novelty/memorization controls, proof/equivalence requirements, measured-cost protocol, and external benchmark plan.
+
+
+## Exact bounded Pareto reference
+
+The follow-up also exposes `bounded::extract_exact_bounded_pareto`. It enumerates all terms admitted by an explicit finite atom/operator grammar, subject to AST-node, AST-depth, and generated-term caps, and retains only terms found in a supplied e-graph root class. It computes the exact nondominated set for that bounded grammar and graph snapshot when enumeration is not truncated.
+
+This is deliberately separate from profile sampling. The report separately records grammar enumeration completeness, e-graph saturation completeness, stop reason, and truncation. An exact finite enumeration of a partially saturated graph is not a proof of the full rewrite closure. See [the bounded reference protocol](../../../docs/research/EML_BOUNDED_EXACT_PARETO_REFERENCE_2026-12-16.md).
+
+The focused harness now includes both `pareto.rs` and `bounded.rs` and tests a hand-computable `(exp x)` / `(eml x 1)` trade-off, sampled-frontier precision/recall, cap truncation, depth bounds, and separation of saturation from enumeration completeness.
