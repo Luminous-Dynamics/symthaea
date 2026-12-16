@@ -1,3 +1,5 @@
+pub mod pareto;
+
 use egg::{rewrite as rw, *};
 use symthaea_core::hdc::abstract_thought::expr_canonical_string;
 use symthaea_core::hdc::conjecture_engine::{BinOp, Expr, UnaryFn};
@@ -26,6 +28,8 @@ pub enum EgraphSpikeError {
     Parse { expr: String, detail: String },
     #[error("unsupported Symthaea expression for egg bridge: {0}")]
     UnsupportedExpr(String),
+    #[error("invalid Pareto extraction profile: {0}")]
+    InvalidCostProfile(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
