@@ -139,3 +139,10 @@ Issue #14453 now has an initial implementation in `bounded::extract_exact_bounde
 The report keeps bounded grammar completeness separate from rewrite saturation completeness. This lets us compare the profile-sampled frontier against a finite known-answer reference without claiming that the e-graph itself is complete or the global Pareto frontier is known.
 
 See [EML bounded exact Pareto reference protocol](EML_BOUNDED_EXACT_PARETO_REFERENCE_2026-12-16.md). The next comparisons are AstSize, each scalar profile, sampled Pareto, bounded exhaustive, ILP, the low-treewidth exact sparse-e-graph algorithm, pattern-aware depth-1/2 extraction, and NSGA-II under matched candidate and compute budgets.
+
+
+## 10.1 Nonsupported efficient points
+
+A further bounded fixture manually unions three candidates with structural vectors (7,0,3,4), (8,1,2,5) and (9,0,0,4). Each is Pareto-nondominated, but the middle vector cannot minimize any scalar weighted sum with positive AST-node weight and non-negative transcendental/EML weights. The inequalities required for it to beat both outer candidates are inconsistent. This gives a known-answer test of why a finite positive weighted-sum profile sweep cannot guarantee full Pareto recall.
+
+The e-class is manually merged and explicitly synthetic; it does not prove these expressions are mathematically equivalent under the production EML theory. The useful next test is to find naturally generated, independently validated production e-graphs with non-supported points.
