@@ -28,4 +28,4 @@ jobs:
       - name: Run real factor-graph and exact-inference unit tests
         run: cargo test --manifest-path tools/rust-exact-validation/Cargo.toml --all-targets
       - name: Check formatting
-        run: rustfmt --check crates/domains/symthaea-factor-graph/src/exact.rs crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs tools/rust-exact-validation/src/lib.rs
+        run: rustfmt --check crates/domains/symthaea-factor-graph/src/exact.rs crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs crates/domains/symthaea-factor-graph/examples/population_economy_transition.rs tools/rust-exact-validation/src/lib.rs

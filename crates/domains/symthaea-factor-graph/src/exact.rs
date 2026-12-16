@@ -1490,16 +1490,24 @@ mod tests {
             (2, initial_credit.as_slice()),
             (3, macro_prior.as_slice()),
         ] {
-            graph.add_potential(vec![variable], values.to_vec(), "initial-state").unwrap();
+            graph
+                .add_potential(vec![variable], values.to_vec(), "initial-state")
+                .unwrap();
         }
 
         // Scope order is (previous state, macro regime, next state).
         let employment = [0.8, 0.2, 0.95, 0.05, 0.1, 0.9, 0.4, 0.6];
         let supplier = [0.75, 0.25, 0.9, 0.1, 0.1, 0.9, 0.35, 0.65];
         let credit = [0.7, 0.3, 0.85, 0.15, 0.15, 0.85, 0.45, 0.55];
-        graph.add_potential(vec![0, 3, 4], employment.to_vec(), "employment-transition").unwrap();
-        graph.add_potential(vec![1, 3, 5], supplier.to_vec(), "supplier-transition").unwrap();
-        graph.add_potential(vec![2, 3, 6], credit.to_vec(), "credit-transition").unwrap();
+        graph
+            .add_potential(vec![0, 3, 4], employment.to_vec(), "employment-transition")
+            .unwrap();
+        graph
+            .add_potential(vec![1, 3, 5], supplier.to_vec(), "supplier-transition")
+            .unwrap();
+        graph
+            .add_potential(vec![2, 3, 6], credit.to_vec(), "credit-transition")
+            .unwrap();
 
         let macro_scenario = [1.0, 2.0];
         let mut plan = ExactQueryPlan::compile(
