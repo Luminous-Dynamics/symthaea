@@ -137,6 +137,12 @@ The interval path has regression controls for:
 - malformed intervals and incomplete/duplicated calibration strata;
 - marginal feasibility of returned joint witnesses.
 
+The interval result also echoes the exact `source_marginal_bounds` used in
+the evaluation, so the returned witness can be audited against the precise
+admissible set rather than only a calibration receipt. The interval path now
+includes exhaustive deterministic-policy optimization for small problems,
+subject to the same explicit policy-count cap as the point-marginal oracle.
+
 The point-marginal and interval-marginal results are separate estimands. Do not
 compare them as if they used the same information set. Do not label an arbitrary
 interval or caller-supplied radius a finite-sample confidence region.
