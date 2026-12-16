@@ -175,3 +175,5 @@ This is not a new claim of novelty by itself; e-boost already combines heuristic
 
 
 The bounded module now implements a weighted Chebyshev selector over its exact/partial bounded frontier. On the synthetic three-vector fixture, a component-wise ideal reference and positive weights select the unsupported point B that the positive weighted-sum profiles cannot select. The selector's result inherits the report's exactness flags. This is a finite-candidate demonstration, not a universal global Pareto optimizer.
+
+The bounded module now has a simple epsilon-constrained selector in addition to Chebyshev selection. It chooses a single objective to minimize subject to inclusive bounds on the other dimensions and returns no candidate when the bound box is infeasible. This is deliberately a selection rule over the existing bounded frontier; a full augmented epsilon-constraint enumeration algorithm remains a benchmark baseline to implement/compare, not a delivered feature.
