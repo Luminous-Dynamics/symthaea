@@ -1026,7 +1026,7 @@ mod tests {
         );
 
         let mut retain = lifecycle("lifecycle:retain:001", MemoryLifecycleTransition::Retain);
-        retain.recorded_at = known_after_retain;
+        retain.recorded_at = known_after_retain.clone();
         store.append_lifecycle_event(&retain).expect("append retain");
 
         assert_eq!(
@@ -1045,7 +1045,7 @@ mod tests {
         );
 
         let mut replacement = record_with_id("memory:observation:replacement");
-        replacement.recorded_at = known_after_supersede;
+        replacement.recorded_at = known_after_supersede.clone();
         replacement.initial_state = InitialMemoryState::Retained;
         replacement.valid_time = Some(ValidTimeInterval {
             valid_from: Some(utc("2026-12-16T09:30:00Z")),
@@ -1061,7 +1061,7 @@ mod tests {
                 replacement_record_id: replacement.record_id.clone(),
             },
         );
-        supersede.recorded_at = known_after_supersede;
+        supersede.recorded_at = known_after_supersede.clone();
         store
             .append_lifecycle_event(&supersede)
             .expect("append supersession");
