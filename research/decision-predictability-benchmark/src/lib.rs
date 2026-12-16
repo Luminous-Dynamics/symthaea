@@ -520,11 +520,19 @@ fn validate_episode(
         }
     }
 
-    if episode.evidence.len() > 1 && !world.evidence_channels_conditionally_independent {
-        return Err(EvaluationError::ConditionalIndependenceNotDeclared);
-    }
-
+    // Each ObservedSignal is one categorical draw from a channel model.
+    // Reusing a channel_id would multiply the same marginal likelihood more
+    // than once without a sample identity or joint/repeated-measurement model.
+    // Require a unique channel per item; correlated or repeated observations
+    // must be supplied through an explicit joint likelihood model.
+    let mut evidence_channel_ids = BTreeSet::new();
     for observed in &episode.evidence {
+        if !evidence_channel_ids.insert(observed.channel_id.as_str()) {
+            return Err(EvaluationError::DuplicateIdentifier {
+                field: "evidence channel observation",
+                id: observed.channel_id.clone(),
+            });
+        }
         let channel = world
             .evidence_channels
             .iter()
@@ -540,6 +548,10 @@ fn validate_episode(
                 outcome_id: observed.outcome_id.clone(),
             });
         }
+    }
+
+    if episode.evidence.len() > 1 && !world.evidence_channels_conditionally_independent {
+        return Err(EvaluationError::ConditionalIndependenceNotDeclared);
     }
 
     let mut permitted_ids = BTreeSet::new();
@@ -1234,6 +1246,44 @@ mod tests {
         assert!(matches!(
             world.validate(),
             Err(EvaluationError::ProbabilityMassNotNormalized { .. })
+        ));
+    }
+
+
+    #[test]
+    fn repeated_observations_from_one_channel_require_explicit_joint_model() {
+        let world = two_worlds(perfect_probe_outcomes());
+        let task = episode(
+            vec![
+                ObservedSignal {
+                    channel_id: "primary".into(),
+                    outcome_id: "ambiguous".into(),
+                },
+                ObservedSignal {
+                    channel_id: "primary".into(),
+                    outcome_id: "ambiguous".into(),
+                },
+            ],
+            1.0,
+            1.0,
+            2,
+        );
+
+        let result = evaluate_candidate(
+            &task,
+            &world,
+            &CandidateSubmission {
+                decision_id: "abstain".into(),
+                requested_probe_id: None,
+            },
+        );
+
+        assert!(matches!(
+            result,
+            Err(EvaluationError::DuplicateIdentifier {
+                field: "evidence channel observation",
+                ref id,
+            }) if id == "primary"
         ));
     }
 
