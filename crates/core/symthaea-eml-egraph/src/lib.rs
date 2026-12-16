@@ -31,6 +31,8 @@ pub enum EgraphSpikeError {
     UnsupportedExpr(String),
     #[error("invalid Pareto extraction profile: {0}")]
     InvalidCostProfile(String),
+    #[error("invalid bounded Pareto reference: {0}")]
+    InvalidBoundedReference(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
