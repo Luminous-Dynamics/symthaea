@@ -199,6 +199,34 @@ The point-marginal and interval-marginal results are separate estimands. Do not
 compare them as if they used the same information set. Do not label an arbitrary
 interval or caller-supplied radius a finite-sample confidence region.
 
+### Hoeffding versus exact binomial intervals
+
+The reproducible width-profile comparator is
+`reference/interval_width_comparison.py`; the frozen results are in
+`reference/interval_width_comparison.json`. Run it with Python 3, NumPy and
+SciPy:
+
+```bash
+python3 research/decision-predictability-benchmark/reference/interval_width_comparison.py \
+  > research/decision-predictability-benchmark/reference/interval_width_comparison.json
+```
+
+It compares the Hoeffding/Bonferroni radius with two-sided exact
+Clopper–Pearson intervals plus the same Bonferroni familywise correction, over
+8, 32 and 128 probability cells, six sample sizes and a fixed grid of empirical
+proportions. On that grid, Clopper–Pearson's mean half-width ranges from about
+40% to 49% of the Hoeffding radius; its maximum half-width on the grid ranges
+from about 80% to 86%.
+
+This is a deterministic **interval-width profile**, not a coverage simulation
+or empirical calibration study. It does not show that observed coverage is
+better, nor does it validate IID sampling. Both methods have simultaneous
+coverage guarantees under their declared per-cell sampling assumptions and
+the Bonferroni union bound. The result motivates an exact-binomial Rust
+implementation as a higher-efficiency follow-on, but such a port needs
+independent numerical tests for beta quantiles, boundary counts and extreme
+tail probabilities before replacing the Hoeffding baseline.
+
 ## Frozen multi-state / multi-action dependence reference
 
 `reference/f3_binary_coupling_sweep.py` is an independent research reference
