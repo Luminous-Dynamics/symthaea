@@ -108,7 +108,7 @@ XOR binding — the core HDC operation — requires **zero non-linear constraint
 | `symthaea-spore` | Browser WASM kernel (324 KB) | 183 |
 | `symthaea-broca` | Language generation (CfC-HDC thought-to-text) | 229+ |
 
-**Feature flags:** 98 flags, default = minimal. Key flags: `reasoning_engine`, `identity`, `neural-bridge`, `ssm_language`. See [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md).
+**Feature flags:** 98 flags across 12 categories. The root package default is `default-mind` (defined in `Cargo.toml`), not an empty feature set. See [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md) for the exact default bundle, feature dependencies, and hardware/model-dependent exclusions.
 
 **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md). Start with [docs/START_HERE.md](docs/START_HERE.md).
 
