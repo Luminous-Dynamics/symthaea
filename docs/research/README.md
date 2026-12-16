@@ -10,6 +10,16 @@ Symthaea is not just software - it's a research platform exploring fundamental q
 
 ---
 
+## Cognitive Substrate Research Programme (2026-12)
+
+A repository-grounded programme for evaluating Symthaea as a persistent, evidence-carrying, multi-timescale cognitive system. This programme is a research proposal; it does not claim that the proposed architecture is implemented or that consciousness has been established.
+
+- [Research programme](SYTHAEA_COGNITIVE_SUBSTRATE_RESEARCH_PROGRAM_V0_1_2026-12-16.md) — architecture thesis, existing-component map, hypotheses, and roadmap.
+- [Interface audit](SYTHAEA_COGNITIVE_SUBSTRATE_INTERFACE_AUDIT_V0_1_2026-12-16.md) — existing communication/evidence types and their integration gaps.
+- [Cognitive contracts](SYTHAEA_COGNITIVE_CONTRACTS_V0_1_2026-12-16.md) — proposed semantic and memory-lifecycle invariants.
+- [Benchmark protocol](SYTHAEA_COGNITIVE_SUBSTRATE_BENCHMARK_PROTOCOL_V0_1_2026-12-16.md) — external comparisons, metrics, and qualification targets.
+- [Experiment programme](SYTHAEA_COGNITIVE_SUBSTRATE_EXPERIMENTS_V0_1_2026-12-16.md) — runner-independent work and staged empirical tests.
+
 ## Quick Navigation
 
 | Topic | Description |
