@@ -1,0 +1,123 @@
+{
+  "benchmark_id": "ORSE-SIMULTANEOUS-MARGINAL-COVERAGE-MC-V0",
+  "claim_ceiling": "Simulation verifies behavior under the listed synthetic IID generators only. It does not validate actual sample independence, temporal mixing, adaptive selection, clustering, or data lineage. Coverage and width must be assessed separately.",
+  "familywise_alpha": 0.05,
+  "methods": {
+    "clopper_pearson_bonferroni": "two-sided exact binomial equal-tail interval, per-cell alpha=alpha/K",
+    "hoeffding_bonferroni": "two-sided Hoeffding radius sqrt(log(2K/alpha)/(2n)), per-cell alpha=alpha/K"
+  },
+  "monte_carlo_uncertainty": "Wilson 95% intervals quantify finite simulation error only; they are not confidence intervals for an operational system.",
+  "nominal_simultaneous_coverage": 0.95,
+  "probability_cells_per_scenario": 8,
+  "replicates_per_scenario": 200000,
+  "sampling_assumptions": [
+    "Within each stratum, observations are IID Bernoulli indicators for the specified outcome.",
+    "Strata are generated independently in this Monte Carlo experiment; the union-bound coverage guarantees do not require cross-stratum independence.",
+    "Outcome 0 and outcome 1 counts are complementary; both corresponding intervals are explicitly included in the K=8 family."
+  ],
+  "scenarios": [
+    {
+      "probabilities_by_stratum": [0.1, 0.3, 0.6, 0.9],
+      "sample_sizes_by_stratum": [40, 60, 100, 250],
+      "scenario": "balanced_moderate",
+      "simultaneous_coverage": {
+        "clopper_pearson_bonferroni": {
+          "covered_replicates": 197198,
+          "estimate": 0.98599,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9854654897193322, 0.9864958415335212]
+        },
+        "hoeffding_bonferroni": {
+          "covered_replicates": 199810,
+          "estimate": 0.99905,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9989050592482751, 0.9991757703196924]
+        }
+      },
+      "stratum_marginal_coverage_diagnostics": [
+        {"cp_cell_and_complement_coverage": 0.99859, "hoeffding_cell_and_complement_coverage": 0.99999, "sample_size": 40, "stratum_index": 0, "true_probability_outcome_1": 0.1},
+        {"cp_cell_and_complement_coverage": 0.99587, "hoeffding_cell_and_complement_coverage": 0.99981, "sample_size": 60, "stratum_index": 1, "true_probability_outcome_1": 0.3},
+        {"cp_cell_and_complement_coverage": 0.99575, "hoeffding_cell_and_complement_coverage": 0.99925, "sample_size": 100, "stratum_index": 2, "true_probability_outcome_1": 0.6},
+        {"cp_cell_and_complement_coverage": 0.995705, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 250, "stratum_index": 3, "true_probability_outcome_1": 0.9}
+      ]
+    },
+    {
+      "probabilities_by_stratum": [0.005, 0.02, 0.98, 0.995],
+      "sample_sizes_by_stratum": [40, 60, 100, 250],
+      "scenario": "rare_and_near_certain",
+      "simultaneous_coverage": {
+        "clopper_pearson_bonferroni": {
+          "covered_replicates": 199027,
+          "estimate": 0.995135,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.99482040386384, 0.9954305760943518]
+        },
+        "hoeffding_bonferroni": {
+          "covered_replicates": 200000,
+          "estimate": 1.0,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9999807930748098, 1.0]
+        }
+      },
+      "stratum_marginal_coverage_diagnostics": [
+        {"cp_cell_and_complement_coverage": 0.99903, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 40, "stratum_index": 0, "true_probability_outcome_1": 0.005},
+        {"cp_cell_and_complement_coverage": 0.99885, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 60, "stratum_index": 1, "true_probability_outcome_1": 0.02},
+        {"cp_cell_and_complement_coverage": 0.999115, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 100, "stratum_index": 2, "true_probability_outcome_1": 0.98},
+        {"cp_cell_and_complement_coverage": 0.99814, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 250, "stratum_index": 3, "true_probability_outcome_1": 0.995}
+      ]
+    },
+    {
+      "probabilities_by_stratum": [0.1, 0.25, 0.75, 0.9],
+      "sample_sizes_by_stratum": [10, 20, 40, 60],
+      "scenario": "small_unequal_strata",
+      "simultaneous_coverage": {
+        "clopper_pearson_bonferroni": {
+          "covered_replicates": 198233,
+          "estimate": 0.991165,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9907453431927407, 0.9915657892684371]
+        },
+        "hoeffding_bonferroni": {
+          "covered_replicates": 199940,
+          "estimate": 0.9997,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9996139008956451, 0.9997669037033197]
+        }
+      },
+      "stratum_marginal_coverage_diagnostics": [
+        {"cp_cell_and_complement_coverage": 0.99847, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 10, "stratum_index": 0, "true_probability_outcome_1": 0.1},
+        {"cp_cell_and_complement_coverage": 0.999115, "hoeffding_cell_and_complement_coverage": 0.99987, "sample_size": 20, "stratum_index": 1, "true_probability_outcome_1": 0.25},
+        {"cp_cell_and_complement_coverage": 0.99735, "hoeffding_cell_and_complement_coverage": 0.999835, "sample_size": 40, "stratum_index": 2, "true_probability_outcome_1": 0.75},
+        {"cp_cell_and_complement_coverage": 0.99619, "hoeffding_cell_and_complement_coverage": 0.999995, "sample_size": 60, "stratum_index": 3, "true_probability_outcome_1": 0.9}
+      ]
+    },
+    {
+      "probabilities_by_stratum": [0.03, 0.2, 0.7, 0.97],
+      "sample_sizes_by_stratum": [100, 250, 500, 1000],
+      "scenario": "heterogeneous_large_strata",
+      "simultaneous_coverage": {
+        "clopper_pearson_bonferroni": {
+          "covered_replicates": 197185,
+          "estimate": 0.985925,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9853993146894837, 0.9864320190602702]
+        },
+        "hoeffding_bonferroni": {
+          "covered_replicates": 199928,
+          "estimate": 0.99964,
+          "replicates": 200000,
+          "wilson_95_percent_monte_carlo_interval": [0.9995467129650638, 0.999714093938732]
+        }
+      },
+      "stratum_marginal_coverage_diagnostics": [
+        {"cp_cell_and_complement_coverage": 0.999135, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 100, "stratum_index": 0, "true_probability_outcome_1": 0.03},
+        {"cp_cell_and_complement_coverage": 0.99574, "hoeffding_cell_and_complement_coverage": 0.999955, "sample_size": 250, "stratum_index": 1, "true_probability_outcome_1": 0.2},
+        {"cp_cell_and_complement_coverage": 0.99478, "hoeffding_cell_and_complement_coverage": 0.999685, "sample_size": 500, "stratum_index": 2, "true_probability_outcome_1": 0.7},
+        {"cp_cell_and_complement_coverage": 0.996165, "hoeffding_cell_and_complement_coverage": 1.0, "sample_size": 1000, "stratum_index": 3, "true_probability_outcome_1": 0.97}
+      ]
+    }
+  ],
+  "seed": 20261216,
+  "simultaneous_scope": "4 source/state strata × 2 complementary binary outcome cells",
+  "status": "fixed-seed synthetic IID Monte Carlo; not real-world calibration evidence"
+}
