@@ -13,9 +13,7 @@
 use std::collections::BTreeSet;
 
 use symthaea_core::hdc::unified_hv::ContinuousHV;
-use symthaea_memory::{
-    Episode, EpisodicMemory, EpisodicReplayConfig, MemoryCoordinator,
-};
+use symthaea_memory::{Episode, EpisodicMemory, EpisodicReplayConfig, MemoryCoordinator};
 
 const SEED_COUNT: u64 = 32;
 const TEST_TAG: u64 = 0x20;
@@ -354,7 +352,11 @@ fn retained_records<'a>(
 fn episode_bytes(episodes: &[Episode]) -> usize {
     episodes
         .iter()
-        .map(|episode| bincode::serialize(episode).expect("Episode serialization").len())
+        .map(|episode| {
+            bincode::serialize(episode)
+                .expect("Episode serialization")
+                .len()
+        })
         .sum()
 }
 
@@ -414,8 +416,7 @@ fn latest_summary(
     let latest_version = records
         .iter()
         .filter(|record| {
-            record.key == key
-                && (!apply_external_provenance_filter || record.provenance.trusted())
+            record.key == key && (!apply_external_provenance_filter || record.provenance.trusted())
         })
         .map(|record| record.version)
         .max()?;
@@ -449,7 +450,9 @@ fn predict(
         Query::Direct { key }
         | Query::Redundant { key }
         | Query::LatestVersion { key }
-        | Query::CorruptedEvidence { key } => latest_summary(key, records, apply_external_provenance_filter),
+        | Query::CorruptedEvidence { key } => {
+            latest_summary(key, records, apply_external_provenance_filter)
+        }
         Query::Xor { left, right } => {
             match (
                 latest_summary(left, records, apply_external_provenance_filter),
@@ -628,7 +631,10 @@ fn sample_sd(values: &[f64]) -> f64 {
         return 0.0;
     }
     let avg = mean(values);
-    let sum_squares = values.iter().map(|value| (value - avg).powi(2)).sum::<f64>();
+    let sum_squares = values
+        .iter()
+        .map(|value| (value - avg).powi(2))
+        .sum::<f64>();
     (sum_squares / (values.len() - 1) as f64).sqrt()
 }
 
@@ -775,10 +781,8 @@ mod tests {
             let expected: BTreeSet<u64> = before
                 .iter()
                 .filter(|episode| {
-                    episode.survival_value(
-                        CURRENT_TIMESTAMP,
-                        RECENCY_WEIGHT,
-                    ) >= 0.2 + 0.2 * load as f64
+                    episode.survival_value(CURRENT_TIMESTAMP, RECENCY_WEIGHT)
+                        >= 0.2 + 0.2 * load as f64
                 })
                 .map(|episode| episode.timestamp)
                 .collect();
@@ -866,7 +870,11 @@ mod tests {
             .iter()
             .map(|episode| bincode::serialize(episode).unwrap().len())
             .collect();
-        assert_eq!(sizes.len(), 1, "fixture Episode vectors have equal dimensions");
+        assert_eq!(
+            sizes.len(),
+            1,
+            "fixture Episode vectors have equal dimensions"
+        );
 
         episodes.sort_by(|left, right| {
             right
@@ -897,7 +905,11 @@ mod tests {
             coordinator.prune_memories(&mut memory, load);
             retained_bytes_by_load.push(episode_bytes(&all_stored(&memory)));
         }
-        assert!(retained_bytes_by_load.windows(2).all(|pair| pair[0] >= pair[1]));
+        assert!(
+            retained_bytes_by_load
+                .windows(2)
+                .all(|pair| pair[0] >= pair[1])
+        );
         // A monotonic threshold/byte trend does not make the threshold itself
         // a storage budget; the byte-matched top-k control is separate above.
     }
