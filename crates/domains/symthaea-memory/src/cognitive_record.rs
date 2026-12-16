@@ -344,6 +344,33 @@ fn validate_references(
     Ok(())
 }
 
+/// Reconstruct the lifecycle state that was known at a historical system time.
+///
+/// The complete log is validated first, even when some events are later than
+/// `known_at`. This prevents a corrupt future event from being hidden by an
+/// earlier-time query. Only events recorded at or before `known_at` affect the
+/// returned state.
+pub fn replay_lifecycle_as_of(
+    record: &EvidenceLinkedMemoryRecord,
+    events: &[MemoryLifecycleEvent],
+    known_at: &DateTime<Utc>,
+) -> Result<MemoryLifecycleState, MemoryContractError> {
+    if &record.recorded_at > known_at {
+        return Err(MemoryContractError::RecordNotYetRecorded);
+    }
+
+    // Validate the entire append-only history, including events after known_at.
+    replay_lifecycle(record, events)?;
+
+    let known_events: Vec<MemoryLifecycleEvent> = events
+        .iter()
+        .filter(|event| &event.recorded_at <= known_at)
+        .cloned()
+        .collect();
+
+    replay_lifecycle(record, &known_events)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Error)]
 pub enum MemoryContractError {
     #[error("field {0} must be non-empty")]
@@ -352,6 +379,8 @@ pub enum MemoryContractError {
     UnsupportedSchemaVersion { expected: u32, actual: u32 },
     #[error("valid-time interval must have valid_from < valid_until")]
     InvalidValidTimeInterval,
+    #[error("memory record was not yet recorded at the requested knowledge time")]
+    RecordNotYetRecorded,
     #[error("unsupported lifecycle schema version {actual}; expected {expected}")]
     UnsupportedLifecycleSchemaVersion { expected: u32, actual: u32 },
     #[error("observation content-identity check failed: {0}")]
@@ -550,6 +579,52 @@ mod tests {
             Err(MemoryContractError::UnlinkedEvidence(
                 "evidence:adjudication:001".into()
             ))
+        );
+    }
+
+    #[test]
+    fn lifecycle_replay_is_bitemporal_and_as_of_safe() {
+        let record = record();
+        let mut retain = lifecycle(MemoryLifecycleTransition::Retain);
+        retain.recorded_at = utc("2026-12-16T10:05:00Z");
+
+        assert_eq!(
+            replay_lifecycle_as_of(
+                &record,
+                &[retain.clone()],
+                &utc("2026-12-16T10:04:59Z")
+            ),
+            Ok(MemoryLifecycleState::Staged)
+        );
+        assert_eq!(
+            replay_lifecycle_as_of(
+                &record,
+                &[retain.clone()],
+                &utc("2026-12-16T10:05:00Z")
+            ),
+            Ok(MemoryLifecycleState::Retained)
+        );
+        assert_eq!(
+            replay_lifecycle_as_of(&record, &[], &utc("2026-12-16T09:59:59Z")),
+            Err(MemoryContractError::RecordNotYetRecorded)
+        );
+
+        let mut supersede = lifecycle(MemoryLifecycleTransition::Supersede {
+            replacement_record_id: "memory:observation:003".into(),
+        });
+        supersede.recorded_at = utc("2026-12-16T10:06:00Z");
+
+        assert_eq!(
+            replay_lifecycle_as_of(
+                &record,
+                &[retain.clone(), supersede.clone()],
+                &utc("2026-12-16T10:05:30Z")
+            ),
+            Ok(MemoryLifecycleState::Retained)
+        );
+        assert_eq!(
+            replay_lifecycle_as_of(&record, &[retain, supersede], &utc("2026-12-16T10:06:00Z")),
+            Ok(MemoryLifecycleState::Superseded)
         );
     }
 
