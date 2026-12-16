@@ -115,6 +115,8 @@ pub struct ParetoExtractionReport {
     /// Number of distinct expressions sampled before dominance filtering.
     pub sampled_candidate_count: usize,
     pub profiles: Vec<String>,
+    /// Exact caller-supplied scalar weights, retained for reproducibility.
+    pub profile_specs: Vec<ParetoCostProfile>,
     /// Number of equality-saturation iterations actually completed.
     pub saturation_iterations_completed: usize,
     /// Debug-formatted egg Runner stop reason (for example, Saturated or IterationLimit).
@@ -286,6 +288,7 @@ pub fn extract_profiled_pareto(
             .iter()
             .map(|profile| profile.name.clone())
             .collect(),
+        profile_specs: profiles.to_vec(),
         saturation_iterations_completed: runner.iterations.len(),
         saturation_stop_reason: format!("{:?}", runner.stop_reason),
         frontier_is_complete: false,
@@ -316,6 +319,13 @@ mod tests {
         );
         assert_eq!(report.frontier.len(), 2);
         assert!(!report.frontier_is_complete);
+        assert_eq!(
+            report.profile_specs,
+            vec![
+                ParetoCostProfile::compact(),
+                ParetoCostProfile::eml_native()
+            ]
+        );
         assert!(report.saturation_iterations_completed > 0);
         assert!(!report.saturation_stop_reason.is_empty());
 
