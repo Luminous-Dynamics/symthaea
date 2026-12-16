@@ -761,7 +761,11 @@ fn probe_metrics(
             let conditional = outcome.probability_by_state[&state.state_id];
             let joint = posterior[&state.state_id] * conditional;
             if joint > 0.0 && conditional > 0.0 {
-                mutual_information_bits += joint * (conditional / outcome_probability).log2();
+                // Use log-differences rather than conditional / outcome_probability:
+                // the ratio can overflow for extremely rare but representable outcomes,
+                // even though the information contribution remains finite.
+                mutual_information_bits +=
+                    joint * (conditional.log2() - outcome_probability.log2());
             }
         }
     }
@@ -961,6 +965,63 @@ mod tests {
             outcome("supports_A", &[("H_A", 1.0), ("H_B", 0.0)]),
             outcome("supports_B", &[("H_A", 0.0), ("H_B", 1.0)]),
         ]
+    }
+
+
+    #[test]
+    fn rare_probe_outcome_keeps_information_gain_finite_without_ratio_overflow() {
+        let world = EvaluatorWorld {
+            states: vec![
+                state(
+                    "H_A",
+                    0.5,
+                    &[("choose_A", 0.0), ("choose_B", 1.0), ("abstain", 0.4)],
+                ),
+                state(
+                    "H_B",
+                    0.5,
+                    &[("choose_A", 1.0), ("choose_B", 0.0), ("abstain", 0.4)],
+                ),
+            ],
+            evidence_channels: vec![EvidenceChannelModel {
+                channel_id: "rare_observation".into(),
+                outcomes: vec![
+                    outcome("rare", &[("H_A", 1.0e-310), ("H_B", 1.0)]),
+                    outcome("common", &[("H_A", 1.0), ("H_B", 0.0)]),
+                ],
+            }],
+            probes: vec![ProbeModel {
+                probe_id: "reference_probe".into(),
+                acquisition_cost: 0.1,
+                result_delay_steps: 1,
+                outcomes: perfect_probe_outcomes(),
+            }],
+            evidence_channels_conditionally_independent: true,
+        };
+        let task = episode(
+            vec![ObservedSignal {
+                channel_id: "rare_observation".into(),
+                outcome_id: "rare".into(),
+            }],
+            1.0,
+            1.0,
+            2,
+        );
+
+        let result = evaluate_candidate(
+            &task,
+            &world,
+            &CandidateSubmission {
+                decision_id: "choose_B".into(),
+                requested_probe_id: Some("reference_probe".into()),
+            },
+        )
+        .unwrap();
+        let probe = result.requested_probe.unwrap();
+
+        assert!(probe.state_information_gain_bits.is_finite());
+        assert!(probe.state_information_gain_bits > 0.0);
+        assert!(probe.state_information_gain_bits < 1.0e-300);
     }
 
     #[test]
