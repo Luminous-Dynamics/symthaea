@@ -370,6 +370,7 @@ mod tests {
 
     fn lifecycle(event_id: &str, transition: MemoryLifecycleTransition) -> MemoryLifecycleEvent {
         MemoryLifecycleEvent {
+            schema_version: crate::cognitive_record::MEMORY_LIFECYCLE_SCHEMA_VERSION,
             event_id: event_id.into(),
             target_record_id: "memory:observation:001".into(),
             recorded_at: utc("2026-12-16T10:05:00Z"),
