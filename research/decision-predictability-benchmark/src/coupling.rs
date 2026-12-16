@@ -83,12 +83,20 @@ pub struct IntervalSourceMarginal {
 /// The evaluator does not independently verify the dataset, method, sampling
 /// design, multiplicity correction, or nominal coverage claim.
 #[derive(Clone, Debug, PartialEq)]
+pub struct CalibrationStratum {
+    pub source_id: String,
+    pub state_id: String,
+    pub sample_size: usize,
+    pub sampling_unit_id: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct MarginalCalibrationReceipt {
     pub calibration_id: String,
     pub method_id: String,
     pub dataset_sha256: String,
-    pub sample_size: usize,
-    pub sampling_unit_id: String,
+    /// Exactly one declared calibration stratum for each source × state pair.
+    pub strata: Vec<CalibrationStratum>,
     pub simultaneous_scope_sha256: String,
     pub multiplicity_method_id: String,
     pub nominal_simultaneous_coverage: f64,
@@ -798,16 +806,13 @@ fn is_sha256_hex(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn validate_calibration_receipt(receipt: &MarginalCalibrationReceipt) -> Result<(), CouplingError> {
+fn validate_calibration_receipt(
+    receipt: &MarginalCalibrationReceipt,
+    problem: &BoundedCouplingProblem,
+) -> Result<(), CouplingError> {
     valid_id(&receipt.calibration_id, "calibration")?;
     valid_id(&receipt.method_id, "calibration method")?;
-    valid_id(&receipt.sampling_unit_id, "sampling unit")?;
     valid_id(&receipt.multiplicity_method_id, "multiplicity method")?;
-    if receipt.sample_size == 0 {
-        return Err(CouplingError::InvalidCalibrationReceipt(
-            "sample size must be positive",
-        ));
-    }
     if !receipt.nominal_simultaneous_coverage.is_finite()
         || !(0.0..1.0).contains(&receipt.nominal_simultaneous_coverage)
     {
@@ -825,6 +830,47 @@ fn validate_calibration_receipt(receipt: &MarginalCalibrationReceipt) -> Result<
             "simultaneous scope digest must be 64 hexadecimal characters",
         ));
     }
+
+    let expected_strata = problem
+        .sources
+        .len()
+        .checked_mul(problem.states.len())
+        .ok_or(CouplingError::InvalidCalibrationReceipt(
+            "calibration stratum count overflow",
+        ))?;
+    if receipt.strata.len() != expected_strata {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "calibration receipt must contain exactly one stratum per source and state",
+        ));
+    }
+
+    let known_sources: BTreeSet<&str> =
+        problem.sources.iter().map(|source| source.source_id.as_str()).collect();
+    let known_states: BTreeSet<&str> =
+        problem.states.iter().map(|state| state.state_id.as_str()).collect();
+    let mut seen = BTreeSet::new();
+    for stratum in &receipt.strata {
+        valid_id(&stratum.source_id, "calibration source")?;
+        valid_id(&stratum.state_id, "calibration state")?;
+        valid_id(&stratum.sampling_unit_id, "sampling unit")?;
+        if stratum.sample_size == 0 {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "every calibration stratum must have a positive sample size",
+            ));
+        }
+        if !known_sources.contains(stratum.source_id.as_str())
+            || !known_states.contains(stratum.state_id.as_str())
+        {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "calibration stratum references an unknown source or state",
+            ));
+        }
+        if !seen.insert((stratum.source_id.as_str(), stratum.state_id.as_str())) {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "duplicate source/state calibration stratum",
+            ));
+        }
+    }
     Ok(())
 }
 
@@ -835,7 +881,7 @@ fn validate_calibration_receipt(receipt: &MarginalCalibrationReceipt) -> Result<
 fn validate_bounded_problem(
     problem: &BoundedCouplingProblem,
 ) -> Result<(CouplingProblem, Layout), CouplingError> {
-    validate_calibration_receipt(&problem.calibration)?;
+    validate_calibration_receipt(&problem.calibration, problem)?;
 
     let known_states: BTreeSet<&str> = problem
         .states
@@ -1421,8 +1467,32 @@ mod tests {
             calibration_id: "calibration-test-v1".into(),
             method_id: "simultaneous-clopper-pearson-v1".into(),
             dataset_sha256: "a".repeat(64),
-            sample_size: 120,
-            sampling_unit_id: "independent-episode".into(),
+            strata: vec![
+                CalibrationStratum {
+                    source_id: "A".into(),
+                    state_id: "H0".into(),
+                    sample_size: 60,
+                    sampling_unit_id: "independent-episode".into(),
+                },
+                CalibrationStratum {
+                    source_id: "A".into(),
+                    state_id: "H1".into(),
+                    sample_size: 60,
+                    sampling_unit_id: "independent-episode".into(),
+                },
+                CalibrationStratum {
+                    source_id: "B".into(),
+                    state_id: "H0".into(),
+                    sample_size: 55,
+                    sampling_unit_id: "independent-episode".into(),
+                },
+                CalibrationStratum {
+                    source_id: "B".into(),
+                    state_id: "H1".into(),
+                    sample_size: 65,
+                    sampling_unit_id: "independent-episode".into(),
+                },
+            ],
             simultaneous_scope_sha256: "b".repeat(64),
             multiplicity_method_id: "bonferroni-familywise-v1".into(),
             nominal_simultaneous_coverage: 0.95,
