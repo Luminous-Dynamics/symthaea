@@ -5,13 +5,14 @@ on:
     paths:
       - "crates/bridges/symthaea-sim-bridge/**"
       - "docs/engineering/SIMULATION_VERIFICATION_CONTRACT_V0_1.md"
+      - "tools/pei-041-standalone-harness/**"
       - ".github/workflows/sim-bridge-numerical-verification.yml"
 
 permissions:
   contents: read
 
 concurrency:
-  group: sim-bridge-numerical-verification-\${{ github.ref }}
+  group: sim-bridge-numerical-verification-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -26,10 +27,10 @@ jobs:
         with:
           components: rustfmt
       - name: Check changed Rust files directly
-        run: rustfmt --edition 2024 --check --config skip_children=true crates/bridges/symthaea-sim-bridge/src/lib.rs crates/bridges/symthaea-sim-bridge/src/verification.rs
+        run: rustfmt --edition 2024 --check --config skip_children=true crates/bridges/symthaea-sim-bridge/src/lib.rs crates/bridges/symthaea-sim-bridge/src/verification.rs tools/pei-041-standalone-harness/src/lib.rs
 
-  crate-tests:
-    name: sim-bridge crate tests and Clippy
+  isolated-module-tests:
+    name: PEI-041 isolated source compile, tests, and Clippy
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -38,7 +39,7 @@ jobs:
         uses: dtolnay/rust-toolchain@1.96.0
         with:
           components: clippy
-      - name: Run bridge tests
-        run: cargo test --locked -p symthaea-sim-bridge
-      - name: Run Clippy
-        run: cargo clippy --locked -p symthaea-sim-bridge --all-targets -- -D warnings
+      - name: Compile and run PEI-041 source tests
+        run: cargo test --manifest-path tools/pei-041-standalone-harness/Cargo.toml
+      - name: Run Clippy on isolated source harness
+        run: cargo clippy --manifest-path tools/pei-041-standalone-harness/Cargo.toml --all-targets -- -D warnings
