@@ -1475,9 +1475,12 @@ mod tests {
             vec![],
             ExactEliminationOrder::MinFill,
             128,
-        ).unwrap();
+        )
+        .unwrap();
         let mut context = ExactInferenceContext::default();
-        context.potentials.insert("macro-scenario".into(), macro_scenario.to_vec());
+        context
+            .potentials
+            .insert("macro-scenario".into(), macro_scenario.to_vec());
         let actual = plan.evaluate(&context).unwrap();
 
         let mut expected_mass = [0.0_f64; 8];
