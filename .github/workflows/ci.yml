@@ -1738,3 +1738,24 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
       - name: Run gitleaks
         run: gitleaks detect --source . --config .gitleaks.toml --verbose --exit-code 1
+
+  optics-imaging-quality:
+    name: Optics — geometric and camera imaging quality
+    runs-on: ubuntu-latest
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Check optics crate formatting
+        run: cargo fmt -p symthaea-optics -- --check
+
+      - name: Test optics crate
+        run: cargo test -p symthaea-optics
+
+      - name: Clippy optics crate
+        run: cargo clippy -p symthaea-optics -- -D warnings
