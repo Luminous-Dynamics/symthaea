@@ -128,6 +128,14 @@ impl EvidenceLinkedMemoryRecord {
         if let Some(valid_time) = &self.valid_time {
             valid_time.validate()?;
         }
+        if let Some(provenance) = &self.provenance {
+            validate_non_empty("provenance.provider", &provenance.provider)?;
+            validate_non_empty("provenance.provider_version", &provenance.provider_version)?;
+            validate_non_empty("provenance.model_hash", &provenance.model_hash)?;
+            validate_references("provenance.feature_flags", &provenance.feature_flags)?;
+            validate_references("provenance.transformations", &provenance.transformations)?;
+        }
+
         self.payload.validate(&self.evidence_ids)
     }
 }
@@ -162,6 +170,8 @@ pub struct MemoryLifecycleEvent {
     pub event_id: String,
     pub target_record_id: String,
     pub recorded_at: DateTime<Utc>,
+    /// Evidence supporting this lifecycle decision.
+    pub evidence_ids: Vec<String>,
     pub transition: MemoryLifecycleTransition,
 }
 
@@ -213,6 +223,7 @@ impl MemoryLifecycleEvent {
     pub fn validate(&self) -> Result<(), MemoryContractError> {
         validate_non_empty("event_id", &self.event_id)?;
         validate_non_empty("target_record_id", &self.target_record_id)?;
+        validate_references("lifecycle.evidence_ids", &self.evidence_ids)?;
         match &self.transition {
             MemoryLifecycleTransition::Retain => Ok(()),
             MemoryLifecycleTransition::Contest { conflicting_record_id } => {
@@ -223,7 +234,13 @@ impl MemoryLifecycleEvent {
                 Ok(())
             }
             MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
-                validate_non_empty("resolution_evidence_id", resolution_evidence_id)
+                validate_non_empty("resolution_evidence_id", resolution_evidence_id)?;
+                if !self.evidence_ids.iter().any(|id| id == resolution_evidence_id) {
+                    return Err(MemoryContractError::UnlinkedEvidence(
+                        resolution_evidence_id.clone(),
+                    ));
+                }
+                Ok(())
             }
             MemoryLifecycleTransition::Supersede { replacement_record_id } => {
                 validate_non_empty("replacement_record_id", replacement_record_id)?;
@@ -392,6 +409,7 @@ mod tests {
             event_id: "lifecycle:event:001".into(),
             target_record_id: "memory:observation:001".into(),
             recorded_at: utc("2026-12-16T10:05:00Z"),
+            evidence_ids: Vec::new(),
             transition,
         }
     }
@@ -469,15 +487,29 @@ mod tests {
         });
         assert_eq!(contest.apply_to(MemoryLifecycleState::Retained), Ok(MemoryLifecycleState::Contested));
 
-        let resolve = lifecycle(MemoryLifecycleTransition::ResolveConflict {
+        let mut resolve = lifecycle(MemoryLifecycleTransition::ResolveConflict {
             resolution_evidence_id: "evidence:adjudication:001".into(),
         });
+        resolve.evidence_ids.push("evidence:adjudication:001".into());
         assert_eq!(resolve.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Retained));
 
         let supersede = lifecycle(MemoryLifecycleTransition::Supersede {
             replacement_record_id: "memory:observation:003".into(),
         });
         assert_eq!(supersede.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Superseded));
+    }
+
+    #[test]
+    fn conflict_resolution_requires_a_linked_evidence_artifact() {
+        let resolve = lifecycle(MemoryLifecycleTransition::ResolveConflict {
+            resolution_evidence_id: "evidence:adjudication:001".into(),
+        });
+        assert_eq!(
+            resolve.validate(),
+            Err(MemoryContractError::UnlinkedEvidence(
+                "evidence:adjudication:001".into()
+            ))
+        );
     }
 
     #[test]
