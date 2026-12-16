@@ -1068,6 +1068,7 @@ mod tests {
             min_observations: 2,
             rolling_window: 2,
             max_evaluation_units: 2,
+            max_pending_forecasts_per_scope: 2,
             ..small_policy()
         })
         .unwrap();
