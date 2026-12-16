@@ -113,6 +113,8 @@ def make_health(checkpoint: Path, *, dataset="humano_basic_example", embodiment_
         "default_embodiment_id": embodiment_id,
         "inference_steps": inference_steps,
         "inference_seed": 0,
+        "state_conditioning_mode": "discrete_vlm",
+        "state_discrete_bins": 256,
         "rtc_enabled": False,
     }
 
@@ -308,7 +310,38 @@ class AdapterTests(unittest.TestCase):
                         session=FakeSession(make_health(checkpoint, embodiment_id=3)),
                     )
 
+    def test_wrong_server_state_conditioning_mode_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(AdapterConfigurationError):
+                self._new_policy(temp, health_delta={"state_conditioning_mode": "continuous_action_expert"})
+
+    def test_wrong_server_state_discrete_bins_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(AdapterConfigurationError):
+                self._new_policy(temp, health_delta={"state_discrete_bins": 128})
+
+    def test_checkpoint_disabling_proprio_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            checkpoint, stats_path = make_checkpoint(Path(temp))
+            config_path = checkpoint / "config.json"
+            config = json.loads(config_path.read_text())
+            config["use_proprio"] = False
+            config_path.write_text(json.dumps(config))
+            env = {
+                "LAMBDA0_NORMALIZATION_DATASET": "humano_basic_example",
+                "LAMBDA0_NORMALIZATION_PATH": str(stats_path),
+                "LAMBDA0_EMBODIMENT_ID": "4",
+                "LAMBDA0_EMBODIMENT_EVIDENCE_REF": "https://example.org/training-config",
+                "LAMBDA0_CHECKPOINT_REVISION": "a" * 40,
+                "LAMBDA0_BASE_INFERENCE_SEED": "0",
+                "LAMBDA0_ADAPTER_RECEIPT_PATH": str(Path(temp) / "receipt.json"),
+            }
+            with patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(AdapterConfigurationError):
+                    AdapterConfig.from_environment(checkpoint)
+
     def test_base_inference_seed_is_checked_against_service_health(self):
+
         with tempfile.TemporaryDirectory() as temp:
             checkpoint, stats_path = make_checkpoint(Path(temp))
             env = {
