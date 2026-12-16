@@ -124,7 +124,12 @@ impl EvidenceLinkedMemoryRecord {
         validate_references("source_record_ids", &self.source_record_ids)?;
         validate_references("evidence_ids", &self.evidence_ids)?;
 
-        if self.source_record_ids.iter().any(|id| id == &self.record_id) {
+        if self
+            .source_record_ids
+            .iter()
+            .chain(self.evidence_ids.iter())
+            .any(|id| id == &self.record_id)
+        {
             return Err(MemoryContractError::SelfReferentialRecord);
         }
         if let Some(valid_time) = &self.valid_time {
