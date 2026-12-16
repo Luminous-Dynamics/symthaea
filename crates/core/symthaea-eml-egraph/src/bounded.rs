@@ -91,11 +91,28 @@ pub struct BoundedEnumerationLimits {
     pub max_generated_terms: usize,
 }
 
+/// Exact operator inventory retained separately from the current four-dimensional objective.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct BoundedOperatorHistogram {
+    pub add: u64,
+    pub div: u64,
+    pub eml: u64,
+    pub mul: u64,
+    pub pow: u64,
+    pub sub: u64,
+    pub exp: u64,
+    pub ln: u64,
+    pub sin: u64,
+    pub sqrt: u64,
+}
+
 /// One expression found in the requested e-graph root class.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundedParetoCandidate {
     pub expression: String,
     pub costs: ExpressionCostVector,
+    /// Operator identity is retained even when the current objective does not score it.
+    pub operator_histogram: BoundedOperatorHistogram,
 }
 
 /// Exactness is deliberately split into two independent statements:
@@ -344,6 +361,26 @@ fn expression_depth(expression: &RecExpr<SymbolLang>) -> usize {
     *depths.last().unwrap_or(&0)
 }
 
+fn measure_operator_histogram(expression: &RecExpr<SymbolLang>) -> BoundedOperatorHistogram {
+    let mut histogram = BoundedOperatorHistogram::default();
+    for node in expression.as_ref() {
+        match node {
+            SymbolLang::Add(_) => histogram.add += 1,
+            SymbolLang::Div(_) => histogram.div += 1,
+            SymbolLang::Eml(_) => histogram.eml += 1,
+            SymbolLang::Mul(_) => histogram.mul += 1,
+            SymbolLang::Pow(_) => histogram.pow += 1,
+            SymbolLang::Sub(_) => histogram.sub += 1,
+            SymbolLang::Exp(_) => histogram.exp += 1,
+            SymbolLang::Ln(_) => histogram.ln += 1,
+            SymbolLang::Sin(_) => histogram.sin += 1,
+            SymbolLang::Sqrt(_) => histogram.sqrt += 1,
+            _ => {}
+        }
+    }
+    histogram
+}
+
 fn measure_bounded(expression: &RecExpr<SymbolLang>) -> ExpressionCostVector {
     let nodes = expression.as_ref();
     let transcendental_operators = nodes
@@ -538,6 +575,7 @@ pub fn extract_exact_bounded_pareto(
                 equivalent_candidates.push(BoundedParetoCandidate {
                     expression: expression.to_string(),
                     costs: measure_bounded(expression),
+                    operator_histogram: measure_operator_histogram(expression),
                 });
             }
         }
@@ -703,12 +741,12 @@ mod tests {
                 .iter()
                 .any(|item| item.expression == "(ln x)")
         );
-        assert!(
-            report
-                .frontier
-                .iter()
-                .any(|item| item.expression == "(eml 1 (eml (eml 1 x) 1))")
-        );
+        let eml_form = report
+            .frontier
+            .iter()
+            .find(|item| item.expression == "(eml 1 (eml (eml 1 x) 1))")
+            .unwrap();
+        assert_eq!(eml_form.operator_histogram.eml, 3);
     }
 
     #[test]
@@ -733,18 +771,21 @@ mod tests {
 
         assert!(report.enumeration_complete);
         assert_eq!(report.matching_root_class_count, 2);
-        assert!(
-            report
-                .frontier
-                .iter()
-                .any(|item| item.expression == "(pow x 2)")
-        );
-        assert!(
-            report
-                .frontier
-                .iter()
-                .any(|item| item.expression == "(mul x x)")
-        );
+        let power = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(pow x 2)")
+            .unwrap();
+        let multiplication = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(mul x x)")
+            .unwrap();
+        assert_eq!(power.operator_histogram.pow, 1);
+        assert_eq!(power.operator_histogram.mul, 0);
+        assert_eq!(multiplication.operator_histogram.pow, 0);
+        assert_eq!(multiplication.operator_histogram.mul, 1);
+        assert_eq!(power.costs, multiplication.costs);
     }
 
     #[test]
