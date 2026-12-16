@@ -14,6 +14,7 @@ import requests
 
 from lambda0_humano_adapter import (
     ACTION_DIM,
+    COORDINATE_CONTRACT,
     HUMANO_ACTION_HORIZON,
     LAMBDA0_ACTION_HORIZON,
     LAMBDA0_ACTION_SPACE_ID,
@@ -88,6 +89,7 @@ def make_checkpoint(root: Path):
     vector_proprio = [0.0] * PROPRIO_DIM
     stats = {
         "dataset_name": "humano_basic_example",
+        "coordinate_contract": COORDINATE_CONTRACT,
         "action_space": "robot_sonic_dex3",
         "normalization_contract": "quantile_q01_q99_v1",
         "action": {"location": vector_action, "scale": [1.0] * ACTION_DIM},
@@ -381,6 +383,44 @@ class AdapterTests(unittest.TestCase):
             config = json.loads(config_path.read_text())
             config["action_space_specs"][0]["action_dim"] = 76
             config_path.write_text(json.dumps(config))
+            env = {
+                "LAMBDA0_NORMALIZATION_DATASET": "humano_basic_example",
+                "LAMBDA0_NORMALIZATION_PATH": str(stats_path),
+                "LAMBDA0_EMBODIMENT_ID": "4",
+                "LAMBDA0_EMBODIMENT_EVIDENCE_REF": "https://example.org/training-config",
+                "LAMBDA0_CHECKPOINT_REVISION": "a" * 40,
+                "LAMBDA0_BASE_INFERENCE_SEED": "0",
+                "LAMBDA0_ADAPTER_RECEIPT_PATH": str(Path(temp) / "receipt.json"),
+            }
+            with patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(AdapterConfigurationError):
+                    AdapterConfig.from_environment(checkpoint)
+
+    def test_missing_coordinate_contract_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            checkpoint, stats_path = make_checkpoint(Path(temp))
+            stats = json.loads(stats_path.read_text())
+            stats.pop("coordinate_contract")
+            stats_path.write_text(json.dumps(stats))
+            env = {
+                "LAMBDA0_NORMALIZATION_DATASET": "humano_basic_example",
+                "LAMBDA0_NORMALIZATION_PATH": str(stats_path),
+                "LAMBDA0_EMBODIMENT_ID": "4",
+                "LAMBDA0_EMBODIMENT_EVIDENCE_REF": "https://example.org/training-config",
+                "LAMBDA0_CHECKPOINT_REVISION": "a" * 40,
+                "LAMBDA0_BASE_INFERENCE_SEED": "0",
+                "LAMBDA0_ADAPTER_RECEIPT_PATH": str(Path(temp) / "receipt.json"),
+            }
+            with patch.dict(os.environ, env, clear=False):
+                with self.assertRaises(AdapterConfigurationError):
+                    AdapterConfig.from_environment(checkpoint)
+
+    def test_wrong_coordinate_contract_fails_closed(self):
+        with tempfile.TemporaryDirectory() as temp:
+            checkpoint, stats_path = make_checkpoint(Path(temp))
+            stats = json.loads(stats_path.read_text())
+            stats["coordinate_contract"] = "different_46d_78d_contract"
+            stats_path.write_text(json.dumps(stats))
             env = {
                 "LAMBDA0_NORMALIZATION_DATASET": "humano_basic_example",
                 "LAMBDA0_NORMALIZATION_PATH": str(stats_path),
