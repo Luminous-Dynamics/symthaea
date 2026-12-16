@@ -44,3 +44,13 @@ cargo run -p symthaea-eml-egraph --example candidate_collapse
 cargo run -p symthaea-eml-egraph --example dynamic_grammar_collapse
 cargo run -p symthaea-eml-egraph --example real_discovery_collapse
 ```
+
+## Profile-sampled Pareto extraction
+
+The e-graph spike now includes the module pareto and function extract_profiled_pareto. It sweeps caller-supplied scalar extraction profiles, keeps the original expression plus each profile's best representative, computes a symbolic structural cost vector (AST nodes, transcendental operators, EML operators, and AST depth), and removes dominated candidates from that sampled pool.
+
+This is **not a complete Pareto extractor**: a finite scalar-profile sweep can miss unsupported or non-convex frontier points. The report therefore sets frontier_is_complete = false. Current costs are symbolic structural proxies, not measured runtime, memory, energy, numerical stability, or proof cost. The EML rewrite rules still define the e-graph equivalence relation and their mathematical soundness/domain assumptions require separate qualification.
+
+The regression test uses ln(x): a compact transcendental form and a larger EML-native expansion are retained as distinct trade-offs rather than forcing one AST-size winner.
+
+The feature is experimental and does not alter the production conjecture verifier or ranking path.
