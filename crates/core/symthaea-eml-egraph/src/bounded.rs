@@ -707,7 +707,7 @@ mod tests {
             report
                 .frontier
                 .iter()
-                .any(|item| item.expression == "(eml 1 (eml (eml 1 x) 1)")
+                .any(|item| item.expression == "(eml 1 (eml (eml 1 x) 1)))"
         );
     }
 
