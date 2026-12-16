@@ -126,6 +126,90 @@ pub struct BoundedParetoReport {
     pub exactness_scope: &'static str,
 }
 
+/// Positive weights for a weighted Chebyshev scalarization of the bounded frontier.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct BoundedChebyshevWeights {
+    pub ast_nodes: u64,
+    pub transcendental_operators: u64,
+    pub eml_operators: u64,
+    pub ast_depth: u64,
+}
+
+/// A selected candidate and the bounded-reference completeness claims it inherits.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BoundedScalarizedSelection {
+    pub candidate: BoundedParetoCandidate,
+    pub chebyshev_score: u128,
+    pub exact_within_bounded_grammar: bool,
+    pub egraph_saturation_complete: bool,
+    pub exactness_scope: &'static str,
+}
+
+/// Select one candidate from an enumerated frontier using weighted Chebyshev distance.
+///
+/// The supplied reference point must be component-wise no worse than every
+/// frontier member, and every objective weight must be positive. A selection
+/// from a truncated report remains explicitly incomplete; this function never
+/// upgrades the report's exactness or saturation claims.
+pub fn select_weighted_chebyshev(
+    report: &BoundedParetoReport,
+    reference: &ExpressionCostVector,
+    weights: BoundedChebyshevWeights,
+) -> Result<Option<BoundedScalarizedSelection>, EgraphSpikeError> {
+    if weights.ast_nodes == 0
+        || weights.transcendental_operators == 0
+        || weights.eml_operators == 0
+        || weights.ast_depth == 0
+    {
+        return Err(invalid("all weighted Chebyshev objective weights must be positive"));
+    }
+
+    let mut selected: Option<(BoundedParetoCandidate, u128)> = None;
+    for candidate in &report.frontier {
+        if reference.ast_nodes > candidate.costs.ast_nodes
+            || reference.transcendental_operators > candidate.costs.transcendental_operators
+            || reference.eml_operators > candidate.costs.eml_operators
+            || reference.ast_depth > candidate.costs.ast_depth
+        {
+            return Err(invalid(
+                "Chebyshev reference point must be component-wise <= every frontier candidate",
+            ));
+        }
+
+        let score = (u128::from(candidate.costs.ast_nodes - reference.ast_nodes)
+            * u128::from(weights.ast_nodes))
+            .max(
+                u128::from(
+                    candidate.costs.transcendental_operators
+                        - reference.transcendental_operators,
+                ) * u128::from(weights.transcendental_operators),
+            )
+            .max(
+                u128::from(candidate.costs.eml_operators - reference.eml_operators)
+                    * u128::from(weights.eml_operators),
+            )
+            .max(
+                u128::from(candidate.costs.ast_depth - reference.ast_depth)
+                    * u128::from(weights.ast_depth),
+            );
+
+        let replace = selected.as_ref().is_none_or(|(best, best_score)| {
+            score < *best_score || (score == *best_score && candidate.expression < best.expression)
+        });
+        if replace {
+            selected = Some((candidate.clone(), score));
+        }
+    }
+
+    Ok(selected.map(|(candidate, chebyshev_score)| BoundedScalarizedSelection {
+        candidate,
+        chebyshev_score,
+        exact_within_bounded_grammar: report.exact_within_bounded_grammar,
+        egraph_saturation_complete: report.egraph_saturation_complete,
+        exactness_scope: report.exactness_scope,
+    }))
+}
+
 fn invalid(message: impl Into<String>) -> EgraphSpikeError {
     EgraphSpikeError::InvalidBoundedReference(message.into())
 }
