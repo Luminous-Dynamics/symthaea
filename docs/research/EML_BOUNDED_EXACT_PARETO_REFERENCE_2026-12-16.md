@@ -9,7 +9,7 @@ The reference enumerates every syntax tree admitted by a caller-declared finite 
 - a maximum AST depth;
 - a hard cap on the number of unique generated syntax trees.
 
-Each generated expression is checked against a specific root class from the supplied `egg::Runner` snapshot using `Runner.egraph.lookup_expr` and canonical e-class identity. The Runner itself is the source of saturation status and stop reason. The exact frontier is then computed over the matching terms using the same four structural dimensions as the profile sampler: AST nodes, transcendental operators, EML operators, and AST depth.
+Each generated expression is checked against a specific root class from the supplied `egg::Runner` snapshot using `Runner.egraph.lookup_expr` and canonical e-class identity. The report returns the grammar used, canonical root-class ID, Runner e-node/e-class counts and completed iteration count. The Runner itself is the source of saturation status and stop reason. The exact frontier is then computed over the matching terms using the same four structural dimensions as the profile sampler: AST nodes, transcendental operators, EML operators, and AST depth.
 
 ## Two independent completeness questions
 
@@ -18,7 +18,7 @@ The report deliberately separates:
 1. **Bounded grammar enumeration completeness.** `enumeration_complete` and `exact_within_bounded_grammar` are true only when every grammar term within the declared node/depth bounds was generated. Reaching the generated-term cap sets a truncation reason and makes both false.
 2. **E-graph saturation completeness.** The function receives the actual `egg::Runner` and derives `egraph_saturation_complete` directly from its `stop_reason` (`Saturated` only). A complete enumeration of a partially saturated graph is still exact only for that graph snapshot; it is not the full rewrite closure. Callers cannot accidentally pass a contradictory stop string and saturation boolean.
 
-The exactness scope is serialized as: all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot.
+The exactness scope is serialized as: all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot. The full grammar and snapshot counters are returned with the report so the bounded candidate universe is auditable.
 
 This prevents a common category error: exact optimization over a finite captured universe does not prove the captured universe contains every term obtainable under an unbounded or incompletely saturated rewrite system.
 
