@@ -77,10 +77,10 @@ These are useful epistemic and scientific-integrity primitives. However:
 
 ## 2.1 Confirmed integration seam
 
-The memory and communication layers are not currently joined at the crate boundary:
+The memory and communication layers were not joined at the crate boundary at the audited base revision. The current research branch adds a one-way dependency and an additive wrapper/store prototype; the following bullets describe the original gap and the integration work still outstanding:
 
-- `crates/domains/symthaea-memory/Cargo.toml` does not declare `symthaea-communication` as a dependency.
-- The inspected source files in `symthaea-memory` contain no direct use of `SignalObservation`, `MeaningHypothesis`, or `CommunicationResult`.
+- At the audited base revision, `crates/domains/symthaea-memory/Cargo.toml` did not declare `symthaea-communication`. The research branch now adds the dependency.
+- At the audited base revision, the inspected memory source files did not directly use `SignalObservation`, `MeaningHypothesis`, or `CommunicationResult`. The new prototype uses `SignalObservation` and `MeaningHypothesis`; full active-path adapters remain outstanding.
 - `SemanticEntry` stores an HDC vector, a cognitive-cycle timestamp, optional category, prediction error, and encoding confidence. It does not store a typed proposition, evidence IDs, source lineage, or valid-time interval.
 - `ConversationTurn` stores turn number, role, content, Φ, and a UTC creation timestamp. It does not directly bind the turn to a communication observation or grounded event.
 - `CausalLearning` records an action, outcome, a before/after Φ value, a pattern, and a timestamp; it does not carry an evidence or verification receipt reference.
