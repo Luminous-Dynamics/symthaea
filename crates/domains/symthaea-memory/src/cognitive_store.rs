@@ -309,7 +309,12 @@ impl CognitiveMemoryStore {
         record_id: &str,
     ) -> Result<bool, CognitiveMemoryStoreError> {
         let tx = self.connection.transaction()?;
-        let deleted = tx.execute(
+        let existed: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM cognitive_memory_records WHERE record_id = ?1)",
+            [record_id],
+            |row| row.get(0),
+        )?;
+        tx.execute(
             r#"
             WITH RECURSIVE erase_ids(record_id) AS (
                 SELECT ?1
@@ -330,7 +335,7 @@ impl CognitiveMemoryStore {
             [record_id],
         )?;
         tx.commit()?;
-        Ok(deleted > 0)
+        Ok(existed)
     }
 
     /// Number of retained record payloads in this store.
@@ -754,6 +759,32 @@ mod tests {
             store.current_state(&source.record_id).expect("current state"),
             MemoryLifecycleState::Superseded
         );
+    }
+
+    #[test]
+    fn erasure_cascades_through_evidence_and_lifecycle_dependencies() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let source = record();
+        store.insert_record(&source).expect("insert source observation");
+
+        let mut claim = record_with_id("memory:claim:derived");
+        claim.source_record_ids.push(source.record_id.clone());
+        claim.evidence_ids.push(source.record_id.clone());
+        store.insert_record(&claim).expect("insert evidence-linked claim");
+
+        let mut retain = lifecycle("lifecycle:claim:retained", MemoryLifecycleTransition::Retain);
+        retain.target_record_id = claim.record_id.clone();
+        retain.evidence_ids.push(source.record_id.clone());
+        store
+            .append_lifecycle_event(&retain)
+            .expect("append lifecycle event with evidence link");
+
+        assert_eq!(store.record_count().expect("count records"), 2);
+        assert_eq!(store.lifecycle_event_count().expect("count events"), 1);
+
+        assert!(store.erase_record(&source.record_id).expect("erase evidence root"));
+        assert_eq!(store.record_count().expect("count records"), 0);
+        assert_eq!(store.lifecycle_event_count().expect("count events"), 0);
     }
 
     #[test]
