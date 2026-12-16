@@ -129,7 +129,7 @@ This inventory is based on the public repository tree and source files at the br
 | Language interface | `src/language/llm_backend.rs`, `src/language/ssm_backend.rs` | Backend abstraction and direct thought path exist | Separate routing, realization, and verification contracts |
 | Broca | `crates/domains/symthaea-broca/` | CfC/HDC generation, Candle Mamba wrapper, evaluation tools | Keep decoder claims scoped to measured quality |
 | Mamba-RS candidate | `crates/domains/symthaea-broca/src/mamba_rs_realizer.rs` on `feat/mamba-rs-qualified-v1` | Pure-Rust Mamba-RS realization with typed grounding plan and heuristic gate | Treat as a backend candidate; independently qualify it |
-| Communication semantics | `symthaea-communication` | `GroundedConceptGraph` and `EventFrame` are consumed by the Mamba-RS realizer | Reuse and compatibly extend these types where appropriate |
+| Communication semantics | `crates/core/symthaea-communication/` | `SignalObservation`, `CommunicationUnit`, `EventFrame`, `GroundedConceptGraph`, `MeaningHypothesis`, `CommunicationResult<T>`, `Provenance`, and evidence types exist | Promote as the canonical grounding/evidence interface; add only memory-lifecycle fields that are demonstrably missing |
 | Simulation | Symtropy and simulation bridge crates | Existing simulation and engineering environments | Define intervention and counterfactual benchmark contracts |
 | Benchmarking | `benches/`, Broca evaluation docs, research protocols | Many internal suites and domain-specific evaluation tools exist | Establish one shared manifest, evidence schema, and reporting protocol |
 
