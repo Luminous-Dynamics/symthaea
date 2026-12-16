@@ -1,8 +1,8 @@
 # SOW v0.6 — Scoped Social Prediction Calibration
 
-**Status:** Additive implementation proposal in draft PR.  
+**Status:** Additive implementation in open PR #14432; exact-head CI is required before qualification.  
 **Base:** main at aeca088ea69ec4daf3fe372ba275c09cbcc33d89.  
-**Scope:** Outcome-verified calibration for forecasts made by identified peer agents.
+**Scope:** Outcome-verified calibration for directed forecasts made by one identified forecaster about one identified target within an exact task scope.
 
 ## Motivation
 
@@ -19,13 +19,16 @@ This change introduces a separate calibration registry. It does not replace the 
 
 ## API
 
-SocialPredictionCalibration records a probability forecast and its later binary outcome under:
+SocialPredictionCalibration records a probability forecast and its later binary outcome under a directed key:
 
-- agent identity;
+- forecaster identity (who issued the forecast);
+- target identity (whose behaviour/state was forecast);
 - exact, versioned evaluation scope;
 - unique evaluation-unit ID.
 
-It computes rolling Brier score and equal-width-bin expected calibration error (ECE). Repeated submission of the same evaluation-unit ID is rejected, including after the observation has left the rolling metrics window. Scopes are isolated by agent and scope key.
+The direction matters. Symthaea forecasting peer A is not the same record as peer A forecasting Symthaea. The identity strings are caller-supplied; callers must bind them to authenticated identity/transport context. The module does not authenticate identities.
+
+It computes rolling Brier score and equal-width-bin expected calibration error (ECE). Repeated submission of the same evaluation-unit ID is rejected, including after the observation has left the rolling metrics window. Records are isolated by forecaster, target and scope key.
 
 The default policy is explicit and configurable:
 
@@ -51,17 +54,19 @@ A MeetsPolicy assessment means only that recent, scoped forecasts satisfy the ch
 
 A scope must change when the task distribution, measurement process, model/tool profile, or outcome definition materially changes. Do not pool calibration across unrelated domains.
 
+The input probability must be a genuine probabilistic forecast produced by a caller-defined forecasting process. Do not pass the current SocialReasoningResult.confidence or MentalModel.confidence values: those are heuristic HDC/familiarity signals and are not calibrated probabilities. The calibration registry does not itself generate forecasts or verify the authenticity of the later outcome.
+
 This module does not perform evidence lineage or remote report admission. It composes with the existing issue #639 and symthaea-epistemic-types / evidence-plane work rather than duplicating them.
 
 ## Integration
 
-SocialCoherence owns the registry and exposes additive methods:
+SocialCoherence owns the registry and exposes additive methods keyed by direction:
 
-- record_peer_forecast_outcome
-- peer_forecast_calibration
-- peer_forecast_assessment
+- record_social_forecast_outcome(forecaster_id, target_id, scope, ...)
+- social_forecast_calibration(forecaster_id, target_id, scope)
+- social_forecast_assessment(forecaster_id, target_id, scope)
 
-No existing method's behavior changes. In particular, should_cooperate() remains a legacy relationship heuristic for compatibility and must not be treated as a permission check.
+No existing method's behavior changes. In particular, should_cooperate() remains a legacy relationship heuristic for compatibility and must not be treated as a permission check. The additive calibration assessment is also not a trust score or permission check.
 
 ## Validation
 
@@ -107,3 +112,16 @@ Report Brier score, log loss, ECE with uncertainty intervals, selective risk/cov
 - Duplicate evaluation IDs prevent repeated scoring of the same local unit. They do not prove cross-agent evidence independence; that remains a separate provenance/dependence problem covered by the existing multi-agent evidence work.
 - Agent IDs passed to this API are not cryptographically authenticated by this module. The caller must bind identity through the existing authenticated transport/identity layer.
 - Calibration of a peer's forecast is not calibration of Symthaea's own ToM prediction about that peer. Keep those forecast directions distinct in future APIs and metrics.
+
+
+## Directed key and test semantics (v0.6 refinement)
+
+The registry key is (forecaster_id, target_id, scope). Tests cover:
+
+- same forecaster and target across scopes;
+- same forecaster across different targets;
+- different forecasters forecasting the same target;
+- reverse-direction isolation (A forecasting B is not B forecasting A);
+- empty forecaster, target and scope rejection.
+
+This is necessary for Symthaea's own Theory-of-Mind forecasts: the system's prediction about another agent must not be conflated with that other agent's prediction about the system.
