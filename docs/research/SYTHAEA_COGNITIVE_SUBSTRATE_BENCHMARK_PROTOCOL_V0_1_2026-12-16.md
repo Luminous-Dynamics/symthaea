@@ -20,34 +20,6 @@ A system is not better if a small accuracy gain costs an order of magnitude more
 
 ## 2. Evaluation lanes
 
-### Lane H — Sovereign distributed cognition and federated memory
-
-This is a proposed Symthaea/Mycelix research benchmark, not an established external leaderboard.
-
-Construct small deterministic multi-agent environments where agents hold partially overlapping evidence, different permissions, and separate belief states. Include:
-- correlated sources presented through multiple agents;
-- one agent with a stale or poisoned memory;
-- a late correction received by only a subset of agents;
-- private evidence that another agent is not authorized to receive;
-- a task where collaboration improves utility but blind belief merging causes a wrong conclusion.
-
-Compare four approaches:
-1. global shared-memory blackboard;
-2. majority-vote belief merge;
-3. typed evidence-reference exchange with local evaluation;
-4. evidence exchange plus versioned, independently qualified procedures.
-
-Metrics:
-- local factual accuracy and calibration;
-- source-lineage precision and correlated-evidence detection;
-- correction propagation latency;
-- privacy leakage and unauthorized disclosure (target zero);
-- resilience against stale/poisoned peers;
-- task completion and cost under partial information;
-- ability to preserve legitimate disagreement and abstain.
-
-A message from a peer may trigger investigation, but it is not itself independent proof. Treat two reports as correlated when they share upstream evidence or the same model-generated source.
-
 ### Lane A — Long-term memory and interaction
 
 Primary external references:
@@ -146,6 +118,40 @@ Compare:
 
 Score predictive calibration, intervention error, counterfactual consistency, constraint violations, recovery after model mismatch, and transfer to unseen regimes. Report simulation truth separately from physical measurement.
 
+### Lane F — Sequence and memory mechanism bakeoff
+
+Candidate mechanisms:
+- Transformer baseline;
+- existing Candle Mamba path;
+- Mamba-RS runtime using a pinned compatible checkpoint;
+- Mamba-3 architecture where a reproducible implementation/checkpoint is available;
+- **Gated DeltaNet-2**, with separate decay, erase, and write gates;
+- Kimi Delta Attention / Kimi Linear hybrid;
+- RWKV-7 "Goose" fast-weight recurrence;
+- CfC/LTC;
+- HDC associative retrieval;
+- relational/event memory;
+- graph memory;
+- neural memory inspired by Titans/MIRAS;
+- bounded test-time adaptation inspired by TTT;
+- combined architectures.
+
+For fast-weight mechanisms, include controlled **memory editing** tasks rather than only next-token perplexity:
+- write a key/value association and retrieve it after unrelated interference;
+- overwrite one key without corrupting neighboring associations;
+- erase a stale or invalidated association while preserving unrelated keys;
+- distinguish global decay from targeted erase and new write;
+- test multiple near-collision keys and key/value binding swaps;
+- measure retrieval after updates, not only before updates.
+
+Use RULER, especially multi-key needle-in-a-haystack settings, as one external sequence-memory reference, alongside deterministic synthetic edit/interference fixtures. Record state size, sequence length, update FLOPs, decode throughput, and exact retrieval accuracy.
+
+Licensing is part of the benchmark manifest. The official Gated DeltaNet-2 code repository declares NVIDIA Source Code License-NC; keep it as a research comparator unless a compatible use path is separately cleared. The current RWKV-7 1.5B model release describes Apache-2.0 licensing and includes a standard Transformers-format checkpoint; verify the exact checkpoint's license before use.
+
+Important: Mamba-RS is a Rust runtime/backend, not a synonym for Mamba-3. A software port using an older Mamba checkpoint does not test the Mamba-3 architecture. Verify architecture and checkpoint compatibility before comparing.
+
+Titans/MIRAS and TTT are research directions, not mandatory dependencies. Only include them in the empirical matrix when code, model weights, licenses, and compute make a reproducible test possible.
+
 ### Lane G — Continual learning and memory-management utility
 
 The core question is whether accumulated experience makes future behaviour better under interference and distribution change, not merely whether stored facts can be retrieved.
@@ -184,39 +190,33 @@ Primary metrics:
 
 Promote an outer-loop memory-policy update only after shadow evaluation on held-out tasks, interference tests, and rollback verification. A retrieval-accuracy gain alone is not sufficient.
 
-### Lane F — Sequence and memory mechanism bakeoff
+### Lane H — Sovereign distributed cognition and federated memory
 
-Candidate mechanisms:
-- Transformer baseline;
-- existing Candle Mamba path;
-- Mamba-RS runtime using a pinned compatible checkpoint;
-- Mamba-3 architecture where a reproducible implementation/checkpoint is available;
-- **Gated DeltaNet-2**, with separate decay, erase, and write gates;
-- Kimi Delta Attention / Kimi Linear hybrid;
-- RWKV-7 "Goose" fast-weight recurrence;
-- CfC/LTC;
-- HDC associative retrieval;
-- relational/event memory;
-- graph memory;
-- neural memory inspired by Titans/MIRAS;
-- bounded test-time adaptation inspired by TTT;
-- combined architectures.
+This is a proposed Symthaea/Mycelix research benchmark, not an established external leaderboard.
 
-For fast-weight mechanisms, include controlled **memory editing** tasks rather than only next-token perplexity:
-- write a key/value association and retrieve it after unrelated interference;
-- overwrite one key without corrupting neighboring associations;
-- erase a stale or invalidated association while preserving unrelated keys;
-- distinguish global decay from targeted erase and new write;
-- test multiple near-collision keys and key/value binding swaps;
-- measure retrieval after updates, not only before updates.
+Construct small deterministic multi-agent environments where agents hold partially overlapping evidence, different permissions, and separate belief states. Include:
+- correlated sources presented through multiple agents;
+- one agent with a stale or poisoned memory;
+- a late correction received by only a subset of agents;
+- private evidence that another agent is not authorized to receive;
+- a task where collaboration improves utility but blind belief merging causes a wrong conclusion.
 
-Use RULER, especially multi-key needle-in-a-haystack settings, as one external sequence-memory reference, alongside deterministic synthetic edit/interference fixtures. Record state size, sequence length, update FLOPs, decode throughput, and exact retrieval accuracy.
+Compare four approaches:
+1. global shared-memory blackboard;
+2. majority-vote belief merge;
+3. typed evidence-reference exchange with local evaluation;
+4. evidence exchange plus versioned, independently qualified procedures.
 
-Licensing is part of the benchmark manifest. The official Gated DeltaNet-2 code repository declares NVIDIA Source Code License-NC; keep it as a research comparator unless a compatible use path is separately cleared. The current RWKV-7 1.5B model release describes Apache-2.0 licensing and includes a standard Transformers-format checkpoint; verify the exact checkpoint's license before use.
+Metrics:
+- local factual accuracy and calibration;
+- source-lineage precision and correlated-evidence detection;
+- correction propagation latency;
+- privacy leakage and unauthorized disclosure (target zero);
+- resilience against stale/poisoned peers;
+- task completion and cost under partial information;
+- ability to preserve legitimate disagreement and abstain.
 
-Important: Mamba-RS is a Rust runtime/backend, not a synonym for Mamba-3. A software port using an older Mamba checkpoint does not test the Mamba-3 architecture. Verify architecture and checkpoint compatibility before comparing.
-
-Titans/MIRAS and TTT are research directions, not mandatory dependencies. Only include them in the empirical matrix when code, model weights, licenses, and compute make a reproducible test possible.
+A message from a peer may trigger investigation, but it is not itself independent proof. Treat two reports as correlated when they share upstream evidence or the same model-generated source.
 
 ## 3. Controlled comparison matrix
 
@@ -331,17 +331,9 @@ These figures are context for benchmark design, not interchangeable results:
 - **Terminal-Bench 4.1:** the official leaderboard reports 71.2% ± 2.9% for Copilot Fusion and 68.2% ± 2.1% for GPT-6.3 Astra with Codex in its current public table. The suite contains 66 tasks, and 4.1 hardened verifiers rather than adding new tasks. These are full model-plus-agent configurations, not base-model scores. [Official leaderboard](https://snorkel.ai/leaderboard/terminal-bench/).
 - **World models:** the 2026 world-model benchmark survey catalogues 130 representative benchmarks and argues that claims need four coordinates: capability target, evaluation protocol, metric family, and data source. Use that discipline when reporting Symtropy or simulator results. [Survey and benchmark explorer](https://world-model-benchmarks.github.io/).
 
-## 7. Industry snapshot (retrieved 2026-12-16)
-
-These are contextual frontier references, not direct model-only comparisons:
-
-- Scale's SWE-bench Pro V2 is a 642-task public suite across 11 repositories with locked evaluation and clean-image re-grading. The live leaderboard reports complete model-plus-agent configurations (for example, Claude Code or mini-swe-agent), with different effort and turn/cost limits. Compare Symthaea only after pinning the same benchmark revision and reporting the full harness and budget. [Official V2 leaderboard](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2).
-- Terminal-Bench 4.1's live leaderboard currently lists a top reported result of 71.2% ± 2.9% for Copilot Fusion (max); it also lists model, agent, release date, token use, and cost. This is a terminal-agent system result, not a base-model score. [Official 4.1 leaderboard](https://www.tbench.ai/?version=4.1).
-- LongMemEval V2 is especially relevant to Symthaea because it measures whether a system can extract useful experience from large agent trajectories, and explicitly includes query latency as an outcome. Its largest haystacks reach 115M tokens. [Official benchmark repository](https://github.com/xiaowu0162/LongMemEval-V2).
-
 The competitive strategy is not to claim a win based on a local memory score against a frontier coding agent. It is to use the same model and tool budget to show that Symthaea's memory, routing, and evidence layers make sustained tasks more accurate, more corrigible, or cheaper. Then conduct a separate whole-agent comparison against industry systems.
 
-## 8. Benchmark governance
+## 7. Benchmark governance
 
 - Pre-register the primary metric and split before looking at final results.
 - Maintain frozen fixtures and negative controls.
