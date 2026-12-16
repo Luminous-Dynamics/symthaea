@@ -461,15 +461,15 @@ impl Simplex {
                 continue;
             }
             let factor = self.tableau[i][column] * inverse;
-            for j in 0..(self.n + 2) {
+            for (j, pivot_value) in pivot_row.iter().enumerate() {
                 if j != column {
-                    self.tableau[i][j] -= pivot_row[j] * factor;
+                    self.tableau[i][j] -= pivot_value * factor;
                 }
             }
         }
-        for j in 0..(self.n + 2) {
+        for (j, pivot_value) in pivot_row.iter().enumerate() {
             if j != column {
-                self.tableau[row][j] = pivot_row[j] * inverse;
+                self.tableau[row][j] = pivot_value * inverse;
             }
         }
         for i in 0..(self.m + 2) {
