@@ -245,6 +245,11 @@ impl MemoryLifecycleEvent {
                 if conflicting_record_id == &self.target_record_id {
                     return Err(MemoryContractError::SelfReferentialRecord);
                 }
+                if !self.evidence_ids.iter().any(|id| id == conflicting_record_id) {
+                    return Err(MemoryContractError::UnlinkedEvidence(
+                        conflicting_record_id.clone(),
+                    ));
+                }
                 Ok(())
             }
             MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
@@ -508,9 +513,10 @@ mod tests {
             Ok(MemoryLifecycleState::Retained)
         );
 
-        let contest = lifecycle(MemoryLifecycleTransition::Contest {
+        let mut contest = lifecycle(MemoryLifecycleTransition::Contest {
             conflicting_record_id: "memory:observation:002".into(),
         });
+        contest.evidence_ids.push("memory:observation:002".into());
         assert_eq!(
             contest.apply_to(MemoryLifecycleState::Retained),
             Ok(MemoryLifecycleState::Contested)
@@ -561,6 +567,7 @@ mod tests {
         ];
         events[0].event_id = "lifecycle:001".into();
         events[1].event_id = "lifecycle:002".into();
+        events[1].evidence_ids.push("memory:observation:002".into());
         events[2].event_id = "lifecycle:003".into();
         events[1].recorded_at = utc("2026-12-16T10:06:00Z");
         events[2].recorded_at = utc("2026-12-16T10:07:00Z");
@@ -580,6 +587,7 @@ mod tests {
             conflicting_record_id: "memory:observation:002".into(),
         });
         second.event_id = "lifecycle:002".into();
+        second.evidence_ids.push("memory:observation:002".into());
         second.target_record_id = "memory:other".into();
 
         assert!(matches!(
@@ -593,6 +601,7 @@ mod tests {
             conflicting_record_id: "memory:observation:002".into(),
         });
         earlier.event_id = "lifecycle:002".into();
+        earlier.evidence_ids.push("memory:observation:002".into());
         earlier.recorded_at = utc("2026-12-16T10:04:00Z");
         assert!(matches!(
             replay_lifecycle(&record, &[later, earlier]),
