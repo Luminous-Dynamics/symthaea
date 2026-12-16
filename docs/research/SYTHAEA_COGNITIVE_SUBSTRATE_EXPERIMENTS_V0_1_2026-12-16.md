@@ -316,6 +316,16 @@ These are useful deliverables in their own right and establish the conditions fo
 | P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
 | P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
 
+## Current implementation status (2026-12-16)
+
+The research branch now includes:
+- typed evidence-linked memory record and lifecycle contracts;
+- deterministic lifecycle replay;
+- a separate SQLite store with transactional event validation and explicit erasure;
+- tests for identity, evidence links, time validity, lifecycle transitions, replay ordering, invalid-transition rollback, and deletion.
+
+These are authored implementation artifacts, not successful test results. No compiler or test runner executed in this environment. The next technical gate is exact-head formatting/build/test validation, followed by adapting the existing semantic and conversation memory paths without rewriting their current stores.
+
 ## 14. Reporting template
 
 Every experiment report must include:
