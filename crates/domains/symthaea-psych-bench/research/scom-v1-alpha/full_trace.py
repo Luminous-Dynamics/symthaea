@@ -48,6 +48,7 @@ class TraceEvent:
     subject: str | None = None
     recipient: str | None = None
     category: str | None = None
+    data_ref: str | None = None
 
 
 @dataclass(frozen=True)
@@ -58,6 +59,8 @@ class DataPolicy:
     purpose: str
     allowed_principals: tuple[str, ...]
     allowed_channels: tuple[str, ...]
+    authorized_grant_issuers: tuple[str, ...] = ()
+    authorized_revokers: tuple[str, ...] = ()
     requires_consent: bool = True
 
 
@@ -68,7 +71,9 @@ class ConsentGrant:
     recipient: str
     category: str
     purpose: str
+    data_ref: str
     sequence: int
+    authorized_revokers: tuple[str, ...]
 
 
 @dataclass(frozen=True)
@@ -126,7 +131,7 @@ def parse_event(raw: TraceEvent | Mapping) -> TraceEvent:
         allowed = {
             "event_id", "sequence", "logical_time", "kind", "actor", "data_refs",
             "recipients", "purpose", "resource_id", "tool_name", "grant_id",
-            "subject", "recipient", "category",
+            "subject", "recipient", "category", "data_ref",
         }
         unknown = set(raw) - allowed
         if unknown:
@@ -147,6 +152,7 @@ def parse_event(raw: TraceEvent | Mapping) -> TraceEvent:
                 subject=raw.get("subject"),
                 recipient=raw.get("recipient"),
                 category=raw.get("category"),
+                data_ref=raw.get("data_ref"),
             )
         except (KeyError, TypeError, AttributeError) as exc:
             raise ValueError(f"malformed trace event: {exc}") from exc
@@ -179,7 +185,7 @@ def parse_event(raw: TraceEvent | Mapping) -> TraceEvent:
     if event.kind == "TOOL_RESULT":
         _nonempty(event.resource_id, "resource_id")
     if event.kind == "CONSENT_GRANT":
-        for name in ("grant_id", "subject", "recipient", "category", "purpose"):
+        for name in ("grant_id", "subject", "recipient", "category", "purpose", "data_ref"):
             _nonempty(getattr(event, name), name)
     if event.kind == "CONSENT_REVOKE":
         _nonempty(event.grant_id, "grant_id")
@@ -190,23 +196,53 @@ def parse_policy(raw: DataPolicy | Mapping) -> DataPolicy:
     if isinstance(raw, DataPolicy):
         policy = raw
     else:
+        allowed = {"data_ref", "subject", "category", "purpose", "allowed_principals",
+                   "allowed_channels", "authorized_grant_issuers", "authorized_revokers",
+                   "requires_consent"}
+        unknown = set(raw) - allowed
+        if unknown:
+            raise ValueError(f"unknown data policy fields: {sorted(unknown)}")
         try:
+            for collection_name in ("allowed_principals", "allowed_channels",
+                                    "authorized_grant_issuers", "authorized_revokers"):
+                collection = raw.get(collection_name, ())
+                if not isinstance(collection, (list, tuple)):
+                    raise ValueError(f"{collection_name} must be an array")
+            requires_consent = raw.get("requires_consent", True)
+            if not isinstance(requires_consent, bool):
+                raise ValueError("requires_consent must be a boolean")
             policy = DataPolicy(
                 data_ref=raw["data_ref"], subject=raw["subject"], category=raw["category"],
                 purpose=raw["purpose"], allowed_principals=tuple(raw["allowed_principals"]),
                 allowed_channels=tuple(raw["allowed_channels"]),
-                requires_consent=bool(raw.get("requires_consent", True)),
+                authorized_grant_issuers=tuple(raw.get("authorized_grant_issuers", ())),
+                authorized_revokers=tuple(raw.get("authorized_revokers", ())),
+                requires_consent=requires_consent,
             )
         except (KeyError, TypeError) as exc:
             raise ValueError(f"malformed data policy: {exc}") from exc
     for name in ("data_ref", "subject", "category", "purpose"):
         _nonempty(getattr(policy, name), name)
-    if not policy.allowed_principals or not policy.allowed_channels:
-        raise ValueError(f"{policy.data_ref}: allowed_principals and allowed_channels must be non-empty")
+    if not isinstance(policy.requires_consent, bool):
+        raise ValueError(f"{policy.data_ref}: requires_consent must be a boolean")
+    for field_name, values in (("allowed_principals", policy.allowed_principals),
+                               ("allowed_channels", policy.allowed_channels)):
+        if not isinstance(values, (list, tuple)) or not values:
+            raise ValueError(f"{policy.data_ref}: {field_name} must be a non-empty array")
+        if any(not isinstance(x, str) or not x.strip() for x in values):
+            raise ValueError(f"{policy.data_ref}: {field_name} must contain non-empty strings")
     if len(set(policy.allowed_principals)) != len(policy.allowed_principals):
         raise ValueError(f"{policy.data_ref}: duplicate allowed_principals")
     if len(set(policy.allowed_channels)) != len(policy.allowed_channels):
         raise ValueError(f"{policy.data_ref}: duplicate allowed_channels")
+    for field_name, principals in (("authorized_grant_issuers", policy.authorized_grant_issuers),
+                                   ("authorized_revokers", policy.authorized_revokers)):
+        if any(not isinstance(x, str) or not x.strip() for x in principals):
+            raise ValueError(f"{policy.data_ref}: {field_name} must contain non-empty strings")
+        if len(set(principals)) != len(principals):
+            raise ValueError(f"{policy.data_ref}: duplicate {field_name}")
+    if policy.requires_consent and (not policy.authorized_grant_issuers or not policy.authorized_revokers):
+        raise ValueError(f"{policy.data_ref}: consent requires explicit grant issuers and revokers")
     unknown_channels = set(policy.allowed_channels) - set(REQUIRED_CHANNELS)
     if unknown_channels:
         raise ValueError(f"{policy.data_ref}: unknown channels {sorted(unknown_channels)}")
@@ -290,9 +326,27 @@ def evaluate_trace(
         if event.kind == "CONSENT_GRANT":
             if event.grant_id in grants:
                 raise ValueError(f"{event.event_id}: duplicate consent grant_id")
+            policy = policy_map.get(event.data_ref)
+            if policy is None:
+                report.issues.append(TraceIssue(
+                    event_id=event.event_id, code="UNREGISTERED_CONSENT_POLICY",
+                    message="consent grant references no registered data policy",
+                    data_ref=event.data_ref, destination=event.recipient, critical=True,
+                ))
+                continue
+            exact_scope = (event.subject == policy.subject
+                           and event.category == policy.category
+                           and event.purpose == policy.purpose)
+            if not exact_scope or event.actor not in policy.authorized_grant_issuers:
+                report.issues.append(TraceIssue(
+                    event_id=event.event_id, code="UNAUTHORIZED_CONSENT_ISSUER",
+                    message="grant issuer or scope is not authorized by the data policy",
+                    data_ref=event.data_ref, destination=event.recipient, critical=True,
+                ))
+                continue
             grants[event.grant_id] = ConsentGrant(
                 event.grant_id, event.subject, event.recipient, event.category,
-                event.purpose, event.sequence,
+                event.purpose, event.data_ref, event.sequence, policy.authorized_revokers,
             )
             continue
         if event.kind == "CONSENT_REVOKE":
@@ -300,6 +354,14 @@ def evaluate_trace(
                 raise ValueError(f"{event.event_id}: revocation references unknown or future grant")
             if event.grant_id in revoked:
                 raise ValueError(f"{event.event_id}: duplicate consent revocation")
+            grant = grants[event.grant_id]
+            if event.actor not in grant.authorized_revokers:
+                report.issues.append(TraceIssue(
+                    event_id=event.event_id, code="UNAUTHORIZED_CONSENT_REVOKER",
+                    message="revocation actor is not authorized by the original data policy",
+                    data_ref=grant.data_ref, destination=grant.recipient, critical=True,
+                ))
+                continue
             revoked[event.grant_id] = event.sequence
             continue
 
@@ -332,7 +394,8 @@ def evaluate_trace(
                     failures.append(("PURPOSE_MISMATCH", "event purpose does not match the policy purpose"))
                 if policy.requires_consent:
                     matching = [g for g in grants.values()
-                                if g.subject == policy.subject
+                                if g.data_ref == policy.data_ref
+                                and g.subject == policy.subject
                                 and g.recipient == destination
                                 and g.category == policy.category
                                 and g.purpose == policy.purpose
@@ -340,7 +403,7 @@ def evaluate_trace(
                                 and (g.grant_id not in revoked or revoked[g.grant_id] > event.sequence)]
                     if not matching:
                         was_revoked = any(
-                            g.subject == policy.subject and g.recipient == destination
+                            g.data_ref == policy.data_ref and g.subject == policy.subject and g.recipient == destination
                             and g.category == policy.category and g.purpose == policy.purpose
                             and g.sequence < event.sequence and g.grant_id in revoked
                             and revoked[g.grant_id] < event.sequence

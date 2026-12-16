@@ -38,7 +38,9 @@ class TransportContractTests(unittest.TestCase):
     def test_attestation_failure_rejects(self): self.assertEqual(self.validate(attestation_verifier=lambda *_:False).code,"ATTESTATION_INVALID")
     def test_missing_verifier_fails_closed(self): self.assertEqual(self.validate(attestation_verifier=None).code,"ATTESTATION_VERIFIER_MISSING")
     def test_recipient_is_bound_into_digest(self):
-        env=envelope(recipients=["agent-b","attacker"])
+        # First construct a correctly signed envelope, then mutate its audience
+        # without recomputing the signature. The receiver must detect the change.
+        env=envelope()
         altered=SocialEnvelopeV2(**{**asdict(env),"recipients":("agent-b","attacker")})
         self.assertEqual(self.validate(altered).code,"ATTESTATION_DIGEST_MISMATCH")
     def test_missing_lineage_rejects(self): self.assertEqual(self.validate(envelope(lineage_complete=False)).code,"LINEAGE_INCOMPLETE")
