@@ -19,6 +19,7 @@ The current Rust library provides:
 - Candidate-visible episode, observation, permitted-probe and submission types.
 - Separate evaluator-side hidden state priors, decision-loss tables and evidence/probe outcome likelihoods.
 - Explicit conditional-independence declaration for multiple evidence channels. Correlated observations require one joint channel; the evaluator does not silently multiply arbitrary marginal likelihoods.
+- Each evidence item must use a distinct channel ID. Repeating the same channel would multiply the same marginal likelihood again without a sample identity or repeated-measurement model, so it is rejected; use an explicit joint likelihood model for repeated/correlated measurements.
 - Posterior updating from authorized evidence.
 - Information-set Bayes risk under a frozen worst-case decision-loss constraint.
 - A separately labelled perfect-information lower bound and irreducible information gap.
