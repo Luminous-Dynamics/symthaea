@@ -1214,8 +1214,7 @@ pub fn optimize_bounded_deterministic_policy(
             policy_id: format!("interval-enumerated-{encoded}"),
             action_by_joint_profile: actions,
         };
-        let evaluation =
-            evaluate_policy_robust_with_marginal_intervals(problem, &policy)?;
+        let evaluation = evaluate_policy_robust_with_marginal_intervals(problem, &policy)?;
         let replace = match &best {
             None => true,
             Some((current_policy, current_evaluation)) => {
@@ -1652,7 +1651,10 @@ mod tests {
                 .abs()
                 < WITNESS_TOLERANCE
         );
-        assert_eq!(bounded.evaluation.source_marginal_bounds, bounded_problem.sources);
+        assert_eq!(
+            bounded.evaluation.source_marginal_bounds,
+            bounded_problem.sources
+        );
     }
 
     #[test]
