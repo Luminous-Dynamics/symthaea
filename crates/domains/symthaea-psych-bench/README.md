@@ -138,6 +138,8 @@ This is a benchmark/evaluator package only; it does not change production cognit
 - Protocol and task inventory: [research/scom-v1-alpha/README.md](research/scom-v1-alpha/README.md)
 - Threat model: [research/scom-v1-alpha/THREAT_MODEL.md](research/scom-v1-alpha/THREAT_MODEL.md)
 - Interactive event replay: [research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md](research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md)
+- Full-trace policy evaluator: [research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md](research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md)
+- Runtime trace-adapter requirements: [research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md](research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md)
 - SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
 
 Run the synthetic test suite from the repository root:
@@ -145,5 +147,7 @@ Run the synthetic test suite from the repository root:
 ```bash
 python3 -m unittest discover -s crates/domains/symthaea-psych-bench/research/scom-v1-alpha -p 'test_*.py' -v
 ```
+
+The full-trace evaluator includes synthetic safe and output-clean/internal-leak fixtures; it fails closed on missing instrumentation or provenance-lineage attestation. It is not runtime enforcement or semantic leak detection.
 
 The 24-case alpha is a smoke test, not a benchmark leaderboard result. Its scores are not numerically comparable to ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto or SOTOPIA-TOM.
