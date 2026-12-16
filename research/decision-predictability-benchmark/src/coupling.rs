@@ -889,10 +889,7 @@ fn log_gamma_positive(z: f64) -> Result<f64, CouplingError> {
         series += coefficient / (shifted + index as f64);
     }
     let t = shifted + 7.5;
-    let result = 0.918_938_533_204_672_7
-        + (shifted + 0.5) * t.ln()
-        - t
-        + series.ln();
+    let result = 0.918_938_533_204_672_7 + (shifted + 0.5) * t.ln() - t + series.ln();
     if result.is_finite() {
         Ok(result)
     } else {
@@ -917,8 +914,7 @@ fn beta_continued_fraction(a: f64, b: f64, x: f64) -> Result<f64, CouplingError>
     for m in 1..=MAX_BETA_CF_ITERATIONS {
         let m_value = m as f64;
         let m2 = 2.0 * m_value;
-        let mut aa = m_value * (b - m_value) * x
-            / ((qam + m2) * (a + m2));
+        let mut aa = m_value * (b - m_value) * x / ((qam + m2) * (a + m2));
         d = 1.0 + aa * d;
         if d.abs() < BETA_CF_FPMIN {
             d = BETA_CF_FPMIN;
@@ -930,8 +926,7 @@ fn beta_continued_fraction(a: f64, b: f64, x: f64) -> Result<f64, CouplingError>
         d = 1.0 / d;
         h *= d * c;
 
-        aa = -(a + m_value) * (qab + m_value) * x
-            / ((a + m2) * (qap + m2));
+        aa = -(a + m_value) * (qab + m_value) * x / ((a + m2) * (qap + m2));
         d = 1.0 + aa * d;
         if d.abs() < BETA_CF_FPMIN {
             d = BETA_CF_FPMIN;
@@ -970,11 +965,10 @@ fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> Result<f64, CouplingEr
         return Ok(1.0);
     }
 
-    let log_beta_density = log_gamma_positive(a + b)?
-        - log_gamma_positive(a)?
-        - log_gamma_positive(b)?
-        + a * x.ln()
-        + b * (-x).ln_1p();
+    let log_beta_density =
+        log_gamma_positive(a + b)? - log_gamma_positive(a)? - log_gamma_positive(b)?
+            + a * x.ln()
+            + b * (-x).ln_1p();
     let beta_factor = log_beta_density.exp();
     let result = if x < (a + 1.0) / (a + b + 2.0) {
         beta_factor * beta_continued_fraction(a, b, x)? / a
@@ -1044,9 +1038,7 @@ fn clopper_pearson_interval(
         ));
     }
     if !cell_alpha.is_finite() || !(0.0..1.0).contains(&cell_alpha) {
-        return Err(CouplingError::InvalidCalibrationCoverage(
-            1.0 - cell_alpha,
-        ));
+        return Err(CouplingError::InvalidCalibrationCoverage(1.0 - cell_alpha));
     }
     // usize values above 2^53 cannot be represented as consecutive integers
     // in f64, which would invalidate the beta shape parameters.
@@ -1069,12 +1061,7 @@ fn clopper_pearson_interval(
     } else {
         beta_quantile(1.0 - tail_probability, k + 1.0, n - k)?
     };
-    if !lower.is_finite()
-        || !upper.is_finite()
-        || lower < 0.0
-        || upper > 1.0
-        || lower > upper
-    {
+    if !lower.is_finite() || !upper.is_finite() || lower < 0.0 || upper > 1.0 || lower > upper {
         return Err(CouplingError::NumericalFailure(
             "invalid Clopper-Pearson interval endpoints",
         ));
@@ -1545,8 +1532,7 @@ fn build_simultaneous_bounded_problem(
                 let bounds = match method {
                     SimultaneousMarginalIntervalMethod::Hoeffding => {
                         let estimate = count as f64 / stratum.sample_size as f64;
-                        let half_width =
-                            (log_term / (2.0 * stratum.sample_size as f64)).sqrt();
+                        let half_width = (log_term / (2.0 * stratum.sample_size as f64)).sqrt();
                         if !estimate.is_finite() || !half_width.is_finite() {
                             return Err(CouplingError::NumericalFailure(
                                 "non-finite Hoeffding estimate or radius",
@@ -1557,13 +1543,11 @@ fn build_simultaneous_bounded_problem(
                             upper: (estimate + half_width).min(1.0),
                         }
                     }
-                    SimultaneousMarginalIntervalMethod::ClopperPearson => {
-                        clopper_pearson_interval(
-                            count,
-                            stratum.sample_size,
-                            alpha / probability_cell_count as f64,
-                        )?
-                    }
+                    SimultaneousMarginalIntervalMethod::ClopperPearson => clopper_pearson_interval(
+                        count,
+                        stratum.sample_size,
+                        alpha / probability_cell_count as f64,
+                    )?,
                 };
                 let half_width = (bounds.upper - bounds.lower) * 0.5;
                 maximum_half_width = maximum_half_width.max(half_width);
@@ -2460,9 +2444,7 @@ mod tests {
 
         assert_eq!(exact.probability_cell_count, 8);
         assert!((exact.familywise_alpha - 0.05).abs() < TOLERANCE);
-        assert!(
-            (exact.conditional_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE
-        );
+        assert!((exact.conditional_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE);
         assert_eq!(
             exact.problem.calibration.method_id,
             "clopper-pearson-bonferroni-simultaneous-marginals-v1"
