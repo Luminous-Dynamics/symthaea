@@ -17,7 +17,8 @@ pub mod hippocampus;
 pub mod semantic;
 
 pub use cognitive_record::{
-    EvidenceLinkedMemoryRecord, InitialMemoryState, MemoryContractError, MemoryLifecycleEvent,
+    replay_lifecycle, EvidenceLinkedMemoryRecord, InitialMemoryState, MemoryContractError,
+    MemoryLifecycleEvent,
     MemoryLifecycleState, MemoryLifecycleTransition, MemoryRecordPayload, ValidTimeInterval,
     MEMORY_RECORD_SCHEMA_VERSION,
 };
