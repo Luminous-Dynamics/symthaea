@@ -18,6 +18,9 @@ pub struct CalibrationPolicy {
     pub min_observations: usize,
     pub bins: usize,
     pub rolling_window: usize,
+    /// Maximum number of directed (forecaster, target, scope) ledgers retained.
+    pub max_scopes: usize,
+    /// Maximum unique evaluation-unit IDs retained in each directed scope.
     pub max_evaluation_units: usize,
     pub max_brier_score: f64,
     pub max_expected_calibration_error: f64,
@@ -29,7 +32,8 @@ impl Default for CalibrationPolicy {
             min_observations: 30,
             bins: 10,
             rolling_window: 256,
-            max_evaluation_units: 100_000,
+            max_scopes: 256,
+            max_evaluation_units: 4_096,
             max_brier_score: 0.20,
             max_expected_calibration_error: 0.10,
         }
@@ -41,6 +45,8 @@ impl CalibrationPolicy {
         self.min_observations > 0
             && self.bins > 0
             && self.rolling_window > 0
+            && self.min_observations <= self.rolling_window
+            && self.max_scopes > 0
             && self.max_evaluation_units >= self.rolling_window
             && self.max_brier_score.is_finite()
             && (0.0..=1.0).contains(&self.max_brier_score)
@@ -59,6 +65,7 @@ pub enum CalibrationError {
     InvalidProbability,
     DuplicateEvaluationUnit,
     EvaluationUnitCapacityExceeded,
+    ScopeCapacityExceeded,
     InvalidPolicy,
 }
 
@@ -180,6 +187,9 @@ impl SocialPredictionCalibration {
             target_id.to_owned(),
             scope.to_owned(),
         );
+        if !self.scopes.contains_key(&key) && self.scopes.len() >= self.policy.max_scopes {
+            return Err(CalibrationError::ScopeCapacityExceeded);
+        }
         let ledger = self.scopes.entry(key).or_default();
 
         if ledger.seen_evaluation_units.contains(evaluation_unit_id) {
@@ -323,6 +333,7 @@ mod tests {
             min_observations: 5,
             bins: 5,
             rolling_window: 10,
+            max_scopes: 8,
             max_evaluation_units: 100,
             max_brier_score: 0.20,
             max_expected_calibration_error: 0.10,
@@ -507,6 +518,45 @@ mod tests {
     }
 
     #[test]
+    fn scope_capacity_is_bounded() {
+        let mut registry = SocialPredictionCalibration::new(CalibrationPolicy {
+            max_scopes: 1,
+            ..small_policy()
+        })
+        .unwrap();
+
+        registry
+            .record_outcome("self", "target-a", "navigation/v1", "task-1", 0.9, true)
+            .unwrap();
+        assert_eq!(
+            registry.record_outcome("self", "target-b", "navigation/v1", "task-2", 0.9, true),
+            Err(CalibrationError::ScopeCapacityExceeded)
+        );
+    }
+
+    #[test]
+    fn evaluation_unit_capacity_is_bounded() {
+        let mut registry = SocialPredictionCalibration::new(CalibrationPolicy {
+            min_observations: 2,
+            rolling_window: 2,
+            max_evaluation_units: 2,
+            ..small_policy()
+        })
+        .unwrap();
+
+        registry
+            .record_outcome("self", "target", "navigation/v1", "task-1", 0.9, true)
+            .unwrap();
+        registry
+            .record_outcome("self", "target", "navigation/v1", "task-2", 0.9, true)
+            .unwrap();
+        assert_eq!(
+            registry.record_outcome("self", "target", "navigation/v1", "task-3", 0.9, true),
+            Err(CalibrationError::EvaluationUnitCapacityExceeded)
+        );
+    }
+
+    #[test]
     fn empty_identifiers_and_invalid_policies_are_rejected() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
@@ -524,6 +574,14 @@ mod tests {
         assert!(matches!(
             SocialPredictionCalibration::new(CalibrationPolicy {
                 bins: 0,
+                ..small_policy()
+            }),
+            Err(CalibrationError::InvalidPolicy)
+        ));
+        assert!(matches!(
+            SocialPredictionCalibration::new(CalibrationPolicy {
+                min_observations: 11,
+                rolling_window: 10,
                 ..small_policy()
             }),
             Err(CalibrationError::InvalidPolicy)
