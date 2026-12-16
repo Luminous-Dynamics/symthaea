@@ -97,6 +97,13 @@ The next benchmark should compare:
 
 On the three-vector fixture, the test now demonstrates the expected result: the profile weighted sums miss B, while one Chebyshev configuration selects it. The next experiment must repeat this on real, rewrite-derived EML classes and report frontier precision/recall against the exact reference.
 
+
+### Operator identity is retained even when it is not in the current objective
+
+Each bounded candidate now carries a separate `BoundedOperatorHistogram` with counts for add, div, EML, mul, pow, sub, exp, ln, sin, and sqrt. This histogram is audit metadata; it does not currently participate in the four-dimensional Pareto dominance relation. The `pow x 2 → mul x x` fixture asserts that the current four structural costs are equal while the histogram distinguishes one Pow from one Mul.
+
+This is intentional: do not silently fold operator-specific semantics into the current frontier after looking at results. A future operator-aware profile must be declared as a new objective version and benchmarked against the same bounded candidate universe. Measured latency, allocation, numerical error, circuit area and proof cost remain separate objective families.
+
 ## Required benchmark comparisons
 
 The follow-up should grow into a pinned extraction tournament:
