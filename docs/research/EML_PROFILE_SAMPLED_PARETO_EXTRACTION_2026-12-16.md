@@ -12,6 +12,7 @@ This branch adds a profile-sampled Pareto extraction API inside the existing EML
 - extract_profiled_pareto: run the existing e-graph rewrites, extract one candidate per scalar profile, include the original expression, and compute a symbolic structural cost vector.
 - Strict dominance filtering over AST-node count, transcendental operator count, EML operator count and AST depth.
 - A hard claim boundary: frontier_is_complete is always false because finitely many scalar profiles cannot guarantee discovery of every non-convex/unsupported Pareto point.
+- An auditable finite sample pool containing both retained and dominated candidates, plus completed saturation iteration count and egg Runner stop reason.
 - Fail-closed validation of empty/duplicate profile names, zero AST-node weight and zero saturation limit.
 
 ## Regression fixture
@@ -22,6 +23,12 @@ For the expression (ln x), existing rewrite rules also expose the EML-native exp
 The input (ln x) is structurally smaller and has one transcendental operator. The EML-native form has more AST nodes and EML operators but no transcendental operator. Neither dominates the other under the declared structural vector, so both should survive the sampled frontier.
 
 This is a regression of extraction choice diversity, not a proof that the rewrite is universally valid over every real/complex domain or singularity. The rewrite system's existing EML assumptions remain unchanged.
+
+## Audit and regression controls
+
+The returned report keeps every distinct sampled expression before dominance filtering. This is tested with `(mul 1 x)`: the original input remains in `sampled_candidates` but is removed from the frontier because the identity-reduced `x` structurally dominates it. The report also records the number of saturation iterations and the Runner stop reason, which helps distinguish saturation from a configured iteration limit.
+
+These fields audit only the candidate pool that this profile sweep actually sampled; they do not turn the finite sample into a complete frontier or a mathematical proof.
 
 ## Why this is the right first integration
 
