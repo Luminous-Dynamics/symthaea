@@ -1243,11 +1243,12 @@ pub fn build_hoeffding_bounded_problem(
 
         let mut count_sum = 0usize;
         for count in stratum.counts_by_outcome.values() {
-            count_sum = count_sum.checked_add(*count).ok_or(
-                CouplingError::InvalidCalibrationReceipt(
-                    "calibration outcome-count sum overflow",
-                ),
-            )?;
+            count_sum =
+                count_sum
+                    .checked_add(*count)
+                    .ok_or(CouplingError::InvalidCalibrationReceipt(
+                        "calibration outcome-count sum overflow",
+                    ))?;
         }
         if count_sum != stratum.sample_size {
             return Err(CouplingError::InvalidCalibrationReceipt(
@@ -1341,8 +1342,8 @@ pub fn build_hoeffding_bounded_problem(
                 "iid-independent-sampling-units-within-each-source-state-stratum".into(),
             strata: receipt_strata,
             simultaneous_scope_sha256: config.simultaneous_scope_sha256,
-            multiplicity_method_id:
-                "bonferroni-union-bound-over-source-state-outcome-cells-v1".into(),
+            multiplicity_method_id: "bonferroni-union-bound-over-source-state-outcome-cells-v1"
+                .into(),
             nominal_simultaneous_coverage: config.nominal_simultaneous_coverage,
         },
     };
@@ -1958,20 +1959,13 @@ mod tests {
                 BTreeMap::from([("H0".into(), 1.0), ("H1".into(), 0.0)]),
             ),
         ]);
-        let stratum = |source_id: &str,
-                       state_id: &str,
-                       n: usize,
-                       zero: usize,
-                       one: usize| {
+        let stratum = |source_id: &str, state_id: &str, n: usize, zero: usize, one: usize| {
             MultinomialCalibrationStratumCounts {
                 source_id: source_id.into(),
                 state_id: state_id.into(),
                 sample_size: n,
                 sampling_unit_id: "independent-episode-v1".into(),
-                counts_by_outcome: BTreeMap::from([
-                    ("zero".into(), zero),
-                    ("one".into(), one),
-                ]),
+                counts_by_outcome: BTreeMap::from([("zero".into(), zero), ("one".into(), one)]),
             }
         };
         let counts = vec![
@@ -2067,8 +2061,7 @@ mod tests {
         assert_eq!(constructed.probability_cell_count, 8);
         assert!((constructed.familywise_alpha - 0.05).abs() < TOLERANCE);
         assert!(
-            (constructed.guaranteed_simultaneous_coverage_lower_bound - 0.95).abs()
-                < TOLERANCE
+            (constructed.guaranteed_simultaneous_coverage_lower_bound - 0.95).abs() < TOLERANCE
         );
         let expected_n40 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 40.0)).sqrt();
         let expected_n60 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 60.0)).sqrt();
@@ -2082,18 +2075,19 @@ mod tests {
         assert_eq!(constructed.problem.calibration.strata.len(), 4);
         assert_eq!(constructed.problem.sources.len(), 2);
 
-        let a_h0_zero = constructed.problem.sources[0].outcomes[0]
-            .bounds_by_state["H0"];
+        let a_h0_zero = constructed.problem.sources[0].outcomes[0].bounds_by_state["H0"];
         let expected_a_h0 = 8.0 / 40.0;
         assert!((a_h0_zero.lower - (expected_a_h0 - expected_n40).max(0.0)).abs() < TOLERANCE);
         assert!((a_h0_zero.upper - (expected_a_h0 + expected_n40).min(1.0)).abs() < TOLERANCE);
 
         let policy = policy_using_source_a();
         let evaluated =
-            evaluate_policy_robust_with_marginal_intervals(&constructed.problem, &policy)
-                .unwrap();
+            evaluate_policy_robust_with_marginal_intervals(&constructed.problem, &policy).unwrap();
         assert!(evaluated.worst_case_expected_loss.is_finite());
-        assert_eq!(evaluated.calibration.strata, constructed.problem.calibration.strata);
+        assert_eq!(
+            evaluated.calibration.strata,
+            constructed.problem.calibration.strata
+        );
     }
 
     #[test]
@@ -2168,14 +2162,7 @@ mod tests {
         let (states, sources, actions, losses, counts, mut config) = hoeffding_inputs();
         config.nominal_simultaneous_coverage = 1.0;
         assert!(matches!(
-            build_hoeffding_bounded_problem(
-                states,
-                sources,
-                actions,
-                losses,
-                counts,
-                config
-            ),
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
             Err(CouplingError::InvalidCalibrationCoverage(_))
         ));
 
