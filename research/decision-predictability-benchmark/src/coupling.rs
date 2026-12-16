@@ -95,11 +95,53 @@ pub struct MarginalCalibrationReceipt {
     pub calibration_id: String,
     pub method_id: String,
     pub dataset_sha256: String,
+    /// Declared assumption required by the interval construction.
+    pub sampling_assumption_id: String,
     /// Exactly one declared calibration stratum for each source × state pair.
     pub strata: Vec<CalibrationStratum>,
     pub simultaneous_scope_sha256: String,
     pub multiplicity_method_id: String,
     pub nominal_simultaneous_coverage: f64,
+}
+
+/// Outcome alphabet for one calibration source. Outcome order is preserved and
+/// defines the source's coordinate order in joint signal profiles.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SourceOutcomeDefinition {
+    pub source_id: String,
+    pub outcome_ids: Vec<String>,
+}
+
+/// Observed counts for one source/state calibration stratum.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MultinomialCalibrationStratumCounts {
+    pub source_id: String,
+    pub state_id: String,
+    pub sample_size: usize,
+    pub sampling_unit_id: String,
+    pub counts_by_outcome: BTreeMap<String, usize>,
+}
+
+/// Inputs needed to construct simultaneous Hoeffding/union-bound intervals.
+/// The IID assumption is a caller attestation; the builder does not inspect
+/// the data-collection process.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoeffdingCalibrationConfig {
+    pub calibration_id: String,
+    pub dataset_sha256: String,
+    pub simultaneous_scope_sha256: String,
+    pub nominal_simultaneous_coverage: f64,
+    pub iid_sampling_assumption_attested: bool,
+}
+
+/// Reproducible output of the finite-sample interval construction.
+#[derive(Clone, Debug, PartialEq)]
+pub struct HoeffdingIntervalConstruction {
+    pub problem: BoundedCouplingProblem,
+    pub probability_cell_count: usize,
+    pub familywise_alpha: f64,
+    pub maximum_half_width: f64,
+    pub guaranteed_simultaneous_coverage_lower_bound: f64,
 }
 
 /// Robust coupling problem when each source marginal is known only within
@@ -821,6 +863,7 @@ fn validate_calibration_receipt(
 ) -> Result<(), CouplingError> {
     valid_id(&receipt.calibration_id, "calibration")?;
     valid_id(&receipt.method_id, "calibration method")?;
+    valid_id(&receipt.sampling_assumption_id, "sampling assumption")?;
     valid_id(&receipt.multiplicity_method_id, "multiplicity method")?;
     if !receipt.nominal_simultaneous_coverage.is_finite()
         || !(0.0..1.0).contains(&receipt.nominal_simultaneous_coverage)
@@ -1538,6 +1581,7 @@ mod tests {
             calibration_id: "calibration-test-v1".into(),
             method_id: "simultaneous-clopper-pearson-v1".into(),
             dataset_sha256: "a".repeat(64),
+            sampling_assumption_id: "iid-independent-units-v1".into(),
             strata: vec![
                 CalibrationStratum {
                     source_id: "A".into(),
