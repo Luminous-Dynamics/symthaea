@@ -12,6 +12,7 @@
 // Core brain modules (self-contained, verified working)
 pub mod actor_model;
 pub mod prefrontal;
+pub mod social_calibration;
 pub mod social_coherence;
 
 pub mod affective_bridge;
@@ -29,4 +30,10 @@ pub use prefrontal::{
 };
 pub use social_coherence::{
     MentalModel, Relationship, RelationshipType, SocialCoherence, SocialCoherenceConfig,
+};
+
+// Outcome-verified social forecast calibration (separate from relationship trust).
+pub use social_calibration::{
+    CalibrationAssessment, CalibrationDisposition, CalibrationError, CalibrationPolicy,
+    CalibrationSummary, SocialPredictionCalibration,
 };

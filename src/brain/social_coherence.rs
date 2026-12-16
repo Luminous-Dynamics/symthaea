@@ -13,6 +13,13 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use symthaea_core::hdc::ContinuousHV;
 
+#[cfg(test)]
+use super::social_calibration::CalibrationDisposition;
+use super::social_calibration::{
+    CalibrationAssessment, CalibrationError, CalibrationPolicy, CalibrationSummary,
+    SocialPredictionCalibration,
+};
+
 /// Configuration for social coherence
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SocialCoherenceConfig {
@@ -53,7 +60,8 @@ pub struct MentalModel {
     pub intentions: ContinuousHV,
     /// Estimated emotional state
     pub emotional_state: EmotionalState,
-    /// Confidence in this model
+    /// Heuristic familiarity/representation confidence; NOT a calibrated probability.
+    /// Use SocialPredictionCalibration for outcome-verified forecast calibration.
     pub confidence: f32,
     /// Last update timestamp
     pub last_updated: u64,
@@ -165,7 +173,7 @@ pub struct SocialReasoningResult {
     pub recommended_action: String,
     /// Predicted response from other agent
     pub predicted_response: String,
-    /// Confidence in prediction
+    /// Legacy heuristic confidence; NOT a calibrated probability or authorization.
     pub confidence: f32,
     /// Risk assessment
     pub risk: f32,
@@ -190,6 +198,8 @@ pub struct SocialCoherence {
     timestamp: u64,
     /// Statistics
     stats: SocialCoherenceStats,
+    /// Domain-scoped calibration from forecast outcomes; separate from relationship trust.
+    prediction_calibration: SocialPredictionCalibration,
 }
 
 /// Statistics for social coherence
@@ -233,7 +243,21 @@ impl SocialCoherence {
             self_model,
             timestamp: 0,
             stats: SocialCoherenceStats::default(),
+            prediction_calibration: SocialPredictionCalibration::default(),
         }
+    }
+
+    /// Create a social coherence system with an explicit calibration policy.
+    ///
+    /// The policy bounds directed forecast scopes and retained evaluation units.
+    /// Calibration remains separate from relationship trust and authorization.
+    pub fn with_calibration_policy(
+        config: SocialCoherenceConfig,
+        policy: CalibrationPolicy,
+    ) -> Result<Self, CalibrationError> {
+        let mut social_coherence = Self::new(config);
+        social_coherence.prediction_calibration = SocialPredictionCalibration::new(policy)?;
+        Ok(social_coherence)
     }
 
     /// Observe an agent and update mental model
@@ -443,7 +467,11 @@ impl SocialCoherence {
         })
     }
 
-    /// Decide whether to cooperate with an agent
+    /// Legacy relationship heuristic for compatibility only.
+    ///
+    /// This is NOT a permission, identity, safety, or calibrated-reliability check.
+    /// Unknown peers retain the historical true result; high-impact callers need
+    /// explicit typed policy and authorization checks instead.
     pub fn should_cooperate(&self, agent_id: &str) -> bool {
         if let Some(relationship) = self.relationships.get(agent_id) {
             relationship.trust >= self.config.cooperation_threshold
@@ -451,6 +479,55 @@ impl SocialCoherence {
             // Default to cautious cooperation with unknown agents
             true
         }
+    }
+
+    /// Record a directed social forecast and its subsequently observed outcome.
+    ///
+    /// The forecaster and target are separate identities: "self" forecasting a
+    /// peer is not the same record as that peer forecasting someone else.
+    /// Scope must be explicit and versioned (for example, "navigation/v2").
+    /// This measures predictive calibration only; it does not update relationship
+    /// trust, establish evidence independence, or grant cooperation authority.
+    pub fn record_social_forecast_outcome(
+        &mut self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        forecast_probability: f64,
+        occurred: bool,
+    ) -> Result<(), CalibrationError> {
+        self.prediction_calibration.record_outcome(
+            forecaster_id,
+            target_id,
+            scope,
+            evaluation_unit_id,
+            forecast_probability,
+            occurred,
+        )
+    }
+
+    /// Get recent calibration for one directed forecaster-target pair and scope.
+    pub fn social_forecast_calibration(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+    ) -> Option<CalibrationSummary> {
+        self.prediction_calibration
+            .summary(forecaster_id, target_id, scope)
+    }
+
+    /// Assess forecast quality without converting it into trust or permission.
+    #[must_use]
+    pub fn social_forecast_assessment(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+    ) -> CalibrationAssessment {
+        self.prediction_calibration
+            .assess(forecaster_id, target_id, scope)
     }
 
     /// Get mental model for an agent
@@ -711,6 +788,68 @@ mod tests {
 
         // Unknown agent should return None
         assert!(sc.predict_response("nonexistent", &action).is_none());
+    }
+
+    #[test]
+    fn calibration_policy_is_configurable_without_changing_social_defaults() {
+        let policy = CalibrationPolicy {
+            max_scopes: 1,
+            ..CalibrationPolicy::default()
+        };
+        let mut sc =
+            SocialCoherence::with_calibration_policy(SocialCoherenceConfig::default(), policy)
+                .unwrap();
+
+        sc.record_social_forecast_outcome(
+            "self",
+            "peer-a",
+            "navigation/v1",
+            "decision-1",
+            0.9,
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            sc.record_social_forecast_outcome(
+                "self",
+                "peer-b",
+                "navigation/v1",
+                "decision-2",
+                0.9,
+                true,
+            ),
+            Err(CalibrationError::ScopeCapacityExceeded)
+        );
+    }
+
+    #[test]
+    fn directed_forecast_calibration_is_separate_from_relationship_trust() {
+        let mut sc = SocialCoherence::default();
+        assert!(sc.get_relationship("peer").is_none());
+
+        for index in 0..30 {
+            sc.record_social_forecast_outcome(
+                "self",
+                "peer",
+                "navigation/v1",
+                &format!("decision-{index}"),
+                0.9,
+                index < 27,
+            )
+            .unwrap();
+        }
+
+        let assessment = sc.social_forecast_assessment("self", "peer", "navigation/v1");
+        assert!(assessment.meets_policy());
+        assert!(sc.get_relationship("peer").is_none());
+        // Preserve the legacy API's historical behavior; it is not authorization.
+        assert!(sc.should_cooperate("peer"));
+        // The reverse direction has no observations and must remain distinct.
+        assert_eq!(
+            sc.social_forecast_assessment("peer", "self", "navigation/v1")
+                .disposition,
+            CalibrationDisposition::NoData
+        );
     }
 
     #[test]
