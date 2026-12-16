@@ -138,7 +138,16 @@ pub struct BoundedRobustPolicyEvaluation {
     pub policy_id: String,
     pub worst_case_expected_loss: f64,
     pub calibration: MarginalCalibrationReceipt,
+    /// Exact source/outcome/state bounds used by this evaluation.
+    pub source_marginal_bounds: Vec<IntervalSourceMarginal>,
     pub state_witnesses: Vec<BoundedStateCouplingWitness>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundedOptimalPolicyResult {
+    pub policy: DeterministicPolicy,
+    pub evaluation: BoundedRobustPolicyEvaluation,
+    pub policies_evaluated: u64,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -1165,7 +1174,71 @@ pub fn evaluate_policy_robust_with_marginal_intervals(
         policy_id: policy.policy_id.clone(),
         worst_case_expected_loss: worst_case_expected_loss.clamp(0.0, 1.0),
         calibration: problem.calibration.clone(),
+        source_marginal_bounds: problem.sources.clone(),
         state_witnesses,
+    })
+}
+
+/// Exhaustively optimize deterministic policies under interval-bounded source
+/// marginals. The exact search is limited to the same small policy space as
+/// the point-marginal oracle and rejects oversized searches before enumeration.
+pub fn optimize_bounded_deterministic_policy(
+    problem: &BoundedCouplingProblem,
+) -> Result<BoundedOptimalPolicyResult, CouplingError> {
+    let (_, layout) = validate_bounded_problem(problem)?;
+    let policy_count = checked_pow(
+        problem.action_ids.len() as u64,
+        layout.profiles.len() as u32,
+    )
+    .ok_or(CouplingError::PolicySpaceTooLarge {
+        policies: u64::MAX,
+        maximum: MAX_POLICY_ENUMERATION,
+    })?;
+    if policy_count > MAX_POLICY_ENUMERATION {
+        return Err(CouplingError::PolicySpaceTooLarge {
+            policies: policy_count,
+            maximum: MAX_POLICY_ENUMERATION,
+        });
+    }
+
+    let mut best: Option<(DeterministicPolicy, BoundedRobustPolicyEvaluation)> = None;
+    for encoded in 0..policy_count {
+        let mut digits = encoded;
+        let mut actions = Vec::with_capacity(layout.profiles.len());
+        for _ in 0..layout.profiles.len() {
+            let action_index = (digits % problem.action_ids.len() as u64) as usize;
+            digits /= problem.action_ids.len() as u64;
+            actions.push(problem.action_ids[action_index].clone());
+        }
+        let policy = DeterministicPolicy {
+            policy_id: format!("interval-enumerated-{encoded}"),
+            action_by_joint_profile: actions,
+        };
+        let evaluation =
+            evaluate_policy_robust_with_marginal_intervals(problem, &policy)?;
+        let replace = match &best {
+            None => true,
+            Some((current_policy, current_evaluation)) => {
+                evaluation.worst_case_expected_loss
+                    < current_evaluation.worst_case_expected_loss - TOLERANCE
+                    || ((evaluation.worst_case_expected_loss
+                        - current_evaluation.worst_case_expected_loss)
+                        .abs()
+                        <= TOLERANCE
+                        && policy.action_by_joint_profile < current_policy.action_by_joint_profile)
+            }
+        };
+        if replace {
+            best = Some((policy, evaluation));
+        }
+    }
+
+    let (policy, evaluation) =
+        best.ok_or(CouplingError::EmptyCollection("interval-bounded policies"))?;
+    Ok(BoundedOptimalPolicyResult {
+        policy,
+        evaluation,
+        policies_evaluated: policy_count,
     })
 }
 
@@ -1563,6 +1636,23 @@ mod tests {
         );
         assert_eq!(bounded.state_witnesses.len(), point.state_witnesses.len());
         assert_eq!(bounded.calibration, bounded_problem.calibration);
+    }
+
+    #[test]
+    fn degenerate_interval_policy_search_matches_point_marginal_search() {
+        let point_problem = binary_problem();
+        let bounded_problem = bounded_from_point(&point_problem, 0.0);
+        let point = optimize_deterministic_policy(&point_problem).unwrap();
+        let bounded = optimize_bounded_deterministic_policy(&bounded_problem).unwrap();
+
+        assert_eq!(point.policies_evaluated, bounded.policies_evaluated);
+        assert!(
+            (point.evaluation.worst_case_expected_loss
+                - bounded.evaluation.worst_case_expected_loss)
+                .abs()
+                < WITNESS_TOLERANCE
+        );
+        assert_eq!(bounded.evaluation.source_marginal_bounds, bounded_problem.sources);
     }
 
     #[test]
