@@ -640,100 +640,115 @@ fn sample_sd(values: &[f64]) -> f64 {
 
 fn run() {
     println!(
-        "policy,metabolic_load,prune_threshold,psi_threshold,seeds,mean_brier,mean_log_loss,coverage,stale_latest_error_rate,distinct_evidence_ids_per_answer,corrupt_query_answer_rate,mean_retained_records,mean_retained_serialized_bytes,mean_corrupt_records_retained,mean_stale_old_without_correction,mean_reported_total_evicted,mean_physical_pruned"
+        "policy,admission_mode,metabolic_load,prune_threshold,psi_threshold,seeds,mean_admitted_records,mean_rejected_records,mean_retained_records,mean_retained_serialized_bytes,mean_brier,mean_log_loss,coverage,stale_latest_error_rate,distinct_evidence_ids_per_answer,corrupt_query_answer_rate,mean_corrupt_records_retained,mean_stale_old_without_correction,mean_total_evicted_before_prune,mean_total_evicted_after_prune,mean_physical_pruned"
     );
 
     for load in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
-        let mut trusted_briers = Vec::new();
-        let mut raw_briers = Vec::new();
-        let mut raw_log_losses = Vec::new();
-        let mut raw_coverages = Vec::new();
-        let mut raw_stale_errors = Vec::new();
-        let mut raw_evidence_ids = Vec::new();
-        let mut trusted_log_losses = Vec::new();
-        let mut trusted_coverages = Vec::new();
-        let mut stale_errors = Vec::new();
-        let mut evidence_ids = Vec::new();
-        let mut corrupt_query_answers = Vec::new();
-        let mut retained_counts = Vec::new();
-        let mut retained_bytes = Vec::new();
-        let mut corrupt_retained = Vec::new();
-        let mut stale_without_correction = Vec::new();
-        let mut reported_evicted = Vec::new();
-        let mut physical_pruned = Vec::new();
+        for (admission_mode, psi_threshold) in [
+            ("production_default_psi", DEFAULT_PSI_THRESHOLD),
+            ("admission_bypassed_diagnostic", 0.0),
+        ] {
+            let mut admitted_counts = Vec::new();
+            let mut rejected_counts = Vec::new();
+            let mut trusted_briers = Vec::new();
+            let mut raw_briers = Vec::new();
+            let mut trusted_log_losses = Vec::new();
+            let mut raw_log_losses = Vec::new();
+            let mut trusted_coverages = Vec::new();
+            let mut raw_coverages = Vec::new();
+            let mut trusted_stale_errors = Vec::new();
+            let mut raw_stale_errors = Vec::new();
+            let mut trusted_evidence_ids = Vec::new();
+            let mut raw_evidence_ids = Vec::new();
+            let mut corrupt_query_answers = Vec::new();
+            let mut retained_counts = Vec::new();
+            let mut retained_bytes = Vec::new();
+            let mut corrupt_retained = Vec::new();
+            let mut stale_without_correction = Vec::new();
+            let mut reported_evicted_before_prune = Vec::new();
+            let mut reported_evicted_after_prune = Vec::new();
+            let mut physical_pruned = Vec::new();
 
-        for seed in 0..SEED_COUNT {
-            let records = build_records(seed);
-            let (mut memory, _) = load_fixture(seed, 0.0, 1_000);
-            let mut coordinator = MemoryCoordinator::default();
-            let removed = coordinator.prune_memories(&mut memory, load);
-            let stored = all_stored(&memory);
-            let selected = retained_records(&memory, &records);
-            let tasks = build_test(seed, &records);
+            for seed in 0..SEED_COUNT {
+                let records = build_records(seed);
+                let (mut memory, admission) = load_fixture(seed, psi_threshold, 1_000);
+                let before_stats = memory.stats();
+                let removed = MemoryCoordinator::default().prune_memories(&mut memory, load);
+                let after_stats = memory.stats();
+                let stored = all_stored(&memory);
+                let selected = retained_records(&memory, &records);
+                let tasks = build_test(seed, &records);
 
-            let trusted = evaluate(&selected, &tasks, true);
-            let raw = evaluate(&selected, &tasks, false);
-            let (corrupt, distinct_ids, stale, _, _) = record_diagnostics(&selected);
-            let bytes = episode_bytes(&stored);
+                let trusted = evaluate(&selected, &tasks, true);
+                let raw = evaluate(&selected, &tasks, false);
+                let (corrupt, _, stale, _, _) = record_diagnostics(&selected);
+                let bytes = episode_bytes(&stored);
 
-            trusted_briers.push(trusted.brier);
-            raw_briers.push(raw.brier);
-            raw_log_losses.push(raw.log_loss);
-            raw_coverages.push(raw.coverage);
-            raw_stale_errors.push(raw.stale_latest_error_rate);
-            raw_evidence_ids.push(raw.mean_distinct_evidence_ids);
-            trusted_log_losses.push(trusted.log_loss);
-            trusted_coverages.push(trusted.coverage);
-            stale_errors.push(trusted.stale_latest_error_rate);
-            evidence_ids.push(trusted.mean_distinct_evidence_ids);
-            corrupt_query_answers.push(raw.corrupt_query_answer_rate);
-            retained_counts.push(stored.len() as f64);
-            retained_bytes.push(bytes as f64);
-            corrupt_retained.push(corrupt as f64);
-            stale_without_correction.push(if stale { 1.0 } else { 0.0 });
-            reported_evicted.push(memory.stats().total_evicted as f64);
-            physical_pruned.push(removed as f64);
-            assert_eq!(distinct_ids, {
-                let mut ids = BTreeSet::new();
-                for record in &selected {
-                    ids.insert(record.evidence_id);
-                }
-                ids.len()
-            });
+                admitted_counts.push(admission.admitted as f64);
+                rejected_counts.push(admission.rejected as f64);
+                trusted_briers.push(trusted.brier);
+                raw_briers.push(raw.brier);
+                trusted_log_losses.push(trusted.log_loss);
+                raw_log_losses.push(raw.log_loss);
+                trusted_coverages.push(trusted.coverage);
+                raw_coverages.push(raw.coverage);
+                trusted_stale_errors.push(trusted.stale_latest_error_rate);
+                raw_stale_errors.push(raw.stale_latest_error_rate);
+                trusted_evidence_ids.push(trusted.mean_distinct_evidence_ids);
+                raw_evidence_ids.push(raw.mean_distinct_evidence_ids);
+                corrupt_query_answers.push(raw.corrupt_query_answer_rate);
+                retained_counts.push(stored.len() as f64);
+                retained_bytes.push(bytes as f64);
+                corrupt_retained.push(corrupt as f64);
+                stale_without_correction.push(if stale { 1.0 } else { 0.0 });
+                reported_evicted_before_prune.push(before_stats.total_evicted as f64);
+                reported_evicted_after_prune.push(after_stats.total_evicted as f64);
+                physical_pruned.push(removed as f64);
+
+                assert_eq!(
+                    after_stats.total_evicted - before_stats.total_evicted,
+                    removed as u64,
+                    "the cumulative total_evicted counter includes explicit prune removals"
+                );
+            }
+
+            let threshold = 0.2 + 0.2 * load as f64;
+            println!(
+                "coordinator_trusted,{admission_mode},{load:.2},{threshold:.3},{psi_threshold:.2},{SEED_COUNT},{:.3},{:.3},{:.3},{:.1},{:.6},{:.6},{:.6},{:.6},{:.6},0.000000,{:.3},{:.3},{:.3},{:.3},{:.3}",
+                mean(&admitted_counts),
+                mean(&rejected_counts),
+                mean(&retained_counts),
+                mean(&retained_bytes),
+                mean(&trusted_briers),
+                mean(&trusted_log_losses),
+                mean(&trusted_coverages),
+                mean(&trusted_stale_errors),
+                mean(&trusted_evidence_ids),
+                mean(&corrupt_retained),
+                mean(&stale_without_correction),
+                mean(&reported_evicted_before_prune),
+                mean(&reported_evicted_after_prune),
+                mean(&physical_pruned),
+            );
+            println!(
+                "coordinator_raw_untrusted,{admission_mode},{load:.2},{threshold:.3},{psi_threshold:.2},{SEED_COUNT},{:.3},{:.3},{:.3},{:.1},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.3},{:.3},{:.3},{:.3},{:.3}",
+                mean(&admitted_counts),
+                mean(&rejected_counts),
+                mean(&retained_counts),
+                mean(&retained_bytes),
+                mean(&raw_briers),
+                mean(&raw_log_losses),
+                mean(&raw_coverages),
+                mean(&raw_stale_errors),
+                mean(&raw_evidence_ids),
+                mean(&corrupt_query_answers),
+                mean(&corrupt_retained),
+                mean(&stale_without_correction),
+                mean(&reported_evicted_before_prune),
+                mean(&reported_evicted_after_prune),
+                mean(&physical_pruned),
+            );
         }
-
-        let threshold = 0.2 + 0.2 * load as f64;
-        println!(
-            "coordinator_trusted,{load:.2},{threshold:.3},{:.2},{SEED_COUNT},{:.6},{:.6},{:.6},{:.6},{:.6},0.000000,{:.3},{:.1},{:.3},{:.3},{:.3},{:.3}",
-            DEFAULT_PSI_THRESHOLD,
-            mean(&trusted_briers),
-            mean(&trusted_log_losses),
-            mean(&trusted_coverages),
-            mean(&stale_errors),
-            mean(&evidence_ids),
-            mean(&retained_counts),
-            mean(&retained_bytes),
-            mean(&corrupt_retained),
-            mean(&stale_without_correction),
-            mean(&reported_evicted),
-            mean(&physical_pruned),
-        );
-        println!(
-            "coordinator_raw_untrusted,{load:.2},{threshold:.3},{:.2},{SEED_COUNT},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.3},{:.1},{:.3},{:.3},{:.3},{:.3}",
-            DEFAULT_PSI_THRESHOLD,
-            mean(&raw_briers),
-            mean(&raw_log_losses),
-            mean(&raw_coverages),
-            mean(&raw_stale_errors),
-            mean(&raw_evidence_ids),
-            mean(&corrupt_query_answers),
-            mean(&retained_counts),
-            mean(&retained_bytes),
-            mean(&corrupt_retained),
-            mean(&stale_without_correction),
-            mean(&reported_evicted),
-            mean(&physical_pruned),
-        );
     }
 }
 
