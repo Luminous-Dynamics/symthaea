@@ -350,7 +350,6 @@ pub struct ExactQueryPlan {
     static_potentials: Vec<ExactFactor>,
     anchors: Vec<ExactFactor>,
     input_kinds: Vec<InputKind>,
-    input_scopes: Vec<Vec<usize>>,
     all_scopes: Vec<Vec<usize>>,
     steps: Vec<EliminationStep>,
     final_ids: Vec<usize>,
@@ -1208,7 +1207,9 @@ mod tests {
         for count in &result.hard_log_completion_counts {
             assert!((*count - (2.0_f64).ln()).abs() < 1e-12);
         }
-        assert_eq!(result.conditional_probabilities, vec![1.0 / 3.0; 3]);
+        for probability in &result.conditional_probabilities {
+            assert!((*probability - 1.0 / 3.0).abs() < 1e-12);
+        }
     }
 
     #[test]
