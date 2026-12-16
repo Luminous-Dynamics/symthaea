@@ -479,7 +479,21 @@ fn migrate_store_v1_to_v2(
     };
 
     for (event_id, target_id, blob) in events {
-        let event: MemoryLifecycleEvent = decode(&blob)?;
+        let mut event: MemoryLifecycleEvent = decode(&blob)?;
+        // v1 allowed a contest event to name the conflicting record without
+        // redundantly listing it in evidence_ids. In v2, make that relation
+        // explicit so all lifecycle references share one provenance path.
+        if let MemoryLifecycleTransition::Contest { conflicting_record_id } =
+            &event.transition
+        {
+            if !event
+                .evidence_ids
+                .iter()
+                .any(|id| id == conflicting_record_id)
+            {
+                event.evidence_ids.push(conflicting_record_id.clone());
+            }
+        }
         event.validate()?;
         if event.event_id != event_id || event.target_record_id != target_id {
             return Err(CognitiveMemoryStoreError::Serialization(
@@ -503,6 +517,11 @@ fn migrate_store_v1_to_v2(
             | MemoryLifecycleTransition::Expire { .. } => {}
         }
         ensure_records_exist(&tx, linked_ids.into_iter())?;
+        let normalized_blob = encode(&event)?;
+        tx.execute(
+            "UPDATE cognitive_memory_lifecycle_events SET event_blob = ?1 WHERE event_id = ?2",
+            params![normalized_blob, event.event_id],
+        )?;
         insert_lifecycle_links(&tx, &event)?;
     }
 
