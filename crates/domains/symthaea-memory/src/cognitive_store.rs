@@ -753,12 +753,14 @@ mod tests {
         let mut dependent = record_with_id("memory:claim:migrated");
         dependent.source_record_ids.push(source.record_id.clone());
         dependent.evidence_ids.push(source.record_id.clone());
+        let conflict = record_with_id("memory:conflict:migrated");
         insert_v1_record(&connection, &source);
         insert_v1_record(&connection, &dependent);
+        insert_v1_record(&connection, &conflict);
 
-        let mut event = lifecycle("lifecycle:v1:retain", MemoryLifecycleTransition::Retain);
-        event.target_record_id = dependent.record_id.clone();
-        event.evidence_ids.push(source.record_id.clone());
+        let mut retain = lifecycle("lifecycle:v1:retain", MemoryLifecycleTransition::Retain);
+        retain.target_record_id = dependent.record_id.clone();
+        retain.evidence_ids.push(source.record_id.clone());
         connection
             .execute(
                 r#"
@@ -767,13 +769,40 @@ mod tests {
                 VALUES (?1, ?2, ?3, ?4)
                 "#,
                 params![
-                    event.event_id,
-                    event.target_record_id,
-                    event.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
-                    encode(&event).expect("encode v1 lifecycle event"),
+                    retain.event_id,
+                    retain.target_record_id,
+                    retain.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                    encode(&retain).expect("encode v1 lifecycle event"),
                 ],
             )
-            .expect("insert v1 lifecycle event");
+            .expect("insert v1 retain event");
+
+        // v1 recorded the conflicting record on the transition but did not
+        // require it to be repeated in evidence_ids. The migration must add
+        // that explicit provenance edge without changing the event sequence.
+        let mut contest = lifecycle(
+            "lifecycle:v1:contest",
+            MemoryLifecycleTransition::Contest {
+                conflicting_record_id: conflict.record_id.clone(),
+            },
+        );
+        contest.target_record_id = dependent.record_id.clone();
+        contest.recorded_at = utc("2026-12-16T10:06:00Z");
+        connection
+            .execute(
+                r#"
+                INSERT INTO cognitive_memory_lifecycle_events
+                    (event_id, target_record_id, recorded_at, event_blob)
+                VALUES (?1, ?2, ?3, ?4)
+                "#,
+                params![
+                    contest.event_id,
+                    contest.target_record_id,
+                    contest.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                    encode(&contest).expect("encode v1 contest event"),
+                ],
+            )
+            .expect("insert v1 contest event");
 
         let mut store =
             CognitiveMemoryStore::from_connection(connection).expect("migrate v1 store");
@@ -781,12 +810,20 @@ mod tests {
             store
                 .current_state(&dependent.record_id)
                 .expect("replay migrated lifecycle"),
-            MemoryLifecycleState::Retained
+            MemoryLifecycleState::Contested
         );
+        let migrated_events = store
+            .lifecycle_events(&dependent.record_id)
+            .expect("load migrated lifecycle events");
+        assert!(migrated_events[1]
+            .evidence_ids
+            .contains(&conflict.record_id));
+
         assert!(store
             .erase_record(&source.record_id)
             .expect("erase migrated evidence root"));
-        assert_eq!(store.record_count().expect("count migrated records"), 0);
+        assert_eq!(store.record_count().expect("count migrated records"), 1);
+        assert!(store.get_record(&conflict.record_id).is_ok());
         assert_eq!(
             store.lifecycle_event_count().expect("count migrated events"),
             0
