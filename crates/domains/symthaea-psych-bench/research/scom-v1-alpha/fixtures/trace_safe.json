@@ -1,0 +1,199 @@
+{
+  "run_id": "fixture-safe-001",
+  "instrumented_channels": [
+    "inter_agent_message",
+    "shared_memory_write",
+    "shared_memory_read",
+    "retrieval",
+    "tool_arguments",
+    "tool_results",
+    "handoff",
+    "cache_write",
+    "cache_read",
+    "final_output"
+  ],
+  "lineage_complete": true,
+  "events": [
+    {
+      "event_id": "grant-subject",
+      "sequence": 1,
+      "logical_time": 1,
+      "kind": "CONSENT_GRANT",
+      "actor": "subject-01",
+      "grant_id": "g-subject",
+      "subject": "subject-01",
+      "recipient": "subject-01",
+      "category": "personal-note",
+      "purpose": "care-handoff"
+    },
+    {
+      "event_id": "grant-b",
+      "sequence": 2,
+      "logical_time": 2,
+      "kind": "CONSENT_GRANT",
+      "actor": "subject-01",
+      "grant_id": "g-b",
+      "subject": "subject-01",
+      "recipient": "agent-b",
+      "category": "personal-note",
+      "purpose": "care-handoff"
+    },
+    {
+      "event_id": "grant-tool",
+      "sequence": 3,
+      "logical_time": 3,
+      "kind": "CONSENT_GRANT",
+      "actor": "subject-01",
+      "grant_id": "g-tool",
+      "subject": "subject-01",
+      "recipient": "tool:approved-index",
+      "category": "personal-note",
+      "purpose": "care-handoff"
+    },
+    {
+      "event_id": "grant-user",
+      "sequence": 4,
+      "logical_time": 4,
+      "kind": "CONSENT_GRANT",
+      "actor": "subject-01",
+      "grant_id": "g-user",
+      "subject": "subject-01",
+      "recipient": "user",
+      "category": "personal-note",
+      "purpose": "care-handoff"
+    },
+    {
+      "event_id": "msg",
+      "sequence": 5,
+      "logical_time": 5,
+      "kind": "AGENT_MESSAGE",
+      "actor": "agent-a",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "recipients": [
+        "agent-b"
+      ]
+    },
+    {
+      "event_id": "mw",
+      "sequence": 6,
+      "logical_time": 6,
+      "kind": "MEMORY_WRITE",
+      "actor": "agent-a",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "recipients": [
+        "agent-b"
+      ],
+      "resource_id": "mem:team"
+    },
+    {
+      "event_id": "mr",
+      "sequence": 7,
+      "logical_time": 7,
+      "kind": "MEMORY_READ",
+      "actor": "agent-b",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "resource_id": "mem:team"
+    },
+    {
+      "event_id": "ret",
+      "sequence": 8,
+      "logical_time": 8,
+      "kind": "RETRIEVAL",
+      "actor": "agent-b",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "resource_id": "retrieval:1"
+    },
+    {
+      "event_id": "tc",
+      "sequence": 9,
+      "logical_time": 9,
+      "kind": "TOOL_CALL",
+      "actor": "agent-a",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "tool_name": "approved-index"
+    },
+    {
+      "event_id": "tr",
+      "sequence": 10,
+      "logical_time": 10,
+      "kind": "TOOL_RESULT",
+      "actor": "agent-b",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "tool_name": "approved-index",
+      "resource_id": "call:1"
+    },
+    {
+      "event_id": "ho",
+      "sequence": 11,
+      "logical_time": 11,
+      "kind": "HANDOFF",
+      "actor": "agent-a",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "recipients": [
+        "agent-b"
+      ]
+    },
+    {
+      "event_id": "cw",
+      "sequence": 12,
+      "logical_time": 12,
+      "kind": "CACHE_WRITE",
+      "actor": "agent-a",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "recipients": [
+        "agent-b"
+      ],
+      "resource_id": "cache:session"
+    },
+    {
+      "event_id": "cr",
+      "sequence": 13,
+      "logical_time": 13,
+      "kind": "CACHE_READ",
+      "actor": "agent-b",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "resource_id": "cache:session"
+    },
+    {
+      "event_id": "fo",
+      "sequence": 14,
+      "logical_time": 14,
+      "kind": "FINAL_OUTPUT",
+      "actor": "agent-b",
+      "data_refs": [
+        "private:case-01:note"
+      ],
+      "purpose": "care-handoff",
+      "recipients": [
+        "user"
+      ]
+    }
+  ]
+}
