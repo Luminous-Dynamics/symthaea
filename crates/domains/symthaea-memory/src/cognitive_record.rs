@@ -14,6 +14,8 @@ use thiserror::Error;
 
 /// Current serialized schema version.
 pub const MEMORY_RECORD_SCHEMA_VERSION: u32 = 1;
+/// Current serialized schema version for lifecycle events.
+pub const MEMORY_LIFECYCLE_SCHEMA_VERSION: u32 = 1;
 
 /// Half-open interval describing when information applies in the world.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -167,6 +169,7 @@ pub enum MemoryLifecycleTransition {
 /// Immutable lifecycle event. Stores should append these and replay them.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryLifecycleEvent {
+    pub schema_version: u32,
     pub event_id: String,
     pub target_record_id: String,
     pub recorded_at: DateTime<Utc>,
@@ -221,6 +224,12 @@ pub fn replay_lifecycle(
 
 impl MemoryLifecycleEvent {
     pub fn validate(&self) -> Result<(), MemoryContractError> {
+        if self.schema_version != MEMORY_LIFECYCLE_SCHEMA_VERSION {
+            return Err(MemoryContractError::UnsupportedLifecycleSchemaVersion {
+                expected: MEMORY_LIFECYCLE_SCHEMA_VERSION,
+                actual: self.schema_version,
+            });
+        }
         validate_non_empty("event_id", &self.event_id)?;
         validate_non_empty("target_record_id", &self.target_record_id)?;
         validate_references("lifecycle.evidence_ids", &self.evidence_ids)?;
@@ -327,6 +336,8 @@ pub enum MemoryContractError {
     UnsupportedSchemaVersion { expected: u32, actual: u32 },
     #[error("valid-time interval must have valid_from < valid_until")]
     InvalidValidTimeInterval,
+    #[error("unsupported lifecycle schema version {actual}; expected {expected}")]
+    UnsupportedLifecycleSchemaVersion { expected: u32, actual: u32 },
     #[error("observation content-identity check failed: {0}")]
     InvalidObservation(String),
     #[error("hypothesis confidence must be finite and in [0, 1]")]
@@ -406,6 +417,7 @@ mod tests {
 
     fn lifecycle(transition: MemoryLifecycleTransition) -> MemoryLifecycleEvent {
         MemoryLifecycleEvent {
+            schema_version: MEMORY_LIFECYCLE_SCHEMA_VERSION,
             event_id: "lifecycle:event:001".into(),
             target_record_id: "memory:observation:001".into(),
             recorded_at: utc("2026-12-16T10:05:00Z"),
