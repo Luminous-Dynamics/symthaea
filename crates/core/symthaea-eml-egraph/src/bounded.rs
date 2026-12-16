@@ -551,8 +551,8 @@ mod tests {
         // geometry only; it does not claim that these three expressions are
         // equivalent under the production EML rewrite theory.
         let expressions = [
-            "(eml (eml (eml x x) x) x)", // (7 nodes, 0 trans, 3 EML, depth 4)
-            "(eml (mul (eml (exp x) x) x) x)", // (8 nodes, 1 trans, 2 EML, depth 5)
+            "(eml (eml (eml x x) x) x)",         // (7 nodes, 0 trans, 3 EML, depth 4)
+            "(eml (mul (eml (exp x) x) x) x)",   // (8 nodes, 1 trans, 2 EML, depth 5)
             "(mul (mul x x) (mul (mul x x) x))", // (9 nodes, 0 trans, 0 EML, depth 4)
         ];
         let mut egraph = EGraph::<SymbolLang, ()>::default();
@@ -577,8 +577,7 @@ mod tests {
             max_ast_depth: 5,
             max_generated_terms: 100_000,
         };
-        let report =
-            extract_exact_bounded_pareto(&runner, root, &grammar, bounded).unwrap();
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar, bounded).unwrap();
 
         assert!(report.enumeration_complete);
         assert_eq!(report.matching_root_class_count, 3);
@@ -594,15 +593,30 @@ mod tests {
         let b = candidate(expressions[1]);
         let c = candidate(expressions[2]);
         assert_eq!(
-            (a.costs.ast_nodes, a.costs.transcendental_operators, a.costs.eml_operators, a.costs.ast_depth),
+            (
+                a.costs.ast_nodes,
+                a.costs.transcendental_operators,
+                a.costs.eml_operators,
+                a.costs.ast_depth
+            ),
             (7, 0, 3, 4)
         );
         assert_eq!(
-            (b.costs.ast_nodes, b.costs.transcendental_operators, b.costs.eml_operators, b.costs.ast_depth),
+            (
+                b.costs.ast_nodes,
+                b.costs.transcendental_operators,
+                b.costs.eml_operators,
+                b.costs.ast_depth
+            ),
             (8, 1, 2, 5)
         );
         assert_eq!(
-            (c.costs.ast_nodes, c.costs.transcendental_operators, c.costs.eml_operators, c.costs.ast_depth),
+            (
+                c.costs.ast_nodes,
+                c.costs.transcendental_operators,
+                c.costs.eml_operators,
+                c.costs.ast_depth
+            ),
             (9, 0, 0, 4)
         );
 
@@ -610,12 +624,13 @@ mod tests {
         // B a weighted-sum minimizer: B <= A implies eml_weight >=
         // ast_weight + trans_weight, while B <= C implies
         // trans_weight + 2*eml_weight <= ast_weight. These are incompatible.
-        let scalar_score = |costs: &ExpressionCostVector, profile: &super::super::pareto::ParetoCostProfile| {
-            u128::from(costs.ast_nodes) * u128::from(profile.ast_node_weight)
-                + u128::from(costs.transcendental_operators)
-                    * u128::from(profile.transcendental_operator_weight)
-                + u128::from(costs.eml_operators) * u128::from(profile.eml_operator_weight)
-        };
+        let scalar_score =
+            |costs: &ExpressionCostVector, profile: &super::super::pareto::ParetoCostProfile| {
+                u128::from(costs.ast_nodes) * u128::from(profile.ast_node_weight)
+                    + u128::from(costs.transcendental_operators)
+                        * u128::from(profile.transcendental_operator_weight)
+                    + u128::from(costs.eml_operators) * u128::from(profile.eml_operator_weight)
+            };
         let profiles = [
             super::super::pareto::ParetoCostProfile::compact(),
             super::super::pareto::ParetoCostProfile::eml_native(),
