@@ -1,3 +1,6 @@
+//! Workspace note: the root Cargo glob excludes legacy example/source-only
+//! directories that do not contain package manifests; the production adapter
+//! stays inside the real symthaea-memory package.
 //! ORSE E04 production-path adapter.
 //!
 //! This example exercises the real symthaea-memory admission, pruning,
