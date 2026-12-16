@@ -1052,6 +1052,311 @@ fn validate_bounded_problem(
     Ok((representative_problem, layout))
 }
 
+/// Build simultaneous, finite-sample Hoeffding intervals from multinomial
+/// calibration counts.
+///
+/// For each source × state × outcome cell, the empirical frequency receives a
+/// two-sided Hoeffding radius
+///
+///     epsilon = sqrt(ln(2 K / alpha) / (2 n))
+///
+/// where K is the total number of probability cells and alpha is the declared
+/// familywise error budget. A union bound gives simultaneous coverage at least
+/// 1 - alpha, conditional on independent, identically distributed sampling
+/// units within each source/state stratum. No independence across cells or
+/// strata is required for the union bound.
+///
+/// The IID assumption is caller-attested and cannot be verified from counts.
+/// This is a conservative distribution-free baseline; clustered, temporal,
+/// adaptive, or weighted sampling requires a different qualified method.
+pub fn build_hoeffding_bounded_problem(
+    states: Vec<StatePrior>,
+    source_definitions: Vec<SourceOutcomeDefinition>,
+    action_ids: Vec<String>,
+    loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
+    calibration_strata: Vec<MultinomialCalibrationStratumCounts>,
+    config: HoeffdingCalibrationConfig,
+) -> Result<HoeffdingIntervalConstruction, CouplingError> {
+    if !config.iid_sampling_assumption_attested {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "IID sampling-unit assumption must be explicitly attested",
+        ));
+    }
+    valid_id(&config.calibration_id, "calibration")?;
+    if !is_sha256_hex(&config.dataset_sha256)
+        || !is_sha256_hex(&config.simultaneous_scope_sha256)
+    {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "dataset and simultaneous-scope digests must be SHA-256 hex",
+        ));
+    }
+    if !config.nominal_simultaneous_coverage.is_finite()
+        || !(0.0..1.0).contains(&config.nominal_simultaneous_coverage)
+    {
+        return Err(CouplingError::InvalidCalibrationCoverage(
+            config.nominal_simultaneous_coverage,
+        ));
+    }
+    if states.is_empty() || source_definitions.is_empty() {
+        return Err(CouplingError::EmptyCollection(
+            "states and source definitions are required",
+        ));
+    }
+    if states.len() > MAX_STATES {
+        return Err(CouplingError::TooMany {
+            field: "states",
+            count: states.len(),
+            maximum: MAX_STATES,
+        });
+    }
+    if source_definitions.len() > MAX_SOURCES {
+        return Err(CouplingError::TooMany {
+            field: "sources",
+            count: source_definitions.len(),
+            maximum: MAX_SOURCES,
+        });
+    }
+    if action_ids.is_empty() || action_ids.len() > MAX_ACTIONS {
+        return Err(CouplingError::TooMany {
+            field: "actions",
+            count: action_ids.len(),
+            maximum: MAX_ACTIONS,
+        });
+    }
+
+    let mut state_ids = BTreeSet::new();
+    for state in &states {
+        valid_id(&state.state_id, "state")?;
+        if !state_ids.insert(state.state_id.as_str()) {
+            return Err(CouplingError::DuplicateIdentifier {
+                field: "state",
+                id: state.state_id.clone(),
+            });
+        }
+    }
+
+    let mut source_ids = BTreeSet::new();
+    let mut probability_cell_count = 0usize;
+    let mut outcome_ids_by_source = BTreeMap::<String, BTreeSet<String>>::new();
+    for source in &source_definitions {
+        valid_id(&source.source_id, "source")?;
+        if !source_ids.insert(source.source_id.as_str()) {
+            return Err(CouplingError::DuplicateIdentifier {
+                field: "source",
+                id: source.source_id.clone(),
+            });
+        }
+        if source.outcome_ids.is_empty() {
+            return Err(CouplingError::EmptyCollection("source outcomes"));
+        }
+        if source.outcome_ids.len() > MAX_OUTCOMES_PER_SOURCE {
+            return Err(CouplingError::TooMany {
+                field: "outcomes per source",
+                count: source.outcome_ids.len(),
+                maximum: MAX_OUTCOMES_PER_SOURCE,
+            });
+        }
+        let mut outcome_ids = BTreeSet::new();
+        for outcome_id in &source.outcome_ids {
+            valid_id(outcome_id, "outcome")?;
+            if !outcome_ids.insert(outcome_id.clone()) {
+                return Err(CouplingError::DuplicateIdentifier {
+                    field: "outcome",
+                    id: outcome_id.clone(),
+                });
+            }
+        }
+        let source_cells = source
+            .outcome_ids
+            .len()
+            .checked_mul(states.len())
+            .ok_or(CouplingError::InvalidCalibrationReceipt(
+                "probability-cell count overflow",
+            ))?;
+        probability_cell_count = probability_cell_count
+            .checked_add(source_cells)
+            .ok_or(CouplingError::InvalidCalibrationReceipt(
+                "probability-cell count overflow",
+            ))?;
+        outcome_ids_by_source.insert(source.source_id.clone(), outcome_ids);
+    }
+    if probability_cell_count == 0 {
+        return Err(CouplingError::EmptyCollection("probability cells"));
+    }
+
+    let expected_strata = source_definitions
+        .len()
+        .checked_mul(states.len())
+        .ok_or(CouplingError::InvalidCalibrationReceipt(
+            "calibration stratum count overflow",
+        ))?;
+    if calibration_strata.len() != expected_strata {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "exactly one count stratum is required per source × state pair",
+        ));
+    }
+
+    let alpha = 1.0 - config.nominal_simultaneous_coverage;
+    if !alpha.is_finite() || alpha <= 0.0 {
+        return Err(CouplingError::InvalidCalibrationCoverage(
+            config.nominal_simultaneous_coverage,
+        ));
+    }
+    let log_term = (2.0 * probability_cell_count as f64 / alpha).ln();
+    if !log_term.is_finite() || log_term <= 0.0 {
+        return Err(CouplingError::NumericalFailure(
+            "invalid Hoeffding logarithm",
+        ));
+    }
+
+    let mut observed_counts =
+        BTreeMap::<(String, String), MultinomialCalibrationStratumCounts>::new();
+    for stratum in calibration_strata {
+        valid_id(&stratum.source_id, "calibration source")?;
+        valid_id(&stratum.state_id, "calibration state")?;
+        valid_id(&stratum.sampling_unit_id, "sampling unit")?;
+        if !source_ids.contains(stratum.source_id.as_str())
+            || !state_ids.contains(stratum.state_id.as_str())
+        {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "calibration counts reference unknown source or state",
+            ));
+        }
+        if stratum.sample_size == 0 {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "calibration stratum sample size must be positive",
+            ));
+        }
+
+        let expected_outcomes = outcome_ids_by_source
+            .get(&stratum.source_id)
+            .ok_or(CouplingError::InvalidCalibrationReceipt(
+                "missing source outcome definition",
+            ))?;
+        let observed_outcomes: BTreeSet<String> =
+            stratum.counts_by_outcome.keys().cloned().collect();
+        if &observed_outcomes != expected_outcomes {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "counts must contain exactly the declared outcome IDs",
+            ));
+        }
+
+        let mut count_sum = 0usize;
+        for count in stratum.counts_by_outcome.values() {
+            count_sum = count_sum.checked_add(*count).ok_or(
+                CouplingError::InvalidCalibrationReceipt(
+                    "calibration outcome-count sum overflow",
+                ),
+            )?;
+        }
+        if count_sum != stratum.sample_size {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "outcome counts must sum exactly to stratum sample size",
+            ));
+        }
+
+        let key = (stratum.source_id.clone(), stratum.state_id.clone());
+        if observed_counts.insert(key, stratum).is_some() {
+            return Err(CouplingError::InvalidCalibrationReceipt(
+                "duplicate source × state calibration count stratum",
+            ));
+        }
+    }
+
+    let mut interval_sources = Vec::with_capacity(source_definitions.len());
+    let mut receipt_strata = Vec::with_capacity(expected_strata);
+    let mut maximum_half_width = 0.0_f64;
+
+    for source in &source_definitions {
+        let mut interval_outcomes = Vec::with_capacity(source.outcome_ids.len());
+        for outcome_id in &source.outcome_ids {
+            let mut bounds_by_state = BTreeMap::new();
+            for state in &states {
+                let stratum = observed_counts
+                    .get(&(source.source_id.clone(), state.state_id.clone()))
+                    .ok_or(CouplingError::InvalidCalibrationReceipt(
+                        "missing source × state calibration count stratum",
+                    ))?;
+                let count = stratum.counts_by_outcome[outcome_id];
+                if count > stratum.sample_size {
+                    return Err(CouplingError::InvalidCalibrationReceipt(
+                        "outcome count exceeds calibration sample size",
+                    ));
+                }
+                let estimate = count as f64 / stratum.sample_size as f64;
+                let half_width = (log_term / (2.0 * stratum.sample_size as f64)).sqrt();
+                if !estimate.is_finite() || !half_width.is_finite() {
+                    return Err(CouplingError::NumericalFailure(
+                        "non-finite Hoeffding estimate or radius",
+                    ));
+                }
+                maximum_half_width = maximum_half_width.max(half_width);
+                bounds_by_state.insert(
+                    state.state_id.clone(),
+                    ProbabilityInterval {
+                        lower: (estimate - half_width).max(0.0),
+                        upper: (estimate + half_width).min(1.0),
+                    },
+                );
+            }
+            interval_outcomes.push(IntervalMarginalOutcome {
+                outcome_id: outcome_id.clone(),
+                bounds_by_state,
+            });
+        }
+        interval_sources.push(IntervalSourceMarginal {
+            source_id: source.source_id.clone(),
+            outcomes: interval_outcomes,
+        });
+    }
+
+    // Preserve the supplied count-stratum sample sizes and sampling-unit
+    // declarations in a stable source-major/state-major receipt order.
+    for source in &source_definitions {
+        for state in &states {
+            let stratum = observed_counts
+                .get(&(source.source_id.clone(), state.state_id.clone()))
+                .ok_or(CouplingError::InvalidCalibrationReceipt(
+                    "missing source × state calibration count stratum",
+                ))?;
+            receipt_strata.push(CalibrationStratum {
+                source_id: source.source_id.clone(),
+                state_id: state.state_id.clone(),
+                sample_size: stratum.sample_size,
+                sampling_unit_id: stratum.sampling_unit_id.clone(),
+            });
+        }
+    }
+
+    let bounded_problem = BoundedCouplingProblem {
+        states,
+        sources: interval_sources,
+        action_ids,
+        loss_by_action_state,
+        calibration: MarginalCalibrationReceipt {
+            calibration_id: config.calibration_id,
+            method_id: "hoeffding-simultaneous-marginals-v1".into(),
+            dataset_sha256: config.dataset_sha256,
+            sampling_assumption_id:
+                "iid-independent-sampling-units-within-each-source-state-stratum".into(),
+            strata: receipt_strata,
+            simultaneous_scope_sha256: config.simultaneous_scope_sha256,
+            multiplicity_method_id:
+                "bonferroni-union-bound-over-source-state-outcome-cells-v1".into(),
+            nominal_simultaneous_coverage: config.nominal_simultaneous_coverage,
+        },
+    };
+    validate_bounded_problem(&bounded_problem)?;
+
+    Ok(HoeffdingIntervalConstruction {
+        problem: bounded_problem,
+        probability_cell_count,
+        familywise_alpha: alpha,
+        maximum_half_width,
+        guaranteed_simultaneous_coverage_lower_bound: 1.0 - alpha,
+    })
+}
+
 fn solve_state_bounded_coupling(
     problem: &BoundedCouplingProblem,
     layout: &Layout,
