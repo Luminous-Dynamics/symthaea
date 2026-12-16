@@ -108,6 +108,13 @@ pub struct BoundedParetoReport {
     pub equivalent_candidates: Vec<BoundedParetoCandidate>,
     pub enumerated_expression_count: usize,
     pub matching_root_class_count: usize,
+    /// Exact finite grammar used to generate the candidate universe.
+    pub grammar: BoundedExpressionGrammar,
+    /// Canonical root-class ID within this specific Runner snapshot.
+    pub root_eclass_id: usize,
+    pub egraph_enode_count: usize,
+    pub egraph_class_count: usize,
+    pub runner_iterations_completed: usize,
     pub max_ast_nodes: usize,
     pub max_ast_depth: usize,
     pub max_generated_terms: usize,
@@ -403,6 +410,11 @@ pub fn extract_exact_bounded_pareto(
         matching_root_class_count: equivalent_candidates.len(),
         equivalent_candidates,
         enumerated_expression_count: generated_count,
+        grammar: grammar.clone(),
+        root_eclass_id: usize::from(canonical_root),
+        egraph_enode_count: runner.egraph.total_size(),
+        egraph_class_count: runner.egraph.number_of_classes(),
+        runner_iterations_completed: runner.iterations.len(),
         max_ast_nodes: limits.max_ast_nodes,
         max_ast_depth: limits.max_ast_depth,
         max_generated_terms: limits.max_generated_terms,
@@ -456,6 +468,10 @@ mod tests {
         assert!(report.exact_within_bounded_grammar);
         assert_eq!(report.matching_root_class_count, 2);
         assert_eq!(report.frontier.len(), 2);
+        assert_eq!(report.grammar, grammar());
+        assert_eq!(report.egraph_enode_count, runner.egraph.total_size());
+        assert_eq!(report.egraph_class_count, runner.egraph.number_of_classes());
+        assert_eq!(report.runner_iterations_completed, runner.iterations.len());
         assert!(report.frontier.iter().any(|candidate| candidate.expression == "(exp x)"));
 
         // Compare the profile-sampled result to the exact bounded reference.
