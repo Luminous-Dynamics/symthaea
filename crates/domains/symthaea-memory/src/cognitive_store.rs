@@ -7,14 +7,14 @@
 
 use std::path::Path;
 
-use chrono::SecondsFormat;
+use chrono::{DateTime, SecondsFormat, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Serialize, de::DeserializeOwned};
 use thiserror::Error;
 
 use crate::cognitive_record::{
     EvidenceLinkedMemoryRecord, MemoryContractError, MemoryLifecycleEvent, MemoryLifecycleState,
-    replay_lifecycle,
+    replay_lifecycle, replay_lifecycle_as_of,
 };
 
 const STORE_SCHEMA_VERSION: i64 = 2;
@@ -104,6 +104,13 @@ pub enum CognitiveMemoryStoreError {
     LinkedRecordNotFound(String),
     #[error("unsupported cognitive memory store schema {actual}; expected {expected}")]
     UnsupportedStoreSchema { expected: i64, actual: i64 },
+}
+
+/// A record plus its lifecycle state reconstructed at a requested knowledge time.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TemporalMemoryView {
+    pub record: EvidenceLinkedMemoryRecord,
+    pub lifecycle_state: MemoryLifecycleState,
 }
 
 /// A small persistent store for typed cognitive records and append-only lifecycle events.
@@ -298,6 +305,63 @@ impl CognitiveMemoryStore {
         let record = self.get_record(record_id)?;
         let events = load_events(&self.connection, &record.record_id)?;
         Ok(replay_lifecycle(&record, &events)?)
+    }
+
+    /// Retrieve records that were valid at a world time and known by a system time.
+    ///
+    /// Both times are explicit:
+    /// - `valid_at` selects when the represented fact applied in the world.
+    /// - `known_at` selects which records and lifecycle events Symthaea had
+    ///   recorded by that point.
+    ///
+    /// The returned lifecycle state is reconstructed as of `known_at`.
+    /// Contested and terminal states are returned explicitly; callers must not
+    /// treat a contested or superseded record as settled current knowledge.
+    pub fn records_valid_at(
+        &self,
+        valid_at: &DateTime<Utc>,
+        known_at: &DateTime<Utc>,
+    ) -> Result<Vec<TemporalMemoryView>, CognitiveMemoryStoreError> {
+        let valid_at_text = valid_at.to_rfc3339_opts(SecondsFormat::Nanos, true);
+        let known_at_text = known_at.to_rfc3339_opts(SecondsFormat::Nanos, true);
+
+        let rows: Vec<(String, Vec<u8>)> = {
+            let mut statement = self.connection.prepare(
+                r#"
+                SELECT record_id, record_blob
+                FROM cognitive_memory_records
+                WHERE recorded_at <= ?1
+                  AND (valid_from IS NULL OR valid_from <= ?2)
+                  AND (valid_until IS NULL OR valid_until > ?2)
+                ORDER BY recorded_at ASC, record_id ASC
+                "#,
+            )?;
+            let mapped = statement.query_map(
+                params![known_at_text, valid_at_text],
+                |row| Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?)),
+            )?;
+            mapped.collect::<Result<Vec<_>, _>>()?
+        };
+
+        let mut views = Vec::with_capacity(rows.len());
+        for (record_id, blob) in rows {
+            let record: EvidenceLinkedMemoryRecord = decode(&blob)?;
+            record.validate()?;
+            if record.record_id != record_id {
+                return Err(CognitiveMemoryStoreError::Serialization(
+                    "record key does not match its serialized record ID".into(),
+                ));
+            }
+
+            let events = load_events(&self.connection, &record_id)?;
+            let lifecycle_state = replay_lifecycle_as_of(&record, &events, known_at)?;
+            views.push(TemporalMemoryView {
+                record,
+                lifecycle_state,
+            });
+        }
+
+        Ok(views)
     }
 
     /// Erase a record and its lifecycle events for an explicit privacy/deletion request.
@@ -934,6 +998,97 @@ mod tests {
         assert_eq!(
             store.current_state(&source.record_id).expect("current state"),
             MemoryLifecycleState::Superseded
+        );
+    }
+
+    #[test]
+    fn bitemporal_query_reconstructs_what_was_true_and_known() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let original = record();
+        store.insert_record(&original).expect("insert original fact");
+
+        let valid_at_old = utc("2026-12-16T09:15:00Z");
+        let valid_at_new = utc("2026-12-16T09:45:00Z");
+        let known_before_retain = utc("2026-12-16T10:04:00Z");
+        let known_after_retain = utc("2026-12-16T10:05:00Z");
+        let known_after_supersede = utc("2026-12-16T10:06:00Z");
+
+        let before_learning = store
+            .records_valid_at(&valid_at_old, &known_before_retain)
+            .expect("query before retain event");
+        assert_eq!(before_learning.len(), 1);
+        assert_eq!(
+            before_learning[0].lifecycle_state,
+            MemoryLifecycleState::Staged
+        );
+
+        let mut retain = lifecycle("lifecycle:retain:001", MemoryLifecycleTransition::Retain);
+        retain.recorded_at = known_after_retain;
+        store.append_lifecycle_event(&retain).expect("append retain");
+
+        assert_eq!(
+            store
+                .records_valid_at(&valid_at_old, &known_before_retain)
+                .expect("historical knowledge before retain")[0]
+                .lifecycle_state,
+            MemoryLifecycleState::Staged
+        );
+        assert_eq!(
+            store
+                .records_valid_at(&valid_at_old, &known_after_retain)
+                .expect("knowledge after retain")[0]
+                .lifecycle_state,
+            MemoryLifecycleState::Retained
+        );
+
+        let mut replacement = record_with_id("memory:observation:replacement");
+        replacement.recorded_at = known_after_supersede;
+        replacement.initial_state = InitialMemoryState::Retained;
+        replacement.valid_time = Some(ValidTimeInterval {
+            valid_from: Some(utc("2026-12-16T09:30:00Z")),
+            valid_until: None,
+        });
+        store
+            .insert_record(&replacement)
+            .expect("insert replacement fact");
+
+        let mut supersede = lifecycle(
+            "lifecycle:supersede:001",
+            MemoryLifecycleTransition::Supersede {
+                replacement_record_id: replacement.record_id.clone(),
+            },
+        );
+        supersede.recorded_at = known_after_supersede;
+        store
+            .append_lifecycle_event(&supersede)
+            .expect("append supersession");
+
+        assert_eq!(
+            store
+                .records_valid_at(&valid_at_old, &known_after_retain)
+                .expect("old fact before supersession")[0]
+                .lifecycle_state,
+            MemoryLifecycleState::Retained
+        );
+        assert_eq!(
+            store
+                .records_valid_at(&valid_at_old, &known_after_supersede)
+                .expect("old fact after supersession")[0]
+                .lifecycle_state,
+            MemoryLifecycleState::Superseded
+        );
+
+        let current_fact = store
+            .records_valid_at(&valid_at_new, &known_after_supersede)
+            .expect("query new validity interval");
+        assert_eq!(current_fact.len(), 1);
+        assert_eq!(
+            current_fact[0].record.record_id,
+            replacement.record_id
+        );
+        assert_eq!(
+            current_fact[0].lifecycle_state,
+            MemoryLifecycleState::Retained
         );
     }
 
