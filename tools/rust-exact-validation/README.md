@@ -10,5 +10,5 @@ It is a validation harness, not a second production crate.
 
 Run:
 
-    cargo fmt --manifest-path tools/rust-exact-validation/Cargo.toml --all -- --check
+    rustfmt --check crates/domains/symthaea-factor-graph/src/exact.rs crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs tools/rust-exact-validation/src/lib.rs
     cargo test --manifest-path tools/rust-exact-validation/Cargo.toml --all-targets

@@ -6,4 +6,4 @@
 #[path = "../../../crates/domains/symthaea-factor-graph/src/lib.rs"]
 mod factor_graph_implementation;
 
-pub use factor_graph_implementation::{exact, BPConfig, FactorGraph};
+pub use factor_graph_implementation::{BPConfig, FactorGraph, exact};
