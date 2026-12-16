@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/scom-provenance-node-v1.json",
+  "title": "SCOM provenance DAG node",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "ref",
+    "parents",
+    "transform_id",
+    "receipt_ref"
+  ],
+  "properties": {
+    "ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "parents": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "transform_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "receipt_ref": {
+      "type": [
+        "string",
+        "null"
+      ]
+    }
+  }
+}

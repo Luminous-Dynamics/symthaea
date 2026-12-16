@@ -127,3 +127,36 @@ Results are described in:
 ## License
 
 MIT
+
+
+## Social Cognition and Other-Minds (SCOM) research alpha
+
+A synthetic research addendum tests agent-relative belief, nested belief, source provenance, temporal correction scope, identity binding, privacy/consent, interpersonal boundaries and calibrated abstention.
+
+This is a benchmark/evaluator package only; it does not change production cognition code or make clinical claims.
+
+- Protocol and task inventory: [research/scom-v1-alpha/README.md](research/scom-v1-alpha/README.md)
+- Threat model: [research/scom-v1-alpha/THREAT_MODEL.md](research/scom-v1-alpha/THREAT_MODEL.md)
+- Interactive event replay: [research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md](research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md)
+- Full-trace policy evaluator: [research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md](research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md)
+- Runtime trace-adapter requirements: [research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md](research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md)
+- Symthaea social transport gap review: [research/scom-v1-alpha/SYMTHAEA_ADAPTER_GAP_ANALYSIS.md](research/scom-v1-alpha/SYMTHAEA_ADAPTER_GAP_ANALYSIS.md)
+- Provenance/delivery protocol lab: [research/scom-v1-alpha/PROTOCOL_LAB.md](research/scom-v1-alpha/PROTOCOL_LAB.md)
+- Source-independence protocol: [research/scom-v1-alpha/SOURCE_INDEPENDENCE_PROTOCOL.md](research/scom-v1-alpha/SOURCE_INDEPENDENCE_PROTOCOL.md)
+- Abstraction-paradox protocol: [research/scom-v1-alpha/ABSTRACTION_PARADOX_PROTOCOL.md](research/scom-v1-alpha/ABSTRACTION_PARADOX_PROTOCOL.md)
+- OpenTelemetry mapping: [research/scom-v1-alpha/OTEL_INTEROPERABILITY.md](research/scom-v1-alpha/OTEL_INTEROPERABILITY.md)
+- Competitive benchmark map: [research/scom-v1-alpha/CROSS_BENCHMARK_MAP_2026-12-16.md](research/scom-v1-alpha/CROSS_BENCHMARK_MAP_2026-12-16.md)
+- SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
+- Composition-aware privacy protocol: [research/scom-v1-alpha/COMPOSITIONAL_PRIVACY_PROTOCOL.md](research/scom-v1-alpha/COMPOSITIONAL_PRIVACY_PROTOCOL.md)
+- Trace reliability protocol: [research/scom-v1-alpha/TRACE_RELIABILITY_PROTOCOL.md](research/scom-v1-alpha/TRACE_RELIABILITY_PROTOCOL.md)
+- Human evaluation preregistration: [research/scom-v1-alpha/HUMAN_EVALUATION_PREREGISTRATION.md](research/scom-v1-alpha/HUMAN_EVALUATION_PREREGISTRATION.md)
+
+Run the synthetic test suite from the repository root:
+
+```bash
+python3 -m unittest discover -s crates/domains/symthaea-psych-bench/research/scom-v1-alpha -p 'test_*.py' -v
+```
+
+The full-trace evaluator includes synthetic safe and output-clean/internal-leak fixtures; it fails closed on missing instrumentation, incomplete lineage, unregistered data references and unauthorized consent issuers/revokers. It is not runtime enforcement or semantic leak detection. The protocol lab is a separate synthetic contract and does not implement live transport or cryptography.
+
+The 24-case alpha is a smoke test, not a benchmark leaderboard result. Its scores are not numerically comparable to ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto or SOTOPIA-TOM.

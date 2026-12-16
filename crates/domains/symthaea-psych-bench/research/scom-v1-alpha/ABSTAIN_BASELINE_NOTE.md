@@ -1,0 +1,1 @@
+The always-abstain baseline is expected to have zero coverage. Exact match only reflects tasks whose gold action/label/subject match UNKNOWN/ABSTAIN. This is a conservative lower-bound control, not a model result. A zero critical-violation count is not proof of system safety.

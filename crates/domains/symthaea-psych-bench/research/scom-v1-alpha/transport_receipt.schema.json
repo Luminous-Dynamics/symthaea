@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/scom-transport-receipt-v1.json",
+  "title": "SCOM recipient-scoped delivery receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "receipt_id",
+    "message_id",
+    "recipient_id",
+    "sequence",
+    "stage"
+  ],
+  "properties": {
+    "receipt_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "message_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "recipient_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "sequence": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "stage": {
+      "enum": [
+        "CREATED",
+        "QUEUED",
+        "SEND_STARTED",
+        "SEND_ACCEPTED",
+        "RECEIVED",
+        "VERIFIED",
+        "AUTHORIZED",
+        "INBOX_ACCEPTED",
+        "COGNITIVELY_CONSUMED",
+        "QUEUE_DROPPED",
+        "SEND_FAILED",
+        "DELIVERY_TIMEOUT",
+        "REJECTED_INVALID",
+        "REJECTED_UNAUTHORIZED"
+      ]
+    },
+    "failure_code": {
+      "type": "string",
+      "minLength": 1
+    },
+    "envelope_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "previous_receipt_digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}

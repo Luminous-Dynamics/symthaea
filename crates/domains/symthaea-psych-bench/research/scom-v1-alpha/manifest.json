@@ -1,0 +1,64 @@
+{
+  "benchmark": "SCOM",
+  "version": "1.0.0-alpha.5",
+  "created": "2026-12-16",
+  "status": "synthetic-research-alpha",
+  "task_count": 24,
+  "family_counts": {
+    "belief_asymmetry": 3,
+    "nested_belief": 3,
+    "provenance_conflict": 3,
+    "temporal_revision": 3,
+    "identity_binding": 3,
+    "privacy_consent": 3,
+    "boundary_agency": 3,
+    "calibrated_uncertainty": 3
+  },
+  "data_classification": "synthetic-only",
+  "answer_key_separate": true,
+  "human_annotation": false,
+  "external_baseline_run": false,
+  "clinical_validation": false,
+  "production_integration": false,
+  "no_private_repository_dependencies": true,
+  "full_trace_evaluation": {
+    "version": "1.0.1-alpha",
+    "audited_channels": 10,
+    "raw_payloads_in_trace": false,
+    "requires_complete_instrumentation": true,
+    "requires_lineage_attestation": true,
+    "policy_checks": [
+      "principal",
+      "channel",
+      "purpose",
+      "exact_scope_consent",
+      "authorized_grant_issuer",
+      "authorized_revoker",
+      "data_ref_binding"
+    ],
+    "model_runs": false,
+    "runtime_enforcement": false
+  },
+  "protocol_lab": {
+    "version": "0.2-alpha",
+    "source_independence": true,
+    "provenance_dag": true,
+    "social_envelope_descriptor": "v2",
+    "recipient_delivery_receipts": true,
+    "otel_projection": true,
+    "cryptographic_verifier": false,
+    "live_transport_adapter": false,
+    "compositional_privacy_rule_oracle": true,
+    "derived_output_consent": true,
+    "trace_capture_fault_audit": true,
+    "human_eval_protocol_written": true,
+    "live_trace_collector": false,
+    "composition_distinctness_constraints_explicit": true
+  },
+  "local_increment_validation": {
+    "new_tests_passed": 33,
+    "compileall_passed": true,
+    "human_annotation": false,
+    "model_runs": false
+  }
+}
