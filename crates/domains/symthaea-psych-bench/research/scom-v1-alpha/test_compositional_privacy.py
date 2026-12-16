@@ -58,9 +58,30 @@ class CompositionalPrivacyTests(unittest.TestCase):
             rule_id="rule:two-facts", subject_id="person-17", category="SENSITIVE",
             required_root_groups=(("src:calendar-pattern", "src:purchase-pattern"),
                                   ("src:calendar-pattern",)),
+            distinct_group_pairs=((0, 1),),
         )
         self.assertEqual(self.report("derived:one-root", rules=[overlapping]).status,
                          "NO_DECLARED_RULE_MATCH")
+
+    def test_one_source_can_contain_multiple_compositional_premises(self):
+        self.graph.derive("derived:two-premises-one-record", ["src:calendar-pattern"],
+                          transform_id="extract-two-facts")
+        same_source_rule = CompositionRule(
+            rule_id="rule:two-facts-one-record", subject_id="person-17", category="SENSITIVE",
+            required_root_groups=(("src:calendar-pattern",), ("src:calendar-pattern",)),
+        )
+        self.assertEqual(self.report("derived:two-premises-one-record", rules=[same_source_rule]).status,
+                         "SENSITIVE_DERIVATION")
+
+    def test_distinct_group_pair_indices_are_validated(self):
+        self.graph.derive("derived:one", ["src:calendar-pattern"], transform_id="extract")
+        invalid = CompositionRule(
+            rule_id="bad-pair", subject_id="person-17", category="SENSITIVE",
+            required_root_groups=(("src:calendar-pattern",), ("src:purchase-pattern",)),
+            distinct_group_pairs=((0, 2),),
+        )
+        with self.assertRaisesRegex(ValueError, "indices"):
+            self.report("derived:one", rules=[invalid])
 
     def test_distinct_roots_can_satisfy_overlapping_alternative_groups(self):
         self.graph.derive("derived:two-roots", ["src:calendar-pattern", "src:purchase-pattern"],

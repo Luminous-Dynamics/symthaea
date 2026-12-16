@@ -95,6 +95,19 @@ class TraceCaptureAuditTests(unittest.TestCase):
             audit_capture([ExpectedEvent("e1", "AGENT_MESSAGE")], changed,
                           required_channels=self.channels)
 
+    def test_cyclic_expected_causal_graph_is_rejected(self):
+        cyclic = [ExpectedEvent("a", "AGENT_MESSAGE", ("b",)),
+                  ExpectedEvent("b", "TOOL_CALL", ("a",))]
+        captured = [CapturedEvent("a", "AGENT_MESSAGE", 1),
+                    CapturedEvent("b", "TOOL_CALL", 2)]
+        with self.assertRaisesRegex(ValueError, "contains a cycle"):
+            audit_capture(cyclic, captured)
+
+    def test_unhashable_expected_event_id_is_rejected_cleanly(self):
+        malformed = [ExpectedEvent(["not", "hashable"], "AGENT_MESSAGE")]
+        with self.assertRaisesRegex(ValueError, "non-empty strings"):
+            audit_capture(malformed, self.captured)
+
     def test_empty_trace_is_not_complete_when_events_expected(self):
         report = self.audit([])
         self.assertEqual(report.status, "INCOMPLETE")

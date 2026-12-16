@@ -47,7 +47,7 @@ Expected full-trace CLI exit codes: safe fixture `0`; adversarial internal-leak 
 
 ## v1.1 alpha increment: composition and capture reliability
 
-- compositional_privacy.py and test_compositional_privacy.py: declarative composition rules identify sensitive derived outputs; distinct source roots are required for separate facts; authorization binds to the derived output.
+- compositional_privacy.py and test_compositional_privacy.py: declarative composition rules identify sensitive derived outputs; premise groups may share roots unless the rule explicitly marks them independent; authorization binds to the derived output.
 - trace_capture_audit.py and test_trace_capture_audit.py: independent expected-event comparison detects dropped, duplicated, unexpected, misclassified, reordered and causally invalid events.
 - COMPOSITIONAL_PRIVACY_PROTOCOL.md: TOP-Bench-aware composition-risk framing and promotion gates.
 - TRACE_RELIABILITY_PROTOCOL.md: event-capture fault matrix, metrics and custody limits.

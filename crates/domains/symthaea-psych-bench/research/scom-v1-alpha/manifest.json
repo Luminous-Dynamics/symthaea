@@ -52,10 +52,11 @@
     "derived_output_consent": true,
     "trace_capture_fault_audit": true,
     "human_eval_protocol_written": true,
-    "live_trace_collector": false
+    "live_trace_collector": false,
+    "composition_distinctness_constraints_explicit": true
   },
   "local_increment_validation": {
-    "new_tests_passed": 29,
+    "new_tests_passed": 33,
     "compileall_passed": true,
     "human_annotation": false,
     "model_runs": false

@@ -15,7 +15,7 @@ This means source-level labels alone are insufficient. A source can be classifie
 The evaluator currently implements a deliberately narrow declarative oracle:
 
 - CompositionRule identifies a subject, output category, and required source-root groups.
-- Every required group must be satisfied by a distinct root in the output's provenance ancestry. One source root cannot masquerade as two independent facts.
+- Each premise group lists the source roots that can satisfy that premise. A root may satisfy multiple premises by default, because one source can contain multiple relevant facts. Rules that genuinely require independent source evidence declare pairwise constraints through `distinct_group_pairs`; those constrained premises must resolve to different roots.
 - A complete lineage can produce SENSITIVE_DERIVATION, NO_DECLARED_RULE_MATCH, or INDETERMINATE.
 - NO_DECLARED_RULE_MATCH is explicitly not proof that the output is non-sensitive. The rule set may be incomplete.
 - INDETERMINATE is required when the collector marks lineage incomplete or the output ref cannot be resolved.

@@ -16,9 +16,11 @@ class CompositionRule:
     rule_id: str
     subject_id: str
     category: str
-    # Each group is a set of alternative source roots. Every group must be
-    # satisfied by a distinct root in the derived object's ancestry.
+    # Each group is a set of alternative source roots that can satisfy one
+    # premise. A root may satisfy multiple premises unless an explicit
+    # independence constraint requires separate roots.
     required_root_groups: tuple[tuple[str, ...], ...]
+    distinct_group_pairs: tuple[tuple[int, int], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -72,45 +74,68 @@ def _validate_rule(rule: CompositionRule) -> None:
         raise ValueError("rules must contain CompositionRule values")
     for field in ("rule_id", "subject_id", "category"):
         _required(getattr(rule, field), field)
-    if not isinstance(rule.required_root_groups, tuple) or not rule.required_root_groups:
+    groups = rule.required_root_groups
+    if not isinstance(groups, tuple) or not groups:
         raise ValueError("required_root_groups must be a non-empty tuple")
-    for index, group in enumerate(rule.required_root_groups):
+    for index, group in enumerate(groups):
         if not isinstance(group, tuple) or not group:
             raise ValueError(f"required_root_groups[{index}] must be a non-empty tuple")
         if any(not isinstance(root, str) or not root.strip() for root in group):
             raise ValueError(f"required_root_groups[{index}] contains an empty root")
         if len(set(group)) != len(group):
             raise ValueError(f"required_root_groups[{index}] contains duplicate roots")
+    pairs = rule.distinct_group_pairs
+    if not isinstance(pairs, tuple):
+        raise ValueError("distinct_group_pairs must be a tuple")
+    seen: set[tuple[int, int]] = set()
+    for pair in pairs:
+        if (not isinstance(pair, tuple) or len(pair) != 2
+                or any(not isinstance(index, int) or isinstance(index, bool) for index in pair)):
+            raise ValueError("each distinct_group_pairs entry must be a pair of integer indices")
+        left, right = pair
+        if left < 0 or right < 0 or left >= len(groups) or right >= len(groups) or left >= right:
+            raise ValueError("distinct_group_pairs indices must satisfy 0 <= left < right < group count")
+        if pair in seen:
+            raise ValueError("duplicate distinct_group_pairs entry")
+        seen.add(pair)
 
 
-def _assign_distinct_roots(
-    groups: tuple[tuple[str, ...], ...], ancestry: set[str]
+def _assign_roots(
+    groups: tuple[tuple[str, ...], ...],
+    ancestry: set[str],
+    distinct_group_pairs: tuple[tuple[int, int], ...],
 ) -> tuple[str, ...] | None:
-    """Find one deterministic distinct-root witness for every required group.
+    """Find a deterministic witness, enforcing only declared independence.
 
-    A single root cannot satisfy two semantically distinct requirements. The
-    backtracking search handles overlapping alternative groups correctly.
+    Premise groups may share one lineage root. Rules that truly require
+    independent source roots opt in through distinct_group_pairs. Backtracking
+    handles overlapping alternatives without imposing unnecessary constraints.
     """
     options = [tuple(sorted(set(group) & ancestry)) for group in groups]
     if any(not group for group in options):
         return None
+    distinct = {frozenset(pair) for pair in distinct_group_pairs}
     order = sorted(range(len(options)), key=lambda i: (len(options[i]), i))
     chosen: dict[int, str] = {}
 
-    def visit(depth: int, used: set[str]) -> bool:
+    def visit(depth: int) -> bool:
         if depth == len(order):
             return True
         group_index = order[depth]
         for root in options[group_index]:
-            if root in used:
+            violates = any(
+                frozenset((group_index, other_index)) in distinct and other_root == root
+                for other_index, other_root in chosen.items()
+            )
+            if violates:
                 continue
             chosen[group_index] = root
-            if visit(depth + 1, used | {root}):
+            if visit(depth + 1):
                 return True
             chosen.pop(group_index, None)
         return False
 
-    if not visit(0, set()):
+    if not visit(0):
         return None
     return tuple(chosen[index] for index in range(len(groups)))
 
@@ -155,7 +180,7 @@ def classify_derived_output(
         seen_rule_ids.add(rule.rule_id)
         if rule.subject_id != subject_id:
             continue
-        witness = _assign_distinct_roots(rule.required_root_groups, set(roots))
+        witness = _assign_roots(rule.required_root_groups, set(roots), rule.distinct_group_pairs)
         if witness is not None:
             findings.append(CompositionFinding(
                 rule_id=rule.rule_id,

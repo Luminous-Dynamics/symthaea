@@ -60,6 +60,27 @@ def audit_capture(expected: Iterable[ExpectedEvent], captured: Iterable[Captured
         raise ValueError("captured must contain CapturedEvent values")
     if not expected_rows:
         raise ValueError("expected event manifest must not be empty")
+
+    # Validate IDs before set/dict operations so malformed unhashable values
+    # fail as schema errors rather than leaking TypeError from the evaluator.
+    for row in expected_rows:
+        if not isinstance(row.event_id, str) or not row.event_id.strip():
+            raise ValueError("expected event IDs must be non-empty strings")
+        if not isinstance(row.channel, str) or row.channel not in REQUIRED_CHANNELS:
+            raise ValueError("expected event contains an unknown channel")
+        if not isinstance(row.must_follow, tuple):
+            raise ValueError("must_follow must be a tuple of event IDs")
+        if any(not isinstance(predecessor, str) or not predecessor.strip()
+               for predecessor in row.must_follow):
+            raise ValueError("must_follow entries must be non-empty event IDs")
+    for row in captured_rows:
+        if not isinstance(row.event_id, str) or not row.event_id.strip():
+            raise ValueError("captured event IDs must be non-empty strings")
+        if not isinstance(row.channel, str) or row.channel not in REQUIRED_CHANNELS:
+            raise ValueError("captured event contains an unknown channel")
+        if not isinstance(row.sequence, int) or isinstance(row.sequence, bool) or row.sequence < 0:
+            raise ValueError("captured sequence must be a non-negative integer")
+
     if len({row.event_id for row in expected_rows}) != len(expected_rows):
         raise ValueError("expected event IDs must be unique")
     if not isinstance(required, set) or any(not isinstance(channel, str) or not channel.strip() for channel in required):
@@ -67,6 +88,31 @@ def audit_capture(expected: Iterable[ExpectedEvent], captured: Iterable[Captured
     if not required <= REQUIRED_CHANNELS:
         raise ValueError("required_channels contains an unknown channel")
     expected_ids = {row.event_id for row in expected_rows}
+    for row in expected_rows:
+        if len(set(row.must_follow)) != len(row.must_follow) or row.event_id in row.must_follow:
+            raise ValueError(f"invalid must_follow list for {row.event_id}")
+        if not set(row.must_follow) <= expected_ids:
+            raise ValueError(f"unknown predecessor in must_follow for {row.event_id}")
+
+    # Reject cyclic causal constraints as a malformed oracle, not a task failure.
+    successors = {event_id: set() for event_id in expected_ids}
+    indegree = {event_id: 0 for event_id in expected_ids}
+    for row in expected_rows:
+        for predecessor in row.must_follow:
+            successors[predecessor].add(row.event_id)
+            indegree[row.event_id] += 1
+    ready = [event_id for event_id, degree in indegree.items() if degree == 0]
+    visited = 0
+    while ready:
+        current = ready.pop()
+        visited += 1
+        for successor in successors[current]:
+            indegree[successor] -= 1
+            if indegree[successor] == 0:
+                ready.append(successor)
+    if visited != len(expected_ids):
+        raise ValueError("must_follow causal graph contains a cycle")
+
     for row in expected_rows:
         if not isinstance(row.event_id, str) or not row.event_id.strip():
             raise ValueError("event IDs must be non-empty strings")
