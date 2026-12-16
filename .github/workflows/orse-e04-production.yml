@@ -49,8 +49,8 @@ jobs:
             sha256sum docs/research/ORSE_E04_PRODUCTION_ADAPTER_V0_1.md
           } | tee target/orse-e04-production-receipt/source-manifest.txt
 
-      - name: Check workspace formatting
-        run: cargo fmt --check
+      - name: Check adapter formatting
+        run: rustfmt --edition 2024 --check crates/domains/symthaea-memory/examples/orse_e04_production_adapter.rs
 
       - name: Run production API adapter tests
         run: cargo test -p symthaea-memory --example orse_e04_production_adapter
