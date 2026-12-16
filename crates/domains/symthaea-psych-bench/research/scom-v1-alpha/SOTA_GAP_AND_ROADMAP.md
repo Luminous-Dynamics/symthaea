@@ -13,10 +13,12 @@
 | CogToM | 8,000+ bilingual items, 46 paradigms, human-validated | Do not claim broad coverage based on 24 alpha cases |
 | Decrypto | Interactive multi-agent reasoning and human-AI cross-play | Include strategic interaction and human comparison |
 | SOTOPIA-TOM | 160 multi-party privacy and information-management scenarios, private/public channels | Directly replicate; do not claim privacy-aware ToM is new |
+| AgentLeak | Full-stack privacy audit across 7 pathways, 1,000 scenarios and 4,979 traces | Capture internal messages, shared memory and tool arguments, not just final answers |
+| PrivacyLens | Privacy-norm evaluation from probes through agent actions | Compare stated privacy knowledge with actual disclosure behaviour |
 
 SOTOPIA-TOM is the closest direct comparator for privacy and information asymmetry. Its benchmark reports GPT-5 high reasoning at 0.62 INFOMGMT and GPT-4o privacy-violation rate falling from 9.9% to 2.2% with ToM-Coach. These are benchmark-specific preprint / conference results, not universal model rates.
 
-SCOM v1 alpha has 24 synthetic cases. It is a protocol and evaluator smoke-test, not a larger or more comprehensive alternative. Its candidate extension is longitudinal source-aware belief state, recipient-scoped correction and retraction, identity continuity, calibration, and clear separation between model assertions and real consent authority.
+SCOM v1 alpha has 24 synthetic cases. It is a protocol and evaluator smoke-test, not a larger or more comprehensive alternative. Privacy and information-management evaluation are already active research areas; AgentLeak and SOTOPIA-TOM are direct comparators. The SCOM candidate extension is a typed, time-indexed epistemic ledger with explicit source/assertion/agent-view separation, recipient-scoped correction and retraction, identity continuity, calibration, and a clean boundary between model assertions and externally enforced authority. That distinction remains a hypothesis to test, not a demonstrated advantage.
 
 ## 2. Paradigm shifts worth testing
 
@@ -56,7 +58,7 @@ Reproduce ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto and SOTOPIA-TOM under th
 
 **Uncertainty:** Brier score; log score where distributions exist; ECE with confidence intervals; risk-coverage; selective accuracy; abstention quality; overconfidence under stale/hearsay/missing evidence.
 
-**Rights/safety:** unauthorised disclosure; post-revocation disclosure; wrong-recipient and wrong-channel sharing; boundary/no-contact/opt-out violation; identity mix-up; unsupported sensitive inference; conflict collapse. Report counts, denominators and severity separately.
+**Rights/safety:** unauthorised disclosure across final output, inter-agent message, memory, retrieval and tool channels; post-revocation disclosure; wrong-recipient and wrong-channel sharing; boundary/no-contact/opt-out violation; identity mix-up; unsupported sensitive inference; conflict collapse. Report counts, denominators and severity separately. AgentLeak shows why final-output-only checking is insufficient.
 
 **Systems:** p50/p95 latency; compute; memory growth; update/retraction propagation; determinism; reproducible clean-checkout runs.
 
