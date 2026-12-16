@@ -2326,7 +2326,9 @@ impl Symthaea {
                     // A hardcoded root previously made every `cargo`-running action
                     // path (needs_workspace) fail with EACCES on any other machine,
                     // since `SandboxRoot::at` calls create_dir_all on it.
-                    let workspace_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+                    let workspace_dir = std::env::var("SYMTHAEA_WORKSPACE_DIR")
+                        .map(PathBuf::from)
+                        .unwrap_or_else(|_| PathBuf::from(env!("CARGO_MANIFEST_DIR")));
                     let monorepo_root = workspace_dir
                         .parent()
                         .map(PathBuf::from)
@@ -2340,10 +2342,12 @@ impl Symthaea {
                         )
                     });
                     let sandbox = if needs_workspace {
-                        crate::action::SandboxRoot::at(monorepo_root.clone())?
+                        crate::action::SandboxRoot::at(workspace_dir.clone())
+                            .or_else(|_| crate::action::SandboxRoot::new(&correlation_id))?
                     } else if let Some(ref path) = action_ctx.target_path {
                         if path.starts_with(&monorepo_root) {
-                            crate::action::SandboxRoot::at(monorepo_root.clone())?
+                            crate::action::SandboxRoot::at(monorepo_root.clone())
+                                .or_else(|_| crate::action::SandboxRoot::new(&correlation_id))?
                         } else {
                             crate::action::SandboxRoot::new(&correlation_id)?
                         }

@@ -146,6 +146,99 @@ impl DirectThoughtBackend for SsmBackend {
     }
 }
 
+/// Pure-Rust `mamba-rs` backend conditioned by Broca's [`StructuredDecoder`].
+#[cfg(feature = "mamba-rs")]
+pub struct MambaRsBackend {
+    decoder: symthaea_broca::decoder::StructuredDecoder,
+    realizer: std::sync::Mutex<symthaea_broca::mamba_rs_realizer::MambaRsRealizer>,
+}
+
+#[cfg(feature = "mamba-rs")]
+impl MambaRsBackend {
+    /// Load `MambaRsBackend` from `SYMTHAEA_MAMBA_RS_DIR` (or default model dir).
+    pub fn from_env(genesis: &symthaea_core::genesis::GenesisSeed) -> Result<Self> {
+        let model_dir = std::env::var("SYMTHAEA_MAMBA_RS_DIR")
+            .unwrap_or_else(|_| "crates/domains/symthaea-broca/data/models/mamba-130m-hf".to_string());
+        let decoder = symthaea_broca::decoder::StructuredDecoder::new(genesis);
+        let config = symthaea_broca::mamba_rs_realizer::MambaRsConfig::default();
+        let realizer = symthaea_broca::mamba_rs_realizer::MambaRsRealizer::from_hf_dir(
+            std::path::Path::new(&model_dir),
+            config,
+        )?;
+        Ok(Self {
+            decoder,
+            realizer: std::sync::Mutex::new(realizer),
+        })
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+impl std::fmt::Debug for MambaRsBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MambaRsBackend")
+            .field("name", &"symthaea-broca-mamba-rs")
+            .finish()
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+#[async_trait::async_trait]
+impl LLMBackend for MambaRsBackend {
+    async fn generate(&self, prompt: &str, _params: &GenerationParams) -> Result<String> {
+        let channels = channels_from_prompt(prompt);
+        let readout = self.decoder.decode(&channels);
+        let mut realizer = self
+            .realizer
+            .lock()
+            .map_err(|e| anyhow::anyhow!("lock poisoned: {e}"))?;
+        realizer.realize(&readout, prompt)
+    }
+
+    async fn generate_streaming(
+        &self,
+        prompt: &str,
+        params: &GenerationParams,
+        on_token: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<String> {
+        let text = self.generate(prompt, params).await?;
+        on_token(&text);
+        Ok(text)
+    }
+
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_channels_direct(
+        &self,
+        channels: &ThoughtChannels,
+        params: &super::llm_backend::GenerationParams,
+    ) -> Option<anyhow::Result<String>> {
+        Some(self.generate_from_channels(channels, params))
+    }
+
+    async fn is_available(&self) -> bool {
+        true
+    }
+
+    fn name(&self) -> &str {
+        "symthaea-broca-mamba-rs"
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+impl DirectThoughtBackend for MambaRsBackend {
+    fn generate_from_channels(
+        &self,
+        channels: &ThoughtChannels,
+        _params: &GenerationParams,
+    ) -> Result<String> {
+        let readout = self.decoder.decode(channels);
+        let mut realizer = self
+            .realizer
+            .lock()
+            .map_err(|e| anyhow::anyhow!("lock poisoned: {e}"))?;
+        realizer.realize(&readout, &readout.surface)
+    }
+}
+
 /// Extract ThoughtChannels from a text prompt.
 ///
 /// Attempts to parse structured thought markers from the prompt text.

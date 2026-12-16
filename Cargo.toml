@@ -771,6 +771,7 @@ neuroevolution = ["dep:symthaea-neuroevolution"]  # CfC-HDC neuroevolution: evol
 jepa = ["dep:symthaea-jepa"]                         # JEPA: latent-space prediction for thermodynamically efficient FEP
 therapeutic = ["dep:symthaea-clinical", "dep:symthaea-therapeutic", "ssm_language", "symthaea-broca/therapeutic", "symthaea-cognitive-types/therapeutic"]
 liquid-mamba = ["ssm_language", "symthaea-broca/mamba-cpu"]  # Liquid-Mamba fusion: pre-trained Mamba SSM + HDC consciousness gating (CPU; use symthaea-broca/mamba for GPU)
+mamba-rs = ["ssm_language", "symthaea-broca/mamba-rs-cpu"]    # Pure-Rust mamba-rs backbone conditioned by Broca StructuredDecoder
 humanoid-mujoco = ["humanoid", "symthaea-humanoid/mujoco"]  # Humanoid with MuJoCo physics
 humanoid-viewer = ["humanoid-mujoco", "symthaea-humanoid/viewer"]  # Humanoid with MuJoCo viewer
 

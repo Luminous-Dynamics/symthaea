@@ -597,7 +597,7 @@ use std::sync::Arc;
 
 /// Create the default backend: tries Ollama first, falls back to simulated.
 pub fn default_backend() -> Arc<dyn LLMBackend> {
-    Arc::new(OllamaBackend::new())
+    create_backend_from_env()
 }
 
 /// Create a Liquid-Mamba backend with a specific configuration.
@@ -692,6 +692,25 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                 {
                     tracing::warn!(
                         "SYMTHAEA_LLM_PROVIDER=ssm but feature ssm_language not enabled, falling back to Ollama"
+                    );
+                }
+            }
+            "mamba-rs" => {
+                #[cfg(feature = "mamba-rs")]
+                {
+                    let genesis =
+                        symthaea_core::genesis::GenesisSeed::from_phrase("symthaea-broca-default");
+                    match super::ssm_backend::MambaRsBackend::from_env(&genesis) {
+                        Ok(backend) => return Arc::new(backend),
+                        Err(e) => {
+                            tracing::error!("Failed to load MambaRsBackend: {e}");
+                        }
+                    }
+                }
+                #[cfg(not(feature = "mamba-rs"))]
+                {
+                    tracing::warn!(
+                        "SYMTHAEA_LLM_PROVIDER=mamba-rs but feature mamba-rs not enabled, falling back to Ollama"
                     );
                 }
             }
