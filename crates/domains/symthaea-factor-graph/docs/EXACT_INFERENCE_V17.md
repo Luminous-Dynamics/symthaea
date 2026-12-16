@@ -31,7 +31,7 @@ The current backend supports arbitrary positive discrete cardinalities, but dens
 
 ## Executable tests
 
-The thirteen module tests cover:
+The fourteen module tests cover:
 - analytic correlated joint distribution;
 - soft evidence changes weights but preserves hard support;
 - hard evidence changes hard support;
@@ -42,6 +42,7 @@ The thirteen module tests cover:
 - invalid dynamic contexts;
 - fail-closed table budgets;
 - zero-variable scalar model;
+- one-step population/economy Markov transition projection against an explicit 128-state enumeration oracle;
 - exhaustive multistate projection against a direct oracle under all three elimination orders;
 - hard evidence on a hidden variable and selective invalidation of both exact passes;
 - exact tree marginals cross-checked against the existing belief-propagation implementation;
@@ -61,3 +62,14 @@ cargo run -p symthaea-factor-graph --example economic_macro_scenario
 ```
 
 The example compares a baseline and a stress-evidence context against the same persistent query plan. It interprets the dynamic macro slot as a likelihood/scenario weight, not a causal intervention. The hidden regime induces dependence between employment access and supplier resilience after marginalization.
+
+
+## Population/economy transition example
+
+Run the synthetic one-step coupled transition model with:
+
+```bash
+cargo run -p symthaea-factor-graph --example population_economy_transition
+```
+
+The state vector contains previous employment access, supplier resilience and credit access, plus a shared latent macro regime; the query retains only next-period employment, supplier resilience and credit. The exact plan marginalizes the previous states and macro regime. A dynamic macro scenario potential changes the weighted distribution while the hard support is computed separately. The unit test enumerates all 128 full assignments and checks the eight-state projected distribution against exact elimination. This is a finite synthetic transition kernel, not an estimated real-world Markov model and not a causal policy intervention.

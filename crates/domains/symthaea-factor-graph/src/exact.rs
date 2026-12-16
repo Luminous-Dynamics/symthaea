@@ -1441,6 +1441,86 @@ mod tests {
     }
 
     #[test]
+    fn population_economy_markov_slice_matches_128_state_oracle() {
+        // Variables: E0, S0, C0, Z, E1, S1, C1.
+        // Each subsystem evolves conditionally on its own prior state and a
+        // shared latent macro regime Z. Retain only next-period states.
+        let mut graph = ExactFactorGraph::new(vec![2; 7]).unwrap();
+        let initial_employment = [0.3, 0.7];
+        let initial_supplier = [0.25, 0.75];
+        let initial_credit = [0.45, 0.55];
+        let macro_prior = [0.8, 0.2];
+        for (variable, values) in [
+            (0, initial_employment.as_slice()),
+            (1, initial_supplier.as_slice()),
+            (2, initial_credit.as_slice()),
+            (3, macro_prior.as_slice()),
+        ] {
+            graph.add_potential(vec![variable], values.to_vec(), "initial-state").unwrap();
+        }
+
+        // Scope order is (previous state, macro regime, next state).
+        let employment = [0.8, 0.2, 0.95, 0.05, 0.1, 0.9, 0.4, 0.6];
+        let supplier = [0.75, 0.25, 0.9, 0.1, 0.1, 0.9, 0.35, 0.65];
+        let credit = [0.7, 0.3, 0.85, 0.15, 0.15, 0.85, 0.45, 0.55];
+        graph.add_potential(vec![0, 3, 4], employment.to_vec(), "employment-transition").unwrap();
+        graph.add_potential(vec![1, 3, 5], supplier.to_vec(), "supplier-transition").unwrap();
+        graph.add_potential(vec![2, 3, 6], credit.to_vec(), "credit-transition").unwrap();
+
+        let macro_scenario = [1.0, 2.0];
+        let mut plan = ExactQueryPlan::compile(
+            &graph,
+            &[4, 5, 6],
+            vec![DynamicPotentialSlot { name: "macro-scenario".into(), scope: vec![3] }],
+            vec![],
+            ExactEliminationOrder::MinFill,
+            128,
+        ).unwrap();
+        let mut context = ExactInferenceContext::default();
+        context.potentials.insert("macro-scenario".into(), macro_scenario.to_vec());
+        let actual = plan.evaluate(&context).unwrap();
+
+        let mut expected_mass = [0.0_f64; 8];
+        for e0 in 0..2 {
+            for s0 in 0..2 {
+                for c0 in 0..2 {
+                    for z in 0..2 {
+                        for e1 in 0..2 {
+                            for s1 in 0..2 {
+                                for c1 in 0..2 {
+                                    let initial =
+                                        initial_employment[e0]
+                                        * initial_supplier[s0]
+                                        * initial_credit[c0]
+                                        * macro_prior[z]
+                                        * macro_scenario[z];
+                                    let transition =
+                                        employment[e0 * 4 + z * 2 + e1]
+                                        * supplier[s0 * 4 + z * 2 + s1]
+                                        * credit[c0 * 4 + z * 2 + c1];
+                                    let index = e1 * 4 + s1 * 2 + c1;
+                                    expected_mass[index] += initial * transition;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        let normalizer: f64 = expected_mass.iter().sum();
+        for (index, mass) in expected_mass.iter().enumerate() {
+            let expected = *mass / normalizer;
+            assert!(
+                (actual.conditional_probabilities[index] - expected).abs() < 1e-12,
+                "next-state assignment {index}: actual={} expected={expected}",
+                actual.conditional_probabilities[index]
+            );
+        }
+        assert_eq!(actual.hard_feasible_assignments, 8);
+        assert!((actual.conditional_probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn zero_variable_scalar_graph_is_valid() {
         let graph = ExactFactorGraph::new(vec![]).unwrap();
         let mut plan = ExactQueryPlan::compile(
