@@ -205,6 +205,23 @@ pub enum HarnessFrame {
     },
 }
 
+impl EvaluatorFrame {
+    /// Validate an evaluator frame after parsing. Task frames are fully
+    /// validated; result identifiers are checked before dispatch.
+    pub fn validate(&self) -> Result<(), PleProtocolError> {
+        match self {
+            Self::Task(task) => task.validate(),
+            Self::Result { id, .. } => validate_request_id(id),
+            Self::Cancel { reason } => {
+                if reason.as_ref().is_some_and(|value| value.len() > 1024) {
+                    return Err(PleProtocolError::InvalidTaskLimit("cancel.reason"));
+                }
+                Ok(())
+            }
+        }
+    }
+}
+
 impl HarnessFrame {
     /// Validate the frame, its size, and any session-specific constraints.
     pub fn validate(&self, task: &PleTask) -> Result<(), PleProtocolError> {
@@ -241,7 +258,22 @@ impl HarnessFrame {
                 if method.as_deref().is_some_and(|m| !HTTP_METHODS.contains(&m.to_ascii_uppercase().as_str())) {
                     return Err(PleProtocolError::InvalidHttpMethod);
                 }
-                if headers.as_ref().is_some_and(|h| h.keys().any(|k| k.eq_ignore_ascii_case("host") || k.eq_ignore_ascii_case("content-length") || k.eq_ignore_ascii_case("transfer-encoding") || k.eq_ignore_ascii_case("connection"))) {
+                if headers.as_ref().is_some_and(|values| {
+                    values.keys().any(|key| {
+                        let lower = key.to_ascii_lowercase();
+                        matches!(
+                            lower.as_str(),
+                            "host"
+                                | "content-length"
+                                | "transfer-encoding"
+                                | "connection"
+                                | "keep-alive"
+                                | "upgrade"
+                                | "te"
+                                | "trailer"
+                        ) || lower.starts_with("proxy-")
+                    })
+                }) {
                     return Err(PleProtocolError::ForbiddenHttpHeader);
                 }
                 if let Some(body) = body_b64 {
@@ -403,6 +435,7 @@ fn validate_mcp_target(target: &str, servers: &[PleMcpServer]) -> Result<(), Ple
     if target.contains('\\')
         || lower.contains("%2f")
         || lower.contains("%5c")
+        || lower.contains("%2e")
         || lower.contains("%3b")
         || target.contains(';')
     {
@@ -634,6 +667,64 @@ mod tests {
                 timeout_sec: None,
             };
             assert!(frame.validate(&t).is_err(), "must reject {bad}");
+        }
+    }
+
+    #[test]
+    fn evaluator_task_frames_are_validated_after_deserialization() {
+        let valid = EvaluatorFrame::Task(task());
+        assert!(valid.validate().is_ok());
+
+        let invalid_result = EvaluatorFrame::Result {
+            id: String::new(),
+            fields: BTreeMap::new(),
+        };
+        assert_eq!(invalid_result.validate(), Err(PleProtocolError::InvalidRequestId));
+    }
+
+    #[test]
+    fn http_rejects_all_hop_by_hop_and_proxy_headers() {
+        let t = task();
+        for header in [
+            "Keep-Alive",
+            "Upgrade",
+            "TE",
+            "Trailer",
+            "Proxy-Authorization",
+            "Proxy-Connection",
+        ] {
+            let frame = HarnessFrame::Http {
+                id: "1".into(),
+                url: "http://127.0.0.1:8000/mcp/".into(),
+                method: Some("POST".into()),
+                headers: Some(BTreeMap::from([(header.into(), "value".into())])),
+                body_b64: None,
+                timeout_sec: None,
+            };
+            assert_eq!(
+                frame.validate(&t),
+                Err(PleProtocolError::ForbiddenHttpHeader),
+                "must reject {header}"
+            );
+        }
+    }
+
+    #[test]
+    fn http_rejects_encoded_dot_segments_even_when_url_parser_normalizes_them() {
+        let t = task();
+        for path in [
+            "http://127.0.0.1:8000/mcp/%2e%2e/admin",
+            "http://127.0.0.1:8000/mcp/%2E/admin",
+        ] {
+            let frame = HarnessFrame::Http {
+                id: "1".into(),
+                url: path.into(),
+                method: None,
+                headers: None,
+                body_b64: None,
+                timeout_sec: None,
+            };
+            assert!(frame.validate(&t).is_err(), "must reject {path}");
         }
     }
 
