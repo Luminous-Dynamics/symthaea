@@ -1097,7 +1097,8 @@ mod tests {
         context.hard_evidence.insert("observation".into(), None);
         let first = plan.evaluate(&context).unwrap();
         assert_eq!(first.hard_support, vec![true, true, true, true]);
-        assert_eq!(first.conditional_probabilities[1], 0.0);
+        assert_eq!(first.conditional_probabilities[2], 0.0);
+        assert_eq!(first.conditional_probabilities[3], 0.0);
         context
             .potentials
             .insert("likelihood".into(), vec![0.0, 1.0]);
