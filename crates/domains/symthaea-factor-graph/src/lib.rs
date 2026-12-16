@@ -93,6 +93,9 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+/// Exact finite-state inference and persistent elimination plans.
+pub mod exact;
+
 // =============================================================================
 // DATA STRUCTURES
 // =============================================================================
