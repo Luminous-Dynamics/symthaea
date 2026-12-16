@@ -659,6 +659,20 @@ mod tests {
                 }
             }
         }
+
+        // A weighted Chebyshev scalarization around the component-wise ideal
+        // point (7, 0, 0) can select the unsupported point B. Weights (2,1,1)
+        // yield scores A=3, B=2, C=4 on the three profile dimensions.
+        let chebyshev_score = |costs: &ExpressionCostVector| {
+            (u128::from(costs.ast_nodes - 7) * 2)
+                .max(u128::from(costs.transcendental_operators))
+                .max(u128::from(costs.eml_operators) )
+        };
+        assert_eq!(chebyshev_score(&a.costs), 3);
+        assert_eq!(chebyshev_score(&b.costs), 2);
+        assert_eq!(chebyshev_score(&c.costs), 4);
+        assert!(chebyshev_score(&b.costs) < chebyshev_score(&a.costs));
+        assert!(chebyshev_score(&b.costs) < chebyshev_score(&c.costs));
     }
 
     #[test]
