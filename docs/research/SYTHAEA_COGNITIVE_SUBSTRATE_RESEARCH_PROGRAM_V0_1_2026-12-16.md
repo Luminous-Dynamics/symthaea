@@ -147,7 +147,7 @@ The immediate lesson: build on the existing memory and communication work. Avoid
 
 ## 3. Core contracts and invariants
 
-The detailed v0.1 record definitions are in [Cognitive Contracts](SYTHAEA_COGNITIVE_CONTRACTS_V0_1_2026-12-16.md). The critical invariants are:
+The detailed v0.1 record definitions are in [Cognitive Contracts](SYTHAEA_COGNITIVE_CONTRACTS_V0_1_2026-12-16.md). The additional architectural hypotheses and design decisions are in [Architecture Extensions](SYTHAEA_COGNITIVE_SUBSTRATE_ARCHITECTURE_EXTENSIONS_V0_1_2026-12-16.md). The critical invariants are:
 
 1. **Evidence and belief are different records.** A belief may reference evidence; it cannot rewrite the evidence.
 2. **Similarity is not truth.** Approximate retrieval proposes candidates; a separate process checks support.
