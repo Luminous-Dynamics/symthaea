@@ -50,9 +50,15 @@ pub struct PleTaskLimits {
     pub max_write_bytes: usize,
 }
 
-fn default_exec_timeout() -> u64 { MAX_EXEC_TIMEOUT_SECONDS }
-fn default_output_bytes() -> usize { 100_000 }
-fn default_write_bytes() -> usize { MAX_BODY_BYTES }
+fn default_exec_timeout() -> u64 {
+    MAX_EXEC_TIMEOUT_SECONDS
+}
+fn default_output_bytes() -> usize {
+    100_000
+}
+fn default_write_bytes() -> usize {
+    MAX_BODY_BYTES
+}
 
 impl Default for PleTaskLimits {
     fn default() -> Self {
@@ -232,7 +238,11 @@ impl HarnessFrame {
         }
 
         match self {
-            Self::Exec { id, command, timeout_sec } => {
+            Self::Exec {
+                id,
+                command,
+                timeout_sec,
+            } => {
                 validate_request_id(id)?;
                 non_empty(command, "command")?;
                 no_nul(command, "command")?;
@@ -244,7 +254,12 @@ impl HarnessFrame {
                 validate_request_id(id)?;
                 validate_path(path, "path")?;
             }
-            Self::WriteFile { id, path, content_b64, .. } => {
+            Self::WriteFile {
+                id,
+                path,
+                content_b64,
+                ..
+            } => {
                 validate_request_id(id)?;
                 validate_path(path, "path")?;
                 let bytes = decode_body(content_b64)?;
@@ -252,10 +267,20 @@ impl HarnessFrame {
                     return Err(PleProtocolError::BodyTooLarge(bytes.len()));
                 }
             }
-            Self::Http { id, url, method, headers, body_b64, timeout_sec } => {
+            Self::Http {
+                id,
+                url,
+                method,
+                headers,
+                body_b64,
+                timeout_sec,
+            } => {
                 validate_request_id(id)?;
                 validate_mcp_target(url, &task.mcp_servers)?;
-                if method.as_deref().is_some_and(|m| !HTTP_METHODS.contains(&m.to_ascii_uppercase().as_str())) {
+                if method
+                    .as_deref()
+                    .is_some_and(|m| !HTTP_METHODS.contains(&m.to_ascii_uppercase().as_str()))
+                {
                     return Err(PleProtocolError::InvalidHttpMethod);
                 }
                 if headers.as_ref().is_some_and(|values| {
@@ -291,11 +316,19 @@ impl HarnessFrame {
                     return Err(PleProtocolError::FrameTooLarge(text.len()));
                 }
             }
-            Self::Usage { model, input_tokens, output_tokens, cache_read_tokens } => {
+            Self::Usage {
+                model,
+                input_tokens,
+                output_tokens,
+                cache_read_tokens,
+            } => {
                 if model.as_ref().is_some_and(|m| m.len() > 1024) {
                     return Err(PleProtocolError::InvalidUsage);
                 }
-                for count in [input_tokens, output_tokens, cache_read_tokens].into_iter().flatten() {
+                for count in [input_tokens, output_tokens, cache_read_tokens]
+                    .into_iter()
+                    .flatten()
+                {
                     if *count > MAX_SAFE_JSON_INTEGER {
                         return Err(PleProtocolError::InvalidUsage);
                     }
@@ -344,8 +377,12 @@ impl PleRequestWindow {
         Ok(())
     }
 
-    pub fn len(&self) -> usize { self.in_flight.len() }
-    pub fn is_empty(&self) -> bool { self.in_flight.is_empty() }
+    pub fn len(&self) -> usize {
+        self.in_flight.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.in_flight.is_empty()
+    }
 }
 
 /// PLE bridge validation failures.
@@ -453,13 +490,19 @@ fn validate_mcp_target(target: &str, servers: &[PleMcpServer]) -> Result<(), Ple
     }
 
     // Reject literal dot-segments in the raw path as well as normalized paths.
-    let raw_authority_end = target.find("://").map(|i| i + 3).ok_or(PleProtocolError::InvalidHttpPath)?;
+    let raw_authority_end = target
+        .find("://")
+        .map(|i| i + 3)
+        .ok_or(PleProtocolError::InvalidHttpPath)?;
     let raw_path_start = target[raw_authority_end..]
         .find('/')
         .map(|i| raw_authority_end + i);
     if let Some(start) = raw_path_start {
         let raw_path = target[start..].split(['?', '#']).next().unwrap_or("");
-        if raw_path.split('/').any(|segment| segment == "." || segment == "..") {
+        if raw_path
+            .split('/')
+            .any(|segment| segment == "." || segment == "..")
+        {
             return Err(PleProtocolError::InvalidHttpPath);
         }
     }
@@ -554,18 +597,31 @@ mod tests {
     fn rejects_duplicate_mcp_server_names() {
         let mut t = task();
         t.mcp_servers.push(t.mcp_servers[0].clone());
-        assert_eq!(t.validate(), Err(PleProtocolError::DuplicateMcpServer("cad".into())));
+        assert_eq!(
+            t.validate(),
+            Err(PleProtocolError::DuplicateMcpServer("cad".into()))
+        );
     }
 
     #[test]
     fn rejects_zero_or_oversized_timeout() {
         let t = task();
         assert_eq!(
-            HarnessFrame::Exec { id: "1".into(), command: "ls".into(), timeout_sec: Some(0) }.validate(&t),
+            HarnessFrame::Exec {
+                id: "1".into(),
+                command: "ls".into(),
+                timeout_sec: Some(0)
+            }
+            .validate(&t),
             Err(PleProtocolError::InvalidTimeout)
         );
         assert_eq!(
-            HarnessFrame::Exec { id: "1".into(), command: "ls".into(), timeout_sec: Some(601) }.validate(&t),
+            HarnessFrame::Exec {
+                id: "1".into(),
+                command: "ls".into(),
+                timeout_sec: Some(601)
+            }
+            .validate(&t),
             Err(PleProtocolError::InvalidTimeout)
         );
     }
@@ -574,11 +630,20 @@ mod tests {
     fn rejects_empty_commands_paths_and_nul_bytes() {
         let t = task();
         assert!(matches!(
-            HarnessFrame::Exec { id: "1".into(), command: " ".into(), timeout_sec: None }.validate(&t),
+            HarnessFrame::Exec {
+                id: "1".into(),
+                command: " ".into(),
+                timeout_sec: None
+            }
+            .validate(&t),
             Err(PleProtocolError::EmptyField("command"))
         ));
         assert!(matches!(
-            HarnessFrame::ReadFile { id: "1".into(), path: "a\0b".into() }.validate(&t),
+            HarnessFrame::ReadFile {
+                id: "1".into(),
+                path: "a\0b".into()
+            }
+            .validate(&t),
             Err(PleProtocolError::NulByte("path"))
         ));
     }
@@ -586,7 +651,10 @@ mod tests {
     #[test]
     fn rejects_request_ids_over_128_bytes() {
         let t = task();
-        let frame = HarnessFrame::ReadFile { id: "x".repeat(129), path: "/app/a".into() };
+        let frame = HarnessFrame::ReadFile {
+            id: "x".repeat(129),
+            path: "/app/a".into(),
+        };
         assert_eq!(frame.validate(&t), Err(PleProtocolError::InvalidRequestId));
     }
 
@@ -597,30 +665,51 @@ mod tests {
             window.register(&n.to_string()).unwrap();
         }
         assert_eq!(window.len(), 8);
-        assert_eq!(window.register("ninth"), Err(PleProtocolError::TooManyInFlight));
+        assert_eq!(
+            window.register("ninth"),
+            Err(PleProtocolError::TooManyInFlight)
+        );
         window.complete("0").unwrap();
         window.register("ninth").unwrap();
-        assert_eq!(window.complete("missing"), Err(PleProtocolError::UnknownRequestId("missing".into())));
+        assert_eq!(
+            window.complete("missing"),
+            Err(PleProtocolError::UnknownRequestId("missing".into()))
+        );
     }
 
     #[test]
     fn request_window_rejects_duplicate_ids() {
         let mut window = PleRequestWindow::default();
         window.register("same").unwrap();
-        assert_eq!(window.register("same"), Err(PleProtocolError::DuplicateRequestId("same".into())));
+        assert_eq!(
+            window.register("same"),
+            Err(PleProtocolError::DuplicateRequestId("same".into()))
+        );
     }
 
     #[test]
     fn writes_require_valid_base64_and_respect_ten_megabyte_limit() {
         let t = task();
-        assert!(HarnessFrame::WriteFile {
-            id: "1".into(), path: "/app/report.md".into(), content_b64: "not base64".into(), append: None
-        }.validate(&t).is_err());
-        let too_large = base64::engine::general_purpose::STANDARD.encode(vec![0_u8; MAX_BODY_BYTES + 1]);
+        assert!(
+            HarnessFrame::WriteFile {
+                id: "1".into(),
+                path: "/app/report.md".into(),
+                content_b64: "not base64".into(),
+                append: None
+            }
+            .validate(&t)
+            .is_err()
+        );
+        let too_large =
+            base64::engine::general_purpose::STANDARD.encode(vec![0_u8; MAX_BODY_BYTES + 1]);
         assert_eq!(
             HarnessFrame::WriteFile {
-                id: "2".into(), path: "/app/report.bin".into(), content_b64: too_large, append: None
-            }.validate(&t),
+                id: "2".into(),
+                path: "/app/report.bin".into(),
+                content_b64: too_large,
+                append: None
+            }
+            .validate(&t),
             Err(PleProtocolError::BodyTooLarge(MAX_BODY_BYTES + 1))
         );
     }
@@ -646,7 +735,10 @@ mod tests {
             body_b64: None,
             timeout_sec: None,
         };
-        assert_eq!(external.validate(&t), Err(PleProtocolError::HttpTargetNotAllowed));
+        assert_eq!(
+            external.validate(&t),
+            Err(PleProtocolError::HttpTargetNotAllowed)
+        );
     }
 
     #[test]
@@ -679,7 +771,10 @@ mod tests {
             id: String::new(),
             fields: BTreeMap::new(),
         };
-        assert_eq!(invalid_result.validate(), Err(PleProtocolError::InvalidRequestId));
+        assert_eq!(
+            invalid_result.validate(),
+            Err(PleProtocolError::InvalidRequestId)
+        );
     }
 
     #[test]
@@ -739,7 +834,10 @@ mod tests {
             body_b64: None,
             timeout_sec: None,
         };
-        assert_eq!(bad_header.validate(&t), Err(PleProtocolError::ForbiddenHttpHeader));
+        assert_eq!(
+            bad_header.validate(&t),
+            Err(PleProtocolError::ForbiddenHttpHeader)
+        );
 
         let bad_method = HarnessFrame::Http {
             id: "2".into(),
@@ -749,7 +847,10 @@ mod tests {
             body_b64: None,
             timeout_sec: None,
         };
-        assert_eq!(bad_method.validate(&t), Err(PleProtocolError::InvalidHttpMethod));
+        assert_eq!(
+            bad_method.validate(&t),
+            Err(PleProtocolError::InvalidHttpMethod)
+        );
     }
 
     #[test]
@@ -774,17 +875,28 @@ mod tests {
     #[test]
     fn frame_limit_is_enforced() {
         let t = task();
-        let huge = HarnessFrame::Log { text: "x".repeat(MAX_FRAME_BYTES) };
-        assert!(matches!(huge.validate(&t), Err(PleProtocolError::FrameTooLarge(_))));
+        let huge = HarnessFrame::Log {
+            text: "x".repeat(MAX_FRAME_BYTES),
+        };
+        assert!(matches!(
+            huge.validate(&t),
+            Err(PleProtocolError::FrameTooLarge(_))
+        ));
     }
 
     #[test]
     fn serializer_validates_before_emitting_frames() {
         let t = task();
-        let good = HarnessFrame::Done { final_message: "completed".into() };
+        let good = HarnessFrame::Done {
+            final_message: "completed".into(),
+        };
         let encoded = serialize_harness_frame(&good, &t).unwrap();
         assert!(encoded.len() < MAX_FRAME_BYTES);
-        let bad = HarnessFrame::Exec { id: "1".into(), command: "".into(), timeout_sec: None };
+        let bad = HarnessFrame::Exec {
+            id: "1".into(),
+            command: "".into(),
+            timeout_sec: None,
+        };
         assert!(serialize_harness_frame(&bad, &t).is_err());
     }
 }
