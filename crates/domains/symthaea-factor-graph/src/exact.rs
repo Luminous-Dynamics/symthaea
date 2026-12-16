@@ -850,6 +850,78 @@ mod tests {
     }
 
     #[test]
+    fn multicardinality_projection_matches_exhaustive_oracle_for_all_orders() {
+        let mut graph = ExactFactorGraph::new(vec![2, 3, 2]).unwrap();
+        // For x0=0, hidden x1 states 0/1 are feasible; for x0=1,
+        // hidden x1 states 1/2 are feasible. x2 is unconstrained.
+        graph.add_hard_factor(
+            vec![0, 1],
+            vec![true, true, false, false, true, true],
+            "x0-x1-compatibility",
+        ).unwrap();
+        graph.add_potential(vec![1], vec![1.0, 2.0, 3.0], "x1-weight").unwrap();
+        graph.add_potential(vec![1, 2], vec![1.0, 0.5, 1.5, 2.0, 1.0, 0.25], "x1-x2-correlation").unwrap();
+
+        let mut expected_counts = vec![0.0; 2];
+        let mut expected_masses = vec![0.0; 2];
+        for x0 in 0..2 {
+            for x1 in 0..3 {
+                for x2 in 0..2 {
+                    let allowed = match x0 {
+                        0 => x1 <= 1,
+                        _ => x1 >= 1,
+                    };
+                    if allowed {
+                        expected_counts[x0] += 1.0;
+                        let pair = [1.0, 0.5, 1.5, 2.0, 1.0, 0.25][x1 * 2 + x2];
+                        expected_masses[x0] += [1.0, 2.0, 3.0][x1] * pair;
+                    }
+                }
+            }
+        }
+        let normalizer: f64 = expected_masses.iter().sum();
+        let expected_probabilities = [
+            expected_masses[0] / normalizer,
+            expected_masses[1] / normalizer,
+        ];
+
+        for order in [
+            ExactEliminationOrder::MinFill,
+            ExactEliminationOrder::Natural,
+            ExactEliminationOrder::Reverse,
+        ] {
+            let mut plan = ExactQueryPlan::compile(
+                &graph, &[0], vec![], vec![], order, 64,
+            ).unwrap();
+            let result = plan.evaluate(&ExactInferenceContext::default()).unwrap();
+            for x0 in 0..2 {
+                assert!((result.hard_log_completion_counts[x0].exp() - expected_counts[x0]).abs() < 1e-12);
+                assert!((result.conditional_probabilities[x0] - expected_probabilities[x0]).abs() < 1e-12);
+            }
+        }
+    }
+
+    #[test]
+    fn hard_evidence_on_hidden_variable_invalidates_both_passes() {
+        let graph = ExactFactorGraph::new(vec![2, 2]).unwrap();
+        let mut plan = ExactQueryPlan::compile(
+            &graph, &[0], vec![],
+            vec![HardEvidenceSlot { name: "observed-hidden".into(), variable: 1 }],
+            ExactEliminationOrder::Natural, 16,
+        ).unwrap();
+        let mut context = ExactInferenceContext::default();
+        context.hard_evidence.insert("observed-hidden".into(), None);
+        let unobserved = plan.evaluate(&context).unwrap();
+        assert_eq!(unobserved.hard_log_completion_counts, vec![(2.0_f64).ln(); 2]);
+
+        context.hard_evidence.insert("observed-hidden".into(), Some(1));
+        let observed = plan.evaluate(&context).unwrap();
+        assert_eq!(observed.hard_log_completion_counts, vec![0.0, 0.0]);
+        assert!(observed.hard_buckets_recomputed > 0);
+        assert!(observed.weighted_buckets_recomputed > 0);
+    }
+
+    #[test]
     fn zero_variable_scalar_graph_is_valid() {
         let graph = ExactFactorGraph::new(vec![]).unwrap();
         let mut plan = ExactQueryPlan::compile(&graph, &[], vec![], vec![],
