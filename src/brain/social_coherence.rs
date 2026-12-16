@@ -13,6 +13,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use symthaea_core::hdc::ContinuousHV;
 
+use super::social_calibration::{
+    CalibrationAssessment, CalibrationError, CalibrationSummary, SocialPredictionCalibration,
+};
+
 /// Configuration for social coherence
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SocialCoherenceConfig {
@@ -53,7 +57,8 @@ pub struct MentalModel {
     pub intentions: ContinuousHV,
     /// Estimated emotional state
     pub emotional_state: EmotionalState,
-    /// Confidence in this model
+    /// Heuristic familiarity/representation confidence; NOT a calibrated probability.
+    /// Use SocialPredictionCalibration for outcome-verified forecast calibration.
     pub confidence: f32,
     /// Last update timestamp
     pub last_updated: u64,
@@ -165,7 +170,7 @@ pub struct SocialReasoningResult {
     pub recommended_action: String,
     /// Predicted response from other agent
     pub predicted_response: String,
-    /// Confidence in prediction
+    /// Legacy heuristic confidence; NOT a calibrated probability or authorization.
     pub confidence: f32,
     /// Risk assessment
     pub risk: f32,
@@ -190,6 +195,8 @@ pub struct SocialCoherence {
     timestamp: u64,
     /// Statistics
     stats: SocialCoherenceStats,
+    /// Domain-scoped calibration from forecast outcomes; separate from relationship trust.
+    prediction_calibration: SocialPredictionCalibration,
 }
 
 /// Statistics for social coherence
@@ -233,6 +240,7 @@ impl SocialCoherence {
             self_model,
             timestamp: 0,
             stats: SocialCoherenceStats::default(),
+            prediction_calibration: SocialPredictionCalibration::default(),
         }
     }
 
@@ -443,7 +451,11 @@ impl SocialCoherence {
         })
     }
 
-    /// Decide whether to cooperate with an agent
+    /// Legacy relationship heuristic for compatibility only.
+    ///
+    /// This is NOT a permission, identity, safety, or calibrated-reliability check.
+    /// Unknown peers retain the historical true result; high-impact callers need
+    /// explicit typed policy and authorization checks instead.
     pub fn should_cooperate(&self, agent_id: &str) -> bool {
         if let Some(relationship) = self.relationships.get(agent_id) {
             relationship.trust >= self.config.cooperation_threshold
@@ -451,6 +463,47 @@ impl SocialCoherence {
             // Default to cautious cooperation with unknown agents
             true
         }
+    }
+
+    /// Record a peer's forecast and its subsequently observed outcome.
+    ///
+    /// Scope should be explicit and versioned (for example, "navigation/v2").
+    /// This measures predictive calibration only; it does not update relationship
+    /// trust, establish evidence independence, or grant cooperation authority.
+    pub fn record_peer_forecast_outcome(
+        &mut self,
+        agent_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        forecast_probability: f64,
+        occurred: bool,
+    ) -> Result<(), CalibrationError> {
+        self.prediction_calibration.record_outcome(
+            agent_id,
+            scope,
+            evaluation_unit_id,
+            forecast_probability,
+            occurred,
+        )
+    }
+
+    /// Get recent, domain-scoped forecast calibration for a peer.
+    pub fn peer_forecast_calibration(
+        &self,
+        agent_id: &str,
+        scope: &str,
+    ) -> Option<CalibrationSummary> {
+        self.prediction_calibration.summary(agent_id, scope)
+    }
+
+    /// Assess recent forecast quality without converting it into trust or permission.
+    #[must_use]
+    pub fn peer_forecast_assessment(
+        &self,
+        agent_id: &str,
+        scope: &str,
+    ) -> CalibrationAssessment {
+        self.prediction_calibration.assess(agent_id, scope)
     }
 
     /// Get mental model for an agent
