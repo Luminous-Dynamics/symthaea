@@ -104,8 +104,8 @@ The branch now contains an initial implementation of the memory-lifecycle bounda
 - MemoryLifecycleEvent represents retain, contest, conflict resolution, supersession, retraction, and expiry as separate serialized events. replay_lifecycle validates append order and terminal-state rules.
 - crates/domains/symthaea-memory/src/cognitive_store.rs provides a namespaced SQLite store with immutable record insertion, transactional lifecycle append, ordered replay, and explicit erasure.
 - The v2 store persists source/evidence and lifecycle-reference edges in normalized tables. Record insertion and lifecycle append reject missing references before commit.
-- Explicit erasure computes the dependent-record closure: derived records and lifecycle targets that cite the erased record are also deleted, along with their lifecycle events. This avoids leaving stale derived content with dangling provenance after a privacy erasure.
-- A v1-to-v2 migration rebuilds normalized links from serialized records/events and fails closed if any reference cannot be resolved.
+- Explicit erasure computes the transitive dependent-record closure: derived records and lifecycle targets that cite the erased record are also deleted, along with their lifecycle events. This avoids leaving stale derived content with dangling provenance after a privacy erasure.
+- A v1-to-v2 migration rebuilds normalized links from serialized records/events, normalizes legacy contest events by adding their conflicting record to the event evidence list, and fails closed if any reference cannot be resolved.
 - The store uses its own tables and schema metadata. It does not rewrite the existing conversation-memory schema.
 
 **Qualification boundary:** the code and unit tests are authored in the draft PR, but no Rust compiler or test runner was available during this work. This is not a compile/test pass. The active SemanticMemory, ConversationMemory, HippocampusActor, and MemoryCoordinator paths are not yet migrated to use this store.
@@ -113,7 +113,7 @@ The branch now contains an initial implementation of the memory-lifecycle bounda
 ### What remains before integration
 
 1. Compile and run the new crate tests at the exact branch head.
-2. Run the new v1-to-v2 migration and dependent-erasure fixtures on the exact branch head; add durable fixture artifacts and compatibility tests.
+2. Run the new v1-to-v2 migration and transitive-erasure fixtures on the exact branch head; add durable fixture artifacts and compatibility tests.
 3. Decide whether evidence IDs should resolve to persisted communication records or to a separate typed evidence-artifact store; the current prototype resolves IDs to persisted memory records.
 4. Add adapters from the current semantic/episodic/conversation records.
 5. Run an end-to-end fact-update/contradiction/abstention fixture using the same answer generator across memory arms.
