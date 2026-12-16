@@ -6,25 +6,25 @@
 //! Geometric optics for Symthaea, completing the applied classical-physics layer
 //! (the core crates have Maxwell/FDTD, but no ray optics). Angles in radians.
 //!
-//! Pure `std`, zero dependencies, no `symthaea-core` link. Checked vs textbook.
+//! Pure std, zero dependencies, no symthaea-core link. Checked vs textbook.
 //!
 //! ## Scope
 //!
 //! - Thin-lens/mirror imaging (image distance, magnification).
 //! - Snell's law refraction + total internal reflection (critical angle).
 //! - Diffraction-grating orders.
-//!
-//! ## Example
-//!
-//! ```
-//! use symthaea_optics::geometric::{image_distance, refraction_angle};
-//! assert!((image_distance(10.0, 30.0) - 15.0).abs() < 1e-9);
-//! let t2 = refraction_angle(1.0, 30f64.to_radians(), 1.33).unwrap();
-//! assert!((t2.to_degrees() - 22.08).abs() < 0.02);
-//! ```
+//! - First-order sampled-camera imaging quality: diffraction, pixel aperture,
+//!   motion blur, sensor Nyquist and an idealized MTF budget. This is not
+//!   measured camera SFR and does not claim ISO 12233 conformity.
 
 pub mod geometric;
+pub mod imaging_quality;
 
 pub use geometric::{
     critical_angle, grating_angle, image_distance, magnification, refraction_angle,
+};
+pub use imaging_quality::{
+    airy_first_zero_radius_m, diffraction_cutoff_cycles_per_m, diffraction_mtf,
+    evaluate_sampling_budget, motion_blur_mtf, pixel_aperture_mtf,
+    pixel_nyquist_cycles_per_m, ImagingQualityError, SamplingBudget, SamplingRegime,
 };
