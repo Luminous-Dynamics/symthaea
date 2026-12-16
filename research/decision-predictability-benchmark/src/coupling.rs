@@ -2419,7 +2419,7 @@ mod tests {
 
         let n1000 = clopper_pearson_interval(1, 1_000, 0.00625).unwrap();
         assert!((n1000.lower - 3.129_888_110_817_647e-6).abs() < 2.0e-12);
-        assert!((n1000.upper - 0.007_933_576_283_629_481).abs() < 2.0e-12);
+        assert!((n1000.upper - 0.007_933_576_283_629_48).abs() < 2.0e-12);
 
         let million_zero = clopper_pearson_interval(0, 1_000_000, 0.00625).unwrap();
         assert_eq!(million_zero.lower, 0.0);
