@@ -39,6 +39,7 @@ The current known-answer tests include:
 - unknown/unpermitted probe rejection;
 - malformed outcome likelihood mass;
 - rejection of multiple evidence channels when conditional independence is not declared.
+- preservation of aggregate decision value across many individually rare probe outcomes; only exactly zero posterior-mass outcomes are omitted.
 
 The evaluator is deterministic and does not simulate probe execution. It computes the value of a requested probe from the evaluator's declared likelihood model. The posterior and risk reports are evaluator outputs and must not be returned to the candidate during a confirmatory episode.
 

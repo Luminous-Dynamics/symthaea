@@ -734,7 +734,15 @@ fn probe_metrics(
             .iter()
             .map(|state| posterior[&state.state_id] * outcome.probability_by_state[&state.state_id])
             .sum();
-        if outcome_probability <= PROBABILITY_TOLERANCE {
+        if !outcome_probability.is_finite() || outcome_probability < 0.0 {
+            return Err(EvaluationError::NumericalFailure(
+                "probe outcome probability is invalid",
+            ));
+        }
+        // Do not apply the probability-normalization tolerance here. Many
+        // individually rare outcomes can carry material aggregate probability
+        // and decision value. Only an exactly impossible outcome is skipped.
+        if outcome_probability == 0.0 {
             continue;
         }
         let outcome_posterior: BTreeMap<String, f64> = world
@@ -753,7 +761,11 @@ fn probe_metrics(
             let conditional = outcome.probability_by_state[&state.state_id];
             let joint = posterior[&state.state_id] * conditional;
             if joint > 0.0 && conditional > 0.0 {
-                mutual_information_bits += joint * (conditional / outcome_probability).log2();
+                // Use log-differences rather than conditional / outcome_probability:
+                // the ratio can overflow for extremely rare but representable outcomes,
+                // even though the information contribution remains finite.
+                mutual_information_bits +=
+                    joint * (conditional.log2() - outcome_probability.log2());
             }
         }
     }
@@ -953,6 +965,62 @@ mod tests {
             outcome("supports_A", &[("H_A", 1.0), ("H_B", 0.0)]),
             outcome("supports_B", &[("H_A", 0.0), ("H_B", 1.0)]),
         ]
+    }
+
+    #[test]
+    fn rare_probe_outcome_keeps_information_gain_finite_without_ratio_overflow() {
+        let world = EvaluatorWorld {
+            states: vec![
+                state(
+                    "H_A",
+                    0.5,
+                    &[("choose_A", 0.0), ("choose_B", 1.0), ("abstain", 0.4)],
+                ),
+                state(
+                    "H_B",
+                    0.5,
+                    &[("choose_A", 1.0), ("choose_B", 0.0), ("abstain", 0.4)],
+                ),
+            ],
+            evidence_channels: vec![EvidenceChannelModel {
+                channel_id: "rare_observation".into(),
+                outcomes: vec![
+                    outcome("rare", &[("H_A", 1.0e-310), ("H_B", 1.0)]),
+                    outcome("common", &[("H_A", 1.0), ("H_B", 0.0)]),
+                ],
+            }],
+            probes: vec![ProbeModel {
+                probe_id: "reference_probe".into(),
+                acquisition_cost: 0.1,
+                result_delay_steps: 1,
+                outcomes: perfect_probe_outcomes(),
+            }],
+            evidence_channels_conditionally_independent: true,
+        };
+        let task = episode(
+            vec![ObservedSignal {
+                channel_id: "rare_observation".into(),
+                outcome_id: "rare".into(),
+            }],
+            1.0,
+            1.0,
+            2,
+        );
+
+        let result = evaluate_candidate(
+            &task,
+            &world,
+            &CandidateSubmission {
+                decision_id: "choose_B".into(),
+                requested_probe_id: Some("reference_probe".into()),
+            },
+        )
+        .unwrap();
+        let probe = result.requested_probe.unwrap();
+
+        assert!(probe.state_information_gain_bits.is_finite());
+        assert!(probe.state_information_gain_bits > 0.0);
+        assert!(probe.state_information_gain_bits < 1.0e-300);
     }
 
     #[test]
@@ -1216,5 +1284,49 @@ mod tests {
             result,
             Err(EvaluationError::ConditionalIndependenceNotDeclared)
         ));
+    }
+    #[test]
+    fn aggregate_rare_outcomes_contribute_to_expected_decision_value() {
+        const RARE_OUTCOME_COUNT: usize = MAX_OUTCOMES - 1;
+        const RARE_LIKELIHOOD: f64 = 1.0e-10;
+
+        let rare_mass_in_state_a = RARE_OUTCOME_COUNT as f64 * RARE_LIKELIHOOD;
+        let mut outcomes = Vec::with_capacity(MAX_OUTCOMES);
+        for index in 0..RARE_OUTCOME_COUNT {
+            outcomes.push(outcome(
+                &format!("rare_{index}"),
+                &[("H_A", RARE_LIKELIHOOD), ("H_B", 0.0)],
+            ));
+        }
+        outcomes.push(outcome(
+            "common",
+            &[("H_A", 1.0 - rare_mass_in_state_a), ("H_B", 1.0)],
+        ));
+
+        let world = two_worlds(outcomes);
+        let task = episode(Vec::new(), 1.0, 1.0, 2);
+        let result = evaluate_candidate(
+            &task,
+            &world,
+            &CandidateSubmission {
+                decision_id: "abstain".into(),
+                requested_probe_id: Some("reference_probe".into()),
+            },
+        )
+        .unwrap();
+        let probe = result.requested_probe.unwrap();
+
+        // Each rare outcome has marginal probability 5e-11, below the old
+        // 1e-9 cutoff. Their combined mass is nevertheless material.
+        let aggregate_rare_mass = RARE_OUTCOME_COUNT as f64 * 0.5 * RARE_LIKELIHOOD;
+        let expected_gross_evoi = 0.4 * aggregate_rare_mass;
+        assert!(expected_gross_evoi > 1.0e-7);
+        assert!(
+            (probe.gross_expected_value_of_sample_information - expected_gross_evoi).abs()
+                < 1.0e-12,
+            "expected {}, got {}",
+            expected_gross_evoi,
+            probe.gross_expected_value_of_sample_information
+        );
     }
 }
