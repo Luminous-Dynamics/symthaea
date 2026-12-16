@@ -1201,6 +1201,89 @@ mod tests {
     }
 
     #[test]
+    fn binary_transport_grid_matches_closed_form_frechet_bounds() {
+        let objective_sets = [
+            [0.0, 0.0, 0.0, 1.0],
+            [1.0, 0.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0],
+            [0.3, 0.1, 0.8, 0.4],
+            [0.7, 0.4, 0.1, 0.6],
+        ];
+
+        for a_step in 0..=10 {
+            for b_step in 0..=10 {
+                let p_a_one = a_step as f64 / 10.0;
+                let p_b_one = b_step as f64 / 10.0;
+                let source = |source_id: &str, probability_one: f64| SourceMarginal {
+                    source_id: source_id.into(),
+                    outcomes: vec![
+                        MarginalOutcome {
+                            outcome_id: "zero".into(),
+                            probability_by_state: BTreeMap::from([("H".into(), 1.0 - probability_one)]),
+                        },
+                        MarginalOutcome {
+                            outcome_id: "one".into(),
+                            probability_by_state: BTreeMap::from([("H".into(), probability_one)]),
+                        },
+                    ],
+                };
+                let lower = 0.0_f64.max(p_a_one + p_b_one - 1.0);
+                let upper = p_a_one.min(p_b_one);
+
+                for coefficients in objective_sets {
+                    let action_ids: Vec<String> = (0..4).map(|index| format!("cell-{index}")).collect();
+                    let loss_by_action_state = coefficients
+                        .iter()
+                        .enumerate()
+                        .map(|(index, loss)| {
+                            (
+                                format!("cell-{index}"),
+                                BTreeMap::from([("H".into(), *loss)]),
+                            )
+                        })
+                        .collect();
+                    let problem = CouplingProblem {
+                        states: vec![StatePrior {
+                            state_id: "H".into(),
+                            probability: 1.0,
+                        }],
+                        sources: vec![
+                            source("A", p_a_one),
+                            source("B", p_b_one),
+                        ],
+                        action_ids: action_ids.clone(),
+                        loss_by_action_state,
+                    };
+                    let policy = DeterministicPolicy {
+                        policy_id: "cell-loss-policy".into(),
+                        action_by_joint_profile: action_ids,
+                    };
+
+                    let evaluate_at = |joint_11: f64| {
+                        let q_00 = 1.0 - p_a_one - p_b_one + joint_11;
+                        let q_01 = p_b_one - joint_11;
+                        let q_10 = p_a_one - joint_11;
+                        let q_11 = joint_11;
+                        coefficients[0] * q_00
+                            + coefficients[1] * q_01
+                            + coefficients[2] * q_10
+                            + coefficients[3] * q_11
+                    };
+                    let expected = evaluate_at(lower).max(evaluate_at(upper));
+                    let actual = evaluate_policy_robust(&problem, &policy)
+                        .unwrap()
+                        .worst_case_expected_loss;
+                    assert!(
+                        (actual - expected).abs() < WITNESS_TOLERANCE,
+                        "marginals ({p_a_one}, {p_b_one}), coefficients {coefficients:?}: {actual} != {expected}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn duplicated_action_and_source_ids_are_rejected() {
         let mut problem = binary_problem();
         problem.action_ids.push("choose_H0".into());
