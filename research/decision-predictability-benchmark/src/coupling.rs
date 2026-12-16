@@ -450,16 +450,26 @@ impl Simplex {
                 return Err(CouplingError::InfeasibleCoupling);
             }
             if let Some(row) = self.basis.iter().position(|variable| *variable == -1) {
-                let mut column = 0usize;
-                for candidate in 1..=self.n {
-                    let delta = self.tableau[row][candidate] - self.tableau[row][column];
-                    if delta < -TOLERANCE
-                        || (delta.abs() <= TOLERANCE && self.nonbasis[candidate] < self.nonbasis[column])
-                    {
-                        column = candidate;
+                let mut column: Option<usize> = None;
+                for candidate in 0..=self.n {
+                    if self.tableau[row][candidate].abs() <= TOLERANCE {
+                        continue;
+                    }
+                    match column {
+                        None => column = Some(candidate),
+                        Some(current) => {
+                            let delta = self.tableau[row][candidate] - self.tableau[row][current];
+                            if delta < -TOLERANCE
+                                || (delta.abs() <= TOLERANCE && self.nonbasis[candidate] < self.nonbasis[current])
+                            {
+                                column = Some(candidate);
+                            }
+                        }
                     }
                 }
-                self.pivot(row, column);
+                if let Some(column) = column {
+                    self.pivot(row, column);
+                }
             }
         }
 
@@ -650,6 +660,7 @@ pub fn best_single_source_policy(
 ) -> Result<BestSingleSourceResult, CouplingError> {
     let layout = validate_problem(problem)?;
     let mut best: Option<BestSingleSourceResult> = None;
+    let mut total_policies_evaluated = 0u64;
 
     for (source_index, source) in problem.sources.iter().enumerate() {
         let count = checked_pow(problem.action_ids.len() as u64, source.outcomes.len() as u32)
@@ -657,6 +668,7 @@ pub fn best_single_source_policy(
         if count > MAX_POLICY_ENUMERATION {
             return Err(CouplingError::PolicySpaceTooLarge { policies: count, maximum: MAX_POLICY_ENUMERATION });
         }
+        total_policies_evaluated = total_policies_evaluated.saturating_add(count);
         for encoded in 0..count {
             let mut digits = encoded;
             let mut action_by_outcome = Vec::with_capacity(source.outcomes.len());
@@ -683,15 +695,15 @@ pub fn best_single_source_policy(
                     source_id: source.source_id.clone(),
                     policy,
                     evaluation,
-                    policies_evaluated: count,
+                    policies_evaluated: total_policies_evaluated,
                 });
-            } else if let Some(current) = best.as_mut() {
-                current.policies_evaluated = current.policies_evaluated.saturating_add(count);
             }
         }
     }
 
-    best.ok_or(CouplingError::EmptyCollection("single-source policies"))
+    let mut result = best.ok_or(CouplingError::EmptyCollection("single-source policies"))?;
+    result.policies_evaluated = total_policies_evaluated;
+    Ok(result)
 }
 
 /// Construct the Bayes-optimal policy under a product/conditional-independence
