@@ -2414,7 +2414,7 @@ mod tests {
         assert!((n1.upper - 0.996875).abs() < 2.0e-14);
 
         let n10 = clopper_pearson_interval(1, 10, 0.00625).unwrap();
-        assert!((n10.lower - 0.00031294032485132162).abs() < 2.0e-12);
+        assert!((n10.lower - 0.000_312_940_324_851_321_6).abs() < 2.0e-12);
         assert!((n10.upper - 0.56926891249089095).abs() < 2.0e-12);
 
         let n1000 = clopper_pearson_interval(1, 1_000, 0.00625).unwrap();
