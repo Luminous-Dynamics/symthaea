@@ -130,6 +130,58 @@ coverage. That requires a separately qualified calibration pipeline, correct
 sampling assumptions, an appropriate simultaneous interval construction, and
 independent coverage evaluation.
 
+### Constructing simultaneous finite-sample intervals
+
+The module provides `build_hoeffding_bounded_problem`, which constructs
+state-conditional source-marginal intervals from per-source/per-state
+multinomial calibration counts. For each declared source × state × outcome
+probability cell, it uses a two-sided Hoeffding radius
+
+```
+epsilon = sqrt( ln(2 K / alpha) / (2 n) )
+```
+
+where `K` is the total number of cells, `alpha = 1 - coverage` is the
+familywise error budget, and `n` is that source/state stratum's sample size.
+Each empirical category frequency receives
+`[max(0, p_hat - epsilon), min(1, p_hat + epsilon)]`. A union bound over all
+`K` cells gives simultaneous coverage at least the declared level, conditional
+on **IID sampling units within each source/state stratum**. The union bound does
+not require independence between the probability cells or across strata.
+
+The builder refuses to run unless the caller explicitly attests to the IID
+sampling-unit assumption. This is an attestation, not an audit: the evaluator
+cannot infer whether episodes overlap, observations are temporally dependent,
+units are clustered, sampling was adaptive, or a stratum was selectively
+collected. Do not use this method for such data without a sampling design and
+a separately qualified dependence-aware interval method. The dataset and
+simultaneous-scope hashes are carried as caller-provided provenance; they are
+not cryptographically authenticated here.
+
+The result's field
+`conditional_simultaneous_coverage_lower_bound` is deliberately named to
+make the assumption explicit. It is a theorem-backed lower bound **if** the
+declared sampling conditions hold, not a measured coverage result. The returned
+intervals are then passed to the same unrestricted-coupling LP; no cross-source
+independence is introduced.
+
+For a target common half-width `delta`, the companion
+`required_hoeffding_sample_size(K, alpha, delta)` returns the smallest integer
+`n` satisfying the bound. For example, with eight cells, 95% simultaneous
+coverage and target half-width 0.10, it requires 289 IID units in every
+source/state stratum. This is a conservative equal-stratum planning number;
+unequal designs can use their own `n` values, with the widest resulting radius
+reported in the evaluation.
+
+**Statistical comparison roadmap:** Hoeffding + Bonferroni is the simple,
+distribution-free correctness baseline, not the final efficiency target.
+Compare it on preregistered coverage simulations and width against exact
+Clopper–Pearson intervals with a simultaneous correction, Goodman-type
+multinomial intervals, Sison–Glaz, and cluster/block-aware methods when
+sampling dependence is present. Report simultaneous coverage and interval
+width separately. An interval method that is narrower but misses its advertised
+coverage is not an improvement.
+
 The interval path has regression controls for:
 - degenerate intervals reproducing the exact-marginal evaluator;
 - widening an ambiguity set not improving a fixed policy's worst-case loss;
