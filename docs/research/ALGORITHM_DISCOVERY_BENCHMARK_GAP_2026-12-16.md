@@ -180,3 +180,6 @@ The bounded module now has a simple epsilon-constrained selector in addition to 
 
 
 ESACO (IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 2026) is another relevant extraction comparator. It combines simulated annealing local search and ant-colony global search; the paper reports up to 42× single-thread speedup against the compared GPU-accelerated approaches on its evaluated hardware-synthesis benchmarks. It should be compared as a large-instance heuristic under matched hardware, time, memory and cost objectives; it does not provide an exact global Pareto frontier. The bounded oracle should be used for small-instance precision/recall while ESACO, e-boost, and MOEA/D/NSGA-II compete under fixed compute budgets on larger cases.
+
+
+The bounded reference now retains an operator histogram for every candidate separately from the current Pareto objective. The `pow2→mul` production rewrite fixture confirms a blind spot: both expressions have equal values on the existing AST-node/transcendental/EML/depth vector, but the operator histogram distinguishes Pow from Mul. This should motivate a separately versioned operator-aware objective and measured evaluator costs, not a silent change to the current objective after observing outcomes.
