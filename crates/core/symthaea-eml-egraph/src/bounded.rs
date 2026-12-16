@@ -1191,6 +1191,75 @@ mod tests {
     }
 
     #[test]
+    fn operator_aware_frontier_separates_pow_and_mul_when_legacy_objective_ties() {
+        let original: RecExpr<SymbolLang> = "(pow x 2)".parse().unwrap();
+        let runner = Runner::default()
+            .with_expr(&original)
+            .with_iter_limit(12)
+            .run(&super::super::rewrite_rules());
+        let root = runner.egraph.find(runner.roots[0]);
+        let grammar = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "2".to_string()],
+            unary_operators: vec![],
+            binary_operators: vec![BoundedBinaryOperator::Mul, BoundedBinaryOperator::Pow],
+        };
+        let limits = BoundedEnumerationLimits {
+            max_ast_nodes: 3,
+            max_ast_depth: 2,
+            max_generated_terms: 100,
+        };
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar, limits).unwrap();
+        let power = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(pow x 2)")
+            .unwrap();
+        let multiplication = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(mul x x)")
+            .unwrap();
+        assert_eq!(power.costs, multiplication.costs);
+        let aware = extract_operator_aware_frontier(&report).unwrap();
+        assert_eq!(aware.objective_version, "operator-aware-v1");
+        assert_eq!(aware.input_candidate_count, 2);
+        assert!(aware.frontier.iter().any(|item| item.candidate.expression == "(pow x 2)"));
+        assert!(aware.frontier.iter().any(|item| item.candidate.expression == "(mul x x)"));
+        let power_aware = aware.frontier.iter().find(|item| item.candidate.expression == "(pow x 2)").unwrap();
+        let mul_aware = aware.frontier.iter().find(|item| item.candidate.expression == "(mul x x)").unwrap();
+        assert_eq!(power_aware.costs.operators.pow, 1);
+        assert_eq!(power_aware.costs.operators.mul, 0);
+        assert_eq!(mul_aware.costs.operators.pow, 0);
+        assert_eq!(mul_aware.costs.operators.mul, 1);
+        assert!(aware.enumeration_complete);
+        assert_eq!(aware.exactness_scope, report.exactness_scope);
+    }
+
+    #[test]
+    fn operator_aware_frontier_preserves_incomplete_source_flags() {
+        let (runner, root) = small_graph();
+        let mut report =
+            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        report.enumeration_complete = false;
+        report.exact_within_bounded_grammar = false;
+        report.egraph_saturation_complete = false;
+        let aware = extract_operator_aware_frontier(&report).unwrap();
+        assert!(!aware.enumeration_complete);
+        assert!(!aware.exact_within_bounded_grammar);
+        assert!(!aware.egraph_saturation_complete);
+    }
+
+    #[test]
+    fn operator_aware_frontier_rejects_candidate_pools_above_hard_cap() {
+        let (runner, root) = small_graph();
+        let mut report =
+            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let candidate = report.equivalent_candidates[0].clone();
+        report.equivalent_candidates = vec![candidate; MAX_OPERATOR_AWARE_CANDIDATES + 1];
+        assert!(extract_operator_aware_frontier(&report).is_err());
+    }
+
+    #[test]
     fn duplicate_grammar_atoms_are_rejected() {
         let (runner, root) = small_graph();
         let duplicate = BoundedExpressionGrammar {
