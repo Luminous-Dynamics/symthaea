@@ -697,7 +697,12 @@ mod tests {
         assert!(report.enumeration_complete);
         assert_eq!(report.matching_root_class_count, 2);
         assert_eq!(report.frontier.len(), 2);
-        assert!(report.frontier.iter().any(|item| item.expression == "(ln x)"));
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|item| item.expression == "(ln x)")
+        );
         assert!(
             report
                 .frontier
@@ -728,8 +733,18 @@ mod tests {
 
         assert!(report.enumeration_complete);
         assert_eq!(report.matching_root_class_count, 2);
-        assert!(report.frontier.iter().any(|item| item.expression == "(pow x 2)"));
-        assert!(report.frontier.iter().any(|item| item.expression == "(mul x x)"));
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|item| item.expression == "(pow x 2)")
+        );
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|item| item.expression == "(mul x x)")
+        );
     }
 
     #[test]
