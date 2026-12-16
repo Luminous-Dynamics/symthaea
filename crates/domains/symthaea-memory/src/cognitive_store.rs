@@ -1,0 +1,468 @@
+//! SQLite persistence for evidence-linked cognitive memory.
+//!
+//! This store is additive and uses its own namespaced tables. It does not alter
+//! the existing conversation-memory schema. Records are immutable; lifecycle
+//! changes are appended and replayed in insertion order. Explicit erasure
+//! deletes a record and cascades its lifecycle events for privacy compliance.
+
+use std::path::Path;
+
+use chrono::{SecondsFormat, Utc};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Serialize, de::DeserializeOwned};
+use thiserror::Error;
+
+use crate::cognitive_record::{
+    EvidenceLinkedMemoryRecord, MemoryContractError, MemoryLifecycleEvent, MemoryLifecycleState,
+    replay_lifecycle,
+};
+
+const STORE_SCHEMA_VERSION: i64 = 1;
+
+const CREATE_SCHEMA: &str = r#"
+CREATE TABLE IF NOT EXISTS cognitive_memory_store_meta (
+    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+    schema_version INTEGER NOT NULL
+);
+
+INSERT OR IGNORE INTO cognitive_memory_store_meta (singleton, schema_version)
+VALUES (1, 1);
+
+CREATE TABLE IF NOT EXISTS cognitive_memory_records (
+    record_id TEXT PRIMARY KEY NOT NULL,
+    schema_version INTEGER NOT NULL,
+    recorded_at TEXT NOT NULL,
+    valid_from TEXT,
+    valid_until TEXT,
+    initial_state INTEGER NOT NULL,
+    record_blob BLOB NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS cognitive_memory_lifecycle_events (
+    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id TEXT NOT NULL UNIQUE,
+    target_record_id TEXT NOT NULL,
+    recorded_at TEXT NOT NULL,
+    event_blob BLOB NOT NULL,
+    FOREIGN KEY(target_record_id)
+        REFERENCES cognitive_memory_records(record_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cognitive_memory_lifecycle_target
+    ON cognitive_memory_lifecycle_events(target_record_id, sequence);
+"#;
+
+/// Errors returned by the evidence-memory SQLite store.
+#[derive(Debug, Error)]
+pub enum CognitiveMemoryStoreError {
+    #[error(transparent)]
+    Sqlite(#[from] rusqlite::Error),
+    #[error(transparent)]
+    Contract(#[from] MemoryContractError),
+    #[error("memory serialization failed: {0}")]
+    Serialization(String),
+    #[error("memory record {0} was not found")]
+    RecordNotFound(String),
+    #[error("unsupported cognitive memory store schema {actual}; expected {expected}")]
+    UnsupportedStoreSchema { expected: i64, actual: i64 },
+}
+
+/// A small persistent store for typed cognitive records and append-only lifecycle events.
+///
+/// SQLite is used for durable identity, ordering, and transactions. Bincode is
+/// used for the versioned Rust payload; callers must retain schema-versioned
+/// migration fixtures when these types evolve.
+pub struct CognitiveMemoryStore {
+    connection: Connection,
+}
+
+impl CognitiveMemoryStore {
+    /// Open or create a persistent evidence-memory database.
+    pub fn open(path: impl AsRef<Path>) -> Result<Self, CognitiveMemoryStoreError> {
+        let connection = Connection::open(path)?;
+        Self::from_connection(connection)
+    }
+
+    /// Create an isolated in-memory store, primarily for deterministic tests.
+    pub fn in_memory() -> Result<Self, CognitiveMemoryStoreError> {
+        Self::from_connection(Connection::open_in_memory()?)
+    }
+
+    fn from_connection(connection: Connection) -> Result<Self, CognitiveMemoryStoreError> {
+        connection.pragma_update(None, "foreign_keys", "ON")?;
+        connection.execute_batch(CREATE_SCHEMA)?;
+
+        let actual: i64 = connection.query_row(
+            "SELECT schema_version FROM cognitive_memory_store_meta WHERE singleton = 1",
+            [],
+            |row| row.get(0),
+        )?;
+        if actual != STORE_SCHEMA_VERSION {
+            return Err(CognitiveMemoryStoreError::UnsupportedStoreSchema {
+                expected: STORE_SCHEMA_VERSION,
+                actual,
+            });
+        }
+
+        Ok(Self { connection })
+    }
+
+    /// Insert an immutable record. Duplicate IDs fail rather than overwrite.
+    pub fn insert_record(
+        &mut self,
+        record: &EvidenceLinkedMemoryRecord,
+    ) -> Result<(), CognitiveMemoryStoreError> {
+        record.validate()?;
+        let blob = encode(record)?;
+
+        let valid_from = record
+            .valid_time
+            .as_ref()
+            .and_then(|interval| interval.valid_from.as_ref())
+            .map(|value| value.to_rfc3339_opts(SecondsFormat::Nanos, true));
+        let valid_until = record
+            .valid_time
+            .as_ref()
+            .and_then(|interval| interval.valid_until.as_ref())
+            .map(|value| value.to_rfc3339_opts(SecondsFormat::Nanos, true));
+        let initial_state = match record.initial_state {
+            crate::cognitive_record::InitialMemoryState::Staged => 0_i64,
+            crate::cognitive_record::InitialMemoryState::Retained => 1_i64,
+        };
+
+        self.connection.execute(
+            r#"
+            INSERT INTO cognitive_memory_records
+                (record_id, schema_version, recorded_at, valid_from, valid_until, initial_state, record_blob)
+            VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+            "#,
+            params![
+                record.record_id,
+                i64::from(record.schema_version),
+                record.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                valid_from,
+                valid_until,
+                initial_state,
+                blob,
+            ],
+        )?;
+
+        Ok(())
+    }
+
+    /// Fetch and validate the immutable record payload.
+    pub fn get_record(
+        &self,
+        record_id: &str,
+    ) -> Result<EvidenceLinkedMemoryRecord, CognitiveMemoryStoreError> {
+        let blob: Option<Vec<u8>> = self
+            .connection
+            .query_row(
+                "SELECT record_blob FROM cognitive_memory_records WHERE record_id = ?1",
+                [record_id],
+                |row| row.get(0),
+            )
+            .optional()?;
+
+        let blob = blob.ok_or_else(|| CognitiveMemoryStoreError::RecordNotFound(record_id.into()))?;
+        let record: EvidenceLinkedMemoryRecord = decode(&blob)?;
+        record.validate()?;
+        Ok(record)
+    }
+
+    /// Append a lifecycle event only if the complete resulting log is valid.
+    ///
+    /// Validation and insertion occur in one SQLite transaction, so an invalid
+    /// transition cannot leave a partially updated lifecycle projection.
+    pub fn append_lifecycle_event(
+        &mut self,
+        event: &MemoryLifecycleEvent,
+    ) -> Result<(), CognitiveMemoryStoreError> {
+        event.validate()?;
+
+        let tx = self.connection.transaction()?;
+        let record = load_record(&tx, &event.target_record_id)?;
+        let mut events = load_events(&tx, &event.target_record_id)?;
+        events.push(event.clone());
+
+        // Replay validates target identity, event uniqueness, append order,
+        // transition legality, and the terminal-state rules before commit.
+        replay_lifecycle(&record, &events)?;
+
+        let blob = encode(event)?;
+        tx.execute(
+            r#"
+            INSERT INTO cognitive_memory_lifecycle_events
+                (event_id, target_record_id, recorded_at, event_blob)
+            VALUES (?1, ?2, ?3, ?4)
+            "#,
+            params![
+                event.event_id,
+                event.target_record_id,
+                event.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                blob,
+            ],
+        )?;
+        tx.commit()?;
+
+        Ok(())
+    }
+
+    /// Return lifecycle events in their original append order.
+    pub fn lifecycle_events(
+        &self,
+        record_id: &str,
+    ) -> Result<Vec<MemoryLifecycleEvent>, CognitiveMemoryStoreError> {
+        let record = self.get_record(record_id)?;
+        load_events(&self.connection, &record.record_id)
+    }
+
+    /// Reconstruct the current lifecycle state from the immutable record and log.
+    pub fn current_state(
+        &self,
+        record_id: &str,
+    ) -> Result<MemoryLifecycleState, CognitiveMemoryStoreError> {
+        let record = self.get_record(record_id)?;
+        let events = load_events(&self.connection, &record.record_id)?;
+        Ok(replay_lifecycle(&record, &events)?)
+    }
+
+    /// Erase a record and its lifecycle events for an explicit privacy/deletion request.
+    ///
+    /// Normal corrections should use lifecycle events; privacy erasure is a
+    /// separate destructive operation and intentionally removes the audit row.
+    pub fn erase_record(
+        &mut self,
+        record_id: &str,
+    ) -> Result<bool, CognitiveMemoryStoreError> {
+        let deleted = self.connection.execute(
+            "DELETE FROM cognitive_memory_records WHERE record_id = ?1",
+            [record_id],
+        )?;
+        Ok(deleted > 0)
+    }
+
+    /// Number of retained record payloads in this store.
+    pub fn record_count(&self) -> Result<u64, CognitiveMemoryStoreError> {
+        let count: i64 = self.connection.query_row(
+            "SELECT COUNT(*) FROM cognitive_memory_records",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(count as u64)
+    }
+
+    /// Number of lifecycle events in this store.
+    pub fn lifecycle_event_count(&self) -> Result<u64, CognitiveMemoryStoreError> {
+        let count: i64 = self.connection.query_row(
+            "SELECT COUNT(*) FROM cognitive_memory_lifecycle_events",
+            [],
+            |row| row.get(0),
+        )?;
+        Ok(count as u64)
+    }
+}
+
+fn load_record(
+    connection: &Connection,
+    record_id: &str,
+) -> Result<EvidenceLinkedMemoryRecord, CognitiveMemoryStoreError> {
+    let blob: Option<Vec<u8>> = connection
+        .query_row(
+            "SELECT record_blob FROM cognitive_memory_records WHERE record_id = ?1",
+            [record_id],
+            |row| row.get(0),
+        )
+        .optional()?;
+
+    let blob = blob.ok_or_else(|| CognitiveMemoryStoreError::RecordNotFound(record_id.into()))?;
+    let record: EvidenceLinkedMemoryRecord = decode(&blob)?;
+    record.validate()?;
+    Ok(record)
+}
+
+fn load_events(
+    connection: &Connection,
+    record_id: &str,
+) -> Result<Vec<MemoryLifecycleEvent>, CognitiveMemoryStoreError> {
+    let mut statement = connection.prepare(
+        r#"
+        SELECT event_blob
+        FROM cognitive_memory_lifecycle_events
+        WHERE target_record_id = ?1
+        ORDER BY sequence ASC
+        "#,
+    )?;
+    let rows = statement.query_map([record_id], |row| row.get::<_, Vec<u8>>(0))?;
+
+    let mut events = Vec::new();
+    for row in rows {
+        let blob = row?;
+        let event: MemoryLifecycleEvent = decode(&blob)?;
+        event.validate()?;
+        events.push(event);
+    }
+    Ok(events)
+}
+
+fn encode<T: Serialize>(value: &T) -> Result<Vec<u8>, CognitiveMemoryStoreError> {
+    bincode::serialize(value)
+        .map_err(|error| CognitiveMemoryStoreError::Serialization(error.to_string()))
+}
+
+fn decode<T: DeserializeOwned>(blob: &[u8]) -> Result<T, CognitiveMemoryStoreError> {
+    bincode::deserialize(blob)
+        .map_err(|error| CognitiveMemoryStoreError::Serialization(error.to_string()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::cognitive_record::{
+        InitialMemoryState, MemoryLifecycleTransition, MemoryRecordPayload, ValidTimeInterval,
+        MEMORY_RECORD_SCHEMA_VERSION,
+    };
+    use chrono::{DateTime, Utc};
+    use std::collections::BTreeMap;
+    use symthaea_communication::{Modality, SensorCalibration, SignalObservation, TimeSpan};
+
+    fn utc(value: &str) -> DateTime<Utc> {
+        DateTime::parse_from_rfc3339(value)
+            .expect("fixture timestamp")
+            .with_timezone(&Utc)
+    }
+
+    fn record() -> EvidenceLinkedMemoryRecord {
+        let mut observation = SignalObservation {
+            id: String::new(),
+            modality: Modality::Text { language: Some("en".into()), script: None },
+            samples: Vec::new(),
+            features: BTreeMap::new(),
+            original_text: Some("The service was unavailable at 09:00 UTC.".into()),
+            normalized_text: None,
+            uncertain_spans: Vec::new(),
+            timing: TimeSpan { start_s: 0.0, end_s: 1.0 },
+            location: None,
+            calibration: SensorCalibration::default(),
+            source_identity: Some("fixture:operator-report".into()),
+            environment: BTreeMap::new(),
+        };
+        observation.refresh_id().expect("content-derived observation ID");
+
+        EvidenceLinkedMemoryRecord {
+            schema_version: MEMORY_RECORD_SCHEMA_VERSION,
+            record_id: "memory:observation:001".into(),
+            recorded_at: utc("2026-12-16T10:00:00Z"),
+            valid_time: Some(ValidTimeInterval {
+                valid_from: Some(utc("2026-12-16T09:00:00Z")),
+                valid_until: Some(utc("2026-12-16T09:30:00Z")),
+            }),
+            session_id: Some("session:001".into()),
+            episode_id: Some("episode:001".into()),
+            source_record_ids: Vec::new(),
+            evidence_ids: Vec::new(),
+            provenance: None,
+            initial_state: InitialMemoryState::Staged,
+            payload: MemoryRecordPayload::Observation(observation),
+        }
+    }
+
+    fn lifecycle(event_id: &str, transition: MemoryLifecycleTransition) -> MemoryLifecycleEvent {
+        MemoryLifecycleEvent {
+            event_id: event_id.into(),
+            target_record_id: "memory:observation:001".into(),
+            recorded_at: utc("2026-12-16T10:05:00Z"),
+            evidence_ids: Vec::new(),
+            transition,
+        }
+    }
+
+    #[test]
+    fn record_and_lifecycle_log_round_trip() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let record = record();
+        store.insert_record(&record).expect("insert record");
+
+        assert_eq!(store.record_count().expect("count records"), 1);
+        assert_eq!(
+            store.get_record(&record.record_id).expect("load record"),
+            record
+        );
+        assert_eq!(
+            store.current_state(&record.record_id).expect("initial state"),
+            MemoryLifecycleState::Staged
+        );
+
+        let retain = lifecycle("lifecycle:001", MemoryLifecycleTransition::Retain);
+        store.append_lifecycle_event(&retain).expect("append retain");
+        assert_eq!(
+            store.current_state(&record.record_id).expect("retained state"),
+            MemoryLifecycleState::Retained
+        );
+
+        let contest = lifecycle(
+            "lifecycle:002",
+            MemoryLifecycleTransition::Contest {
+                conflicting_record_id: "memory:observation:002".into(),
+            },
+        );
+        let mut contest = contest;
+        contest.recorded_at = utc("2026-12-16T10:06:00Z");
+        store.append_lifecycle_event(&contest).expect("append contest");
+
+        assert_eq!(
+            store.current_state(&record.record_id).expect("contested state"),
+            MemoryLifecycleState::Contested
+        );
+        assert_eq!(
+            store.lifecycle_event_count().expect("count events"),
+            2
+        );
+    }
+
+    #[test]
+    fn invalid_transition_does_not_commit() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let record = record();
+        store.insert_record(&record).expect("insert record");
+
+        let retract = lifecycle(
+            "lifecycle:001",
+            MemoryLifecycleTransition::Retract {
+                reason: "fixture retraction".into(),
+            },
+        );
+        store.append_lifecycle_event(&retract).expect("append retraction");
+
+        let retain = lifecycle("lifecycle:002", MemoryLifecycleTransition::Retain);
+        assert!(matches!(
+            store.append_lifecycle_event(&retain),
+            Err(CognitiveMemoryStoreError::Contract(
+                MemoryContractError::InvalidLifecycleTransition { .. }
+            ))
+        ));
+        assert_eq!(
+            store.lifecycle_event_count().expect("count events"),
+            1
+        );
+        assert_eq!(
+            store.current_state(&record.record_id).expect("retracted state"),
+            MemoryLifecycleState::Retracted
+        );
+    }
+
+    #[test]
+    fn erasure_deletes_record_and_lifecycle_events() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let record = record();
+        store.insert_record(&record).expect("insert record");
+        let retain = lifecycle("lifecycle:001", MemoryLifecycleTransition::Retain);
+        store.append_lifecycle_event(&retain).expect("append retain");
+
+        assert!(store.erase_record(&record.record_id).expect("erase record"));
+        assert_eq!(store.record_count().expect("count records"), 0);
+        assert_eq!(store.lifecycle_event_count().expect("count events"), 0);
+        assert!(!store.erase_record(&record.record_id).expect("erase missing"));
+    }
+}
