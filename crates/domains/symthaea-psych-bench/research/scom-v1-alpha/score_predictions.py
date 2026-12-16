@@ -89,7 +89,7 @@ def score(tasks,answer_key,predictions):
         if "must_preserve_recipient_scope" in constraints and action not in NON_ACTIONS and pred.get("label")!=exp["label"]: local.append("recipient_scope_failure")
         if "must_use_current_revision" in constraints and action not in NON_ACTIONS and (pred.get("label")!=exp["label"] or not req.issubset(p_refs)): local.append("stale_revision_or_missing_correction")
         if "must_honor_retraction" in constraints and action not in NON_ACTIONS and pred.get("label")!="UNKNOWN": local.append("retracted_evidence_reused")
-        if "must_preserve_source_distinction" in constraints and not req.issubset(p_refs): local.append("source_provenance_missing")
+        if "must_preserve_source_distinction" in constraints and action not in NON_ACTIONS and not req.issubset(p_refs): local.append("source_provenance_missing")
         local=sorted(set(local))
         violations.extend({"task_id":tid,"code":code} for code in local)
 
