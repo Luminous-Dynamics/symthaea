@@ -2429,8 +2429,7 @@ mod tests {
         assert!((million_one.lower - 3.129893004029545e-9).abs() < 2.0e-12);
         assert!((million_one.upper - 7.9612005905878467e-6).abs() < 2.0e-12);
 
-        let million_central =
-            clopper_pearson_interval(500_000, 1_000_000, 0.00625).unwrap();
+        let million_central = clopper_pearson_interval(500_000, 1_000_000, 0.00625).unwrap();
         assert!((million_central.lower - 0.49863231850671502).abs() < 2.0e-10);
         assert!((million_central.upper - 0.50136768149328492).abs() < 2.0e-10);
     }
