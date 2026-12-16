@@ -18,8 +18,8 @@ use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fmt;
 
-/// REA EvidenceBundle and residual-unknown graph verification.
-pub mod bundle;
+// EvidenceBundle-level graph verification is not present in this source tree yet.
+// Keep this crate scoped to the implemented strict Evidence-envelope verifier.
 
 pub const MAX_EVIDENCE_JSON_BYTES: usize = 64 * 1024 * 1024;
 pub const EVIDENCE_ID_PREFIX: &str = "ev_";
