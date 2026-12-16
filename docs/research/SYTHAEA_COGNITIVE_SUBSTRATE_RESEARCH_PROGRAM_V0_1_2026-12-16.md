@@ -234,11 +234,12 @@ Only integrate components that demonstrated isolated utility. The full substrate
 
 ## 8. Key research references
 
-- Mamba-3, ICLR 2026: improved state-space sequence modeling; evaluate it as a serious SSM baseline, not as a universal replacement.
-- Titans and MIRAS, Google Research: learned memory and memory-centric sequence modeling.
-- Test-Time Training, ICML 2025: adapting a model/state at inference time, with explicit attention to memory I/O cost.
-- Nested Learning, NeurIPS 2025: multi-level learning processes with different update dynamics.
-- LongMemEval, ICLR 2025, and LongMemEval V2: long-term interaction memory and agent experience memory.
-- LoCoMo, ACL 2024: long conversational histories and temporal/causal memory.
+- [Mamba-3, ICLR 2026](https://proceedings.iclr.cc/paper_files/paper/2026/hash/8abd2043b71a074278d5f687947bff9c-Abstract-Conference.html): improves state tracking and downstream results within its reported comparison set; evaluate it as a serious SSM baseline, not a universal replacement.
+- [Titans + MIRAS, Google Research, 2025-12-04](https://research.google/blog/titans-miras-helping-ai-have-long-term-memory/): learned memory and memory-centric sequence modeling.
+- [Learning to (Learn at Test Time), ICML 2025](https://proceedings.mlr.press/v267/sun25h.html): makes the hidden state a model updated by self-supervised learning; its paper also identifies memory-I/O challenges.
+- [Nested Learning, NeurIPS 2025](https://proceedings.neurips.cc/paper_files/paper/2025/hash/4309616aaed8e848009bc4a7ef73b493-Abstract-Conference.html): models learning as nested, multi-level and/or parallel optimization processes with different context flows.
+- [LongMemEval, ICLR 2025](https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html): 500 questions across information extraction, multi-session reasoning, temporal reasoning, knowledge updates, and abstention.
+- [LongMemEval V2](https://github.com/xiaowu0162/LongMemEval-V2): agent experience memory over multimodal trajectories, scored on answer accuracy and query latency.
+- [LoCoMo, ACL 2024](https://aclanthology.org/2024.acl-long.747/): long conversations, up to 600 turns and 32 sessions, testing long-range temporal and causal recall.
 
-The benchmark protocol gives the evaluation details and comparison rules. This document makes no claim that the above research has already been integrated into Symthaea.
+These works motivate experiments; they do not establish that Symthaea has implemented or surpassed their methods. The benchmark protocol gives evaluation details and comparison rules.
