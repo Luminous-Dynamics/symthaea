@@ -42,14 +42,15 @@
       "source_version_date": "2026-04-07",
       "evidence_class": "preprint_not_peer_reviewed",
       "author_reported_claims": {
-        "genomes_for_backgrounds": 3891,
+        "genomes_for_backgrounds": "approximately 3.8k–3.9k; source body contains inconsistent 3,891 vs 3,819 denominators, reconcile with supplement before exact reproduction",
         "approximate_variants_scored": 85000,
         "variant_classes": [
           "missense",
           "splice-altering",
           "UTR"
         ],
-        "haplotype_contexts": "millions"
+        "haplotype_contexts": "millions",
+        "denominator_note": "The preprint's searchable full-text extract contains both 3,891 and 3,819 figures; do not silently choose one."
       },
       "model_scope": "Evaluates how naturally occurring haplotype backgrounds change predictions from protein, splice and RNA-coverage models.",
       "independent_reproduction": "not_performed",
@@ -151,7 +152,7 @@
       "name": "jaxQTL",
       "category": "count-based pseudobulk single-cell QTL inference",
       "source": "https://doi.org/10.1038/s41588-026-02830-5",
-      "source_version_date": "2026-11-2026",
+      "source_version_date": "2026-11",
       "evidence_class": "peer_reviewed_method_publication",
       "author_reported_claims": {
         "models": [
