@@ -37,10 +37,12 @@ pub enum EgraphSpikeError {
 
 fn parse(expr: &str) -> Result<RecExpr<SymbolLang>, EgraphSpikeError> {
     expr.parse::<RecExpr<SymbolLang>>()
-        .map_err(|source: RecExprParseError<FromOpError>| EgraphSpikeError::Parse {
-            expr: expr.to_string(),
-            detail: source.to_string(),
-        })
+        .map_err(
+            |source: RecExprParseError<FromOpError>| EgraphSpikeError::Parse {
+                expr: expr.to_string(),
+                detail: source.to_string(),
+            },
+        )
 }
 
 fn rewrite_rules() -> Vec<Rewrite<SymbolLang, ()>> {
