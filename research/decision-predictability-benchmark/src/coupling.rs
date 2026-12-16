@@ -1339,14 +1339,15 @@ pub fn required_hoeffding_sample_size(
 /// The IID assumption is caller-attested and cannot be verified from counts.
 /// This is a conservative distribution-free baseline; clustered, temporal,
 /// adaptive, or weighted sampling requires a different qualified method.
-pub fn build_hoeffding_bounded_problem(
+fn build_simultaneous_bounded_problem(
     states: Vec<StatePrior>,
     source_definitions: Vec<SourceOutcomeDefinition>,
     action_ids: Vec<String>,
     loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
     calibration_strata: Vec<MultinomialCalibrationStratumCounts>,
     config: HoeffdingCalibrationConfig,
-) -> Result<HoeffdingIntervalConstruction, CouplingError> {
+    method: SimultaneousMarginalIntervalMethod,
+) -> Result<SimultaneousIntervalConstruction, CouplingError> {
     if !config.iid_sampling_assumption_attested {
         return Err(CouplingError::InvalidCalibrationReceipt(
             "IID sampling-unit assumption must be explicitly attested",
@@ -1541,21 +1542,32 @@ pub fn build_hoeffding_bounded_problem(
                         "outcome count exceeds calibration sample size",
                     ));
                 }
-                let estimate = count as f64 / stratum.sample_size as f64;
-                let half_width = (log_term / (2.0 * stratum.sample_size as f64)).sqrt();
-                if !estimate.is_finite() || !half_width.is_finite() {
-                    return Err(CouplingError::NumericalFailure(
-                        "non-finite Hoeffding estimate or radius",
-                    ));
-                }
+                let bounds = match method {
+                    SimultaneousMarginalIntervalMethod::Hoeffding => {
+                        let estimate = count as f64 / stratum.sample_size as f64;
+                        let half_width =
+                            (log_term / (2.0 * stratum.sample_size as f64)).sqrt();
+                        if !estimate.is_finite() || !half_width.is_finite() {
+                            return Err(CouplingError::NumericalFailure(
+                                "non-finite Hoeffding estimate or radius",
+                            ));
+                        }
+                        ProbabilityInterval {
+                            lower: (estimate - half_width).max(0.0),
+                            upper: (estimate + half_width).min(1.0),
+                        }
+                    }
+                    SimultaneousMarginalIntervalMethod::ClopperPearson => {
+                        clopper_pearson_interval(
+                            count,
+                            stratum.sample_size,
+                            alpha / probability_cell_count as f64,
+                        )?
+                    }
+                };
+                let half_width = (bounds.upper - bounds.lower) * 0.5;
                 maximum_half_width = maximum_half_width.max(half_width);
-                bounds_by_state.insert(
-                    state.state_id.clone(),
-                    ProbabilityInterval {
-                        lower: (estimate - half_width).max(0.0),
-                        upper: (estimate + half_width).min(1.0),
-                    },
-                );
+                bounds_by_state.insert(state.state_id.clone(), bounds);
             }
             interval_outcomes.push(IntervalMarginalOutcome {
                 outcome_id: outcome_id.clone(),
@@ -1593,7 +1605,15 @@ pub fn build_hoeffding_bounded_problem(
         loss_by_action_state,
         calibration: MarginalCalibrationReceipt {
             calibration_id: config.calibration_id,
-            method_id: "hoeffding-simultaneous-marginals-v1".into(),
+            method_id: match method {
+                SimultaneousMarginalIntervalMethod::Hoeffding => {
+                    "hoeffding-simultaneous-marginals-v1"
+                }
+                SimultaneousMarginalIntervalMethod::ClopperPearson => {
+                    "clopper-pearson-bonferroni-simultaneous-marginals-v1"
+                }
+            }
+            .into(),
             dataset_sha256: config.dataset_sha256,
             sampling_assumption_id:
                 "iid-independent-sampling-units-within-each-source-state-stratum".into(),
@@ -1606,13 +1626,54 @@ pub fn build_hoeffding_bounded_problem(
     };
     validate_bounded_problem(&bounded_problem)?;
 
-    Ok(HoeffdingIntervalConstruction {
+    Ok(SimultaneousIntervalConstruction {
         problem: bounded_problem,
         probability_cell_count,
         familywise_alpha: alpha,
         maximum_half_width,
         conditional_simultaneous_coverage_lower_bound: 1.0 - alpha,
     })
+}
+
+/// Construct two-sided Hoeffding/Bonferroni intervals for all marginal cells.
+pub fn build_hoeffding_bounded_problem(
+    states: Vec<StatePrior>,
+    source_definitions: Vec<SourceOutcomeDefinition>,
+    action_ids: Vec<String>,
+    loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
+    calibration_strata: Vec<MultinomialCalibrationStratumCounts>,
+    config: HoeffdingCalibrationConfig,
+) -> Result<SimultaneousIntervalConstruction, CouplingError> {
+    build_simultaneous_bounded_problem(
+        states,
+        source_definitions,
+        action_ids,
+        loss_by_action_state,
+        calibration_strata,
+        config,
+        SimultaneousMarginalIntervalMethod::Hoeffding,
+    )
+}
+
+/// Construct equal-tailed Clopper-Pearson intervals with a Bonferroni
+/// correction over every source × state × outcome marginal cell.
+pub fn build_clopper_pearson_bounded_problem(
+    states: Vec<StatePrior>,
+    source_definitions: Vec<SourceOutcomeDefinition>,
+    action_ids: Vec<String>,
+    loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
+    calibration_strata: Vec<MultinomialCalibrationStratumCounts>,
+    config: HoeffdingCalibrationConfig,
+) -> Result<SimultaneousIntervalConstruction, CouplingError> {
+    build_simultaneous_bounded_problem(
+        states,
+        source_definitions,
+        action_ids,
+        loss_by_action_state,
+        calibration_strata,
+        config,
+        SimultaneousMarginalIntervalMethod::ClopperPearson,
+    )
 }
 
 fn solve_state_bounded_coupling(
