@@ -854,6 +854,18 @@ mod tests {
     }
 
     #[test]
+    fn cumulative_total_evicted_counter_also_includes_explicit_prune_removals() {
+        let (mut memory, _) = load_fixture(0, 0.0, 1_000);
+        let before = memory.stats();
+        assert_eq!(before.total_evicted, 0);
+        let removed = memory.prune(0.3);
+        let after = memory.stats();
+
+        assert_eq!(after.total_evicted - before.total_evicted, removed as u64);
+        assert_eq!(before.current_count - after.current_count, removed);
+    }
+
+    #[test]
     fn production_episode_store_does_not_filter_corrupt_provenance() {
         let (memory, _) = load_fixture(0, 0.0, 1_000);
         let ids = selected_ids(&memory);
