@@ -84,3 +84,6 @@ The focused harness now includes both `pareto.rs` and `bounded.rs` and tests a h
 
 
 The bounded-reference tests also include a manually merged synthetic three-point e-class that demonstrates a **nonsupported Pareto point**: all three candidates are nondominated, but the middle point cannot minimize any positive weighted sum of AST-node, transcendental-operator and EML-operator costs. This exposes a mathematical limitation of finite weighted-sum profile sweeps. The test does not assert that the manually merged expressions are equivalent under the production EML rewrite theory; it is an objective-geometry fixture only. See the research note for the algebraic inequalities.
+
+
+The bounded module also exposes `select_weighted_chebyshev` to select from an already-computed bounded frontier using a caller-supplied component-wise reference point and four strictly positive weights. It returns the chosen candidate, scalar score, and inherits the reference's enumeration/saturation completeness flags; it cannot upgrade a truncated report to exact.
