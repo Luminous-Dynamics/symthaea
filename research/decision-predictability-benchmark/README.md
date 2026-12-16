@@ -106,6 +106,41 @@ cargo test --manifest-path research/decision-predictability-benchmark/Cargo.toml
 cargo clippy --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets -- -D warnings
 ```
 
+## Interval-identified source marginals
+
+The same module also exposes `BoundedCouplingProblem` and
+`evaluate_policy_robust_with_marginal_intervals`. Each source/outcome/state
+marginal is constrained to a declared closed interval. The LP optimizes over
+all joint distributions satisfying both the interval constraints and
+normalization, so this ambiguity set covers uncertainty in the marginals as
+well as unidentified cross-source dependence.
+
+Every result carries a `MarginalCalibrationReceipt` with:
+- calibration method and dataset digest;
+- one positive sample-size and sampling-unit record for every source × state
+  calibration stratum;
+- the declared simultaneous scope digest and multiplicity method;
+- the caller-declared nominal simultaneous coverage.
+
+The receipt is checked for completeness and well-formed fields, then carried
+through to the result. **It is not independently authenticated or statistically
+certified by this evaluator.** In particular, a syntactically valid receipt
+does not prove that the interval procedure has the advertised simultaneous
+coverage. That requires a separately qualified calibration pipeline, correct
+sampling assumptions, an appropriate simultaneous interval construction, and
+independent coverage evaluation.
+
+The interval path has regression controls for:
+- degenerate intervals reproducing the exact-marginal evaluator;
+- widening an ambiguity set not improving a fixed policy's worst-case loss;
+- infeasible lower/upper probability mass;
+- malformed intervals and incomplete/duplicated calibration strata;
+- marginal feasibility of returned joint witnesses.
+
+The point-marginal and interval-marginal results are separate estimands. Do not
+compare them as if they used the same information set. Do not label an arbitrary
+interval or caller-supplied radius a finite-sample confidence region.
+
 ## Evaluator security boundary
 
 The candidate-visible and evaluator-side types make the interface explicit, but a Rust type boundary in one process is **not** a process-security boundary. Confirmatory runs must keep evaluator truth, priors, hidden likelihoods and loss tables in a separately permissioned process/environment and release only authorized observations to candidates.
