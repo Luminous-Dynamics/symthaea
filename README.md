@@ -92,7 +92,7 @@ XOR binding — the core HDC operation — requires **zero non-linear constraint
 | Moral reasoning (Hendrycks Ethics) | 56.2% overall (virtue: 76.5%) | Corrected 2026-07-15; supersedes an earlier retracted 91.1% figure |
 | HDC dimension | 16,384D binary + continuous | — |
 | WASM kernel | 324 KB (runs in browser) | — |
-| Workspace | 87 crates, 21K+ tests | — |
+| Workspace | Inventory is generated from `cargo metadata`; run `cargo xtask crate-status --report`. Metadata enumeration is currently blocked by the orphan placeholder tracked in [PR #14433](https://github.com/Luminous-Dynamics/symthaea/pull/14433). | 21K+ tests (existing README-reported figure; not re-enumerated in this change) |
 
 ## For Developers
 
@@ -108,7 +108,7 @@ XOR binding — the core HDC operation — requires **zero non-linear constraint
 | `symthaea-spore` | Browser WASM kernel (324 KB) | 183 |
 | `symthaea-broca` | Language generation (CfC-HDC thought-to-text) | 229+ |
 
-**Feature flags:** 98 flags, default = minimal. Key flags: `reasoning_engine`, `identity`, `neural-bridge`, `ssm_language`. See [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md).
+**Feature flags:** the root manifest currently declares 181 named features (excluding the special `default` profile); the root default profile is `default-mind`. [FEATURE_FLAGS.md](docs/FEATURE_FLAGS.md) is a partial legacy reference, so use `Cargo.toml` as the feature source of truth.
 
 **Contributing:** See [CONTRIBUTING.md](CONTRIBUTING.md). Start with [docs/START_HERE.md](docs/START_HERE.md).
 

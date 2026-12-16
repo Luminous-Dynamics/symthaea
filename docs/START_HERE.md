@@ -13,7 +13,7 @@ Symthaea (Holographic Liquid Brain) is a **consciousness-first AI framework** co
 - **LTC** - Liquid Time-Constant Networks (temporal dynamics)
 - **IIT** - Integrated Information Theory (consciousness measurement)
 
-**Version:** 1.9.0 | **Language:** Rust | **Size:** ~1,130K lines Rust (~897K code)
+**Version:** 2.0.0 | **Language:** Rust 2024 edition | **Pinned toolchain:** Rust 1.96.0
 
 ---
 
@@ -28,7 +28,8 @@ nix develop  # Recommended: loads all dependencies
 
 Or without Nix:
 ```bash
-# Ensure Rust 1.75+ is installed
+# The repository pins Rust 1.96.0 in rust-toolchain.toml
+rustc --version
 cargo --version
 ```
 
@@ -38,8 +39,8 @@ cargo --version
 # Quick build (library only)
 cargo build
 
-# Run tests
-cargo test
+# Run library tests across the workspace
+cargo nextest run --workspace --lib
 
 # Build with TUI shell
 cargo build --features shell
@@ -61,19 +62,18 @@ cargo run --example full_pipeline
 
 ```
 symthaea/
-├── src/                    # Main source
-│   ├── hdc/               # Hyperdimensional Computing core
-│   ├── consciousness/     # IIT, Phi, consciousness theories
-│   ├── cognitive_loop/    # Core cognitive pipeline + managers
-│   ├── language/          # NLU and parsing
-│   ├── memory/            # Episodic and semantic memory
-│   └── bin/               # Binary entry points
-├── symthaea-core/         # Core crate (HDC, Phi engine)
-├── crates/                # 56 sub-crates
-├── examples/              # Usage examples
-├── tests/                 # Integration tests (~7,315 main crate, ~21,516 workspace-wide)
-├── docs/                  # Documentation (you are here)
-└── papers/                # Research manuscripts
+├── Cargo.toml
+├── rust-toolchain.toml     # Pinned Rust toolchain
+├── src/                    # Root cognitive runtime and application integration
+├── crates/
+│   ├── core/               # Core state, HDC, runtime and shared infrastructure
+│   ├── domains/            # Domain-specific research and capability crates
+│   └── bridges/            # Simulator, service and platform integrations
+├── xtask/                  # Workspace checks and developer tooling
+├── examples/               # Declared examples and research demonstrations
+├── tests/                  # Root-package tests (workspace crates also own local tests)
+├── docs/                   # Documentation (you are here)
+└── papers/                 # Research manuscripts
 ```
 
 ---
@@ -84,7 +84,7 @@ symthaea/
 |------|----------|
 | **Architecture overview** | [architecture/ARCHITECTURE_DEEP_DIVE.md](architecture/) |
 | **What actually works** | [HONEST_STATUS.md](HONEST_STATUS.md) |
-| **Feature flags** | [FEATURE_MATRIX.md](FEATURE_MATRIX.md) |
+| **Feature flags** | [FEATURE_FLAGS.md](FEATURE_FLAGS.md) |
 | **Metric definitions** | [METRIC_DEFINITIONS.md](METRIC_DEFINITIONS.md) |
 | **Module breakdown** | [MODULE_MAP.md](MODULE_MAP.md) |
 | **Research papers** | [../papers/](../papers/) |
@@ -165,7 +165,7 @@ cargo run --bin symthaea-db-audit -- ./data/memories.db --repair --repair-mode n
 
 ### Hypervectors (HV)
 
-Everything in Symthaea is encoded as 16,384-dimensional vectors:
+HDC subsystems commonly use 16,384-dimensional vectors; other components retain their own typed representations:
 - **Bind (XOR):** Combines concepts while preserving reversibility
 - **Bundle (majority):** Aggregates multiple vectors
 - **Similarity:** Cosine distance measures semantic closeness

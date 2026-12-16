@@ -1,5 +1,7 @@
 # Symthaea Honest Status
 
+> **Historical snapshot — not current repository status.** This audit records the tree as inspected on February 5, 2026 at package version 0.5.0. The root package is now version 2.0.0, uses the workspace layout under `crates/core/`, `crates/domains/`, and `crates/bridges/`, and pins Rust 1.96.0 in `rust-toolchain.toml`. The counts, paths, feature inventory and capability statuses below are retained as historical audit evidence; do not cite them as current. For current top-level claims, start with the README Evidence Table, then inspect the live manifests, current crate documentation and benchmark receipts relevant to the claim.
+
 **Updated**: February 5, 2026
 **Methodology**: Deep codebase audit against documentation claims
 **Version**: 0.5.0
