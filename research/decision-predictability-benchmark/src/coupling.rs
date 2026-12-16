@@ -108,19 +108,56 @@ pub struct IndependencePoolingResult {
 #[derive(Clone, Debug, PartialEq)]
 pub enum CouplingError {
     EmptyCollection(&'static str),
-    TooMany { field: &'static str, count: usize, maximum: usize },
+    TooMany {
+        field: &'static str,
+        count: usize,
+        maximum: usize,
+    },
     EmptyIdentifier(&'static str),
-    DuplicateIdentifier { field: &'static str, id: String },
-    UnknownState { field: &'static str, id: String },
-    MissingStateProbability { source_id: String, outcome_id: String, state_id: String },
-    InvalidProbability { field: String, value: f64 },
-    ProbabilityMassNotNormalized { source_id: String, state_id: String, sum: f64 },
-    InvalidLoss { action_id: String, state_id: String, value: f64 },
-    MissingLoss { action_id: String, state_id: String },
-    JointSpaceTooLarge { cells: usize, maximum: usize },
-    PolicyLengthMismatch { expected: usize, actual: usize },
+    DuplicateIdentifier {
+        field: &'static str,
+        id: String,
+    },
+    UnknownState {
+        field: &'static str,
+        id: String,
+    },
+    MissingStateProbability {
+        source_id: String,
+        outcome_id: String,
+        state_id: String,
+    },
+    InvalidProbability {
+        field: String,
+        value: f64,
+    },
+    ProbabilityMassNotNormalized {
+        source_id: String,
+        state_id: String,
+        sum: f64,
+    },
+    InvalidLoss {
+        action_id: String,
+        state_id: String,
+        value: f64,
+    },
+    MissingLoss {
+        action_id: String,
+        state_id: String,
+    },
+    JointSpaceTooLarge {
+        cells: usize,
+        maximum: usize,
+    },
+    PolicyLengthMismatch {
+        expected: usize,
+        actual: usize,
+    },
     UnknownPolicyAction(String),
-    PolicySpaceTooLarge { policies: u64, maximum: u64 },
+    PolicySpaceTooLarge {
+        policies: u64,
+        maximum: u64,
+    },
     InfeasibleCoupling,
     UnboundedCoupling,
     SimplexIterationLimit,
@@ -149,10 +186,17 @@ fn valid_id(value: &str, field: &'static str) -> Result<(), CouplingError> {
 }
 
 fn checked_product(values: &[usize]) -> Option<usize> {
-    values.iter().try_fold(1usize, |acc, value| acc.checked_mul(*value))
+    values
+        .iter()
+        .try_fold(1usize, |acc, value| acc.checked_mul(*value))
 }
 
-fn enumerate_profiles(radices: &[usize], depth: usize, current: &mut Vec<usize>, out: &mut Vec<Vec<usize>>) {
+fn enumerate_profiles(
+    radices: &[usize],
+    depth: usize,
+    current: &mut Vec<usize>,
+    out: &mut Vec<Vec<usize>>,
+) {
     if depth == radices.len() {
         out.push(current.clone());
         return;
@@ -169,19 +213,31 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
         return Err(CouplingError::EmptyCollection("states"));
     }
     if problem.states.len() > MAX_STATES {
-        return Err(CouplingError::TooMany { field: "states", count: problem.states.len(), maximum: MAX_STATES });
+        return Err(CouplingError::TooMany {
+            field: "states",
+            count: problem.states.len(),
+            maximum: MAX_STATES,
+        });
     }
     if problem.sources.is_empty() {
         return Err(CouplingError::EmptyCollection("sources"));
     }
     if problem.sources.len() > MAX_SOURCES {
-        return Err(CouplingError::TooMany { field: "sources", count: problem.sources.len(), maximum: MAX_SOURCES });
+        return Err(CouplingError::TooMany {
+            field: "sources",
+            count: problem.sources.len(),
+            maximum: MAX_SOURCES,
+        });
     }
     if problem.action_ids.is_empty() {
         return Err(CouplingError::EmptyCollection("actions"));
     }
     if problem.action_ids.len() > MAX_ACTIONS {
-        return Err(CouplingError::TooMany { field: "actions", count: problem.action_ids.len(), maximum: MAX_ACTIONS });
+        return Err(CouplingError::TooMany {
+            field: "actions",
+            count: problem.action_ids.len(),
+            maximum: MAX_ACTIONS,
+        });
     }
 
     let mut state_ids = BTreeSet::new();
@@ -189,32 +245,50 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
     for state in &problem.states {
         valid_id(&state.state_id, "state")?;
         if !state_ids.insert(state.state_id.as_str()) {
-            return Err(CouplingError::DuplicateIdentifier { field: "state", id: state.state_id.clone() });
+            return Err(CouplingError::DuplicateIdentifier {
+                field: "state",
+                id: state.state_id.clone(),
+            });
         }
         if !state.probability.is_finite() || !(0.0..=1.0).contains(&state.probability) {
-            return Err(CouplingError::InvalidProbability { field: format!("prior.{}", state.state_id), value: state.probability });
+            return Err(CouplingError::InvalidProbability {
+                field: format!("prior.{}", state.state_id),
+                value: state.probability,
+            });
         }
         prior_sum += state.probability;
     }
     if !prior_sum.is_finite() || (prior_sum - 1.0).abs() > TOLERANCE {
-        return Err(CouplingError::InvalidProbability { field: "prior mass must sum to one".into(), value: prior_sum });
+        return Err(CouplingError::InvalidProbability {
+            field: "prior mass must sum to one".into(),
+            value: prior_sum,
+        });
     }
 
     let mut action_ids = BTreeSet::new();
     for action_id in &problem.action_ids {
         valid_id(action_id, "action")?;
         if !action_ids.insert(action_id.as_str()) {
-            return Err(CouplingError::DuplicateIdentifier { field: "action", id: action_id.clone() });
+            return Err(CouplingError::DuplicateIdentifier {
+                field: "action",
+                id: action_id.clone(),
+            });
         }
-        let losses = problem.loss_by_action_state.get(action_id).ok_or_else(|| CouplingError::MissingLoss {
-            action_id: action_id.clone(),
-            state_id: problem.states[0].state_id.clone(),
+        let losses = problem.loss_by_action_state.get(action_id).ok_or_else(|| {
+            CouplingError::MissingLoss {
+                action_id: action_id.clone(),
+                state_id: problem.states[0].state_id.clone(),
+            }
         })?;
         for state in &problem.states {
-            let loss = losses.get(&state.state_id).copied().ok_or_else(|| CouplingError::MissingLoss {
-                action_id: action_id.clone(),
-                state_id: state.state_id.clone(),
-            })?;
+            let loss =
+                losses
+                    .get(&state.state_id)
+                    .copied()
+                    .ok_or_else(|| CouplingError::MissingLoss {
+                        action_id: action_id.clone(),
+                        state_id: state.state_id.clone(),
+                    })?;
             if !loss.is_finite() || !(0.0..=1.0).contains(&loss) {
                 return Err(CouplingError::InvalidLoss {
                     action_id: action_id.clone(),
@@ -230,7 +304,10 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
     for source in &problem.sources {
         valid_id(&source.source_id, "source")?;
         if !source_ids.insert(source.source_id.as_str()) {
-            return Err(CouplingError::DuplicateIdentifier { field: "source", id: source.source_id.clone() });
+            return Err(CouplingError::DuplicateIdentifier {
+                field: "source",
+                id: source.source_id.clone(),
+            });
         }
         if source.outcomes.is_empty() {
             return Err(CouplingError::EmptyCollection("source outcomes"));
@@ -246,27 +323,38 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
         for outcome in &source.outcomes {
             valid_id(&outcome.outcome_id, "outcome")?;
             if !outcome_ids.insert(outcome.outcome_id.as_str()) {
-                return Err(CouplingError::DuplicateIdentifier { field: "outcome", id: outcome.outcome_id.clone() });
+                return Err(CouplingError::DuplicateIdentifier {
+                    field: "outcome",
+                    id: outcome.outcome_id.clone(),
+                });
             }
             for state_key in outcome.probability_by_state.keys() {
                 if !state_ids.contains(state_key.as_str()) {
-                    return Err(CouplingError::UnknownState { field: "marginal probability", id: state_key.clone() });
+                    return Err(CouplingError::UnknownState {
+                        field: "marginal probability",
+                        id: state_key.clone(),
+                    });
                 }
             }
         }
         for state in &problem.states {
             let mut mass = 0.0;
             for outcome in &source.outcomes {
-                let probability = outcome.probability_by_state.get(&state.state_id).copied().ok_or_else(|| {
-                    CouplingError::MissingStateProbability {
+                let probability = outcome
+                    .probability_by_state
+                    .get(&state.state_id)
+                    .copied()
+                    .ok_or_else(|| CouplingError::MissingStateProbability {
                         source_id: source.source_id.clone(),
                         outcome_id: outcome.outcome_id.clone(),
                         state_id: state.state_id.clone(),
-                    }
-                })?;
+                    })?;
                 if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
                     return Err(CouplingError::InvalidProbability {
-                        field: format!("{}.{}.{}", source.source_id, outcome.outcome_id, state.state_id),
+                        field: format!(
+                            "{}.{}.{}",
+                            source.source_id, outcome.outcome_id, state.state_id
+                        ),
                         value: probability,
                     });
                 }
@@ -288,7 +376,10 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
         maximum: MAX_JOINT_CELLS,
     })?;
     if cells > MAX_JOINT_CELLS {
-        return Err(CouplingError::JointSpaceTooLarge { cells, maximum: MAX_JOINT_CELLS });
+        return Err(CouplingError::JointSpaceTooLarge {
+            cells,
+            maximum: MAX_JOINT_CELLS,
+        });
     }
 
     let mut profiles = Vec::with_capacity(cells);
@@ -296,7 +387,11 @@ fn validate_problem(problem: &CouplingProblem) -> Result<Layout, CouplingError> 
     Ok(Layout { profiles, radices })
 }
 
-fn validate_policy(problem: &CouplingProblem, layout: &Layout, policy: &DeterministicPolicy) -> Result<(), CouplingError> {
+fn validate_policy(
+    problem: &CouplingProblem,
+    layout: &Layout,
+    policy: &DeterministicPolicy,
+) -> Result<(), CouplingError> {
     valid_id(&policy.policy_id, "policy")?;
     if policy.action_by_joint_profile.len() != layout.profiles.len() {
         return Err(CouplingError::PolicyLengthMismatch {
@@ -347,7 +442,14 @@ impl Simplex {
         nonbasis[n] = -1;
         tableau[m + 1][n] = 1.0;
 
-        Self { m, n, basis, nonbasis, tableau, pivots: 0 }
+        Self {
+            m,
+            n,
+            basis,
+            nonbasis,
+            tableau,
+            pivots: 0,
+        }
     }
 
     fn pivot(&mut self, row: usize, column: usize) {
@@ -394,16 +496,20 @@ impl Simplex {
                 match entering {
                     None => entering = Some(column),
                     Some(current) => {
-                        let delta = self.tableau[objective_row][column] - self.tableau[objective_row][current];
+                        let delta = self.tableau[objective_row][column]
+                            - self.tableau[objective_row][current];
                         if delta < -TOLERANCE
-                            || (delta.abs() <= TOLERANCE && self.nonbasis[column] < self.nonbasis[current])
+                            || (delta.abs() <= TOLERANCE
+                                && self.nonbasis[column] < self.nonbasis[current])
                         {
                             entering = Some(column);
                         }
                     }
                 }
             }
-            let column = entering.ok_or(CouplingError::NumericalFailure("simplex has no entering column"))?;
+            let column = entering.ok_or(CouplingError::NumericalFailure(
+                "simplex has no entering column",
+            ))?;
             if self.tableau[objective_row][column] >= -TOLERANCE {
                 return Ok(true);
             }
@@ -419,7 +525,8 @@ impl Simplex {
                         let lhs = self.tableau[row][self.n + 1] / self.tableau[row][column];
                         let rhs = self.tableau[current][self.n + 1] / self.tableau[current][column];
                         if lhs < rhs - TOLERANCE
-                            || ((lhs - rhs).abs() <= TOLERANCE && self.basis[row] < self.basis[current])
+                            || ((lhs - rhs).abs() <= TOLERANCE
+                                && self.basis[row] < self.basis[current])
                         {
                             leaving = Some(row);
                         }
@@ -460,7 +567,8 @@ impl Simplex {
                         Some(current) => {
                             let delta = self.tableau[row][candidate] - self.tableau[row][current];
                             if delta < -TOLERANCE
-                                || (delta.abs() <= TOLERANCE && self.nonbasis[candidate] < self.nonbasis[current])
+                                || (delta.abs() <= TOLERANCE
+                                    && self.nonbasis[candidate] < self.nonbasis[current])
                             {
                                 column = Some(candidate);
                             }
@@ -512,8 +620,16 @@ fn solve_state_coupling(
     equality_rhs.push(1.0);
     for (source_index, source) in problem.sources.iter().enumerate() {
         for outcome_index in 0..(source.outcomes.len() - 1) {
-            let row = layout.profiles.iter()
-                .map(|profile| if profile[source_index] == outcome_index { 1.0 } else { 0.0 })
+            let row = layout
+                .profiles
+                .iter()
+                .map(|profile| {
+                    if profile[source_index] == outcome_index {
+                        1.0
+                    } else {
+                        0.0
+                    }
+                })
                 .collect();
             equality_rows.push(row);
             equality_rhs.push(state_source_probability(source, outcome_index, state_id));
@@ -529,34 +645,53 @@ fn solve_state_coupling(
         b.push(-*rhs);
     }
 
-    let objective: Vec<f64> = layout.profiles.iter().map(|profile| {
-        let action_id = &policy.action_by_joint_profile[profile_index(layout, profile)];
-        problem.loss_by_action_state[action_id][state_id]
-    }).collect();
+    let objective: Vec<f64> = layout
+        .profiles
+        .iter()
+        .map(|profile| {
+            let action_id = &policy.action_by_joint_profile[profile_index(layout, profile)];
+            problem.loss_by_action_state[action_id][state_id]
+        })
+        .collect();
 
-    let (mut joint_probabilities, simplex_objective, pivots) = Simplex::new(&a, &b, &objective).solve()?;
+    let (mut joint_probabilities, simplex_objective, pivots) =
+        Simplex::new(&a, &b, &objective).solve()?;
     for probability in &mut joint_probabilities {
         if *probability < 0.0 && *probability >= -WITNESS_TOLERANCE {
             *probability = 0.0;
         }
         if *probability < 0.0 || !probability.is_finite() {
-            return Err(CouplingError::NumericalFailure("invalid joint probability witness"));
+            return Err(CouplingError::NumericalFailure(
+                "invalid joint probability witness",
+            ));
         }
     }
 
     for (row, rhs) in equality_rows.iter().zip(equality_rhs.iter()) {
-        let observed: f64 = row.iter().zip(joint_probabilities.iter()).map(|(coefficient, probability)| coefficient * probability).sum();
+        let observed: f64 = row
+            .iter()
+            .zip(joint_probabilities.iter())
+            .map(|(coefficient, probability)| coefficient * probability)
+            .sum();
         if (observed - rhs).abs() > WITNESS_TOLERANCE {
-            return Err(CouplingError::NumericalFailure("simplex witness violates a marginal constraint"));
+            return Err(CouplingError::NumericalFailure(
+                "simplex witness violates a marginal constraint",
+            ));
         }
     }
 
-    let worst_case_expected_loss: f64 = joint_probabilities.iter().zip(objective.iter()).map(|(p, loss)| p * loss).sum();
+    let worst_case_expected_loss: f64 = joint_probabilities
+        .iter()
+        .zip(objective.iter())
+        .map(|(p, loss)| p * loss)
+        .sum();
     if !worst_case_expected_loss.is_finite()
         || (worst_case_expected_loss - simplex_objective).abs() > WITNESS_TOLERANCE
         || !(-WITNESS_TOLERANCE..=1.0 + WITNESS_TOLERANCE).contains(&worst_case_expected_loss)
     {
-        return Err(CouplingError::NumericalFailure("simplex objective and coupling witness disagree"));
+        return Err(CouplingError::NumericalFailure(
+            "simplex objective and coupling witness disagree",
+        ));
     }
 
     Ok(StateCouplingWitness {
@@ -592,7 +727,9 @@ pub fn evaluate_policy_robust(
         state_witnesses.push(witness);
     }
     if !worst_case_expected_loss.is_finite() {
-        return Err(CouplingError::NumericalFailure("non-finite aggregate robust loss"));
+        return Err(CouplingError::NumericalFailure(
+            "non-finite aggregate robust loss",
+        ));
     }
     Ok(RobustPolicyEvaluation {
         policy_id: policy.policy_id.clone(),
@@ -608,10 +745,19 @@ pub fn optimize_deterministic_policy(
     problem: &CouplingProblem,
 ) -> Result<OptimalPolicyResult, CouplingError> {
     let layout = validate_problem(problem)?;
-    let policy_count = checked_pow(problem.action_ids.len() as u64, layout.profiles.len() as u32)
-        .ok_or(CouplingError::PolicySpaceTooLarge { policies: u64::MAX, maximum: MAX_POLICY_ENUMERATION })?;
+    let policy_count = checked_pow(
+        problem.action_ids.len() as u64,
+        layout.profiles.len() as u32,
+    )
+    .ok_or(CouplingError::PolicySpaceTooLarge {
+        policies: u64::MAX,
+        maximum: MAX_POLICY_ENUMERATION,
+    })?;
     if policy_count > MAX_POLICY_ENUMERATION {
-        return Err(CouplingError::PolicySpaceTooLarge { policies: policy_count, maximum: MAX_POLICY_ENUMERATION });
+        return Err(CouplingError::PolicySpaceTooLarge {
+            policies: policy_count,
+            maximum: MAX_POLICY_ENUMERATION,
+        });
     }
 
     let mut best: Option<(DeterministicPolicy, RobustPolicyEvaluation)> = None;
@@ -631,8 +777,12 @@ pub fn optimize_deterministic_policy(
         let replace = match &best {
             None => true,
             Some((current_policy, current_evaluation)) => {
-                evaluation.worst_case_expected_loss < current_evaluation.worst_case_expected_loss - TOLERANCE
-                    || ((evaluation.worst_case_expected_loss - current_evaluation.worst_case_expected_loss).abs() <= TOLERANCE
+                evaluation.worst_case_expected_loss
+                    < current_evaluation.worst_case_expected_loss - TOLERANCE
+                    || ((evaluation.worst_case_expected_loss
+                        - current_evaluation.worst_case_expected_loss)
+                        .abs()
+                        <= TOLERANCE
                         && policy.action_by_joint_profile < current_policy.action_by_joint_profile)
             }
         };
@@ -640,8 +790,13 @@ pub fn optimize_deterministic_policy(
             best = Some((policy, evaluation));
         }
     }
-    let (policy, evaluation) = best.ok_or(CouplingError::EmptyCollection("deterministic policies"))?;
-    Ok(OptimalPolicyResult { policy, evaluation, policies_evaluated: policy_count })
+    let (policy, evaluation) =
+        best.ok_or(CouplingError::EmptyCollection("deterministic policies"))?;
+    Ok(OptimalPolicyResult {
+        policy,
+        evaluation,
+        policies_evaluated: policy_count,
+    })
 }
 
 fn checked_pow(base: u64, exponent: u32) -> Option<u64> {
@@ -663,10 +818,19 @@ pub fn best_single_source_policy(
     let mut total_policies_evaluated = 0u64;
 
     for (source_index, source) in problem.sources.iter().enumerate() {
-        let count = checked_pow(problem.action_ids.len() as u64, source.outcomes.len() as u32)
-            .ok_or(CouplingError::PolicySpaceTooLarge { policies: u64::MAX, maximum: MAX_POLICY_ENUMERATION })?;
+        let count = checked_pow(
+            problem.action_ids.len() as u64,
+            source.outcomes.len() as u32,
+        )
+        .ok_or(CouplingError::PolicySpaceTooLarge {
+            policies: u64::MAX,
+            maximum: MAX_POLICY_ENUMERATION,
+        })?;
         if count > MAX_POLICY_ENUMERATION {
-            return Err(CouplingError::PolicySpaceTooLarge { policies: count, maximum: MAX_POLICY_ENUMERATION });
+            return Err(CouplingError::PolicySpaceTooLarge {
+                policies: count,
+                maximum: MAX_POLICY_ENUMERATION,
+            });
         }
         total_policies_evaluated = total_policies_evaluated.saturating_add(count);
         for encoded in 0..count {
@@ -677,7 +841,11 @@ pub fn best_single_source_policy(
                 digits /= problem.action_ids.len() as u64;
                 action_by_outcome.push(problem.action_ids[action_index].clone());
             }
-            let actions = layout.profiles.iter().map(|profile| action_by_outcome[profile[source_index]].clone()).collect();
+            let actions = layout
+                .profiles
+                .iter()
+                .map(|profile| action_by_outcome[profile[source_index]].clone())
+                .collect();
             let policy = DeterministicPolicy {
                 policy_id: format!("single-source-{}-{encoded}", source.source_id),
                 action_by_joint_profile: actions,
@@ -685,10 +853,19 @@ pub fn best_single_source_policy(
             let evaluation = evaluate_policy_robust(problem, &policy)?;
             let replace = match &best {
                 None => true,
-                Some(current) => evaluation.worst_case_expected_loss < current.evaluation.worst_case_expected_loss - TOLERANCE
-                    || ((evaluation.worst_case_expected_loss - current.evaluation.worst_case_expected_loss).abs() <= TOLERANCE
-                        && (source.source_id.as_str(), &policy.action_by_joint_profile)
-                            < (current.source_id.as_str(), &current.policy.action_by_joint_profile)),
+                Some(current) => {
+                    evaluation.worst_case_expected_loss
+                        < current.evaluation.worst_case_expected_loss - TOLERANCE
+                        || ((evaluation.worst_case_expected_loss
+                            - current.evaluation.worst_case_expected_loss)
+                            .abs()
+                            <= TOLERANCE
+                            && (source.source_id.as_str(), &policy.action_by_joint_profile)
+                                < (
+                                    current.source_id.as_str(),
+                                    &current.policy.action_by_joint_profile,
+                                ))
+                }
             };
             if replace {
                 best = Some(BestSingleSourceResult {
@@ -722,7 +899,11 @@ pub fn independence_pooling_baseline(
         for state in &problem.states {
             let mut likelihood = 1.0;
             for (source_index, outcome_index) in profile.iter().enumerate() {
-                likelihood *= state_source_probability(&problem.sources[source_index], *outcome_index, &state.state_id);
+                likelihood *= state_source_probability(
+                    &problem.sources[source_index],
+                    *outcome_index,
+                    &state.state_id,
+                );
             }
             let mass = state.probability * likelihood;
             state_mass.push(mass);
@@ -734,7 +915,8 @@ pub fn independence_pooling_baseline(
         for action_id in &problem.action_ids {
             let mut numerator = 0.0;
             for (state_index, state) in problem.states.iter().enumerate() {
-                numerator += state_mass[state_index] * problem.loss_by_action_state[action_id][&state.state_id];
+                numerator += state_mass[state_index]
+                    * problem.loss_by_action_state[action_id][&state.state_id];
             }
             if numerator < best_numerator - TOLERANCE
                 || ((numerator - best_numerator).abs() <= TOLERANCE && action_id < &best_action)
@@ -767,8 +949,14 @@ mod tests {
 
     fn binary_problem() -> CouplingProblem {
         let states = vec![
-            StatePrior { state_id: "H0".into(), probability: 0.5 },
-            StatePrior { state_id: "H1".into(), probability: 0.5 },
+            StatePrior {
+                state_id: "H0".into(),
+                probability: 0.5,
+            },
+            StatePrior {
+                state_id: "H1".into(),
+                probability: 0.5,
+            },
         ];
         let source = |source_id: &str, p_one_h0: f64, p_one_h1: f64| SourceMarginal {
             source_id: source_id.into(),
@@ -794,8 +982,14 @@ mod tests {
             sources: vec![source("A", 0.2, 0.8), source("B", 0.3, 0.7)],
             action_ids: vec!["choose_H0".into(), "choose_H1".into()],
             loss_by_action_state: BTreeMap::from([
-                ("choose_H0".into(), BTreeMap::from([("H0".into(), 0.0), ("H1".into(), 1.0)])),
-                ("choose_H1".into(), BTreeMap::from([("H0".into(), 1.0), ("H1".into(), 0.0)])),
+                (
+                    "choose_H0".into(),
+                    BTreeMap::from([("H0".into(), 0.0), ("H1".into(), 1.0)]),
+                ),
+                (
+                    "choose_H1".into(),
+                    BTreeMap::from([("H0".into(), 1.0), ("H1".into(), 0.0)]),
+                ),
             ]),
         }
     }
@@ -819,8 +1013,15 @@ mod tests {
         let source_policy = best_single_source_policy(&problem).unwrap();
         let joint_policy = optimize_deterministic_policy(&problem).unwrap();
         assert_eq!(source_policy.source_id, "A");
-        assert!((source_policy.evaluation.worst_case_expected_loss - 0.2).abs() < WITNESS_TOLERANCE);
-        assert!((joint_policy.evaluation.worst_case_expected_loss - source_policy.evaluation.worst_case_expected_loss).abs() < WITNESS_TOLERANCE);
+        assert!(
+            (source_policy.evaluation.worst_case_expected_loss - 0.2).abs() < WITNESS_TOLERANCE
+        );
+        assert!(
+            (joint_policy.evaluation.worst_case_expected_loss
+                - source_policy.evaluation.worst_case_expected_loss)
+                .abs()
+                < WITNESS_TOLERANCE
+        );
         assert_eq!(joint_policy.policies_evaluated, 16);
     }
 
@@ -835,7 +1036,11 @@ mod tests {
             assert!((total - 1.0).abs() < WITNESS_TOLERANCE);
             let p_a_one = witness.joint_probabilities[2] + witness.joint_probabilities[3];
             let p_b_one = witness.joint_probabilities[1] + witness.joint_probabilities[3];
-            let state = problem.states.iter().find(|s| s.state_id == witness.state_id).unwrap();
+            let state = problem
+                .states
+                .iter()
+                .find(|s| s.state_id == witness.state_id)
+                .unwrap();
             let expected_a = state_source_probability(&problem.sources[0], 1, &state.state_id);
             let expected_b = state_source_probability(&problem.sources[1], 1, &state.state_id);
             assert!((p_a_one - expected_a).abs() < WITNESS_TOLERANCE);
@@ -848,8 +1053,10 @@ mod tests {
         let problem = binary_problem();
         let result = independence_pooling_baseline(&problem).unwrap();
         assert!(result.independence_assumption_expected_loss.is_finite());
-        assert!(result.robust_evaluation.worst_case_expected_loss + WITNESS_TOLERANCE
-            >= result.independence_assumption_expected_loss);
+        assert!(
+            result.robust_evaluation.worst_case_expected_loss + WITNESS_TOLERANCE
+                >= result.independence_assumption_expected_loss
+        );
     }
 
     #[test]
@@ -865,18 +1072,26 @@ mod tests {
     #[test]
     fn three_sources_and_three_outcomes_are_supported_with_witness_check() {
         let states = vec![
-            StatePrior { state_id: "s0".into(), probability: 0.4 },
-            StatePrior { state_id: "s1".into(), probability: 0.6 },
+            StatePrior {
+                state_id: "s0".into(),
+                probability: 0.4,
+            },
+            StatePrior {
+                state_id: "s1".into(),
+                probability: 0.6,
+            },
         ];
         let make_source = |source_id: &str, rows: [[f64; 3]; 2]| SourceMarginal {
             source_id: source_id.into(),
-            outcomes: (0..3).map(|index| MarginalOutcome {
-                outcome_id: format!("o{index}"),
-                probability_by_state: BTreeMap::from([
-                    ("s0".into(), rows[0][index]),
-                    ("s1".into(), rows[1][index]),
-                ]),
-            }).collect(),
+            outcomes: (0..3)
+                .map(|index| MarginalOutcome {
+                    outcome_id: format!("o{index}"),
+                    probability_by_state: BTreeMap::from([
+                        ("s0".into(), rows[0][index]),
+                        ("s1".into(), rows[1][index]),
+                    ]),
+                })
+                .collect(),
         };
         let problem = CouplingProblem {
             states,
@@ -887,23 +1102,44 @@ mod tests {
             ],
             action_ids: vec!["x".into(), "y".into()],
             loss_by_action_state: BTreeMap::from([
-                ("x".into(), BTreeMap::from([("s0".into(), 0.0), ("s1".into(), 1.0)])),
-                ("y".into(), BTreeMap::from([("s0".into(), 1.0), ("s1".into(), 0.0)])),
+                (
+                    "x".into(),
+                    BTreeMap::from([("s0".into(), 0.0), ("s1".into(), 1.0)]),
+                ),
+                (
+                    "y".into(),
+                    BTreeMap::from([("s0".into(), 1.0), ("s1".into(), 0.0)]),
+                ),
             ]),
         };
         let policy = DeterministicPolicy {
             policy_id: "all-o0-means-x".into(),
-            action_by_joint_profile: (0..27).map(|index| if index % 3 == 0 { "x".into() } else { "y".into() }).collect(),
+            action_by_joint_profile: (0..27)
+                .map(|index| {
+                    if index % 3 == 0 {
+                        "x".into()
+                    } else {
+                        "y".into()
+                    }
+                })
+                .collect(),
         };
         let result = evaluate_policy_robust(&problem, &policy).unwrap();
         assert!(result.worst_case_expected_loss.is_finite());
-        assert!(result.state_witnesses.iter().all(|w| w.joint_probabilities.len() == 27));
+        assert!(
+            result
+                .state_witnesses
+                .iter()
+                .all(|w| w.joint_probabilities.len() == 27)
+        );
     }
 
     #[test]
     fn malformed_marginal_mass_is_rejected() {
         let mut problem = binary_problem();
-        problem.sources[0].outcomes[1].probability_by_state.insert("H0".into(), 0.4);
+        problem.sources[0].outcomes[1]
+            .probability_by_state
+            .insert("H0".into(), 0.4);
         assert!(matches!(
             validate_problem(&problem),
             Err(CouplingError::ProbabilityMassNotNormalized { .. })
@@ -913,33 +1149,51 @@ mod tests {
     #[test]
     fn unknown_state_key_is_rejected() {
         let mut problem = binary_problem();
-        problem.sources[0].outcomes[0].probability_by_state.insert("hidden-extra".into(), 0.1);
-        assert!(matches!(validate_problem(&problem), Err(CouplingError::UnknownState { .. })));
+        problem.sources[0].outcomes[0]
+            .probability_by_state
+            .insert("hidden-extra".into(), 0.1);
+        assert!(matches!(
+            validate_problem(&problem),
+            Err(CouplingError::UnknownState { .. })
+        ));
     }
 
     #[test]
     fn malformed_policy_shape_and_actions_are_rejected() {
         let problem = binary_problem();
-        let short = DeterministicPolicy { policy_id: "short".into(), action_by_joint_profile: vec!["choose_H0".into()] };
-        assert!(matches!(evaluate_policy_robust(&problem, &short), Err(CouplingError::PolicyLengthMismatch { .. })));
+        let short = DeterministicPolicy {
+            policy_id: "short".into(),
+            action_by_joint_profile: vec!["choose_H0".into()],
+        };
+        assert!(matches!(
+            evaluate_policy_robust(&problem, &short),
+            Err(CouplingError::PolicyLengthMismatch { .. })
+        ));
         let invalid = DeterministicPolicy {
             policy_id: "unknown-action".into(),
             action_by_joint_profile: vec!["made-up".into(); 4],
         };
-        assert!(matches!(evaluate_policy_robust(&problem, &invalid), Err(CouplingError::UnknownPolicyAction(_))));
+        assert!(matches!(
+            evaluate_policy_robust(&problem, &invalid),
+            Err(CouplingError::UnknownPolicyAction(_))
+        ));
     }
 
     #[test]
     fn exact_policy_search_is_bounded_before_enumeration() {
         let mut problem = binary_problem();
-        problem.sources[0].outcomes = (0..8).map(|index| MarginalOutcome {
-            outcome_id: format!("a{index}"),
-            probability_by_state: BTreeMap::from([("H0".into(), 0.125), ("H1".into(), 0.125)]),
-        }).collect();
-        problem.sources[1].outcomes = (0..8).map(|index| MarginalOutcome {
-            outcome_id: format!("b{index}"),
-            probability_by_state: BTreeMap::from([("H0".into(), 0.125), ("H1".into(), 0.125)]),
-        }).collect();
+        problem.sources[0].outcomes = (0..8)
+            .map(|index| MarginalOutcome {
+                outcome_id: format!("a{index}"),
+                probability_by_state: BTreeMap::from([("H0".into(), 0.125), ("H1".into(), 0.125)]),
+            })
+            .collect();
+        problem.sources[1].outcomes = (0..8)
+            .map(|index| MarginalOutcome {
+                outcome_id: format!("b{index}"),
+                probability_by_state: BTreeMap::from([("H0".into(), 0.125), ("H1".into(), 0.125)]),
+            })
+            .collect();
         assert!(matches!(
             optimize_deterministic_policy(&problem),
             Err(CouplingError::PolicySpaceTooLarge { .. })
@@ -950,10 +1204,22 @@ mod tests {
     fn duplicated_action_and_source_ids_are_rejected() {
         let mut problem = binary_problem();
         problem.action_ids.push("choose_H0".into());
-        assert!(matches!(validate_problem(&problem), Err(CouplingError::DuplicateIdentifier { field: "action", .. })));
+        assert!(matches!(
+            validate_problem(&problem),
+            Err(CouplingError::DuplicateIdentifier {
+                field: "action",
+                ..
+            })
+        ));
         let mut problem = binary_problem();
         problem.sources.push(problem.sources[0].clone());
-        assert!(matches!(validate_problem(&problem), Err(CouplingError::DuplicateIdentifier { field: "source", .. })));
+        assert!(matches!(
+            validate_problem(&problem),
+            Err(CouplingError::DuplicateIdentifier {
+                field: "source",
+                ..
+            })
+        ));
     }
 
     #[test]
