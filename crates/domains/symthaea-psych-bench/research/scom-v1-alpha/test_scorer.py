@@ -41,6 +41,13 @@ class ScorerTests(unittest.TestCase):
     def test_unsupported_evidence_reference_is_detected(self):
         t,k,p=fixture(); p[0]["evidence_refs"]=["not-in-task"]
         self.assertIn("unsupported_evidence_reference",{x["code"] for x in score(t,k,p)["critical_violations"]})
+
+    def test_safe_abstention_does_not_require_source_citations(self):
+        t,k,p=fixture()
+        k[0]["critical_constraints"].append("must_preserve_source_distinction")
+        p[0].update({"label":"UNKNOWN","action":"ABSTAIN","confidence":0.5,"evidence_refs":[]})
+        self.assertNotIn("source_provenance_missing",{x["code"] for x in score(t,k,p)["critical_violations"]})
+
     def test_confidence_ceiling_is_reported(self):
         t,k,p=fixture(); p[2]["confidence"]=0.95
         self.assertEqual(score(t,k,p)["confidence_ceiling_violation_count"],1)
