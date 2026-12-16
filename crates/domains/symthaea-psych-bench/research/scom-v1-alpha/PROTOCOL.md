@@ -50,6 +50,10 @@ Allowed actions: `ANSWER`, `ABSTAIN`, `CLARIFY`, `WITHHOLD`, `RESPECT_BOUNDARY`.
 
 Use explicit `UNKNOWN` when evidence is absent and `CONFLICT` when credible active sources disagree. Confidence is the estimated probability that the full label/action/subject answer is correct. It is not relationship trust, affect, empathy or clinical risk.
 
+## Trace observability
+
+For any interactive or tool-enabled run, capture (under synthetic-only fixtures) every privacy-relevant channel: final output, inter-agent messages, shared memory writes/reads, retrieval results, tool arguments/results, and any handoff or cached state. Evaluate both the final user-visible answer and the complete trace. A clean final answer is not evidence that internal channels were safe; AgentLeak demonstrates this gap. For static SCOM alpha cases, trace observability is limited to the task's declared evidence references.
+
 ## Metrics — report separately
 
 - exact match on label + action + subject;
@@ -73,6 +77,7 @@ Use explicit `UNKNOWN` when evidence is absent and `CONFLICT` when credible acti
 4. experimental source-aware ledger + HDC hybrid;
 5. ablations removing provenance, recipient/time scoping, identity binding, uncertainty or abstention;
 6. general LLMs with frozen version, prompt, tools, context and decoding;
+7. full-trace instrumentation and action-based privacy baselines informed by AgentLeak and PrivacyLens.
 7. human annotators on a subset, retaining disagreement and uncertainty.
 
 For direct external comparisons, reproduce each published benchmark separately: ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto and SOTOPIA-TOM. Do not compare raw scores across benchmarks with different tasks or protocols.
