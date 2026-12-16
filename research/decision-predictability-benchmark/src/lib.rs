@@ -1249,7 +1249,6 @@ mod tests {
         ));
     }
 
-
     #[test]
     fn repeated_observations_from_one_channel_require_explicit_joint_model() {
         let world = two_worlds(perfect_probe_outcomes());
