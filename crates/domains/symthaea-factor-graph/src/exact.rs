@@ -557,7 +557,6 @@ impl ExactQueryPlan {
             static_potentials,
             anchors,
             input_kinds,
-            input_scopes,
             all_scopes,
             steps,
             final_ids,
