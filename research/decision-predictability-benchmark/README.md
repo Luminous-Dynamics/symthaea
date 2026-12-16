@@ -310,9 +310,7 @@ before selecting a replacement:
    common confidence levels while retaining the stated asymptotic simultaneous
    criterion. It is an asymptotic method; do not treat it as an exact
    finite-sample replacement when expected cell counts are small.
-   Reference: [Goodman, *On Simultaneous Confidence Intervals for Multinomial
-   Proportions*, Technometrics 7(2), 247–254 (1965)](
-   https://doi.org/10.1080/00401706.1965.10490252).
+   Reference: [Goodman, *On Simultaneous Confidence Intervals for Multinomial Proportions*, Technometrics 7(2), 247–254 (1965)](https://doi.org/10.1080/00401706.1965.10490252).
 
 2. **Sison–Glaz (1995)** uses approximations to rectangular multinomial
    probabilities built from truncated Poisson variables and Edgeworth
@@ -323,13 +321,7 @@ before selecting a replacement:
    original article reports numerical coverage and volume comparisons; those
    results do not provide a universal guarantee for every probability vector
    or sparse regime.
-   References: [Sison and Glaz, *Simultaneous Confidence Intervals and Sample
-   Size Determination for Multinomial Proportions*, JASA 90(429), 366–369
-   (1995)](https://doi.org/10.1080/01621459.1995.10476521);
-   [May and Johnson, *Constructing Two-Sided Simultaneous Confidence
-   Intervals for Multinomial Proportions for Small Counts in a Large Number
-   of Cells*, Journal of Statistical Software 5(6) (2000)](
-   https://doi.org/10.18637/jss.v005.i06).
+   References: [Sison and Glaz, *Simultaneous Confidence Intervals and Sample Size Determination for Multinomial Proportions*, JASA 90(429), 366–369 (1995)](https://doi.org/10.1080/01621459.1995.10476521); [May and Johnson, *Constructing Two-Sided Simultaneous Confidence Intervals for Multinomial Proportions for Small Counts in a Large Number of Cells*, Journal of Statistical Software 5(6) (2000)](https://doi.org/10.18637/jss.v005.i06).
 
 **Decision:** keep the current exact Clopper–Pearson/Bonferroni method as the
 finite-sample reference for IID category observations. Do not yet implement
