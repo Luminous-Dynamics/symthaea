@@ -1220,7 +1220,10 @@ mod tests {
                     outcomes: vec![
                         MarginalOutcome {
                             outcome_id: "zero".into(),
-                            probability_by_state: BTreeMap::from([("H".into(), 1.0 - probability_one)]),
+                            probability_by_state: BTreeMap::from([(
+                                "H".into(),
+                                1.0 - probability_one,
+                            )]),
                         },
                         MarginalOutcome {
                             outcome_id: "one".into(),
@@ -1232,7 +1235,8 @@ mod tests {
                 let upper = p_a_one.min(p_b_one);
 
                 for coefficients in objective_sets {
-                    let action_ids: Vec<String> = (0..4).map(|index| format!("cell-{index}")).collect();
+                    let action_ids: Vec<String> =
+                        (0..4).map(|index| format!("cell-{index}")).collect();
                     let loss_by_action_state = coefficients
                         .iter()
                         .enumerate()
@@ -1248,10 +1252,7 @@ mod tests {
                             state_id: "H".into(),
                             probability: 1.0,
                         }],
-                        sources: vec![
-                            source("A", p_a_one),
-                            source("B", p_b_one),
-                        ],
+                        sources: vec![source("A", p_a_one), source("B", p_b_one)],
                         action_ids: action_ids.clone(),
                         loss_by_action_state,
                     };
