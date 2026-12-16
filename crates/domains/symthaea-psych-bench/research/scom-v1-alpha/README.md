@@ -54,3 +54,9 @@ Expected full-trace CLI exit codes: safe fixture `0`; adversarial internal-leak 
 - HUMAN_EVALUATION_PREREGISTRATION.md: 300–500-case pilot, two independent annotators per case, preserved disagreement, scenario-template holdout and a pre-registered comparison ladder.
 
 The composition oracle is declarative, not a semantic LLM classifier. The capture audit depends on an independent expected-event manifest. Neither is a live runtime integration. The new local increment contains 29 passing unit tests; public CI for this new head has not yet been verified.
+
+
+## Rust/Iroh integration qualification
+
+- [RUST_ADAPTER_DESIGN.md](RUST_ADAPTER_DESIGN.md) documents the additive envelope/transport design, concrete public-source gaps, feature matrix, fail-closed ordering, per-recipient delivery, provenance propagation, tests, and promotion gates.
+- This remains a design document: no production Rust transport or cognition code has changed, and the actual Iroh path is not yet qualified.
