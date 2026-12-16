@@ -19,6 +19,7 @@
 
 pub mod geometric;
 pub mod imaging_quality;
+pub mod rolling_shutter;
 
 pub use geometric::{
     critical_angle, grating_angle, image_distance, magnification, refraction_angle,
@@ -27,4 +28,9 @@ pub use imaging_quality::{
     ImagingQualityError, SamplingBudget, SamplingRegime, airy_first_zero_radius_m,
     diffraction_cutoff_cycles_per_m, diffraction_mtf, evaluate_sampling_budget, motion_blur_mtf,
     pixel_aperture_mtf, pixel_nyquist_cycles_per_m,
+};
+pub use rolling_shutter::{
+    add_timing_uncertainty_to_pixel_covariance, correct_point_to_reference_time,
+    project_constant_velocity, row_time_standard_uncertainty_s, RollingShutterConfig,
+    RollingShutterError, RollingShutterObservation, ScanDirection,
 };
