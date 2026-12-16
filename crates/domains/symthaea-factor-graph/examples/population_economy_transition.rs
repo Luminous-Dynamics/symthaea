@@ -1,6 +1,6 @@
 use symthaea_factor_graph::exact::{
-    DynamicPotentialSlot, ExactEliminationOrder, ExactFactorGraph,
-    ExactInferenceContext, ExactQueryPlan,
+    DynamicPotentialSlot, ExactEliminationOrder, ExactFactorGraph, ExactInferenceContext,
+    ExactQueryPlan,
 };
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -51,7 +51,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     ];
     for (label, macro_weights) in scenarios {
         let mut context = ExactInferenceContext::default();
-        context.potentials.insert("macro-scenario".into(), macro_weights);
+        context
+            .potentials
+            .insert("macro-scenario".into(), macro_weights);
         let result = plan.evaluate(&context)?;
         println!("{label}: next state order is [employment, supplier resilience, credit]");
         for (index, probability) in result.conditional_probabilities.iter().enumerate() {
