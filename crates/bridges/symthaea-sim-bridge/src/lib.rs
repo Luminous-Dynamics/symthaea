@@ -10,6 +10,9 @@
 
 #![deny(unsafe_code)]
 
+/// Claim-scoped numerical verification and three-grid convergence analysis.
+pub mod verification;
+
 use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::process::Stdio;
