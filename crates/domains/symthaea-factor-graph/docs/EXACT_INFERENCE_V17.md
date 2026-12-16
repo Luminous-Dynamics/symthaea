@@ -31,7 +31,7 @@ The current backend supports arbitrary positive discrete cardinalities, but dens
 
 ## Executable tests
 
-The twelve module tests cover:
+The thirteen module tests cover:
 - analytic correlated joint distribution;
 - soft evidence changes weights but preserves hard support;
 - hard evidence changes hard support;
@@ -43,7 +43,9 @@ The twelve module tests cover:
 - fail-closed table budgets;
 - zero-variable scalar model;
 - exhaustive multistate projection against a direct oracle under all three elimination orders;
-- hard evidence on a hidden variable and selective invalidation of both exact passes.
+- hard evidence on a hidden variable and selective invalidation of both exact passes;
+- exact tree marginals cross-checked against the existing belief-propagation implementation;
+- latent macro-regime marginalization inducing positive dependence between employment access and supplier resilience.
 
 ## Claim boundary
 
