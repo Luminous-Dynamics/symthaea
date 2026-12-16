@@ -276,7 +276,10 @@ impl MemoryLifecycleEvent {
 
         match (&self.transition, current) {
             (Transition::Retain, State::Staged) => Ok(State::Retained),
-            (Transition::Contest { .. }, State::Staged | State::Retained | State::Contested) => Ok(State::Contested),
+            (
+                Transition::Contest { .. },
+                State::Staged | State::Retained | State::Contested,
+            ) => Ok(State::Contested),
             (Transition::ResolveConflict { .. }, State::Contested) => Ok(State::Retained),
             (Transition::Supersede { .. }, State::Staged | State::Retained | State::Contested) => {
                 Ok(State::Superseded)
@@ -314,7 +317,10 @@ fn validate_optional_non_empty(
     }
 }
 
-fn validate_references(field: &'static str, references: &[String]) -> Result<(), MemoryContractError> {
+fn validate_references(
+    field: &'static str,
+    references: &[String],
+) -> Result<(), MemoryContractError> {
     let mut seen = HashSet::with_capacity(references.len());
     for reference in references {
         validate_non_empty(field, reference)?;
@@ -492,23 +498,35 @@ mod tests {
     #[test]
     fn lifecycle_replay_retains_contests_and_supersedes() {
         let retain = lifecycle(MemoryLifecycleTransition::Retain);
-        assert_eq!(retain.apply_to(MemoryLifecycleState::Staged), Ok(MemoryLifecycleState::Retained));
+        assert_eq!(
+            retain.apply_to(MemoryLifecycleState::Staged),
+            Ok(MemoryLifecycleState::Retained)
+        );
 
         let contest = lifecycle(MemoryLifecycleTransition::Contest {
             conflicting_record_id: "memory:observation:002".into(),
         });
-        assert_eq!(contest.apply_to(MemoryLifecycleState::Retained), Ok(MemoryLifecycleState::Contested));
+        assert_eq!(
+            contest.apply_to(MemoryLifecycleState::Retained),
+            Ok(MemoryLifecycleState::Contested)
+        );
 
         let mut resolve = lifecycle(MemoryLifecycleTransition::ResolveConflict {
             resolution_evidence_id: "evidence:adjudication:001".into(),
         });
         resolve.evidence_ids.push("evidence:adjudication:001".into());
-        assert_eq!(resolve.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Retained));
+        assert_eq!(
+            resolve.apply_to(MemoryLifecycleState::Contested),
+            Ok(MemoryLifecycleState::Retained)
+        );
 
         let supersede = lifecycle(MemoryLifecycleTransition::Supersede {
             replacement_record_id: "memory:observation:003".into(),
         });
-        assert_eq!(supersede.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Superseded));
+        assert_eq!(
+            supersede.apply_to(MemoryLifecycleState::Contested),
+            Ok(MemoryLifecycleState::Superseded)
+        );
     }
 
     #[test]
@@ -580,7 +598,11 @@ mod tests {
     #[test]
     fn terminal_states_cannot_be_revived() {
         let retain = lifecycle(MemoryLifecycleTransition::Retain);
-        for state in [MemoryLifecycleState::Superseded, MemoryLifecycleState::Retracted, MemoryLifecycleState::Expired] {
+        for state in [
+            MemoryLifecycleState::Superseded,
+            MemoryLifecycleState::Retracted,
+            MemoryLifecycleState::Expired,
+        ] {
             assert!(matches!(
                 retain.apply_to(state),
                 Err(MemoryContractError::InvalidLifecycleTransition { .. })
@@ -595,7 +617,12 @@ mod tests {
         });
         assert_eq!(self_supersede.validate(), Err(MemoryContractError::SelfReferentialRecord));
 
-        let empty_retraction = lifecycle(MemoryLifecycleTransition::Retract { reason: "  ".into() });
-        assert_eq!(empty_retraction.validate(), Err(MemoryContractError::EmptyField("transition.reason")));
+        let empty_retraction = lifecycle(MemoryLifecycleTransition::Retract {
+            reason: "  ".into(),
+        });
+        assert_eq!(
+            empty_retraction.validate(),
+            Err(MemoryContractError::EmptyField("transition.reason"))
+        );
     }
 }
