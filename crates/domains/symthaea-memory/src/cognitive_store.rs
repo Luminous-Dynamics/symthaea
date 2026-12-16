@@ -64,6 +64,8 @@ pub enum CognitiveMemoryStoreError {
     Serialization(String),
     #[error("memory record {0} was not found")]
     RecordNotFound(String),
+    #[error("referenced memory/evidence record {0} does not exist")]
+    LinkedRecordNotFound(String),
     #[error("unsupported cognitive memory store schema {actual}; expected {expected}")]
     UnsupportedStoreSchema { expected: i64, actual: i64 },
 }
@@ -109,11 +111,21 @@ impl CognitiveMemoryStore {
     }
 
     /// Insert an immutable record. Duplicate IDs fail rather than overwrite.
+    ///
+    /// Every source/evidence link must resolve to an already persisted record.
+    /// This deliberately requires evidence records to be inserted before claims
+    /// that cite them, keeping the reference graph explicit and deterministic.
     pub fn insert_record(
         &mut self,
         record: &EvidenceLinkedMemoryRecord,
     ) -> Result<(), CognitiveMemoryStoreError> {
         record.validate()?;
+        let tx = self.connection.transaction()?;
+        let linked_ids = record
+            .source_record_ids
+            .iter()
+            .chain(record.evidence_ids.iter());
+        ensure_records_exist(&tx, linked_ids)?;
         let blob = encode(record)?;
 
         let valid_from = record
@@ -131,7 +143,7 @@ impl CognitiveMemoryStore {
             crate::cognitive_record::InitialMemoryState::Retained => 1_i64,
         };
 
-        self.connection.execute(
+        tx.execute(
             r#"
             INSERT INTO cognitive_memory_records
                 (record_id, schema_version, recorded_at, valid_from, valid_until,
@@ -148,6 +160,7 @@ impl CognitiveMemoryStore {
                 blob,
             ],
         )?;
+        tx.commit()?;
 
         Ok(())
     }
@@ -184,6 +197,22 @@ impl CognitiveMemoryStore {
 
         let tx = self.connection.transaction()?;
         let record = load_record(&tx, &event.target_record_id)?;
+        let mut linked_ids: Vec<&str> = event.evidence_ids.iter().map(String::as_str).collect();
+        match &event.transition {
+            MemoryLifecycleTransition::Contest { conflicting_record_id } => {
+                linked_ids.push(conflicting_record_id);
+            }
+            MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
+                linked_ids.push(resolution_evidence_id);
+            }
+            MemoryLifecycleTransition::Supersede { replacement_record_id } => {
+                linked_ids.push(replacement_record_id);
+            }
+            MemoryLifecycleTransition::Retain
+            | MemoryLifecycleTransition::Retract { .. }
+            | MemoryLifecycleTransition::Expire { .. } => {}
+        }
+        ensure_records_exist(&tx, linked_ids.into_iter())?;
         let mut events = load_events(&tx, &event.target_record_id)?;
         events.push(event.clone());
 
@@ -263,6 +292,25 @@ impl CognitiveMemoryStore {
         )?;
         Ok(count as u64)
     }
+}
+
+fn ensure_records_exist<'a>(
+    connection: &Connection,
+    record_ids: impl IntoIterator<Item = &'a str>,
+) -> Result<(), CognitiveMemoryStoreError> {
+    for record_id in record_ids {
+        let exists: bool = connection.query_row(
+            "SELECT EXISTS(SELECT 1 FROM cognitive_memory_records WHERE record_id = ?1)",
+            [record_id],
+            |row| row.get(0),
+        )?;
+        if !exists {
+            return Err(CognitiveMemoryStoreError::LinkedRecordNotFound(
+                record_id.to_string(),
+            ));
+        }
+    }
+    Ok(())
 }
 
 fn load_record(
@@ -369,6 +417,12 @@ mod tests {
         }
     }
 
+    fn record_with_id(record_id: &str) -> EvidenceLinkedMemoryRecord {
+        let mut value = record();
+        value.record_id = record_id.into();
+        value
+    }
+
     fn lifecycle(event_id: &str, transition: MemoryLifecycleTransition) -> MemoryLifecycleEvent {
         MemoryLifecycleEvent {
             schema_version: crate::cognitive_record::MEMORY_LIFECYCLE_SCHEMA_VERSION,
@@ -420,6 +474,63 @@ mod tests {
         assert_eq!(
             store.lifecycle_event_count().expect("count events"),
             2
+        );
+    }
+
+    #[test]
+    fn evidence_and_source_references_must_resolve_before_record_insert() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let evidence = record();
+        store.insert_record(&evidence).expect("insert evidence observation");
+
+        let mut claim = record();
+        claim.record_id = "memory:claim:001".into();
+        claim.source_record_ids.push(evidence.record_id.clone());
+        claim.evidence_ids.push(evidence.record_id.clone());
+        store.insert_record(&claim).expect("insert claim linked to evidence");
+
+        let mut orphan_claim = record();
+        orphan_claim.record_id = "memory:claim:orphan".into();
+        orphan_claim.evidence_ids.push("memory:missing:evidence".into());
+        assert!(matches!(
+            store.insert_record(&orphan_claim),
+            Err(CognitiveMemoryStoreError::LinkedRecordNotFound(id))
+                if id == "memory:missing:evidence"
+        ));
+        assert_eq!(store.record_count().expect("record count"), 2);
+    }
+
+    #[test]
+    fn lifecycle_relationships_must_resolve_before_append() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let source = record();
+        store.insert_record(&source).expect("insert source record");
+
+        let unresolved_conflict = lifecycle(
+            "lifecycle:contest:orphan",
+            MemoryLifecycleTransition::Contest {
+                conflicting_record_id: "memory:missing:conflict".into(),
+            },
+        );
+        assert!(matches!(
+            store.append_lifecycle_event(&unresolved_conflict),
+            Err(CognitiveMemoryStoreError::LinkedRecordNotFound(id))
+                if id == "memory:missing:conflict"
+        ));
+        assert_eq!(store.lifecycle_event_count().expect("event count"), 0);
+
+        let replacement = record_with_id("memory:replacement:001");
+        store.insert_record(&replacement).expect("insert replacement");
+        let supersede = lifecycle(
+            "lifecycle:supersede:001",
+            MemoryLifecycleTransition::Supersede {
+                replacement_record_id: replacement.record_id,
+            },
+        );
+        store.append_lifecycle_event(&supersede).expect("append supersede");
+        assert_eq!(
+            store.current_state(&source.record_id).expect("current state"),
+            MemoryLifecycleState::Superseded
         );
     }
 
