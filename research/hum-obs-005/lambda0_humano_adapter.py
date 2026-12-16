@@ -98,6 +98,8 @@ class AdapterConfig:
     base_url: str
     inference_steps: int
     base_inference_seed: int
+    state_conditioning_mode: str
+    state_discrete_bins: int
     timeout_seconds: float
     session_namespace: str
 
@@ -117,7 +119,7 @@ class AdapterConfig:
                 "and its data-bundle parent."
             )
         model_config = _read_json(config_path, "Lambda0 config.json")
-        _validate_model_config(model_config)
+        state_conditioning_mode, state_discrete_bins = _validate_model_config(model_config)
 
         manifest_path = bundle_root / "data_bundle" / "manifest.json"
         manifest = _read_json(manifest_path, "Lambda0 data_bundle/manifest.json")
@@ -233,6 +235,8 @@ class AdapterConfig:
             base_url=base_url,
             inference_steps=inference_steps,
             base_inference_seed=base_inference_seed,
+            state_conditioning_mode=state_conditioning_mode,
+            state_discrete_bins=state_discrete_bins,
             timeout_seconds=timeout_seconds,
             session_namespace=session_namespace,
         )
@@ -250,7 +254,21 @@ def _read_json(path: Path, label: str) -> dict[str, Any]:
     return payload
 
 
-def _validate_model_config(config: Mapping[str, Any]) -> None:
+def _validate_model_config(config: Mapping[str, Any]) -> tuple[str, int]:
+    # Defaults are pinned to OpenLambda's Lambda0Config source contract.
+    state_mode_value = config.get("state_conditioning_mode", "discrete_vlm")
+    if not isinstance(state_mode_value, str):
+        raise AdapterConfigurationError("Checkpoint state_conditioning_mode must be a string.")
+    state_mode = state_mode_value.strip().lower()
+    if state_mode not in {"discrete_vlm", "continuous_action_expert"}:
+        raise AdapterConfigurationError(
+            f"Unsupported checkpoint state_conditioning_mode {state_mode_value!r}."
+        )
+    bins_value = config.get("state_discrete_bins", 256)
+    if isinstance(bins_value, bool) or not isinstance(bins_value, int) or bins_value < 2:
+        raise AdapterConfigurationError("Checkpoint state_discrete_bins must be an integer >= 2.")
+    if config.get("use_proprio", True) is not True:
+        raise AdapterConfigurationError("Lambda0 HUMANO adapter requires use_proprio=true.")
     if config.get("model_type") != "lambda0":
         raise AdapterConfigurationError("Checkpoint model_type must be 'lambda0'.")
     if config.get("num_actions") != LAMBDA0_ACTION_HORIZON:
@@ -295,6 +313,7 @@ def _validate_model_config(config: Mapping[str, Any]) -> None:
     ]
     if len(duplicate_ids) != 1:
         raise AdapterConfigurationError("Checkpoint action-space ID 5 is not unique.")
+    return state_mode, bins_value
 
 
 def _validate_normalization(stats: Mapping[str, Any], dataset_name: str) -> None:
@@ -400,6 +419,8 @@ def _write_identity_receipt(
         "temporal_compatibility_transform": "prefix_crop_v1_first_40_of_50_no_resampling",
         "inference_steps": config.inference_steps,
         "base_inference_seed": config.base_inference_seed,
+        "state_conditioning_mode": config.state_conditioning_mode,
+        "state_discrete_bins": config.state_discrete_bins,
         "rtc_enabled": False,
         "lambda0_base_url": config.base_url,
         "adapter_source_sha256": _file_sha256(source_path),
@@ -504,6 +525,8 @@ class Lambda0HumanoPolicy:
             "default_embodiment_id": self.config.embodiment_id,
             "inference_steps": self.config.inference_steps,
             "inference_seed": self.config.base_inference_seed,
+            "state_conditioning_mode": self.config.state_conditioning_mode,
+            "state_discrete_bins": self.config.state_discrete_bins,
             "rtc_enabled": False,
         }
         for field, expected in checks.items():
