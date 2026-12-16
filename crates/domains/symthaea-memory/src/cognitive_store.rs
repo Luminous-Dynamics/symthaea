@@ -617,6 +617,20 @@ fn migrate_store_v1_to_v2(
         insert_lifecycle_links(&tx, &event)?;
     }
 
+    let lifecycle_targets: Vec<String> = {
+        let mut statement = tx.prepare(
+            "SELECT DISTINCT target_record_id \
+             FROM cognitive_memory_lifecycle_events ORDER BY target_record_id",
+        )?;
+        let rows = statement.query_map([], |row| row.get::<_, String>(0))?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+    for target_id in lifecycle_targets {
+        let record = load_record(&tx, &target_id)?;
+        let events = load_events(&tx, &target_id)?;
+        replay_lifecycle(&record, &events)?;
+    }
+
     tx.execute(
         "UPDATE cognitive_memory_store_meta SET schema_version = ?1 WHERE singleton = 1",
         [STORE_SCHEMA_VERSION],
