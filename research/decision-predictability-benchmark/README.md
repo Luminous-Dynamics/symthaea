@@ -294,6 +294,62 @@ simultaneous familywise coverage. A narrower interval that misses coverage is
 not an improvement; a very wide interval that almost always covers may be
 decision-useless.
 
+### Candidate simultaneous multinomial methods beyond Bonferroni binomial cells
+
+The current Clopper–Pearson and Hoeffding paths are coordinate-wise binomial
+intervals with a union bound over all source × state × outcome cells. They
+provide a clean, auditable baseline but can be conservative because they do
+not exploit the multinomial simplex constraint beyond interval clipping.
+
+Two established simultaneous multinomial families should be benchmarked
+before selecting a replacement:
+
+1. **Goodman (1965)** modifies the Quesenberry–Hurst large-sample intervals
+   using a one-degree-of-freedom chi-square quantile corrected by the number
+   of categories. Goodman reports shorter intervals than Quesenberry–Hurst at
+   common confidence levels while retaining the stated asymptotic simultaneous
+   criterion. It is an asymptotic method; do not treat it as an exact
+   finite-sample replacement when expected cell counts are small.
+   Reference: [Goodman, *On Simultaneous Confidence Intervals for Multinomial
+   Proportions*, Technometrics 7(2), 247–254 (1965)](
+   https://doi.org/10.1080/00401706.1965.10490252).
+
+2. **Sison–Glaz (1995)** uses approximations to rectangular multinomial
+   probabilities built from truncated Poisson variables and Edgeworth
+   corrections. May and Johnson's review says the method performs well when
+   counts are fairly equally dispersed across many categories, and their
+   implementation paper describes it as useful for small counts in a large
+   number of cells. Its accuracy is still approximation-dependent: the
+   original article reports numerical coverage and volume comparisons; those
+   results do not provide a universal guarantee for every probability vector
+   or sparse regime.
+   References: [Sison and Glaz, *Simultaneous Confidence Intervals and Sample
+   Size Determination for Multinomial Proportions*, JASA 90(429), 366–369
+   (1995)](https://doi.org/10.1080/01621459.1995.10476521);
+   [May and Johnson, *Constructing Two-Sided Simultaneous Confidence
+   Intervals for Multinomial Proportions for Small Counts in a Large Number
+   of Cells*, Journal of Statistical Software 5(6) (2000)](
+   https://doi.org/10.18637/jss.v005.i06).
+
+**Decision:** keep the current exact Clopper–Pearson/Bonferroni method as the
+finite-sample reference for IID category observations. Do not yet implement
+Goodman or Sison–Glaz as the default. First run a preregistered comparison
+over category counts, sample sizes, near-zero probabilities, balanced and
+imbalanced vectors, and numbers of source/state strata. Record (a) empirical
+simultaneous coverage with Monte Carlo uncertainty, (b) total confidence-region
+volume or a clearly defined width proxy, (c) frequency of degenerate intervals,
+and (d) compute cost. Any method that misses its nominal familywise coverage
+in a regime must be scoped away from that regime or corrected; a narrower
+region alone is not evidence of improvement.
+
+A further research branch is a direct multinomial confidence region
+`{p_i >= 0, sum(p_i)=1}` with simultaneous likelihood-ratio or exact
+multinomial inversion, followed by optimizing the coupling LP over the region
+rather than a Cartesian product of marginal intervals. This can exploit the
+simplex geometry directly, but it changes the ambiguity set and must be
+compared as a distinct estimand, not silently substituted into the existing
+interval API.
+
 ## Frozen multi-state / multi-action dependence reference
 
 `reference/f3_binary_coupling_sweep.py` is an independent research reference
