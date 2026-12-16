@@ -23,9 +23,9 @@ A system is not better if a small accuracy gain costs an order of magnitude more
 ### Lane A — Long-term memory and interaction
 
 Primary external references:
-- **LongMemEval (ICLR 2025):** information extraction, multi-session reasoning, temporal reasoning, knowledge updates, and abstention.
-- **LongMemEval V2:** agent experience memory, including multimodal web-agent trajectory histories; evaluate both answer quality and query latency.
-- **LoCoMo (ACL 2024):** long conversational histories, temporal/causal dynamics, and multimodal dialogue.
+- **[LongMemEval (ICLR 2025)](https://proceedings.iclr.cc/paper_files/paper/2025/hash/d813d324dbf0598bbdc9c8e79740ed01-Abstract-Conference.html):** 500 curated questions across information extraction, multi-session reasoning, temporal reasoning, knowledge updates, and abstention. The paper reports a substantial accuracy drop for existing assistants in sustained long-term interactions.
+- **[LongMemEval V2](https://github.com/xiaowu0162/LongMemEval-V2):** 451 curated questions over multimodal web-agent trajectories, five memory abilities, up to 500 trajectories per haystack, and up to 115M tokens in the largest haystacks; the official evaluation considers both answer accuracy and query latency.
+- **[LoCoMo (ACL 2024)](https://aclanthology.org/2024.acl-long.747/):** very long conversations, up to 600 turns and 32 sessions, testing question answering, event summarization, and multimodal dialogue.
 
 Symthaea-specific adversarial additions:
 - fact changes over time;
@@ -80,8 +80,8 @@ The goal is not to show that a small local model beats frontier reasoning models
 ### Lane D — Agentic software and tool use
 
 For industry comparison:
-- **SWE-bench Pro V2:** use the official version, exact task split, patch grading environment, and permitted tool policy.
-- **Terminal-Bench 4.1:** pin the release, task set, and verifier revisions; inspect task-level verifiers rather than trusting one aggregate.
+- **[SWE-bench Pro V2](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2):** use the official V2 release (642 tasks across 11 repositories), exact task split, locked tool policy, and fresh-container patch grading.
+- **[Terminal-Bench 4.1](https://www.tbench.ai/?version=4.1):** pin the release, task set, and verifier revisions; inspect task-level verifiers rather than trusting one aggregate. The 4.1 release specifically hardened verifiers against reward hacking.
 - **CRUST-bench:** retain as a focused C-to-Rust translation/repair lane.
 
 The repository's current benchmark guide already warns against treating SWE-bench Verified as the sole frontier coding metric and documents verifier limitations in Terminal-Bench 4.0. Use newer, explicitly pinned versions and retain task-level evidence.
@@ -212,7 +212,17 @@ The credible route to outperforming SOTA is to own a clearly scoped task where t
 
 A sensible first external target is a measured advantage over strong memory baselines on LongMemEval/LoCoMo-style tasks, with the same language model and context budget. A later target is LongMemEval V2-style agent experience retention, where both answer quality and retrieval latency matter.
 
-## 7. Benchmark governance
+## 7. Industry snapshot (retrieved 2026-12-16)
+
+These are contextual frontier references, not direct model-only comparisons:
+
+- Scale's SWE-bench Pro V2 is a 642-task public suite across 11 repositories with locked evaluation and clean-image re-grading. The live leaderboard reports complete model-plus-agent configurations (for example, Claude Code or mini-swe-agent), with different effort and turn/cost limits. Compare Symthaea only after pinning the same benchmark revision and reporting the full harness and budget. [Official V2 leaderboard](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2).
+- Terminal-Bench 4.1's live leaderboard currently lists a top reported result of 71.2% ± 2.9% for Copilot Fusion (max); it also lists model, agent, release date, token use, and cost. This is a terminal-agent system result, not a base-model score. [Official 4.1 leaderboard](https://www.tbench.ai/?version=4.1).
+- LongMemEval V2 is especially relevant to Symthaea because it measures whether a system can extract useful experience from large agent trajectories, and explicitly includes query latency as an outcome. Its largest haystacks reach 115M tokens. [Official benchmark repository](https://github.com/xiaowu0162/LongMemEval-V2).
+
+The competitive strategy is not to claim a win based on a local memory score against a frontier coding agent. It is to use the same model and tool budget to show that Symthaea's memory, routing, and evidence layers make sustained tasks more accurate, more corrigible, or cheaper. Then conduct a separate whole-agent comparison against industry systems.
+
+## 8. Benchmark governance
 
 - Pre-register the primary metric and split before looking at final results.
 - Maintain frozen fixtures and negative controls.
