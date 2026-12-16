@@ -31,11 +31,12 @@ The lifecycle provides these properties:
 - A forecast contributes zero resolved observations until resolution.
 - A forecast can resolve only once.
 - A resolution requires a non-empty, bounded evidence reference.
-- The same evidence reference cannot score multiple forecasts within the same directed scope.
+- One source record may legitimately support multiple distinct event outcomes; the registry therefore does not equate evidence-reference reuse with duplicate events.
+- Duplicate event protection is keyed by evaluation-unit ID. Source dependence and independence must be represented in the evidence-plane/provenance layer and included in downstream statistical uncertainty analysis.
 - Pending forecasts and evaluation IDs are bounded per scope.
 - Resolved outcome evidence references remain retrievable by evaluation-unit ID.
 
-The evidence reference is a pointer, not proof. This module does not authenticate identity, verify external evidence, prove independence, or validate the truth of the outcome. Those duties remain with the authenticated transport and evidence-plane infrastructure.
+The evidence reference is a pointer, not proof. This module does not authenticate identity, verify external evidence, prove independence, or validate the truth of the outcome. The same source may support more than one distinct event; downstream evaluation must not assume that two evaluation units are statistically independent merely because their IDs differ. Those duties remain with the authenticated transport and evidence-plane infrastructure.
 
 ## Compatibility and interpretation
 
@@ -64,7 +65,7 @@ The standalone `social_calibration.rs` test target covers:
 - duplicate issue and duplicate resolution rejection;
 - empty and oversized evidence-reference rejection;
 - evidence reference retention;
-- evidence-reference reuse rejection;
++ repeated evidence-source reference across distinct evaluation units is permitted, while duplicate evaluation-unit resolution is rejected;
 - pending and total evaluation-unit capacity;
 - identity/scope/evaluation identifier length limits;
 - all pre-existing calibration tests.
@@ -126,3 +127,8 @@ Primary claims should be causal and paired: the added mechanism must improve its
 - Temporal causal belief graphs (preprint, 2026): https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7438399
 - Proper scoring rules and calibration: https://link.springer.com/article/10.1007/s10994-023-06336-7
 
+
+
+### Source dependence is not event deduplication
+
+The lifecycle deliberately permits one evidence reference to support several distinct evaluation units. For example, one authenticated record may document a sequence of related interactions. The registry prevents one forecast ID from being resolved twice; it does not declare multiple outcomes statistically independent. A downstream benchmark must group or cluster outcomes by source/dependence lineage, report effective sample size where possible, and bootstrap at the independent scenario/source cluster rather than blindly treating each forecast as an independent draw.
