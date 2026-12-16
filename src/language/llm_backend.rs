@@ -151,6 +151,18 @@ pub trait LLMBackend: Send + Sync {
         None
     }
 
+    /// Generate from a full typed [`StructuredThought`] + [`ThoughtChannels`] (Direct Neural Path).
+    /// Defaults to [`Self::generate_from_channels_direct`] for backends that only consume channels.
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_thought_direct(
+        &self,
+        _thought: &crate::mind::structured_thought::StructuredThought,
+        channels: &symthaea_broca::ThoughtChannels,
+        params: &GenerationParams,
+    ) -> Option<Result<String>> {
+        self.generate_from_channels_direct(channels, params)
+    }
+
     /// Return the last L-SSM semantic prediction error (0.0 if not applicable).
     #[cfg(feature = "liquid-mamba")]
     fn last_semantic_pe(&self) -> f32 {
@@ -618,6 +630,33 @@ pub fn simulated_backend() -> Arc<dyn LLMBackend> {
     Arc::new(SimulatedBackend)
 }
 
+/// Fail-closed backend returned when an explicitly requested `SYMTHAEA_LLM_PROVIDER`
+/// is unavailable or fails initialization, preventing silent fallback to Ollama.
+#[derive(Debug, Clone)]
+pub struct UnavailableBackend {
+    pub provider: String,
+    pub reason: String,
+}
+
+#[async_trait::async_trait]
+impl LLMBackend for UnavailableBackend {
+    async fn generate(&self, _prompt: &str, _params: &GenerationParams) -> Result<String> {
+        anyhow::bail!(
+            "Requested LLM provider '{}' unavailable: {}",
+            self.provider,
+            self.reason
+        )
+    }
+
+    async fn is_available(&self) -> bool {
+        false
+    }
+
+    fn name(&self) -> &str {
+        "unavailable"
+    }
+}
+
 /// Create a backend based on environment configuration.
 ///
 /// Priority:
@@ -703,15 +742,23 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                     match super::ssm_backend::MambaRsBackend::from_env(&genesis) {
                         Ok(backend) => return Arc::new(backend),
                         Err(e) => {
-                            tracing::error!("Failed to load MambaRsBackend: {e}");
+                            tracing::error!("Failed to load MambaRsBackend (failing closed): {e}");
+                            return Arc::new(UnavailableBackend {
+                                provider: "mamba-rs".to_string(),
+                                reason: e.to_string(),
+                            });
                         }
                     }
                 }
                 #[cfg(not(feature = "mamba-rs"))]
                 {
-                    tracing::warn!(
-                        "SYMTHAEA_LLM_PROVIDER=mamba-rs but feature mamba-rs not enabled, falling back to Ollama"
+                    tracing::error!(
+                        "SYMTHAEA_LLM_PROVIDER=mamba-rs requested but feature mamba-rs is not enabled (failing closed)"
                     );
+                    return Arc::new(UnavailableBackend {
+                        provider: "mamba-rs".to_string(),
+                        reason: "feature 'mamba-rs' is not enabled".to_string(),
+                    });
                 }
             }
             "liquid-mamba" | "l-ssm" => {

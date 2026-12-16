@@ -1,4 +1,4 @@
-//! Pure-Rust Mamba-RS language backbone conditioned by Broca's structured semantic frame.
+//! Pure-Rust Mamba-RS language backbone conditioned by Broca's typed semantic frame.
 
 use std::path::Path;
 
@@ -8,6 +8,94 @@ use mamba_rs::module::sample::SampleParams;
 use tokenizers::Tokenizer;
 
 use crate::decoder::StructuredReadout;
+
+/// Typed semantic conditioning frame preserving cognitive payload for realization.
+#[derive(Debug, Clone)]
+pub struct SemanticFrame {
+    pub intent: String,
+    pub response_type: String,
+    pub epistemic_status: String,
+    pub confidence: f32,
+    pub roles: Vec<(String, String)>,
+    pub activated_concepts: Vec<String>,
+    pub structured_data: Option<String>,
+    pub constraints: Vec<String>,
+    pub original_input: String,
+}
+
+impl SemanticFrame {
+    /// Build a [`SemanticFrame`] from a [`StructuredReadout`] and user input.
+    pub fn from_readout(readout: &StructuredReadout, user_prompt: &str) -> Self {
+        Self {
+            intent: readout.intent.clone(),
+            response_type: "Statement".to_string(),
+            epistemic_status: "Uncertain".to_string(),
+            confidence: readout.confidence,
+            roles: readout
+                .roles
+                .iter()
+                .filter(|r| r.prime != "Something")
+                .map(|r| (r.role.clone(), r.prime.clone()))
+                .collect(),
+            activated_concepts: Vec::new(),
+            structured_data: None,
+            constraints: Vec::new(),
+            original_input: user_prompt.to_string(),
+        }
+    }
+}
+
+/// Result of independent semantic round-trip verification.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoundTripVerdict {
+    pub verified: bool,
+    pub omissions: Vec<String>,
+    pub violations: Vec<String>,
+}
+
+/// Independently verify whether `generated` preserves polarity, modality, and key concepts
+/// from `frame` without unsupported certainty escalation.
+pub fn verify_semantic_roundtrip(frame: &SemanticFrame, generated: &str) -> RoundTripVerdict {
+    let low_src = frame.original_input.to_lowercase();
+    let low_gen = generated.to_lowercase();
+    let mut omissions = Vec::new();
+    let mut violations = Vec::new();
+
+    let src_has_neg = ["not", "never", "no", "neither", "nor", "cannot", "n't"]
+        .iter()
+        .any(|w| low_src.split_whitespace().any(|t| t.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'') == *w));
+    let gen_has_neg = ["not", "never", "no", "neither", "nor", "cannot", "n't"]
+        .iter()
+        .any(|w| low_gen.split_whitespace().any(|t| t.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'') == *w));
+    if src_has_neg && !gen_has_neg {
+        violations.push("polarity_flip_or_dropped_negation".to_string());
+    }
+
+    let uncertain = matches!(
+        frame.epistemic_status.as_str(),
+        "Uncertain" | "Unknown" | "OutOfDomain"
+    );
+    if uncertain {
+        let escalates = ["definitely", "certainly", "confirmed", "proven", "undoubtedly"]
+            .iter()
+            .any(|w| low_gen.contains(w));
+        if escalates {
+            violations.push("epistemic_certainty_escalation".to_string());
+        }
+    }
+
+    for concept in &frame.activated_concepts {
+        if concept.len() >= 3 && !low_gen.contains(&concept.to_lowercase()) {
+            omissions.push(format!("missing_concept:{concept}"));
+        }
+    }
+
+    RoundTripVerdict {
+        verified: violations.is_empty() && omissions.is_empty(),
+        omissions,
+        violations,
+    }
+}
 
 /// Configuration for [`MambaRsRealizer`].
 #[derive(Debug, Clone)]
@@ -35,7 +123,7 @@ impl Default for MambaRsConfig {
     }
 }
 
-/// Realizes a [`StructuredReadout`] into fluent natural language using `mamba-rs`.
+/// Realizes a [`SemanticFrame`] or [`StructuredReadout`] into fluent natural language using `mamba-rs`.
 pub struct MambaRsRealizer {
     lm: MambaLM,
     tokenizer: Tokenizer,
@@ -66,23 +154,54 @@ impl MambaRsRealizer {
         })
     }
 
-    /// Build a semantic conditioning prompt from Broca's grounded [`StructuredReadout`].
-    pub fn conditioning_prompt(readout: &StructuredReadout, user_prompt: &str) -> String {
-        let roles = readout
-            .roles
-            .iter()
-            .map(|r| format!("{}={}", r.role, r.prime))
-            .collect::<Vec<_>>()
-            .join(", ");
+    /// Build a conditioning prompt from a typed [`SemanticFrame`].
+    pub fn frame_prompt(frame: &SemanticFrame) -> String {
+        let roles = if frame.roles.is_empty() {
+            "none".to_string()
+        } else {
+            frame
+                .roles
+                .iter()
+                .map(|(r, p)| format!("{r}={p}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        };
+        let concepts = if frame.activated_concepts.is_empty() {
+            "none".to_string()
+        } else {
+            frame.activated_concepts.join(", ")
+        };
+        let data = frame
+            .structured_data
+            .as_deref()
+            .unwrap_or("none");
+        let constraints = if frame.constraints.is_empty() {
+            "none".to_string()
+        } else {
+            frame.constraints.join("; ")
+        };
         format!(
-            "Intent: {} | Confidence: {:.2} | Roles: [{}] | Grounded: {}\nResponse:",
-            readout.intent, readout.confidence, roles, user_prompt
+            "Intent: {} ({}) | Epistemic: {} (conf {:.2}) | Roles: [{}] | Concepts: [{}] | Data: {} | Constraints: [{}] | Input: {}\nResponse:",
+            frame.intent,
+            frame.response_type,
+            frame.epistemic_status,
+            frame.confidence,
+            roles,
+            concepts,
+            data,
+            constraints,
+            frame.original_input
         )
     }
 
-    /// Generate a conditioned continuation for a [`StructuredReadout`] and prompt.
-    pub fn realize(&mut self, readout: &StructuredReadout, user_prompt: &str) -> Result<String> {
-        let prompt = Self::conditioning_prompt(readout, user_prompt);
+    /// Build a semantic conditioning prompt from Broca's grounded [`StructuredReadout`].
+    pub fn conditioning_prompt(readout: &StructuredReadout, user_prompt: &str) -> String {
+        Self::frame_prompt(&SemanticFrame::from_readout(readout, user_prompt))
+    }
+
+    /// Generate a conditioned continuation for a [`SemanticFrame`].
+    pub fn realize_frame(&mut self, frame: &SemanticFrame) -> Result<String> {
+        let prompt = Self::frame_prompt(frame);
         let encoding = self
             .tokenizer
             .encode(prompt.as_str(), false)
@@ -111,6 +230,11 @@ impl MambaRsRealizer {
             .map_err(|e| anyhow::anyhow!("decoding output tokens: {e}"))?;
         Ok(decoded.trim().to_string())
     }
+
+    /// Generate a conditioned continuation for a [`StructuredReadout`] and prompt.
+    pub fn realize(&mut self, readout: &StructuredReadout, user_prompt: &str) -> Result<String> {
+        self.realize_frame(&SemanticFrame::from_readout(readout, user_prompt))
+    }
 }
 
 #[cfg(test)]
@@ -121,7 +245,7 @@ mod tests {
     use symthaea_core::genesis::GenesisSeed;
 
     #[test]
-    fn conditioning_prompt_preserves_intent_and_roles() {
+    fn conditioning_prompt_preserves_intent_and_omits_generic_something() {
         let genesis = GenesisSeed::from_phrase("mamba-rs-test");
         let decoder = StructuredDecoder::new(&genesis);
         let readout = decoder.decode(&ThoughtChannels::default());
@@ -131,5 +255,41 @@ mod tests {
         );
         assert!(prompt.contains("Intent:"));
         assert!(prompt.contains("The water supply is not contaminated."));
+        assert!(!prompt.contains("Patient=Something"));
+    }
+
+    #[test]
+    fn roundtrip_verifier_rejects_polarity_flip_and_certainty_escalation() {
+        let frame = SemanticFrame {
+            intent: "Answer".to_string(),
+            response_type: "Statement".to_string(),
+            epistemic_status: "Uncertain".to_string(),
+            confidence: 0.4,
+            roles: vec![],
+            activated_concepts: vec!["water".to_string(), "reservoir".to_string()],
+            structured_data: None,
+            constraints: vec![],
+            original_input: "The water in the reservoir is not contaminated.".to_string(),
+        };
+
+        let ok = verify_semantic_roundtrip(
+            &frame,
+            "The water in the reservoir may not be contaminated.",
+        );
+        assert!(ok.verified, "expected verified, got {ok:?}");
+
+        let flipped = verify_semantic_roundtrip(
+            &frame,
+            "The water in the reservoir is contaminated.",
+        );
+        assert!(!flipped.verified);
+        assert!(flipped.violations.contains(&"polarity_flip_or_dropped_negation".to_string()));
+
+        let escalated = verify_semantic_roundtrip(
+            &frame,
+            "The water in the reservoir is definitely not contaminated.",
+        );
+        assert!(!escalated.verified);
+        assert!(escalated.violations.contains(&"epistemic_certainty_escalation".to_string()));
     }
 }

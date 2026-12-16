@@ -214,6 +214,40 @@ impl LLMBackend for MambaRsBackend {
         Some(self.generate_from_channels(channels, params))
     }
 
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_thought_direct(
+        &self,
+        thought: &crate::mind::structured_thought::StructuredThought,
+        channels: &ThoughtChannels,
+        _params: &super::llm_backend::GenerationParams,
+    ) -> Option<anyhow::Result<String>> {
+        let readout = self.decoder.decode(channels);
+        let mut frame = symthaea_broca::mamba_rs_realizer::SemanticFrame::from_readout(
+            &readout,
+            thought.original_input.as_deref().unwrap_or(&readout.surface),
+        );
+        frame.intent = format!("{:?}", thought.semantic_intent);
+        frame.response_type = format!("{:?}", thought.response_type);
+        frame.epistemic_status = format!("{:?}", thought.epistemic_status);
+        frame.activated_concepts = thought
+            .activated_concepts
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        frame.structured_data = thought.structured_data.as_ref().map(|d| format!("{d:?}"));
+        frame.constraints = thought
+            .constraints
+            .iter()
+            .map(|c| format!("{c:?}"))
+            .collect();
+
+        let mut realizer = match self.realizer.lock() {
+            Ok(guard) => guard,
+            Err(e) => return Some(Err(anyhow::anyhow!("lock poisoned: {e}"))),
+        };
+        Some(realizer.realize_frame(&frame))
+    }
+
     async fn is_available(&self) -> bool {
         true
     }

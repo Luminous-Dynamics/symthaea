@@ -767,44 +767,24 @@ impl LLMOrgan {
                 use super::ssm_backend::thought_to_channels;
 
                 let backend_name = backend.name().to_string();
-                if backend_name == "symthaea-ssm-broca" || backend_name == "liquid-mamba-l-ssm" {
-                    let channels = thought_to_channels(thought, mood_temperature);
-                    let params = GenerationParams::default();
-                    let start = std::time::Instant::now();
+                let channels = thought_to_channels(thought, mood_temperature);
+                let params = GenerationParams::default();
+                let start = std::time::Instant::now();
 
-                    // Direct Neural Path: bypass text serialization entirely.
-                    // All 20 channels (intent, epistemic, emotion, psi, meta_awareness,
-                    // coherence, trust, relationship_stage, structured_data, concept_count)
-                    // flow directly into the HDC encoder.
-                    if let Some(result) = backend.generate_from_channels_direct(&channels, &params)
-                    {
-                        match result {
-                            Ok(text) => Some((text, start, backend_name)),
-                            Err(e) => {
-                                tracing::warn!(
-                                    target: "symthaea::broca::direct_path",
-                                    error = %e,
-                                    "Direct Neural Path failed, falling back to text prompt"
-                                );
-                                None
-                            }
-                        }
-                    } else {
-                        // Backend doesn't support direct channels — fall back to text prompt
-                        let direct_prompt = format!(
-                            "SEMANTIC_INTENT: {:?}\nEPISTEMIC_STATUS: {:?}\nMOOD_TEMPERATURE: {:.2}\n",
-                            thought.semantic_intent, thought.epistemic_status, mood_temperature
-                        );
-                        match backend.generate(&direct_prompt, &params).await {
-                            Ok(text) => Some((text, start, backend_name)),
-                            Err(e) => {
-                                tracing::warn!(
-                                    target: "symthaea::broca::direct_path",
-                                    error = %e,
-                                    "Direct Neural Path failed, falling back to text prompt"
-                                );
-                                None
-                            }
+                // Capability-based Direct Neural Path: any backend implementing
+                // `generate_from_thought_direct` handles the typed thought directly;
+                // others return `None` and fall through to the text-prompt path.
+                if let Some(result) = backend.generate_from_thought_direct(thought, &channels, &params)
+                {
+                    match result {
+                        Ok(text) => Some((text, start, backend_name)),
+                        Err(e) => {
+                            tracing::warn!(
+                                target: "symthaea::broca::direct_path",
+                                error = %e,
+                                "Direct Neural Path failed, falling back to text prompt"
+                            );
+                            None
                         }
                     }
                 } else {
