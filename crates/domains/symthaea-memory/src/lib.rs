@@ -9,6 +9,7 @@
 //! - Phase C: episodic replay (Phi-prioritized consolidation), memory coordinator
 
 pub mod cognitive_record;
+pub mod cognitive_store;
 pub mod coherence;
 pub mod conversation;
 pub mod coordinator;
@@ -16,6 +17,7 @@ pub mod episodic_replay;
 pub mod hippocampus;
 pub mod semantic;
 
+pub use cognitive_store::{CognitiveMemoryStore, CognitiveMemoryStoreError};
 pub use cognitive_record::{
     replay_lifecycle, EvidenceLinkedMemoryRecord, InitialMemoryState, MemoryContractError,
     MemoryLifecycleEvent,
