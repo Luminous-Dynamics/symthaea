@@ -6,14 +6,6 @@ on:
       - "crates/bridges/symthaea-sim-bridge/**"
       - "docs/engineering/SIMULATION_VERIFICATION_CONTRACT_V0_1.md"
       - ".github/workflows/sim-bridge-numerical-verification.yml"
-  push:
-    branches:
-      - research/pei-041-claim-scoped-numerical-verification-2026-12-16
-    paths:
-      - "crates/bridges/symthaea-sim-bridge/**"
-      - "docs/engineering/SIMULATION_VERIFICATION_CONTRACT_V0_1.md"
-      - ".github/workflows/sim-bridge-numerical-verification.yml"
-
 permissions:
   contents: read
 
