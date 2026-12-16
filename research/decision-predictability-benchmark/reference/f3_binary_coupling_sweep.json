@@ -1,0 +1,108 @@
+{
+  "claim_ceiling": "The sweep describes only this declared synthetic generator. The fixture was selected by a thresholded search within the sweep and is not a confirmatory estimate. The sweep is not a real-world or external benchmark.",
+  "frozen_fixture": {
+    "actions": [
+      "act0",
+      "act1",
+      "act2"
+    ],
+    "best_single_source": {
+      "action_by_signal_indices": [
+        2,
+        1
+      ],
+      "source": "B"
+    },
+    "claim_ceiling": "A frozen synthetic existence case only. It does not establish a typical gain, a general theorem, external benchmark performance, or SOTA superiority.",
+    "fixture_id": "ORSE-F3-3STATE-3ACTION-14437-TRIAL-22",
+    "loss_by_action_state": [
+      [
+        0.0,
+        0.7598484017075817,
+        1.0
+      ],
+      [
+        0.7818144323733482,
+        0.12522220055374073,
+        1.0
+      ],
+      [
+        1.0,
+        1.0,
+        0.0
+      ]
+    ],
+    "optimal_joint_policy_action_indices": [
+      2,
+      1,
+      2,
+      0
+    ],
+    "prior": [
+      0.23910574654447095,
+      0.5028891420146819,
+      0.2580051114408472
+    ],
+    "profile_order": [
+      "A0B0",
+      "A0B1",
+      "A1B0",
+      "A1B1"
+    ],
+    "results": {
+      "frechet_best_single_source_worst_case_expected_loss": 0.3460878904496811,
+      "frechet_exact_joint_worst_case_expected_loss": 0.24853772585233552,
+      "joint_advantage": 0.09755016459734556,
+      "scipy_best_single_source_worst_case_expected_loss": 0.3460878904496811,
+      "scipy_best_source_lp_gap": 0.0,
+      "scipy_joint_lp_gap": 0.0,
+      "scipy_joint_worst_case_expected_loss": 0.24853772585233552
+    },
+    "selection": {
+      "confirmatory_status": "frozen existence regression only; not a representative benchmark sample",
+      "generator_trial_one_based": 22,
+      "seed": 14437,
+      "selection_rule": "first fixture with best_single_source_loss - best_joint_loss > 0.08"
+    },
+    "sources": {
+      "A": {
+        "P(signal_1 | state)": [
+          0.7783419261711021,
+          0.06612214679047064,
+          0.25892067856206846
+        ]
+      },
+      "B": {
+        "P(signal_1 | state)": [
+          0.8563812908420361,
+          0.8875500715097798,
+          0.15200328739391328
+        ]
+      }
+    },
+    "states": [
+      "s0",
+      "s1",
+      "s2"
+    ]
+  },
+  "generator": {
+    "decision_rules": "All 3^4 deterministic joint policies; all 3^2 policies for each single source",
+    "dependence": "All state-conditional 2x2 couplings satisfying each Bernoulli source marginal; exact Frechet interval endpoints",
+    "loss": "3x3 identity-zero / off-diagonal-one matrix plus N(0, 0.18) noise, clipped to [0,1]",
+    "prior": "Dirichlet([1.5, 1.5, 1.5])",
+    "source_marginals": "Independent Uniform(0.03, 0.97) per state and source"
+  },
+  "generator_cases": 1000,
+  "script": "f3_binary_coupling_sweep.py",
+  "seed": 14437,
+  "sweep_summary": {
+    "fraction_joint_better_than_best_source": 0.121,
+    "maximum_joint_advantage": 0.12864287201265726,
+    "mean_joint_advantage": 0.003499352590148841,
+    "median_joint_advantage": 0.0,
+    "minimum_joint_advantage": 0.0,
+    "p10_joint_advantage": 0.0,
+    "p90_joint_advantage": 0.005986289151150362
+  }
+}
