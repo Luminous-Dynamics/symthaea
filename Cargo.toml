@@ -29,6 +29,14 @@ exclude = [
     "crates/core/symthaea",
     "crates/core/symthaea-iit",
     "crates/core/symthaea-observation-attestation",
+    # Legacy/source-only directories discovered by auditing the crates/domains/* glob.
+    # Each lacks a Cargo.toml, so Cargo otherwise treats it as a broken workspace member.
+    "crates/domains/symthaea-architecture-engineering",
+    "crates/domains/symthaea-dishwasher-design",
+    "crates/domains/symthaea-experiment-design",
+    "crates/domains/symthaea-marine-geometry",
+    "crates/domains/symthaea-rea-compat",
+    "crates/domains/symthaea-rea-evidence-verifier",
     "crates/domains/symthaea-spore/fuzz",
     "crates/domains/spark-engine",
     "crates/domains/symthaea-lab",
