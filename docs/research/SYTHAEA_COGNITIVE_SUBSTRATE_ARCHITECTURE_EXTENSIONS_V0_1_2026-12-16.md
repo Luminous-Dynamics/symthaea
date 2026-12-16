@@ -142,6 +142,29 @@ The controller should optimize future task utility under storage, latency, priva
 
 A safe initial controller is deterministic and inspectable. Learned policies should run in shadow mode and be promoted only after held-out task and negative-transfer tests.
 
+### 3.7 Separate decay, erase, and write
+
+A further architectural distinction is emerging from fast-weight and delta-rule sequence models: **decaying old state, erasing a specific association, and writing new information are different operations**.
+
+A scalar “memory strength” or one shared update gate cannot express all three decisions independently. A richer memory operator should expose:
+
+- **Decay:** how quickly a trace loses influence as it becomes stale or irrelevant.
+- **Erase:** which existing key-side associations should be selectively removed or revised to reduce interference.
+- **Write:** which channels of new content should be committed, and with what strength.
+
+Gated DeltaNet-2 is a useful recent example. It introduces separate channel-wise erase and write gates, alongside channel-wise decay. Its authors report improved multi-key long-context retrieval and downstream results against Mamba-2, Gated DeltaNet, Kimi Delta Attention, and Mamba-3 in matched 1.3B-parameter / 100B-token experiments. The official repository reports a recurrent multi-key RULER NIAH result of 37.8 versus 18.0 for its Mamba-3 MIMO baseline, and a hybrid result of 48.0 versus 46.6. These are author-reported results from that paper's benchmark setup, not independent replications.
+
+**Symthaea design implication:** test independent decay/erase/write controls inside *derived neural or fast-weight memory*. Do not apply learned erasure to the authoritative evidence archive. Evidence is revised through explicit, auditable lifecycle events; neural caches and compressed representations may be selectively updated, invalidated, or rebuilt.
+
+This yields a clean separation:
+
+- evidence archive: immutable under normal operation, with explicit privacy erasure;
+- belief/claim state: append-only supersession, contest, and retraction;
+- learned fast-weight memory: adaptive decay, selective erase, and write;
+- retrieval index/cache: disposable and rebuildable.
+
+The Gated DeltaNet-2 reference implementation is released under NVIDIA's Source Code License-NC. Treat it as a research comparator only; do not add it as a Symthaea runtime dependency without a separate licensing review and an explicitly approved use path.
+
 ## 4. Anytime adaptive computation and active evidence acquisition
 
 Current model routers primarily choose among models. Symthaea should choose among **computational actions**.
@@ -262,6 +285,7 @@ Different components may update at different rates. A local SSM update should no
 | H11 | Active evidence acquisition reduces unsupported conclusions at acceptable cost | Missing/contradictory evidence tasks with retrieval, observation, abstention actions |
 | H12 | Anytime computation improves quality/cost compared with fixed-depth reasoning | Same task set, fixed model pool, compare always-deep vs. adaptive budget policies |
 | H13 | Proof-carrying cognitive transactions reduce unauthorized or incorrectly reported actions | Fault-injected tool execution and postcondition tests |
+| H14 | Separating decay, erase, and write reduces interference in learned fast-weight memory | Synthetic multi-key overwrite tasks with controlled distractors, reversals, and protected associations |
 
 Each hypothesis requires a predeclared primary outcome, null result, negative controls, and held-out test cases.
 
@@ -271,6 +295,7 @@ Each hypothesis requires a predeclared primary outcome, null result, negative co
 2. **LongMemEval V2:** learned environment experience from agent trajectories.
 3. **Memory-Centric Continual Learning protocol:** stateful-versus-reset performance, interference, adaptation, and transfer.
 4. **Switchcraft / UniScale-inspired routing evaluation:** quality, cost, routing latency, and abstention.
+5. **RULER multi-key NIAH and controlled fast-weight edit tests:** selective overwrite, interference protection, stale-key removal, and exact retrieval.
 5. **Symtropy intervention suite:** closed-loop prediction and action outcomes, not just open-loop next-state accuracy.
 6. **SWE-bench Pro V2 / Terminal-Bench 4.1:** complete agent capability under controlled tool and cost budgets.
 
@@ -290,6 +315,7 @@ The 2026 world-model benchmark survey is useful for taxonomy: every result shoul
 - compare global vs. object-centric state;
 - compare fixed vs. anytime computation rules;
 - evaluate memory write/read policies on synthetic history;
+- compare shared-gate vs. separate decay/erase/write operators on multi-key state updates;
 - test lifecycle replay and rollback logic.
 
 ### Heavy research only after measurable gains
