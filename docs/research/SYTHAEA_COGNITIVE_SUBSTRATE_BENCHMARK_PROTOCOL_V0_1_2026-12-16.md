@@ -125,6 +125,9 @@ Candidate mechanisms:
 - existing Candle Mamba path;
 - Mamba-RS runtime using a pinned compatible checkpoint;
 - Mamba-3 architecture where a reproducible implementation/checkpoint is available;
+- Gated DeltaNet-2 (paper results and clean-room implementation only unless product licensing is cleared);
+- Kimi Linear / KDA+MLA as a large hybrid-system reference;
+- RWKV-7 1.5B as a practical small-model recurrent baseline (pin the August 2026 checkpoint and Apache-2.0 model license);
 - **Gated DeltaNet-2**, with separate decay, erase, and write gates;
 - Kimi Delta Attention / Kimi Linear hybrid;
 - RWKV-7 "Goose" fast-weight recurrence;
@@ -146,7 +149,7 @@ For fast-weight mechanisms, include controlled **memory editing** tasks rather t
 
 Use RULER, especially multi-key needle-in-a-haystack settings, as one external sequence-memory reference, alongside deterministic synthetic edit/interference fixtures. Record state size, sequence length, update FLOPs, decode throughput, and exact retrieval accuracy.
 
-Licensing is part of the benchmark manifest. The official Gated DeltaNet-2 code repository declares NVIDIA Source Code License-NC; keep it as a research comparator unless a compatible use path is separately cleared. The current RWKV-7 1.5B model release describes Apache-2.0 licensing and includes a standard Transformers-format checkpoint; verify the exact checkpoint's license before use.
+Licensing is part of the benchmark manifest. The official Gated DeltaNet-2 implementation declares NVIDIA Source Code License-NC; use it as a non-commercial research comparator only. Kimi Linear's published Hugging Face checkpoint is listed as MIT; its 48B total parameters make it a remote/hardware reference rather than a local baseline. RWKV-7 1.5B's August 2026 checkpoint is listed as Apache-2.0, but is a base model and its model card explicitly makes no safety or factuality claims.
 
 Important: Mamba-RS is a Rust runtime/backend, not a synonym for Mamba-3. A software port using an older Mamba checkpoint does not test the Mamba-3 architecture. Verify architecture and checkpoint compatibility before comparing.
 
@@ -285,6 +288,7 @@ These are **research targets**, not current Symthaea results or claims about wha
 | Router efficiency | Better quality/cost Pareto point than fixed routing | Include routing overhead and p95 latency |
 | World-model interventions | Lower intervention error than prediction-only baseline | Held-out interventions, no training leakage |
 | Memory latency | Publish p50/p95 and scaling curve | Include retrieval, graph joins, verifier, and serialization overhead |
+| Fast-weight editing | Reproduce shared-gate and separate erase/write baselines | Reduce cross-key overwrite errors at matched state size and update cost, without harming untouched-key retrieval |
 
 ### Explicit stretch targets against reproducible references
 
