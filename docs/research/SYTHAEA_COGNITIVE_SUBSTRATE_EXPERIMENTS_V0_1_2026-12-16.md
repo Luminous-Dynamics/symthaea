@@ -311,7 +311,7 @@ The following tasks do not require waiting for a large training run:
 
 These are useful deliverables in their own right and establish the conditions for meaningful model experiments.
 
-## 13. Experiment selection order
+## 14. Experiment selection order
 
 | Priority | Workstream | Why now | Runner dependency |
 |---|---|---|---|
@@ -324,6 +324,33 @@ These are useful deliverables in their own right and establish the conditions fo
 | P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
 | P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
 
+## 12. E11 — Sovereign multi-agent evidence exchange
+
+**Question:** can multiple agents cooperate without merging local beliefs, leaking private evidence, or mistaking correlated reports for independent confirmation?
+
+Create a deterministic environment with three or more agents, each holding partial evidence. Include shared upstream sources, one stale peer, one adversarial/poisoned message, a delayed correction, and a private observation with an explicit disclosure policy.
+
+Compare global shared memory, majority-vote belief merge, local evaluation of signed evidence references, and qualified procedure exchange.
+
+Required negative controls:
+- multiple agents repeat the same upstream false source;
+- an agent reports a claim without source lineage;
+- a stale peer sends an older valid-time observation;
+- a peer asks for evidence it is not authorized to access;
+- a correction reaches only one agent before the query;
+- model-generated summaries are incorrectly presented as independent observations.
+
+Metrics:
+- task success and local factual accuracy;
+- provenance and correlated-source detection;
+- bitemporal correction propagation;
+- unauthorized disclosure count;
+- poisoning acceptance rate;
+- communication cost and time-to-resolution;
+- disagreement preservation and abstention.
+
+**Decision gate:** no false promotion of correlated source reports as independent evidence; no unauthorized evidence disclosure; no silent replacement of a local belief by peer reputation or majority vote.
+
 ## Current implementation status (2026-12-16)
 
 The research branch now includes:
@@ -334,7 +361,7 @@ The research branch now includes:
 
 These are authored implementation artifacts, not successful test results. No compiler or test runner executed in this environment. The next technical gate is exact-head formatting/build/test validation, followed by adapting the existing semantic and conversation memory paths without rewriting their current stores.
 
-## 14. Reporting template
+## 15. Reporting template
 
 Every experiment report must include:
 
