@@ -113,7 +113,20 @@
         "checkpoints": "released_selected_checkpoints",
         "license": "verify_each_dataset_asset_checkpoint"
       },
-      "claim_ceiling": "No claim of local reproduction until exact task manifest, model/controller and runner outputs are pinned."
+      "claim_ceiling": "No claim of local reproduction until exact task manifest, model/controller and runner outputs are pinned.",
+      "repository_commit": "660d7843e13e575f79b6ad23eb3b01a2e7cee228",
+      "code_license": "MIT",
+      "model_integration_status": "upstream_docs_state_integrations_are_retained_for_research_and_not_all_freshly_revalidated_end_to_end",
+      "dataset_size_gb": 33,
+      "full_asset_preset_gb": 3.4,
+      "selected_checkpoints_gb": {
+        "gr00t": 6.9,
+        "dm05": 23,
+        "xr1": 11,
+        "whole_body_controller": 1.2
+      },
+      "third_party_license_notes": "per-asset licenses; resource guide identifies two CC-BY-NC-4.0 Objaverse assets; exclude from commercial-use set absent separate clearance",
+      "cpu_sample_claim_ceiling": "two synthetic episodes for data-contract smoke tests only; not a policy benchmark run"
     },
     {
       "id": "humanoiddojo-2026",
@@ -271,7 +284,14 @@
         "humanverse_stage_i_ii_data": "full_datasets_not_public_due_to_licensing_privacy_and_institutional_policy",
         "license": "verify_code_checkpoint_and_data_separately"
       },
-      "claim_ceiling": "Public baseline candidate; these reported results are not Symthaea reproductions. Checkpoint evaluation is not full data/training-recipe reproduction."
+      "claim_ceiling": "Public baseline candidate; these reported results are not Symthaea reproductions. Checkpoint evaluation is not full data/training-recipe reproduction.",
+      "repository_commit": "7f7646937bd27245d56b9bc9be6b6cac6653ba1e",
+      "code_license": "Apache-2.0",
+      "checkpoint_license": "verify_exact_Hugging_Face_model_card",
+      "data_license": "verify_per_dataset; full_HumanVerse_stage_I_II_not_public",
+      "execution_boundary": "offline_or_simulation_first; live_G1_requires_separate_SONIC_hardware_SDK_signed_router_and_explicit_execution",
+      "resource_notes": "approximately_2.2B_parameters; actual_VRAM_and_latency_not_measured"
     }
-  ]
+  ],
+  "access_audit": "research/hum-obs-004/artifact-access-audit-2026-12-16.md"
 }
