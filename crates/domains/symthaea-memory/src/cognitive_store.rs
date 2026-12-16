@@ -17,7 +17,7 @@ use crate::cognitive_record::{
     replay_lifecycle,
 };
 
-const STORE_SCHEMA_VERSION: i64 = 1;
+const STORE_SCHEMA_VERSION: i64 = 2;
 
 const CREATE_SCHEMA: &str = r#"
 CREATE TABLE IF NOT EXISTS cognitive_memory_store_meta (
@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS cognitive_memory_store_meta (
 );
 
 INSERT OR IGNORE INTO cognitive_memory_store_meta (singleton, schema_version)
-VALUES (1, 1);
+VALUES (1, 2);
 
 CREATE TABLE IF NOT EXISTS cognitive_memory_records (
     record_id TEXT PRIMARY KEY NOT NULL,
@@ -51,6 +51,42 @@ CREATE TABLE IF NOT EXISTS cognitive_memory_lifecycle_events (
 
 CREATE INDEX IF NOT EXISTS idx_cognitive_memory_lifecycle_target
     ON cognitive_memory_lifecycle_events(target_record_id, sequence);
+
+CREATE TABLE IF NOT EXISTS cognitive_memory_record_links (
+    dependent_record_id TEXT NOT NULL,
+    referenced_record_id TEXT NOT NULL,
+    link_kind TEXT NOT NULL,
+    PRIMARY KEY (dependent_record_id, referenced_record_id, link_kind),
+    FOREIGN KEY(dependent_record_id)
+        REFERENCES cognitive_memory_records(record_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY(referenced_record_id)
+        REFERENCES cognitive_memory_records(record_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cognitive_memory_record_links_reference
+    ON cognitive_memory_record_links(referenced_record_id);
+
+CREATE TABLE IF NOT EXISTS cognitive_memory_lifecycle_links (
+    event_id TEXT NOT NULL,
+    target_record_id TEXT NOT NULL,
+    referenced_record_id TEXT NOT NULL,
+    link_kind TEXT NOT NULL,
+    PRIMARY KEY (event_id, referenced_record_id, link_kind),
+    FOREIGN KEY(event_id)
+        REFERENCES cognitive_memory_lifecycle_events(event_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY(target_record_id)
+        REFERENCES cognitive_memory_records(record_id)
+        ON DELETE CASCADE,
+    FOREIGN KEY(referenced_record_id)
+        REFERENCES cognitive_memory_records(record_id)
+        ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_cognitive_memory_lifecycle_links_reference
+    ON cognitive_memory_lifecycle_links(referenced_record_id);
 "#;
 
 /// Errors returned by the evidence-memory SQLite store.
@@ -91,7 +127,7 @@ impl CognitiveMemoryStore {
         Self::from_connection(Connection::open_in_memory()?)
     }
 
-    fn from_connection(connection: Connection) -> Result<Self, CognitiveMemoryStoreError> {
+    fn from_connection(mut connection: Connection) -> Result<Self, CognitiveMemoryStoreError> {
         connection.pragma_update(None, "foreign_keys", "ON")?;
         connection.execute_batch(CREATE_SCHEMA)?;
 
@@ -100,11 +136,15 @@ impl CognitiveMemoryStore {
             [],
             |row| row.get(0),
         )?;
-        if actual != STORE_SCHEMA_VERSION {
-            return Err(CognitiveMemoryStoreError::UnsupportedStoreSchema {
-                expected: STORE_SCHEMA_VERSION,
-                actual,
-            });
+        match actual {
+            1 => migrate_store_v1_to_v2(&mut connection)?,
+            STORE_SCHEMA_VERSION => {}
+            _ => {
+                return Err(CognitiveMemoryStoreError::UnsupportedStoreSchema {
+                    expected: STORE_SCHEMA_VERSION,
+                    actual,
+                });
+            }
         }
 
         Ok(Self { connection })
@@ -160,6 +200,7 @@ impl CognitiveMemoryStore {
                 blob,
             ],
         )?;
+        insert_record_links(&tx, record)?;
         tx.commit()?;
 
         Ok(())
@@ -234,6 +275,7 @@ impl CognitiveMemoryStore {
                 blob,
             ],
         )?;
+        insert_lifecycle_links(&tx, event)?;
         tx.commit()?;
 
         Ok(())
@@ -266,10 +308,28 @@ impl CognitiveMemoryStore {
         &mut self,
         record_id: &str,
     ) -> Result<bool, CognitiveMemoryStoreError> {
-        let deleted = self.connection.execute(
-            "DELETE FROM cognitive_memory_records WHERE record_id = ?1",
+        let tx = self.connection.transaction()?;
+        let deleted = tx.execute(
+            r#"
+            WITH RECURSIVE erase_ids(record_id) AS (
+                SELECT ?1
+                UNION
+                SELECT record_links.dependent_record_id
+                FROM cognitive_memory_record_links AS record_links
+                JOIN erase_ids
+                    ON record_links.referenced_record_id = erase_ids.record_id
+                UNION
+                SELECT lifecycle_links.target_record_id
+                FROM cognitive_memory_lifecycle_links AS lifecycle_links
+                JOIN erase_ids
+                    ON lifecycle_links.referenced_record_id = erase_ids.record_id
+            )
+            DELETE FROM cognitive_memory_records
+            WHERE record_id IN (SELECT record_id FROM erase_ids)
+            "#,
             [record_id],
         )?;
+        tx.commit()?;
         Ok(deleted > 0)
     }
 
@@ -292,6 +352,161 @@ impl CognitiveMemoryStore {
         )?;
         Ok(count as u64)
     }
+}
+
+fn insert_record_links(
+    connection: &Connection,
+    record: &EvidenceLinkedMemoryRecord,
+) -> Result<(), CognitiveMemoryStoreError> {
+    for source_id in &record.source_record_ids {
+        connection.execute(
+            r#"
+            INSERT INTO cognitive_memory_record_links
+                (dependent_record_id, referenced_record_id, link_kind)
+            VALUES (?1, ?2, 'source')
+            "#,
+            params![record.record_id, source_id],
+        )?;
+    }
+    for evidence_id in &record.evidence_ids {
+        connection.execute(
+            r#"
+            INSERT INTO cognitive_memory_record_links
+                (dependent_record_id, referenced_record_id, link_kind)
+            VALUES (?1, ?2, 'evidence')
+            "#,
+            params![record.record_id, evidence_id],
+        )?;
+    }
+    Ok(())
+}
+
+fn insert_lifecycle_links(
+    connection: &Connection,
+    event: &MemoryLifecycleEvent,
+) -> Result<(), CognitiveMemoryStoreError> {
+    for evidence_id in &event.evidence_ids {
+        connection.execute(
+            r#"
+            INSERT INTO cognitive_memory_lifecycle_links
+                (event_id, target_record_id, referenced_record_id, link_kind)
+            VALUES (?1, ?2, ?3, 'evidence')
+            "#,
+            params![event.event_id, event.target_record_id, evidence_id],
+        )?;
+    }
+    let transition_link = match &event.transition {
+        MemoryLifecycleTransition::Contest { conflicting_record_id } => {
+            Some(("conflicting", conflicting_record_id.as_str()))
+        }
+        MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
+            Some(("resolution", resolution_evidence_id.as_str()))
+        }
+        MemoryLifecycleTransition::Supersede { replacement_record_id } => {
+            Some(("replacement", replacement_record_id.as_str()))
+        }
+        MemoryLifecycleTransition::Retain
+        | MemoryLifecycleTransition::Retract { .. }
+        | MemoryLifecycleTransition::Expire { .. } => None,
+    };
+    if let Some((kind, record_id)) = transition_link {
+        connection.execute(
+            r#"
+            INSERT INTO cognitive_memory_lifecycle_links
+                (event_id, target_record_id, referenced_record_id, link_kind)
+            VALUES (?1, ?2, ?3, ?4)
+            "#,
+            params![event.event_id, event.target_record_id, record_id, kind],
+        )?;
+    }
+    Ok(())
+}
+
+/// Upgrade the initial prototype schema by materializing reference edges.
+///
+/// Every persisted reference must resolve before the schema version is
+/// advanced. An incomplete v1 store is rejected rather than silently migrated
+/// into a database with dangling lineage.
+fn migrate_store_v1_to_v2(
+    connection: &mut Connection,
+) -> Result<(), CognitiveMemoryStoreError> {
+    let tx = connection.transaction()?;
+
+    let records: Vec<(String, Vec<u8>)> = {
+        let mut statement = tx.prepare(
+            "SELECT record_id, record_blob FROM cognitive_memory_records ORDER BY record_id",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, Vec<u8>>(1)?))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+
+    for (record_id, blob) in records {
+        let record: EvidenceLinkedMemoryRecord = decode(&blob)?;
+        record.validate()?;
+        if record.record_id != record_id {
+            return Err(CognitiveMemoryStoreError::Serialization(
+                "v1 record key does not match its serialized record ID".into(),
+            ));
+        }
+        let linked_ids = record
+            .source_record_ids
+            .iter()
+            .chain(record.evidence_ids.iter());
+        ensure_records_exist(&tx, linked_ids)?;
+        insert_record_links(&tx, &record)?;
+    }
+
+    let events: Vec<(String, String, Vec<u8>)> = {
+        let mut statement = tx.prepare(
+            "SELECT event_id, target_record_id, event_blob \
+             FROM cognitive_memory_lifecycle_events ORDER BY sequence ASC",
+        )?;
+        let rows = statement.query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, String>(1)?,
+                row.get::<_, Vec<u8>>(2)?,
+            ))
+        })?;
+        rows.collect::<Result<Vec<_>, _>>()?
+    };
+
+    for (event_id, target_id, blob) in events {
+        let event: MemoryLifecycleEvent = decode(&blob)?;
+        event.validate()?;
+        if event.event_id != event_id || event.target_record_id != target_id {
+            return Err(CognitiveMemoryStoreError::Serialization(
+                "v1 lifecycle row does not match its serialized event".into(),
+            ));
+        }
+
+        let mut linked_ids: Vec<&str> = event.evidence_ids.iter().map(String::as_str).collect();
+        match &event.transition {
+            MemoryLifecycleTransition::Contest { conflicting_record_id } => {
+                linked_ids.push(conflicting_record_id);
+            }
+            MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
+                linked_ids.push(resolution_evidence_id);
+            }
+            MemoryLifecycleTransition::Supersede { replacement_record_id } => {
+                linked_ids.push(replacement_record_id);
+            }
+            MemoryLifecycleTransition::Retain
+            | MemoryLifecycleTransition::Retract { .. }
+            | MemoryLifecycleTransition::Expire { .. } => {}
+        }
+        ensure_records_exist(&tx, linked_ids.into_iter())?;
+        insert_lifecycle_links(&tx, &event)?;
+    }
+
+    tx.execute(
+        "UPDATE cognitive_memory_store_meta SET schema_version = ?1 WHERE singleton = 1",
+        [STORE_SCHEMA_VERSION],
+    )?;
+    tx.commit()?;
+    Ok(())
 }
 
 fn ensure_records_exist<'a>(
