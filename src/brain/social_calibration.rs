@@ -120,7 +120,8 @@ struct ScopeLedger {
 ///
 /// Callers should version scopes when task distribution, measurement process,
 /// model/tool profile, or outcome definition materially changes. Calibration
-/// is never transferred across scopes automatically.
+/// is never transferred across scopes automatically. Agent IDs are caller-supplied;
+/// the caller must bind them to an authenticated identity/transport context.
 #[derive(Debug)]
 pub struct SocialPredictionCalibration {
     policy: CalibrationPolicy,
@@ -194,6 +195,7 @@ impl SocialPredictionCalibration {
     }
 
     /// Return rolling calibration metrics for one agent and one exact scope.
+    #[must_use]
     pub fn summary(&self, agent_id: &str, scope: &str) -> Option<CalibrationSummary> {
         let ledger = self.scopes.get(&(agent_id.to_owned(), scope.to_owned()))?;
         if ledger.outcomes.is_empty() {
@@ -248,6 +250,7 @@ impl SocialPredictionCalibration {
     ///
     /// No data and insufficient data are explicit states; neither is treated
     /// as zero error or a positive trust signal.
+    #[must_use]
     pub fn assess(&self, agent_id: &str, scope: &str) -> CalibrationAssessment {
         let Some(summary) = self.summary(agent_id, scope) else {
             return CalibrationAssessment {
@@ -282,6 +285,7 @@ impl SocialPredictionCalibration {
         }
     }
 
+    #[must_use]
     pub fn policy(&self) -> CalibrationPolicy {
         self.policy
     }
