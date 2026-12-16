@@ -222,10 +222,29 @@ This is a deterministic **interval-width profile**, not a coverage simulation
 or empirical calibration study. It does not show that observed coverage is
 better, nor does it validate IID sampling. Both methods have simultaneous
 coverage guarantees under their declared per-cell sampling assumptions and
-the Bonferroni union bound. The result motivates an exact-binomial Rust
-implementation as a higher-efficiency follow-on, but such a port needs
-independent numerical tests for beta quantiles, boundary counts and extreme
-tail probabilities before replacing the Hoeffding baseline.
+the Bonferroni union bound.
+
+The Rust module now exposes `build_clopper_pearson_bounded_problem` alongside
+`build_hoeffding_bounded_problem`. It computes equal-tailed endpoints from
+`Beta(alpha_cell/2; k, n-k+1)` and
+`Beta(1-alpha_cell/2; k+1, n-k)`, with the standard zero/all-success
+boundary cases, where `alpha_cell = alpha/K`. The implementation uses a
+dependency-free regularized incomplete-beta continued fraction, Lanczos
+log-gamma, and reflected bisection quantiles. It has explicit convergence
+limits and rejects sample counts outside the exact integer range of `f64`.
+
+Rust tests pin SciPy/Boost-equivalent values for boundary and interior counts,
+check binomial reflection symmetry across multiple sample sizes, verify
+monotone widening as simultaneous coverage increases, and compare the
+Clopper–Pearson builder with the Hoeffding builder on the same calibration
+fixture. The fixed-grid width profile motivates the exact method; these
+numerical tests qualify this implementation for the small research fixtures
+used here, not every extreme parameter regime.
+
+The simultaneous guarantee remains conditional on IID sampling units within
+each source/state calibration stratum. Bonferroni controls the familywise
+probability across all source × state × outcome cells; no cross-source
+independence is assumed. Coverage and interval width remain separate metrics.
 
 ## Frozen multi-state / multi-action dependence reference
 
