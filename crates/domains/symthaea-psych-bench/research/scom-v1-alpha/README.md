@@ -10,9 +10,11 @@ SCOM asks whether a system can maintain agent-specific and time-indexed epistemi
 - `answer_key.jsonl`: evaluator-only labels, actions, subject bindings, constraints and required evidence references.
 - `task.schema.json`, `prediction.schema.json`: machine-readable contracts.
 - `score_predictions.py`: dependency-free reference scorer.
+- `event_replay.py`, `test_event_replay.py`: deterministic per-agent event replay and correction/consent invariants.
 - `baseline_always_abstain.py`: conservative lower-bound baseline.
 - `test_scorer.py`, `test_fixture_integrity.py`: negative controls and fixture checks.
 - `PROTOCOL.md`: protocol, metrics, splits, baseline ladder and human-subject boundary.
+- `EVENT_REPLAY_PROTOCOL.md`: interactive timeline, visibility, correction, identity and synthetic consent replay contract.
 - `THREAT_MODEL.md`: social-epistemic and information-governance threat model.
 - `SOCIAL_EPISTEMIC_LEDGER_RFC.md`: proposed source-aware state representation alongside HDC.
 - `SOTA_GAP_AND_ROADMAP.md`, `REFERENCES.md`: benchmark landscape and research targets.
@@ -24,6 +26,7 @@ All cases are synthetic. No patient records, real identities, private repository
 ```bash
 python3 -m unittest discover -v
 python3 baseline_always_abstain.py --tasks tasks.jsonl --output /tmp/scom-abstain.jsonl
+python3 -m unittest test_event_replay -v
 python3 score_predictions.py --tasks tasks.jsonl --answer-key answer_key.jsonl --predictions /tmp/scom-abstain.jsonl
 ```
 
