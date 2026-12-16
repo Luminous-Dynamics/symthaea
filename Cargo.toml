@@ -20,10 +20,6 @@ exclude = [
     # `nixward` path dependency. Keep it out of the workspace and build it
     # standalone (`cargo build -p nixward-web` from its own directory).
     "crates/core/nixward-web",
-    # Workspace placeholder verified 2026-12-16: this directory contains only
-    # an empty examples/unused.rs and no Cargo.toml. Exclude the non-crate path
-    # so the crates/core/* wildcard resolves only actual package manifests.
-    "crates/core/symthaea",
     "crates/core/symthaea-zkproof/methods",
     "crates/core/symthaea-zkproof/host",
     "crates/domains/symthaea-spore/fuzz",
