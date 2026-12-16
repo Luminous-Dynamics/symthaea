@@ -423,13 +423,11 @@ mod tests {
 
     fn small_graph() -> (Runner<SymbolLang, ()>, Id) {
         let original: RecExpr<SymbolLang> = "(exp x)".parse().unwrap();
-        let mut egraph = EGraph::<SymbolLang, ()>::default();
-        let root = egraph.add_expr(&original);
         let runner = Runner::default()
-            .with_egraph(egraph)
+            .with_expr(&original)
             .with_iter_limit(12)
             .run(&super::super::rewrite_rules());
-        let root = runner.egraph.find(root);
+        let root = runner.egraph.find(runner.roots[0]);
         (runner, root)
     }
 
