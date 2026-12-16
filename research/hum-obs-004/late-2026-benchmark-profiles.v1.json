@@ -1,0 +1,277 @@
+{
+  "schema": "symthaea.humanoid-observatory.external-profile-set.v1",
+  "snapshot_date": "2026-12-16",
+  "parent_issue": 4780,
+  "admission_issue": 14456,
+  "claim_boundary": "metadata_admission_only",
+  "aggregate_score_policy": "forbidden",
+  "profiles": [
+    {
+      "id": "humano-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2611.41337",
+      "submitted": "2026-11-30",
+      "scope": {
+        "tasks": 100,
+        "suites": 8,
+        "scenes": 90,
+        "object_assets_over": 2000,
+        "id_demonstrations": 5000,
+        "ood_demonstrations": 30000,
+        "evaluation_episodes": 17500
+      },
+      "substrate": [
+        "simulation",
+        "preliminary_sim_to_real_reported"
+      ],
+      "robot_interface": "SONIC-based motion-latent interface",
+      "strata": [
+        "ID",
+        "OOD-distractors",
+        "OOD-lighting",
+        "OOD-background",
+        "OOD-camera-viewpoint",
+        "OOD-sensor-noise",
+        "OOD-robot-initialization",
+        "OOD-language",
+        "long-horizon-composition"
+      ],
+      "status": "paper_and_project_reported",
+      "artifacts": {
+        "code": "verify_upstream",
+        "checkpoints": "profile_specific",
+        "data": "license_and_access_verify",
+        "evaluator": "pin_official_version"
+      },
+      "claim_ceiling": "Benchmark profile only; no Symthaea run, no physical qualification."
+    },
+    {
+      "id": "locoman-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2612.01678",
+      "submitted": "2026-12-01",
+      "revised": "2026-12-02",
+      "scope": {
+        "tasks": 121,
+        "capability_categories": 6,
+        "demonstrations": 14510,
+        "objects": 301,
+        "demo_hours": 42.37,
+        "gaussian_splat_scenes": 384
+      },
+      "substrate": [
+        "simulation",
+        "selected_sim_to_real_tasks_reported"
+      ],
+      "strata": [
+        "capability_assessment",
+        "high_low_policy_integration",
+        "sim_to_real",
+        "unseen_task_generalization"
+      ],
+      "status": "paper_reported",
+      "artifacts": {
+        "code": "verify_upstream",
+        "dataset": "verify_upstream",
+        "license": "verify_before_use",
+        "evaluator": "pin_official_version"
+      },
+      "claim_ceiling": "Do not conflate with LocoManiLab despite similar naming."
+    },
+    {
+      "id": "locomanilab-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2610.30876",
+      "repository": "https://github.com/Gamma-Robot/LocoManiLab",
+      "submitted": "2026-10-22",
+      "scope": {
+        "tasks": 234,
+        "scene_categories": 5,
+        "simulated_teleoperation_hours": 51.5,
+        "policies_shared_controller": 12,
+        "controllers_tested_with_two_policies": 5,
+        "matched_sim_real_tasks": 3
+      },
+      "substrate": [
+        "simulation",
+        "matched_real_robot_tasks"
+      ],
+      "strata": [
+        "atomic_tasks",
+        "compositional_tasks",
+        "heldout_scenes",
+        "visual_perturbations",
+        "controller_policy_compatibility",
+        "data_scale_and_mixture",
+        "sim_to_real"
+      ],
+      "status": "public_repository_identified_artifact_and_license_pin_required",
+      "artifacts": {
+        "code": "public_repository",
+        "task_manifest": "benchmark/tasks.yaml",
+        "assets": "hub_download",
+        "checkpoints": "released_selected_checkpoints",
+        "license": "verify_each_dataset_asset_checkpoint"
+      },
+      "claim_ceiling": "No claim of local reproduction until exact task manifest, model/controller and runner outputs are pinned."
+    },
+    {
+      "id": "humanoiddojo-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2612.11989",
+      "submitted": "2026-12-07",
+      "scope": {
+        "main_tasks": 40,
+        "main_environments": 4,
+        "difficulty_levels": 3,
+        "dex_tasks": 4,
+        "dex_hand_dof": 20,
+        "tactile_tasks": 8,
+        "real_robot_tasks": 4
+      },
+      "substrate": [
+        "simulation",
+        "real_robot"
+      ],
+      "strata": [
+        "Main",
+        "Dex",
+        "Tac",
+        "Real",
+        "stagewise_progress"
+      ],
+      "status": "paper_reports_public_project_artifacts",
+      "artifacts": {
+        "code": "verify_project_release",
+        "dataset": "verify_project_release",
+        "license": "verify_before_use",
+        "evaluator": "pin_track_specific_protocol"
+      },
+      "claim_ceiling": "Keep Main/Dex/Tac/Real denominators and evidence classes separate."
+    },
+    {
+      "id": "currentdojo-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2612.19531",
+      "project_page": "https://current-robotics.com/blog/currentdojo",
+      "submitted": "2026-12-12",
+      "scope": {
+        "tasks": 18,
+        "robot_platforms": 4,
+        "capability_areas": 6,
+        "scored_trials_over": 1000
+      },
+      "substrate": [
+        "real_robot"
+      ],
+      "strata": [
+        "instruction_following",
+        "active_perception",
+        "loco_manipulation",
+        "terrain_traversal",
+        "dexterous_manipulation",
+        "tool_use",
+        "per_robot",
+        "per_task"
+      ],
+      "status": "paper_and_project_reported",
+      "artifacts": {
+        "code": "verify_release",
+        "dataset": "verify_release",
+        "hardware": "physical_platform_access_required",
+        "license": "verify_before_use"
+      },
+      "claim_ceiling": "Small real-robot task suite; no broad household/generalist claim."
+    },
+    {
+      "id": "we-dream-room-scale-2026",
+      "kind": "benchmark",
+      "source": "https://arxiv.org/abs/2612.10741",
+      "project_page": "https://yuewangwe.github.io/WE-Dream/",
+      "repository": "https://github.com/YueWangWE/WE-Dream",
+      "submitted": "2026-12-07",
+      "scope": {
+        "tasks": 9,
+        "robot": "Unitree G1",
+        "model_parameters_billions": 16,
+        "egocentric_pretraining_hours_up_to": 10000
+      },
+      "substrate": [
+        "real_robot"
+      ],
+      "strata": [
+        "ID",
+        "L1_new_positions_objects_backgrounds",
+        "L2_unseen_skill_compositions"
+      ],
+      "reported_relative_margin_percentage_points": {
+        "ID": 42.2,
+        "L1": 51.7,
+        "L2": 65
+      },
+      "status": "research_release_reported_exact_artifact_and_license_pin_required",
+      "artifacts": {
+        "code": "project_reports_available_for_research",
+        "weights": "project_reports_available_for_research",
+        "data": "project_reports_available_for_research",
+        "license": "verify_exact_terms",
+        "runtime": "verify_required_hardware_and_config"
+      },
+      "claim_ceiling": "Reported relative margins apply only to its task suite and named external comparator; not portable to other benchmark scores."
+    },
+    {
+      "id": "wb-rsi-g1-2026",
+      "kind": "baseline_paper_profile",
+      "source": "https://arxiv.org/abs/2611.41697",
+      "submitted": "2026-11-30",
+      "scope": {
+        "tasks": 5,
+        "robot": "Unitree G1",
+        "substrate": "real_robot"
+      },
+      "reported_results": {
+        "mean_success_percent": 90
+      },
+      "status": "paper_reported_executable_artifacts_not_verified_in_this_admission_pass",
+      "artifacts": {
+        "code": "not_verified",
+        "checkpoints": "not_verified",
+        "full_reproduction_instructions": "not_verified"
+      },
+      "claim_ceiling": "Do not call reproduced or directly rank its five-task mean against 100/234-task suites."
+    },
+    {
+      "id": "lambda0-openlambda-2026",
+      "kind": "baseline_policy_profile",
+      "source": "https://github.com/LambdaHumanoid/openlambda",
+      "project_page": "https://lambdahumanoid.github.io/",
+      "reported_results": {
+        "humano_joint": {
+          "id_success_percent": 38.1,
+          "ood_success_percent": 22.6,
+          "policy_count": 1,
+          "suites": 8
+        },
+        "locomanilab": {
+          "success_percent": 38.7,
+          "tasks": 234,
+          "reported_rank": 3
+        },
+        "unitree_g1_real": {
+          "success_percent": 62.5,
+          "progress_percent": 80.4,
+          "tasks": 4,
+          "trials_per_method": 40
+        }
+      },
+      "status": "public_code_and_selected_checkpoints_identified_results_author_reported",
+      "artifacts": {
+        "code": "public",
+        "checkpoints": "selected_public_checkpoints",
+        "humanverse_stage_i_ii_data": "full_datasets_not_public_due_to_licensing_privacy_and_institutional_policy",
+        "license": "verify_code_checkpoint_and_data_separately"
+      },
+      "claim_ceiling": "Public baseline candidate; these reported results are not Symthaea reproductions. Checkpoint evaluation is not full data/training-recipe reproduction."
+    }
+  ]
+}
