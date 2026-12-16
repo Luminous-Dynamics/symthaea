@@ -457,13 +457,17 @@ mod tests {
             MemoryLifecycleState::Retained
         );
 
-        let contest = lifecycle(
+        let conflict_record = record_with_id("memory:observation:002");
+        store
+            .insert_record(&conflict_record)
+            .expect("insert conflicting evidence record");
+        let mut contest = lifecycle(
             "lifecycle:002",
             MemoryLifecycleTransition::Contest {
-                conflicting_record_id: "memory:observation:002".into(),
+                conflicting_record_id: conflict_record.record_id.clone(),
             },
         );
-        let mut contest = contest;
+        contest.evidence_ids.push(conflict_record.record_id);
         contest.recorded_at = utc("2026-12-16T10:06:00Z");
         store.append_lifecycle_event(&contest).expect("append contest");
 
@@ -506,12 +510,15 @@ mod tests {
         let source = record();
         store.insert_record(&source).expect("insert source record");
 
-        let unresolved_conflict = lifecycle(
+        let mut unresolved_conflict = lifecycle(
             "lifecycle:contest:orphan",
             MemoryLifecycleTransition::Contest {
                 conflicting_record_id: "memory:missing:conflict".into(),
             },
         );
+        unresolved_conflict
+            .evidence_ids
+            .push("memory:missing:conflict".into());
         assert!(matches!(
             store.append_lifecycle_event(&unresolved_conflict),
             Err(CognitiveMemoryStoreError::LinkedRecordNotFound(id))
