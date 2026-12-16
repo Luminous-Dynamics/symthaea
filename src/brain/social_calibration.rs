@@ -20,7 +20,6 @@ pub struct CalibrationPolicy {
     /// Number of equal-width bins used for expected calibration error.
     pub bins: usize,
     /// Number of most recent outcomes used for rolling metrics.
-    /// Configured maximum number of recent outcomes retained for metrics.
     pub rolling_window: usize,
     /// Maximum number of directed (forecaster, target, scope) ledgers retained.
     pub max_scopes: usize,
@@ -97,6 +96,7 @@ pub struct CalibrationSummary {
     pub brier_score: f64,
     /// Equal-width-bin expected calibration error; lower is better.
     pub expected_calibration_error: f64,
+    /// Configured maximum number of recent outcomes retained for metrics.
     pub rolling_window: usize,
 }
 
@@ -132,7 +132,10 @@ impl CalibrationAssessment {
     /// Whether the current scoped calibration meets the configured metrics.
     /// This must not be used as an authorization or blanket cooperation check.
     pub fn meets_policy(&self) -> bool {
-        matches!(&self.disposition, CalibrationDisposition::MeetsPolicy { .. })
+        matches!(
+            &self.disposition,
+            CalibrationDisposition::MeetsPolicy { .. }
+        )
     }
 }
 
@@ -271,8 +274,8 @@ impl SocialPredictionCalibration {
             outcome_sum += outcome;
             brier_sum += (record.probability - outcome).powi(2);
 
-            let bin = ((record.probability * self.policy.bins as f64) as usize)
-                .min(self.policy.bins - 1);
+            let bin =
+                ((record.probability * self.policy.bins as f64) as usize).min(self.policy.bins - 1);
             bin_counts[bin] += 1;
             bin_probability_sums[bin] += record.probability;
             bin_outcome_sums[bin] += outcome;
@@ -286,8 +289,7 @@ impl SocialPredictionCalibration {
                 let count_f = *count as f64;
                 let mean_probability = bin_probability_sums[bin] / count_f;
                 let observed_frequency = bin_outcome_sums[bin] / count_f;
-                count_f / observations as f64
-                    * (mean_probability - observed_frequency).abs()
+                count_f / observations as f64 * (mean_probability - observed_frequency).abs()
             })
             .sum();
 
@@ -325,8 +327,7 @@ impl SocialPredictionCalibration {
                 required: self.policy.min_observations,
             }
         } else if summary.brier_score <= self.policy.max_brier_score
-            && summary.expected_calibration_error
-                <= self.policy.max_expected_calibration_error
+            && summary.expected_calibration_error <= self.policy.max_expected_calibration_error
         {
             CalibrationDisposition::MeetsPolicy {
                 brier_score: summary.brier_score,
@@ -381,7 +382,14 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..4 {
             registry
-                .record_outcome("self", "target-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "navigation/v1",
+                    &format!("task-{index}"),
+                    0.9,
+                    true,
+                )
                 .unwrap();
         }
 
@@ -451,21 +459,45 @@ mod tests {
             registry.record_outcome("self", "target-a", "navigation/v1", "task-1", 0.9, true),
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
-        assert_eq!(registry.summary("self", "target-a", "navigation/v1").unwrap().observations, 1);
+        assert_eq!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .unwrap()
+                .observations,
+            1
+        );
     }
 
     #[test]
     fn invalid_probabilities_are_rejected() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
-            registry.record_outcome("self", "target-a", "navigation/v1", "task-1", f64::NAN, true),
+            registry.record_outcome(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "task-1",
+                f64::NAN,
+                true
+            ),
             Err(CalibrationError::InvalidProbability)
         );
         assert_eq!(
-            registry.record_outcome("self", "target-a", "navigation/v1", "task-2", 1.01, true),
+            registry.record_outcome(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "task-2",
+                1.01,
+                true
+            ),
             Err(CalibrationError::InvalidProbability)
         );
-        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
     }
 
     #[test]
@@ -473,20 +505,57 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
-                .record_outcome("self", "target-a", "navigation/v1", &format!("a-{index}"), 0.9, true)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "navigation/v1",
+                    &format!("a-{index}"),
+                    0.9,
+                    true,
+                )
                 .unwrap();
             registry
-                .record_outcome("self", "target-a", "medical/v1", &format!("m-{index}"), 0.1, false)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "medical/v1",
+                    &format!("m-{index}"),
+                    0.1,
+                    false,
+                )
                 .unwrap();
             registry
-                .record_outcome("self", "target-b", "navigation/v1", &format!("b-{index}"), 0.1, false)
+                .record_outcome(
+                    "self",
+                    "target-b",
+                    "navigation/v1",
+                    &format!("b-{index}"),
+                    0.1,
+                    false,
+                )
                 .unwrap();
         }
 
-        assert!(registry.assess("self", "target-a", "navigation/v1").meets_policy());
-        assert!(registry.assess("self", "target-a", "medical/v1").meets_policy());
-        assert!(registry.assess("self", "target-b", "navigation/v1").meets_policy());
-        assert!(registry.summary("self", "target-b", "medical/v1").is_none());
+        assert!(
+            registry
+                .assess("self", "target-a", "navigation/v1")
+                .meets_policy()
+        );
+        assert!(
+            registry
+                .assess("self", "target-a", "medical/v1")
+                .meets_policy()
+        );
+        assert!(
+            registry
+                .assess("self", "target-b", "navigation/v1")
+                .meets_policy()
+        );
+        assert!(
+            registry
+                .summary("self", "target-b", "medical/v1")
+                .is_none()
+        );
     }
 
     #[test]
@@ -494,16 +563,42 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
-                .record_outcome("self", "target", "navigation/v1", &format!("self-{index}"), 0.9, true)
+                .record_outcome(
+                    "self",
+                    "target",
+                    "navigation/v1",
+                    &format!("self-{index}"),
+                    0.9,
+                    true,
+                )
                 .unwrap();
             registry
-                .record_outcome("peer-a", "target", "navigation/v1", &format!("peer-{index}"), 0.1, false)
+                .record_outcome(
+                    "peer-a",
+                    "target",
+                    "navigation/v1",
+                    &format!("peer-{index}"),
+                    0.1,
+                    false,
+                )
                 .unwrap();
         }
 
-        assert!(registry.assess("self", "target", "navigation/v1").meets_policy());
-        assert!(registry.assess("peer-a", "target", "navigation/v1").meets_policy());
-        assert!(registry.summary("peer-b", "target", "navigation/v1").is_none());
+        assert!(
+            registry
+                .assess("self", "target", "navigation/v1")
+                .meets_policy()
+        );
+        assert!(
+            registry
+                .assess("peer-a", "target", "navigation/v1")
+                .meets_policy()
+        );
+        assert!(
+            registry
+                .summary("peer-b", "target", "navigation/v1")
+                .is_none()
+        );
     }
 
     #[test]
@@ -511,21 +606,45 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
-                .record_outcome("self", "target-a", "navigation/v1", &format!("good-{index}"), 0.9, true)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "navigation/v1",
+                    &format!("good-{index}"),
+                    0.9,
+                    true,
+                )
                 .unwrap();
         }
-        assert!(registry.assess("self", "target-a", "navigation/v1").meets_policy());
+        assert!(
+            registry
+                .assess("self", "target-a", "navigation/v1")
+                .meets_policy()
+        );
 
         for index in 0..10 {
             registry
-                .record_outcome("self", "target-a", "navigation/v1", &format!("bad-{index}"), 0.9, false)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "navigation/v1",
+                    &format!("bad-{index}"),
+                    0.9,
+                    false,
+                )
                 .unwrap();
         }
 
-        let summary = registry.summary("self", "target-a", "navigation/v1").unwrap();
+        let summary = registry
+            .summary("self", "target-a", "navigation/v1")
+            .unwrap();
         assert_eq!(summary.observations, 10);
         assert!((summary.brier_score - 0.81).abs() < 1e-12);
-        assert!(!registry.assess("self", "target-a", "navigation/v1").meets_policy());
+        assert!(
+            !registry
+                .assess("self", "target-a", "navigation/v1")
+                .meets_policy()
+        );
     }
 
     #[test]
@@ -536,7 +655,14 @@ mod tests {
             .unwrap();
         for index in 1..=10 {
             registry
-                .record_outcome("self", "target-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
+                .record_outcome(
+                    "self",
+                    "target-a",
+                    "navigation/v1",
+                    &format!("task-{index}"),
+                    0.9,
+                    true,
+                )
                 .unwrap();
         }
         assert_eq!(
