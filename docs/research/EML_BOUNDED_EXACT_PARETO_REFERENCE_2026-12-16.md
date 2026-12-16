@@ -90,7 +90,8 @@ Weighted-sum profiles are inexpensive, but they only guarantee supported nondomi
 The next benchmark should compare:
 - finite weighted-sum profile sweeps (current baseline);
 - weighted Chebyshev / achievement scalarization using a pinned ideal/reference point;
-- augmented epsilon-constraint enumeration with duplicate/tie elimination;
+- the current epsilon-constrained selector (selection over a known frontier);
+- augmented epsilon-constraint enumeration that actually enumerates the frontier, with duplicate/tie elimination;
 - exact bounded enumeration as the ground truth;
 - NSGA-II / MOEA/D as budgeted heuristic baselines.
 
