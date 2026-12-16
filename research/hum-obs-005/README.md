@@ -119,6 +119,8 @@ Select the matching stats JSON for that dataset. Do not use a stats file from an
 
 Do not add --rtc-training-max-delay; the adapter requires RTC to be disabled. Use a fresh --output directory. Keep this process and its checkpoint files unchanged for the full evaluation.
 
+Use `float16` only after confirming CUDA/driver support and record the exact dtype, GPU model, compute capability and free VRAM in the run manifest. Use `bfloat16` only when `torch.cuda.is_bf16_supported()` returns true. Do not silently quantize, offload, change inference steps or substitute a different checkpoint to work around an out-of-memory failure; those are different baseline configurations and require a new identity receipt and matched evaluation.
+
 Check /health before starting HUMANO. It must report the selected model path, dataset, action-space ID 5, explicit embodiment ID, inference steps 10, chosen base seed and rtc_enabled=false.
 
 ### 3. Start the HUMANO policy endpoint (HUMANO environment)
