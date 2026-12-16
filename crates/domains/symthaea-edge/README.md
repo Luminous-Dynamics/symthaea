@@ -81,15 +81,15 @@ metadata. Do not treat a fast text-cycle benchmark as ASR/TTS qualification.
 
 Inspect the exact dependency/feature graph used by this package with:
 
-\`\`\`sh
+```sh
 cargo tree --edges features -p symthaea-edge
-\`\`\`
+```
 
-The benchmark's \`--paced\` option is only a test scheduler. Embedding
+The benchmark's `--paced` option is only a test scheduler. Embedding
 applications must implement their own lifecycle-aware scheduler that accounts
 for display state, battery, thermal pressure, audio deadlines and user activity.
-The profile's \`target_hz\` is not, by itself, a guarantee that every call to
-\`SporeEngine::cycle\` is throttled.
+The profile's `target_hz` is not, by itself, a guarantee that every call to
+`SporeEngine::cycle` is throttled.
 
 ## Current limitations and next work
 
