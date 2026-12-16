@@ -1,0 +1,124 @@
+{
+  "schema_version": "1.0.0",
+  "status": "synthetic_only",
+  "generator": {
+    "script": "scripts/haplotype_phase_counterexample.py",
+    "rng": "numpy.default_rng (PCG64)",
+    "seeds": "20301100+ and 20305000+ by condition and phase-error setting",
+    "replicates": 200,
+    "n_per_replicate": 5000,
+    "phase_error_rates": [
+      0,
+      0.1,
+      0.3,
+      0.5
+    ],
+    "train_test_split": "70/30 within each synthetic replicate",
+    "normal_interval": "95% normal interval over synthetic replicate means"
+  },
+  "design": {
+    "population": "double-heterozygous synthetic individuals only",
+    "cis_configuration": "11|00",
+    "trans_configuration": "10|01",
+    "unphased_dosages_for_both": [
+      1,
+      1
+    ],
+    "positive_outcome": "Y = 0.8 * I(cis 11 haplotype) + Normal(0,1)",
+    "negative_control": "Y = Normal(0,1), independent of phase"
+  },
+  "results": {
+    "cis_effect_present": {
+      "0.0": {
+        "dosage_rmse_mean": 1.076087,
+        "phase_aware_rmse_mean": 0.999703,
+        "relative_rmse_improvement_mean": 0.07091684,
+        "relative_improvement_interval_95": [
+          0.0696891,
+          0.07214457
+        ],
+        "phase_label_accuracy": 1
+      },
+      "0.1": {
+        "dosage_rmse_mean": 1.076776,
+        "phase_aware_rmse_mean": 1.028734,
+        "relative_rmse_improvement_mean": 0.04459525,
+        "relative_improvement_interval_95": [
+          0.04359638,
+          0.04559412
+        ],
+        "phase_label_accuracy": 0.900293
+      },
+      "0.3": {
+        "dosage_rmse_mean": 1.075023,
+        "phase_aware_rmse_mean": 1.063507,
+        "relative_rmse_improvement_mean": 0.01070593,
+        "relative_improvement_interval_95": [
+          0.01014507,
+          0.01126678
+        ],
+        "phase_label_accuracy": 0.699598
+      },
+      "0.5": {
+        "dosage_rmse_mean": 1.077556,
+        "phase_aware_rmse_mean": 1.077714,
+        "relative_rmse_improvement_mean": -0.00014726,
+        "relative_improvement_interval_95": [
+          -0.00021834,
+          -0.00007618
+        ],
+        "phase_label_accuracy": 0.499636
+      }
+    },
+    "no_cis_effect_negative_control": {
+      "0.0": {
+        "dosage_rmse_mean": 1.001477,
+        "phase_aware_rmse_mean": 1.001597,
+        "relative_rmse_improvement_mean": -0.00011966,
+        "relative_improvement_interval_95": [
+          -0.00018048,
+          -0.00005884
+        ],
+        "phase_label_accuracy": 1
+      },
+      "0.1": {
+        "dosage_rmse_mean": 0.999058,
+        "phase_aware_rmse_mean": 0.999221,
+        "relative_rmse_improvement_mean": -0.00016174,
+        "relative_improvement_interval_95": [
+          -0.00023077,
+          -0.00009272
+        ],
+        "phase_label_accuracy": 0.900303
+      },
+      "0.3": {
+        "dosage_rmse_mean": 0.998477,
+        "phase_aware_rmse_mean": 0.998635,
+        "relative_rmse_improvement_mean": -0.000156,
+        "relative_improvement_interval_95": [
+          -0.00022992,
+          -0.00008208
+        ],
+        "phase_label_accuracy": 0.700117
+      },
+      "0.5": {
+        "dosage_rmse_mean": 1.001794,
+        "phase_aware_rmse_mean": 1.001945,
+        "relative_rmse_improvement_mean": -0.00015118,
+        "relative_improvement_interval_95": [
+          -0.00022996,
+          -0.0000724
+        ],
+        "phase_label_accuracy": 0.500121
+      }
+    }
+  },
+  "limitations": [
+    "Two-locus counterexample only; not a population-genetic or molecular-mechanism model.",
+    "No genome-wide LD, recombination, ancestry, relatedness, selection, sequencing errors or structural variants.",
+    "Phase error is independent label flipping, unlike real structured phasing uncertainty.",
+    "Normal intervals summarize synthetic simulation replicates, not biological or clinical uncertainty.",
+    "No human data, model weights, clinical labels or biological predictions were used.",
+    "This shows information loss under unphased dosage if outcome depends on phase; it does not establish that any real variant pair has a cis effect."
+  ]
+}
