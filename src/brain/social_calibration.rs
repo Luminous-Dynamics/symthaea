@@ -52,7 +52,8 @@ impl CalibrationPolicy {
 /// Failure while recording or constructing scoped prediction calibration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalibrationError {
-    EmptyAgentId,
+    EmptyForecasterId,
+    EmptyTargetId,
     EmptyScope,
     EmptyEvaluationUnit,
     InvalidProbability,
@@ -116,7 +117,7 @@ struct ScopeLedger {
     outcomes: VecDeque<ForecastOutcome>,
 }
 
-/// Calibration registry keyed by (agent identity, explicit scope).
+/// Calibration registry keyed by (forecaster, target, and explicit scope).
 ///
 /// Callers should version scopes when task distribution, measurement process,
 /// model/tool profile, or outcome definition materially changes. Calibration
@@ -125,7 +126,7 @@ struct ScopeLedger {
 #[derive(Debug)]
 pub struct SocialPredictionCalibration {
     policy: CalibrationPolicy,
-    scopes: HashMap<(String, String), ScopeLedger>,
+    scopes: HashMap<(String, String, String), ScopeLedger>,
 }
 
 impl Default for SocialPredictionCalibration {
@@ -151,14 +152,18 @@ impl SocialPredictionCalibration {
     /// not a message, retry, agent count, or forwarding event.
     pub fn record_outcome(
         &mut self,
-        agent_id: &str,
+        forecaster_id: &str,
+        target_id: &str,
         scope: &str,
         evaluation_unit_id: &str,
         forecast_probability: f64,
         occurred: bool,
     ) -> Result<(), CalibrationError> {
-        if agent_id.trim().is_empty() {
-            return Err(CalibrationError::EmptyAgentId);
+        if forecaster_id.trim().is_empty() {
+            return Err(CalibrationError::EmptyForecasterId);
+        }
+        if target_id.trim().is_empty() {
+            return Err(CalibrationError::EmptyTargetId);
         }
         if scope.trim().is_empty() {
             return Err(CalibrationError::EmptyScope);
@@ -170,7 +175,11 @@ impl SocialPredictionCalibration {
             return Err(CalibrationError::InvalidProbability);
         }
 
-        let key = (agent_id.to_owned(), scope.to_owned());
+        let key = (
+            forecaster_id.to_owned(),
+            target_id.to_owned(),
+            scope.to_owned(),
+        );
         let ledger = self.scopes.entry(key).or_default();
 
         if ledger.seen_evaluation_units.contains(evaluation_unit_id) {
@@ -194,10 +203,19 @@ impl SocialPredictionCalibration {
         Ok(())
     }
 
-    /// Return rolling calibration metrics for one agent and one exact scope.
+    /// Return rolling calibration metrics for one directed forecaster-target pair and exact scope.
     #[must_use]
-    pub fn summary(&self, agent_id: &str, scope: &str) -> Option<CalibrationSummary> {
-        let ledger = self.scopes.get(&(agent_id.to_owned(), scope.to_owned()))?;
+    pub fn summary(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+    ) -> Option<CalibrationSummary> {
+        let ledger = self.scopes.get(&(
+            forecaster_id.to_owned(),
+            target_id.to_owned(),
+            scope.to_owned(),
+        ))?;
         if ledger.outcomes.is_empty() {
             return None;
         }
@@ -251,8 +269,13 @@ impl SocialPredictionCalibration {
     /// No data and insufficient data are explicit states; neither is treated
     /// as zero error or a positive trust signal.
     #[must_use]
-    pub fn assess(&self, agent_id: &str, scope: &str) -> CalibrationAssessment {
-        let Some(summary) = self.summary(agent_id, scope) else {
+    pub fn assess(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+    ) -> CalibrationAssessment {
+        let Some(summary) = self.summary(forecaster_id, target_id, scope) else {
             return CalibrationAssessment {
                 disposition: CalibrationDisposition::NoData,
                 summary: None,
@@ -309,7 +332,7 @@ mod tests {
     #[test]
     fn no_data_is_not_a_positive_assessment() {
         let registry = SocialPredictionCalibration::default();
-        let assessment = registry.assess("peer-a", "navigation/v1");
+        let assessment = registry.assess("self", "target-a", "navigation/v1");
         assert_eq!(assessment.disposition, CalibrationDisposition::NoData);
         assert!(!assessment.meets_policy());
     }
@@ -319,11 +342,11 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..4 {
             registry
-                .record_outcome("peer-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
+                .record_outcome("self", "target-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
                 .unwrap();
         }
 
-        let assessment = registry.assess("peer-a", "navigation/v1");
+        let assessment = registry.assess("self", "target-a", "navigation/v1");
         assert_eq!(
             assessment.disposition,
             CalibrationDisposition::InsufficientData {
@@ -339,7 +362,8 @@ mod tests {
         for index in 0..10 {
             registry
                 .record_outcome(
-                    "peer-a",
+                    "self",
+                    "target-a",
                     "navigation/v1",
                     &format!("task-{index}"),
                     0.9,
@@ -348,7 +372,7 @@ mod tests {
                 .unwrap();
         }
 
-        let assessment = registry.assess("peer-a", "navigation/v1");
+        let assessment = registry.assess("self", "target-a", "navigation/v1");
         assert!(assessment.meets_policy());
         let summary = assessment.summary.unwrap();
         assert!((summary.brier_score - 0.09).abs() < 1e-12);
@@ -361,7 +385,8 @@ mod tests {
         for index in 0..10 {
             registry
                 .record_outcome(
-                    "peer-a",
+                    "self",
+                    "target-a",
                     "navigation/v1",
                     &format!("task-{index}"),
                     0.9,
@@ -370,7 +395,7 @@ mod tests {
                 .unwrap();
         }
 
-        let assessment = registry.assess("peer-a", "navigation/v1");
+        let assessment = registry.assess("self", "target-a", "navigation/v1");
         assert!(matches!(
             assessment.disposition,
             CalibrationDisposition::OutsidePolicy { .. }
@@ -381,27 +406,27 @@ mod tests {
     fn duplicate_evaluation_unit_cannot_inflate_sample_count() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         registry
-            .record_outcome("peer-a", "navigation/v1", "task-1", 0.9, true)
+            .record_outcome("self", "target-a", "navigation/v1", "task-1", 0.9, true)
             .unwrap();
         assert_eq!(
-            registry.record_outcome("peer-a", "navigation/v1", "task-1", 0.9, true),
+            registry.record_outcome("self", "target-a", "navigation/v1", "task-1", 0.9, true),
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
-        assert_eq!(registry.summary("peer-a", "navigation/v1").unwrap().observations, 1);
+        assert_eq!(registry.summary("self", "target-a", "navigation/v1").unwrap().observations, 1);
     }
 
     #[test]
     fn invalid_probabilities_are_rejected() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
-            registry.record_outcome("peer-a", "navigation/v1", "task-1", f64::NAN, true),
+            registry.record_outcome("self", "target-a", "navigation/v1", "task-1", f64::NAN, true),
             Err(CalibrationError::InvalidProbability)
         );
         assert_eq!(
-            registry.record_outcome("peer-a", "navigation/v1", "task-2", 1.01, true),
+            registry.record_outcome("self", "target-a", "navigation/v1", "task-2", 1.01, true),
             Err(CalibrationError::InvalidProbability)
         );
-        assert!(registry.summary("peer-a", "navigation/v1").is_none());
+        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
     }
 
     #[test]
@@ -409,20 +434,20 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
-                .record_outcome("peer-a", "navigation/v1", &format!("a-{index}"), 0.9, true)
+                .record_outcome("self", "target-a", "navigation/v1", &format!("a-{index}"), 0.9, true)
                 .unwrap();
             registry
-                .record_outcome("peer-a", "medical/v1", &format!("m-{index}"), 0.1, false)
+                .record_outcome("target-a", "medical/v1", &format!("m-{index}"), 0.1, false)
                 .unwrap();
             registry
-                .record_outcome("peer-b", "navigation/v1", &format!("b-{index}"), 0.1, false)
+                .record_outcome("self", "target-b", "navigation/v1", &format!("b-{index}"), 0.1, false)
                 .unwrap();
         }
 
-        assert!(registry.assess("peer-a", "navigation/v1").meets_policy());
-        assert!(registry.assess("peer-a", "medical/v1").meets_policy());
-        assert!(registry.assess("peer-b", "navigation/v1").meets_policy());
-        assert!(registry.summary("peer-b", "medical/v1").is_none());
+        assert!(registry.assess("self", "target-a", "navigation/v1").meets_policy());
+        assert!(registry.assess("self", "target-a", "medical/v1").meets_policy());
+        assert!(registry.assess("self", "target-b", "navigation/v1").meets_policy());
+        assert!(registry.summary("self", "target-b", "medical/v1").is_none());
     }
 
     #[test]
@@ -430,36 +455,36 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
-                .record_outcome("peer-a", "navigation/v1", &format!("good-{index}"), 0.9, true)
+                .record_outcome("self", "target-a", "navigation/v1", &format!("good-{index}"), 0.9, true)
                 .unwrap();
         }
-        assert!(registry.assess("peer-a", "navigation/v1").meets_policy());
+        assert!(registry.assess("self", "target-a", "navigation/v1").meets_policy());
 
         for index in 0..10 {
             registry
-                .record_outcome("peer-a", "navigation/v1", &format!("bad-{index}"), 0.9, false)
+                .record_outcome("self", "target-a", "navigation/v1", &format!("bad-{index}"), 0.9, false)
                 .unwrap();
         }
 
-        let summary = registry.summary("peer-a", "navigation/v1").unwrap();
+        let summary = registry.summary("self", "target-a", "navigation/v1").unwrap();
         assert_eq!(summary.observations, 10);
         assert!((summary.brier_score - 0.81).abs() < 1e-12);
-        assert!(!registry.assess("peer-a", "navigation/v1").meets_policy());
+        assert!(!registry.assess("self", "target-a", "navigation/v1").meets_policy());
     }
 
     #[test]
     fn duplicate_protection_survives_window_eviction() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         registry
-            .record_outcome("peer-a", "navigation/v1", "task-0", 0.9, true)
+            .record_outcome("self", "target-a", "navigation/v1", "task-0", 0.9, true)
             .unwrap();
         for index in 1..=10 {
             registry
-                .record_outcome("peer-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
+                .record_outcome("self", "target-a", "navigation/v1", &format!("task-{index}"), 0.9, true)
                 .unwrap();
         }
         assert_eq!(
-            registry.record_outcome("peer-a", "navigation/v1", "task-0", 0.9, true),
+            registry.record_outcome("self", "target-a", "navigation/v1", "task-0", 0.9, true),
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
     }
@@ -468,11 +493,11 @@ mod tests {
     fn empty_identifiers_and_invalid_policies_are_rejected() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
-            registry.record_outcome("", "scope", "task", 0.5, true),
-            Err(CalibrationError::EmptyAgentId)
+            registry.record_outcome("self", "", "scope", "task", 0.5, true),
+            Err(CalibrationError::EmptyForecasterId)
         );
         assert_eq!(
-            registry.record_outcome("agent", "", "task", 0.5, true),
+            registry.record_outcome("self", "agent", "", "task", 0.5, true),
             Err(CalibrationError::EmptyScope)
         );
         assert!(matches!(
