@@ -654,6 +654,126 @@ mod tests {
         }
     }
 
+    fn insert_v1_record(connection: &Connection, value: &EvidenceLinkedMemoryRecord) {
+        let valid_from = value
+            .valid_time
+            .as_ref()
+            .and_then(|interval| interval.valid_from.as_ref())
+            .map(|time| time.to_rfc3339_opts(SecondsFormat::Nanos, true));
+        let valid_until = value
+            .valid_time
+            .as_ref()
+            .and_then(|interval| interval.valid_until.as_ref())
+            .map(|time| time.to_rfc3339_opts(SecondsFormat::Nanos, true));
+        let initial_state = match value.initial_state {
+            InitialMemoryState::Staged => 0_i64,
+            InitialMemoryState::Retained => 1_i64,
+        };
+        connection
+            .execute(
+                r#"
+                INSERT INTO cognitive_memory_records
+                    (record_id, schema_version, recorded_at, valid_from, valid_until,
+                     initial_state, record_blob)
+                VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+                "#,
+                params![
+                    value.record_id,
+                    i64::from(value.schema_version),
+                    value.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                    valid_from,
+                    valid_until,
+                    initial_state,
+                    encode(value).expect("encode v1 record"),
+                ],
+            )
+            .expect("insert v1 record");
+    }
+
+    #[test]
+    fn v1_store_migrates_reference_edges_and_preserves_cascade_erasure() {
+        let connection = Connection::open_in_memory().expect("open v1 database");
+        connection
+            .pragma_update(None, "foreign_keys", "ON")
+            .expect("enable foreign keys");
+        connection
+            .execute_batch(
+                r#"
+                CREATE TABLE cognitive_memory_store_meta (
+                    singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
+                    schema_version INTEGER NOT NULL
+                );
+                INSERT INTO cognitive_memory_store_meta(singleton, schema_version)
+                VALUES (1, 1);
+
+                CREATE TABLE cognitive_memory_records (
+                    record_id TEXT PRIMARY KEY NOT NULL,
+                    schema_version INTEGER NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    valid_from TEXT,
+                    valid_until TEXT,
+                    initial_state INTEGER NOT NULL,
+                    record_blob BLOB NOT NULL
+                );
+
+                CREATE TABLE cognitive_memory_lifecycle_events (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    event_id TEXT NOT NULL UNIQUE,
+                    target_record_id TEXT NOT NULL,
+                    recorded_at TEXT NOT NULL,
+                    event_blob BLOB NOT NULL,
+                    FOREIGN KEY(target_record_id)
+                        REFERENCES cognitive_memory_records(record_id)
+                        ON DELETE CASCADE
+                );
+                "#,
+            )
+            .expect("create v1 schema");
+
+        let source = record();
+        let mut dependent = record_with_id("memory:claim:migrated");
+        dependent.source_record_ids.push(source.record_id.clone());
+        dependent.evidence_ids.push(source.record_id.clone());
+        insert_v1_record(&connection, &source);
+        insert_v1_record(&connection, &dependent);
+
+        let mut event = lifecycle("lifecycle:v1:retain", MemoryLifecycleTransition::Retain);
+        event.target_record_id = dependent.record_id.clone();
+        event.evidence_ids.push(source.record_id.clone());
+        connection
+            .execute(
+                r#"
+                INSERT INTO cognitive_memory_lifecycle_events
+                    (event_id, target_record_id, recorded_at, event_blob)
+                VALUES (?1, ?2, ?3, ?4)
+                "#,
+                params![
+                    event.event_id,
+                    event.target_record_id,
+                    event.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                    encode(&event).expect("encode v1 lifecycle event"),
+                ],
+            )
+            .expect("insert v1 lifecycle event");
+
+        let mut store =
+            CognitiveMemoryStore::from_connection(connection).expect("migrate v1 store");
+        assert_eq!(
+            store
+                .current_state(&dependent.record_id)
+                .expect("replay migrated lifecycle"),
+            MemoryLifecycleState::Retained
+        );
+        assert!(store
+            .erase_record(&source.record_id)
+            .expect("erase migrated evidence root"));
+        assert_eq!(store.record_count().expect("count migrated records"), 0);
+        assert_eq!(
+            store.lifecycle_event_count().expect("count migrated events"),
+            0
+        );
+    }
+
     #[test]
     fn record_and_lifecycle_log_round_trip() {
         let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
