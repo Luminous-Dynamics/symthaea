@@ -1011,6 +1011,54 @@ mod tests {
     }
 
     #[test]
+    fn evidence_backed_conflict_resolution_reopens_a_contested_record() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let original = record();
+        store.insert_record(&original).expect("insert original");
+
+        let conflict = record_with_id("memory:conflict:001");
+        store.insert_record(&conflict).expect("insert conflicting observation");
+
+        let mut retain = lifecycle("lifecycle:retain:001", MemoryLifecycleTransition::Retain);
+        retain.recorded_at = utc("2026-12-16T10:05:00Z");
+        store.append_lifecycle_event(&retain).expect("retain original");
+
+        let mut contest = lifecycle(
+            "lifecycle:contest:001",
+            MemoryLifecycleTransition::Contest {
+                conflicting_record_id: conflict.record_id.clone(),
+            },
+        );
+        contest.evidence_ids.push(conflict.record_id.clone());
+        contest.recorded_at = utc("2026-12-16T10:06:00Z");
+        store.append_lifecycle_event(&contest).expect("contest original");
+
+        assert_eq!(
+            store.current_state(&original.record_id).expect("contested state"),
+            MemoryLifecycleState::Contested
+        );
+
+        let resolution = record_with_id("memory:resolution:001");
+        store
+            .insert_record(&resolution)
+            .expect("insert adjudication evidence");
+        let mut resolve = lifecycle(
+            "lifecycle:resolve:001",
+            MemoryLifecycleTransition::ResolveConflict {
+                resolution_evidence_id: resolution.record_id.clone(),
+            },
+        );
+        resolve.evidence_ids.push(resolution.record_id);
+        resolve.recorded_at = utc("2026-12-16T10:07:00Z");
+        store.append_lifecycle_event(&resolve).expect("resolve conflict");
+
+        assert_eq!(
+            store.current_state(&original.record_id).expect("resolved state"),
+            MemoryLifecycleState::Retained
+        );
+    }
+
+    #[test]
     fn references_cannot_point_to_records_from_the_future() {
         let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
         let evidence = record_with_id("memory:evidence:future");
