@@ -412,7 +412,7 @@ mod tests {
             Err(RollingShutterError::InvalidFiniteInput)
         );
         assert_eq!(
-            RollingShutterConfig::new(1e308, 100, 1e-6, 1e308, ScanDirection::TopToBottom),
+            RollingShutterConfig::new(1.7e308, 100, 1e-6, 1e308, ScanDirection::TopToBottom),
             Err(RollingShutterError::InvalidFiniteInput)
         );
     }
