@@ -1,0 +1,43 @@
+name: PLE protocol bridge
+
+on:
+  pull_request:
+    paths:
+      - "crates/bridges/symthaea-ple-bridge/**"
+      - "tools/pei-042-standalone-harness/**"
+      - "docs/engineering/PEI-042-PLE-BENCHMARK-ADAPTER-V0_1.md"
+      - ".github/workflows/ple-bridge-protocol.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ple-bridge-protocol-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  format:
+    name: Rust formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+      - name: Check source formatting
+        run: rustfmt --edition 2024 --check --config skip_children=true crates/bridges/symthaea-ple-bridge/src/lib.rs tools/pei-042-standalone-harness/src/lib.rs
+
+  protocol-tests:
+    name: PLE protocol bridge tests and Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: clippy
+      - name: Run protocol tests
+        run: cargo test --manifest-path tools/pei-042-standalone-harness/Cargo.toml
+      - name: Run Clippy
+        run: cargo clippy --manifest-path tools/pei-042-standalone-harness/Cargo.toml --all-targets -- -D warnings
