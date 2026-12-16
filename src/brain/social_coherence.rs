@@ -796,11 +796,9 @@ mod tests {
             max_scopes: 1,
             ..CalibrationPolicy::default()
         };
-        let mut sc = SocialCoherence::with_calibration_policy(
-            SocialCoherenceConfig::default(),
-            policy,
-        )
-        .unwrap();
+        let mut sc =
+            SocialCoherence::with_calibration_policy(SocialCoherenceConfig::default(), policy)
+                .unwrap();
 
         sc.record_social_forecast_outcome(
             "self",
