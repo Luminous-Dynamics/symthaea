@@ -310,8 +310,11 @@ mod tests {
         .unwrap();
 
         assert_eq!(report.sampled_candidate_count, 2);
+        assert_eq!(report.sampled_candidates.len(), report.sampled_candidate_count);
         assert_eq!(report.frontier.len(), 2);
         assert!(!report.frontier_is_complete);
+        assert!(report.saturation_iterations_completed > 0);
+        assert!(!report.saturation_stop_reason.is_empty());
 
         let compact = report
             .frontier
