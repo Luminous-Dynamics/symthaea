@@ -8,6 +8,7 @@
 //! a process-security boundary. Confirmatory runs must keep EvaluatorWorld in
 //! a separately permissioned evaluator process.
 
+pub mod coupling;
 pub mod robust;
 
 use std::collections::{BTreeMap, BTreeSet};

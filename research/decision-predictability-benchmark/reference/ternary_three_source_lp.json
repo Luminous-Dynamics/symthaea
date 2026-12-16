@@ -1,0 +1,28 @@
+{
+  "fixture_id": "ORSE-3SOURCE-3OUTCOME-27CELL-SCIPY-ORACLE-V0",
+  "method": "scipy.optimize.linprog(method='highs')",
+  "joint_profile_order": [
+    "000","001","002","010","011","012","020","021","022",
+    "100","101","102","110","111","112","120","121","122",
+    "200","201","202","210","211","212","220","221","222"
+  ],
+  "policy": "x iff profile_index % 3 == 0; y otherwise",
+  "state_results": [
+    {
+      "state_id": "s0",
+      "worst_case_expected_loss": 0.6,
+      "witness_sum": 1.0,
+      "max_marginal_residual": 5.551115123125783e-17,
+      "nonzero_joint_cells": 6
+    },
+    {
+      "state_id": "s1",
+      "worst_case_expected_loss": 0.3,
+      "witness_sum": 1.0,
+      "max_marginal_residual": 5.551115123125783e-17,
+      "nonzero_joint_cells": 7
+    }
+  ],
+  "prior_weighted_worst_case_expected_loss": 0.42,
+  "claim_ceiling": "Independent numeric oracle for one fixed small synthetic policy. Not a benchmark result or general performance claim."
+}
