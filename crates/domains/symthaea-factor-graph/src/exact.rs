@@ -1471,7 +1471,10 @@ mod tests {
         let mut plan = ExactQueryPlan::compile(
             &graph,
             &[4, 5, 6],
-            vec![DynamicPotentialSlot { name: "macro-scenario".into(), scope: vec![3] }],
+            vec![DynamicPotentialSlot {
+                name: "macro-scenario".into(),
+                scope: vec![3],
+            }],
             vec![],
             ExactEliminationOrder::MinFill,
             128,
