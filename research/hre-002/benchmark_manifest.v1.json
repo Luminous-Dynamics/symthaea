@@ -1,0 +1,137 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "HRE-002",
+  "as_of": "2026-12-16",
+  "tasks": [
+    {
+      "task_id": "HAP-002A",
+      "name": "same-variant across phased backgrounds",
+      "estimand": "Within-variant functional effect conditional on phased local haplotype background.",
+      "primary_independent_unit": "independent variant-locus-haplotype block; no split rows from the same block across train and test",
+      "required_controls": [
+        "reference-context baseline",
+        "unphased dosage baseline",
+        "phase-aware baseline",
+        "label-shuffled haplotype",
+        "phase permutation",
+        "background-matched null"
+      ],
+      "metrics": [
+        "within-locus Spearman",
+        "direction accuracy",
+        "calibration",
+        "worst-context error",
+        "selective-risk/coverage curve"
+      ],
+      "data_requirements": [
+        "phased genotypes",
+        "normalised variant representation",
+        "genome build",
+        "functional assay with matched context",
+        "sample/cohort provenance"
+      ],
+      "primary_splits": [
+        "individual-held-out",
+        "cohort-held-out",
+        "locus-or-haplotype-block-held-out",
+        "assay-held-out"
+      ]
+    },
+    {
+      "task_id": "HAP-002B",
+      "name": "effect modification versus LD tagging",
+      "estimand": "Difference between true conditional effect modification and cohort-specific tag-marker associations.",
+      "primary_independent_unit": "causal-locus block",
+      "required_controls": [
+        "constant causal effect with changed LD",
+        "true modifier interaction",
+        "unobserved modifier",
+        "phase error",
+        "allele-flip negative control"
+      ],
+      "metrics": [
+        "interaction effect bias",
+        "interaction coverage",
+        "false heterogeneity rate",
+        "power",
+        "LD-adjusted residual effect"
+      ],
+      "primary_splits": [
+        "cohort-held-out",
+        "locus-held-out"
+      ]
+    },
+    {
+      "task_id": "STATE-002A",
+      "name": "donor-aware genotype-by-state inference",
+      "estimand": "Genotype effect modification across continuous or latent cellular state, with donors as independent sampling units.",
+      "primary_independent_unit": "donor; repeated cells nested within donor",
+      "required_controls": [
+        "no genotype effect",
+        "main effect only",
+        "interaction only",
+        "main plus interaction",
+        "donor random slopes",
+        "unequal cells per donor",
+        "state measurement error",
+        "pseudotime misordering"
+      ],
+      "methods": [
+        "SAIGE-QTL",
+        "jaxQTL",
+        "CASTIE",
+        "matched simple baselines"
+      ],
+      "metrics": [
+        "type-I error",
+        "empirical FDR",
+        "power",
+        "effect bias",
+        "interval coverage",
+        "runtime",
+        "memory",
+        "rare-cell performance"
+      ],
+      "primary_splits": [
+        "donor-held-out",
+        "cohort-held-out",
+        "cell-type-held-out"
+      ]
+    },
+    {
+      "task_id": "BET-001A",
+      "name": "regulatory evidence transmission",
+      "estimand": "Evidence transition and uncertainty across sequence, chromatin, enhancer-gene link, expression, perturbation and tissue function.",
+      "primary_independent_unit": "variant-locus-gene-assay block",
+      "required_controls": [
+        "buffered molecular signal",
+        "context-specific signal",
+        "assay-power null",
+        "discordant assay",
+        "independent replication"
+      ],
+      "metrics": [
+        "layer-specific calibration",
+        "evidence completeness",
+        "false claim promotion",
+        "replication rate",
+        "selective coverage"
+      ],
+      "primary_splits": [
+        "locus-held-out",
+        "assay-held-out",
+        "cohort-held-out"
+      ]
+    }
+  ],
+  "global_rules": {
+    "random_row_split": "prohibited for primary claims",
+    "variant_normalization": "required; pin reference build and normalisation tool/version",
+    "phase": "preserve phase-set identity; unknown or low-confidence phase remains unknown",
+    "cohort_overlap": "must be checked and declared; no claim of independence from different dataset names alone",
+    "multiple_testing": "predeclare family and correction; report raw and adjusted values",
+    "group_metrics": "report cohort/population-stratified results to detect portability failure; do not convert population labels into essentialist biological mechanisms",
+    "no_composite": "no single weighted scalar may conceal calibration, worst-context, leakage or replication failures",
+    "abstention": "unsupported backgrounds, missing phase, assay mismatch or out-of-domain contexts must return an explicit defer/abstain state"
+  }
+}
