@@ -1083,9 +1083,7 @@ pub fn build_hoeffding_bounded_problem(
         ));
     }
     valid_id(&config.calibration_id, "calibration")?;
-    if !is_sha256_hex(&config.dataset_sha256)
-        || !is_sha256_hex(&config.simultaneous_scope_sha256)
-    {
+    if !is_sha256_hex(&config.dataset_sha256) || !is_sha256_hex(&config.simultaneous_scope_sha256) {
         return Err(CouplingError::InvalidCalibrationReceipt(
             "dataset and simultaneous-scope digests must be SHA-256 hex",
         ));
@@ -1166,30 +1164,21 @@ pub fn build_hoeffding_bounded_problem(
                 });
             }
         }
-        let source_cells = source
-            .outcome_ids
-            .len()
-            .checked_mul(states.len())
-            .ok_or(CouplingError::InvalidCalibrationReceipt(
-                "probability-cell count overflow",
-            ))?;
-        probability_cell_count = probability_cell_count
-            .checked_add(source_cells)
-            .ok_or(CouplingError::InvalidCalibrationReceipt(
-                "probability-cell count overflow",
-            ))?;
+        let source_cells = source.outcome_ids.len().checked_mul(states.len()).ok_or(
+            CouplingError::InvalidCalibrationReceipt("probability-cell count overflow"),
+        )?;
+        probability_cell_count = probability_cell_count.checked_add(source_cells).ok_or(
+            CouplingError::InvalidCalibrationReceipt("probability-cell count overflow"),
+        )?;
         outcome_ids_by_source.insert(source.source_id.clone(), outcome_ids);
     }
     if probability_cell_count == 0 {
         return Err(CouplingError::EmptyCollection("probability cells"));
     }
 
-    let expected_strata = source_definitions
-        .len()
-        .checked_mul(states.len())
-        .ok_or(CouplingError::InvalidCalibrationReceipt(
-            "calibration stratum count overflow",
-        ))?;
+    let expected_strata = source_definitions.len().checked_mul(states.len()).ok_or(
+        CouplingError::InvalidCalibrationReceipt("calibration stratum count overflow"),
+    )?;
     if calibration_strata.len() != expected_strata {
         return Err(CouplingError::InvalidCalibrationReceipt(
             "exactly one count stratum is required per source × state pair",
@@ -1228,11 +1217,9 @@ pub fn build_hoeffding_bounded_problem(
             ));
         }
 
-        let expected_outcomes = outcome_ids_by_source
-            .get(&stratum.source_id)
-            .ok_or(CouplingError::InvalidCalibrationReceipt(
-                "missing source outcome definition",
-            ))?;
+        let expected_outcomes = outcome_ids_by_source.get(&stratum.source_id).ok_or(
+            CouplingError::InvalidCalibrationReceipt("missing source outcome definition"),
+        )?;
         let observed_outcomes: BTreeSet<String> =
             stratum.counts_by_outcome.keys().cloned().collect();
         if &observed_outcomes != expected_outcomes {
@@ -2169,14 +2156,7 @@ mod tests {
         let (states, sources, actions, losses, counts, mut config) = hoeffding_inputs();
         config.dataset_sha256 = "wrong".into();
         assert!(matches!(
-            build_hoeffding_bounded_problem(
-                states,
-                sources,
-                actions,
-                losses,
-                counts,
-                config
-            ),
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
             Err(CouplingError::InvalidCalibrationReceipt(_))
         ));
     }
