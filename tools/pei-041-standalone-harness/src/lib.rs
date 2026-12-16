@@ -90,11 +90,31 @@ impl SimulationResult {
             && (0.0..=1.0).contains(&self.confidence)
             && !self.metrics.is_empty()
             && self.evidence.mode == ExecutionMode::ExternalSolver
-            && self.evidence.backend.as_deref().is_some_and(|v| !v.trim().is_empty())
-            && self.evidence.solver_version.as_deref().is_some_and(|v| !v.trim().is_empty())
-            && self.evidence.input_digest.as_deref().is_some_and(|v| !v.trim().is_empty())
-            && self.evidence.output_digest.as_deref().is_some_and(|v| !v.trim().is_empty())
-            && self.evidence.parser_version.as_deref().is_some_and(|v| !v.trim().is_empty())
+            && self
+                .evidence
+                .backend
+                .as_deref()
+                .is_some_and(|v| !v.trim().is_empty())
+            && self
+                .evidence
+                .solver_version
+                .as_deref()
+                .is_some_and(|v| !v.trim().is_empty())
+            && self
+                .evidence
+                .input_digest
+                .as_deref()
+                .is_some_and(|v| !v.trim().is_empty())
+            && self
+                .evidence
+                .output_digest
+                .as_deref()
+                .is_some_and(|v| !v.trim().is_empty())
+            && self
+                .evidence
+                .parser_version
+                .as_deref()
+                .is_some_and(|v| !v.trim().is_empty())
     }
 }
 
