@@ -79,6 +79,18 @@ A binary build is not device qualification. For every real device run, archive:
 Do not compare results from different devices without preserving those
 metadata. Do not treat a fast text-cycle benchmark as ASR/TTS qualification.
 
+Inspect the exact dependency/feature graph used by this package with:
+
+\`\`\`sh
+cargo tree --edges features -p symthaea-edge
+\`\`\`
+
+The benchmark's \`--paced\` option is only a test scheduler. Embedding
+applications must implement their own lifecycle-aware scheduler that accounts
+for display state, battery, thermal pressure, audio deadlines and user activity.
+The profile's \`target_hz\` is not, by itself, a guarantee that every call to
+\`SporeEngine::cycle\` is throttled.
+
 ## Current limitations and next work
 
 - This package measures Spore's text-cycle path only. It does not yet run
