@@ -53,6 +53,20 @@ It can be learned from data and improved from experience. Its output is a predic
 
 Symtropy can become an experimental backend for this model. Its forecasts should be scored against held-out outcomes and, where relevant, physical measurement. Agreement with the simulator is not independent evidence that the simulator is correct.
 
+### 1.2.1 Bitemporal knowledge state
+
+Every durable proposition should distinguish:
+- **Valid time:** when the proposition applies in the world.
+- **Transaction/knowledge time:** when Symthaea recorded, revised, or learned it.
+
+This allows two different questions:
+- "What was true on Tuesday?"
+- "What did Symthaea believe on Tuesday, given only the evidence available then?"
+
+The second question must not use evidence or lifecycle transitions recorded later. The current prototype adds explicit `valid_at` and `known_at` query times and replays lifecycle events only up to the knowledge-time cutoff, while still validating the complete log for integrity.
+
+This is a major requirement for auditability, delayed reports, retrospective corrections, and measuring whether the system knew something before or after an event. A single timestamp on a memory chunk cannot answer these questions reliably.
+
 ### 1.3 The boundary between them
 
 A predicted state may become a hypothesis in the epistemic model only with:
