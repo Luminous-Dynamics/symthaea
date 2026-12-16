@@ -28,17 +28,19 @@ SocialPredictionCalibration records a probability forecast and its later binary 
 
 The direction matters. Symthaea forecasting peer A is not the same record as peer A forecasting Symthaea. The identity strings are caller-supplied; callers must bind them to authenticated identity/transport context. The module does not authenticate identities.
 
-It computes rolling Brier score and equal-width-bin expected calibration error (ECE). Repeated submission of the same evaluation-unit ID is rejected, including after the observation has left the rolling metrics window. Records are isolated by forecaster, target and scope key.
+It computes rolling Brier score and equal-width-bin expected calibration error (ECE). Repeated submission of the same evaluation-unit ID is rejected, including after the observation has left the rolling metrics window. Scope count and per-scope evaluation-unit storage are explicitly bounded; the registry fails closed when a bound is reached rather than allocating without limit. Records are isolated by forecaster, target and scope key.
 
 The default policy is explicit and configurable:
 
-- at least 30 observations;
+- at least 30 observations, and never more than the rolling window;
 - 10 equal-width calibration bins;
 - rolling window of 256 outcomes;
+- at most 256 directed scope ledgers;
+- at most 4,096 unique evaluation-unit IDs per directed scope;
 - Brier score no greater than 0.20;
 - ECE no greater than 0.10.
 
-These are research defaults, not validated universal thresholds.
+These are research defaults, not validated universal thresholds. In particular, ECE with 30 observations and 10 bins is noisy; evaluation must report sample counts, reliability diagrams, Brier score, log loss and uncertainty intervals, rather than treating the threshold as a universal guarantee.
 
 ## Safety and interpretation boundaries
 
@@ -125,3 +127,8 @@ The registry key is (forecaster_id, target_id, scope). Tests cover:
 - empty forecaster, target and scope rejection.
 
 This is necessary for Symthaea's own Theory-of-Mind forecasts: the system's prediction about another agent must not be conflated with that other agent's prediction about the system.
+
+
+## Resource bounds
+
+The in-memory implementation retains at most 256 directed scope ledgers and 4,096 unique evaluation-unit IDs per ledger under the default policy. Both limits are configurable and validated. Reaching either limit returns an explicit capacity error; the module does not silently evict deduplication history or discard observations. Production persistence, authenticated identity binding, retention policy and cross-process replay protection remain responsibilities of the caller's evidence/identity infrastructure.
