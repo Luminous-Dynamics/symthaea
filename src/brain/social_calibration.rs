@@ -888,7 +888,11 @@ mod tests {
             .issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.9)
             .unwrap();
 
-        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
         assert_eq!(
             registry.issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.1),
             Err(CalibrationError::DuplicateEvaluationUnit)
@@ -897,7 +901,11 @@ mod tests {
             registry.resolve_forecast("self", "target-a", "navigation/v1", "decision-1", true, " "),
             Err(CalibrationError::EmptyOutcomeEvidenceRef)
         );
-        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
 
         registry
             .resolve_forecast(
@@ -1030,7 +1038,11 @@ mod tests {
             ),
             Err(CalibrationError::OutcomeEvidenceRefTooLong)
         );
-        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
     }
 
     #[test]
