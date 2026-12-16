@@ -56,11 +56,7 @@ fn is_nonnegative_finite(value: f64) -> bool {
 }
 
 fn sinc_pi_argument(x: f64) -> f64 {
-    if x.abs() < 1.0e-12 {
-        1.0
-    } else {
-        x.sin() / x
-    }
+    if x.abs() < 1.0e-12 { 1.0 } else { x.sin() / x }
 }
 
 /// Incoherent diffraction cutoff for an ideal circular pupil: 1/(lambda*N).
@@ -98,9 +94,7 @@ pub fn airy_first_zero_radius_m(
 }
 
 /// One-dimensional sensor Nyquist frequency: 1/(2*pixel_pitch).
-pub fn pixel_nyquist_cycles_per_m(
-    pixel_pitch_m: f64,
-) -> Result<f64, ImagingQualityError> {
+pub fn pixel_nyquist_cycles_per_m(pixel_pitch_m: f64) -> Result<f64, ImagingQualityError> {
     if !is_positive_finite(pixel_pitch_m) {
         return Err(ImagingQualityError::InvalidPositiveFiniteInput);
     }
