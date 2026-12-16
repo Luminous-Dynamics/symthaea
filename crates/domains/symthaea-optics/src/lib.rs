@@ -24,7 +24,7 @@ pub use geometric::{
     critical_angle, grating_angle, image_distance, magnification, refraction_angle,
 };
 pub use imaging_quality::{
-    airy_first_zero_radius_m, diffraction_cutoff_cycles_per_m, diffraction_mtf,
-    evaluate_sampling_budget, motion_blur_mtf, pixel_aperture_mtf,
-    pixel_nyquist_cycles_per_m, ImagingQualityError, SamplingBudget, SamplingRegime,
+    ImagingQualityError, SamplingBudget, SamplingRegime, airy_first_zero_radius_m,
+    diffraction_cutoff_cycles_per_m, diffraction_mtf, evaluate_sampling_budget, motion_blur_mtf,
+    pixel_aperture_mtf, pixel_nyquist_cycles_per_m,
 };
