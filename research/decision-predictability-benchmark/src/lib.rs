@@ -577,10 +577,20 @@ fn posterior_after_evidence(
     episode: &CandidateEpisode,
     world: &EvaluatorWorld,
 ) -> Result<BTreeMap<String, f64>, EvaluationError> {
-    let mut weights: BTreeMap<String, f64> = world
+    // Accumulate log weights so long but valid evidence sequences do not
+    // underflow every state weight to zero. Zero priors/likelihoods remain
+    // represented as negative infinity and therefore as zero posterior mass.
+    let mut log_weights: BTreeMap<String, f64> = world
         .states
         .iter()
-        .map(|state| (state.state_id.clone(), state.prior_probability))
+        .map(|state| {
+            let log_prior = if state.prior_probability > 0.0 {
+                state.prior_probability.ln()
+            } else {
+                f64::NEG_INFINITY
+            };
+            (state.state_id.clone(), log_prior)
+        })
         .collect();
 
     for observed in &episode.evidence {
@@ -597,29 +607,75 @@ fn posterior_after_evidence(
                 channel_id: observed.channel_id.clone(),
                 outcome_id: observed.outcome_id.clone(),
             })?;
+
         for state in &world.states {
             let probability = likelihood.probability_by_state[&state.state_id];
-            *weights
+            let log_likelihood = if probability > 0.0 {
+                probability.ln()
+            } else {
+                f64::NEG_INFINITY
+            };
+            *log_weights
                 .get_mut(&state.state_id)
-                .expect("world state is present in posterior") *= probability;
+                .expect("world state is present in log posterior") += log_likelihood;
+        }
+
+        // Identify impossible evidence at the observation that removes the
+        // final possible state, rather than allowing later signals to obscure
+        // which observation made the evidence set impossible.
+        if !log_weights.values().any(|weight| weight.is_finite()) {
+            return Err(EvaluationError::EvidenceHasZeroLikelihood {
+                channel_id: observed.channel_id.clone(),
+                outcome_id: observed.outcome_id.clone(),
+            });
         }
     }
 
-    let normalizer: f64 = weights.values().sum();
-    if !normalizer.is_finite() || normalizer <= 0.0 {
-        let last = episode
-            .evidence
-            .last()
-            .expect("caller can have no evidence");
-        return Err(EvaluationError::EvidenceHasZeroLikelihood {
-            channel_id: last.channel_id.clone(),
-            outcome_id: last.outcome_id.clone(),
-        });
+    // Log-sum-exp normalization: subtract the largest finite log weight before
+    // exponentiating, ensuring at least one scaled term is exactly 1.
+    let max_log_weight = log_weights
+        .values()
+        .copied()
+        .fold(f64::NEG_INFINITY, f64::max);
+    if !max_log_weight.is_finite() {
+        return Err(EvaluationError::NumericalFailure(
+            "posterior has no finite log weight",
+        ));
     }
-    for probability in weights.values_mut() {
-        *probability /= normalizer;
+
+    let scaled_normalizer: f64 = log_weights
+        .values()
+        .map(|weight| {
+            if weight.is_finite() {
+                (weight - max_log_weight).exp()
+            } else {
+                0.0
+            }
+        })
+        .sum();
+    if !scaled_normalizer.is_finite() || scaled_normalizer <= 0.0 {
+        return Err(EvaluationError::NumericalFailure(
+            "log-space posterior normalizer is invalid",
+        ));
     }
-    Ok(weights)
+    let log_normalizer = max_log_weight + scaled_normalizer.ln();
+    if !log_normalizer.is_finite() {
+        return Err(EvaluationError::NumericalFailure(
+            "log-space posterior normalizer is not finite",
+        ));
+    }
+
+    Ok(log_weights
+        .into_iter()
+        .map(|(state_id, log_weight)| {
+            let probability = if log_weight.is_finite() {
+                (log_weight - log_normalizer).exp()
+            } else {
+                0.0
+            };
+            (state_id, probability)
+        })
+        .collect())
 }
 
 fn decision_risk(
@@ -1217,4 +1273,83 @@ mod tests {
             Err(EvaluationError::ConditionalIndependenceNotDeclared)
         ));
     }
+    #[test]
+    fn posterior_log_space_survives_underflow_across_many_valid_observations() {
+        const CHANNEL_COUNT: usize = 500;
+
+        let states = vec![
+            state(
+                "H_A",
+                0.5,
+                &[
+                    ("choose_A", 0.0),
+                    ("choose_B", 1.0),
+                    ("abstain", 0.4),
+                ],
+            ),
+            state(
+                "H_B",
+                0.5,
+                &[
+                    ("choose_A", 1.0),
+                    ("choose_B", 0.0),
+                    ("abstain", 0.4),
+                ],
+            ),
+        ];
+        let evidence_channels: Vec<EvidenceChannelModel> = (0..CHANNEL_COUNT)
+            .map(|index| EvidenceChannelModel {
+                channel_id: format!("independent_channel_{index}"),
+                outcomes: vec![
+                    outcome("signal", &[("H_A", 0.1), ("H_B", 0.2)]),
+                    outcome("other", &[("H_A", 0.9), ("H_B", 0.8)]),
+                ],
+            })
+            .collect();
+        let evidence = (0..CHANNEL_COUNT)
+            .map(|index| ObservedSignal {
+                channel_id: format!("independent_channel_{index}"),
+                outcome_id: "signal".into(),
+            })
+            .collect();
+        let world = EvaluatorWorld {
+            states,
+            evidence_channels,
+            probes: Vec::new(),
+            evidence_channels_conditionally_independent: true,
+        };
+        let task = CandidateEpisode {
+            episode_id: "long-valid-evidence-sequence".into(),
+            current_step: 0,
+            decision_deadline_step: 0,
+            remaining_probe_budget: 0.0,
+            maximum_worst_case_loss: 1.0,
+            allowed_decision_ids: vec![
+                "choose_A".into(),
+                "choose_B".into(),
+                "abstain".into(),
+            ],
+            evidence,
+            permitted_probes: Vec::new(),
+        };
+
+        // Both raw likelihood products underflow: 0.1^500 and 0.2^500.
+        // Their ratio is still representable, so log-space normalization must
+        // preserve a small, non-zero posterior for H_A instead of returning a
+        // false zero-likelihood error.
+        let result = evaluate_candidate(
+            &task,
+            &world,
+            &CandidateSubmission {
+                decision_id: "choose_B".into(),
+                requested_probe_id: None,
+            },
+        )
+        .unwrap();
+
+        assert!(result.posterior_by_state["H_A"] > 0.0);
+        assert!(result.posterior_by_state["H_A"] < 1.0e-100);
+        assert!(result.posterior_by_state["H_B"] > 0.999_999);
+    }
+
 }
