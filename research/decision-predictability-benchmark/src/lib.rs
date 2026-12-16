@@ -967,7 +967,6 @@ mod tests {
         ]
     }
 
-
     #[test]
     fn rare_probe_outcome_keeps_information_gain_finite_without_ratio_overflow() {
         let world = EvaluatorWorld {
