@@ -333,6 +333,30 @@ mod tests {
         assert!(eml_native.costs.ast_nodes > compact.costs.ast_nodes);
     }
 
+
+    #[test]
+    fn sampled_pool_retains_dominated_input_for_auditing() {
+        let report = extract_profiled_pareto(
+            "(mul 1 x)",
+            &[
+                ParetoCostProfile::compact(),
+                ParetoCostProfile::eml_native(),
+            ],
+            12,
+        )
+        .unwrap();
+
+        assert_eq!(report.sampled_candidate_count, 2);
+        assert_eq!(report.sampled_candidates.len(), 2);
+        assert_eq!(report.frontier.len(), 1);
+        assert_eq!(report.frontier[0].expression, "x");
+        assert!(report
+            .sampled_candidates
+            .iter()
+            .any(|candidate| candidate.expression == "(mul 1 x)"));
+        assert!(!report.frontier_is_complete);
+    }
+
     #[test]
     fn rejects_empty_profiles() {
         let error = extract_profiled_pareto("(ln x)", &[], 12).unwrap_err();
