@@ -98,7 +98,7 @@ impl CalibrationAssessment {
     /// Whether the current scoped calibration meets the configured metrics.
     /// This must not be used as an authorization or blanket cooperation check.
     pub fn meets_policy(&self) -> bool {
-        matches!(self.disposition, CalibrationDisposition::MeetsPolicy { .. })
+        matches!(&self.disposition, CalibrationDisposition::MeetsPolicy { .. })
     }
 }
 
