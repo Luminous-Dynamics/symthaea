@@ -11,7 +11,7 @@
 
 use std::collections::BTreeMap;
 
-use egg::{AstDepth, CostFunction, Extractor, Id, RecExpr};
+use egg::{AstDepth, CostFunction, Extractor, Id, Language, RecExpr};
 
 use super::{EgraphSpikeError, SymbolLang, parse, rewrite_rules};
 
