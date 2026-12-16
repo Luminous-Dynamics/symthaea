@@ -161,6 +161,9 @@ Candidate mechanisms:
 - existing Candle Mamba path;
 - Mamba-RS runtime using a pinned compatible checkpoint;
 - Mamba-3 architecture where a reproducible implementation/checkpoint is available;
+- **Gated DeltaNet-2**, with separate decay, erase, and write gates;
+- Kimi Delta Attention / Kimi Linear hybrid;
+- RWKV-7 "Goose" fast-weight recurrence;
 - CfC/LTC;
 - HDC associative retrieval;
 - relational/event memory;
@@ -168,6 +171,18 @@ Candidate mechanisms:
 - neural memory inspired by Titans/MIRAS;
 - bounded test-time adaptation inspired by TTT;
 - combined architectures.
+
+For fast-weight mechanisms, include controlled **memory editing** tasks rather than only next-token perplexity:
+- write a key/value association and retrieve it after unrelated interference;
+- overwrite one key without corrupting neighboring associations;
+- erase a stale or invalidated association while preserving unrelated keys;
+- distinguish global decay from targeted erase and new write;
+- test multiple near-collision keys and key/value binding swaps;
+- measure retrieval after updates, not only before updates.
+
+Use RULER, especially multi-key needle-in-a-haystack settings, as one external sequence-memory reference, alongside deterministic synthetic edit/interference fixtures. Record state size, sequence length, update FLOPs, decode throughput, and exact retrieval accuracy.
+
+Licensing is part of the benchmark manifest. The official Gated DeltaNet-2 code repository declares NVIDIA Source Code License-NC; keep it as a research comparator unless a compatible use path is separately cleared. The current RWKV-7 1.5B model release describes Apache-2.0 licensing and includes a standard Transformers-format checkpoint; verify the exact checkpoint's license before use.
 
 Important: Mamba-RS is a Rust runtime/backend, not a synonym for Mamba-3. A software port using an older Mamba checkpoint does not test the Mamba-3 architecture. Verify architecture and checkpoint compatibility before comparing.
 
@@ -189,6 +204,7 @@ Titans/MIRAS and TTT are research directions, not mandatory dependencies. Only i
 | B7 | Same model + adaptive compute router | Benefit of task-aware mechanism selection |
 | B8 | Full substrate | Combined system contribution |
 | B9 | Ablations of B8 | Which components actually matter? |
+| B10 | Same fast-weight model with shared vs. independent decay/erase/write controls | Does decoupled memory editing reduce overwrite interference? |
 
 For the memory architecture experiments, keep the answer model, prompt, tool permissions, evidence corpus, context budget, and output verifier fixed. A separate system-level comparison may use each model's strongest practical harness, but report that as a different experiment.
 
