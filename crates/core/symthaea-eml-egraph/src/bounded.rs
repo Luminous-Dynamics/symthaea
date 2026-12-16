@@ -418,7 +418,7 @@ pub fn extract_exact_bounded_pareto(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egg::{Runner, SymbolLang};
+    use egg::Runner;
 
     fn small_graph() -> (EGraph<SymbolLang, ()>, Id, bool, String) {
         let original: RecExpr<SymbolLang> = "(exp x)".parse().unwrap();
@@ -556,4 +556,44 @@ mod tests {
             .is_err()
         );
     }
+    #[test]
+    fn duplicate_grammar_operators_are_rejected() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let duplicate = BoundedExpressionGrammar {
+            unary_operators: vec![BoundedUnaryOperator::Exp, BoundedUnaryOperator::Exp],
+            ..grammar()
+        };
+        assert!(
+            extract_exact_bounded_pareto(
+                &egraph,
+                root,
+                &duplicate,
+                limits(),
+                saturated,
+                reason
+            )
+            .is_err()
+        );
+    }
+
+    #[test]
+    fn hard_resource_caps_are_enforced_before_allocation() {
+        let (egraph, root, saturated, reason) = small_graph();
+        let oversized = BoundedEnumerationLimits {
+            max_ast_nodes: MAX_BOUNDED_AST_NODES + 1,
+            ..limits()
+        };
+        assert!(
+            extract_exact_bounded_pareto(
+                &egraph,
+                root,
+                &grammar(),
+                oversized,
+                saturated,
+                reason
+            )
+            .is_err()
+        );
+    }
+
 }
