@@ -141,10 +141,7 @@ pub struct QualificationAssessment {
 
 impl NumericalVerificationReport {
     /// Ensure report identity matches the exact solver run.
-    pub fn validate_for_result(
-        &self,
-        result: &SimulationResult,
-    ) -> Result<(), VerificationError> {
+    pub fn validate_for_result(&self, result: &SimulationResult) -> Result<(), VerificationError> {
         non_empty(&self.report_id, "report_id")?;
         non_empty(&self.claim_id, "claim_id")?;
         non_empty(&self.intended_use_id, "intended_use_id")?;
@@ -163,7 +160,10 @@ impl NumericalVerificationReport {
             if !ids.insert(check.check_id.as_str()) {
                 return Err(VerificationError::DuplicateCheckId(check.check_id.clone()));
             }
-            if matches!(check.status, VerificationStatus::Pass | VerificationStatus::Fail) {
+            if matches!(
+                check.status,
+                VerificationStatus::Pass | VerificationStatus::Fail
+            ) {
                 let reference = check.evidence_ref.as_deref().ok_or_else(|| {
                     VerificationError::MissingCheckEvidence(check.check_id.clone())
                 })?;
@@ -205,9 +205,15 @@ impl NumericalVerificationReport {
                 .collect();
             if checks.is_empty() {
                 assessment.unresolved_dimensions.push(*dimension);
-            } else if checks.iter().any(|check| check.status == VerificationStatus::Fail) {
+            } else if checks
+                .iter()
+                .any(|check| check.status == VerificationStatus::Fail)
+            {
                 assessment.failed_dimensions.push(*dimension);
-            } else if checks.iter().any(|check| check.status != VerificationStatus::Pass) {
+            } else if checks
+                .iter()
+                .any(|check| check.status != VerificationStatus::Pass)
+            {
                 assessment.unresolved_dimensions.push(*dimension);
             } else {
                 assessment.satisfied_dimensions.push(*dimension);
@@ -330,14 +336,16 @@ pub fn evaluate_three_grid_gci(
         return Err(VerificationError::InvalidGciScale);
     }
     if samples.iter().any(|sample| {
-        !sample.characteristic_spacing.is_finite()
-            || sample.characteristic_spacing <= 0.0
+        !sample.characteristic_spacing.is_finite() || sample.characteristic_spacing <= 0.0
     }) || !(samples[0].characteristic_spacing > samples[1].characteristic_spacing
         && samples[1].characteristic_spacing > samples[2].characteristic_spacing)
     {
         return Err(VerificationError::InvalidGridSpacing);
     }
-    if samples.iter().any(|sample| !sample.quantity_of_interest.is_finite()) {
+    if samples
+        .iter()
+        .any(|sample| !sample.quantity_of_interest.is_finite())
+    {
         return Err(VerificationError::NonFiniteQuantity);
     }
 
@@ -352,10 +360,8 @@ pub fn evaluate_three_grid_gci(
         return Err(VerificationError::InvalidGridSpacing);
     }
 
-    let coarse_to_medium =
-        samples[0].quantity_of_interest - samples[1].quantity_of_interest;
-    let medium_to_fine =
-        samples[1].quantity_of_interest - samples[2].quantity_of_interest;
+    let coarse_to_medium = samples[0].quantity_of_interest - samples[1].quantity_of_interest;
+    let medium_to_fine = samples[1].quantity_of_interest - samples[2].quantity_of_interest;
     if coarse_to_medium == 0.0
         || medium_to_fine == 0.0
         || coarse_to_medium.is_sign_positive() != medium_to_fine.is_sign_positive()
@@ -374,10 +380,10 @@ pub fn evaluate_three_grid_gci(
         return Err(VerificationError::NonFiniteGci);
     }
 
-    let fine_gci = 100.0 * safety_factor
-        * (medium_to_fine.abs() / normalization_scale) / denominator;
-    let medium_gci = 100.0 * safety_factor
-        * (coarse_to_medium.abs() / normalization_scale) / denominator;
+    let fine_gci =
+        100.0 * safety_factor * (medium_to_fine.abs() / normalization_scale) / denominator;
+    let medium_gci =
+        100.0 * safety_factor * (coarse_to_medium.abs() / normalization_scale) / denominator;
     let asymptotic_ratio = medium_gci / (ratio_power * fine_gci);
     if !fine_gci.is_finite() || !medium_gci.is_finite() || !asymptotic_ratio.is_finite() {
         return Err(VerificationError::NonFiniteGci);
@@ -473,9 +479,18 @@ mod tests {
     fn three_grid_gci_recovers_second_order_and_asymptotic_ratio() {
         // Q(h) = 100 + 2h^2; refinement ratio is exactly two.
         let samples = [
-            GridRefinementSample { characteristic_spacing: 4.0, quantity_of_interest: 132.0 },
-            GridRefinementSample { characteristic_spacing: 2.0, quantity_of_interest: 108.0 },
-            GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 102.0 },
+            GridRefinementSample {
+                characteristic_spacing: 4.0,
+                quantity_of_interest: 132.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 2.0,
+                quantity_of_interest: 108.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 1.0,
+                quantity_of_interest: 102.0,
+            },
         ];
         let result = evaluate_three_grid_gci(&samples, 1.25, 100.0).unwrap();
         assert!((result.observed_order - 2.0).abs() < 1.0e-12);
@@ -486,45 +501,93 @@ mod tests {
     #[test]
     fn gci_rejects_wrong_grid_count() {
         let samples = [GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 1.0 }];
-        assert_eq!(evaluate_three_grid_gci(&samples, 1.25, 1.0), Err(VerificationError::InvalidGridCount));
+        assert_eq!(
+            evaluate_three_grid_gci(&samples, 1.25, 1.0),
+            Err(VerificationError::InvalidGridCount)
+        );
     }
 
     #[test]
     fn gci_rejects_non_uniform_refinement() {
         let samples = [
-            GridRefinementSample { characteristic_spacing: 4.0, quantity_of_interest: 132.0 },
-            GridRefinementSample { characteristic_spacing: 2.0, quantity_of_interest: 108.0 },
-            GridRefinementSample { characteristic_spacing: 0.75, quantity_of_interest: 103.0 },
+            GridRefinementSample {
+                characteristic_spacing: 4.0,
+                quantity_of_interest: 132.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 2.0,
+                quantity_of_interest: 108.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 0.75,
+                quantity_of_interest: 103.0,
+            },
         ];
-        assert_eq!(evaluate_three_grid_gci(&samples, 1.25, 100.0), Err(VerificationError::NonUniformRefinement));
+        assert_eq!(
+            evaluate_three_grid_gci(&samples, 1.25, 100.0),
+            Err(VerificationError::NonUniformRefinement)
+        );
     }
 
     #[test]
     fn gci_rejects_non_monotone_qoi_sequence() {
         let samples = [
-            GridRefinementSample { characteristic_spacing: 4.0, quantity_of_interest: 132.0 },
-            GridRefinementSample { characteristic_spacing: 2.0, quantity_of_interest: 138.0 },
-            GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 102.0 },
+            GridRefinementSample {
+                characteristic_spacing: 4.0,
+                quantity_of_interest: 132.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 2.0,
+                quantity_of_interest: 138.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 1.0,
+                quantity_of_interest: 102.0,
+            },
         ];
-        assert_eq!(evaluate_three_grid_gci(&samples, 1.25, 100.0), Err(VerificationError::NonMonotoneConvergence));
+        assert_eq!(
+            evaluate_three_grid_gci(&samples, 1.25, 100.0),
+            Err(VerificationError::NonMonotoneConvergence)
+        );
     }
 
     #[test]
     fn gci_requires_explicit_positive_normalization() {
         let samples = [
-            GridRefinementSample { characteristic_spacing: 4.0, quantity_of_interest: 132.0 },
-            GridRefinementSample { characteristic_spacing: 2.0, quantity_of_interest: 108.0 },
-            GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 102.0 },
+            GridRefinementSample {
+                characteristic_spacing: 4.0,
+                quantity_of_interest: 132.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 2.0,
+                quantity_of_interest: 108.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 1.0,
+                quantity_of_interest: 102.0,
+            },
         ];
-        assert_eq!(evaluate_three_grid_gci(&samples, 1.25, 0.0), Err(VerificationError::InvalidGciScale));
+        assert_eq!(
+            evaluate_three_grid_gci(&samples, 1.25, 0.0),
+            Err(VerificationError::InvalidGciScale)
+        );
     }
 
     #[test]
     fn explicit_scale_supports_zero_fine_qoi() {
         let samples = [
-            GridRefinementSample { characteristic_spacing: 4.0, quantity_of_interest: 32.0 },
-            GridRefinementSample { characteristic_spacing: 2.0, quantity_of_interest: 8.0 },
-            GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 2.0 },
+            GridRefinementSample {
+                characteristic_spacing: 4.0,
+                quantity_of_interest: 32.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 2.0,
+                quantity_of_interest: 8.0,
+            },
+            GridRefinementSample {
+                characteristic_spacing: 1.0,
+                quantity_of_interest: 2.0,
+            },
         ];
         let result = evaluate_three_grid_gci(&samples, 1.25, 1.0).unwrap();
         assert!((result.observed_order - 2.0).abs() < 1.0e-12);
@@ -533,8 +596,8 @@ mod tests {
 
     #[test]
     fn dry_run_cannot_become_verification_evidence() {
-        let result = SimulationResult::dry_run("fixture", "mock", 0.9)
-            .with_metric("deflection", 0.01, "m");
+        let result =
+            SimulationResult::dry_run("fixture", "mock", 0.9).with_metric("deflection", 0.01, "m");
         assert_eq!(
             SolverRunBinding::from_result(&result),
             Err(VerificationError::NotExternalSolverEvidence)
@@ -544,15 +607,34 @@ mod tests {
     #[test]
     fn screening_profile_can_omit_physical_validation_explicitly() {
         let result = external_result();
-        let report = report(&result, vec![
-            check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass),
-            check("solution-gci", VerificationDimension::SolutionVerification, VerificationStatus::Pass),
-        ]);
-        let assessed = report.assess(&result, &profile(vec![
-            VerificationDimension::CodeVerification,
-            VerificationDimension::SolutionVerification,
-        ])).unwrap();
-        assert_eq!(assessed.decision, QualificationDecision::CompleteForDeclaredUse);
+        let report = report(
+            &result,
+            vec![
+                check(
+                    "code-mms",
+                    VerificationDimension::CodeVerification,
+                    VerificationStatus::Pass,
+                ),
+                check(
+                    "solution-gci",
+                    VerificationDimension::SolutionVerification,
+                    VerificationStatus::Pass,
+                ),
+            ],
+        );
+        let assessed = report
+            .assess(
+                &result,
+                &profile(vec![
+                    VerificationDimension::CodeVerification,
+                    VerificationDimension::SolutionVerification,
+                ]),
+            )
+            .unwrap();
+        assert_eq!(
+            assessed.decision,
+            QualificationDecision::CompleteForDeclaredUse
+        );
         assert!(assessed.failed_dimensions.is_empty());
         assert!(assessed.unresolved_dimensions.is_empty());
     }
@@ -560,69 +642,134 @@ mod tests {
     #[test]
     fn physical_claim_remains_unresolved_without_physical_validation() {
         let result = external_result();
-        let report = report(&result, vec![
-            check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass),
-            check("solution-gci", VerificationDimension::SolutionVerification, VerificationStatus::Pass),
-        ]);
-        let assessed = report.assess(&result, &profile(vec![
-            VerificationDimension::CodeVerification,
-            VerificationDimension::SolutionVerification,
-            VerificationDimension::PhysicalValidation,
-        ])).unwrap();
+        let report = report(
+            &result,
+            vec![
+                check(
+                    "code-mms",
+                    VerificationDimension::CodeVerification,
+                    VerificationStatus::Pass,
+                ),
+                check(
+                    "solution-gci",
+                    VerificationDimension::SolutionVerification,
+                    VerificationStatus::Pass,
+                ),
+            ],
+        );
+        let assessed = report
+            .assess(
+                &result,
+                &profile(vec![
+                    VerificationDimension::CodeVerification,
+                    VerificationDimension::SolutionVerification,
+                    VerificationDimension::PhysicalValidation,
+                ]),
+            )
+            .unwrap();
         assert_eq!(assessed.decision, QualificationDecision::Unresolved);
-        assert_eq!(assessed.unresolved_dimensions, vec![VerificationDimension::PhysicalValidation]);
+        assert_eq!(
+            assessed.unresolved_dimensions,
+            vec![VerificationDimension::PhysicalValidation]
+        );
     }
 
     #[test]
     fn failed_required_dimension_contradicts_claim() {
         let result = external_result();
-        let report = report(&result, vec![
-            check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass),
-            check("solution-gci", VerificationDimension::SolutionVerification, VerificationStatus::Fail),
-        ]);
-        let assessed = report.assess(&result, &profile(vec![
-            VerificationDimension::CodeVerification,
-            VerificationDimension::SolutionVerification,
-        ])).unwrap();
+        let report = report(
+            &result,
+            vec![
+                check(
+                    "code-mms",
+                    VerificationDimension::CodeVerification,
+                    VerificationStatus::Pass,
+                ),
+                check(
+                    "solution-gci",
+                    VerificationDimension::SolutionVerification,
+                    VerificationStatus::Fail,
+                ),
+            ],
+        );
+        let assessed = report
+            .assess(
+                &result,
+                &profile(vec![
+                    VerificationDimension::CodeVerification,
+                    VerificationDimension::SolutionVerification,
+                ]),
+            )
+            .unwrap();
         assert_eq!(assessed.decision, QualificationDecision::Contradicted);
     }
 
     #[test]
     fn report_rejects_solver_output_digest_mismatch() {
         let result = external_result();
-        let mut report = report(&result, vec![
-            check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass),
-        ]);
+        let mut report = report(
+            &result,
+            vec![check(
+                "code-mms",
+                VerificationDimension::CodeVerification,
+                VerificationStatus::Pass,
+            )],
+        );
         report.binding.output_digest = "sha256:other-output".into();
-        assert_eq!(report.validate_for_result(&result), Err(VerificationError::SolverRunBindingMismatch));
+        assert_eq!(
+            report.validate_for_result(&result),
+            Err(VerificationError::SolverRunBindingMismatch)
+        );
     }
 
     #[test]
     fn report_rejects_duplicate_check_ids() {
         let result = external_result();
-        let repeated = check("same-id", VerificationDimension::CodeVerification, VerificationStatus::Pass);
+        let repeated = check(
+            "same-id",
+            VerificationDimension::CodeVerification,
+            VerificationStatus::Pass,
+        );
         let report = report(&result, vec![repeated.clone(), repeated]);
-        assert_eq!(report.validate_for_result(&result), Err(VerificationError::DuplicateCheckId("same-id".into())));
+        assert_eq!(
+            report.validate_for_result(&result),
+            Err(VerificationError::DuplicateCheckId("same-id".into()))
+        );
     }
 
     #[test]
     fn passing_or_failing_check_requires_evidence_reference() {
         let result = external_result();
-        let mut passed = check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass);
+        let mut passed = check(
+            "code-mms",
+            VerificationDimension::CodeVerification,
+            VerificationStatus::Pass,
+        );
         passed.evidence_ref = None;
         let report = report(&result, vec![passed]);
-        assert_eq!(report.validate_for_result(&result), Err(VerificationError::MissingCheckEvidence("code-mms".into())));
+        assert_eq!(
+            report.validate_for_result(&result),
+            Err(VerificationError::MissingCheckEvidence("code-mms".into()))
+        );
     }
 
     #[test]
     fn report_rejects_wrong_profile_scope() {
         let result = external_result();
-        let report = report(&result, vec![
-            check("code-mms", VerificationDimension::CodeVerification, VerificationStatus::Pass),
-        ]);
+        let report = report(
+            &result,
+            vec![check(
+                "code-mms",
+                VerificationDimension::CodeVerification,
+                VerificationStatus::Pass,
+            )],
+        );
         let mut wrong_profile = profile(vec![VerificationDimension::CodeVerification]);
         wrong_profile.validity_domain_digest = "sha256:other-domain".into();
-        assert_eq!(report.assess(&result, &wrong_profile), Err(VerificationError::ProfileScopeMismatch));
+        assert_eq!(
+            report.assess(&result, &wrong_profile),
+            Err(VerificationError::ProfileScopeMismatch)
+        );
     }
 
     #[test]
@@ -631,21 +778,32 @@ mod tests {
             VerificationDimension::CodeVerification,
             VerificationDimension::CodeVerification,
         ]);
-        assert_eq!(profile.validate(), Err(VerificationError::DuplicateRequiredDimension(
-            VerificationDimension::CodeVerification
-        )));
+        assert_eq!(
+            profile.validate(),
+            Err(VerificationError::DuplicateRequiredDimension(
+                VerificationDimension::CodeVerification
+            ))
+        );
     }
 
     #[test]
     fn incomplete_and_not_run_checks_never_satisfy_requirement() {
         let result = external_result();
         for status in [VerificationStatus::NotRun, VerificationStatus::Incomplete] {
-            let report = report(&result, vec![
-                check("solution-check", VerificationDimension::SolutionVerification, status),
-            ]);
-            let assessed = report.assess(&result, &profile(vec![
-                VerificationDimension::SolutionVerification,
-            ])).unwrap();
+            let report = report(
+                &result,
+                vec![check(
+                    "solution-check",
+                    VerificationDimension::SolutionVerification,
+                    status,
+                )],
+            );
+            let assessed = report
+                .assess(
+                    &result,
+                    &profile(vec![VerificationDimension::SolutionVerification]),
+                )
+                .unwrap();
             assert_eq!(assessed.decision, QualificationDecision::Unresolved);
         }
     }
