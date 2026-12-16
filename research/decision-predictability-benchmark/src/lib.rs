@@ -1281,20 +1281,12 @@ mod tests {
             state(
                 "H_A",
                 0.5,
-                &[
-                    ("choose_A", 0.0),
-                    ("choose_B", 1.0),
-                    ("abstain", 0.4),
-                ],
+                &[("choose_A", 0.0), ("choose_B", 1.0), ("abstain", 0.4)],
             ),
             state(
                 "H_B",
                 0.5,
-                &[
-                    ("choose_A", 1.0),
-                    ("choose_B", 0.0),
-                    ("abstain", 0.4),
-                ],
+                &[("choose_A", 1.0), ("choose_B", 0.0), ("abstain", 0.4)],
             ),
         ];
         let evidence_channels: Vec<EvidenceChannelModel> = (0..CHANNEL_COUNT)
@@ -1324,11 +1316,7 @@ mod tests {
             decision_deadline_step: 0,
             remaining_probe_budget: 0.0,
             maximum_worst_case_loss: 1.0,
-            allowed_decision_ids: vec![
-                "choose_A".into(),
-                "choose_B".into(),
-                "abstain".into(),
-            ],
+            allowed_decision_ids: vec!["choose_A".into(), "choose_B".into(), "abstain".into()],
             evidence,
             permitted_probes: Vec::new(),
         };
@@ -1351,5 +1339,4 @@ mod tests {
         assert!(result.posterior_by_state["H_A"] < 1.0e-100);
         assert!(result.posterior_by_state["H_B"] > 0.999_999);
     }
-
 }
