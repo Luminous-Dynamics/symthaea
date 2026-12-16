@@ -1180,6 +1180,13 @@ mod tests {
         claim.evidence_ids.push(source.record_id.clone());
         store.insert_record(&claim).expect("insert evidence-linked claim");
 
+        let mut summary = record_with_id("memory:summary:derived-from-claim");
+        summary.source_record_ids.push(claim.record_id.clone());
+        summary.evidence_ids.push(claim.record_id.clone());
+        store
+            .insert_record(&summary)
+            .expect("insert second-generation derived summary");
+
         let mut retain = lifecycle("lifecycle:claim:retained", MemoryLifecycleTransition::Retain);
         retain.target_record_id = claim.record_id.clone();
         retain.evidence_ids.push(source.record_id.clone());
@@ -1187,7 +1194,7 @@ mod tests {
             .append_lifecycle_event(&retain)
             .expect("append lifecycle event with evidence link");
 
-        assert_eq!(store.record_count().expect("count records"), 2);
+        assert_eq!(store.record_count().expect("count records"), 3);
         assert_eq!(store.lifecycle_event_count().expect("count events"), 1);
 
         assert!(store.erase_record(&source.record_id).expect("erase evidence root"));
