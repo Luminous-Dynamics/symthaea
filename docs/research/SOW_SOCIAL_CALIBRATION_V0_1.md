@@ -171,3 +171,20 @@ The calibration registry records externally supplied forecasts and binary outcom
 ## Configuration
 
 The default `SocialCoherence::new(config)` retains the documented default calibration policy. Callers that need different bounded scope/retention limits or different calibration thresholds can use `SocialCoherence::with_calibration_policy(config, policy)`. The constructor validates the policy before returning. Do not loosen policy thresholds merely to force a MeetsPolicy status.
+
+
+### Official Cooperation Bench leaderboard refresh — 16 December 2026
+
+The Scale Labs official full-set leaderboard currently reports:
+
+- GPT-6.3 Astra (Codex, max): 48.0% pass^3, 61.3% pass@1, mean score 0.92.
+- GPT-6.2 Astra (Codex, max): 38.67% pass^3, 57.3% pass@1, mean score 0.92.
+- Claude Fable 5.2 (Claude Code, max): 36.0% pass^3, 51.6% pass@1, mean score 0.89.
+
+The full set contains 75 tasks: 25 public and 50 held-out; each model/task has three runs. The public-set numbers are different: GPT-6.3 Astra pass^3 is 56.0% across the 25 public tasks. Do not compare the public-set result with the 75-task full-set result or use the smaller public set as the headline number.
+
+The benchmark's all-three-runs pass^3 is a useful reproducibility-oriented primary outcome for SOW, but is not a direct measure of epistemic quality. SOW should report pass^3 alongside rubric-category analysis, evidence lineage completeness, privacy and authorization failures, unnecessary message/tool costs, and uncertainty calibration.
+
+Official sources:
+- https://labs.scale.com/leaderboard/cooperation-bench
+- https://huggingface.co/datasets/ScaleAI/cooperation-bench
