@@ -2696,7 +2696,18 @@ mod tests {
                 .collect(),
         };
         let result = evaluate_policy_robust(&problem, &policy).unwrap();
-        assert!(result.worst_case_expected_loss.is_finite());
+        // Independent SciPy/HiGHS LP reference: state-wise worst-case
+        // losses are 0.60 and 0.30; weighted by the declared prior, 0.42.
+        assert!((result.worst_case_expected_loss - 0.42).abs() < WITNESS_TOLERANCE);
+        assert_eq!(result.state_witnesses.len(), 2);
+        assert!(
+            (result.state_witnesses[0].worst_case_expected_loss - 0.60).abs()
+                < WITNESS_TOLERANCE
+        );
+        assert!(
+            (result.state_witnesses[1].worst_case_expected_loss - 0.30).abs()
+                < WITNESS_TOLERANCE
+        );
         assert!(
             result
                 .state_witnesses
