@@ -28,7 +28,9 @@ State order is: left_leg[6], right_leg[6], waist[3], left_arm[7], left_hand[7], 
 
 Action order is: sonic_motion[64], left_dex3[7], right_dex3[7].
 
-The only permitted compatibility transform in this tranche is the earliest 40 rows of the 50-row prediction. There is no temporal resampling, interpolation, clipping, normalization, denormalization, or reordering. This changes the action chunk presented to HUMANO and must be recorded in every run receipt.
+The only compatibility transform implemented in this tranche is the earliest-40-row prefix of the 50-row prediction. There is no temporal resampling, interpolation, clipping, normalization, denormalization, or reordering. This changes the action chunk presented to HUMANO and must be recorded in every run receipt.
+
+**Unverified compatibility hypothesis:** the inspected public OpenLambda and HUMANO sources define the 50-row and 40-row interfaces, but did not expose a public reference implementation proving that prefix-cropping the first 40 rows is the exact transform used for the published λ₀ HUMANO leaderboard evaluation. Treat this adapter as a new, clearly labeled compatibility profile. A smoke run can establish protocol connectivity only; it cannot reproduce or substantiate λ₀'s leaderboard result. Before any confirmatory comparison, obtain the official conversion implementation or explicit source/owner confirmation and freeze the transform in the run manifest.
 
 ## Critical gate: embodiment identity
 
