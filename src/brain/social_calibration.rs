@@ -865,11 +865,20 @@ mod tests {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
             registry.resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, "evidence://1"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "evidence://1"
             ),
             Err(CalibrationError::ForecastNotFound)
         );
-        assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
     }
 
     #[test]
@@ -885,19 +894,24 @@ mod tests {
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
         assert_eq!(
-            registry.resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, " "
-            ),
+            registry.resolve_forecast("self", "target-a", "navigation/v1", "decision-1", true, " "),
             Err(CalibrationError::EmptyOutcomeEvidenceRef)
         );
         assert!(registry.summary("self", "target-a", "navigation/v1").is_none());
 
         registry
             .resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, "sha256:outcome-1"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:outcome-1",
             )
             .unwrap();
-        let summary = registry.summary("self", "target-a", "navigation/v1").unwrap();
+        let summary = registry
+            .summary("self", "target-a", "navigation/v1")
+            .unwrap();
         assert_eq!(summary.observations, 1);
         assert!((summary.brier_score - 0.01).abs() < 1e-12);
         assert_eq!(
@@ -914,12 +928,22 @@ mod tests {
             .unwrap();
         registry
             .resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, "sha256:shared"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:shared",
             )
             .unwrap();
         assert_eq!(
             registry.resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, "sha256:other"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:other"
             ),
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
@@ -929,11 +953,22 @@ mod tests {
             .unwrap();
         assert_eq!(
             registry.resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-2", true, "sha256:shared"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-2",
+                true,
+                "sha256:shared"
             ),
             Err(CalibrationError::DuplicateOutcomeEvidenceRef)
         );
-        assert!(registry.summary("self", "target-a", "navigation/v1").unwrap().observations == 1);
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .unwrap()
+                .observations
+                == 1
+        );
     }
 
     #[test]
@@ -955,7 +990,12 @@ mod tests {
         );
         registry
             .resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision-1", true, "sha256:one"
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:one",
             )
             .unwrap();
         registry
@@ -981,7 +1021,12 @@ mod tests {
         let long_ref = "r".repeat(MAX_OUTCOME_EVIDENCE_REF_BYTES + 1);
         assert_eq!(
             registry.resolve_forecast(
-                "self", "target-a", "navigation/v1", "decision", true, &long_ref
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision",
+                true,
+                &long_ref
             ),
             Err(CalibrationError::OutcomeEvidenceRefTooLong)
         );
