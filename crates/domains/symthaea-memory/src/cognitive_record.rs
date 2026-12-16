@@ -148,6 +148,9 @@ pub enum MemoryLifecycleState {
 pub enum MemoryLifecycleTransition {
     Retain,
     Contest { conflicting_record_id: String },
+    /// Resolve a contested record using a separately retained evidence artifact.
+    /// This changes memory lifecycle status, not the objective truth of the claim.
+    ResolveConflict { resolution_evidence_id: String },
     Supersede { replacement_record_id: String },
     Retract { reason: String },
     Expire { reason: String },
@@ -219,6 +222,9 @@ impl MemoryLifecycleEvent {
                 }
                 Ok(())
             }
+            MemoryLifecycleTransition::ResolveConflict { resolution_evidence_id } => {
+                validate_non_empty("resolution_evidence_id", resolution_evidence_id)
+            }
             MemoryLifecycleTransition::Supersede { replacement_record_id } => {
                 validate_non_empty("replacement_record_id", replacement_record_id)?;
                 if replacement_record_id == &self.target_record_id {
@@ -244,7 +250,8 @@ impl MemoryLifecycleEvent {
 
         match (&self.transition, current) {
             (Transition::Retain, State::Staged) => Ok(State::Retained),
-            (Transition::Contest { .. }, State::Staged | State::Retained) => Ok(State::Contested),
+            (Transition::Contest { .. }, State::Staged | State::Retained | State::Contested) => Ok(State::Contested),
+            (Transition::ResolveConflict { .. }, State::Contested) => Ok(State::Retained),
             (Transition::Supersede { .. }, State::Staged | State::Retained | State::Contested) => {
                 Ok(State::Superseded)
             }
@@ -461,6 +468,11 @@ mod tests {
             conflicting_record_id: "memory:observation:002".into(),
         });
         assert_eq!(contest.apply_to(MemoryLifecycleState::Retained), Ok(MemoryLifecycleState::Contested));
+
+        let resolve = lifecycle(MemoryLifecycleTransition::ResolveConflict {
+            resolution_evidence_id: "evidence:adjudication:001".into(),
+        });
+        assert_eq!(resolve.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Retained));
 
         let supersede = lifecycle(MemoryLifecycleTransition::Supersede {
             replacement_record_id: "memory:observation:003".into(),
