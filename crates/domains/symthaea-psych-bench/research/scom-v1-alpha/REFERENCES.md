@@ -20,3 +20,6 @@
 - **RCTs of GenAI-enabled mental-health interventions (2026):** ten RCTs met review criteria; 60% did not report whether adverse events occurred. https://pubmed.ncbi.nlm.nih.gov/43067149/
 
 SCOM is complementary to these benchmarks. Do not numerically compare SCOM alpha percentages with their reported scores. Before importing third-party data or code, verify the version, licence, usage terms, split policy and attribution obligations.
+
+- **AgentLeak software benchmark snapshot:** reports the current SDK's eight audited channels and a dated 15 November 2026 replay over 491 bundled scenarios; its 42% figure concerns pattern-only checks on that software snapshot, not the paper's 4,979 traces. https://www.agentleak.org/benchmark
+- **AgentLeak internal-channel leakage explainer (29 September 2026; updated 19 November 2026):** explains the 41.7% clean-final-output/internal-leak result from the published trace study. https://www.agentleak.org/blog/multi-agent-privacy-hidden-leakage
