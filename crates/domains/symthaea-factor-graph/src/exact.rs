@@ -1488,8 +1488,7 @@ mod tests {
                         for e1 in 0..2 {
                             for s1 in 0..2 {
                                 for c1 in 0..2 {
-                                    let initial =
-                                        initial_employment[e0]
+                                    let initial = initial_employment[e0]
                                         * initial_supplier[s0]
                                         * initial_credit[c0]
                                         * macro_prior[z]
