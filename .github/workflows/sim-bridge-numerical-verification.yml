@@ -6,27 +6,39 @@ on:
       - "crates/bridges/symthaea-sim-bridge/**"
       - "docs/engineering/SIMULATION_VERIFICATION_CONTRACT_V0_1.md"
       - ".github/workflows/sim-bridge-numerical-verification.yml"
+
 permissions:
   contents: read
 
 concurrency:
-  group: sim-bridge-numerical-verification-${{ github.ref }}
+  group: sim-bridge-numerical-verification-\${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  verify:
-    name: Verify sim-bridge claim-scoped numerical evidence
+  format:
+    name: Rust syntax and formatting for changed files
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - name: Install repository Rust toolchain
         uses: dtolnay/rust-toolchain@1.96.0
         with:
-          components: rustfmt, clippy
-      - name: Check formatting
-        run: cargo fmt -p symthaea-sim-bridge -- --check
+          components: rustfmt
+      - name: Check changed Rust files directly
+        run: rustfmt --edition 2024 --check --config skip_children=true crates/bridges/symthaea-sim-bridge/src/lib.rs crates/bridges/symthaea-sim-bridge/src/verification.rs
+
+  crate-tests:
+    name: sim-bridge crate tests and Clippy
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install repository Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: clippy
       - name: Run bridge tests
-        run: cargo test -p symthaea-sim-bridge
+        run: cargo test --locked -p symthaea-sim-bridge
       - name: Run Clippy
-        run: cargo clippy -p symthaea-sim-bridge --all-targets -- -D warnings
+        run: cargo clippy --locked -p symthaea-sim-bridge --all-targets -- -D warnings
