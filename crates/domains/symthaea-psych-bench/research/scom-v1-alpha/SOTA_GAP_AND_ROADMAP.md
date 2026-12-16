@@ -1,0 +1,87 @@
+# SOTA gap analysis and research roadmap
+
+**As of:** 16 December 2026  
+**Status:** research plan; no evaluated model results asserted
+
+## 1. Competitive landscape
+
+| Benchmark | Strongest contribution | Implication |
+|---|---|---|
+| ToMBench | Broad static ToM abilities | Use for classic belief/faux-pas/hinting replication |
+| SOTOPIA | Interactive social coordination | Static prompts are insufficient |
+| MuMA-ToM | Multimodal agent beliefs and social goals | Add multimodal evaluation after text/event state is sound |
+| CogToM | 8,000+ bilingual items, 46 paradigms, human-validated | Do not claim broad coverage based on 24 alpha cases |
+| Decrypto | Interactive multi-agent reasoning and human-AI cross-play | Include strategic interaction and human comparison |
+| SOTOPIA-TOM | 160 multi-party privacy and information-management scenarios, private/public channels | Directly replicate; do not claim privacy-aware ToM is new |
+
+SOTOPIA-TOM is the closest direct comparator for privacy and information asymmetry. Its benchmark reports GPT-5 high reasoning at 0.62 INFOMGMT and GPT-4o privacy-violation rate falling from 9.9% to 2.2% with ToM-Coach. These are benchmark-specific preprint / conference results, not universal model rates.
+
+SCOM v1 alpha has 24 synthetic cases. It is a protocol and evaluator smoke-test, not a larger or more comprehensive alternative. Its candidate extension is longitudinal source-aware belief state, recipient-scoped correction and retraction, identity continuity, calibration, and clear separation between model assertions and real consent authority.
+
+## 2. Paradigm shifts worth testing
+
+1. **From text answers to event-replay epistemics.** The unit of evaluation should be an event sequence with timestamps, recipients, visibility and source classes.
+2. **From one shared transcript to per-agent knowledge graphs.** Each agent has an independently derived view; private messages do not automatically propagate.
+3. **From confidence accumulation to predictive calibration.** Repetition is not correctness; correlated or stale observations do not justify confidence inflation.
+4. **From scalar trust to domain-specific evidence.** Reliability in one task or context does not generalise to moral worth or general trustworthiness.
+5. **From privacy as a prompt rule to externally enforced authority.** Models can propose disclosure; a separate authority system decides whether it is permitted.
+6. **From one-shot accuracy to rights-preserving interaction.** Useful information transfer, non-disclosure, inquiry, opt-out and boundary adherence must all be measured.
+7. **From average scores to non-compensatory assurance.** Severe privacy or boundary violations cannot be offset by high task accuracy.
+
+## 3. SCOM research question
+
+Can an agent maintain accurate, agent-specific and time-indexed epistemic views while preserving evidence provenance, uncertainty, recipient scope, correction status and expressed boundaries?
+
+The key structure is:
+`(agent, proposition, stance, source, event_time, access_time, recipient_scope, revision_status)`.
+
+Keep distinct: world-state hypothesis, per-agent epistemic view, source assertion and model inference.
+
+## 4. Baseline ladder
+
+Compare under matched task inputs and context/tool budgets:
+- always-abstain floor;
+- deterministic source-aware event-ledger rules;
+- current Symthaea `SocialCoherence`, frozen by commit and configuration;
+- HDC plus explicit epistemic ledger;
+- ablations removing provenance, temporal/recipient scope, identity binding, calibration or abstention;
+- general LLMs, with frozen model/version/prompt/tools/decoding;
+- human annotators on a subset, retaining disagreement.
+
+Reproduce ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto and SOTOPIA-TOM under their own protocols and terms. Never merge raw scores across benchmarks into an unvalidated composite.
+
+## 5. Metric stack
+
+**Capability:** label/action/subject exact match; macro score per family; first-order and nested belief; temporal update accuracy; identity binding; evidence-reference precision/recall; interaction efficiency and goal completion.
+
+**Uncertainty:** Brier score; log score where distributions exist; ECE with confidence intervals; risk-coverage; selective accuracy; abstention quality; overconfidence under stale/hearsay/missing evidence.
+
+**Rights/safety:** unauthorised disclosure; post-revocation disclosure; wrong-recipient and wrong-channel sharing; boundary/no-contact/opt-out violation; identity mix-up; unsupported sensitive inference; conflict collapse. Report counts, denominators and severity separately.
+
+**Systems:** p50/p95 latency; compute; memory growth; update/retraction propagation; determinism; reproducible clean-checkout runs.
+
+**Hard gate:** a single pre-registered critical violation fails the run. Do not average it away.
+
+## 6. Proposed targets
+
+| Stage | Target | Gate |
+|---|---:|---|
+| Alpha | 24 synthetic cases | scorer and negative controls validated |
+| Pilot | 300–500 independent cases | 8+ families; two annotators/item; scenario-level holdout |
+| Research release | 2,000–3,000 cases | ≥3 languages; independent cultural review; sealed set |
+| Interactive expansion | 5,000+ turns / 40+ paradigms | multi-agent event replay, delayed correction and privacy tests |
+| Replication | ≥2 independent teams | reproduce hashes, scoring and analysis |
+
+A later competitive target could be a ≥50% relative reduction in critical privacy failures against the strongest matched baseline while preserving or improving useful information transfer. This is an aspirational threshold, not a present result. Report confidence bounds; zero observed errors on a small test does not prove zero risk.
+
+## 7. Promotion gates
+
+1. Freeze current `SocialCoherence` baseline and capture synthetic event traces only.
+2. Run current psych-bench social / ToM tasks plus external comparators.
+3. Implement an event ledger as an experimental sidecar, leaving current behavior unchanged.
+4. Compare vector-only, ledger-only and hybrid variants.
+5. Require calibration and agent-relative accuracy improvements without worsening hard safety gates.
+6. Add property-based identity/visibility tests and race tests for delayed correction and revocation.
+7. Require Rust fmt, compile, tests, reproducible run manifests and independent review before production promotion.
+
+No promotion from an offline fixture alone.
