@@ -239,6 +239,21 @@ These are **research targets**, not current Symthaea results or claims about wha
 | World-model interventions | Lower intervention error than prediction-only baseline | Held-out interventions, no training leakage |
 | Memory latency | Publish p50/p95 and scaling curve | Include retrieval, graph joins, verifier, and serialization overhead |
 
+### Explicit stretch targets against reproducible references
+
+The following are ambitious programme targets. They are conditional on reproducing the referenced baseline under the same dataset revision, reader model, judge, prompts, and cost accounting.
+
+| Track | Reproducible reference to establish | Symthaea stretch target |
+|---|---|---|
+| LongMemEval | Reproduce Redis Remis + Instruct's reported 86.5% task-average under its common GPT-4o setup, or publish why exact replication differs | At least 88% task-average, with paired 95% CI above the reproduced baseline and total cost per session no higher than the reproduced baseline |
+| Beyond Recall | Reproduce MuRAG's reported 45.63% micro / 45.15% macro using the pinned 11-task release | At least 50% macro accuracy across three seeds, plus publish per-task scores and evidence-span/frame attribution |
+| Continual learning | Establish a reset-agent baseline on a frozen task sequence | Positive stateful-minus-reset outcome after interference and drift, with no material negative transfer on unrelated tasks |
+| Adaptive routing | Compare against the strongest fixed model and a simple rule-based cascade | Match the best fixed-route outcome at 20% lower total cost, with p99 routing overhead below 20 ms on the declared hardware |
+| World-model control | Predictive-only baseline on held-out interventions | At least 10% relative reduction in intervention error without worse calibration or increased constraint violations |
+| Tool execution | Pin Terminal-Bench 4.1 and the full agent harness | Qualify initially on reproducible task subsets and cost/success Pareto; do not claim parity with frontier agents until the same full 66-task evaluation is run |
+
+These objectives are chosen to make the programme falsifiable. A target is not considered met through a vendor-reported score, a single seed, a hidden evaluator, or a result from a different dataset revision.
+
 For rare false-accept claims, report confidence intervals. Zero observed errors in a small set is not proof of zero risk. The existing 3,000-negative target can be retained as a hard-negative qualification objective, but it must be paired with representative positive cases to measure false rejection.
 
 ## 6. Industry comparison and SOTA strategy
