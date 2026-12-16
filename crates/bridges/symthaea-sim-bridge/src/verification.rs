@@ -92,11 +92,11 @@ impl SolverRunBinding {
     fn matches_result(&self, result: &SimulationResult) -> bool {
         self.request_id == result.request_id
             && result.evidence.mode == ExecutionMode::ExternalSolver
-            && result.evidence.backend.as_deref() == Some(&self.backend)
-            && result.evidence.solver_version.as_deref() == Some(&self.solver_version)
-            && result.evidence.input_digest.as_deref() == Some(&self.input_digest)
-            && result.evidence.output_digest.as_deref() == Some(&self.output_digest)
-            && result.evidence.parser_version.as_deref() == Some(&self.parser_version)
+            && result.evidence.backend.as_deref() == Some(self.backend.as_str())
+            && result.evidence.solver_version.as_deref() == Some(self.solver_version.as_str())
+            && result.evidence.input_digest.as_deref() == Some(self.input_digest.as_str())
+            && result.evidence.output_digest.as_deref() == Some(self.output_digest.as_str())
+            && result.evidence.parser_version.as_deref() == Some(self.parser_version.as_str())
     }
 }
 
