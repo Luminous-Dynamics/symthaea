@@ -688,7 +688,7 @@ mod tests {
             binary_operators: vec![BoundedBinaryOperator::Eml],
         };
         let limits = BoundedEnumerationLimits {
-            max_ast_nodes: 6,
+            max_ast_nodes: 7,
             max_ast_depth: 4,
             max_generated_terms: 10_000,
         };
