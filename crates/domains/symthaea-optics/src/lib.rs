@@ -16,6 +16,9 @@
 //! - First-order sampled-camera imaging quality: diffraction, pixel aperture,
 //!   motion blur, sensor Nyquist and an idealized MTF budget. This is not
 //!   measured camera SFR and does not claim ISO 12233 conformity.
+//! - Rolling-shutter row midpoint timing, constant image-plane-velocity
+//!   correction and first-order timing covariance. This is not a full
+//!   rolling-shutter pose/bundle-adjustment model.
 
 pub mod geometric;
 pub mod imaging_quality;
