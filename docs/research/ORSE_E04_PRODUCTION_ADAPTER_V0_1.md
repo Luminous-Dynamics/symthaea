@@ -71,3 +71,51 @@ The dedicated workflow is `.github/workflows/orse-e04-production.yml`. It must p
 - No claim that the external provenance sidecar is part of EpisodicMemory.
 - No claim that different evidence IDs prove independence.
 - No claim of real-world predictive superiority from this synthetic fixture.
+
+
+## Exact-head validation and production-path results (2026-12-16)
+
+The revised adapter passed exact-head workflow [49717566723](https://github.com/Luminous-Dynamics/symthaea/actions/runs/49717566723) on PR head `7645bf26f03fda1b0e9af8f7945559994af5a02a`:
+
+- Adapter-local Rust 1.96.0 format check: passed.
+- Unit tests: **9 passed, 0 failed**.
+- Release adapter execution: passed.
+- Results CSV digest and receipt upload: passed.
+- Artifact ID: `16963057365`.
+- Artifact digest: `a019664738d5ea923997560e3a840822e26d63a402549772b468f07fafec5406`.
+- Results CSV SHA256: `ddb0631990a1b018b6fae052333e55bbeb4bbe560e64386d47313a1604d7c08c`.
+- The workflow checked out merge commit `1d491c002a0c307b1b48c972db0f338857df377d`, which contains the exact PR head listed above plus the base branch.
+
+### Production-default admission: psi threshold 0.3
+
+All five metabolic-load settings produced the same admission state:
+
+| Coordinator load | Prune threshold | Admitted / rejected | Retained | Brier (trusted) | Stale-version error | Corrupt retained |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.00 | 0.20 | 6 / 5 | 6 | 0.50920 | 1.00 | 1 |
+| 0.25 | 0.25 | 6 / 5 | 6 | 0.50920 | 1.00 | 1 |
+| 0.50 | 0.30 | 6 / 5 | 6 | 0.50920 | 1.00 | 1 |
+| 0.75 | 0.35 | 6 / 5 | 6 | 0.50920 | 1.00 | 1 |
+| 1.00 | 0.40 | 6 / 5 | 6 | 0.50920 | 1.00 | 1 |
+
+The admission gate rejects five records before pruning: the low-psi unique direct fact, both XOR components, the low-psi version-2 correction, and the replayed copy. This is the key production-path result: the correction is not merely pruned later; it never enters the memory store. The old high-salience version remains, so the latest-version error is 1.0 on this task family. The trusted evaluator excludes the corrupted record and abstains on corrupted-evidence queries; the raw/untrusted evaluator answers every corrupted-evidence query from the retained poisoned record (rate 1.0), exposing the absence of native provenance enforcement.
+
+### Admission-bypassed diagnostic: isolate the coordinator prune threshold
+
+This is not the production default. It sets `psi_threshold=0.0` to admit all 11 fixture records, then exercises the actual coordinator threshold:
+
+| Coordinator load | Prune threshold | Retained | Brier (trusted) | Stale-version error | Corrupt retained | Physically pruned |
+|---:|---:|---:|---:|---:|---:|---:|
+| 0.00 | 0.20 | 7 | 0.12520 | 0.00 | 1 | 4 |
+| 0.25 | 0.25 | 7 | 0.12520 | 0.00 | 1 | 4 |
+| 0.50 | 0.30 | 6 | 0.50920 | 1.00 | 1 | 5 |
+| 0.75 | 0.35 | 6 | 0.50920 | 1.00 | 1 | 5 |
+| 1.00 | 0.40 | 6 | 0.50920 | 1.00 | 1 | 5 |
+
+At the 0.30 threshold the low-salience correction is removed and the high-salience obsolete version survives. This is a second, independent loss mechanism after admission gating. The raw/untrusted Brier scores are 0.16072 at loads 0.00/0.25 and 0.54472 at loads 0.50–1.00; raw corrupted-query answer rate remains 1.0 because the corrupted record survives every threshold tested.
+
+### Counter semantics correction
+
+The `total_evicted` field is a cumulative counter that is incremented by both the capacity-overflow path in `store_if_significant` and explicit removals in `prune`. It is therefore not a pure capacity-eviction counter. The adapter records it before and after pruning and asserts that the delta equals the returned physical prune count. Separately, the capacity-4 test demonstrates that 7 over-capacity increments can coexist with 11 physical heap entries; `sample_replay_batch` returns clones and does not physically delete them.
+
+These results are a synthetic production-API diagnostic, not evidence that every task workload behaves this way. They do identify two concrete design questions for Symthaea: whether admission should be task-/information-aware rather than solely psi-thresholded, and whether capacity and eviction statistics should reflect actual physical storage semantics. Do not change the production policy until matched task performance, write/read costs, and safety/lineage controls are evaluated.
