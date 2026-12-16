@@ -75,6 +75,27 @@ These are useful epistemic and scientific-integrity primitives. However:
 | Cross-session memory | `symthaea-memory` | Adapters and write/read integration with canonical communication types |
 | Language realization | Broca | Independent proposition-level verification and claim-to-text trace |
 
+## 2.1 Confirmed integration seam
+
+The memory and communication layers are not currently joined at the crate boundary:
+
+- `crates/domains/symthaea-memory/Cargo.toml` does not declare `symthaea-communication` as a dependency.
+- The inspected source files in `symthaea-memory` contain no direct use of `SignalObservation`, `MeaningHypothesis`, or `CommunicationResult`.
+- `SemanticEntry` stores an HDC vector, a cognitive-cycle timestamp, optional category, prediction error, and encoding confidence. It does not store a typed proposition, evidence IDs, source lineage, or valid-time interval.
+- `ConversationTurn` stores turn number, role, content, Φ, and a UTC creation timestamp. It does not directly bind the turn to a communication observation or grounded event.
+- `CausalLearning` records an action, outcome, a before/after Φ value, a pattern, and a timestamp; it does not carry an evidence or verification receipt reference.
+- `GraduationEvent` carries an HDC content vector, label, source, survival/activation signals, and a single `is_verified` boolean. That boolean is too coarse to replace a typed verification receipt with verifier identity, scope, checks, evidence, and outcome.
+
+This is the first high-value seam. The goal is not to discard these working memory mechanisms. It is to make their durable records point to typed, evidence-carrying communication objects and to preserve the memory-specific lifecycle.
+
+### Minimal adapter direction
+
+1. Add a versioned memory-event record or reference that points to existing communication object IDs and records session/episode association, record time, valid time, and lifecycle status.
+2. Preserve HDC vector indexes as derived retrieval indexes. Store the stable source/object ID beside each index entry.
+3. Replace boolean-only verification semantics at the memory boundary with a reference to a typed VerificationReceipt or equivalent existing evidence result. Keep any compatibility boolean as a derived view, never the authoritative record.
+4. Use SQLite transactions to commit the memory-event reference and associated index metadata consistently.
+5. Add a fixture migration test before changing persisted schemas.
+
 ## 3. Architecture implication
 
 Use three layers rather than a monolithic new schema:
