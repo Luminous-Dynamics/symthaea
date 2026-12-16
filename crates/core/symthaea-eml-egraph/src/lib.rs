@@ -1,3 +1,4 @@
+pub mod bounded;
 pub mod pareto;
 
 use egg::{rewrite as rw, *};
