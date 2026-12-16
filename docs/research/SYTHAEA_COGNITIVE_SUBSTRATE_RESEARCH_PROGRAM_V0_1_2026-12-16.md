@@ -141,7 +141,7 @@ This inventory is based on the public repository tree and source files at the br
 4. The realizer explicitly distinguishes `HeuristicsPassed` from `SemanticVerified`, and documents that no independent proposition-level semantic parser is yet connected. Preserve this distinction.
 5. Its model-backed test is dependent on a locally pinned model directory and can skip when assets are absent. It should be treated as a model smoke/conformance path, not as an external language-quality leaderboard.
 6. The legacy Mamba code in `mamba.rs` / `mamba_model.rs` is documented as a Candle Mamba implementation around a Mamba-130M checkpoint. The addition of a Rust Mamba runtime does not make it Mamba-3. Mamba-3 should be a separately evaluated model-family candidate.
-7. `symthaea-memory` currently does not depend on `symthaea-communication`; its semantic, conversation, and graduation records do not directly carry the communication layer's evidence-linked typed objects. This is a confirmed integration seam, not an assumed existing capability.
+7. At the audited base revision, `symthaea-memory` did not depend on `symthaea-communication`; the research branch now adds a one-way dependency and an additive evidence-linked record/SQLite-store prototype. Existing semantic, conversation, and coordinator write paths still do not use that store. This remains an integration seam, not a completed end-to-end capability.
 
 The immediate lesson: build on the existing memory and communication work. Avoid adding a new competing memory store or a second untyped concept graph until an inventory demonstrates a specific missing capability.
 
