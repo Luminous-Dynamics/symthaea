@@ -172,3 +172,6 @@ For small instances, use bounded exact enumeration or a qualified sparse/ILP sol
 5. use the discrepancy between sampler, exact oracle and measured downstream cost to improve the next search policy.
 
 This is not a new claim of novelty by itself; e-boost already combines heuristic pruning and exact solving for DAG costs. Our potential contribution is a multiobjective EML-specific study that exposes unsupported Pareto points, preserves exactness/saturation scope, and evaluates whether structural, DAG, pattern, and measured objectives select different expressions.
+
+
+The bounded module now implements a weighted Chebyshev selector over its exact/partial bounded frontier. On the synthetic three-vector fixture, a component-wise ideal reference and positive weights select the unsupported point B that the positive weighted-sum profiles cannot select. The selector's result inherits the report's exactness flags. This is a finite-candidate demonstration, not a universal global Pareto optimizer.
