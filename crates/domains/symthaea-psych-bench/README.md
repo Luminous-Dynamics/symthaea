@@ -137,6 +137,7 @@ This is a benchmark/evaluator package only; it does not change production cognit
 
 - Protocol and task inventory: [research/scom-v1-alpha/README.md](research/scom-v1-alpha/README.md)
 - Threat model: [research/scom-v1-alpha/THREAT_MODEL.md](research/scom-v1-alpha/THREAT_MODEL.md)
+- Interactive event replay: [research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md](research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md)
 - SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
 
 Run the synthetic test suite from the repository root:
