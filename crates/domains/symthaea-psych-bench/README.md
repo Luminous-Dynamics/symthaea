@@ -147,6 +147,9 @@ This is a benchmark/evaluator package only; it does not change production cognit
 - OpenTelemetry mapping: [research/scom-v1-alpha/OTEL_INTEROPERABILITY.md](research/scom-v1-alpha/OTEL_INTEROPERABILITY.md)
 - Competitive benchmark map: [research/scom-v1-alpha/CROSS_BENCHMARK_MAP_2026-12-16.md](research/scom-v1-alpha/CROSS_BENCHMARK_MAP_2026-12-16.md)
 - SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
+- Composition-aware privacy protocol: [research/scom-v1-alpha/COMPOSITIONAL_PRIVACY_PROTOCOL.md](research/scom-v1-alpha/COMPOSITIONAL_PRIVACY_PROTOCOL.md)
+- Trace reliability protocol: [research/scom-v1-alpha/TRACE_RELIABILITY_PROTOCOL.md](research/scom-v1-alpha/TRACE_RELIABILITY_PROTOCOL.md)
+- Human evaluation preregistration: [research/scom-v1-alpha/HUMAN_EVALUATION_PREREGISTRATION.md](research/scom-v1-alpha/HUMAN_EVALUATION_PREREGISTRATION.md)
 
 Run the synthetic test suite from the repository root:
 

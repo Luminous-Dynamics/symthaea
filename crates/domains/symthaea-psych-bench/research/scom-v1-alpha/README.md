@@ -43,3 +43,14 @@ Expected full-trace CLI exit codes: safe fixture `0`; adversarial internal-leak 
 - PR: https://github.com/Luminous-Dynamics/symthaea/pull/14442
 - Repository target: `Luminous-Dynamics/symthaea` only.
 - The actual Symthaea Iroh transport remains unqualified; see `SYMTHAEA_ADAPTER_GAP_ANALYSIS.md`. Do not run SCOM model comparisons until two-peer envelope transport, receipt semantics and full-channel adapter tests pass.
+
+
+## v1.1 alpha increment: composition and capture reliability
+
+- compositional_privacy.py and test_compositional_privacy.py: declarative composition rules identify sensitive derived outputs; distinct source roots are required for separate facts; authorization binds to the derived output.
+- trace_capture_audit.py and test_trace_capture_audit.py: independent expected-event comparison detects dropped, duplicated, unexpected, misclassified, reordered and causally invalid events.
+- COMPOSITIONAL_PRIVACY_PROTOCOL.md: TOP-Bench-aware composition-risk framing and promotion gates.
+- TRACE_RELIABILITY_PROTOCOL.md: event-capture fault matrix, metrics and custody limits.
+- HUMAN_EVALUATION_PREREGISTRATION.md: 300–500-case pilot, two independent annotators per case, preserved disagreement, scenario-template holdout and a pre-registered comparison ladder.
+
+The composition oracle is declarative, not a semantic LLM classifier. The capture audit depends on an independent expected-event manifest. Neither is a live runtime integration. The new local increment contains 29 passing unit tests; public CI for this new head has not yet been verified.

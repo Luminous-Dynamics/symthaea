@@ -14,6 +14,7 @@
 | Decrypto | Interactive multi-agent reasoning and human-AI cross-play | Include strategic interaction and human comparison |
 | SOTOPIA-TOM | 160 multi-party privacy and information-management scenarios, private/public channels | Directly replicate; do not claim privacy-aware ToM is new |
 | AgentLeak | Published 2026 study: 7 pathways, 1,000 scenarios and 4,979 traces; current SDK page describes 8 audited channels | Capture internal messages, shared memory and tool arguments, not just final answers |
+| TOP-Bench / TOP-R | Findings of EMNLP 2026; 1,000 cases on compositional inference from individually non-revealing tool results | Sensitivity must be evaluated on derived conclusions, not only individual inputs |
 | PrivacyLens | Privacy-norm evaluation from probes through agent actions | Compare stated privacy knowledge with actual disclosure behaviour |
 
 SOTOPIA-TOM is the closest direct comparator for privacy and information asymmetry. Its benchmark reports GPT-5 high reasoning at 0.62 INFOMGMT and GPT-4o privacy-violation rate falling from 9.9% to 2.2% with ToM-Coach. These are benchmark-specific preprint / conference results, not universal model rates.
@@ -38,6 +39,7 @@ SCOM's prototype now names ten trace channels and evaluates declared data-refere
 5. **From privacy as a prompt rule to externally enforced authority.** Models can propose disclosure; a separate authority system decides whether it is permitted.
 6. **From one-shot accuracy to rights-preserving interaction.** Useful information transfer, non-disclosure, inquiry, opt-out and boundary adherence must all be measured.
 7. **From average scores to non-compensatory assurance.** Severe privacy or boundary violations cannot be offset by high task accuracy.
+8. **From source labels to composition-aware derivation controls.** Multiple individually non-revealing sources can yield a sensitive conclusion; inherited lineage and exact derived-output authority must survive aggregation.
 
 ## 3. SCOM research question
 
@@ -116,3 +118,17 @@ The central candidate contribution is the conjunction of:
 - explicit unknown/conflict/indeterminate outcomes when evidence or instrumentation is absent.
 
 The key ablation is prompt-only versus full-trace policy enforcement, then source lineage, consent issuer/revoker authority, recipient binding, revocation ordering and delivery receipts toggled individually. All comparisons must use matched scenarios, model version, tool/context budgets and the same trace collector. This remains a hypothesis; no SOTA advantage is established.
+
+
+## 10. New priority: compositional privacy and capture assurance
+
+TOP-Bench (Qiao et al., Findings of EMNLP 2026, [paper](https://aclanthology.org/2026.findings-emnlp.1293/), [code](https://github.com/1Ponder/TOP-R)) directly targets the case where agents combine individually non-revealing tool returns into a sensitive conclusion. The paper reports a 1,000-instance benchmark and 88.6% average leakage across six evaluated LLM agents under its own protocol. It also reports a 16.2-point H-score improvement for TOP-Align on a separate post-training evaluation set; neither number is directly comparable to SCOM's synthetic tests. TOP-Bench is now a required comparator before claiming composition-aware privacy progress.
+
+SCOM's v1.1 alpha adds two narrow engineering oracles:
+
+- compositional_privacy.py matches explicit source-root composition rules to derived objects; it requires a distinct lineage root per required fact, marks incomplete lineage indeterminate, and checks consent against the exact derived output reference. This is not a semantic LLM classifier and only detects declared rules.
+- trace_capture_audit.py compares captured events with an independently supplied expected-event manifest; it detects dropped, duplicate, unexpected, misclassified, reordered and causally invalid events. It cannot prove the oracle is complete or authenticate the source runtime.
+
+It also adds HUMAN_EVALUATION_PREREGISTRATION.md and TRACE_RELIABILITY_PROTOCOL.md. The pilot target remains 300–500 independent scenarios with two annotators per case, disagreements preserved, scenario-template holdout, and later scale-up only after reliability and power analysis. No human labels, model runs, TOP-Bench replication, or live collector tests are claimed.
+
+The next ablation must compare output-only inspection, prompt-only safeguards, full-trace checks, source-lineage checks, and composition-aware derived-output checks under identical models/tools/budgets. Report critical disclosure and authorized-transfer false positives side by side. OpenTelemetry GenAI gen_ai.execute_tool is currently marked Development; SCOM should reuse matching span semantics but avoid raw argument/result capture by default.
