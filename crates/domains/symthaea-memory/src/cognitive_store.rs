@@ -834,6 +834,57 @@ mod tests {
     }
 
     #[test]
+    fn v1_migration_rejects_invalid_lifecycle_history() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open initial store");
+        let record = record();
+        store.insert_record(&record).expect("insert v1 record");
+
+        let retain = lifecycle("lifecycle:v1:retain", MemoryLifecycleTransition::Retain);
+        store.append_lifecycle_event(&retain).expect("append valid retain");
+
+        // Reconstruct the original v1 schema and inject a transition that
+        // cannot legally follow Retain. Migration must replay the full log and
+        // refuse to advance the schema version.
+        let connection = store.connection;
+        connection
+            .execute_batch(
+                r#"
+                DROP TABLE cognitive_memory_lifecycle_links;
+                DROP TABLE cognitive_memory_record_links;
+                UPDATE cognitive_memory_store_meta SET schema_version = 1
+                WHERE singleton = 1;
+                "#,
+            )
+            .expect("downgrade schema fixture to v1");
+
+        let mut invalid_retain =
+            lifecycle("lifecycle:v1:invalid-retain", MemoryLifecycleTransition::Retain);
+        invalid_retain.recorded_at = utc("2026-12-16T10:06:00Z");
+        connection
+            .execute(
+                r#"
+                INSERT INTO cognitive_memory_lifecycle_events
+                    (event_id, target_record_id, recorded_at, event_blob)
+                VALUES (?1, ?2, ?3, ?4)
+                "#,
+                params![
+                    invalid_retain.event_id,
+                    invalid_retain.target_record_id,
+                    invalid_retain.recorded_at.to_rfc3339_opts(SecondsFormat::Nanos, true),
+                    encode(&invalid_retain).expect("encode invalid legacy event"),
+                ],
+            )
+            .expect("insert invalid legacy event");
+
+        assert!(matches!(
+            CognitiveMemoryStore::from_connection(connection),
+            Err(CognitiveMemoryStoreError::Contract(
+                MemoryContractError::InvalidLifecycleTransition { .. }
+            ))
+        ));
+    }
+
+    #[test]
     fn v1_store_migrates_reference_edges_and_preserves_cascade_erasure() {
         let connection = Connection::open_in_memory().expect("open v1 database");
         connection
