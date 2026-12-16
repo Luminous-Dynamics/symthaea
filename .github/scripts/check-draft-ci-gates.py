@@ -42,6 +42,7 @@ GOVERNANCE_DRAFT_GUARD = (
 
 DIRECT_GENERIC = {
     "fmt",
+    "optics-imaging-quality",
     "cls-field-count",
     "workspace-targets",
     "embodiment-safety-composition",
