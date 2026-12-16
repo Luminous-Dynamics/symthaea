@@ -868,7 +868,7 @@ const BETA_CF_FPMIN: f64 = 1.0e-300;
 
 fn log_gamma_positive(z: f64) -> Result<f64, CouplingError> {
     const COEFFICIENTS: [f64; 9] = [
-        0.999_999_999_999_809_93,
+        0.999_999_999_999_809_9,
         676.520_368_121_885_1,
         -1_259.139_216_722_402_8,
         771.323_428_777_653_1,
