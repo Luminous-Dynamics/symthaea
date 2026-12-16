@@ -101,8 +101,6 @@ pub enum CalibrationError {
     ForecastNotFound,
     /// The per-scope pending forecast limit has been reached.
     PendingForecastCapacityExceeded,
-    /// The same outcome-evidence reference was already used for another forecast.
-    DuplicateOutcomeEvidenceRef,
 }
 
 /// Summary calculated only from the current rolling window.
@@ -207,8 +205,6 @@ struct ScopeLedger {
     seen_evaluation_units: HashSet<String>,
     /// Probability forecasts that have been issued but not yet resolved.
     pending_forecasts: HashMap<String, f64>,
-    /// Outcome-evidence references already consumed by a resolved forecast.
-    seen_outcome_evidence_refs: HashSet<String>,
     /// Evidence reference retained for each resolved evaluation unit.
     resolution_evidence_refs: HashMap<String, String>,
     /// Recent observations used for rolling metrics.
@@ -335,12 +331,6 @@ impl SocialPredictionCalibration {
             .get(evaluation_unit_id)
             .ok_or(CalibrationError::ForecastNotFound)?;
 
-        if ledger
-            .seen_outcome_evidence_refs
-            .contains(outcome_evidence_ref)
-        {
-            return Err(CalibrationError::DuplicateOutcomeEvidenceRef);
-        }
         if ledger.seen_evaluation_units.len() >= self.policy.max_evaluation_units {
             return Err(CalibrationError::EvaluationUnitCapacityExceeded);
         }
@@ -348,9 +338,6 @@ impl SocialPredictionCalibration {
         ledger
             .seen_evaluation_units
             .insert(evaluation_unit_id.to_owned());
-        ledger
-            .seen_outcome_evidence_refs
-            .insert(outcome_evidence_ref.to_owned());
         ledger.resolution_evidence_refs.insert(
             evaluation_unit_id.to_owned(),
             outcome_evidence_ref.to_owned(),
@@ -929,7 +916,7 @@ mod tests {
     }
 
     #[test]
-    fn forecast_resolution_is_one_shot_and_evidence_refs_cannot_be_reused() {
+    fn one_forecast_resolves_once_and_source_reference_can_support_distinct_events() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         registry
             .issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.9)
@@ -941,7 +928,7 @@ mod tests {
                 "navigation/v1",
                 "decision-1",
                 true,
-                "sha256:shared",
+                "sha256:multi-event-source",
             )
             .unwrap();
         assert_eq!(
@@ -951,31 +938,38 @@ mod tests {
                 "navigation/v1",
                 "decision-1",
                 true,
-                "sha256:other"
+                "sha256:multi-event-source"
             ),
             Err(CalibrationError::DuplicateEvaluationUnit)
         );
 
+        // A single source artifact can legitimately evidence multiple distinct
+        // events. Event deduplication is by evaluation_unit_id; source dependence
+        // is handled by the evidence-plane/provenance layer.
         registry
             .issue_forecast("self", "target-a", "navigation/v1", "decision-2", 0.9)
             .unwrap();
-        assert_eq!(
-            registry.resolve_forecast(
+        registry
+            .resolve_forecast(
                 "self",
                 "target-a",
                 "navigation/v1",
                 "decision-2",
-                true,
-                "sha256:shared"
+                false,
+                "sha256:multi-event-source",
+            )
+            .unwrap();
+
+        let summary = registry.summary("self", "target-a", "navigation/v1").unwrap();
+        assert_eq!(summary.observations, 2);
+        assert_eq!(
+            registry.resolution_evidence_ref(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-2"
             ),
-            Err(CalibrationError::DuplicateOutcomeEvidenceRef)
-        );
-        assert!(
-            registry
-                .summary("self", "target-a", "navigation/v1")
-                .unwrap()
-                .observations
-                == 1
+            Some("sha256:multi-event-source")
         );
     }
 
