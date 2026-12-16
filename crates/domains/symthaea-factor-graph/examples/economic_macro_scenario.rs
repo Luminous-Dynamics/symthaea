@@ -2,8 +2,6 @@ use symthaea_factor_graph::exact::{
     DynamicPotentialSlot, ExactEliminationOrder, ExactFactorGraph,
     ExactInferenceContext, ExactQueryPlan,
 };
-use std::collections::BTreeMap;
-
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Latent macro regime Z (0 = normal, 1 = stressed), employment access E,
     // and supplier resilience S. E and S are conditionally independent given
