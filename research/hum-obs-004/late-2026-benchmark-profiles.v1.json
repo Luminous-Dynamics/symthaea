@@ -291,7 +291,93 @@
       "data_license": "verify_per_dataset; full_HumanVerse_stage_I_II_not_public",
       "execution_boundary": "offline_or_simulation_first; live_G1_requires_separate_SONIC_hardware_SDK_signed_router_and_explicit_execution",
       "resource_notes": "approximately_2.2B_parameters; actual_VRAM_and_latency_not_measured"
+    },
+    {
+      "id": "hex-humano-joint-2026",
+      "kind": "baseline_policy_profile",
+      "source": "https://github.com/Symbiosis-Robotics/HUMANO/blob/main/README.md",
+      "source_commit": "8022d1af8e5be0e7a30cdfcbac4f15ab6e3707bc",
+      "project_page": "https://hex-humanoid.github.io/",
+      "submitted": "2026-12-14",
+      "benchmark": "HUMANO",
+      "protocol": "Joint",
+      "robot_platform": "Unitree G1",
+      "evidence_class": "benchmark_leaderboard_author_reported",
+      "reported_results": {
+        "id_task_average_percent": 36.5,
+        "id_suite_average_percent": 38.6,
+        "ood_task_average_percent": 18.7,
+        "ood_suite_average_percent": 23.6,
+        "id_task_average_by_suite_percent": {
+          "basic": 70.8,
+          "advanced": 46.8,
+          "spatial": 38.8,
+          "object": 61.6,
+          "movement": 48,
+          "goal": 21.2,
+          "long_horizon": 17.8,
+          "conditional": 3.6
+        },
+        "ood_task_average_by_shift_percent": {
+          "distractor": 23.6,
+          "lighting": 23.7,
+          "background": 29,
+          "camera": 0.2,
+          "language": 25.4,
+          "sensor_noise": 0.7,
+          "robot_initial_state": 28.3
+        }
+      },
+      "status": "official_humano_joint_leaderboard_submission_added_2026_12_14;not_independently_reproduced_by_symthaea",
+      "artifacts": {
+        "model_code": "verify_project_release",
+        "checkpoint": "verify_exact_weights_and_license",
+        "task_evaluator": "HUMANO official task evaluator",
+        "simulator_assets": "pin_humano_revision_and_assets"
+      },
+      "claim_ceiling": "Report only within HUMANO Joint protocol; keep Joint separate from Per-Suite, and preserve per-suite/per-shift tradeoffs. Not a physical qualification or Symthaea evaluation."
     }
   ],
-  "access_audit": "research/hum-obs-004/artifact-access-audit-2026-12-16.md"
+  "access_audit": "research/hum-obs-004/artifact-access-audit-2026-12-16.md",
+  "humano_leaderboard_snapshot": {
+    "benchmark": "HUMANO",
+    "source_commit": "8022d1af8e5be0e7a30cdfcbac4f15ab6e3707bc",
+    "snapshot_date": "2026-12-14",
+    "protocols_separate": true,
+    "joint": {
+      "lambda0": {
+        "id_task_average_percent": 38.1,
+        "id_suite_average_percent": 41.3,
+        "ood_task_average_percent": 22.6,
+        "ood_suite_average_percent": 28.9
+      },
+      "hex": {
+        "id_task_average_percent": 36.5,
+        "id_suite_average_percent": 38.6,
+        "ood_task_average_percent": 18.7,
+        "ood_suite_average_percent": 23.6
+      },
+      "groot_n17": {
+        "id_task_average_percent": 19.5,
+        "id_suite_average_percent": 21.8,
+        "ood_task_average_percent": 14.1,
+        "ood_suite_average_percent": 15.5
+      }
+    },
+    "per_suite": {
+      "champ": {
+        "id_task_average_percent": 33.4,
+        "ood_task_average_percent": 19.4
+      },
+      "groot_n17": {
+        "id_task_average_percent": 27.8,
+        "ood_task_average_percent": 19.3
+      },
+      "lambda0": {
+        "id_task_average_percent": 16.8,
+        "ood_task_average_percent": 11.7
+      }
+    },
+    "claim_boundary": "Official source-reported benchmark leaderboard values; not reproduced by Symthaea. Task averages and suite averages are not interchangeable."
+  }
 }
