@@ -75,14 +75,14 @@ The dedicated workflow is `.github/workflows/orse-e04-production.yml`. It must p
 
 ## Exact-head validation and production-path results (2026-12-16)
 
-The revised adapter passed exact-head workflow [49717566723](https://github.com/Luminous-Dynamics/symthaea/actions/runs/49717566723) on PR head `7645bf26f03fda1b0e9af8f7945559994af5a02a`:
+The revised adapter passed exact-head workflow [49718874153](https://github.com/Luminous-Dynamics/symthaea/actions/runs/49718874153) on the current PR head `a76b23bb9f9ee4b97eaf399899facab93944e1c8`:
 
 - Adapter-local Rust 1.96.0 format check: passed.
 - Unit tests: **9 passed, 0 failed**.
 - Release adapter execution: passed.
 - Results CSV digest and receipt upload: passed.
-- Artifact ID: `16963057365`.
-- Artifact digest: `a019664738d5ea923997560e3a840822e26d63a402549772b468f07fafec5406`.
+- Artifact ID: `16963075840`.
+- Artifact digest: `860044698f6edd6e3f4a04fc83f1ffa68404a6a5cbb5381806b8116195b983f5`.
 - Results CSV SHA256: `ddb0631990a1b018b6fae052333e55bbeb4bbe560e64386d47313a1604d7c08c`.
 - The workflow checked out merge commit `1d491c002a0c307b1b48c972db0f338857df377d`, which contains the exact PR head listed above plus the base branch.
 
