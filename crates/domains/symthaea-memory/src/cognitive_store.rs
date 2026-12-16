@@ -105,6 +105,11 @@ pub enum CognitiveMemoryStoreError {
     RecordNotFound(String),
     #[error("referenced memory/evidence record {0} does not exist")]
     LinkedRecordNotFound(String),
+    #[error("record {referenced_id} was recorded after its dependent {dependent_id}")]
+    ReferenceRecordedInFuture {
+        dependent_id: String,
+        referenced_id: String,
+    },
     #[error("unsupported cognitive memory store schema {actual}; expected {expected}")]
     UnsupportedStoreSchema { expected: i64, actual: i64 },
 }
@@ -175,7 +180,12 @@ impl CognitiveMemoryStore {
             .source_record_ids
             .iter()
             .chain(record.evidence_ids.iter());
-        ensure_records_exist(&tx, linked_ids)?;
+        ensure_records_precede(
+            &tx,
+            linked_ids,
+            &record.record_id,
+            &record.recorded_at,
+        )?;
         let blob = encode(record)?;
 
         let valid_from = record
@@ -263,7 +273,12 @@ impl CognitiveMemoryStore {
             | MemoryLifecycleTransition::Retract { .. }
             | MemoryLifecycleTransition::Expire { .. } => {}
         }
-        ensure_records_exist(&tx, linked_ids.into_iter())?;
+        ensure_records_precede(
+            &tx,
+            linked_ids.into_iter(),
+            &event.event_id,
+            &event.recorded_at,
+        )?;
         let mut events = load_events(&tx, &event.target_record_id)?;
         events.push(event.clone());
 
@@ -526,7 +541,12 @@ fn migrate_store_v1_to_v2(
             .source_record_ids
             .iter()
             .chain(record.evidence_ids.iter());
-        ensure_records_exist(&tx, linked_ids)?;
+        ensure_records_precede(
+            &tx,
+            linked_ids,
+            &record.record_id,
+            &record.recorded_at,
+        )?;
         insert_record_links(&tx, &record)?;
     }
 
@@ -583,7 +603,12 @@ fn migrate_store_v1_to_v2(
             | MemoryLifecycleTransition::Retract { .. }
             | MemoryLifecycleTransition::Expire { .. } => {}
         }
-        ensure_records_exist(&tx, linked_ids.into_iter())?;
+        ensure_records_precede(
+            &tx,
+            linked_ids.into_iter(),
+            &event.event_id,
+            &event.recorded_at,
+        )?;
         let normalized_blob = encode(&event)?;
         tx.execute(
             "UPDATE cognitive_memory_lifecycle_events SET event_blob = ?1 WHERE event_id = ?2",
@@ -597,6 +622,24 @@ fn migrate_store_v1_to_v2(
         [STORE_SCHEMA_VERSION],
     )?;
     tx.commit()?;
+    Ok(())
+}
+
+fn ensure_records_precede<'a>(
+    connection: &Connection,
+    record_ids: impl IntoIterator<Item = &'a str>,
+    dependent_id: &str,
+    dependent_recorded_at: &DateTime<Utc>,
+) -> Result<(), CognitiveMemoryStoreError> {
+    for referenced_id in record_ids {
+        let referenced = load_record(connection, referenced_id)?;
+        if &referenced.recorded_at > dependent_recorded_at {
+            return Err(CognitiveMemoryStoreError::ReferenceRecordedInFuture {
+                dependent_id: dependent_id.to_string(),
+                referenced_id: referenced_id.to_string(),
+            });
+        }
+    }
     Ok(())
 }
 
@@ -965,6 +1008,37 @@ mod tests {
                 if id == "memory:missing:evidence"
         ));
         assert_eq!(store.record_count().expect("record count"), 2);
+    }
+
+    #[test]
+    fn references_cannot_point_to_records_from_the_future() {
+        let mut store = CognitiveMemoryStore::in_memory().expect("open in-memory store");
+        let evidence = record_with_id("memory:evidence:future");
+        let mut evidence = evidence;
+        evidence.recorded_at = utc("2026-12-16T11:00:00Z");
+        store.insert_record(&evidence).expect("insert future evidence");
+
+        let mut claim = record_with_id("memory:claim:before-evidence");
+        claim.evidence_ids.push(evidence.record_id.clone());
+        assert!(matches!(
+            store.insert_record(&claim),
+            Err(CognitiveMemoryStoreError::ReferenceRecordedInFuture {
+                dependent_id,
+                referenced_id,
+            }) if dependent_id == claim.record_id && referenced_id == evidence.record_id
+        ));
+
+        let mut event = lifecycle("lifecycle:future-evidence", MemoryLifecycleTransition::Retain);
+        event.evidence_ids.push(evidence.record_id.clone());
+        assert!(matches!(
+            store.append_lifecycle_event(&event),
+            Err(CognitiveMemoryStoreError::ReferenceRecordedInFuture {
+                dependent_id,
+                referenced_id,
+            }) if dependent_id == event.event_id && referenced_id == evidence.record_id
+        ));
+        assert_eq!(store.record_count().expect("record count"), 1);
+        assert_eq!(store.lifecycle_event_count().expect("event count"), 0);
     }
 
     #[test]
