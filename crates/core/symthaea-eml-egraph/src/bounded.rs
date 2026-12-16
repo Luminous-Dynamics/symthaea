@@ -12,6 +12,10 @@ use egg::{EGraph, Id, Language, RecExpr};
 use super::{EgraphSpikeError, SymbolLang, parse};
 use crate::pareto::ExpressionCostVector;
 
+const MAX_BOUNDED_AST_NODES: usize = 64;
+const MAX_BOUNDED_AST_DEPTH: usize = 64;
+const MAX_GENERATED_TERMS: usize = 1_000_000;
+
 /// Unary operators admitted by a bounded reference grammar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum BoundedUnaryOperator {
@@ -255,6 +259,14 @@ pub fn extract_exact_bounded_pareto(
             "node, depth, and generated-term limits must all be positive",
         ));
     }
+    if limits.max_ast_nodes > MAX_BOUNDED_AST_NODES
+        || limits.max_ast_depth > MAX_BOUNDED_AST_DEPTH
+        || limits.max_generated_terms > MAX_GENERATED_TERMS
+    {
+        return Err(invalid(format!(
+            "bounded reference hard limits are nodes/depth <= {MAX_BOUNDED_AST_NODES} and generated terms <= {MAX_GENERATED_TERMS}"
+        )));
+    }
 
     let canonical_root = egraph.find(root);
     let mut levels: Vec<Vec<RecExpr<SymbolLang>>> =
@@ -266,9 +278,6 @@ pub fn extract_exact_bounded_pareto(
 
     for atom in &grammar.atoms {
         let expression = parse(atom)?;
-        if limits.max_ast_depth < 1 {
-            continue;
-        }
         if !insert_term(
             expression,
             1,
@@ -286,6 +295,9 @@ pub fn extract_exact_bounded_pareto(
     }
 
     'sizes: for size in 2..=limits.max_ast_nodes {
+        if truncation_reason.is_some() {
+            break 'sizes;
+        }
         let child_terms = levels[size - 1].clone();
         for operator in &grammar.unary_operators {
             for child in &child_terms {
@@ -450,6 +462,24 @@ mod tests {
         assert_eq!(report.matching_root_class_count, 2);
         assert_eq!(report.frontier.len(), 2);
         assert!(report.frontier.iter().any(|candidate| candidate.expression == "(exp x)"));
+
+        // Compare the profile-sampled result to the exact bounded reference.
+        let sampled = super::super::pareto::extract_profiled_pareto(
+            "(exp x)",
+            &[
+                super::super::pareto::ParetoCostProfile::compact(),
+                super::super::pareto::ParetoCostProfile::eml_native(),
+            ],
+            12,
+        )
+        .unwrap();
+        let exact_ids: BTreeSet<_> = report.frontier.iter().map(|c| c.expression.as_str()).collect();
+        let sampled_ids: BTreeSet<_> = sampled.frontier.iter().map(|c| c.expression.as_str()).collect();
+        let true_positives = exact_ids.intersection(&sampled_ids).count();
+        let precision = true_positives as f64 / sampled_ids.len() as f64;
+        let recall = true_positives as f64 / exact_ids.len() as f64;
+        assert_eq!(precision, 1.0);
+        assert_eq!(recall, 1.0);
         assert!(
             report
                 .frontier
