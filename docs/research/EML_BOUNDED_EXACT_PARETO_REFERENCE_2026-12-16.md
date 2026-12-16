@@ -82,6 +82,20 @@ Thus B is a **nonsupported efficient point**: no non-negative linear scalarizati
 
 The exact bounded reference is valuable precisely because it can expose such failures on small, fully enumerated candidate universes. The next step is to construct the same kind of example from naturally generated production e-graphs rather than manually unioned classes, while keeping the semantic-equivalence proof separate.
 
+
+### Follow-on scalarization baselines
+
+Weighted-sum profiles are inexpensive, but they only guarantee supported nondominated points for a non-convex discrete objective image. The test's middle point is one such unsupported point. A weighted Chebyshev/achievement scalarization with a correctly defined ideal/reference point can recover it; an `epsilon`-constraint sweep can also search for unsupported points by optimizing one dimension while bounding the others. These methods have their own implementation requirements: reference-point quality, weak-efficiency tie handling, grid resolution, and additional solve count must be reported. We should not claim any of them gives free full-frontier coverage.
+
+The next benchmark should compare:
+- finite weighted-sum profile sweeps (current baseline);
+- weighted Chebyshev / achievement scalarization using a pinned ideal/reference point;
+- augmented epsilon-constraint enumeration with duplicate/tie elimination;
+- exact bounded enumeration as the ground truth;
+- NSGA-II / MOEA/D as budgeted heuristic baselines.
+
+On the three-vector fixture, the test now demonstrates the expected result: the profile weighted sums miss B, while one Chebyshev configuration selects it. The next experiment must repeat this on real, rewrite-derived EML classes and report frontier precision/recall against the exact reference.
+
 ## Required benchmark comparisons
 
 The follow-up should grow into a pinned extraction tournament:
