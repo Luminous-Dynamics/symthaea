@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - ".github/workflows/orse-e04-production.yml"
+      - "Cargo.toml"
       - "crates/domains/symthaea-memory/**"
       - "docs/research/ORSE_E04_PRODUCTION_ADAPTER_V0_1.md"
   push:
