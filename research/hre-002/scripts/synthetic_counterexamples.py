@@ -1,3 +1,5 @@
+# Copyright (C) 2026 Tristan Stoltz / Luminous Dynamics
+# SPDX-License-Identifier: AGPL-3.0-or-later
 #!/usr/bin/env python3
 """Generate deterministic synthetic counterexamples for HRE-002.
 
