@@ -72,6 +72,40 @@ The covariance-aware Stage-B planner (Symthaea PR #13453) supplies prior-free wo
 
 Do not create a competing scheduler or claim that PR #9821 supplies the paired-world evaluator, chaotic reference generators, or independent evaluator process.
 
+## Robust dependence coupling oracle
+
+The companion module `src/coupling.rs` provides a bounded exact oracle for small
+finite problems where state-conditional source marginals are declared but the
+cross-source joint dependence is unidentified.
+
+- It enumerates canonical joint signal profiles and solves a separate
+  multi-marginal transportation LP for each hidden state.
+- The returned witness includes a feasible worst-case joint distribution;
+  every marginal and normalization constraint is checked after solving.
+- It compares a fixed deterministic policy, exhaustive deterministic-policy
+  optimization (subject to a hard policy-count cap), best-single-source
+  policies, and an independence-assuming pooled policy.
+- Independence pooling is a challenger baseline only. Its policy is evaluated
+  again against the unrestricted coupling set.
+- The binary-state/binary-action theorem control is a frozen unit test; the
+  module does not generalize that theorem to multi-action or multi-state cases.
+
+The solver is a private, dependency-free two-phase simplex implementation for
+small benchmark fixtures. Joint-cell, outcome, action, state, policy and pivot
+limits are enforced. It is not a production optimizer, not a replacement for
+the Bayesian/prior-free evaluators, and not a universal multi-agent aggregation
+rule. Finite-sample marginal confidence regions, covariance-constrained
+couplings, empirical joint-channel calibration, and active acquisition remain
+separate follow-on work.
+
+Run the existing focused checks:
+
+```bash
+cargo fmt --manifest-path research/decision-predictability-benchmark/Cargo.toml -- --check
+cargo test --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets
+cargo clippy --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets -- -D warnings
+```
+
 ## Evaluator security boundary
 
 The candidate-visible and evaluator-side types make the interface explicit, but a Rust type boundary in one process is **not** a process-security boundary. Confirmatory runs must keep evaluator truth, priors, hidden likelihoods and loss tables in a separately permissioned process/environment and release only authorized observations to candidates.
