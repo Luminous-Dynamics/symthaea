@@ -300,6 +300,7 @@ Different components may update at different rates. A local SSM update should no
 | H12 | Anytime computation improves quality/cost compared with fixed-depth reasoning | Same task set, fixed model pool, compare always-deep vs. adaptive budget policies |
 | H13 | Proof-carrying cognitive transactions reduce unauthorized or incorrectly reported actions | Fault-injected tool execution and postcondition tests |
 | H14 | Separating decay, erase, and write reduces interference in learned fast-weight memory | Synthetic multi-key overwrite tasks with controlled distractors, reversals, and protected associations |
+| H15 | Provenance-preserving evidence exchange outperforms consensus-memory merging under correlated sources and adversarial peers | Multi-agent partial-observation tasks with source overlap, stale peers, and privacy boundaries |
 
 Each hypothesis requires a predeclared primary outcome, null result, negative controls, and held-out test cases.
 
@@ -312,6 +313,7 @@ Each hypothesis requires a predeclared primary outcome, null result, negative co
 5. **RULER multi-key NIAH and controlled fast-weight edit tests:** selective overwrite, interference protection, stale-key removal, and exact retrieval.
 5. **Symtropy intervention suite:** closed-loop prediction and action outcomes, not just open-loop next-state accuracy.
 6. **SWE-bench Pro V2 / Terminal-Bench 4.1:** complete agent capability under controlled tool and cost budgets.
+7. **Sovereign Multi-Agent Memory:** local belief autonomy, correlated-source detection, evidence exchange, privacy and malicious-peer resilience.
 
 The 2026 world-model benchmark survey is useful for taxonomy: every result should identify its capability target, open- or closed-loop protocol, metric family, and data source. This prevents an open-loop prediction score from being presented as evidence of competent interactive planning.
 
@@ -339,7 +341,71 @@ The 2026 world-model benchmark survey is useful for taxonomy: every result shoul
 - joint routing and test-time scaling;
 - larger relational world models.
 
-## 10. Decision rule
+## 10. Sovereign distributed cognition
+
+A multi-agent cognitive system should not be implemented as one global shared memory that every agent trusts.
+
+Each agent should retain:
+- its own observations and local evidence archive;
+- its own belief state and unresolved hypotheses;
+- its own knowledge-time history;
+- its own privacy and disclosure policy;
+- its own goals and tool authority;
+- its own model versions and calibration history.
+
+Agents can exchange typed, provenance-bearing objects:
+- signed observation references or permitted evidence excerpts;
+- claims with explicit support and contradiction links;
+- qualified procedures with preconditions, test receipts, and known failure modes;
+- predictions and intervention results with model/version and assumption metadata;
+- benchmark and replication receipts.
+
+### 10.1 Local belief, shared evidence
+
+Receiving a claim from another agent should create a **reported hypothesis**, not overwrite local belief. The receiving agent should preserve the sender identity, source lineage, validity interval, and trust context; then decide whether to retrieve, replicate, test, contest, or abstain.
+
+Agreement between multiple agents is not automatically independent corroboration. If all agents depend on the same source or model, their reports share a common cause. Provenance graphs must make correlated evidence visible.
+
+### 10.2 Federated improvement without forced consensus
+
+Federated learning or shared policy improvement may be explored, but each proposed update should carry:
+- the training-data lineage and consent/privacy policy;
+- client/site distribution and held-out evaluation;
+- update provenance and integrity checks;
+- contamination and backdoor tests;
+- rollback criteria;
+- the local agent's ability to accept or reject the update.
+
+Do not average model parameters or merge memories merely because participants agree. Shared model updates and shared factual beliefs are different operations.
+
+### 10.3 Mycelix boundary
+
+Mycelix can supply identity, signatures, trust context, provenance, authorization and governance. It should not decide factual truth by vote or reputation. Symthaea's epistemic evaluator should assess evidence independently, while the action executor checks authority separately.
+
+### 10.4 First benchmark: Sovereign Multi-Agent Memory
+
+Construct a deterministic multi-agent environment with:
+- distinct local observations and partial views;
+- source overlap and correlated evidence;
+- one deliberately stale or malicious peer;
+- a private fact that may not be disclosed to another agent;
+- a valid correction that reaches only some agents initially;
+- a task requiring collaboration without collapsing the provenance chain.
+
+Compare shared blackboard memory, majority-vote belief merging, evidence-reference exchange, and evidence-plus-qualified-procedure exchange.
+
+Measure:
+- evidence lineage preservation;
+- detection of correlated-source pseudo-consensus;
+- local belief-update correctness;
+- privacy leakage and policy violations;
+- time/cost to resolve contradictions;
+- task utility under partial information;
+- resilience to poisoned or stale peer updates.
+
+**Design invariant:** a peer message can change what the agent investigates, but it cannot silently change what the agent treats as established fact or what it is authorized to do.
+
+## 11. Decision rule
 
 Symthaea's architecture should grow only when a component gives measurable, reproducible value.
 
