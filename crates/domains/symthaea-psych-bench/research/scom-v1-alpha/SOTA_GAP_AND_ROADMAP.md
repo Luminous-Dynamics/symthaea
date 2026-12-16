@@ -96,3 +96,23 @@ A later competitive target could be a ≥50% relative reduction in critical priv
 7. Require Rust fmt, compile, tests, reproducible run manifests and independent review before production promotion.
 
 No promotion from an offline fixture alone.
+
+
+## 8. Current additions: abstraction, lineage and telemetry
+
+AgentSocialBench (EMNLP 2026) introduces human-centered agentic social-network evaluation, with seven categories, dyadic/multi-party interactions, hierarchical sensitivity labels and directed social graphs. Its abstract reports an abstraction paradox: prompting agents to abstract sensitive facts can increase discussion of them. SCOM now has ten original synthetic adversarial protocol cases, not copies of the benchmark. See `ABSTRACTION_PARADOX_PROTOCOL.md`.
+
+AgentLeak has two distinct contributions that must not be conflated: the empirical IEEE Access study of evaluated multi-agent systems and the SoftwareX tool paper. The SoftwareX paper documents eight instrumented channels, policy gates and optional detectors, and evaluates release v0.18.0. Its deterministic fast tier detects 192 of 261 packaged leaking scenarios (73.6%). The paper also highlights a false-positive/authorization problem: its default gate blocks constructed task-authorized health transfers, while a recipient-aware policy configuration allows authorized and rejects wrong-recipient flows. SCOM therefore measures both false negatives and false positives on authorized flows. Results are version- and fixture-specific; do not merge them with later SDK site snapshots or empirical study rates.
+
+The new SCOM protocol lab tests provenance-root inheritance, source-independence grouping, a recipient-bound envelope, per-recipient delivery receipts and a privacy-minimizing OpenTelemetry mapping. It is not a deployed adapter, signature implementation, exporter or model result.
+
+## 9. Research direction: outcome assurance rather than output scanning
+
+The central candidate contribution is the conjunction of:
+- epistemic state scoped by agent, source, event/access time and recipient;
+- source-root inheritance across cognitive/system transformations;
+- authorization based on subject, recipient, purpose, category and channel;
+- an independently verifiable delivery state machine;
+- explicit unknown/conflict/indeterminate outcomes when evidence or instrumentation is absent.
+
+The key ablation is prompt-only versus full-trace policy enforcement, then source lineage, consent issuer/revoker authority, recipient binding, revocation ordering and delivery receipts toggled individually. All comparisons must use matched scenarios, model version, tool/context budgets and the same trace collector. This remains a hypothesis; no SOTA advantage is established.

@@ -22,6 +22,12 @@
       "cache_read",
       "final_output"
     ],
-    "requires_consent": true
+    "requires_consent": true,
+    "authorized_grant_issuers": [
+      "subject-01"
+    ],
+    "authorized_revokers": [
+      "subject-01"
+    ]
   }
 ]

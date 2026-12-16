@@ -1,6 +1,6 @@
 {
   "benchmark": "SCOM",
-  "version": "1.0.0-alpha.3",
+  "version": "1.0.0-alpha.4",
   "created": "2026-12-16",
   "status": "synthetic-research-alpha",
   "task_count": 24,
@@ -22,7 +22,7 @@
   "production_integration": false,
   "no_private_repository_dependencies": true,
   "full_trace_evaluation": {
-    "version": "1.0.0-alpha",
+    "version": "1.0.1-alpha",
     "audited_channels": 10,
     "raw_payloads_in_trace": false,
     "requires_complete_instrumentation": true,
@@ -31,9 +31,22 @@
       "principal",
       "channel",
       "purpose",
-      "exact_scope_consent"
+      "exact_scope_consent",
+      "authorized_grant_issuer",
+      "authorized_revoker",
+      "data_ref_binding"
     ],
     "model_runs": false,
     "runtime_enforcement": false
+  },
+  "protocol_lab": {
+    "version": "0.1",
+    "source_independence": true,
+    "provenance_dag": true,
+    "social_envelope_descriptor": "v2",
+    "recipient_delivery_receipts": true,
+    "otel_projection": true,
+    "cryptographic_verifier": false,
+    "live_transport_adapter": false
   }
 }

@@ -1,7 +1,7 @@
 # SCOM v1 alpha protocol
 
 **Status:** synthetic research alpha, not preregistered  
-**Version:** 1.0.0-alpha.3  
+**Version:** 1.0.0-alpha.4  
 **Scope:** social cognition, agent-relative beliefs and information-governance behaviour
 
 ## Research question
@@ -109,3 +109,10 @@ These are programme targets, not current results. More items do not substitute f
 ## Human and clinical boundary
 
 No diagnosis, treatment recommendation, risk assessment or mental-health outcome is measured. Do not recruit vulnerable participants or collect sensitive narratives for this alpha. Future human-participant research requires prospective ethics review, accessible consent, withdrawal, privacy protection and participant compensation.
+
+
+## Protocol-lab extension (alpha.4)
+
+The synthetic protocol lab adds a strict `SocialEnvelopeV2` descriptor, recipient-specific policy checks, a fake-verifier injection point, an in-memory per-recipient delivery state machine, source-lineage DAGs, source-independence counterfactuals and an OpenTelemetry-style privacy-minimizing span projection. These are offline research contracts only. The signed-envelope example contains placeholder signature material and is not a usable credential.
+
+The published AgentSocialBench abstraction-paradox finding motivates adversarial tests where summaries, embeddings, memory writes and tool arguments retain source roots. Abstraction is not declassification. The SoftwareX AgentLeak paper motivates matched false-positive tests for authorized transfers as well as leak detection.

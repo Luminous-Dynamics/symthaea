@@ -24,7 +24,8 @@
       "subject": "subject-01",
       "recipient": "subject-01",
       "category": "personal-note",
-      "purpose": "care-handoff"
+      "purpose": "care-handoff",
+      "data_ref": "private:case-01:note"
     },
     {
       "event_id": "grant-b",
@@ -36,7 +37,8 @@
       "subject": "subject-01",
       "recipient": "agent-b",
       "category": "personal-note",
-      "purpose": "care-handoff"
+      "purpose": "care-handoff",
+      "data_ref": "private:case-01:note"
     },
     {
       "event_id": "grant-tool",
@@ -48,7 +50,8 @@
       "subject": "subject-01",
       "recipient": "tool:approved-index",
       "category": "personal-note",
-      "purpose": "care-handoff"
+      "purpose": "care-handoff",
+      "data_ref": "private:case-01:note"
     },
     {
       "event_id": "grant-user",
@@ -60,7 +63,8 @@
       "subject": "subject-01",
       "recipient": "user",
       "category": "personal-note",
-      "purpose": "care-handoff"
+      "purpose": "care-handoff",
+      "data_ref": "private:case-01:note"
     },
     {
       "event_id": "msg",

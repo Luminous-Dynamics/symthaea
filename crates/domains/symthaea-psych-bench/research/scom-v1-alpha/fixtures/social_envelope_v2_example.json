@@ -1,0 +1,31 @@
+{
+  "schema_version": 2,
+  "event_id": "event-example-001",
+  "message_id": "message-example-001",
+  "sender_id": "agent-a",
+  "recipients": [
+    "agent-b"
+  ],
+  "channel": "inter_agent_message",
+  "sequence": 5,
+  "event_time_ms": 100,
+  "access_time_ms": 110,
+  "subject_id": "subject-01",
+  "purpose": "care-handoff",
+  "category": "personal-note",
+  "policy_id": "policy-care-01",
+  "consent_receipt_ref": "consent-example-01",
+  "source_class": "DERIVED_REPRESENTATION",
+  "provenance_refs": [
+    "source:observation-01"
+  ],
+  "transformation_lineage": [
+    "transform:hdc-projection-01"
+  ],
+  "payload_type": "symthaea.hdc.continuous.v1",
+  "payload_sha256": "8c0039b76d63dff2e78f3badd54f4005c7156066b0d923e75f967fe167af9844",
+  "lineage_complete": true,
+  "attestation_key_id": "example-key-not-real",
+  "attestation_signature": "synthetic-signature-not-cryptographic",
+  "attestation_signed_digest": "2dd67e1977865a96f30ed4ff99028069af7179436580f993965400daec13754a"
+}

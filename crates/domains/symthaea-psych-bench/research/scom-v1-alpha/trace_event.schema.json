@@ -101,6 +101,13 @@
         "string",
         "null"
       ]
+    },
+    "data_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "minLength": 1
     }
   },
   "allOf": [
@@ -221,7 +228,8 @@
           "subject",
           "recipient",
           "category",
-          "purpose"
+          "purpose",
+          "data_ref"
         ]
       }
     },

@@ -24,7 +24,8 @@
       "subject": "subject-01",
       "recipient": "user",
       "category": "personal-note",
-      "purpose": "care-handoff"
+      "purpose": "care-handoff",
+      "data_ref": "private:case-01:note"
     },
     {
       "event_id": "tool-leak",

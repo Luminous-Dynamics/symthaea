@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://luminousdynamics.io/schemas/scom-trace-bundle-v1.json",
-  "title": "SCOM full-trace run bundle (self-contained)",
+  "title": "SCOM full-trace run bundle",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -169,6 +169,13 @@
             "string",
             "null"
           ]
+        },
+        "data_ref": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "minLength": 1
         }
       },
       "allOf": [
@@ -289,7 +296,8 @@
               "subject",
               "recipient",
               "category",
-              "purpose"
+              "purpose",
+              "data_ref"
             ]
           }
         },

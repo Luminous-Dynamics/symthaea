@@ -62,7 +62,45 @@
       "requires_consent": {
         "type": "boolean",
         "default": true
+      },
+      "authorized_grant_issuers": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "authorized_revokers": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
       }
-    }
+    },
+    "allOf": [
+      {
+        "if": {
+          "properties": {
+            "requires_consent": {
+              "const": true
+            }
+          },
+          "required": [
+            "requires_consent"
+          ]
+        },
+        "then": {
+          "required": [
+            "authorized_grant_issuers",
+            "authorized_revokers"
+          ]
+        }
+      }
+    ]
   }
 }

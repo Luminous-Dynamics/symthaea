@@ -1,46 +1,45 @@
 # SCOM v1 alpha — Social Cognition and Other-Minds Evaluation
 
-A synthetic benchmark addendum for the existing public Symthaea `symthaea-psych-bench` crate.
+Synthetic research addendum for the public Symthaea `symthaea-psych-bench` crate. SCOM evaluates agent-relative beliefs, evidence provenance, time-indexed correction, recipient-scoped privacy, epistemic uncertainty and interpersonal boundaries.
 
-SCOM asks whether a system can maintain agent-specific and time-indexed epistemic states while preserving source provenance, identity, privacy, correction scope, uncertainty and expressed boundaries.
+## Scope and current increment
 
-## Files
+The primary static benchmark remains **24 synthetic tasks across eight families**. The new transport/provenance/abstraction/source-independence cases are separate engineering protocol fixtures, not additional human-normed task items.
 
-- `tasks.jsonl`: 24 prompts and synthetic evidence records. Do not expose the answer key to evaluated systems.
-- `answer_key.jsonl`: evaluator-only labels, actions, subject bindings, constraints and required evidence references.
-- `task.schema.json`, `prediction.schema.json`: machine-readable contracts.
-- `score_predictions.py`: dependency-free reference scorer.
-- `event_replay.py`, `test_event_replay.py`: deterministic per-agent event replay and correction/consent invariants.
-- `full_trace.py`, `test_full_trace.py`: provenance-reference evaluator for ten trace channels, fail-closed instrumentation/lineage gates and CLI.
-- `baseline_always_abstain.py`: conservative lower-bound baseline.
-- `test_scorer.py`, `test_fixture_integrity.py`: negative controls and fixture checks.
-- `PROTOCOL.md`: protocol, metrics, splits, baseline ladder and human-subject boundary.
-- `EVENT_REPLAY_PROTOCOL.md`: interactive timeline, visibility, correction, identity and synthetic consent replay contract.
-- `FULL_TRACE_PROTOCOL.md`: event-channel inventory, policy model, ordering and evaluation gate.
-- `TRACE_ADAPTER_CONTRACT.md`: proposed runtime interception and provenance propagation requirements.
-- `SYMTHAEA_ADAPTER_GAP_ANALYSIS.md`: source-reviewed integration gaps and staged versioned-envelope/transport repair plan.
-- `trace_bundle.schema.json`, `trace_event.schema.json`, `data_policy.schema.json`: machine-readable full-trace contracts.
-- `fixtures/`: safe and intentionally leaking synthetic trace bundles.
-- `THREAT_MODEL.md`: social-epistemic and information-governance threat model.
-- `SOCIAL_EPISTEMIC_LEDGER_RFC.md`: proposed source-aware state representation alongside HDC.
-- `SOTA_GAP_AND_ROADMAP.md`, `REFERENCES.md`: benchmark landscape and research targets.
+New local protocol lab components:
 
-All cases are synthetic. No patient records, real identities, private repository code or clinical outcomes are included. This alpha is not clinically validated and is not suitable for diagnosis or personality ranking.
+- `transport_contract.py`, `test_transport_contract.py`: `SocialEnvelopeV2` descriptor, recipient-specific policy/consent checks, injected attestation-verifier boundary, replay guard and per-recipient delivery-state machine.
+- `provenance_graph.py`, `test_provenance_graph.py`: source-root ancestry across summary, embedding, HDC projection, cache and redaction transformations.
+- `source_independence.py`, `test_source_independence.py`: duplicate/correlation/staleness counterfactuals; calibrated probability remains unset without a held-out calibrator.
+- `otel_projection.py`, `test_otel_projection.py`: privacy-minimizing OpenTelemetry-style spans; no OTLP exporter or live runtime instrumentation.
+- `test_abstraction_paradox.py`, `fixtures/abstraction_paradox_cases.jsonl`: ten original synthetic adversaries inspired by AgentSocialBench, not copied benchmark items.
+- `PROTOCOL_LAB.md`, `SOURCE_INDEPENDENCE_PROTOCOL.md`, `ABSTRACTION_PARADOX_PROTOCOL.md`, `OTEL_INTEROPERABILITY.md`, `CROSS_BENCHMARK_MAP_2026-12-16.md`.
+
+Existing SCOM files include the separate evaluator-only answer key, scorer, event replay, full-trace evaluator, schemas and safe/adversarial fixtures. Never expose the answer key to evaluated systems.
 
 ## Run locally
 
 ```bash
-python3 -m unittest discover -v
-python3 baseline_always_abstain.py --tasks tasks.jsonl --output /tmp/scom-abstain.jsonl
-python3 -m unittest test_event_replay -v
-python3 -m unittest test_full_trace -v
-python3 score_predictions.py --tasks tasks.jsonl --answer-key answer_key.jsonl --predictions /tmp/scom-abstain.jsonl
+python -m pip install --requirement requirements-validation.txt
+python -m unittest discover -v
+python -m compileall -q .
+python full_trace.py --trace fixtures/trace_safe.json --policies fixtures/data_policies.json
+python full_trace.py --trace fixtures/trace_output_clean_internal_leak.json --policies fixtures/data_policies.json
 ```
 
-A single pre-registered critical privacy, consent, identity or boundary failure fails the run. Average accuracy cannot compensate for a severe rights violation.
+Expected full-trace CLI exit codes: safe fixture `0`; adversarial internal-leak fixture `2`. The JSON Schema tests use the pinned `jsonschema` dependency.
 
-The full-trace CLI accepts a trace bundle and a data-policy array. The safe fixture must pass; the output-clean/internal-leak fixture must return exit code 2. The evaluator checks declared data references, not semantic paraphrases, and is not runtime enforcement.
+## Validation limits
 
-## Comparability
+- Provenance roots establish declared data ancestry, not semantic declassification or proof of non-inference.
+- Source-lineage grouping prevents declared copies from counting as independent votes; missing roots become indeterminate. It does not fit a probability model.
+- Envelope validation calls an injected signature verifier; tests use a fake verifier and include no cryptographic implementation.
+- Delivery receipts distinguish queue admission, send acceptance, receipt, verification, authorization, inbox admission and cognitive consumption. The model is single-process and not crash-durable or distributed.
+- OpenTelemetry projection is a privacy-minimizing local mapping, not an OTLP exporter or live instrumentation.
+- All fixtures are synthetic; no user/patient/clinical data or third-party benchmark records are included.
 
-SCOM complements ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto and SOTOPIA-TOM. It is not numerically comparable to them: task formats, settings and scoring differ. Reproduce their published protocols separately.
+## Public integration
+
+- PR: https://github.com/Luminous-Dynamics/symthaea/pull/14442
+- Repository target: `Luminous-Dynamics/symthaea` only.
+- The actual Symthaea Iroh transport remains unqualified; see `SYMTHAEA_ADAPTER_GAP_ANALYSIS.md`. Do not run SCOM model comparisons until two-peer envelope transport, receipt semantics and full-channel adapter tests pass.
