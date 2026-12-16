@@ -31,7 +31,7 @@ The current backend supports arbitrary positive discrete cardinalities, but dens
 
 ## Executable tests
 
-The eleven module tests cover:
+The twelve module tests cover:
 - analytic correlated joint distribution;
 - soft evidence changes weights but preserves hard support;
 - hard evidence changes hard support;
@@ -48,3 +48,14 @@ The eleven module tests cover:
 ## Claim boundary
 
 This is a standard exact variable-elimination algorithm with a persistent compiled bucket schedule and dependency-aware memoization. It does not claim a new inference theorem, superiority over d-DNNF/TDD/SDD/SAT solvers, empirical economic validity, or causal identification. Benchmark claims require measured Rust executions on matched workloads.
+
+
+## Economic scenario example
+
+Run the small shared-macro-regime example with:
+
+```bash
+cargo run -p symthaea-factor-graph --example economic_macro_scenario
+```
+
+The example compares a baseline and a stress-evidence context against the same persistent query plan. It interprets the dynamic macro slot as a likelihood/scenario weight, not a causal intervention. The hidden regime induces dependence between employment access and supplier resilience after marginalization.

@@ -922,6 +922,28 @@ mod tests {
     }
 
     #[test]
+    fn hidden_macro_regime_induces_economic_network_dependence() {
+        // Z is a shared macro regime; employment and supplier resilience are
+        // conditionally independent given Z but positively associated after Z
+        // is marginalized out.
+        let mut graph = ExactFactorGraph::new(vec![2, 2, 2]).unwrap();
+        graph.add_potential(vec![0], vec![0.7, 0.3], "macro-regime-prior").unwrap();
+        graph.add_potential(vec![0, 1], vec![0.90, 0.10, 0.35, 0.65], "employment-given-regime").unwrap();
+        graph.add_potential(vec![0, 2], vec![0.85, 0.15, 0.25, 0.75], "supplier-resilience-given-regime").unwrap();
+        let mut plan = ExactQueryPlan::compile(
+            &graph, &[1, 2], vec![], vec![],
+            ExactEliminationOrder::MinFill, 32,
+        ).unwrap();
+        let result = plan.evaluate(&ExactInferenceContext::default()).unwrap();
+        let p_employment = result.conditional_probabilities[2] + result.conditional_probabilities[3];
+        let p_supplier = result.conditional_probabilities[1] + result.conditional_probabilities[3];
+        let p_joint = result.conditional_probabilities[3];
+        let covariance = p_joint - p_employment * p_supplier;
+        assert!(covariance > 0.05, "expected positive shared-regime covariance, got {covariance}");
+        assert!((result.conditional_probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
     fn zero_variable_scalar_graph_is_valid() {
         let graph = ExactFactorGraph::new(vec![]).unwrap();
         let mut plan = ExactQueryPlan::compile(&graph, &[], vec![], vec![],
