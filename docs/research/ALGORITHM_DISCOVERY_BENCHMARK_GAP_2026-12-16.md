@@ -130,3 +130,12 @@ A meaningful Symthaea result would require all of the following:
 - all improvements reproduce across seeds and held-out task families.
 
 Until then, describe the current contribution as profile-sampled Pareto extraction with auditable candidate-pool evidence—not a new exact extractor, a new algorithm, or SOTA algorithm discovery.
+
+
+## 10. Exact bounded small-graph reference
+
+Issue #14453 now has an initial implementation in `bounded::extract_exact_bounded_pareto`. It exhaustively enumerates syntax trees from a declared finite atom/operator grammar within AST-node, AST-depth and generated-term limits, then checks membership in the supplied e-graph root class. It is exact only for that finite grammar and graph snapshot when no generation cap is reached.
+
+The report keeps bounded grammar completeness separate from rewrite saturation completeness. This lets us compare the profile-sampled frontier against a finite known-answer reference without claiming that the e-graph itself is complete or the global Pareto frontier is known.
+
+See [EML bounded exact Pareto reference protocol](EML_BOUNDED_EXACT_PARETO_REFERENCE_2026-12-16.md). The next comparisons are AstSize, each scalar profile, sampled Pareto, bounded exhaustive, ILP, the low-treewidth exact sparse-e-graph algorithm, pattern-aware depth-1/2 extraction, and NSGA-II under matched candidate and compute budgets.
