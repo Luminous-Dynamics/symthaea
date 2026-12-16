@@ -67,3 +67,8 @@ rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/src/pareto.rs
 ```
 
 This harness validates the module against `egg = 0.10.0`; it does not replace full integration tests of the containing workspace crate.
+
+
+## Algorithm-discovery benchmark protocol
+
+See [`docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md`](../../../docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md) for the current SOTA comparison, extraction baselines, novelty/memorization controls, proof/equivalence requirements, measured-cost protocol, and external benchmark plan.
