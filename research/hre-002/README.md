@@ -113,6 +113,7 @@ The fixture is synthetic only. It does not establish that any real variant pair 
 - [Evidence claim ladder](evidence_claim_ladder.v1.json)
 - [HAP-002 protocol](HAP-002-background-conditioned-variant-effects.md)
 - [STATE-002 protocol](STATE-002-donor-state-interaction.md)
+- [STATE-003 protocol](STATE-003-expression-conditioned-unseen-state-transfer.md)
 - [Access and rights audit](ARTIFACT_ACCESS_AUDIT.md)
 - [Synthetic counterexamples](synthetic/README.md)
 - [HAP-002C phase-sensitivity results](reports/haplotype_phase_counterexample.v1.json)
