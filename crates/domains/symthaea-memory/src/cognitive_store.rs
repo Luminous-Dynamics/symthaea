@@ -134,7 +134,8 @@ impl CognitiveMemoryStore {
         self.connection.execute(
             r#"
             INSERT INTO cognitive_memory_records
-                (record_id, schema_version, recorded_at, valid_from, valid_until, initial_state, record_blob)
+                (record_id, schema_version, recorded_at, valid_from, valid_until,
+                 initial_state, record_blob)
             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
             "#,
             params![
