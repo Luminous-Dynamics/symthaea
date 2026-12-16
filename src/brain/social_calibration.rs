@@ -430,14 +430,14 @@ mod tests {
     }
 
     #[test]
-    fn calibration_is_isolated_by_agent_and_scope() {
+    fn calibration_is_isolated_by_forecaster_target_and_scope() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         for index in 0..10 {
             registry
                 .record_outcome("self", "target-a", "navigation/v1", &format!("a-{index}"), 0.9, true)
                 .unwrap();
             registry
-                .record_outcome("target-a", "medical/v1", &format!("m-{index}"), 0.1, false)
+                .record_outcome("self", "target-a", "medical/v1", &format!("m-{index}"), 0.1, false)
                 .unwrap();
             registry
                 .record_outcome("self", "target-b", "navigation/v1", &format!("b-{index}"), 0.1, false)
@@ -448,6 +448,23 @@ mod tests {
         assert!(registry.assess("self", "target-a", "medical/v1").meets_policy());
         assert!(registry.assess("self", "target-b", "navigation/v1").meets_policy());
         assert!(registry.summary("self", "target-b", "medical/v1").is_none());
+    }
+
+    #[test]
+    fn calibration_is_isolated_by_forecaster() {
+        let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
+        for index in 0..10 {
+            registry
+                .record_outcome("self", "target", "navigation/v1", &format!("self-{index}"), 0.9, true)
+                .unwrap();
+            registry
+                .record_outcome("peer-a", "target", "navigation/v1", &format!("peer-{index}"), 0.1, false)
+                .unwrap();
+        }
+
+        assert!(registry.assess("self", "target", "navigation/v1").meets_policy());
+        assert!(registry.assess("peer-a", "target", "navigation/v1").meets_policy());
+        assert!(registry.summary("peer-b", "target", "navigation/v1").is_none());
     }
 
     #[test]
@@ -493,11 +510,15 @@ mod tests {
     fn empty_identifiers_and_invalid_policies_are_rejected() {
         let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
         assert_eq!(
-            registry.record_outcome("self", "", "scope", "task", 0.5, true),
+            registry.record_outcome("", "target", "scope", "task-0", 0.5, true),
             Err(CalibrationError::EmptyForecasterId)
         );
         assert_eq!(
-            registry.record_outcome("self", "agent", "", "task", 0.5, true),
+            registry.record_outcome("self", "", "scope", "task-1", 0.5, true),
+            Err(CalibrationError::EmptyTargetId)
+        );
+        assert_eq!(
+            registry.record_outcome("self", "target", "", "task-2", 0.5, true),
             Err(CalibrationError::EmptyScope)
         );
         assert!(matches!(
