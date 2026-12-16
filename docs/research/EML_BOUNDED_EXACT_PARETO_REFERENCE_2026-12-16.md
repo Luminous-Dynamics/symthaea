@@ -53,6 +53,35 @@ Neither dominates the other. Both are retained in the exact bounded frontier. Th
 
 This is a synthetic graph fixture. It is not yet a result on a production EML e-graph.
 
+
+## Non-supported Pareto point: exact counterexample to scalar-profile completeness
+
+The new test `exact_reference_finds_nonsupported_point_missed_by_positive_scalar_profiles` adds a manually merged, three-candidate e-class. The e-class is intentionally synthetic: the union is created directly with `EGraph::union`; it does **not** assert that the three terms are mathematically equivalent under production EML rewrite rules. It isolates the geometry of the structural objective vector.
+
+| Candidate | AST nodes | Transcendental ops | EML ops | Depth |
+|---|---:|---:|---:|---:|
+| A | 7 | 0 | 3 | 4 |
+| B | 8 | 1 | 2 | 5 |
+| C | 9 | 0 | 0 | 4 |
+
+All three candidates are Pareto-nondominated: each trades at least one dimension against another. Yet B cannot minimize any positive weighted sum of the three scalar dimensions used by `ParetoCostProfile`.
+
+Let the positive AST-node weight be (a>0), and the non-negative transcendental and EML weights be (t,e\ge0).
+
+For B to tie or beat A:
+
+`8a+t+2e <= 7a+3e` implies `a+t <= e`.
+
+For B to tie or beat C:
+
+`8a+t+2e <= 9a` implies `t+2e <= a`.
+
+Combining them gives `t+2(a+t) <= a`, hence `a+3t <= 0`, impossible for (a>0,t\ge0).
+
+Thus B is a **nonsupported efficient point**: no non-negative linear scalarization over these three profile dimensions selects it. The new test verifies both bundled profiles and brute-forces a small integer grid of positive AST weights/non-negative operator weights. This demonstrates the mathematical limitation of finite weighted-sum profile sweeps on this synthetic vector set. It does not establish the same missed point occurs in a real production EML e-class.
+
+The exact bounded reference is valuable precisely because it can expose such failures on small, fully enumerated candidate universes. The next step is to construct the same kind of example from naturally generated production e-graphs rather than manually unioned classes, while keeping the semantic-equivalence proof separate.
+
 ## Required benchmark comparisons
 
 The follow-up should grow into a pinned extraction tournament:
