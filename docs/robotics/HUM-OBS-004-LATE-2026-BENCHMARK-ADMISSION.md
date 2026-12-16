@@ -86,6 +86,32 @@ The new benchmark suites measure different things. Their headline percentages ar
 
 ## Baseline profiles and evidence grades
 
+### HUMANO leaderboard: λ₀, HEX and protocol separation
+
+Official source snapshot: [Symbiosis-Robotics/HUMANO](https://github.com/Symbiosis-Robotics/HUMANO), main commit `8022d1af8e5be0e7a30cdfcbac4f15ab6e3707bc` (2026-12-14). These values are official-source leaderboard reports, not reproduced by Symthaea.
+
+**Joint protocol** — one jointly trained checkpoint across all eight suites:
+
+| Policy | ID task avg. | ID suite avg. | OOD task avg. | OOD suite avg. |
+|---|---:|---:|---:|---:|
+| λ₀ | 38.1% | 41.3% | 22.6% | 28.9% |
+| HEX | 36.5% | 38.6% | 18.7% | 23.6% |
+| GR00T N1.7 | 19.5% | 21.8% | 14.1% | 15.5% |
+
+The Joint aggregate favors λ₀ in this snapshot, but per-suite results expose different capability profiles. HEX reports higher task averages on Spatial (38.8 vs. λ₀ 35.0), Object (61.6 vs. 50.4), Goal (21.2 vs. 12.0), and Long-Horizon (17.8 vs. 15.2). λ₀ leads Basic (71.2 vs. 70.8), Advanced (53.2 vs. 46.8), Movement (71.2 vs. 48.0), and Conditional (22.4 vs. 3.6). This is a concrete reason to retain a capability vector rather than a scalar model rank.
+
+**Per-Suite protocol** — separate checkpoint per suite — produces a different ordering:
+
+| Policy family | ID task avg. | OOD task avg. |
+|---|---:|---:|
+| CHAMP | 33.4% | 19.4% |
+| GR00T N1.7 | 27.8% | 19.3% |
+| λ₀ | 16.8% | 11.7% |
+
+The conclusion is not “λ₀ is the SOTA humanoid policy.” The defensible conclusion is narrower: λ₀ leads the reported Joint aggregate in this HUMANO snapshot, while CHAMP and GR00T N1.7 lead the reported Per-Suite task averages. Joint and Per-Suite results must not be pooled, and Task Avg. and Suite Avg. are different metrics.
+
+This comparison changes the Symthaea research target: do not merely try to beat a leaderboard aggregate. First preserve the official task outcome of a fixed external policy, then test whether Symthaea adds independently measured calibration, fault detection, recovery, evidence integrity, operator-burden reduction and transfer. Those outcomes remain separate score planes.
+
 ### λ₀ / OpenLambda
 
 - Repository: [LambdaHumanoid/openlambda](https://github.com/LambdaHumanoid/openlambda).
@@ -181,4 +207,4 @@ This document does not establish that any Symthaea policy was trained, evaluated
 - WE-Dream: https://arxiv.org/abs/2612.10741
 - WB-RSI: https://arxiv.org/abs/2611.41697
 - λ₀/OpenLambda: https://github.com/LambdaHumanoid/openlambda
-- λ₀ project: https://lambdahumanoid.github.io/
+- λ₀ project: https://lambdahumanoid.github.io/\n- HUMANO leaderboard snapshot (λ₀ / HEX / GR00T): https://github.com/Symbiosis-Robotics/HUMANO/blob/main/README.md\n- HEX project: https://hex-humanoid.github.io/
