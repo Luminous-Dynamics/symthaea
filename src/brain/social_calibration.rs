@@ -483,14 +483,7 @@ mod tests {
             Err(CalibrationError::InvalidProbability)
         );
         assert_eq!(
-            registry.record_outcome(
-                "self",
-                "target-a",
-                "navigation/v1",
-                "task-2",
-                1.01,
-                true
-            ),
+            registry.record_outcome("self", "target-a", "navigation/v1", "task-2", 1.01, true),
             Err(CalibrationError::InvalidProbability)
         );
         assert!(
@@ -551,11 +544,7 @@ mod tests {
                 .assess("self", "target-b", "navigation/v1")
                 .meets_policy()
         );
-        assert!(
-            registry
-                .summary("self", "target-b", "medical/v1")
-                .is_none()
-        );
+        assert!(registry.summary("self", "target-b", "medical/v1").is_none());
     }
 
     #[test]
