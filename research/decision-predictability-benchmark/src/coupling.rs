@@ -2408,6 +2408,34 @@ mod tests {
     }
 
     #[test]
+    fn clopper_pearson_beta_quantiles_cover_large_counts_and_extreme_tails() {
+        let n1 = clopper_pearson_interval(0, 1, 0.00625).unwrap();
+        assert_eq!(n1.lower, 0.0);
+        assert!((n1.upper - 0.996875).abs() < 2.0e-14);
+
+        let n10 = clopper_pearson_interval(1, 10, 0.00625).unwrap();
+        assert!((n10.lower - 0.00031294032485132162).abs() < 2.0e-12);
+        assert!((n10.upper - 0.56926891249089095).abs() < 2.0e-12);
+
+        let n1000 = clopper_pearson_interval(1, 1_000, 0.00625).unwrap();
+        assert!((n1000.lower - 3.1298881108176466e-6).abs() < 2.0e-12);
+        assert!((n1000.upper - 0.0079335762836294805).abs() < 2.0e-12);
+
+        let million_zero = clopper_pearson_interval(0, 1_000_000, 0.00625).unwrap();
+        assert_eq!(million_zero.lower, 0.0);
+        assert!((million_zero.upper - 5.7683043590621906e-6).abs() < 2.0e-12);
+
+        let million_one = clopper_pearson_interval(1, 1_000_000, 0.00625).unwrap();
+        assert!((million_one.lower - 3.129893004029545e-9).abs() < 2.0e-12);
+        assert!((million_one.upper - 7.9612005905878467e-6).abs() < 2.0e-12);
+
+        let million_central =
+            clopper_pearson_interval(500_000, 1_000_000, 0.00625).unwrap();
+        assert!((million_central.lower - 0.49863231850671502).abs() < 2.0e-10);
+        assert!((million_central.upper - 0.50136768149328492).abs() < 2.0e-10);
+    }
+
+    #[test]
     fn clopper_pearson_intervals_preserve_binomial_reflection_symmetry() {
         for trials in [1, 2, 10, 40, 100] {
             for successes in 0..=trials {
