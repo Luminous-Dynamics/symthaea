@@ -258,33 +258,36 @@ python3 research/decision-predictability-benchmark/reference/simultaneous_covera
   > research/decision-predictability-benchmark/reference/simultaneous_coverage_monte_carlo.json
 ```
 
-The simulation uses four binary source/state strata, eight declared
-source/state/outcome probability cells, nominal 95% simultaneous coverage,
-and 200,000 replications for each of four synthetic designs:
+The simulation uses four binary and two ternary source/state designs,
+nominal 95% simultaneous coverage, and 200,000 replications per scenario.
+The familywise cell count is recomputed as the sum of category counts across
+the four strata: K=8 for binary designs and K=12 for ternary designs.
 
-| Scenario | Clopper–Pearson simultaneous coverage | Hoeffding simultaneous coverage |
-|---|---:|---:|
-| Balanced moderate | 98.599% | 99.905% |
-| Rare / near-certain | 99.5135% | 100.000% observed |
-| Small unequal strata | 99.1165% | 99.970% |
-| Heterogeneous larger strata | 98.5925% | 99.964% |
+| Scenario | K | Clopper–Pearson | Hoeffding |
+|---|---:|---:|---:|
+| Balanced binary | 8 | 98.599% | 99.905% |
+| Rare binary | 8 | 99.5135% | 100.000% observed |
+| Small unequal binary | 8 | 99.1165% | 99.970% |
+| Heterogeneous larger binary | 8 | 98.5925% | 99.964% |
+| Balanced ternary | 12 | 97.021% | 99.868% |
+| Rare / near-certain ternary | 12 | 98.013% | 99.932% |
 
-Wilson 95% intervals for Monte Carlo error are recorded in the JSON. In this
-design Hoeffding is much more conservative; Clopper–Pearson is narrower while
-still exceeding nominal coverage in every simulated scenario. This does **not**
-prove that actual future data have IID sampling units, and the observed 100%
-case is not a mathematical guarantee. It is not field data, not an external
-benchmark, and not a replacement for the theorem-backed conditional coverage
-argument.
+Wilson 95% intervals for Monte Carlo error and per-stratum diagnostics are
+recorded in the JSON. In these scenarios Hoeffding is substantially more
+conservative; Clopper–Pearson is closer to nominal while remaining above 95%
+in every simulated scenario. The two ternary cases test all three outcome
+probabilities in each multinomial stratum, rather than using complementary
+binary cells. This does **not** prove that actual future data have IID sampling
+units, and the observed rates are not mathematical guarantees. It is not field
+data, not an external benchmark, and not a replacement for the theorem-backed
+conditional coverage argument.
 
-Each stratum's synthetic observations are IID, and strata are drawn
-independently in the simulation. The union-bound guarantee does not require
-independence between strata, but it does require the IID sampling-unit
-assumption within each source/state stratum. For binary outcomes the two
-category counts are complements; both intervals are explicitly included in
-the eight-cell family, making this a conservative multiplicity scope. Results
-for non-binary multinomial sources and dependent/clustered samples need their
-own coverage designs.
+Each stratum's synthetic observations are IID categorical draws, and strata
+are drawn independently in the simulation. The union-bound guarantee does not
+require independence between strata, but it does require IID sampling units
+within each source/state stratum. K includes each outcome category across all
+source/state strata. Dependent/clustered or adaptive sampling still needs a
+separately qualified interval method.
 
 Keep three quantities separate: interval width, single-cell coverage, and
 simultaneous familywise coverage. A narrower interval that misses coverage is
