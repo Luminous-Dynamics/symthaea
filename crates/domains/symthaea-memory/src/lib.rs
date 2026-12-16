@@ -22,7 +22,7 @@ pub use cognitive_record::{
     replay_lifecycle, EvidenceLinkedMemoryRecord, InitialMemoryState, MemoryContractError,
     MemoryLifecycleEvent,
     MemoryLifecycleState, MemoryLifecycleTransition, MemoryRecordPayload, ValidTimeInterval,
-    MEMORY_RECORD_SCHEMA_VERSION,
+    MEMORY_LIFECYCLE_SCHEMA_VERSION, MEMORY_RECORD_SCHEMA_VERSION,
 };
 pub use coherence::{CoherenceTrajectoryStats, ConversationCoherenceTracker};
 pub use conversation::{
