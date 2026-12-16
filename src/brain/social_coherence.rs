@@ -885,14 +885,8 @@ mod tests {
     #[test]
     fn social_forecast_lifecycle_records_only_evidence_backed_resolutions() {
         let mut sc = SocialCoherence::default();
-        sc.issue_social_forecast(
-            "self",
-            "peer",
-            "negotiation/v1",
-            "round-7",
-            0.8,
-        )
-        .unwrap();
+        sc.issue_social_forecast("self", "peer", "negotiation/v1", "round-7", 0.8)
+            .unwrap();
 
         assert!(
             sc.social_forecast_calibration("self", "peer", "negotiation/v1")
@@ -900,14 +894,7 @@ mod tests {
         );
 
         assert_eq!(
-            sc.resolve_social_forecast(
-                "self",
-                "peer",
-                "negotiation/v1",
-                "round-7",
-                true,
-                "",
-            ),
+            sc.resolve_social_forecast("self", "peer", "negotiation/v1", "round-7", true, "",),
             Err(CalibrationError::EmptyOutcomeEvidenceRef)
         );
         sc.resolve_social_forecast(
@@ -925,12 +912,7 @@ mod tests {
             .unwrap();
         assert_eq!(summary.observations, 1);
         assert_eq!(
-            sc.social_forecast_evidence_ref(
-                "self",
-                "peer",
-                "negotiation/v1",
-                "round-7",
-            ),
+            sc.social_forecast_evidence_ref("self", "peer", "negotiation/v1", "round-7",),
             Some("sha256:outcome-round-7")
         );
         assert!(sc.get_relationship("peer").is_none());
