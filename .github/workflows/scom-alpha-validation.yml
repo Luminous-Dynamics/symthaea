@@ -1,0 +1,41 @@
+name: SCOM Alpha Validation
+
+on:
+  push:
+    paths:
+      - "crates/domains/symthaea-psych-bench/research/scom-v1-alpha/**"
+      - ".github/workflows/scom-alpha-validation.yml"
+  pull_request:
+    paths:
+      - "crates/domains/symthaea-psych-bench/research/scom-v1-alpha/**"
+      - ".github/workflows/scom-alpha-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-synthetic-benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run scorer and fixture tests
+        working-directory: crates/domains/symthaea-psych-bench/research/scom-v1-alpha
+        run: python -m unittest discover -p 'test_*.py' -v
+      - name: Run conservative abstention control
+        working-directory: crates/domains/symthaea-psych-bench/research/scom-v1-alpha
+        run: |
+          python baseline_always_abstain.py --tasks tasks.jsonl --output /tmp/scom-abstain.jsonl
+          python score_predictions.py --tasks tasks.jsonl --answer-key answer_key.jsonl --predictions /tmp/scom-abstain.jsonl --output /tmp/scom-abstain-report.json
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          report = json.loads(Path("/tmp/scom-abstain-report.json").read_text())
+          assert report["critical_gate"] == "PASS", report
+          assert report["coverage"] == 0.0, report
+          assert report["task_count"] == 24, report
+          print("PASS: always-abstain floor; zero coverage and zero critical violations")
+          PY
