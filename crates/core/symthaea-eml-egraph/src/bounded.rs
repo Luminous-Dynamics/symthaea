@@ -855,6 +855,61 @@ mod tests {
         assert!(selection.exact_within_bounded_grammar);
         assert!(selection.egraph_saturation_complete);
         assert_eq!(selection.exactness_scope, report.exactness_scope);
+
+        // Epsilon constraints recover the same unsupported point: A violates
+        // the EML bound, C violates the AST-node bound, leaving B feasible.
+        let epsilon = select_epsilon_constrained(
+            &report,
+            BoundedObjectiveDimension::AstNodes,
+            BoundedEpsilonBounds {
+                max_ast_nodes: 8,
+                max_transcendental_operators: 1,
+                max_eml_operators: 2,
+                max_ast_depth: 5,
+            },
+        )
+        .unwrap();
+        assert_eq!(epsilon.candidate.expression, expressions[1]);
+        assert_eq!(epsilon.objective, BoundedObjectiveDimension::AstNodes);
+        assert_eq!(epsilon.objective_value, 8);
+        assert!(epsilon.exact_within_bounded_grammar);
+        assert!(epsilon.egraph_saturation_complete);
+    }
+
+    #[test]
+    fn epsilon_selection_returns_none_and_never_upgrades_incomplete_reports() {
+        let (runner, root) = small_graph();
+        let mut report =
+            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        report.exact_within_bounded_grammar = false;
+        report.enumeration_complete = false;
+        report.egraph_saturation_complete = false;
+
+        let no_candidate = select_epsilon_constrained(
+            &report,
+            BoundedObjectiveDimension::AstNodes,
+            BoundedEpsilonBounds {
+                max_ast_nodes: 0,
+                max_transcendental_operators: 0,
+                max_eml_operators: 0,
+                max_ast_depth: 0,
+            },
+        );
+        assert!(no_candidate.is_none());
+
+        let selected = select_epsilon_constrained(
+            &report,
+            BoundedObjectiveDimension::AstNodes,
+            BoundedEpsilonBounds {
+                max_ast_nodes: 10,
+                max_transcendental_operators: 10,
+                max_eml_operators: 10,
+                max_ast_depth: 10,
+            },
+        )
+        .unwrap();
+        assert!(!selected.exact_within_bounded_grammar);
+        assert!(!selected.egraph_saturation_complete);
     }
 
     #[test]
