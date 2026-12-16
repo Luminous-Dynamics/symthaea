@@ -1,0 +1,31 @@
+name: Exact Factor Graph Validation
+
+on:
+  pull_request:
+    paths:
+      - "crates/domains/symthaea-factor-graph/**"
+      - "tools/rust-exact-validation/**"
+      - ".github/workflows/exact-factor-graph-validation.yml"
+  push:
+    branches:
+      - "research/exact-persistent-inference-v1.7"
+    paths:
+      - "crates/domains/symthaea-factor-graph/**"
+      - "tools/rust-exact-validation/**"
+      - ".github/workflows/exact-factor-graph-validation.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  exact-factor-graph:
+    name: Exact factor graph (isolated Cargo workspace)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+      - name: Check formatting
+        run: cargo fmt --manifest-path tools/rust-exact-validation/Cargo.toml --all -- --check
+      - name: Run real factor-graph and exact-inference unit tests
+        run: cargo test --manifest-path tools/rust-exact-validation/Cargo.toml --all-targets
