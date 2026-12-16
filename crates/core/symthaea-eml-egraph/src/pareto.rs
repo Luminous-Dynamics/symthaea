@@ -149,7 +149,8 @@ fn is_transcendental(node: &SymbolLang) -> bool {
 
 fn measure(expr: &RecExpr<SymbolLang>) -> ExpressionCostVector {
     let nodes = expr.as_ref();
-    let transcendental_operators = nodes.iter().filter(|node| is_transcendental(node)).count() as u64;
+    let transcendental_operators =
+        nodes.iter().filter(|node| is_transcendental(node)).count() as u64;
     let eml_operators = nodes
         .iter()
         .filter(|node| matches!(node, SymbolLang::Eml(_)))
@@ -169,14 +170,19 @@ fn insert_sample(
     selected_by: &str,
 ) {
     let expression = expr.to_string();
-    let candidate = samples
-        .entry(expression.clone())
-        .or_insert_with(|| ParetoExpressionCandidate {
-            expression,
-            costs: measure(&expr),
-            selected_by_profiles: Vec::new(),
-        });
-    if !candidate.selected_by_profiles.iter().any(|name| name == selected_by) {
+    let candidate =
+        samples
+            .entry(expression.clone())
+            .or_insert_with(|| ParetoExpressionCandidate {
+                expression,
+                costs: measure(&expr),
+                selected_by_profiles: Vec::new(),
+            });
+    if !candidate
+        .selected_by_profiles
+        .iter()
+        .any(|name| name == selected_by)
+    {
         candidate.selected_by_profiles.push(selected_by.to_string());
     }
 }
@@ -269,7 +275,10 @@ pub fn extract_profiled_pareto(
     Ok(ParetoExtractionReport {
         frontier,
         sampled_candidate_count,
-        profiles: profiles.iter().map(|profile| profile.name.clone()).collect(),
+        profiles: profiles
+            .iter()
+            .map(|profile| profile.name.clone())
+            .collect(),
         frontier_is_complete: false,
         saturation_iter_limit,
     })
@@ -283,7 +292,10 @@ mod tests {
     fn preserves_compact_and_eml_native_tradeoff_for_logarithm() {
         let report = extract_profiled_pareto(
             "(ln x)",
-            &[ParetoCostProfile::compact(), ParetoCostProfile::eml_native()],
+            &[
+                ParetoCostProfile::compact(),
+                ParetoCostProfile::eml_native(),
+            ],
             12,
         )
         .unwrap();
@@ -327,13 +339,15 @@ mod tests {
         assert!(matches!(error, EgraphSpikeError::InvalidCostProfile(_)));
 
         let duplicate = ParetoCostProfile::compact();
-        let error = extract_profiled_pareto("(ln x)", &[duplicate.clone(), duplicate], 12).unwrap_err();
+        let error =
+            extract_profiled_pareto("(ln x)", &[duplicate.clone(), duplicate], 12).unwrap_err();
         assert!(matches!(error, EgraphSpikeError::InvalidCostProfile(_)));
     }
 
     #[test]
     fn rejects_zero_saturation_limit() {
-        let error = extract_profiled_pareto("(ln x)", &[ParetoCostProfile::compact()], 0).unwrap_err();
+        let error =
+            extract_profiled_pareto("(ln x)", &[ParetoCostProfile::compact()], 0).unwrap_err();
         assert!(matches!(error, EgraphSpikeError::InvalidCostProfile(_)));
     }
 }
