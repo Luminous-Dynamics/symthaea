@@ -1,0 +1,97 @@
+# Exact bounded Pareto reference for EML e-graphs — 2026-12-16
+
+## Scope
+
+This follow-up implements the first exact reference lane requested by issue #14453. It does **not** claim a globally exact Pareto extractor.
+
+The reference enumerates every syntax tree admitted by a caller-declared finite grammar, subject to:
+- a maximum AST node count;
+- a maximum AST depth;
+- a hard cap on the number of unique generated syntax trees.
+
+Each generated expression is checked against a specific e-graph root class using `EGraph::lookup_expr` and canonical e-class identity. The exact frontier is then computed over the matching terms using the same four structural dimensions as the profile sampler: AST nodes, transcendental operators, EML operators, and AST depth.
+
+## Two independent completeness questions
+
+The report deliberately separates:
+
+1. **Bounded grammar enumeration completeness.** `enumeration_complete` and `exact_within_bounded_grammar` are true only when every grammar term within the declared node/depth bounds was generated. Reaching the generated-term cap sets a truncation reason and makes both false.
+2. **E-graph saturation completeness.** `egraph_saturation_complete` is supplied separately from the exact Runner stop reason. A complete enumeration of a partially saturated graph is still exact only for that graph snapshot; it is not the full rewrite closure.
+
+The exactness scope is serialized as: all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot.
+
+This prevents a common category error: exact optimization over a finite captured universe does not prove the captured universe contains every term obtainable under an unbounded or incompletely saturated rewrite system.
+
+## Enumeration procedure
+
+The implementation uses size-indexed bottom-up generation.
+
+- Size 1 contains the declared atom leaves.
+- A unary term of size (n) is formed from a term of size (n-1).
+- A binary term of size (n) is formed from child sizes (i) and (n-1-i).
+- Depth is computed from the already-built child expressions.
+- S-expression identity deduplicates syntax trees within each size.
+- Each generated term is looked up in the supplied e-graph; only terms resolving to the requested root e-class are candidates.
+- Strict Pareto dominance removes a candidate only when another candidate is no worse in all four dimensions and strictly better in at least one.
+
+The public grammar is explicit: atom strings, unary operators, and binary operators. Duplicate atoms/operators, non-leaf atoms, zero bounds and bounds above the hard resource caps fail closed.
+
+## First known-answer fixture
+
+The focused harness uses the existing rule:
+
+`(exp x) -> (eml x 1)`
+
+with atoms `x` and `1`, unary operator `exp`, binary operator `eml`, and a three-node bound. The two equivalent terms trade off:
+
+| Expression | AST nodes | Transcendental ops | EML ops | Depth |
+|---|---:|---:|---:|---:|
+| `(exp x)` | 2 | 1 | 0 | 2 |
+| `(eml x 1)` | 3 | 0 | 1 | 2 |
+
+Neither dominates the other. Both are retained in the exact bounded frontier. The test also compares the profile-sampled frontier against this known-answer reference and checks its precision/recall on the fixture.
+
+This is a synthetic graph fixture. It is not yet a result on a production EML e-graph.
+
+## Required benchmark comparisons
+
+The follow-up should grow into a pinned extraction tournament:
+
+1. Egg `AstSize` single-objective extraction.
+2. Each scalar `CostFunction` profile individually.
+3. Profile-sampled Pareto extraction from PR #14451.
+4. Exact bounded grammar enumeration (this implementation).
+5. ILP extraction on tractable small graphs.
+6. The treewidth-parameterized exact extraction algorithm for sparse e-graphs when its preconditions hold.
+7. Pattern-aware extraction with explicit shallow templates where the task is pattern coverage rather than the same four-dimensional Pareto objective.
+8. NSGA-II or another documented multiobjective search over the same candidate grammar and budget.
+
+Keep objective definitions matched. Do not compare a syntax-structure objective with measured runtime and report one as the other's ground truth.
+
+## State-of-the-art context
+
+- **Fast and Optimal Extraction for Sparse Equality Graphs**, OOPSLA 2024 Distinguished Paper, proves a parameterized exact algorithm for low-treewidth e-graphs and reports a Rust implementation evaluated against ILP. This is the exact sparse-graph comparator, not something the current bounded enumerator supersedes. DOI: https://doi.org/10.1145/3689801
+- **Exact Pattern-Aware Extraction for Equality Saturation via Bounded-Depth Tree Covering** studies exact extraction for depth-1/2 pattern objectives using a tree dynamic program. It is a distinct objective and should be treated as a comparator when EML-specific operator patterns matter, not as the same generic Pareto task. https://www.mdpi.com/1999-4893/19/5/377
+- The October 2026 SIGPLAN discussion of equality saturation's evolution highlights alternatives such as ægraphs and new e-graph variants. We should eventually compare representation choices and saturation growth, not assume `egg` is the only relevant backend. https://blog.sigplan.org/2026/10/01/equality-saturation-an-incomplete-project/
+
+## Metrics and acceptance targets
+
+For every frozen small graph, report:
+- exact bounded frontier size and sampled frontier size;
+- frontier precision, recall, false positives and false negatives;
+- enumeration term count, root-class matches, node/depth bounds and truncation;
+- e-graph node/e-class counts and Runner stop reason;
+- wall time, peak memory and generated-term count;
+- exact sparse/ILP agreement when eligible.
+
+Initial acceptance targets:
+- 100% known-answer agreement on hand-computable bounded fixtures;
+- no exactness flag when any generation cap truncates enumeration;
+- no promotion of an unsaturated e-graph snapshot to full rewrite-closure completeness;
+- exact sparse/ILP agreement on all fixtures admitted by those independent solvers' preconditions.
+
+These are prospective targets, not achieved results.
+
+## Claim ceiling
+
+This implementation supplies an exact frontier only for the explicitly declared finite grammar, the stated AST bounds, and the supplied e-graph snapshot when enumeration is not truncated. It does not prove rewrite soundness, global e-graph completeness, numerical correctness, measured-cost superiority, or algorithm-discovery SOTA.
