@@ -30,3 +30,18 @@ python3 scripts/synthetic_counterexamples.py --output reports/synthetic_countere
 ```
 
 The generated JSON records the configuration and random-seed ranges. The runner uses NumPy only. Confidence intervals use a large-df Cornish–Fisher approximation and are a diagnostic, not publication-grade inferential evidence.
+
+
+## 3. Phase-information counterexample (HAP-002C)
+
+The executable `scripts/haplotype_phase_counterexample.py` constructs double heterozygotes with identical unphased dosage (1,1) but either cis `11|00` or trans `10|01` phase. In the positive synthetic condition, the outcome depends on the cis `11` haplotype. In the negative control, it does not.
+
+The simulation varies independent phase-label error at 0, 0.1, 0.3 and 0.5. The phase-aware model should lose its advantage as labels approach random guessing. Unknown or untrusted phase must be treated as unknown in empirical work, not imputed as a confident phase.
+
+Run:
+
+```bash
+python3 scripts/haplotype_phase_counterexample.py --replicates 200 --n 5000 --output reports/haplotype_phase_counterexample.v1.json
+```
+
+The script reports held-out RMSE, relative change versus unphased dosage and phase-label accuracy. It is a synthetic counterexample, not a human genetic result.
