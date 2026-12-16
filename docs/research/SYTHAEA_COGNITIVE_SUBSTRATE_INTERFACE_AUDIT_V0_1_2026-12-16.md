@@ -96,6 +96,25 @@ This is the first high-value seam. The goal is not to discard these working memo
 4. Use SQLite transactions to commit the memory-event reference and associated index metadata consistently.
 5. Add a fixture migration test before changing persisted schemas.
 
+## 2.2 Additive prototype now on the research branch
+
+The branch now contains an initial implementation of the memory-lifecycle boundary:
+
+- crates/domains/symthaea-memory/src/cognitive_record.rs defines EvidenceLinkedMemoryRecord, reusing SignalObservation and MeaningHypothesis while adding record/valid time, session/episode references, provenance, evidence references, schema versions, and lifecycle events.
+- MemoryLifecycleEvent represents retain, contest, conflict resolution, supersession, retraction, and expiry as separate serialized events. replay_lifecycle validates append order and terminal-state rules.
+- crates/domains/symthaea-memory/src/cognitive_store.rs provides a namespaced SQLite store with immutable record insertion, transactional lifecycle append, ordered replay, and explicit erasure with event cascade.
+- The store uses its own tables and schema metadata. It does not rewrite the existing conversation-memory schema.
+
+**Qualification boundary:** the code and unit tests are authored in the draft PR, but no Rust compiler or test runner was available during this work. This is not a compile/test pass. The active SemanticMemory, ConversationMemory, HippocampusActor, and MemoryCoordinator paths are not yet migrated to use this store.
+
+### What remains before integration
+
+1. Compile and run the new crate tests at the exact branch head.
+2. Add durable fixtures and migration/version-compatibility tests.
+3. Add a typed evidence-artifact resolution path rather than only checking that an evidence ID is declared.
+4. Add adapters from the current semantic/episodic/conversation records.
+5. Run an end-to-end fact-update/contradiction/abstention fixture using the same answer generator across memory arms.
+
 ## 3. Architecture implication
 
 Use three layers rather than a monolithic new schema:
