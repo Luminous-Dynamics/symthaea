@@ -1863,9 +1863,7 @@ mod tests {
                         probability_by_state: state_ids
                             .iter()
                             .enumerate()
-                            .map(|(index, state_id)| {
-                                ((*state_id).into(), probabilities_one[index])
-                            })
+                            .map(|(index, state_id)| ((*state_id).into(), probabilities_one[index]))
                             .collect(),
                     },
                 ],
@@ -1874,8 +1872,14 @@ mod tests {
         let problem = CouplingProblem {
             states,
             sources: vec![
-                make_source("A", [0.7783419261711021, 0.06612214679047064, 0.25892067856206846]),
-                make_source("B", [0.8563812908420361, 0.8875500715097798, 0.15200328739391328]),
+                make_source(
+                    "A",
+                    [0.7783419261711021, 0.06612214679047064, 0.25892067856206846],
+                ),
+                make_source(
+                    "B",
+                    [0.8563812908420361, 0.8875500715097798, 0.15200328739391328],
+                ),
             ],
             action_ids: vec!["act0".into(), "act1".into(), "act2".into()],
             loss_by_action_state: BTreeMap::from([
@@ -1897,11 +1901,7 @@ mod tests {
                 ),
                 (
                     "act2".into(),
-                    BTreeMap::from([
-                        ("s0".into(), 1.0),
-                        ("s1".into(), 1.0),
-                        ("s2".into(), 0.0),
-                    ]),
+                    BTreeMap::from([("s0".into(), 1.0), ("s1".into(), 1.0), ("s2".into(), 0.0)]),
                 ),
             ]),
         };
