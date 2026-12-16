@@ -198,10 +198,7 @@ pub fn select_epsilon_constrained(
         })
 }
 
-fn objective_value(
-    costs: &ExpressionCostVector,
-    objective: BoundedObjectiveDimension,
-) -> u64 {
+fn objective_value(costs: &ExpressionCostVector, objective: BoundedObjectiveDimension) -> u64 {
     match objective {
         BoundedObjectiveDimension::AstNodes => costs.ast_nodes,
         BoundedObjectiveDimension::TranscendentalOperators => costs.transcendental_operators,
@@ -879,8 +876,7 @@ mod tests {
     #[test]
     fn epsilon_selection_returns_none_and_never_upgrades_incomplete_reports() {
         let (runner, root) = small_graph();
-        let mut report =
-            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let mut report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
         report.exact_within_bounded_grammar = false;
         report.enumeration_complete = false;
         report.egraph_saturation_complete = false;
