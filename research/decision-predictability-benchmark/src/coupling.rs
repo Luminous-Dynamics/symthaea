@@ -2701,12 +2701,10 @@ mod tests {
         assert!((result.worst_case_expected_loss - 0.42).abs() < WITNESS_TOLERANCE);
         assert_eq!(result.state_witnesses.len(), 2);
         assert!(
-            (result.state_witnesses[0].worst_case_expected_loss - 0.60).abs()
-                < WITNESS_TOLERANCE
+            (result.state_witnesses[0].worst_case_expected_loss - 0.60).abs() < WITNESS_TOLERANCE
         );
         assert!(
-            (result.state_witnesses[1].worst_case_expected_loss - 0.30).abs()
-                < WITNESS_TOLERANCE
+            (result.state_witnesses[1].worst_case_expected_loss - 0.30).abs() < WITNESS_TOLERANCE
         );
         assert!(
             result
