@@ -259,6 +259,24 @@ is to test that the evaluator can represent regimes where multi-source
 dependence-robust decisions help, without implying that pooling is generally
 superior.
 
+### Three-source / three-outcome independent LP oracle
+
+The frozen Rust 27-cell test `three_sources_and_three_outcomes_are_supported_with_witness_check`
+has an independent SciPy/HiGHS reference in
+`reference/ternary_three_source_lp.py` and
+`reference/ternary_three_source_lp.json`. Reproduce it with:
+
+```bash
+python3 research/decision-predictability-benchmark/reference/ternary_three_source_lp.py \
+  > research/decision-predictability-benchmark/reference/ternary_three_source_lp.json
+```
+
+For the fixed policy (action `x` iff the canonical profile index is divisible
+by three), HiGHS returns state-wise worst-case losses 0.60 and 0.30, producing
+prior-weighted loss 0.42. Both state witnesses normalize to one and the maximum
+marginal residual is approximately `5.6e-17`. This is a numerical oracle for
+one fixed small synthetic policy, not a general performance or benchmark claim.
+
 ## Evaluator security boundary
 
 The candidate-visible and evaluator-side types make the interface explicit, but a Rust type boundary in one process is **not** a process-security boundary. Confirmatory runs must keep evaluator truth, priors, hidden likelihoods and loss tables in a separately permissioned process/environment and release only authorized observations to candidates.
