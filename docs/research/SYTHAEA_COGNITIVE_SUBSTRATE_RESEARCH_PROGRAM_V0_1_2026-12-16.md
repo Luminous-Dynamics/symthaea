@@ -236,6 +236,9 @@ Only integrate components that demonstrated isolated utility. The full substrate
 ## 8. Key research references
 
 - [Mamba-3, ICLR 2026](https://proceedings.iclr.cc/paper_files/paper/2026/hash/8abd2043b71a074278d5f687947bff9c-Abstract-Conference.html): improves state tracking and downstream results within its reported comparison set; evaluate it as a serious SSM baseline, not a universal replacement.
+- [Gated DeltaNet-2, NeurIPS 2026](https://github.com/NVlabs/GatedDeltaNet-2): separates channel-wise erase and write gates from decay; author-reported matched-scale results make it an important memory-editing comparator. The official source repository is non-commercial licensed, so do not treat it as an approved product dependency.
+- [Kimi Linear](https://arxiv.org/abs/2510.26692): hybrid Kimi Delta Attention with periodic full-attention layers; useful for studying how recurrent compression and exact retrieval complement one another.
+- [RWKV-7 Goose](https://arxiv.org/abs/2503.14456): generalized delta-rule recurrence with vector-valued gating; a distinct constant-state sequence-model family worth comparing.
 - [Titans + MIRAS, Google Research, 2025-12-04](https://research.google/blog/titans-miras-helping-ai-have-long-term-memory/): learned memory and memory-centric sequence modeling.
 - [Learning to (Learn at Test Time), ICML 2025](https://proceedings.mlr.press/v267/sun25h.html): makes the hidden state a model updated by self-supervised learning; its paper also identifies memory-I/O challenges.
 - [Nested Learning, NeurIPS 2025](https://proceedings.neurips.cc/paper_files/paper/2025/hash/4309616aaed8e848009bc4a7ef73b493-Abstract-Conference.html): models learning as nested, multi-level and/or parallel optimization processes with different context flows.
