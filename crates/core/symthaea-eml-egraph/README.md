@@ -95,3 +95,12 @@ The current focused harness has **17 passing tests** (5 sampled-extractor tests 
 
 
 Each `BoundedParetoCandidate` now retains a `BoundedOperatorHistogram` (Add, Div, EML, Mul, Pow, Sub, Exp, Ln, Sin, Sqrt). This is audit metadata and does not alter the existing four-dimensional dominance relation. The `pow x 2 → mul x x` fixture verifies that these terms can have equal current structural vectors while their operator histograms differ.
+
+
+## Operator-aware bounded frontier (operator-aware-v1)
+
+A separate objective is available through `bounded::extract_operator_aware_frontier`. It consumes the same complete bounded candidate set and computes a 12-dimensional frontier over AST nodes, AST depth, and counts of Add, Div, EML, Mul, Pow, Sub, Exp, Ln, Sin, and Sqrt.
+
+This does not alter the legacy four-dimensional frontier. The `pow x 2 → mul x x` fixture shows why the versioned distinction matters: the legacy vector ties the two expressions, while the operator-aware frontier retains both as a trade-off. That is a syntactic operator distinction, not a measured performance claim.
+
+The function carries forward the bounded report's exactness and saturation flags unchanged and rejects candidate pools above 5,000 entries (the current nondominance implementation is O(n²)). See [the operator-aware objective protocol](../../../docs/research/EML_OPERATOR_AWARE_FRONTIER_2026-12-16.md).

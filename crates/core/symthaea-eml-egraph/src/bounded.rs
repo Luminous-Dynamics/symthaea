@@ -143,6 +143,139 @@ pub struct BoundedParetoReport {
     pub exactness_scope: &'static str,
 }
 
+const MAX_OPERATOR_AWARE_CANDIDATES: usize = 5_000;
+
+/// Versioned 12-dimensional objective: AST size/depth plus exact per-operator counts.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct OperatorAwareCostVector {
+    pub ast_nodes: u64,
+    pub ast_depth: u64,
+    pub operators: BoundedOperatorHistogram,
+}
+
+impl OperatorAwareCostVector {
+    fn dominates(&self, other: &Self) -> bool {
+        let left = [
+            self.ast_nodes,
+            self.ast_depth,
+            self.operators.add,
+            self.operators.div,
+            self.operators.eml,
+            self.operators.mul,
+            self.operators.pow,
+            self.operators.sub,
+            self.operators.exp,
+            self.operators.ln,
+            self.operators.sin,
+            self.operators.sqrt,
+        ];
+        let right = [
+            other.ast_nodes,
+            other.ast_depth,
+            other.operators.add,
+            other.operators.div,
+            other.operators.eml,
+            other.operators.mul,
+            other.operators.pow,
+            other.operators.sub,
+            other.operators.exp,
+            other.operators.ln,
+            other.operators.sin,
+            other.operators.sqrt,
+        ];
+        left.iter().zip(right.iter()).all(|(a, b)| a <= b)
+            && left.iter().zip(right.iter()).any(|(a, b)| a < b)
+    }
+}
+
+/// One candidate under the explicitly versioned operator-aware objective.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperatorAwareParetoCandidate {
+    pub candidate: BoundedParetoCandidate,
+    pub costs: OperatorAwareCostVector,
+}
+
+/// A Pareto frontier under `operator-aware-v1`; exactness flags are inherited.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OperatorAwareParetoReport {
+    pub objective_version: &'static str,
+    pub frontier: Vec<OperatorAwareParetoCandidate>,
+    pub input_candidate_count: usize,
+    pub enumeration_complete: bool,
+    pub exact_within_bounded_grammar: bool,
+    pub egraph_saturation_complete: bool,
+    pub exactness_scope: &'static str,
+}
+
+/// Compute a separate frontier over an already-enumerated bounded candidate set.
+///
+/// This replaces the aggregate transcendental/EML dimensions with exact counts
+/// for each operator. It does not change the legacy four-dimensional frontier,
+/// enumerate additional terms, or upgrade an incomplete bounded report.
+pub fn extract_operator_aware_frontier(
+    report: &BoundedParetoReport,
+) -> Result<OperatorAwareParetoReport, EgraphSpikeError> {
+    let candidates = &report.equivalent_candidates;
+    if candidates.len() > MAX_OPERATOR_AWARE_CANDIDATES {
+        return Err(invalid(format!(
+            "operator-aware frontier candidate count {} exceeds hard cap {}",
+            candidates.len(),
+            MAX_OPERATOR_AWARE_CANDIDATES
+        )));
+    }
+
+    let mut measured = Vec::with_capacity(candidates.len());
+    for candidate in candidates {
+        measured.push(OperatorAwareParetoCandidate {
+            candidate: candidate.clone(),
+            costs: OperatorAwareCostVector {
+                ast_nodes: candidate.costs.ast_nodes,
+                ast_depth: candidate.costs.ast_depth,
+                operators: candidate.operator_histogram,
+            },
+        });
+    }
+
+    let mut frontier = Vec::new();
+    for candidate in &measured {
+        let dominated = measured.iter().any(|other| {
+            other.candidate.expression != candidate.candidate.expression
+                && other.costs.dominates(&candidate.costs)
+        });
+        if !dominated {
+            frontier.push(candidate.clone());
+        }
+    }
+
+    frontier.sort_by(|left, right| {
+        left.costs
+            .ast_nodes
+            .cmp(&right.costs.ast_nodes)
+            .then(left.costs.ast_depth.cmp(&right.costs.ast_depth))
+            .then(left.costs.operators.add.cmp(&right.costs.operators.add))
+            .then(left.costs.operators.div.cmp(&right.costs.operators.div))
+            .then(left.costs.operators.eml.cmp(&right.costs.operators.eml))
+            .then(left.costs.operators.mul.cmp(&right.costs.operators.mul))
+            .then(left.costs.operators.pow.cmp(&right.costs.operators.pow))
+            .then(left.costs.operators.sub.cmp(&right.costs.operators.sub))
+            .then(left.costs.operators.exp.cmp(&right.costs.operators.exp))
+            .then(left.costs.operators.ln.cmp(&right.costs.operators.ln))
+            .then(left.costs.operators.sin.cmp(&right.costs.operators.sin))
+            .then(left.costs.operators.sqrt.cmp(&right.costs.operators.sqrt))
+            .then(left.candidate.expression.cmp(&right.candidate.expression))
+    });
+
+    Ok(OperatorAwareParetoReport {
+        objective_version: "operator-aware-v1",
+        frontier,
+        input_candidate_count: candidates.len(),
+        enumeration_complete: report.enumeration_complete,
+        exact_within_bounded_grammar: report.exact_within_bounded_grammar,
+        egraph_saturation_complete: report.egraph_saturation_complete,
+        exactness_scope: report.exactness_scope,
+    })
+}
+
 /// Objective dimension minimized by an epsilon-constraint selection.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BoundedObjectiveDimension {
@@ -1051,6 +1184,91 @@ mod tests {
             ast_depth: 1,
         };
         assert!(select_weighted_chebyshev(&report, &invalid_reference, positive_weights).is_err());
+    }
+
+    #[test]
+    fn operator_aware_frontier_separates_pow_and_mul_when_legacy_objective_ties() {
+        let original: RecExpr<SymbolLang> = "(pow x 2)".parse().unwrap();
+        let runner = Runner::default()
+            .with_expr(&original)
+            .with_iter_limit(12)
+            .run(&super::super::rewrite_rules());
+        let root = runner.egraph.find(runner.roots[0]);
+        let grammar = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "2".to_string()],
+            unary_operators: vec![],
+            binary_operators: vec![BoundedBinaryOperator::Mul, BoundedBinaryOperator::Pow],
+        };
+        let limits = BoundedEnumerationLimits {
+            max_ast_nodes: 3,
+            max_ast_depth: 2,
+            max_generated_terms: 100,
+        };
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar, limits).unwrap();
+        let power = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(pow x 2)")
+            .unwrap();
+        let multiplication = report
+            .equivalent_candidates
+            .iter()
+            .find(|item| item.expression == "(mul x x)")
+            .unwrap();
+        assert_eq!(power.costs, multiplication.costs);
+        let aware = extract_operator_aware_frontier(&report).unwrap();
+        assert_eq!(aware.objective_version, "operator-aware-v1");
+        assert_eq!(aware.input_candidate_count, 2);
+        assert!(
+            aware
+                .frontier
+                .iter()
+                .any(|item| item.candidate.expression == "(pow x 2)")
+        );
+        assert!(
+            aware
+                .frontier
+                .iter()
+                .any(|item| item.candidate.expression == "(mul x x)")
+        );
+        let power_aware = aware
+            .frontier
+            .iter()
+            .find(|item| item.candidate.expression == "(pow x 2)")
+            .unwrap();
+        let mul_aware = aware
+            .frontier
+            .iter()
+            .find(|item| item.candidate.expression == "(mul x x)")
+            .unwrap();
+        assert_eq!(power_aware.costs.operators.pow, 1);
+        assert_eq!(power_aware.costs.operators.mul, 0);
+        assert_eq!(mul_aware.costs.operators.pow, 0);
+        assert_eq!(mul_aware.costs.operators.mul, 1);
+        assert!(aware.enumeration_complete);
+        assert_eq!(aware.exactness_scope, report.exactness_scope);
+    }
+
+    #[test]
+    fn operator_aware_frontier_preserves_incomplete_source_flags() {
+        let (runner, root) = small_graph();
+        let mut report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        report.enumeration_complete = false;
+        report.exact_within_bounded_grammar = false;
+        report.egraph_saturation_complete = false;
+        let aware = extract_operator_aware_frontier(&report).unwrap();
+        assert!(!aware.enumeration_complete);
+        assert!(!aware.exact_within_bounded_grammar);
+        assert!(!aware.egraph_saturation_complete);
+    }
+
+    #[test]
+    fn operator_aware_frontier_rejects_candidate_pools_above_hard_cap() {
+        let (runner, root) = small_graph();
+        let mut report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let candidate = report.equivalent_candidates[0].clone();
+        report.equivalent_candidates = vec![candidate; MAX_OPERATOR_AWARE_CANDIDATES + 1];
+        assert!(extract_operator_aware_frontier(&report).is_err());
     }
 
     #[test]
