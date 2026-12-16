@@ -1160,6 +1160,40 @@ mod tests {
         assert_eq!(changed.hard_buckets_recomputed, 0);
         assert!(changed.weighted_buckets_recomputed > 0);
         assert!(changed.weighted_buckets_recomputed < changed.total_buckets);
+
+        // The incrementally updated result must equal a fully fresh plan.
+        let mut fresh_plan = ExactQueryPlan::compile(
+            &graph,
+            &[0],
+            vec![DynamicPotentialSlot {
+                name: "context".into(),
+                scope: vec![2],
+            }],
+            vec![],
+            ExactEliminationOrder::Natural,
+            64,
+        )
+        .unwrap();
+        let fresh = fresh_plan.evaluate(&context).unwrap();
+        assert_eq!(changed.hard_support, fresh.hard_support);
+        for (cached, full) in changed
+            .log_weighted_masses
+            .iter()
+            .zip(fresh.log_weighted_masses.iter())
+        {
+            if cached.is_finite() || full.is_finite() {
+                assert!((*cached - *full).abs() < 1e-12);
+            } else {
+                assert_eq!(*cached, *full);
+            }
+        }
+        for (cached, full) in changed
+            .conditional_probabilities
+            .iter()
+            .zip(fresh.conditional_probabilities.iter())
+        {
+            assert!((*cached - *full).abs() < 1e-12);
+        }
     }
 
     #[test]
