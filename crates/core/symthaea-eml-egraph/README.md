@@ -44,3 +44,31 @@ cargo run -p symthaea-eml-egraph --example candidate_collapse
 cargo run -p symthaea-eml-egraph --example dynamic_grammar_collapse
 cargo run -p symthaea-eml-egraph --example real_discovery_collapse
 ```
+
+## Profile-sampled Pareto extraction
+
+The e-graph spike now includes the module pareto and function extract_profiled_pareto. It sweeps caller-supplied scalar extraction profiles, keeps the original expression plus each profile's best representative, computes a symbolic structural cost vector (AST nodes, transcendental operators, EML operators, and AST depth), and removes dominated candidates from that sampled pool.
+
+This is **not a complete Pareto extractor**: a finite scalar-profile sweep can miss unsupported or non-convex frontier points. The report therefore sets frontier_is_complete = false. Current costs are symbolic structural proxies, not measured runtime, memory, energy, numerical stability, or proof cost. The report also retains the entire finite sampled candidate pool (including dominated candidates), exact caller-supplied profile weights, the number of completed saturation iterations, and egg's stop reason so the sampled result can be audited and reproduced. The EML rewrite rules still define the e-graph equivalence relation and their mathematical soundness/domain assumptions require separate qualification.
+
+The regression test uses ln(x): a compact transcendental form and a larger EML-native expansion are retained as distinct trade-offs rather than forcing one AST-size winner.
+
+The feature is experimental and does not alter the production conjecture verifier or ranking path.
+
+## Focused standalone validation
+
+The `pareto.rs` module has an isolated nested harness that includes the exact production source file while mirroring the crate's current `SymbolLang` and rewrite rules. It avoids inheriting the root Cargo workspace so the module can be compiled and tested while the root `crates/core/*` glob issue is investigated.
+
+Run:
+
+```bash
+cargo test --manifest-path crates/core/symthaea-eml-egraph/pareto_harness/Cargo.toml
+rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/src/pareto.rs
+```
+
+This harness validates the module against `egg = 0.10.0`; it does not replace full integration tests of the containing workspace crate.
+
+
+## Algorithm-discovery benchmark protocol
+
+See [`docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md`](../../../docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md) for the current SOTA comparison, extraction baselines, novelty/memorization controls, proof/equivalence requirements, measured-cost protocol, and external benchmark plan.

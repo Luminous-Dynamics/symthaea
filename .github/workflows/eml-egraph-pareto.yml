@@ -1,0 +1,33 @@
+name: EML Pareto Focused Validation
+
+on:
+  pull_request:
+    paths:
+      - "crates/core/symthaea-eml-egraph/**"
+      - ".github/workflows/eml-egraph-pareto.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: eml-pareto-focused-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  focused-module:
+    name: EML Pareto module (isolated egg 0.10 harness)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned repository Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+
+      - name: Format the changed module
+        run: rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/src/pareto.rs
+
+      - name: Compile and run the exact Pareto module tests
+        run: cargo test --manifest-path crates/core/symthaea-eml-egraph/pareto_harness/Cargo.toml
