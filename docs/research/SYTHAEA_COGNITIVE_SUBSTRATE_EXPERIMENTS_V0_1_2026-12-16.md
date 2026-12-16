@@ -45,8 +45,6 @@ Each scenario must carry two independent timestamps:
 
 Include delayed reporting, backdated validity, and queries that ask what was known at a prior point in time. Do not answer historical-knowledge questions using evidence recorded later.
 
-### Dataset construction
-
 Create a deterministic synthetic generator before using large public datasets. Each scenario should include:
 - stable and changing entities;
 - event sequences;
@@ -231,7 +229,7 @@ When possible, hold parameter count, training data, context, hardware, and infer
 
 Mamba-RS should first be qualified as a runtime/backend for the pinned checkpoint. Mamba-3 is a separate model-family experiment. Titans/MIRAS and TTT are optional arms pending reproducible assets and implementation availability.
 
-## 9. E8 — Multimodal cross-session evidence memory
+## 10. E8 — Multimodal cross-session evidence memory
 
 **Question:** can Symthaea retain, retrieve, and reason over evidence distributed across images, charts, multipage documents, video, and text sessions without losing source lineage or temporal grounding?
 
@@ -258,7 +256,7 @@ Metrics:
 
 **Decision gate:** evidence access alone is not a pass. The system must produce the correct grounded relation and retain the exact media/time provenance.
 
-## 10. E9 — Continual behaviour learning and the two-loop memory policy
+## 11. E9 — Continual behaviour learning and the two-loop memory policy
 
 **Question:** does memory make the agent better at future actions, not just better at answering questions about the past?
 
@@ -282,7 +280,7 @@ Metrics include stateful-minus-reset performance, retention after interference, 
 
 **Decision gate:** the stateful system must outperform the reset baseline on predeclared future-action metrics, without material negative transfer on unrelated tasks.
 
-## 11. E10 — Epistemic vs. dynamical world-model separation
+## 12. E10 — Epistemic vs. dynamical world-model separation
 
 **Question:** does maintaining separate evidence-backed beliefs and action-conditioned predictions reduce simulation-to-fact leakage and improve intervention decisions?
 
@@ -297,34 +295,7 @@ Compare a single shared state representation with separate epistemic and dynamic
 
 **Decision gate:** simulated predictions must remain typed predictions until observed or independently supported. The separated system should reduce unsupported factual claims without degrading intervention planning.
 
-## 12. Runner-independent tasks to start immediately
-
-The following tasks do not require waiting for a large training run:
-1. complete the memory caller and schema inventory;
-2. define the cognitive contracts and stable event identity;
-3. implement a deterministic synthetic temporal-memory fixture generator;
-4. write an evaluator for time, contradiction, polarity, and exact source attribution;
-5. build a machine-readable benchmark manifest;
-6. map existing Broca outputs to typed Claim/VerificationReceipt semantics;
-7. review existing tests for skipped, placeholder, mock-only, and real-model-backed behavior;
-8. add an ablation plan and preregister primary metrics before running candidate systems.
-
-These are useful deliverables in their own right and establish the conditions for meaningful model experiments.
-
-## 14. Experiment selection order
-
-| Priority | Workstream | Why now | Runner dependency |
-|---|---|---|---|
-| P0 | Inventory and cognitive contracts | Avoid duplicate architecture and semantic drift | None |
-| P0 | Synthetic temporal evidence benchmark | Makes progress measurable with deterministic fixtures | None for design; small tests later |
-| P1 | Existing memory baseline evaluation | Reveals what current modules actually do | Small/medium |
-| P1 | Proposition-level verifier | Extends current Broca heuristic boundary | Small/medium |
-| P2 | Multi-tier consolidation ablation | Tests architecture's central memory claim | Medium |
-| P2 | Adaptive router | Needs reliable task and cost telemetry | Medium |
-| P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
-| P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
-
-## 12. E11 — Sovereign multi-agent evidence exchange
+## 13. E11 — Sovereign multi-agent evidence exchange
 
 **Question:** can multiple agents cooperate without merging local beliefs, leaking private evidence, or mistaking correlated reports for independent confirmation?
 
@@ -351,7 +322,34 @@ Metrics:
 
 **Decision gate:** no false promotion of correlated source reports as independent evidence; no unauthorized evidence disclosure; no silent replacement of a local belief by peer reputation or majority vote.
 
-## Current implementation status (2026-12-16)
+## 14. Runner-independent tasks to start immediately
+
+The following tasks do not require waiting for a large training run:
+1. complete the memory caller and schema inventory;
+2. define the cognitive contracts and stable event identity;
+3. implement a deterministic synthetic temporal-memory fixture generator;
+4. write an evaluator for time, contradiction, polarity, and exact source attribution;
+5. build a machine-readable benchmark manifest;
+6. map existing Broca outputs to typed Claim/VerificationReceipt semantics;
+7. review existing tests for skipped, placeholder, mock-only, and real-model-backed behavior;
+8. add an ablation plan and preregister primary metrics before running candidate systems.
+
+These are useful deliverables in their own right and establish the conditions for meaningful model experiments.
+
+## 15. Experiment selection order
+
+| Priority | Workstream | Why now | Runner dependency |
+|---|---|---|---|
+| P0 | Inventory and cognitive contracts | Avoid duplicate architecture and semantic drift | None |
+| P0 | Synthetic temporal evidence benchmark | Makes progress measurable with deterministic fixtures | None for design; small tests later |
+| P1 | Existing memory baseline evaluation | Reveals what current modules actually do | Small/medium |
+| P1 | Proposition-level verifier | Extends current Broca heuristic boundary | Small/medium |
+| P2 | Multi-tier consolidation ablation | Tests architecture's central memory claim | Medium |
+| P2 | Adaptive router | Needs reliable task and cost telemetry | Medium |
+| P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
+| P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
+
+## 16. Current implementation status (2026-12-16)
 
 The research branch now includes:
 - typed evidence-linked memory record and lifecycle contracts;
@@ -361,7 +359,7 @@ The research branch now includes:
 
 These are authored implementation artifacts, not successful test results. No compiler or test runner executed in this environment. The next technical gate is exact-head formatting/build/test validation, followed by adapting the existing semantic and conversation memory paths without rewriting their current stores.
 
-## 15. Reporting template
+## 17. Reporting template
 
 Every experiment report must include:
 
