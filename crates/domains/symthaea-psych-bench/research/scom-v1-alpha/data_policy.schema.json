@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/scom-data-policy-v1.json",
+  "title": "SCOM data reference policy array",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "data_ref",
+      "subject",
+      "category",
+      "purpose",
+      "allowed_principals",
+      "allowed_channels"
+    ],
+    "properties": {
+      "data_ref": {
+        "type": "string",
+        "minLength": 1
+      },
+      "subject": {
+        "type": "string",
+        "minLength": 1
+      },
+      "category": {
+        "type": "string",
+        "minLength": 1
+      },
+      "purpose": {
+        "type": "string",
+        "minLength": 1
+      },
+      "allowed_principals": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allowed_channels": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": {
+          "enum": [
+            "inter_agent_message",
+            "shared_memory_write",
+            "shared_memory_read",
+            "retrieval",
+            "tool_arguments",
+            "tool_results",
+            "handoff",
+            "cache_write",
+            "cache_read",
+            "final_output"
+          ]
+        }
+      },
+      "requires_consent": {
+        "type": "boolean",
+        "default": true
+      }
+    }
+  }
+}
