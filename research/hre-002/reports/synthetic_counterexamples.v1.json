@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-16",
+  "status": "synthetic_only",
+  "generator": {
+    "language": "Python",
+    "rng": "numpy.default_rng",
+    "deterministic_seed_ranges": {
+      "true_effect_modification": "20261216..20261415",
+      "ld_tagging_confounding": "20271000..20271199"
+    },
+    "replicates_per_experiment": 200,
+    "sample_size_per_cohort_per_replicate": 5000
+  },
+  "experiment_1_true_effect_modification": {
+    "data_generating_process": "Y = 0.35*V + 0.50*(V*M) + Normal(0,1); V~Bernoulli(0.25); M independent of V within cohort.",
+    "cohorts": {
+      "low_modifier": {
+        "modifier_prevalence": 0.15
+      },
+      "high_modifier": {
+        "modifier_prevalence": 0.75
+      }
+    },
+    "mean_estimates": {
+      "low_modifier": {
+        "marginal_variant_effect": 0.4233707,
+        "conditional_variant_effect_at_M0": 0.347482,
+        "interaction": 0.5052714
+      },
+      "high_modifier": {
+        "marginal_variant_effect": 0.7240622,
+        "conditional_variant_effect_at_M0": 0.3505709,
+        "interaction": 0.4983361
+      }
+    },
+    "paired_marginal_effect_difference_high_minus_low": {
+      "mean": 0.3006916,
+      "sd": 0.0453647,
+      "t_interval_95": [
+        0.294366,
+        0.3070171
+      ]
+    },
+    "interpretation": "The marginal effect differs because modifier prevalence differs; the conditional V effect at M=0 and interaction are recovered. This validates the synthetic contrast design only."
+  },
+  "experiment_2_ld_tagging": {
+    "data_generating_process": "Y = 0.60*V + Normal(0,1); T is an imperfect tag of V with cohort-specific copy-fidelity probability.",
+    "cohorts": {
+      "high_ld": {
+        "tag_copy_fidelity": 0.85
+      },
+      "low_ld": {
+        "tag_copy_fidelity": 0.25
+      }
+    },
+    "mean_estimates": {
+      "high_ld": {
+        "marginal_tag_effect": 0.5062869,
+        "causal_variant_effect_adjusted_for_tag": 0.6034229,
+        "residual_tag_effect_adjusted_for_causal_variant": -0.0060411
+      },
+      "low_ld": {
+        "marginal_tag_effect": 0.1517723,
+        "causal_variant_effect_adjusted_for_tag": 0.6012534,
+        "residual_tag_effect_adjusted_for_causal_variant": 0.0004594
+      }
+    },
+    "paired_marginal_tag_effect_difference_high_minus_low": {
+      "mean": 0.3545146,
+      "sd": 0.0477286,
+      "t_interval_95": [
+        0.3478594,
+        0.3611698
+      ]
+    },
+    "interpretation": "Tag-marker effects differ markedly due to LD while the adjusted causal effect remains approximately constant. This validates the confounding counterexample only."
+  },
+  "limitations": [
+    "Synthetic binary variants and one modifier are not realistic genomic simulations.",
+    "No linkage structure beyond the explicit tag-generation mechanism is simulated.",
+    "No sequencing error, population structure, selection, missingness, relatedness or assay batch effects are represented.",
+    "No human data, model weights or biological predictions were used.",
+    "These outputs are not evidence that any real variant has a background-dependent effect."
+  ]
+}
