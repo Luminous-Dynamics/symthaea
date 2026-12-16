@@ -8,7 +8,7 @@
 use std::error::Error;
 use std::time::{Duration, Instant};
 
-use serde_json::{Value, json};
+use serde_json::json;
 use symthaea_edge::EdgeProfile;
 use symthaea_spore::engine::SporeEngine;
 
