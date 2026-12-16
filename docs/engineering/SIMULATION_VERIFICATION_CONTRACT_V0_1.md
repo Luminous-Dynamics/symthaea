@@ -55,6 +55,23 @@ The profile determines which evidence dimensions are required. A numerical scree
 
 CompleteForDeclaredUse means only that all dimensions required by the specific profile passed for the exact solver run and validity domain. It is not an engineering release, safety approval, or actuation authorization.
 
+## Trust boundary for profiles and evidence references
+
+A QualificationProfile is a caller-supplied policy input. This module checks that
+the profile is explicit, non-empty, duplicate-free, and exactly matches the
+report's intended-use and validity-domain identifiers. It does not authenticate
+who approved the profile, establish that the selected requirements are complete,
+or grant the caller authority to define a lower assurance level. In production,
+the profile must be obtained from the controlled requirements/authority path
+(for example, ETK) and its approval/provenance must be verified before use.
+
+An evidence_ref is an immutable locator supplied by the caller. This module
+requires a non-empty locator for passed and failed checks, but does not fetch,
+dereference, hash, sign, or independently validate the referenced artifact.
+The evidence store / ETK admission path must perform those operations and bind
+the resulting verified artifact receipt to the claim before a production
+assurance decision is made.
+
 ## Scope and non-goals
 
 PEI-041 does not decide which solver is physically correct; infer that two solvers are independent from different product names; prove model adequacy from convergence; turn a numerical report into physical test evidence; authorize deployment or equipment actuation; implement mesh generation, an external solver adapter, or FMI execution; or replace ETK's requirement/authority/evidence admission lifecycle.
