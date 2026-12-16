@@ -1,0 +1,194 @@
+{
+  "schema_version": "1.0.0",
+  "as_of": "2026-12-16",
+  "scope": "Research baselines only; claims below are not clinical validations.",
+  "profiles": [
+    {
+      "id": "HEVO-V2",
+      "name": "hEVO v2",
+      "category": "haplotype-pretrained genomic foundation model",
+      "source": "https://doi.org/10.64898/2026.10.19.760276",
+      "source_version_date": "2026-12-08",
+      "evidence_class": "preprint_not_peer_reviewed",
+      "author_reported_claims": {
+        "distinct_haplotype_sequences": 4784000000,
+        "people_used_for_reconstruction": 63809,
+        "source_samples_selected_from": 550237,
+        "cohorts": 8,
+        "primary_comparisons_ranked_first": "18/19"
+      },
+      "model_scope": "Human haplotype-conditioned allele scoring; reported evaluation includes functional annotation, variant interpretation and human evolution.",
+      "independent_reproduction": "not_performed",
+      "code_availability": "not_verified",
+      "checkpoint_availability": "not_verified",
+      "training_data_access": "not_verified",
+      "paper_license": "CC-BY-NC-ND-4.0",
+      "restrictions": [
+        "Treat as preprint claims, not established SOTA.",
+        "Do not adapt or redistribute the paper or derived materials under the no-derivatives licence without separate permission.",
+        "Do not assume code, weights or training data are available or licensed for use."
+      ],
+      "primary_hre_tasks": [
+        "HAP-002",
+        "VAR-001"
+      ],
+      "claim_ceiling": "author_reported_preprint_comparison"
+    },
+    {
+      "id": "PVEP-2026",
+      "name": "Personalized Variant Effect Predictor (pVEP)",
+      "category": "background-conditioned variant-effect framework",
+      "source": "https://doi.org/10.64898/2026.04.04.715328",
+      "source_version_date": "2026-04-07",
+      "evidence_class": "preprint_not_peer_reviewed",
+      "author_reported_claims": {
+        "genomes_for_backgrounds": 3891,
+        "approximate_variants_scored": 85000,
+        "variant_classes": [
+          "missense",
+          "splice-altering",
+          "UTR"
+        ],
+        "haplotype_contexts": "millions"
+      },
+      "model_scope": "Evaluates how naturally occurring haplotype backgrounds change predictions from protein, splice and RNA-coverage models.",
+      "independent_reproduction": "not_performed",
+      "code_availability": "requires_artifact_audit",
+      "checkpoint_availability": "underlying_model_checkpoints_and_terms_must_be_audited",
+      "data_access": "source genome resources and derived tables require accession/terms audit",
+      "paper_license": "CC-BY-4.0",
+      "primary_hre_tasks": [
+        "HAP-002"
+      ],
+      "claim_ceiling": "author_reported_preprint_framework"
+    },
+    {
+      "id": "ALPHAGENOME-1",
+      "name": "AlphaGenome 1",
+      "category": "sequence_to_function_genomic model",
+      "source": "https://doi.org/10.1038/s41586-025-10014-0",
+      "source_version_date": "2026 paper release",
+      "evidence_class": "peer_reviewed_model_publication",
+      "author_reported_claims": {
+        "genome_track_tasks_won": "22/24",
+        "variant_effect_tasks_won": "25/26",
+        "input_context": "up to 1 Mb"
+      },
+      "model_scope": "Multimodal sequence-to-function predictions at base-pair resolution across biological contexts.",
+      "independent_reproduction": "not_performed",
+      "code_availability": "research_code_public",
+      "checkpoint_availability": "subject_to_current_model_terms_and_access_conditions",
+      "usage_constraints": [
+        "Direct API and Atlas outputs have non-commercial research conditions.",
+        "Do not use outputs to train another machine-learning model where the terms prohibit it.",
+        "Do not use predictions for clinical decision-making."
+      ],
+      "primary_hre_tasks": [
+        "HAP-002",
+        "BET-001",
+        "STATE-002"
+      ],
+      "claim_ceiling": "published_benchmark_results_with_scope_limits"
+    },
+    {
+      "id": "ALPHAGENOME-2",
+      "name": "AlphaGenome 2",
+      "category": "sequence_to_function_genomic model",
+      "source": "https://docs.cloud.google.com/gemini/platform/models/alphagenome/alphagenome",
+      "source_version_date": "2026-12-16",
+      "evidence_class": "preview_product_documentation",
+      "author_reported_claims": {
+        "stage": "Preview",
+        "features": [
+          "dynamic single-cell RNA-seq conditioning",
+          "DNA methylation and additional single-cell output modalities",
+          "multiple context-window sizes"
+        ]
+      },
+      "model_scope": "New model version; must be evaluated separately from AlphaGenome 1.",
+      "independent_reproduction": "not_performed",
+      "code_availability": "SDK_and_documentation_available; preview_model_access_terms_apply",
+      "checkpoint_availability": "self_deployed_and_managed_serving_options_are_version_specific",
+      "usage_constraints": [
+        "Verify the currently accepted terms before collecting any output.",
+        "Do not pool v1 and v2 scores or treat Preview documentation as a benchmark result.",
+        "Do not use outputs for clinical decisions or training another model when prohibited."
+      ],
+      "primary_hre_tasks": [
+        "HAP-002",
+        "STATE-002",
+        "BET-001"
+      ],
+      "claim_ceiling": "preview_capability_description"
+    },
+    {
+      "id": "SAIGE-QTL",
+      "name": "SAIGE-QTL",
+      "category": "donor-aware single-cell count-based QTL inference",
+      "source": "https://doi.org/10.1038/s41588-026-02798-2",
+      "source_version_date": "2026-11-06",
+      "evidence_class": "peer_reviewed_method_publication",
+      "author_reported_claims": {
+        "model": "Poisson mixed model",
+        "handles": [
+          "donor-level dependence",
+          "cell-level covariates",
+          "unequal cells per donor",
+          "single-cell counts"
+        ],
+        "one_k1k_reported": "17,218 eGenes across 14 cell types at reported FDR < 5%"
+      },
+      "primary_hre_tasks": [
+        "STATE-002",
+        "SCQTL-001"
+      ],
+      "independent_reproduction": "not_performed",
+      "license_and_build": "verify exact source commit and GPL-3.0 obligations before integration",
+      "claim_ceiling": "published_method_comparison_with_dataset_scope"
+    },
+    {
+      "id": "JAXQTL",
+      "name": "jaxQTL",
+      "category": "count-based pseudobulk single-cell QTL inference",
+      "source": "https://doi.org/10.1038/s41588-026-02830-5",
+      "source_version_date": "2026-11-2026",
+      "evidence_class": "peer_reviewed_method_publication",
+      "author_reported_claims": {
+        "models": [
+          "negative binomial",
+          "Poisson",
+          "linear pseudobulk"
+        ],
+        "one_k1k_reported": "16% more eGenes than linear methods in the reported comparison",
+        "scaling": "GPU/TPU and CPU comparisons reported"
+      },
+      "primary_hre_tasks": [
+        "STATE-002",
+        "SCQTL-001"
+      ],
+      "independent_reproduction": "not_performed",
+      "license_and_build": "MIT reported by repository; pin exact commit before use",
+      "claim_ceiling": "published_method_comparison_with_dataset_scope"
+    },
+    {
+      "id": "CASTIE",
+      "name": "CASTIE",
+      "category": "genotype_by_context single-cell QTL inference",
+      "source": "https://doi.org/10.64898/2026.08.13.26360300",
+      "source_version_date": "2026-09-preprint; subsequently used in 2026 Nature study",
+      "evidence_class": "preprint_method_with_peer_reviewed_downstream_use",
+      "author_reported_claims": {
+        "OneK1K_donors": 982,
+        "PBMC_cells": 1200000,
+        "context_dependent_eQTLs": 3155,
+        "eGenes_without_detectable_static_effect": 2022
+      },
+      "primary_hre_tasks": [
+        "STATE-002"
+      ],
+      "independent_reproduction": "not_performed",
+      "data_version_requirement": "For TenK10K state interaction outputs, use the post-2026-11-16 CASTIE update and immutable asset digest.",
+      "claim_ceiling": "published_or_preprint_claims_keep_source_status_separate"
+    }
+  ]
+}
