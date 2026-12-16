@@ -16,7 +16,8 @@ use symthaea_core::hdc::ContinuousHV;
 #[cfg(test)]
 use super::social_calibration::CalibrationDisposition;
 use super::social_calibration::{
-    CalibrationAssessment, CalibrationError, CalibrationSummary, SocialPredictionCalibration,
+    CalibrationAssessment, CalibrationError, CalibrationPolicy, CalibrationSummary,
+    SocialPredictionCalibration,
 };
 
 /// Configuration for social coherence
@@ -244,6 +245,19 @@ impl SocialCoherence {
             stats: SocialCoherenceStats::default(),
             prediction_calibration: SocialPredictionCalibration::default(),
         }
+    }
+
+    /// Create a social coherence system with an explicit calibration policy.
+    ///
+    /// The policy bounds directed forecast scopes and retained evaluation units.
+    /// Calibration remains separate from relationship trust and authorization.
+    pub fn with_calibration_policy(
+        config: SocialCoherenceConfig,
+        policy: CalibrationPolicy,
+    ) -> Result<Self, CalibrationError> {
+        let mut social_coherence = Self::new(config);
+        social_coherence.prediction_calibration = SocialPredictionCalibration::new(policy)?;
+        Ok(social_coherence)
     }
 
     /// Observe an agent and update mental model
@@ -774,6 +788,40 @@ mod tests {
 
         // Unknown agent should return None
         assert!(sc.predict_response("nonexistent", &action).is_none());
+    }
+
+    #[test]
+    fn calibration_policy_is_configurable_without_changing_social_defaults() {
+        let policy = CalibrationPolicy {
+            max_scopes: 1,
+            ..CalibrationPolicy::default()
+        };
+        let mut sc = SocialCoherence::with_calibration_policy(
+            SocialCoherenceConfig::default(),
+            policy,
+        )
+        .unwrap();
+
+        sc.record_social_forecast_outcome(
+            "self",
+            "peer-a",
+            "navigation/v1",
+            "decision-1",
+            0.9,
+            true,
+        )
+        .unwrap();
+        assert_eq!(
+            sc.record_social_forecast_outcome(
+                "self",
+                "peer-b",
+                "navigation/v1",
+                "decision-2",
+                0.9,
+                true,
+            ),
+            Err(CalibrationError::ScopeCapacityExceeded)
+        );
     }
 
     #[test]
