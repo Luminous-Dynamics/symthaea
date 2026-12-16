@@ -114,3 +114,4 @@ The fixture is synthetic only. It does not establish that any real variant pair 
 - [STATE-002 protocol](STATE-002-donor-state-interaction.md)
 - [Access and rights audit](ARTIFACT_ACCESS_AUDIT.md)
 - [Synthetic counterexamples](synthetic/README.md)
+- [HAP-002C phase-sensitivity results](reports/haplotype_phase_counterexample.v1.json)
