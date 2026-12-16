@@ -75,6 +75,12 @@ impl RollingShutterConfig {
         if !positive_finite(exposure_s) {
             return Err(RollingShutterError::InvalidPositiveFiniteInput);
         }
+        let readout_span = (image_height_px - 1) as f64 * line_period_s;
+        let first_mid_time = frame_start_s + 0.5 * exposure_s;
+        let last_mid_time = first_mid_time + readout_span;
+        if !finite(readout_span) || !finite(first_mid_time) || !finite(last_mid_time) {
+            return Err(RollingShutterError::InvalidFiniteInput);
+        }
         Ok(Self {
             frame_start_s,
             image_height_px,
@@ -396,6 +402,18 @@ mod tests {
         assert_eq!(
             project_constant_velocity(50.0, 99.0, 0.0, 2_000.0, config(ScanDirection::TopToBottom)),
             Err(RollingShutterError::ProjectedRowOutsideSensor)
+        );
+    }
+
+    #[test]
+    fn finite_configuration_inputs_with_derived_overflow_fail_closed() {
+        assert_eq!(
+            RollingShutterConfig::new(0.0, 100, 1e308, 1e-6, ScanDirection::TopToBottom),
+            Err(RollingShutterError::InvalidFiniteInput)
+        );
+        assert_eq!(
+            RollingShutterConfig::new(1e308, 100, 1e-6, 1e308, ScanDirection::TopToBottom),
+            Err(RollingShutterError::InvalidFiniteInput)
         );
     }
 
