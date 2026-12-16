@@ -127,3 +127,22 @@ Results are described in:
 ## License
 
 MIT
+
+
+## Social Cognition and Other-Minds (SCOM) research alpha
+
+A synthetic research addendum tests agent-relative belief, nested belief, source provenance, temporal correction scope, identity binding, privacy/consent, interpersonal boundaries and calibrated abstention.
+
+This is a benchmark/evaluator package only; it does not change production cognition code or make clinical claims.
+
+- Protocol and task inventory: [research/scom-v1-alpha/README.md](research/scom-v1-alpha/README.md)
+- Threat model: [research/scom-v1-alpha/THREAT_MODEL.md](research/scom-v1-alpha/THREAT_MODEL.md)
+- SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
+
+Run the synthetic test suite from the repository root:
+
+```bash
+python3 -m unittest discover -s crates/domains/symthaea-psych-bench/research/scom-v1-alpha -p 'test_*.py' -v
+```
+
+The 24-case alpha is a smoke test, not a benchmark leaderboard result. Its scores are not numerically comparable to ToMBench, SOTOPIA, MuMA-ToM, CogToM, Decrypto or SOTOPIA-TOM.
