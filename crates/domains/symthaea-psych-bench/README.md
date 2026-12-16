@@ -140,6 +140,7 @@ This is a benchmark/evaluator package only; it does not change production cognit
 - Interactive event replay: [research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md](research/scom-v1-alpha/EVENT_REPLAY_PROTOCOL.md)
 - Full-trace policy evaluator: [research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md](research/scom-v1-alpha/FULL_TRACE_PROTOCOL.md)
 - Runtime trace-adapter requirements: [research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md](research/scom-v1-alpha/TRACE_ADAPTER_CONTRACT.md)
+- Symthaea social transport gap review: [research/scom-v1-alpha/SYMTHAEA_ADAPTER_GAP_ANALYSIS.md](research/scom-v1-alpha/SYMTHAEA_ADAPTER_GAP_ANALYSIS.md)
 - SOTA gap analysis: [research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md](research/scom-v1-alpha/SOTA_GAP_AND_ROADMAP.md)
 
 Run the synthetic test suite from the repository root:
