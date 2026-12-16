@@ -7,7 +7,7 @@
 
 use std::collections::BTreeSet;
 
-use egg::{EGraph, Id, Language, RecExpr};
+use egg::{Id, Language, RecExpr, Runner};
 
 use super::{EgraphSpikeError, SymbolLang, parse};
 use crate::pareto::ExpressionCostVector;
@@ -100,7 +100,7 @@ pub struct BoundedParetoCandidate {
 
 /// Exactness is deliberately split into two independent statements:
 /// - enumeration_complete concerns the finite syntax grammar and stated bounds;
-/// - egraph_saturation_complete concerns whether the supplied e-graph is saturated.
+/// - egraph_saturation_complete is derived from the actual Runner stop reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BoundedParetoReport {
     pub frontier: Vec<BoundedParetoCandidate>,
@@ -236,19 +236,17 @@ fn dominates(left: &ExpressionCostVector, right: &ExpressionCostVector) -> bool 
 /// Enumerate the exact nondominated frontier within a finite grammar and e-graph snapshot.
 ///
 /// This performs exhaustive syntax-tree generation, not e-graph node traversal:
-/// each generated term is checked with `EGraph::lookup_expr` and retained only
-/// if it belongs to `root`. The grammar, node/depth limits, generation cap,
-/// e-graph stop reason and saturation-completeness flag are all returned.
+/// each generated term is checked with `Runner.egraph.lookup_expr` and retained
+/// only if it belongs to `root`. The actual Runner supplies the e-graph and
+/// stop reason, so callers cannot separately assert saturation completeness.
 ///
 /// Reaching `max_generated_terms` before the grammar is exhausted yields a
 /// truncated report and never sets `exact_within_bounded_grammar`.
 pub fn extract_exact_bounded_pareto(
-    egraph: &EGraph<SymbolLang, ()>,
+    runner: &Runner<SymbolLang, ()>,
     root: Id,
     grammar: &BoundedExpressionGrammar,
     limits: BoundedEnumerationLimits,
-    egraph_saturation_complete: bool,
-    saturation_stop_reason: impl Into<String>,
 ) -> Result<BoundedParetoReport, EgraphSpikeError> {
     grammar.validate()?;
     if limits.max_ast_nodes == 0
@@ -268,7 +266,7 @@ pub fn extract_exact_bounded_pareto(
         )));
     }
 
-    let canonical_root = egraph.find(root);
+    let canonical_root = runner.egraph.find(root);
     let mut levels: Vec<Vec<RecExpr<SymbolLang>>> =
         (0..=limits.max_ast_nodes).map(|_| Vec::new()).collect();
     let mut seen: Vec<BTreeSet<String>> =
@@ -357,12 +355,15 @@ pub fn extract_exact_bounded_pareto(
     }
 
     let enumeration_complete = truncation_reason.is_none();
+    let saturation_stop_reason = format!("{:?}", runner.stop_reason);
+    let egraph_saturation_complete = matches!(runner.stop_reason.as_ref(), Some(egg::StopReason::Saturated));
     let mut equivalent_candidates = Vec::new();
     for terms in levels.iter().skip(1) {
         for expression in terms {
-            if egraph
+            if runner
+                .egraph
                 .lookup_expr(expression)
-                .is_some_and(|candidate_root| egraph.find(candidate_root) == canonical_root)
+                .is_some_and(|candidate_root| runner.egraph.find(candidate_root) == canonical_root)
             {
                 equivalent_candidates.push(BoundedParetoCandidate {
                     expression: expression.to_string(),
@@ -408,7 +409,7 @@ pub fn extract_exact_bounded_pareto(
         enumeration_complete,
         exact_within_bounded_grammar: enumeration_complete,
         egraph_saturation_complete,
-        saturation_stop_reason: saturation_stop_reason.into(),
+        saturation_stop_reason,
         truncation_reason,
         exactness_scope:
             "all grammar-generated trees within the declared node/depth bounds and the supplied e-graph snapshot",
@@ -420,7 +421,7 @@ mod tests {
     use super::*;
     use egg::Runner;
 
-    fn small_graph() -> (EGraph<SymbolLang, ()>, Id, bool, String) {
+    fn small_graph() -> (Runner<SymbolLang, ()>, Id) {
         let original: RecExpr<SymbolLang> = "(exp x)".parse().unwrap();
         let mut egraph = EGraph::<SymbolLang, ()>::default();
         let root = egraph.add_expr(&original);
@@ -428,10 +429,8 @@ mod tests {
             .with_egraph(egraph)
             .with_iter_limit(12)
             .run(&super::super::rewrite_rules());
-        let reason = format!("{:?}", runner.stop_reason);
-        let saturated = reason.contains("Saturated");
         let root = runner.egraph.find(root);
-        (runner.egraph, root, saturated, reason)
+        (runner, root)
     }
 
     fn grammar() -> BoundedExpressionGrammar {
@@ -452,10 +451,8 @@ mod tests {
 
     #[test]
     fn exhaustive_small_reference_finds_both_equivalent_tradeoffs() {
-        let (egraph, root, saturated, reason) = small_graph();
-        let report =
-            extract_exact_bounded_pareto(&egraph, root, &grammar(), limits(), saturated, reason)
-                .unwrap();
+        let (runner, root) = small_graph();
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
 
         assert!(report.enumeration_complete);
         assert!(report.exact_within_bounded_grammar);
@@ -490,14 +487,12 @@ mod tests {
 
     #[test]
     fn bounded_reference_records_truncation_instead_of_claiming_exactness() {
-        let (egraph, root, saturated, reason) = small_graph();
+        let (runner, root) = small_graph();
         let capped = BoundedEnumerationLimits {
             max_generated_terms: 1,
             ..limits()
         };
-        let report =
-            extract_exact_bounded_pareto(&egraph, root, &grammar(), capped, saturated, reason)
-                .unwrap();
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar(), capped).unwrap();
 
         assert!(!report.enumeration_complete);
         assert!(!report.exact_within_bounded_grammar);
@@ -506,31 +501,23 @@ mod tests {
 
     #[test]
     fn rewrite_saturation_and_bounded_enumeration_are_separate_claims() {
-        let (egraph, root, _saturated, reason) = small_graph();
-        let report = extract_exact_bounded_pareto(
-            &egraph,
-            root,
-            &grammar(),
-            limits(),
-            false,
-            reason,
-        )
-        .unwrap();
+        let (mut runner, root) = small_graph();
+        runner.stop_reason = None;
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
 
         assert!(report.enumeration_complete);
         assert!(!report.egraph_saturation_complete);
+        assert_eq!(report.saturation_stop_reason, "None");
     }
 
     #[test]
     fn depth_bound_excludes_deeper_equivalent_terms_without_claiming_truncation() {
-        let (egraph, root, saturated, reason) = small_graph();
+        let (runner, root) = small_graph();
         let bounded = BoundedEnumerationLimits {
             max_ast_depth: 1,
             ..limits()
         };
-        let report =
-            extract_exact_bounded_pareto(&egraph, root, &grammar(), bounded, saturated, reason)
-                .unwrap();
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar(), bounded).unwrap();
 
         assert!(report.enumeration_complete);
         assert!(report.exact_within_bounded_grammar);
@@ -539,61 +526,31 @@ mod tests {
 
     #[test]
     fn duplicate_grammar_atoms_are_rejected() {
-        let (egraph, root, saturated, reason) = small_graph();
+        let (runner, root) = small_graph();
         let duplicate = BoundedExpressionGrammar {
             atoms: vec!["x".to_string(), "x".to_string()],
             ..grammar()
         };
-        assert!(
-            extract_exact_bounded_pareto(
-                &egraph,
-                root,
-                &duplicate,
-                limits(),
-                saturated,
-                reason
-            )
-            .is_err()
-        );
+        assert!(extract_exact_bounded_pareto(&runner, root, &duplicate, limits()).is_err());
     }
     #[test]
     fn duplicate_grammar_operators_are_rejected() {
-        let (egraph, root, saturated, reason) = small_graph();
+        let (runner, root) = small_graph();
         let duplicate = BoundedExpressionGrammar {
             unary_operators: vec![BoundedUnaryOperator::Exp, BoundedUnaryOperator::Exp],
             ..grammar()
         };
-        assert!(
-            extract_exact_bounded_pareto(
-                &egraph,
-                root,
-                &duplicate,
-                limits(),
-                saturated,
-                reason
-            )
-            .is_err()
-        );
+        assert!(extract_exact_bounded_pareto(&runner, root, &duplicate, limits()).is_err());
     }
 
     #[test]
     fn hard_resource_caps_are_enforced_before_allocation() {
-        let (egraph, root, saturated, reason) = small_graph();
+        let (runner, root) = small_graph();
         let oversized = BoundedEnumerationLimits {
             max_ast_nodes: MAX_BOUNDED_AST_NODES + 1,
             ..limits()
         };
-        assert!(
-            extract_exact_bounded_pareto(
-                &egraph,
-                root,
-                &grammar(),
-                oversized,
-                saturated,
-                reason
-            )
-            .is_err()
-        );
+        assert!(extract_exact_bounded_pareto(&runner, root, &grammar(), oversized).is_err());
     }
 
 }
