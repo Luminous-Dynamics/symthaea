@@ -12,8 +12,8 @@
 // Core brain modules (self-contained, verified working)
 pub mod actor_model;
 pub mod prefrontal;
-pub mod social_coherence;
 pub mod social_calibration;
+pub mod social_coherence;
 
 pub mod affective_bridge;
 
