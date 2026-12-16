@@ -960,15 +960,12 @@ mod tests {
             )
             .unwrap();
 
-        let summary = registry.summary("self", "target-a", "navigation/v1").unwrap();
+        let summary = registry
+            .summary("self", "target-a", "navigation/v1")
+            .unwrap();
         assert_eq!(summary.observations, 2);
         assert_eq!(
-            registry.resolution_evidence_ref(
-                "self",
-                "target-a",
-                "navigation/v1",
-                "decision-2"
-            ),
+            registry.resolution_evidence_ref("self", "target-a", "navigation/v1", "decision-2"),
             Some("sha256:multi-event-source")
         );
     }
