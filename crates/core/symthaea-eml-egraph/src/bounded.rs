@@ -120,7 +120,7 @@ pub struct BoundedParetoReport {
 }
 
 fn invalid(message: impl Into<String>) -> EgraphSpikeError {
-    EgraphSpikeError::InvalidCostProfile(message.into())
+    EgraphSpikeError::InvalidBoundedReference(message.into())
 }
 
 fn unary_node(operator: BoundedUnaryOperator) -> SymbolLang {
