@@ -15,6 +15,9 @@ The correct next move is not to create another executor, action journal, challen
 - Main CI run had 30 jobs: 26 failed, 4 succeeded. Failures included workspace/orphan module, MUSE, Clippy, WASM size, formatting, tests and dependency/environment steps. Passing sub-jobs do not make the workflow green.
 - On `main`, `crates/domains/symthaea-wisdom/src/lib.rs` exposes only `autopoiesis`, `harmonics`, and `meta_cognition`; the documented Series VI `execution.rs`, `runtime.rs`, and `evidence.rs` are absent. Do not target that old Wisdom API with a new Rust adapter until its owner reconciles the live interface.
 
+
+- Workspace repair is also incomplete: [PR #14433](https://github.com/Luminous-Dynamics/symthaea/pull/14433) remains an open draft excluding the empty `crates/core/symthaea` placeholder from the workspace glob. [Issue #14438](https://github.com/Luminous-Dynamics/symthaea/issues/14438) records a second `crates/core/symthaea-iit` path with a substantive 5.7 KB parity test but no `Cargo.toml`. Do not treat #14433 alone as restoring workspace metadata, and do not silence #14438 by excluding the substantive test without owner adjudication.
+
 ## Existing IoT actuation candidates
 
 | PR | Branch | Observed head SHA | State | Divergence vs main | Latest focused workflow evidence |
