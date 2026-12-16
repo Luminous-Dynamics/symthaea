@@ -1505,8 +1505,7 @@ mod tests {
 
         let narrow_result =
             evaluate_policy_robust_with_marginal_intervals(&narrow, &policy).unwrap();
-        let wide_result =
-            evaluate_policy_robust_with_marginal_intervals(&wide, &policy).unwrap();
+        let wide_result = evaluate_policy_robust_with_marginal_intervals(&wide, &policy).unwrap();
 
         assert!(
             wide_result.worst_case_expected_loss + WITNESS_TOLERANCE
