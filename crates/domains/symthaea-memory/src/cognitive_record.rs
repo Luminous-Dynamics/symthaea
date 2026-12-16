@@ -174,7 +174,7 @@ pub fn replay_lifecycle(
     record.validate()?;
 
     let mut state = record.initial_lifecycle_state();
-    let mut previous_time = record.recorded_at;
+    let mut previous_time = record.recorded_at.clone();
     let mut seen_event_ids = HashSet::with_capacity(events.len());
 
     for event in events {
@@ -195,12 +195,12 @@ pub fn replay_lifecycle(
             return Err(MemoryContractError::OutOfOrderLifecycleEvent {
                 event_id: event.event_id.clone(),
                 previous_at: previous_time,
-                current_at: event.recorded_at,
+                current_at: event.recorded_at.clone(),
             });
         }
 
         state = event.apply_to(state)?;
-        previous_time = event.recorded_at;
+        previous_time = event.recorded_at.clone();
     }
 
     Ok(state)
