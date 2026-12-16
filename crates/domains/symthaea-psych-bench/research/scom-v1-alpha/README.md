@@ -18,6 +18,7 @@ SCOM asks whether a system can maintain agent-specific and time-indexed epistemi
 - `EVENT_REPLAY_PROTOCOL.md`: interactive timeline, visibility, correction, identity and synthetic consent replay contract.
 - `FULL_TRACE_PROTOCOL.md`: event-channel inventory, policy model, ordering and evaluation gate.
 - `TRACE_ADAPTER_CONTRACT.md`: proposed runtime interception and provenance propagation requirements.
+- `SYMTHAEA_ADAPTER_GAP_ANALYSIS.md`: source-reviewed integration gaps and staged versioned-envelope/transport repair plan.
 - `trace_bundle.schema.json`, `trace_event.schema.json`, `data_policy.schema.json`: machine-readable full-trace contracts.
 - `fixtures/`: safe and intentionally leaking synthetic trace bundles.
 - `THREAT_MODEL.md`: social-epistemic and information-governance threat model.
