@@ -2101,7 +2101,7 @@ mod tests {
             actions,
             losses,
             counts,
-            config: mut config,
+            mut config,
         } = hoeffding_inputs();
         config.iid_sampling_assumption_attested = false;
         assert!(matches!(
@@ -2117,7 +2117,7 @@ mod tests {
             sources,
             actions,
             losses,
-            counts: mut counts,
+            mut counts,
             config,
         } = hoeffding_inputs();
         counts[0].counts_by_outcome.insert("one".into(), 31);
@@ -2138,7 +2138,7 @@ mod tests {
             sources,
             actions,
             losses,
-            counts: mut counts,
+            mut counts,
             config,
         } = hoeffding_inputs();
         counts[0].counts_by_outcome.remove("one");
@@ -2156,7 +2156,7 @@ mod tests {
             sources,
             actions,
             losses,
-            counts: mut counts,
+            mut counts,
             config,
         } = hoeffding_inputs();
         counts[1].source_id = "A".into();
@@ -2178,7 +2178,7 @@ mod tests {
             sources,
             actions,
             losses,
-            counts: mut counts,
+            mut counts,
             config,
         } = hoeffding_inputs();
         counts.pop();
@@ -2192,7 +2192,7 @@ mod tests {
             sources,
             actions,
             losses,
-            counts: mut counts,
+            mut counts,
             config,
         } = hoeffding_inputs();
         counts[0].sample_size = 0;
@@ -2210,7 +2210,7 @@ mod tests {
             actions,
             losses,
             counts,
-            config: mut config,
+            mut config,
         } = hoeffding_inputs();
         config.nominal_simultaneous_coverage = 1.0;
         assert!(matches!(
@@ -2224,7 +2224,7 @@ mod tests {
             actions,
             losses,
             counts,
-            config: mut config,
+            mut config,
         } = hoeffding_inputs();
         config.dataset_sha256 = "wrong".into();
         assert!(matches!(
