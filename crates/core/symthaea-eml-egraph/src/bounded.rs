@@ -425,7 +425,7 @@ pub fn extract_exact_bounded_pareto(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use egg::Runner;
+    use egg::{EGraph, Runner};
 
     fn small_graph() -> (Runner<SymbolLang, ()>, Id) {
         let original: RecExpr<SymbolLang> = "(exp x)".parse().unwrap();
@@ -543,6 +543,107 @@ mod tests {
         assert!(report.enumeration_complete);
         assert!(report.exact_within_bounded_grammar);
         assert_eq!(report.matching_root_class_count, 0);
+    }
+
+    #[test]
+    fn exact_reference_finds_nonsupported_point_missed_by_positive_scalar_profiles() {
+        // This is a manually merged synthetic e-class. It tests extraction
+        // geometry only; it does not claim that these three expressions are
+        // equivalent under the production EML rewrite theory.
+        let expressions = [
+            "(eml (eml (eml x x) x) x)", // (7 nodes, 0 trans, 3 EML, depth 4)
+            "(eml (mul (eml (exp x) x) x) x)", // (8 nodes, 1 trans, 2 EML, depth 5)
+            "(mul (mul x x) (mul (mul x x) x))", // (9 nodes, 0 trans, 0 EML, depth 4)
+        ];
+        let mut egraph = EGraph::<SymbolLang, ()>::default();
+        let first = parse(expressions[0]).unwrap();
+        let root = egraph.add_expr(&first);
+        for expression in &expressions[1..] {
+            let parsed = parse(expression).unwrap();
+            let equivalent = egraph.add_expr(&parsed);
+            egraph.union(root, equivalent);
+        }
+        egraph.rebuild();
+        let no_rules: Vec<egg::Rewrite<SymbolLang, ()>> = Vec::new();
+        let runner = Runner::default().with_egraph(egraph).run(&no_rules);
+        let root = runner.egraph.find(root);
+        let grammar = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string()],
+            unary_operators: vec![BoundedUnaryOperator::Exp],
+            binary_operators: vec![BoundedBinaryOperator::Eml, BoundedBinaryOperator::Mul],
+        };
+        let bounded = BoundedEnumerationLimits {
+            max_ast_nodes: 9,
+            max_ast_depth: 5,
+            max_generated_terms: 100_000,
+        };
+        let report =
+            extract_exact_bounded_pareto(&runner, root, &grammar, bounded).unwrap();
+
+        assert!(report.enumeration_complete);
+        assert_eq!(report.matching_root_class_count, 3);
+        assert_eq!(report.frontier.len(), 3);
+        let candidate = |expression: &str| {
+            report
+                .frontier
+                .iter()
+                .find(|item| item.expression == expression)
+                .unwrap()
+        };
+        let a = candidate(expressions[0]);
+        let b = candidate(expressions[1]);
+        let c = candidate(expressions[2]);
+        assert_eq!(
+            (a.costs.ast_nodes, a.costs.transcendental_operators, a.costs.eml_operators, a.costs.ast_depth),
+            (7, 0, 3, 4)
+        );
+        assert_eq!(
+            (b.costs.ast_nodes, b.costs.transcendental_operators, b.costs.eml_operators, b.costs.ast_depth),
+            (8, 1, 2, 5)
+        );
+        assert_eq!(
+            (c.costs.ast_nodes, c.costs.transcendental_operators, c.costs.eml_operators, c.costs.ast_depth),
+            (9, 0, 0, 4)
+        );
+
+        // No positive AST weight and non-negative operator weights can make
+        // B a weighted-sum minimizer: B <= A implies eml_weight >=
+        // ast_weight + trans_weight, while B <= C implies
+        // trans_weight + 2*eml_weight <= ast_weight. These are incompatible.
+        let scalar_score = |costs: &ExpressionCostVector, profile: &super::super::pareto::ParetoCostProfile| {
+            u128::from(costs.ast_nodes) * u128::from(profile.ast_node_weight)
+                + u128::from(costs.transcendental_operators)
+                    * u128::from(profile.transcendental_operator_weight)
+                + u128::from(costs.eml_operators) * u128::from(profile.eml_operator_weight)
+        };
+        let profiles = [
+            super::super::pareto::ParetoCostProfile::compact(),
+            super::super::pareto::ParetoCostProfile::eml_native(),
+        ];
+        for profile in profiles {
+            let best = [a, b, c]
+                .into_iter()
+                .min_by_key(|item| scalar_score(&item.costs, &profile))
+                .unwrap();
+            assert_ne!(best.expression, expressions[1]);
+        }
+        for ast_weight in 1..=8 {
+            for trans_weight in 0..=8 {
+                for eml_weight in 0..=8 {
+                    let profile = super::super::pareto::ParetoCostProfile::new(
+                        "bounded-weight-grid",
+                        ast_weight,
+                        trans_weight,
+                        eml_weight,
+                    )
+                    .unwrap();
+                    let score_a = scalar_score(&a.costs, &profile);
+                    let score_b = scalar_score(&b.costs, &profile);
+                    let score_c = scalar_score(&c.costs, &profile);
+                    assert!(score_b > score_a || score_b > score_c);
+                }
+            }
+        }
     }
 
     #[test]
