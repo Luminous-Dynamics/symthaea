@@ -61,3 +61,6 @@ fn rewrite_rules() -> Vec<Rewrite<SymbolLang, ()>> {
 
 #[path = "../../src/pareto.rs"]
 pub mod pareto;
+
+#[path = "../../src/bounded.rs"]
+pub mod bounded;
