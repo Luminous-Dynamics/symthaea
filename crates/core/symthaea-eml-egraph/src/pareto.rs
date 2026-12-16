@@ -110,9 +110,15 @@ pub struct ParetoExpressionCandidate {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ParetoExtractionReport {
     pub frontier: Vec<ParetoExpressionCandidate>,
+    /// Complete finite pool sampled by this profile sweep, including dominated terms.
+    pub sampled_candidates: Vec<ParetoExpressionCandidate>,
     /// Number of distinct expressions sampled before dominance filtering.
     pub sampled_candidate_count: usize,
     pub profiles: Vec<String>,
+    /// Number of equality-saturation iterations actually completed.
+    pub saturation_iterations_completed: usize,
+    /// Debug-formatted egg Runner stop reason (for example, Saturated or IterationLimit).
+    pub saturation_stop_reason: String,
     /// Always false: a finite scalar-profile sweep cannot guarantee every
     /// nondominated expression in the e-class was sampled.
     pub frontier_is_complete: bool,
@@ -246,12 +252,12 @@ pub fn extract_profiled_pareto(
         insert_sample(&mut samples, best, &profile.name);
     }
 
-    let sampled_candidate_count = samples.len();
-    let all: Vec<_> = samples.into_values().collect();
-    let mut frontier: Vec<_> = all
+    let sampled_candidates: Vec<_> = samples.into_values().collect();
+    let sampled_candidate_count = sampled_candidates.len();
+    let mut frontier: Vec<_> = sampled_candidates
         .iter()
         .filter(|candidate| {
-            !all.iter().any(|other| {
+            !sampled_candidates.iter().any(|other| {
                 other.expression != candidate.expression && other.costs.dominates(&candidate.costs)
             })
         })
@@ -274,11 +280,14 @@ pub fn extract_profiled_pareto(
 
     Ok(ParetoExtractionReport {
         frontier,
+        sampled_candidates,
         sampled_candidate_count,
         profiles: profiles
             .iter()
             .map(|profile| profile.name.clone())
             .collect(),
+        saturation_iterations_completed: runner.iterations.len(),
+        saturation_stop_reason: format!("{:?}", runner.stop_reason),
         frontier_is_complete: false,
         saturation_iter_limit,
     })
