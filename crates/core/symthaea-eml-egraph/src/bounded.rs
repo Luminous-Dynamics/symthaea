@@ -161,7 +161,9 @@ pub fn select_weighted_chebyshev(
         || weights.eml_operators == 0
         || weights.ast_depth == 0
     {
-        return Err(invalid("all weighted Chebyshev objective weights must be positive"));
+        return Err(invalid(
+            "all weighted Chebyshev objective weights must be positive",
+        ));
     }
 
     let mut selected: Option<(BoundedParetoCandidate, u128)> = None;
@@ -178,20 +180,19 @@ pub fn select_weighted_chebyshev(
 
         let score = (u128::from(candidate.costs.ast_nodes - reference.ast_nodes)
             * u128::from(weights.ast_nodes))
-            .max(
-                u128::from(
-                    candidate.costs.transcendental_operators
-                        - reference.transcendental_operators,
-                ) * u128::from(weights.transcendental_operators),
-            )
-            .max(
-                u128::from(candidate.costs.eml_operators - reference.eml_operators)
-                    * u128::from(weights.eml_operators),
-            )
-            .max(
-                u128::from(candidate.costs.ast_depth - reference.ast_depth)
-                    * u128::from(weights.ast_depth),
-            );
+        .max(
+            u128::from(
+                candidate.costs.transcendental_operators - reference.transcendental_operators,
+            ) * u128::from(weights.transcendental_operators),
+        )
+        .max(
+            u128::from(candidate.costs.eml_operators - reference.eml_operators)
+                * u128::from(weights.eml_operators),
+        )
+        .max(
+            u128::from(candidate.costs.ast_depth - reference.ast_depth)
+                * u128::from(weights.ast_depth),
+        );
 
         let replace = selected.as_ref().is_none_or(|(best, best_score)| {
             score < *best_score || (score == *best_score && candidate.expression < best.expression)
@@ -201,13 +202,15 @@ pub fn select_weighted_chebyshev(
         }
     }
 
-    Ok(selected.map(|(candidate, chebyshev_score)| BoundedScalarizedSelection {
-        candidate,
-        chebyshev_score,
-        exact_within_bounded_grammar: report.exact_within_bounded_grammar,
-        egraph_saturation_complete: report.egraph_saturation_complete,
-        exactness_scope: report.exactness_scope,
-    }))
+    Ok(
+        selected.map(|(candidate, chebyshev_score)| BoundedScalarizedSelection {
+            candidate,
+            chebyshev_score,
+            exact_within_bounded_grammar: report.exact_within_bounded_grammar,
+            egraph_saturation_complete: report.egraph_saturation_complete,
+            exactness_scope: report.exactness_scope,
+        }),
+    )
 }
 
 fn invalid(message: impl Into<String>) -> EgraphSpikeError {
@@ -773,8 +776,7 @@ mod tests {
     #[test]
     fn weighted_chebyshev_rejects_zero_weights_and_invalid_reference_points() {
         let (runner, root) = small_graph();
-        let report =
-            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
         let reference = ExpressionCostVector {
             ast_nodes: 1,
             transcendental_operators: 0,
@@ -799,9 +801,7 @@ mod tests {
             eml_operators: 1,
             ast_depth: 1,
         };
-        assert!(
-            select_weighted_chebyshev(&report, &invalid_reference, positive_weights).is_err()
-        );
+        assert!(select_weighted_chebyshev(&report, &invalid_reference, positive_weights).is_err());
     }
 
     #[test]
