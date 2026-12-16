@@ -645,6 +645,9 @@ fn ensure_records_precede<'a>(
     dependent_id: &str,
     dependent_recorded_at: &DateTime<Utc>,
 ) -> Result<(), CognitiveMemoryStoreError> {
+    let record_ids: Vec<&str> = record_ids.into_iter().collect();
+    ensure_records_exist(connection, record_ids.iter().copied())?;
+
     for referenced_id in record_ids {
         let referenced = load_record(connection, referenced_id)?;
         if &referenced.recorded_at > dependent_recorded_at {
