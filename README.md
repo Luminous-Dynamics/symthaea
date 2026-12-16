@@ -92,7 +92,7 @@ XOR binding — the core HDC operation — requires **zero non-linear constraint
 | Moral reasoning (Hendrycks Ethics) | 56.2% overall (virtue: 76.5%) | Corrected 2026-07-15; supersedes an earlier retracted 91.1% figure |
 | HDC dimension | 16,384D binary + continuous | — |
 | WASM kernel | 324 KB (runs in browser) | — |
-| Workspace | 87 crates, 21K+ tests | — |
+| Workspace | 196 first-level crate-manifest candidates under the three workspace globs, plus the root package and `xtask`; final Cargo metadata enumeration is blocked by the orphan placeholder tracked in [PR #14433](https://github.com/Luminous-Dynamics/symthaea/pull/14433) | 21K+ tests (existing README-reported figure; not re-enumerated in this change) |
 
 ## For Developers
 
