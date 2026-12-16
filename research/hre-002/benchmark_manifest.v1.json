@@ -147,6 +147,45 @@
         "cohort-held-out for empirical task"
       ],
       "status": "synthetic_counterexample_executable; empirical_validation_pending"
+    },
+    {
+      "task_id": "STATE-003A",
+      "name": "expression-conditioned cross-modality transfer to unseen cell states",
+      "estimand": "Predict held-out chromatin accessibility and variant-associated molecular effects for a cell state represented by expression-derived condition information, without using target-state ATAC labels or fine-tuning on the held-out dataset.",
+      "primary_independent_unit": "donor × cell state × assay dataset; donors and source studies must be held out as groups",
+      "required_controls": [
+        "nearest-state transfer",
+        "cell-type mean / pooled baseline",
+        "AlphaGenome 1 profile",
+        "AlphaGenome 2 expression-conditioned profile",
+        "expression-embedding label shuffle",
+        "cell-state permutation",
+        "target-modality leakage negative control",
+        "dataset- and donor-held-out split"
+      ],
+      "metrics": [
+        "held-out ATAC peak Pearson and Spearman",
+        "accessibility imputation RMSE and calibration",
+        "variant recall at 90% precision",
+        "directional effect recall at 90% accuracy",
+        "worst-cell-state and worst-dataset performance",
+        "selective risk versus coverage",
+        "compute and inference cost"
+      ],
+      "primary_splits": [
+        "donor-held-out",
+        "study-held-out",
+        "cell-state-held-out",
+        "assay-held-out",
+        "timepoint-or-perturbation-state-held-out"
+      ],
+      "mandatory_overlap_audit": [
+        "model training dataset overlap",
+        "pretraining donor and cohort overlap where knowable",
+        "fine-tuning and condition-encoder training overlap",
+        "test label reuse or benchmark leakage"
+      ],
+      "status": "protocol_only; no AlphaGenome 2 or biological benchmark reproduction claimed"
     }
   ],
   "global_rules": {
