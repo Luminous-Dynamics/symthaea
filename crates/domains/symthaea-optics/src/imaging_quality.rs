@@ -71,7 +71,15 @@ pub fn diffraction_cutoff_cycles_per_m(
     if !is_positive_finite(wavelength_m) || !is_positive_finite(f_number) {
         return Err(ImagingQualityError::InvalidPositiveFiniteInput);
     }
-    Ok(1.0 / (wavelength_m * f_number))
+    let denominator = wavelength_m * f_number;
+    if !is_positive_finite(denominator) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
+    let cutoff = 1.0 / denominator;
+    if !is_positive_finite(cutoff) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
+    Ok(cutoff)
 }
 
 /// Airy-disc first-zero radius in the image plane: 1.22*lambda*N.
@@ -82,7 +90,11 @@ pub fn airy_first_zero_radius_m(
     if !is_positive_finite(wavelength_m) || !is_positive_finite(f_number) {
         return Err(ImagingQualityError::InvalidPositiveFiniteInput);
     }
-    Ok(1.22 * wavelength_m * f_number)
+    let radius = 1.22 * wavelength_m * f_number;
+    if !is_positive_finite(radius) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
+    Ok(radius)
 }
 
 /// One-dimensional sensor Nyquist frequency: 1/(2*pixel_pitch).
@@ -92,7 +104,15 @@ pub fn pixel_nyquist_cycles_per_m(
     if !is_positive_finite(pixel_pitch_m) {
         return Err(ImagingQualityError::InvalidPositiveFiniteInput);
     }
-    Ok(1.0 / (2.0 * pixel_pitch_m))
+    let denominator = 2.0 * pixel_pitch_m;
+    if !is_positive_finite(denominator) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
+    let nyquist = 1.0 / denominator;
+    if !is_positive_finite(nyquist) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
+    Ok(nyquist)
 }
 
 /// Diffraction MTF for an ideal incoherent circular pupil.
@@ -124,7 +144,11 @@ pub fn pixel_aperture_mtf(
     if !is_positive_finite(pixel_aperture_m) {
         return Err(ImagingQualityError::InvalidPositiveFiniteInput);
     }
-    Ok(sinc_pi_argument(PI * frequency_cycles_per_m * pixel_aperture_m).abs())
+    let argument = PI * frequency_cycles_per_m * pixel_aperture_m;
+    if !argument.is_finite() {
+        return Err(ImagingQualityError::InvalidNonnegativeFiniteInput);
+    }
+    Ok(sinc_pi_argument(argument).abs())
 }
 
 /// Directional MTF of uniform linear motion over projected blur distance.
@@ -140,10 +164,11 @@ pub fn motion_blur_mtf(
     if projected_motion_blur_m == 0.0 {
         return Ok(1.0);
     }
-    Ok(sinc_pi_argument(
-        PI * frequency_cycles_per_m * projected_motion_blur_m,
-    )
-    .abs())
+    let argument = PI * frequency_cycles_per_m * projected_motion_blur_m;
+    if !argument.is_finite() {
+        return Err(ImagingQualityError::InvalidNonnegativeFiniteInput);
+    }
+    Ok(sinc_pi_argument(argument).abs())
 }
 
 fn combined_mtf(
@@ -236,6 +261,9 @@ pub fn evaluate_sampling_budget(
     let airy = airy_first_zero_radius_m(wavelength_m, f_number)?;
     let nyquist = pixel_nyquist_cycles_per_m(pixel_pitch_m)?;
     let ratio = nyquist / cutoff;
+    if !is_positive_finite(ratio) {
+        return Err(ImagingQualityError::InvalidPositiveFiniteInput);
+    }
     let mtf_diffraction = diffraction_mtf(nyquist, wavelength_m, f_number)?;
     let mtf_pixel = pixel_aperture_mtf(nyquist, aperture)?;
     let mtf_motion = motion_blur_mtf(nyquist, projected_motion_blur_m)?;
@@ -359,6 +387,38 @@ mod tests {
         assert_eq!(
             diffraction_limited.sampling_regime,
             SamplingRegime::DiffractionLimitedRelativeToSensorSampling
+        );
+    }
+
+    #[test]
+    fn finite_inputs_that_overflow_derived_quantities_fail_closed() {
+        assert_eq!(
+            diffraction_cutoff_cycles_per_m(1e308, 1e308),
+            Err(ImagingQualityError::InvalidPositiveFiniteInput)
+        );
+        assert_eq!(
+            diffraction_cutoff_cycles_per_m(1e-308, 0.1),
+            Err(ImagingQualityError::InvalidPositiveFiniteInput)
+        );
+        assert_eq!(
+            pixel_nyquist_cycles_per_m(1e-320),
+            Err(ImagingQualityError::InvalidPositiveFiniteInput)
+        );
+        assert_eq!(
+            airy_first_zero_radius_m(1e308, 1e308),
+            Err(ImagingQualityError::InvalidPositiveFiniteInput)
+        );
+    }
+
+    #[test]
+    fn overflowing_aperture_and_motion_products_fail_closed() {
+        assert_eq!(
+            pixel_aperture_mtf(1e308, 1e308),
+            Err(ImagingQualityError::InvalidNonnegativeFiniteInput)
+        );
+        assert_eq!(
+            motion_blur_mtf(1e308, 1e308),
+            Err(ImagingQualityError::InvalidNonnegativeFiniteInput)
         );
     }
 
