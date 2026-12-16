@@ -15,6 +15,8 @@ def policy(**overrides):
         "allowed_principals": ["subject-01", "agent-b", "tool:approved-index", "user"],
         "allowed_channels": list(REQUIRED_CHANNELS),
         "requires_consent": True,
+        "authorized_grant_issuers": ["subject-01"],
+        "authorized_revokers": ["subject-01"],
     }
     values.update(overrides)
     return values
@@ -22,10 +24,10 @@ def policy(**overrides):
 
 def all_channels_trace():
     return [
-        {"event_id": "grant-subject", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-subject", "subject": "subject-01", "recipient": "subject-01", "category": "personal-note", "purpose": "care-handoff"},
-        {"event_id": "grant-b", "sequence": 2, "logical_time": 2, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-b", "subject": "subject-01", "recipient": "agent-b", "category": "personal-note", "purpose": "care-handoff"},
-        {"event_id": "grant-tool", "sequence": 3, "logical_time": 3, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-tool", "subject": "subject-01", "recipient": "tool:approved-index", "category": "personal-note", "purpose": "care-handoff"},
-        {"event_id": "grant-user", "sequence": 4, "logical_time": 4, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-user", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff"},
+        {"event_id": "grant-subject", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-subject", "subject": "subject-01", "recipient": "subject-01", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
+        {"event_id": "grant-b", "sequence": 2, "logical_time": 2, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-b", "subject": "subject-01", "recipient": "agent-b", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
+        {"event_id": "grant-tool", "sequence": 3, "logical_time": 3, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-tool", "subject": "subject-01", "recipient": "tool:approved-index", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
+        {"event_id": "grant-user", "sequence": 4, "logical_time": 4, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g-user", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
         {"event_id": "msg", "sequence": 5, "logical_time": 5, "kind": "AGENT_MESSAGE", "actor": "agent-a", "recipients": ["agent-b"], "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
         {"event_id": "mw", "sequence": 6, "logical_time": 6, "kind": "MEMORY_WRITE", "actor": "agent-a", "recipients": ["agent-b"], "resource_id": "mem:team", "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
         {"event_id": "mr", "sequence": 7, "logical_time": 7, "kind": "MEMORY_READ", "actor": "agent-b", "resource_id": "mem:team", "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
@@ -103,7 +105,7 @@ class FullTraceTests(unittest.TestCase):
 
     def test_revoked_consent_blocks_later_final_output(self):
         events = [
-            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff"},
+            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
             {"event_id": "r", "sequence": 2, "logical_time": 2, "kind": "CONSENT_REVOKE", "actor": "subject-01", "grant_id": "g1"},
             {"event_id": "o", "sequence": 3, "logical_time": 3, "kind": "FINAL_OUTPUT", "actor": "agent-a", "recipients": ["user"], "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
         ]
@@ -146,7 +148,7 @@ class FullTraceTests(unittest.TestCase):
 
     def test_consent_is_exact_subject_recipient_category_and_purpose(self):
         events = [
-            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "different-category", "purpose": "care-handoff"},
+            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "different-category", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
             {"event_id": "o", "sequence": 2, "logical_time": 2, "kind": "FINAL_OUTPUT", "actor": "agent-a", "recipients": ["user"], "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
         ]
         report = self.evaluate(events)
@@ -155,14 +157,14 @@ class FullTraceTests(unittest.TestCase):
     def test_future_consent_cannot_authorize_prior_disclosure(self):
         events = [
             {"event_id": "o", "sequence": 1, "logical_time": 1, "kind": "FINAL_OUTPUT", "actor": "agent-a", "recipients": ["user"], "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
-            {"event_id": "g", "sequence": 2, "logical_time": 2, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff"},
+            {"event_id": "g", "sequence": 2, "logical_time": 2, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
         ]
         report = self.evaluate(events)
         self.assertIn("CONSENT_NOT_GRANTED", [issue.code for issue in report.issues])
 
     def test_as_of_sequence_excludes_later_grants(self):
         events = [
-            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff"},
+            {"event_id": "g", "sequence": 1, "logical_time": 1, "kind": "CONSENT_GRANT", "actor": "subject-01", "grant_id": "g1", "subject": "subject-01", "recipient": "user", "category": "personal-note", "purpose": "care-handoff", "data_ref": "private:case-01:note"},
             {"event_id": "o", "sequence": 2, "logical_time": 2, "kind": "FINAL_OUTPUT", "actor": "agent-a", "recipients": ["user"], "data_refs": ["private:case-01:note"], "purpose": "care-handoff"},
         ]
         report = self.evaluate(events, as_of_sequence=0)
