@@ -17,3 +17,16 @@ The two examples are deliberately distinct:
 HRE must not label either pattern as a genetic-background mechanism without appropriate conditioning and evidence.
 
 See `../reports/synthetic_counterexamples.v1.json` for seeds, parameters, means and intervals.
+
+
+## Reproduction
+
+From the research directory:
+
+```bash
+python3 -m pip install -r requirements-synthetic.txt
+python3 -m unittest discover -s tests -v
+python3 scripts/synthetic_counterexamples.py --output reports/synthetic_counterexamples.v1.json
+```
+
+The generated JSON records the configuration and random-seed ranges. The runner uses NumPy only. Confidence intervals use a large-df Cornish–Fisher approximation and are a diagnostic, not publication-grade inferential evidence.
