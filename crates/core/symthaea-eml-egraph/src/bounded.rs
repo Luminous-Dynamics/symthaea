@@ -675,6 +675,64 @@ mod tests {
     }
 
     #[test]
+    fn exhaustive_log_to_eml_reference_finds_rewrite_derived_tradeoff() {
+        let original: RecExpr<SymbolLang> = "(ln x)".parse().unwrap();
+        let runner = Runner::default()
+            .with_expr(&original)
+            .with_iter_limit(12)
+            .run(&super::super::rewrite_rules());
+        let root = runner.egraph.find(runner.roots[0]);
+        let grammar = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "1".to_string()],
+            unary_operators: vec![BoundedUnaryOperator::Ln],
+            binary_operators: vec![BoundedBinaryOperator::Eml],
+        };
+        let limits = BoundedEnumerationLimits {
+            max_ast_nodes: 6,
+            max_ast_depth: 4,
+            max_generated_terms: 10_000,
+        };
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar, limits).unwrap();
+
+        assert!(report.enumeration_complete);
+        assert_eq!(report.matching_root_class_count, 2);
+        assert_eq!(report.frontier.len(), 2);
+        assert!(report.frontier.iter().any(|item| item.expression == "(ln x)"));
+        assert!(
+            report
+                .frontier
+                .iter()
+                .any(|item| item.expression == "(eml 1 (eml (eml 1 x) 1)")
+        );
+    }
+
+    #[test]
+    fn exhaustive_pow2_to_mul_reference_checks_second_production_rewrite() {
+        let original: RecExpr<SymbolLang> = "(pow x 2)".parse().unwrap();
+        let runner = Runner::default()
+            .with_expr(&original)
+            .with_iter_limit(12)
+            .run(&super::super::rewrite_rules());
+        let root = runner.egraph.find(runner.roots[0]);
+        let grammar = BoundedExpressionGrammar {
+            atoms: vec!["x".to_string(), "2".to_string()],
+            unary_operators: vec![],
+            binary_operators: vec![BoundedBinaryOperator::Mul, BoundedBinaryOperator::Pow],
+        };
+        let limits = BoundedEnumerationLimits {
+            max_ast_nodes: 3,
+            max_ast_depth: 2,
+            max_generated_terms: 100,
+        };
+        let report = extract_exact_bounded_pareto(&runner, root, &grammar, limits).unwrap();
+
+        assert!(report.enumeration_complete);
+        assert_eq!(report.matching_root_class_count, 2);
+        assert!(report.frontier.iter().any(|item| item.expression == "(pow x 2)"));
+        assert!(report.frontier.iter().any(|item| item.expression == "(mul x x)"));
+    }
+
+    #[test]
     fn bounded_reference_records_truncation_instead_of_claiming_exactness() {
         let (runner, root) = small_graph();
         let capped = BoundedEnumerationLimits {
