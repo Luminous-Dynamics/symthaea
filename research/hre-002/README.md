@@ -94,6 +94,17 @@ python3 scripts/synthetic_counterexamples.py --output reports/synthetic_countere
 
 The synthetic runner uses NumPy only. Its confidence intervals use a large-df Cornish–Fisher approximation for the Student-t critical value; validate that approximation or replace it with an exact quantile implementation before publication-grade statistical inference.
 
+## Executable phase-sensitive counterexample
+
+The HAP-002C fixture demonstrates why two double-heterozygous individuals can have identical unphased dosage (1,1) but different cis/trans haplotypes, and how phase error attenuates any phase-dependent prediction. It includes a no-cis-effect negative control.
+
+```bash
+python3 -m unittest discover -s tests -v
+python3 scripts/haplotype_phase_counterexample.py --replicates 200 --n 5000 --output reports/haplotype_phase_counterexample.v1.json
+```
+
+The fixture is synthetic only. It does not establish that any real variant pair has a cis-regulatory effect.
+
 ## Documents
 
 - [Competitive baseline ledger](competitive_baselines.v1.json)
