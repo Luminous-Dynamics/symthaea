@@ -1919,6 +1919,77 @@ mod tests {
         }
     }
 
+    fn hoeffding_inputs() -> (
+        Vec<StatePrior>,
+        Vec<SourceOutcomeDefinition>,
+        Vec<String>,
+        BTreeMap<String, BTreeMap<String, f64>>,
+        Vec<MultinomialCalibrationStratumCounts>,
+        HoeffdingCalibrationConfig,
+    ) {
+        let states = vec![
+            StatePrior {
+                state_id: "H0".into(),
+                probability: 0.5,
+            },
+            StatePrior {
+                state_id: "H1".into(),
+                probability: 0.5,
+            },
+        ];
+        let sources = vec![
+            SourceOutcomeDefinition {
+                source_id: "A".into(),
+                outcome_ids: vec!["zero".into(), "one".into()],
+            },
+            SourceOutcomeDefinition {
+                source_id: "B".into(),
+                outcome_ids: vec!["zero".into(), "one".into()],
+            },
+        ];
+        let actions = vec!["choose_H0".into(), "choose_H1".into()];
+        let losses = BTreeMap::from([
+            (
+                "choose_H0".into(),
+                BTreeMap::from([("H0".into(), 0.0), ("H1".into(), 1.0)]),
+            ),
+            (
+                "choose_H1".into(),
+                BTreeMap::from([("H0".into(), 1.0), ("H1".into(), 0.0)]),
+            ),
+        ]);
+        let stratum = |source_id: &str,
+                       state_id: &str,
+                       n: usize,
+                       zero: usize,
+                       one: usize| {
+            MultinomialCalibrationStratumCounts {
+                source_id: source_id.into(),
+                state_id: state_id.into(),
+                sample_size: n,
+                sampling_unit_id: "independent-episode-v1".into(),
+                counts_by_outcome: BTreeMap::from([
+                    ("zero".into(), zero),
+                    ("one".into(), one),
+                ]),
+            }
+        };
+        let counts = vec![
+            stratum("A", "H0", 40, 8, 32),
+            stratum("A", "H1", 40, 36, 4),
+            stratum("B", "H0", 40, 10, 30),
+            stratum("B", "H1", 60, 20, 40),
+        ];
+        let config = HoeffdingCalibrationConfig {
+            calibration_id: "hoeffding-calibration-v1".into(),
+            dataset_sha256: "c".repeat(64),
+            simultaneous_scope_sha256: "d".repeat(64),
+            nominal_simultaneous_coverage: 0.95,
+            iid_sampling_assumption_attested: true,
+        };
+        (states, sources, actions, losses, counts, config)
+    }
+
     fn bounded_from_point(problem: &CouplingProblem, radius: f64) -> BoundedCouplingProblem {
         BoundedCouplingProblem {
             states: problem.states.clone(),
@@ -1984,6 +2055,190 @@ mod tests {
         );
         assert_eq!(bounded.state_witnesses.len(), point.state_witnesses.len());
         assert_eq!(bounded.calibration, bounded_problem.calibration);
+    }
+
+    #[test]
+    fn hoeffding_builder_constructs_simultaneous_stratified_bounds() {
+        let (states, sources, actions, losses, counts, config) = hoeffding_inputs();
+        let constructed =
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config)
+                .unwrap();
+
+        assert_eq!(constructed.probability_cell_count, 8);
+        assert!((constructed.familywise_alpha - 0.05).abs() < TOLERANCE);
+        assert!(
+            (constructed.guaranteed_simultaneous_coverage_lower_bound - 0.95).abs()
+                < TOLERANCE
+        );
+        let expected_n40 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 40.0)).sqrt();
+        let expected_n60 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 60.0)).sqrt();
+        assert!((constructed.maximum_half_width - expected_n40).abs() < TOLERANCE);
+        assert!(expected_n40 > expected_n60);
+
+        assert_eq!(
+            constructed.problem.calibration.method_id,
+            "hoeffding-simultaneous-marginals-v1"
+        );
+        assert_eq!(constructed.problem.calibration.strata.len(), 4);
+        assert_eq!(constructed.problem.sources.len(), 2);
+
+        let a_h0_zero = constructed.problem.sources[0].outcomes[0]
+            .bounds_by_state["H0"];
+        let expected_a_h0 = 8.0 / 40.0;
+        assert!((a_h0_zero.lower - (expected_a_h0 - expected_n40).max(0.0)).abs() < TOLERANCE);
+        assert!((a_h0_zero.upper - (expected_a_h0 + expected_n40).min(1.0)).abs() < TOLERANCE);
+
+        let policy = policy_using_source_a();
+        let evaluated =
+            evaluate_policy_robust_with_marginal_intervals(&constructed.problem, &policy)
+                .unwrap();
+        assert!(evaluated.worst_case_expected_loss.is_finite());
+        assert_eq!(evaluated.calibration.strata, constructed.problem.calibration.strata);
+    }
+
+    #[test]
+    fn hoeffding_builder_requires_iid_attestation() {
+        let (states, sources, actions, losses, counts, mut config) = hoeffding_inputs();
+        config.iid_sampling_assumption_attested = false;
+        assert!(matches!(
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+    }
+
+    #[test]
+    fn hoeffding_builder_rejects_bad_count_totals_and_outcome_sets() {
+        let (states, sources, actions, losses, mut counts, config) = hoeffding_inputs();
+        counts[0].counts_by_outcome.insert("one".into(), 31);
+        assert!(matches!(
+            build_hoeffding_bounded_problem(
+                states.clone(),
+                sources.clone(),
+                actions.clone(),
+                losses.clone(),
+                counts,
+                config.clone()
+            ),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+
+        let (states, sources, actions, losses, mut counts, config) = hoeffding_inputs();
+        counts[0].counts_by_outcome.remove("one");
+        counts[0].counts_by_outcome.insert("unexpected".into(), 32);
+        assert!(matches!(
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+    }
+
+    #[test]
+    fn hoeffding_builder_rejects_duplicate_missing_and_empty_strata() {
+        let (states, sources, actions, losses, mut counts, config) = hoeffding_inputs();
+        counts[1].source_id = "A".into();
+        counts[1].state_id = "H0".into();
+        assert!(matches!(
+            build_hoeffding_bounded_problem(
+                states.clone(),
+                sources.clone(),
+                actions.clone(),
+                losses.clone(),
+                counts,
+                config.clone()
+            ),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+
+        let (states, sources, actions, losses, mut counts, config) = hoeffding_inputs();
+        counts.pop();
+        assert!(matches!(
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+
+        let (states, sources, actions, losses, mut counts, config) = hoeffding_inputs();
+        counts[0].sample_size = 0;
+        assert!(matches!(
+            build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+    }
+
+    #[test]
+    fn hoeffding_builder_rejects_invalid_coverage_and_digest() {
+        let (states, sources, actions, losses, counts, mut config) = hoeffding_inputs();
+        config.nominal_simultaneous_coverage = 1.0;
+        assert!(matches!(
+            build_hoeffding_bounded_problem(
+                states,
+                sources,
+                actions,
+                losses,
+                counts,
+                config
+            ),
+            Err(CouplingError::InvalidCalibrationCoverage(_))
+        ));
+
+        let (states, sources, actions, losses, counts, mut config) = hoeffding_inputs();
+        config.dataset_sha256 = "wrong".into();
+        assert!(matches!(
+            build_hoeffding_bounded_problem(
+                states,
+                sources,
+                actions,
+                losses,
+                counts,
+                config
+            ),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+    }
+
+    #[test]
+    fn stricter_hoeffding_coverage_widens_all_bounds() {
+        let (states, sources, actions, losses, counts, mut config95) = hoeffding_inputs();
+        let result95 = build_hoeffding_bounded_problem(
+            states,
+            sources,
+            actions,
+            losses,
+            counts.clone(),
+            config95.clone(),
+        )
+        .unwrap();
+        config95.nominal_simultaneous_coverage = 0.99;
+        let result99 = build_hoeffding_bounded_problem(
+            result95.problem.states.clone(),
+            vec![
+                SourceOutcomeDefinition {
+                    source_id: "A".into(),
+                    outcome_ids: vec!["zero".into(), "one".into()],
+                },
+                SourceOutcomeDefinition {
+                    source_id: "B".into(),
+                    outcome_ids: vec!["zero".into(), "one".into()],
+                },
+            ],
+            result95.problem.action_ids.clone(),
+            result95.problem.loss_by_action_state.clone(),
+            counts,
+            config95,
+        )
+        .unwrap();
+
+        assert!(result99.maximum_half_width > result95.maximum_half_width);
+        for (source_index, source95) in result95.problem.sources.iter().enumerate() {
+            let source99 = &result99.problem.sources[source_index];
+            for (outcome_index, outcome95) in source95.outcomes.iter().enumerate() {
+                let outcome99 = &source99.outcomes[outcome_index];
+                for state in ["H0", "H1"] {
+                    let b95 = outcome95.bounds_by_state[state];
+                    let b99 = outcome99.bounds_by_state[state];
+                    assert!(b99.lower <= b95.lower + TOLERANCE);
+                    assert!(b99.upper + TOLERANCE >= b95.upper);
+                }
+            }
+        }
     }
 
     #[test]
