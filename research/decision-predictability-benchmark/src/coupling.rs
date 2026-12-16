@@ -1825,6 +1825,105 @@ mod tests {
     }
 
     #[test]
+    fn frozen_three_state_three_action_fixture_joint_policy_beats_best_source() {
+        // Exploratory fixture found with deterministic generator seed 14437
+        // (trial 22, one-based) and then frozen. This is an existence
+        // regression only, not a population estimate or general theorem.
+        let states = vec![
+            StatePrior {
+                state_id: "s0".into(),
+                probability: 0.23910574654447095,
+            },
+            StatePrior {
+                state_id: "s1".into(),
+                probability: 0.5028891420146819,
+            },
+            StatePrior {
+                state_id: "s2".into(),
+                probability: 0.2580051114408472,
+            },
+        ];
+        let make_source = |source_id: &str, probabilities_one: [f64; 3]| {
+            let state_ids = ["s0", "s1", "s2"];
+            SourceMarginal {
+                source_id: source_id.into(),
+                outcomes: vec![
+                    MarginalOutcome {
+                        outcome_id: "zero".into(),
+                        probability_by_state: state_ids
+                            .iter()
+                            .enumerate()
+                            .map(|(index, state_id)| {
+                                ((*state_id).into(), 1.0 - probabilities_one[index])
+                            })
+                            .collect(),
+                    },
+                    MarginalOutcome {
+                        outcome_id: "one".into(),
+                        probability_by_state: state_ids
+                            .iter()
+                            .enumerate()
+                            .map(|(index, state_id)| {
+                                ((*state_id).into(), probabilities_one[index])
+                            })
+                            .collect(),
+                    },
+                ],
+            }
+        };
+        let problem = CouplingProblem {
+            states,
+            sources: vec![
+                make_source("A", [0.7783419261711021, 0.06612214679047064, 0.25892067856206846]),
+                make_source("B", [0.8563812908420361, 0.8875500715097798, 0.15200328739391328]),
+            ],
+            action_ids: vec!["act0".into(), "act1".into(), "act2".into()],
+            loss_by_action_state: BTreeMap::from([
+                (
+                    "act0".into(),
+                    BTreeMap::from([
+                        ("s0".into(), 0.0),
+                        ("s1".into(), 0.7598484017075817),
+                        ("s2".into(), 1.0),
+                    ]),
+                ),
+                (
+                    "act1".into(),
+                    BTreeMap::from([
+                        ("s0".into(), 0.7818144323733482),
+                        ("s1".into(), 0.12522220055374073),
+                        ("s2".into(), 1.0),
+                    ]),
+                ),
+                (
+                    "act2".into(),
+                    BTreeMap::from([
+                        ("s0".into(), 1.0),
+                        ("s1".into(), 1.0),
+                        ("s2".into(), 0.0),
+                    ]),
+                ),
+            ]),
+        };
+
+        let joint = optimize_deterministic_policy(&problem).unwrap();
+        let best_source = best_single_source_policy(&problem).unwrap();
+        assert_eq!(best_source.source_id, "B");
+        assert!(
+            (joint.evaluation.worst_case_expected_loss - 0.24853772585233552).abs()
+                < WITNESS_TOLERANCE
+        );
+        assert!(
+            (best_source.evaluation.worst_case_expected_loss - 0.3460878904496811).abs()
+                < WITNESS_TOLERANCE
+        );
+        assert!(
+            joint.evaluation.worst_case_expected_loss + 0.09
+                < best_source.evaluation.worst_case_expected_loss
+        );
+    }
+
+    #[test]
     fn three_sources_and_three_outcomes_are_supported_with_witness_check() {
         let states = vec![
             StatePrior {
