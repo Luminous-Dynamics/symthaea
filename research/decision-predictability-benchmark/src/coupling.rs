@@ -1001,14 +1001,14 @@ fn solve_state_bounded_coupling(
     state_id: &str,
 ) -> Result<BoundedStateCouplingWitness, CouplingError> {
     let cell_count = layout.profiles.len();
-    let mut a: Vec<Vec<f64>> = Vec::with_capacity(
-        1 + problem
+    let constraint_capacity = 2
+        + problem
             .sources
             .iter()
             .map(|source| source.outcomes.len() * 2)
-            .sum::<usize>(),
-    );
-    let mut b: Vec<f64> = Vec::with_capacity(a.capacity());
+            .sum::<usize>();
+    let mut a: Vec<Vec<f64>> = Vec::with_capacity(constraint_capacity);
+    let mut b: Vec<f64> = Vec::with_capacity(constraint_capacity);
 
     // The joint distribution must normalize to one.
     a.push(vec![1.0; cell_count]);
@@ -1018,7 +1018,7 @@ fn solve_state_bounded_coupling(
 
     // Every source/outcome marginal lies within its declared interval.
     for (source_index, source) in problem.sources.iter().enumerate() {
-        for outcome in &source.outcomes {
+        for (outcome_index, outcome) in source.outcomes.iter().enumerate() {
             let interval = outcome
                 .bounds_by_state
                 .get(state_id)
@@ -1032,13 +1032,7 @@ fn solve_state_bounded_coupling(
                 .profiles
                 .iter()
                 .map(|profile| {
-                    if profile[source_index]
-                        == source
-                            .outcomes
-                            .iter()
-                            .position(|candidate| candidate.outcome_id == outcome.outcome_id)
-                            .unwrap_or(usize::MAX)
-                    {
+                    if profile[source_index] == outcome_index {
                         1.0
                     } else {
                         0.0
@@ -1654,6 +1648,21 @@ mod tests {
         assert!(matches!(
             validate_bounded_problem(&invalid_coverage),
             Err(CouplingError::InvalidCalibrationCoverage(_))
+        ));
+
+        let mut missing_stratum = bounded_from_point(&binary_problem(), 0.0);
+        missing_stratum.calibration.strata.pop();
+        assert!(matches!(
+            validate_bounded_problem(&missing_stratum),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
+        ));
+
+        let mut duplicate_stratum = bounded_from_point(&binary_problem(), 0.0);
+        duplicate_stratum.calibration.strata[1] =
+            duplicate_stratum.calibration.strata[0].clone();
+        assert!(matches!(
+            validate_bounded_problem(&duplicate_stratum),
+            Err(CouplingError::InvalidCalibrationReceipt(_))
         ));
     }
 
