@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0.0",
+  "benchmark_id": "HRE-002",
+  "as_of": "2026-12-16",
+  "tasks": [
+    {
+      "task_id": "HAP-002A",
+      "name": "same-variant across phased backgrounds",
+      "estimand": "Within-variant functional effect conditional on phased local haplotype background.",
+      "primary_independent_unit": "independent variant-locus-haplotype block; no split rows from the same block across train and test",
+      "required_controls": [
+        "reference-context baseline",
+        "unphased dosage baseline",
+        "phase-aware baseline",
+        "label-shuffled haplotype",
+        "phase permutation",
+        "background-matched null"
+      ],
+      "metrics": [
+        "within-locus Spearman",
+        "direction accuracy",
+        "calibration",
+        "worst-context error",
+        "selective-risk/coverage curve"
+      ],
+      "data_requirements": [
+        "phased genotypes",
+        "normalised variant representation",
+        "genome build",
+        "functional assay with matched context",
+        "sample/cohort provenance"
+      ],
+      "primary_splits": [
+        "individual-held-out",
+        "cohort-held-out",
+        "locus-or-haplotype-block-held-out",
+        "assay-held-out"
+      ]
+    },
+    {
+      "task_id": "HAP-002B",
+      "name": "effect modification versus LD tagging",
+      "estimand": "Difference between true conditional effect modification and cohort-specific tag-marker associations.",
+      "primary_independent_unit": "causal-locus block",
+      "required_controls": [
+        "constant causal effect with changed LD",
+        "true modifier interaction",
+        "unobserved modifier",
+        "phase error",
+        "allele-flip negative control"
+      ],
+      "metrics": [
+        "interaction effect bias",
+        "interaction coverage",
+        "false heterogeneity rate",
+        "power",
+        "LD-adjusted residual effect"
+      ],
+      "primary_splits": [
+        "cohort-held-out",
+        "locus-held-out"
+      ]
+    },
+    {
+      "task_id": "STATE-002A",
+      "name": "donor-aware genotype-by-state inference",
+      "estimand": "Genotype effect modification across continuous or latent cellular state, with donors as independent sampling units.",
+      "primary_independent_unit": "donor; repeated cells nested within donor",
+      "required_controls": [
+        "no genotype effect",
+        "main effect only",
+        "interaction only",
+        "main plus interaction",
+        "donor random slopes",
+        "unequal cells per donor",
+        "state measurement error",
+        "pseudotime misordering"
+      ],
+      "methods": [
+        "SAIGE-QTL",
+        "jaxQTL",
+        "CASTIE",
+        "matched simple baselines"
+      ],
+      "metrics": [
+        "type-I error",
+        "empirical FDR",
+        "power",
+        "effect bias",
+        "interval coverage",
+        "runtime",
+        "memory",
+        "rare-cell performance"
+      ],
+      "primary_splits": [
+        "donor-held-out",
+        "cohort-held-out",
+        "cell-type-held-out"
+      ]
+    },
+    {
+      "task_id": "BET-001A",
+      "name": "regulatory evidence transmission",
+      "estimand": "Evidence transition and uncertainty across sequence, chromatin, enhancer-gene link, expression, perturbation and tissue function.",
+      "primary_independent_unit": "variant-locus-gene-assay block",
+      "required_controls": [
+        "buffered molecular signal",
+        "context-specific signal",
+        "assay-power null",
+        "discordant assay",
+        "independent replication"
+      ],
+      "metrics": [
+        "layer-specific calibration",
+        "evidence completeness",
+        "false claim promotion",
+        "replication rate",
+        "selective coverage"
+      ],
+      "primary_splits": [
+        "locus-held-out",
+        "assay-held-out",
+        "cohort-held-out"
+      ]
+    },
+    {
+      "task_id": "HAP-002C",
+      "name": "phase-sensitive cis/trans counterexample and phasing-error sensitivity",
+      "estimand": "Whether phase-resolved local haplotype information adds predictive information beyond unphased dosage, and how prediction degrades as phase labels become uncertain.",
+      "primary_independent_unit": "synthetic individual in the fixture; empirical version must group by individual and phase block",
+      "required_controls": [
+        "same unphased dosages under cis 11|00 and trans 10|01 configurations",
+        "phase-error rates 0, 0.1, 0.3, 0.5",
+        "no-cis-effect negative control",
+        "phase label permutation",
+        "unknown phase must abstain rather than be guessed"
+      ],
+      "metrics": [
+        "held-out RMSE",
+        "relative RMSE change vs unphased dosage baseline",
+        "phase-label accuracy",
+        "performance by phase-confidence stratum"
+      ],
+      "primary_splits": [
+        "individual-held-out",
+        "phase-block-held-out",
+        "cohort-held-out for empirical task"
+      ],
+      "status": "synthetic_counterexample_executable; empirical_validation_pending"
+    },
+    {
+      "task_id": "STATE-003A",
+      "name": "expression-conditioned cross-modality transfer to unseen cell states",
+      "estimand": "Predict held-out chromatin accessibility and variant-associated molecular effects for a cell state represented by expression-derived condition information, without using target-state ATAC labels or fine-tuning on the held-out dataset.",
+      "primary_independent_unit": "donor × cell state × assay dataset; donors and source studies must be held out as groups",
+      "required_controls": [
+        "nearest-state transfer",
+        "cell-type mean / pooled baseline",
+        "AlphaGenome 1 profile",
+        "AlphaGenome 2 expression-conditioned profile",
+        "expression-embedding label shuffle",
+        "cell-state permutation",
+        "target-modality leakage negative control",
+        "dataset- and donor-held-out split"
+      ],
+      "metrics": [
+        "held-out ATAC peak Pearson and Spearman",
+        "accessibility imputation RMSE and calibration",
+        "variant recall at 90% precision",
+        "directional effect recall at 90% accuracy",
+        "worst-cell-state and worst-dataset performance",
+        "selective risk versus coverage",
+        "compute and inference cost"
+      ],
+      "primary_splits": [
+        "donor-held-out",
+        "study-held-out",
+        "cell-state-held-out",
+        "assay-held-out",
+        "timepoint-or-perturbation-state-held-out"
+      ],
+      "mandatory_overlap_audit": [
+        "model training dataset overlap",
+        "pretraining donor and cohort overlap where knowable",
+        "fine-tuning and condition-encoder training overlap",
+        "test label reuse or benchmark leakage"
+      ],
+      "status": "protocol_only; no AlphaGenome 2 or biological benchmark reproduction claimed"
+    }
+  ],
+  "global_rules": {
+    "random_row_split": "prohibited for primary claims",
+    "variant_normalization": "required; pin reference build and normalisation tool/version",
+    "phase": "preserve phase-set identity; unknown or low-confidence phase remains unknown",
+    "cohort_overlap": "must be checked and declared; no claim of independence from different dataset names alone",
+    "multiple_testing": "predeclare family and correction; report raw and adjusted values",
+    "group_metrics": "report cohort/population-stratified results to detect portability failure; do not convert population labels into essentialist biological mechanisms",
+    "no_composite": "no single weighted scalar may conceal calibration, worst-context, leakage or replication failures",
+    "abstention": "unsupported backgrounds, missing phase, assay mismatch or out-of-domain contexts must return an explicit defer/abstain state"
+  }
+}

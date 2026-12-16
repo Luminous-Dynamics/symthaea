@@ -1,0 +1,87 @@
+{
+  "schema_version": "1.0.0",
+  "generated_at": "2026-12-16",
+  "status": "synthetic_only",
+  "generator": {
+    "language": "Python",
+    "rng": "numpy.default_rng (PCG64)",
+    "deterministic_seed_ranges": {
+      "true_effect_modification": "20261216..20261415",
+      "ld_tagging_confounding": "20271000..20271199"
+    },
+    "replicates_per_experiment": 200,
+    "sample_size_per_cohort_per_replicate": 5000,
+    "runner": "scripts/synthetic_counterexamples.py"
+  },
+  "experiment_1_true_effect_modification": {
+    "data_generating_process": "Y = 0.35*V + 0.50*(V*M) + Normal(0,1); V~Bernoulli(0.25); M independent of V within cohort.",
+    "cohorts": {
+      "low_modifier": {
+        "modifier_prevalence": 0.15
+      },
+      "high_modifier": {
+        "modifier_prevalence": 0.75
+      }
+    },
+    "mean_estimates": {
+      "low_modifier": {
+        "marginal_variant_effect": 0.4233706829,
+        "conditional_variant_effect_at_M0": 0.3474819982,
+        "interaction": 0.505271419
+      },
+      "high_modifier": {
+        "marginal_variant_effect": 0.7240622436,
+        "conditional_variant_effect_at_M0": 0.3505709839,
+        "interaction": 0.4983360539
+      }
+    },
+    "paired_marginal_effect_difference_high_minus_low": {
+      "mean": 0.3006915607,
+      "sd": 0.0453647148,
+      "t_interval_95": [
+        0.2943659782,
+        0.3070171433
+      ]
+    },
+    "interpretation": "Modifier prevalence changes the marginal variant effect while the conditional effect at M=0 remains fixed. Constructed counterexample, not an estimate of human biology."
+  },
+  "experiment_2_ld_tagging_confounding": {
+    "data_generating_process": "Y = 0.60*V + Normal(0,1); T is a probabilistic tag of V with cohort-specific copy fidelity.",
+    "cohorts": {
+      "high_ld": {
+        "tag_copy_fidelity": 0.85
+      },
+      "low_ld": {
+        "tag_copy_fidelity": 0.25
+      }
+    },
+    "mean_estimates": {
+      "high_ld": {
+        "marginal_tag_effect": 0.5072863441,
+        "causal_variant_effect_adjusted_for_tag": 0.6001997756,
+        "residual_tag_effect_adjusted_for_causal_variant": -0.0022651209
+      },
+      "low_ld": {
+        "marginal_tag_effect": 0.152810486,
+        "causal_variant_effect_adjusted_for_tag": 0.6007634202,
+        "residual_tag_effect_adjusted_for_causal_variant": 0.0021167846
+      }
+    },
+    "paired_marginal_tag_effect_difference_high_minus_low": {
+      "mean": 0.3544758581,
+      "sd": 0.0462674895,
+      "t_interval_95": [
+        0.3480243941,
+        0.3609273221
+      ]
+    },
+    "interpretation": "The non-causal tag association differs with LD while the adjusted causal effect remains approximately constant. Constructed counterexample only."
+  },
+  "limitations": [
+    "Binary variants and one binary modifier are not realistic genome simulations.",
+    "No genome-wide LD, structure, relatedness, selection, phasing error or missingness is represented.",
+    "No human data, clinical labels, model weights or biological predictions were used.",
+    "This does not establish background-dependent effects for any real variant.",
+    "The 95% Student-t critical value uses a large-df Cornish-Fisher expansion; validate its approximation before publication-grade inference."
+  ]
+}

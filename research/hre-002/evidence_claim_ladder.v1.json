@@ -1,0 +1,121 @@
+{
+  "schema_version": "1.0.0",
+  "claim_levels": [
+    {
+      "level": 0,
+      "id": "sequence_model_prediction",
+      "permissible_claim": "A specified model/version predicts a specified molecular score under a recorded sequence and context.",
+      "evidence_required": [
+        "model/version",
+        "input representation",
+        "genome build",
+        "context/assay target",
+        "model output",
+        "usage rights"
+      ],
+      "not_permitted": [
+        "causal claim",
+        "functional benefit",
+        "clinical interpretation",
+        "safety claim"
+      ]
+    },
+    {
+      "level": 1,
+      "id": "molecular_association",
+      "permissible_claim": "A variant is statistically associated with a molecular phenotype in a defined cohort/cell context.",
+      "evidence_required": [
+        "independent sampling unit",
+        "donor-aware method where applicable",
+        "covariates",
+        "multiple-testing correction",
+        "effect estimate and interval",
+        "power and calibration audit"
+      ],
+      "not_permitted": [
+        "causality without design or triangulation",
+        "organism-level benefit"
+      ]
+    },
+    {
+      "level": 2,
+      "id": "regulatory_link",
+      "permissible_claim": "A candidate regulatory element is linked to a target gene under a named assay and context.",
+      "evidence_required": [
+        "peak/element identity",
+        "link method",
+        "replication or orthogonal evidence",
+        "context",
+        "uncertainty"
+      ],
+      "not_permitted": [
+        "assume correlation equals mechanism"
+      ]
+    },
+    {
+      "level": 3,
+      "id": "perturbational_causal_evidence",
+      "permissible_claim": "A perturbation supports a causal molecular effect under a controlled experimental design.",
+      "evidence_required": [
+        "intervention identity",
+        "matched controls",
+        "randomisation or justified identification assumptions",
+        "off-target/measurement audit",
+        "independent replication"
+      ],
+      "not_permitted": [
+        "automatically generalise across tissues or people"
+      ]
+    },
+    {
+      "level": 4,
+      "id": "tissue_function",
+      "permissible_claim": "A replicated effect changes a defined tissue-level functional endpoint under measured conditions.",
+      "evidence_required": [
+        "functional endpoint",
+        "model system and context",
+        "longitudinal or repeat evidence",
+        "countervailing outcomes",
+        "uncertainty and external validation"
+      ],
+      "not_permitted": [
+        "clinical efficacy or whole-organism benefit"
+      ]
+    },
+    {
+      "level": 5,
+      "id": "organism_or_clinical_outcome",
+      "permissible_claim": "An intervention or naturally occurring variant is associated with an organism-level outcome in a specifically defined population and setting.",
+      "evidence_required": [
+        "independent, appropriately designed human evidence",
+        "confounding and selection assessment",
+        "external validation",
+        "calibrated uncertainty",
+        "ethical and governance review"
+      ],
+      "not_permitted": [
+        "individual medical advice",
+        "reproductive ranking",
+        "population hierarchy",
+        "claims outside validated context"
+      ]
+    }
+  ],
+  "invariants": [
+    "A model cannot qualify its own prediction as functional, causal, clinical or safe evidence.",
+    "No evidence level may be promoted because an upstream score is large or confident.",
+    "Unknown is not equivalent to zero, absent, benign or non-functional.",
+    "A lack of statistical significance is not evidence of equivalence unless the study was designed and powered for equivalence.",
+    "Conflicting evidence remains visible; it is not averaged away into a consensus score."
+  ],
+  "integration": {
+    "existing_contract": "symthaea-evidence-plane",
+    "reuse": [
+      "RunId",
+      "EvidenceCounters",
+      "Expectation",
+      "check_integrity"
+    ],
+    "rule": "The JSON ladder defines research claim ceilings; implementation should map to existing typed evidence and integrity mechanisms rather than introduce a second evidence-plane API."
+  }
+}
