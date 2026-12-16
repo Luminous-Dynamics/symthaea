@@ -54,3 +54,16 @@ This is **not a complete Pareto extractor**: a finite scalar-profile sweep can m
 The regression test uses ln(x): a compact transcendental form and a larger EML-native expansion are retained as distinct trade-offs rather than forcing one AST-size winner.
 
 The feature is experimental and does not alter the production conjecture verifier or ranking path.
+
+## Focused standalone validation
+
+The `pareto.rs` module has an isolated nested harness that includes the exact production source file while mirroring the crate's current `SymbolLang` and rewrite rules. It avoids inheriting the root Cargo workspace so the module can be compiled and tested while the root `crates/core/*` glob issue is investigated.
+
+Run:
+
+```bash
+cargo test --manifest-path crates/core/symthaea-eml-egraph/pareto_harness/Cargo.toml
+rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/src/pareto.rs
+```
+
+This harness validates the module against `egg = 0.10.0`; it does not replace full integration tests of the containing workspace crate.
