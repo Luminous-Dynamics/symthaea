@@ -122,6 +122,31 @@
         "assay-held-out",
         "cohort-held-out"
       ]
+    },
+    {
+      "task_id": "HAP-002C",
+      "name": "phase-sensitive cis/trans counterexample and phasing-error sensitivity",
+      "estimand": "Whether phase-resolved local haplotype information adds predictive information beyond unphased dosage, and how prediction degrades as phase labels become uncertain.",
+      "primary_independent_unit": "synthetic individual in the fixture; empirical version must group by individual and phase block",
+      "required_controls": [
+        "same unphased dosages under cis 11|00 and trans 10|01 configurations",
+        "phase-error rates 0, 0.1, 0.3, 0.5",
+        "no-cis-effect negative control",
+        "phase label permutation",
+        "unknown phase must abstain rather than be guessed"
+      ],
+      "metrics": [
+        "held-out RMSE",
+        "relative RMSE change vs unphased dosage baseline",
+        "phase-label accuracy",
+        "performance by phase-confidence stratum"
+      ],
+      "primary_splits": [
+        "individual-held-out",
+        "phase-block-held-out",
+        "cohort-held-out for empirical task"
+      ],
+      "status": "synthetic_counterexample_executable; empirical_validation_pending"
     }
   ],
   "global_rules": {
