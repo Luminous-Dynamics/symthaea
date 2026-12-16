@@ -321,8 +321,8 @@ These are useful deliverables in their own right and establish the conditions fo
 The research branch now includes:
 - typed evidence-linked memory record and lifecycle contracts;
 - deterministic lifecycle replay;
-- a separate v2 SQLite store with normalized lineage links, transactional event validation, v1-to-v2 migration, and transitive privacy erasure;
-- tests authored for identity, evidence links, time validity, lifecycle transitions, replay ordering, invalid-transition rollback, missing-reference rejection, v1-to-v2 migration, and dependent-record erasure.
+- a separate v2 SQLite store with normalized lineage links, transactional event validation, v1-to-v2 migration, transitive privacy erasure, and bitemporal reads over world-valid time and system-knowledge time;
+- tests authored for identity, evidence links, time validity, lifecycle transitions, replay ordering and historical replay, invalid-transition rollback, missing-reference rejection, v1-to-v2 migration, dependent-record erasure, and bitemporal reconstruction before/after supersession.
 
 These are authored implementation artifacts, not successful test results. No compiler or test runner executed in this environment. The next technical gate is exact-head formatting/build/test validation, followed by adapting the existing semantic and conversation memory paths without rewriting their current stores.
 
