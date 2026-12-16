@@ -310,7 +310,10 @@ mod tests {
         .unwrap();
 
         assert_eq!(report.sampled_candidate_count, 2);
-        assert_eq!(report.sampled_candidates.len(), report.sampled_candidate_count);
+        assert_eq!(
+            report.sampled_candidates.len(),
+            report.sampled_candidate_count
+        );
         assert_eq!(report.frontier.len(), 2);
         assert!(!report.frontier_is_complete);
         assert!(report.saturation_iterations_completed > 0);
@@ -333,7 +336,6 @@ mod tests {
         assert!(eml_native.costs.ast_nodes > compact.costs.ast_nodes);
     }
 
-
     #[test]
     fn sampled_pool_retains_dominated_input_for_auditing() {
         let report = extract_profiled_pareto(
@@ -350,10 +352,12 @@ mod tests {
         assert_eq!(report.sampled_candidates.len(), 2);
         assert_eq!(report.frontier.len(), 1);
         assert_eq!(report.frontier[0].expression, "x");
-        assert!(report
-            .sampled_candidates
-            .iter()
-            .any(|candidate| candidate.expression == "(mul 1 x)"));
+        assert!(
+            report
+                .sampled_candidates
+                .iter()
+                .any(|candidate| candidate.expression == "(mul 1 x)")
+        );
         assert!(!report.frontier_is_complete);
     }
 
