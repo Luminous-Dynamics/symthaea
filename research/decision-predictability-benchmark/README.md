@@ -246,6 +246,51 @@ each source/state calibration stratum. Bonferroni controls the familywise
 probability across all source × state × outcome cells; no cross-source
 independence is assumed. Coverage and interval width remain separate metrics.
 
+### Simultaneous coverage Monte Carlo
+
+`reference/simultaneous_coverage_monte_carlo.py` and its frozen output
+`reference/simultaneous_coverage_monte_carlo.json` run a fixed-seed IID
+Monte Carlo experiment comparing Hoeffding/Bonferroni and
+Clopper–Pearson/Bonferroni. Reproduce it with Python 3, NumPy and SciPy:
+
+```bash
+python3 research/decision-predictability-benchmark/reference/simultaneous_coverage_monte_carlo.py \
+  > research/decision-predictability-benchmark/reference/simultaneous_coverage_monte_carlo.json
+```
+
+The simulation uses four binary source/state strata, eight declared
+source/state/outcome probability cells, nominal 95% simultaneous coverage,
+and 200,000 replications for each of four synthetic designs:
+
+| Scenario | Clopper–Pearson simultaneous coverage | Hoeffding simultaneous coverage |
+|---|---:|---:|
+| Balanced moderate | 98.599% | 99.905% |
+| Rare / near-certain | 99.5135% | 100.000% observed |
+| Small unequal strata | 99.1165% | 99.970% |
+| Heterogeneous larger strata | 98.5925% | 99.964% |
+
+Wilson 95% intervals for Monte Carlo error are recorded in the JSON. In this
+design Hoeffding is much more conservative; Clopper–Pearson is narrower while
+still exceeding nominal coverage in every simulated scenario. This does **not**
+prove that actual future data have IID sampling units, and the observed 100%
+case is not a mathematical guarantee. It is not field data, not an external
+benchmark, and not a replacement for the theorem-backed conditional coverage
+argument.
+
+Each stratum's synthetic observations are IID, and strata are drawn
+independently in the simulation. The union-bound guarantee does not require
+independence between strata, but it does require the IID sampling-unit
+assumption within each source/state stratum. For binary outcomes the two
+category counts are complements; both intervals are explicitly included in
+the eight-cell family, making this a conservative multiplicity scope. Results
+for non-binary multinomial sources and dependent/clustered samples need their
+own coverage designs.
+
+Keep three quantities separate: interval width, single-cell coverage, and
+simultaneous familywise coverage. A narrower interval that misses coverage is
+not an improvement; a very wide interval that almost always covers may be
+decision-useless.
+
 ## Frozen multi-state / multi-action dependence reference
 
 `reference/f3_binary_coupling_sweep.py` is an independent research reference
