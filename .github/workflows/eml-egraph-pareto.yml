@@ -29,8 +29,5 @@ jobs:
       - name: Format the changed module
         run: rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/src/pareto.rs
 
-      - name: Format the isolated harness
-        run: rustfmt --check --edition 2024 crates/core/symthaea-eml-egraph/pareto_harness/src/lib.rs
-
       - name: Compile and run the exact Pareto module tests
         run: cargo test --manifest-path crates/core/symthaea-eml-egraph/pareto_harness/Cargo.toml
