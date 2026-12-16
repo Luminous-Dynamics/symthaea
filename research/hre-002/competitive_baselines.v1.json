@@ -95,32 +95,34 @@
       "id": "ALPHAGENOME-2",
       "name": "AlphaGenome 2",
       "category": "sequence_to_function_genomic model",
-      "source": "https://docs.cloud.google.com/gemini/platform/models/alphagenome/alphagenome",
-      "source_version_date": "2026-12-16",
-      "evidence_class": "preview_product_documentation",
+      "source": "https://doi.org/10.64898/2026.11.11.765857",
+      "source_version_date": "2026-11-17",
+      "evidence_class": "preprint_not_peer_reviewed_with_official_model_announcement",
       "author_reported_claims": {
-        "stage": "Preview",
-        "features": [
-          "dynamic single-cell RNA-seq conditioning",
-          "DNA methylation and additional single-cell output modalities",
-          "multiple context-window sizes"
-        ]
+        "training_profiles": "more than 107 million individual cell profiles across 68 tissues",
+        "sequence_context": "1 Mb DNA sequence plus a condition specifying tissue, cell type or cell state",
+        "TenK10K_causal_sc_eQTL_recall_at_90_percent_precision": "30% vs 16% for AlphaGenome 1 fine-tuned on single-cell data and other specialized tools in the reported evaluation",
+        "TenK10K_directional_gene_effect_recall_at_90_percent_accuracy": "43% vs 23% in the reported evaluation",
+        "expression_conditioning": "can infer condition embeddings from expression and predict unmeasured modalities for unseen datasets and cell states without fine-tuning, according to the authors",
+        "variant_atlas": "authors report an atlas across hundreds of conditions and 7 million common variants"
       },
-      "model_scope": "New model version; must be evaluated separately from AlphaGenome 1.",
+      "model_scope": "Condition-aware 1-Mb sequence-to-function model; condition is a tissue, cell type or cell state. Supports expression-derived condition embeddings and cross-modality imputation in reported workflows.",
       "independent_reproduction": "not_performed",
-      "code_availability": "SDK_and_documentation_available; preview_model_access_terms_apply",
-      "checkpoint_availability": "self_deployed_and_managed_serving_options_are_version_specific",
+      "code_availability": "API available for non-commercial research; exact SDK/code availability and version must be pinned",
+      "checkpoint_availability": "hosted API/model access; downloadable checkpoint availability not assumed",
       "usage_constraints": [
-        "Verify the currently accepted terms before collecting any output.",
-        "Do not pool v1 and v2 scores or treat Preview documentation as a benchmark result.",
-        "Do not use outputs for clinical decisions or training another model when prohibited."
+        "Official announcement states non-commercial research API access; commercial research is in private preview.",
+        "Research-use only; not validated or approved for clinical or diagnostic use.",
+        "Verify current API terms and output reuse restrictions before querying.",
+        "Keep AlphaGenome 2 separate from AlphaGenome 1; never pool model versions."
       ],
       "primary_hre_tasks": [
         "HAP-002",
         "STATE-002",
+        "STATE-003",
         "BET-001"
       ],
-      "claim_ceiling": "preview_capability_description"
+      "claim_ceiling": "author_reported_preprint_results_and_official_API_availability_independent_replication_pending"
     },
     {
       "id": "SAIGE-QTL",
