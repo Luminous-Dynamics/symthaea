@@ -9,29 +9,47 @@ Define the smallest shared semantic contract that lets heterogeneous mechanisms 
 
 The first implementation should adapt existing `EventFrame`, `GroundedConceptGraph`, memory, and verification types wherever possible. This document is a semantic specification, not a request to duplicate those types.
 
-## 1. Common envelope
+## 1. Existing canonical structures to reuse
 
-Every persistent or returned cognitive object should carry a common envelope:
+The current `symthaea-communication` crate already provides a substantial part of this contract. Before adding a new type, check these existing structures:
+
+| Existing type | Current role | Reuse boundary / gap |
+|---|---|---|
+| `SignalObservation` | Multimodal observation with content-derived identity, modality, samples/features, uncertain spans, timing, calibration, source identity, and environment | Add absolute record/valid-time and retention semantics at the memory-event layer if required; do not duplicate an observation type |
+| `CommunicationUnit` / `TimeSpan` | Time-bounded units associated with an observation | Useful for segmentation and temporal anchors; verify clock/timebase semantics before using across sessions/devices |
+| `EventFrame` | Predicate, role map, and attributes | Natural basis for grounded proposition/event representation; current string-valued attributes need typed quantities, units, qualifiers, and temporal scope where necessary |
+| `GroundedConceptGraph`, `ConceptNode`, `ConceptEdge` | Modality-neutral graph with grounding references and evidence-linked edges | Reuse for concepts and relations; preserve exact observation/evidence references |
+| `MeaningHypothesis` | Candidate interpretation with event frame, composition, counter-hypotheses, supporting and contradicting evidence, and confidence | Strong starting point for beliefs; explicit epistemic lifecycle, validity interval, supersession, and calibrated confidence may need extension |
+| `Provenance` | Provider, provider version, model hash, feature flags, transformations | Reuse for derivation lineage; distinguish model provenance from original-world source identity |
+| `EvidenceRecord` / `CommunicationEvidence` | Evidence kind, result hash, preregistration, independent replication, dataset/model hashes, lineage, split hashes, calibration, and domain | Reuse for experimental and benchmark evidence; ensure the evidence model also covers ordinary claims and user-provided sources |
+| `CommunicationResult<T>` | Result envelope with capability, confidence, alternatives, provenance, and evidence | Prefer this envelope over a second generic result wrapper; it does not by itself provide durable event identity, memory retention, or belief lifecycle |
+| `CapabilityLevel` | Signal, Unit, Structure, Reference, Intent, Dialogue | Treat as a claim ceiling about communicative capability, not as a truth label or calibrated epistemic status |
+
+The current `CommunicationResult::validate` checks confidence range, stage capability ceiling, provider/model provenance, and presence of evidence. For some domains, it also requires preregistered intervention evidence before higher capability levels. This is a valuable foundation, but it is not a complete long-term memory, truth-maintenance, or authorization system.
+
+**Architectural decision:** use `symthaea-communication` as the canonical typed ingress/grounding/evidence layer. The cognitive substrate should add a memory lifecycle and event-log layer around it, not create competing versions of `Observation`, `EventFrame`, `GroundedConceptGraph`, or `CommunicationResult`.
+
+## 2. Durable memory-event envelope
+
+The memory layer should wrap or reference existing communication objects with only the lifecycle fields that are missing:
 
 | Field | Meaning |
 |---|---|
-| `id` | Stable identifier for this record |
-| `kind` | Observation, claim, episode, prediction, intervention, plan, action, receipt, or other declared type |
-| `schema_version` | Version of the record contract |
-| `recorded_at` | When Symthaea recorded the object |
-| `valid_time` | Time or interval in the world to which the content applies, when known |
-| `source_refs` | Sources, parent records, or evidence IDs |
+| `event_id` | Stable event identifier; use existing content-derived IDs where they fit |
+| `schema_version` | Version of the memory-event wrapper |
+| `recorded_at` | When Symthaea recorded the event |
+| `valid_time` | Time or interval in the world to which it applies, when known |
+| `source_refs` | Original observations, documents, tool outputs, or parent records |
 | `content_digest` | Digest of canonical serialized content and relevant attachments |
-| `producer` | Component/model/tool identity and version |
-| `trust_context` | Source authenticity and trust assessment, distinct from truth |
-| `privacy_policy` | Retention, access, and disclosure constraints |
-| `status` | Candidate, accepted, contested, superseded, retracted, expired, or rejected |
+| `producer` | Component/model/tool identity and version; align with existing Provenance |
+| `privacy_policy` | Retention, access, deletion, and disclosure constraints |
+| `lifecycle` | Candidate, accepted, contested, superseded, retracted, expired, or rejected |
 
-Do not overload one timestamp for both record time and valid time. Do not treat a source trust score as claim confidence.
+Do not overload one timestamp for both record time and valid time. Do not treat source trust as claim confidence. Prefer references to existing objects over copied nested payloads.
 
-## 2. Observation
+## 3. Observation (reuse SignalObservation)
 
-An Observation records what a sensor, person, document, API, or tool supplied.
+A durable observation should normally reference or embed the existing `SignalObservation` type from `symthaea-communication`. It records what a sensor, person, document, API, or tool supplied.
 
 Required semantic fields:
 - modality and source identity;
@@ -44,9 +62,9 @@ Required semantic fields:
 
 An observation should be append-only under normal operation. Corrections are new linked records. Where privacy rules require deletion, the system must execute the defined erasure workflow and must not pretend that an immutable log overrides those requirements.
 
-## 3. Claim
+## 4. Claim and belief lifecycle (build on MeaningHypothesis)
 
-A Claim is a proposition about the world, not an embedding or a text summary.
+A claim is a proposition about the world, not an embedding or a text summary. `MeaningHypothesis` already provides a strong candidate representation through event frames, composition, counter-hypotheses, supporting evidence, contradicting evidence, and confidence. Extend/adapt it only where the missing lifecycle and temporal fields cannot be represented cleanly.
 
 Represent the proposition using an existing typed structure where suitable, such as the current EventFrame/ConceptGraph types. The contract must support:
 
@@ -70,7 +88,7 @@ Recommended epistemic states:
 
 These labels are not a ranking of confidence. A reported claim may be highly credible but remains reported until independently established. An inferred claim may be well supported but is still an inference.
 
-## 4. Episode and experience
+## 5. Episode and experience
 
 An Episode should represent a temporally ordered experience, not just a text chunk.
 
@@ -87,7 +105,7 @@ It should bind:
 
 A counterfactual episode must never be presented as an observed event.
 
-## 5. Prediction
+## 6. Prediction
 
 A Prediction must specify:
 - target variable, event, or state;
@@ -100,7 +118,7 @@ A Prediction must specify:
 
 After the horizon passes, the prediction should be scored against an independently observed outcome. Failed predictions are valuable learning data and must not be silently overwritten.
 
-## 6. Intervention
+## 7. Intervention
 
 An Intervention represents a proposed change to a variable or action in a causal model.
 
@@ -116,7 +134,7 @@ It must declare:
 
 A simulation result supports a statement about the simulator under its assumptions. It does not automatically support a claim about the physical world.
 
-## 7. Plan and action
+## 8. Plan and action
 
 A Plan should include:
 - goal and success criteria;
@@ -129,7 +147,7 @@ A Plan should include:
 
 An Action record distinguishes proposed, authorized, attempted, executed, and observed-complete states. It must not infer successful completion merely because a tool call returned success or an actuator received a command.
 
-## 8. Verification receipt
+## 9. Verification receipt
 
 A VerificationReceipt should contain:
 - artifact/claim/action digest;
@@ -143,7 +161,7 @@ A VerificationReceipt should contain:
 
 A heuristic check may return HeuristicsPassed. It must not be promoted to SemanticVerified unless a separate proposition-level verifier actually performs the required check. A skipped check is not a pass. A queued runner is not a pass. A local test is not a physical-world measurement.
 
-## 9. Computational mechanism contract
+## 10. Computational mechanism contract
 
 Each mechanism should be invokable through a common envelope while preserving its own inputs and outputs.
 
@@ -173,7 +191,7 @@ Candidate mechanisms include:
 
 A mechanism should return a candidate result and proposed state delta. The central state manager decides whether to commit it after policy and verification checks.
 
-## 10. Retrieval and belief update rules
+## 11. Retrieval and belief update rules
 
 1. HDC similarity, embedding distance, recency, or frequency may influence retrieval ranking. None independently establishes truth.
 2. Retrieval should preserve exact source references and the matching spans/records used to support an answer.
@@ -183,7 +201,7 @@ A mechanism should return a candidate result and proposed state delta. The centr
 6. Memory consolidation should produce derivation links from semantic claims back to supporting episodes and observations.
 7. User-provided material, tool output, model-generated content, and independently verified facts must remain distinguishable.
 
-## 11. Compute allocation contract
+## 12. Compute allocation contract
 
 A routing policy should receive:
 - task requirement and quality threshold;
@@ -202,7 +220,7 @@ It should return:
 
 The first reference policy must be deterministic and inspectable. A learned router is a later experimental arm.
 
-## 12. Authority and verification boundary
+## 13. Authority and verification boundary
 
 Keep four distinct decisions:
 
@@ -213,7 +231,7 @@ Keep four distinct decisions:
 
 Mycelix authority and provenance mechanisms can support the policy/evidence layer, but consensus, reputation, or authorization does not make a factual proposition true. Symthaea cognition must not grant itself authority.
 
-## 13. Schema evolution requirements
+## 14. Schema evolution requirements
 
 - Every serialized object is versioned.
 - Migrations are deterministic and tested against frozen old fixtures.
