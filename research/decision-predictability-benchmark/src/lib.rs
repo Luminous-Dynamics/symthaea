@@ -1258,8 +1258,7 @@ mod tests {
 
         // Each rare outcome has marginal probability 5e-11, below the old
         // 1e-9 cutoff. Their combined mass is nevertheless material.
-        let aggregate_rare_mass =
-            RARE_OUTCOME_COUNT as f64 * 0.5 * RARE_LIKELIHOOD;
+        let aggregate_rare_mass = RARE_OUTCOME_COUNT as f64 * 0.5 * RARE_LIKELIHOOD;
         let expected_gross_evoi = 0.4 * aggregate_rare_mass;
         assert!(expected_gross_evoi > 1.0e-7);
         assert!(
@@ -1270,5 +1269,4 @@ mod tests {
             probe.gross_expected_value_of_sample_information
         );
     }
-
 }
