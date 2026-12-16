@@ -2049,8 +2049,14 @@ mod tests {
 
     #[test]
     fn hoeffding_builder_constructs_simultaneous_stratified_bounds() {
-        let HoeffdingTestInputs { states, sources, actions, losses, counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts,
+            config,
+        } = hoeffding_inputs();
         let constructed =
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config)
                 .unwrap();
@@ -2089,8 +2095,14 @@ mod tests {
 
     #[test]
     fn hoeffding_builder_requires_iid_attestation() {
-        let HoeffdingTestInputs { states, sources, actions, losses, counts, config: mut config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts,
+            config: mut config,
+        } = hoeffding_inputs();
         config.iid_sampling_assumption_attested = false;
         assert!(matches!(
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
@@ -2100,8 +2112,14 @@ mod tests {
 
     #[test]
     fn hoeffding_builder_rejects_bad_count_totals_and_outcome_sets() {
-        let HoeffdingTestInputs { states, sources, actions, losses, counts: mut counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts: mut counts,
+            config,
+        } = hoeffding_inputs();
         counts[0].counts_by_outcome.insert("one".into(), 31);
         assert!(matches!(
             build_hoeffding_bounded_problem(
@@ -2115,8 +2133,14 @@ mod tests {
             Err(CouplingError::InvalidCalibrationReceipt(_))
         ));
 
-        let HoeffdingTestInputs { states, sources, actions, losses, counts: mut counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts: mut counts,
+            config,
+        } = hoeffding_inputs();
         counts[0].counts_by_outcome.remove("one");
         counts[0].counts_by_outcome.insert("unexpected".into(), 32);
         assert!(matches!(
@@ -2127,8 +2151,14 @@ mod tests {
 
     #[test]
     fn hoeffding_builder_rejects_duplicate_missing_and_empty_strata() {
-        let HoeffdingTestInputs { states, sources, actions, losses, counts: mut counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts: mut counts,
+            config,
+        } = hoeffding_inputs();
         counts[1].source_id = "A".into();
         counts[1].state_id = "H0".into();
         assert!(matches!(
@@ -2143,16 +2173,28 @@ mod tests {
             Err(CouplingError::InvalidCalibrationReceipt(_))
         ));
 
-        let HoeffdingTestInputs { states, sources, actions, losses, counts: mut counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts: mut counts,
+            config,
+        } = hoeffding_inputs();
         counts.pop();
         assert!(matches!(
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
             Err(CouplingError::InvalidCalibrationReceipt(_))
         ));
 
-        let HoeffdingTestInputs { states, sources, actions, losses, counts: mut counts, config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts: mut counts,
+            config,
+        } = hoeffding_inputs();
         counts[0].sample_size = 0;
         assert!(matches!(
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
@@ -2162,16 +2204,28 @@ mod tests {
 
     #[test]
     fn hoeffding_builder_rejects_invalid_coverage_and_digest() {
-        let HoeffdingTestInputs { states, sources, actions, losses, counts, config: mut config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts,
+            config: mut config,
+        } = hoeffding_inputs();
         config.nominal_simultaneous_coverage = 1.0;
         assert!(matches!(
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
             Err(CouplingError::InvalidCalibrationCoverage(_))
         ));
 
-        let HoeffdingTestInputs { states, sources, actions, losses, counts, config: mut config } =
-            hoeffding_inputs();
+        let HoeffdingTestInputs {
+            states,
+            sources,
+            actions,
+            losses,
+            counts,
+            config: mut config,
+        } = hoeffding_inputs();
         config.dataset_sha256 = "wrong".into();
         assert!(matches!(
             build_hoeffding_bounded_problem(states, sources, actions, losses, counts, config),
