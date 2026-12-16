@@ -13,11 +13,11 @@ use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, VecDeque};
 use symthaea_core::hdc::ContinuousHV;
 
+#[cfg(test)]
+use super::social_calibration::CalibrationDisposition;
 use super::social_calibration::{
     CalibrationAssessment, CalibrationError, CalibrationSummary, SocialPredictionCalibration,
 };
-#[cfg(test)]
-use super::social_calibration::CalibrationDisposition;
 
 /// Configuration for social coherence
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -500,7 +500,8 @@ impl SocialCoherence {
         target_id: &str,
         scope: &str,
     ) -> Option<CalibrationSummary> {
-        self.prediction_calibration.summary(forecaster_id, target_id, scope)
+        self.prediction_calibration
+            .summary(forecaster_id, target_id, scope)
     }
 
     /// Assess forecast quality without converting it into trust or permission.
@@ -511,7 +512,8 @@ impl SocialCoherence {
         target_id: &str,
         scope: &str,
     ) -> CalibrationAssessment {
-        self.prediction_calibration.assess(forecaster_id, target_id, scope)
+        self.prediction_calibration
+            .assess(forecaster_id, target_id, scope)
     }
 
     /// Get mental model for an agent
@@ -798,7 +800,8 @@ mod tests {
         assert!(sc.should_cooperate("peer"));
         // The reverse direction has no observations and must remain distinct.
         assert_eq!(
-            sc.social_forecast_assessment("peer", "self", "navigation/v1").disposition,
+            sc.social_forecast_assessment("peer", "self", "navigation/v1")
+                .disposition,
             CalibrationDisposition::NoData
         );
     }
