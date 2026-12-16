@@ -244,9 +244,11 @@ The research branch currently provides an additive first implementation:
 | Lifecycle event | MemoryLifecycleEvent |
 | Lifecycle transition | MemoryLifecycleTransition |
 | Deterministic log replay | replay_lifecycle |
+| Historical lifecycle replay | replay_lifecycle_as_of |
+| Bitemporal retrieval | CognitiveMemoryStore::records_valid_at(valid_at, known_at) |
 | SQLite persistence | CognitiveMemoryStore |
 
-The SQLite store uses separate namespaced tables and a v2 schema. It persists normalized source/evidence links and lifecycle-event references, validates that all referenced records exist before committing, and replays the complete lifecycle inside the append transaction. A v1-to-v2 migration reconstructs these links from serialized records/events and fails closed on orphan references. Explicit privacy erasure cascades through derived records and lifecycle targets so that descendants cannot retain dangling or disallowed source content. The prototype resolves evidence IDs to persisted memory records; a distinct evidence-artifact store remains a design option. Existing semantic, episodic, and conversation subsystems are not yet migrated.
+The SQLite store uses separate namespaced tables and a v2 schema. It persists normalized source/evidence links and lifecycle-event references, validates that all referenced records exist before committing, and replays the complete lifecycle inside the append transaction. Its bitemporal query API accepts both a world-valid timestamp and a system-knowledge timestamp, returning each matching record with the lifecycle state reconstructed at that historical knowledge time. A v1-to-v2 migration reconstructs these links from serialized records/events and fails closed on orphan references. Explicit privacy erasure cascades through derived records and lifecycle targets so that descendants cannot retain dangling or disallowed source content. The prototype resolves evidence IDs to persisted memory records; a distinct evidence-artifact store remains a design option. Existing semantic, episodic, and conversation subsystems are not yet migrated.
 
 The tests now include cross-record reference rejection, transactional invalid-event rejection, v1-to-v2 migration, and transitive erasure. They are authored but have not been compile- or run-verified in the current execution environment. Treat the implementation as a reviewable prototype until exact-head Rust validation succeeds.
 
