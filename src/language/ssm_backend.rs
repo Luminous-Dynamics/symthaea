@@ -146,6 +146,207 @@ impl DirectThoughtBackend for SsmBackend {
     }
 }
 
+/// Pure-Rust `mamba-rs` backend grounded on `symthaea-communication`'s canonical
+/// `GroundedConceptGraph` and `EventFrame` with a runtime verification gate.
+#[cfg(feature = "mamba-rs")]
+pub struct MambaRsBackend {
+    decoder: symthaea_broca::decoder::StructuredDecoder,
+    realizer: std::sync::Mutex<symthaea_broca::mamba_rs_realizer::MambaRsRealizer>,
+}
+
+#[cfg(feature = "mamba-rs")]
+impl MambaRsBackend {
+    /// Load `MambaRsBackend` from `SYMTHAEA_MAMBA_RS_DIR` (or default model dir).
+    pub fn from_env(genesis: &symthaea_core::genesis::GenesisSeed) -> Result<Self> {
+        let model_dir = std::env::var("SYMTHAEA_MAMBA_RS_DIR")
+            .unwrap_or_else(|_| "crates/domains/symthaea-broca/data/models/mamba-130m-hf".to_string());
+        let decoder = symthaea_broca::decoder::StructuredDecoder::new(genesis);
+        let config = symthaea_broca::mamba_rs_realizer::MambaRsConfig::default();
+        let realizer = symthaea_broca::mamba_rs_realizer::MambaRsRealizer::from_hf_dir(
+            std::path::Path::new(&model_dir),
+            config,
+        )?;
+        Ok(Self {
+            decoder,
+            realizer: std::sync::Mutex::new(realizer),
+        })
+    }
+
+    fn plan_from_thought(
+        &self,
+        thought: &crate::mind::structured_thought::StructuredThought,
+        channels: &ThoughtChannels,
+    ) -> symthaea_broca::mamba_rs_realizer::BrocaGroundingPlan {
+        let readout = self.decoder.decode(channels);
+        let roles = readout
+            .roles
+            .iter()
+            .map(|r| (r.role.clone(), r.prime.clone()))
+            .collect();
+        let concepts: Vec<String> = thought
+            .activated_concepts
+            .iter()
+            .map(|c| c.name.clone())
+            .collect();
+        let mut attributes = std::collections::BTreeMap::new();
+        if let Some(ref domain) = thought.domain_context {
+            attributes.insert("domain".to_string(), domain.domain.clone());
+        }
+        let mut omitted = Vec::new();
+        if thought.original_input.is_none() {
+            omitted.push("original_input".to_string());
+        }
+        let input = thought
+            .original_input
+            .as_deref()
+            .unwrap_or(&readout.surface);
+
+        symthaea_broca::mamba_rs_realizer::BrocaGroundingPlan::from_parts(
+            format!("{:?}", thought.semantic_intent),
+            format!("{:?}", thought.epistemic_status),
+            readout.confidence,
+            roles,
+            concepts,
+            attributes,
+            vec![],
+            omitted,
+            input,
+        )
+    }
+
+    fn realize_checked(
+        &self,
+        plan: &symthaea_broca::mamba_rs_realizer::BrocaGroundingPlan,
+    ) -> Result<String> {
+        let mut realizer = self
+            .realizer
+            .lock()
+            .map_err(|e| anyhow::anyhow!("lock poisoned: {e}"))?;
+        let outcome = realizer.realize_verified(plan)?;
+        tracing::info!(
+            target: "symthaea::broca::mamba_rs",
+            status = ?outcome.status,
+            load_ms = outcome.timings.load_ms,
+            prompt_ms = outcome.timings.prompt_ms,
+            generation_ms = outcome.timings.generation_ms,
+            tokens = outcome.timings.tokens_generated,
+            omissions = ?outcome.omissions,
+            violations = ?outcome.violations,
+            "Mamba-RS realization outcome"
+        );
+        if outcome.status == symthaea_broca::mamba_rs_realizer::RealizationStatus::Rejected {
+            anyhow::bail!(
+                "Mamba-RS realization rejected: violations={:?}, omissions={:?}",
+                outcome.violations,
+                outcome.omissions
+            );
+        }
+        Ok(outcome.text)
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+impl std::fmt::Debug for MambaRsBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("MambaRsBackend")
+            .field("name", &"symthaea-broca-mamba-rs")
+            .finish()
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+#[async_trait::async_trait]
+impl LLMBackend for MambaRsBackend {
+    async fn generate(&self, prompt: &str, _params: &GenerationParams) -> Result<String> {
+        let channels = channels_from_prompt(prompt);
+        let readout = self.decoder.decode(&channels);
+        let roles = readout
+            .roles
+            .iter()
+            .map(|r| (r.role.clone(), r.prime.clone()))
+            .collect();
+        let plan = symthaea_broca::mamba_rs_realizer::BrocaGroundingPlan::from_parts(
+            readout.intent.clone(),
+            "Uncertain",
+            readout.confidence,
+            roles,
+            vec![],
+            std::collections::BTreeMap::new(),
+            vec![],
+            vec![],
+            prompt,
+        );
+        self.realize_checked(&plan)
+    }
+
+    async fn generate_streaming(
+        &self,
+        prompt: &str,
+        params: &GenerationParams,
+        on_token: &mut (dyn for<'a> FnMut(&'a str) + Send),
+    ) -> Result<String> {
+        let text = self.generate(prompt, params).await?;
+        on_token(&text);
+        Ok(text)
+    }
+
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_channels_direct(
+        &self,
+        channels: &ThoughtChannels,
+        params: &super::llm_backend::GenerationParams,
+    ) -> Option<anyhow::Result<String>> {
+        Some(self.generate_from_channels(channels, params))
+    }
+
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_thought_direct(
+        &self,
+        thought: &crate::mind::structured_thought::StructuredThought,
+        channels: &ThoughtChannels,
+        _params: &super::llm_backend::GenerationParams,
+    ) -> Option<anyhow::Result<String>> {
+        let plan = self.plan_from_thought(thought, channels);
+        Some(self.realize_checked(&plan))
+    }
+
+    async fn is_available(&self) -> bool {
+        true
+    }
+
+    fn name(&self) -> &str {
+        "symthaea-broca-mamba-rs"
+    }
+}
+
+#[cfg(feature = "mamba-rs")]
+impl DirectThoughtBackend for MambaRsBackend {
+    fn generate_from_channels(
+        &self,
+        channels: &ThoughtChannels,
+        _params: &GenerationParams,
+    ) -> Result<String> {
+        let readout = self.decoder.decode(channels);
+        let roles = readout
+            .roles
+            .iter()
+            .map(|r| (r.role.clone(), r.prime.clone()))
+            .collect();
+        let plan = symthaea_broca::mamba_rs_realizer::BrocaGroundingPlan::from_parts(
+            readout.intent.clone(),
+            "Uncertain",
+            readout.confidence,
+            roles,
+            vec![],
+            std::collections::BTreeMap::new(),
+            vec![],
+            vec!["original_input".to_string()],
+            readout.surface,
+        );
+        self.realize_checked(&plan)
+    }
+}
+
 /// Extract ThoughtChannels from a text prompt.
 ///
 /// Attempts to parse structured thought markers from the prompt text.

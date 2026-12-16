@@ -109,8 +109,8 @@ impl LlmLanguageChannel {
             }
         };
 
-        // Initialize LLM organ with Ollama backend
-        let backend = std::sync::Arc::new(crate::language::llm_backend::OllamaBackend::new());
+        // Initialize LLM organ with backend selected from SYMTHAEA_LLM_PROVIDER
+        let backend = crate::language::llm_backend::create_backend_from_env();
         let config = crate::language::llm_organ::LLMOrganConfig {
             temperature: 0.7,
             // Gemma 4:e2b is a reasoning model — thinking tokens consume ~300-400

@@ -151,6 +151,18 @@ pub trait LLMBackend: Send + Sync {
         None
     }
 
+    /// Generate from a full typed [`StructuredThought`] + [`ThoughtChannels`] (Direct Neural Path).
+    /// Defaults to [`Self::generate_from_channels_direct`] for backends that only consume channels.
+    #[cfg(feature = "ssm_language")]
+    fn generate_from_thought_direct(
+        &self,
+        _thought: &crate::mind::structured_thought::StructuredThought,
+        channels: &symthaea_broca::ThoughtChannels,
+        params: &GenerationParams,
+    ) -> Option<Result<String>> {
+        self.generate_from_channels_direct(channels, params)
+    }
+
     /// Return the last L-SSM semantic prediction error (0.0 if not applicable).
     #[cfg(feature = "liquid-mamba")]
     fn last_semantic_pe(&self) -> f32 {
@@ -597,7 +609,7 @@ use std::sync::Arc;
 
 /// Create the default backend: tries Ollama first, falls back to simulated.
 pub fn default_backend() -> Arc<dyn LLMBackend> {
-    Arc::new(OllamaBackend::new())
+    create_backend_from_env()
 }
 
 /// Create a Liquid-Mamba backend with a specific configuration.
@@ -618,6 +630,33 @@ pub fn simulated_backend() -> Arc<dyn LLMBackend> {
     Arc::new(SimulatedBackend)
 }
 
+/// Fail-closed backend returned when an explicitly requested `SYMTHAEA_LLM_PROVIDER`
+/// is unavailable or fails initialization, preventing silent fallback to Ollama or simulation.
+#[derive(Debug, Clone)]
+pub struct UnavailableBackend {
+    pub provider: String,
+    pub reason: String,
+}
+
+#[async_trait::async_trait]
+impl LLMBackend for UnavailableBackend {
+    async fn generate(&self, _prompt: &str, _params: &GenerationParams) -> Result<String> {
+        anyhow::bail!(
+            "Requested LLM provider '{}' unavailable: {}",
+            self.provider,
+            self.reason
+        )
+    }
+
+    async fn is_available(&self) -> bool {
+        false
+    }
+
+    fn name(&self) -> &str {
+        "unavailable"
+    }
+}
+
 /// Create a backend based on environment configuration.
 ///
 /// Priority:
@@ -633,17 +672,25 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                 if let Some(backend) = super::openai_backend::OpenAiBackend::from_env() {
                     return Arc::new(backend);
                 }
-                tracing::warn!(
-                    "SYMTHAEA_LLM_PROVIDER=openai but OPENAI_API_KEY not set, falling back to Ollama"
+                tracing::error!(
+                    "SYMTHAEA_LLM_PROVIDER=openai but OPENAI_API_KEY not set (failing closed)"
                 );
+                return Arc::new(UnavailableBackend {
+                    provider: "openai".to_string(),
+                    reason: "OPENAI_API_KEY is not set".to_string(),
+                });
             }
             "anthropic" => {
                 if let Some(backend) = super::anthropic_backend::AnthropicBackend::from_env() {
                     return Arc::new(backend);
                 }
-                tracing::warn!(
-                    "SYMTHAEA_LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY not set, falling back to Ollama"
+                tracing::error!(
+                    "SYMTHAEA_LLM_PROVIDER=anthropic but ANTHROPIC_API_KEY not set (failing closed)"
                 );
+                return Arc::new(UnavailableBackend {
+                    provider: "anthropic".to_string(),
+                    reason: "ANTHROPIC_API_KEY is not set".to_string(),
+                });
             }
             "deepswe" => {
                 let api_key = std::env::var("DEEPSWE_API_KEY")
@@ -676,10 +723,13 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                         return Arc::new(backend);
                     }
                 }
-                tracing::warn!(
-                    "SYMTHAEA_LLM_PROVIDER=candle but feature full_language not enabled or load failed, falling back to Ollama"
+                tracing::error!(
+                    "SYMTHAEA_LLM_PROVIDER=candle but feature full_language not enabled or load failed (failing closed)"
                 );
-                return Arc::new(OllamaBackend::new());
+                return Arc::new(UnavailableBackend {
+                    provider: "candle".to_string(),
+                    reason: "feature 'full_language' not enabled or model load failed".to_string(),
+                });
             }
             "ssm" | "broca" => {
                 #[cfg(feature = "ssm_language")]
@@ -690,9 +740,34 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                 }
                 #[cfg(not(feature = "ssm_language"))]
                 {
-                    tracing::warn!(
-                        "SYMTHAEA_LLM_PROVIDER=ssm but feature ssm_language not enabled, falling back to Ollama"
-                    );
+                    return Arc::new(UnavailableBackend {
+                        provider: "ssm".to_string(),
+                        reason: "feature 'ssm_language' is not enabled".to_string(),
+                    });
+                }
+            }
+            "mamba-rs" => {
+                #[cfg(feature = "mamba-rs")]
+                {
+                    let genesis =
+                        symthaea_core::genesis::GenesisSeed::from_phrase("symthaea-broca-default");
+                    match super::ssm_backend::MambaRsBackend::from_env(&genesis) {
+                        Ok(backend) => return Arc::new(backend),
+                        Err(e) => {
+                            tracing::error!("Failed to load MambaRsBackend (failing closed): {e}");
+                            return Arc::new(UnavailableBackend {
+                                provider: "mamba-rs".to_string(),
+                                reason: e.to_string(),
+                            });
+                        }
+                    }
+                }
+                #[cfg(not(feature = "mamba-rs"))]
+                {
+                    return Arc::new(UnavailableBackend {
+                        provider: "mamba-rs".to_string(),
+                        reason: "feature 'mamba-rs' is not enabled".to_string(),
+                    });
                 }
             }
             "liquid-mamba" | "l-ssm" => {
@@ -705,22 +780,34 @@ pub fn create_backend_from_env() -> Arc<dyn LLMBackend> {
                     match super::ssm_backend::LiquidMambaBackend::new(&genesis, config) {
                         Ok(backend) => return Arc::new(backend),
                         Err(e) => {
-                            tracing::error!("Failed to load Liquid-Mamba backend: {e}");
+                            tracing::error!("Failed to load Liquid-Mamba backend (failing closed): {e}");
+                            return Arc::new(UnavailableBackend {
+                                provider: "liquid-mamba".to_string(),
+                                reason: e.to_string(),
+                            });
                         }
                     }
                 }
                 #[cfg(not(feature = "liquid-mamba"))]
                 {
-                    tracing::warn!(
-                        "SYMTHAEA_LLM_PROVIDER=liquid-mamba but feature liquid-mamba not enabled, falling back to Ollama"
+                    tracing::error!(
+                        "SYMTHAEA_LLM_PROVIDER=liquid-mamba but feature liquid-mamba not enabled (failing closed)"
                     );
+                    return Arc::new(UnavailableBackend {
+                        provider: "liquid-mamba".to_string(),
+                        reason: "feature 'liquid-mamba' is not enabled".to_string(),
+                    });
                 }
             }
             "simulated" => {
                 return Arc::new(SimulatedBackend);
             }
             other => {
-                tracing::warn!("Unknown LLM provider '{}', falling back to Ollama", other);
+                tracing::error!("Unknown LLM provider '{}' (failing closed)", other);
+                return Arc::new(UnavailableBackend {
+                    provider: other.to_string(),
+                    reason: format!("unknown SYMTHAEA_LLM_PROVIDER '{other}'"),
+                });
             }
         }
     }

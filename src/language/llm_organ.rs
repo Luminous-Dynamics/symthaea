@@ -381,9 +381,18 @@ impl LLMOrgan {
                     };
                 }
                 Err(e) => {
-                    // Fall through to simulation
+                    // Fail closed when a backend is configured: preserve the error
+                    // instead of falling back to simulation or appending to history.
                     self.stats.errors += 1;
-                    eprintln!("LLM backend error, falling back to simulation: {e}");
+                    tracing::error!(error = %e, "LLM backend error (failing closed, no simulation fallback)");
+                    return LLMGenerationResult {
+                        text: format!("LLM backend error: {e}"),
+                        confidence: 0.0,
+                        tokens_generated: 0,
+                        generation_time_ms: start.elapsed().as_secs_f64() * 1000.0,
+                        embedding: ContinuousHV::zero(self.config.dimension),
+                        finish_reason: FinishReason::Error,
+                    };
                 }
             }
         }
@@ -761,91 +770,72 @@ impl LLMOrgan {
         // No text-prompt serialization. No prompt engineering. Pure signal.
         #[cfg(feature = "ssm_language")]
         {
-            // Clone the Arc to avoid holding a borrow on self.backend across await + mut self
-            let direct_result = if let Some(backend) = self.backend.clone() {
+            if let Some(backend) = self.backend.clone() {
                 use super::llm_backend::GenerationParams;
                 use super::ssm_backend::thought_to_channels;
 
                 let backend_name = backend.name().to_string();
-                if backend_name == "symthaea-ssm-broca" || backend_name == "liquid-mamba-l-ssm" {
-                    let channels = thought_to_channels(thought, mood_temperature);
-                    let params = GenerationParams::default();
-                    let start = std::time::Instant::now();
+                let channels = thought_to_channels(thought, mood_temperature);
+                let params = GenerationParams::default();
+                let start = std::time::Instant::now();
 
-                    // Direct Neural Path: bypass text serialization entirely.
-                    // All 20 channels (intent, epistemic, emotion, psi, meta_awareness,
-                    // coherence, trust, relationship_stage, structured_data, concept_count)
-                    // flow directly into the HDC encoder.
-                    if let Some(result) = backend.generate_from_channels_direct(&channels, &params)
-                    {
-                        match result {
-                            Ok(text) => Some((text, start, backend_name)),
-                            Err(e) => {
-                                tracing::warn!(
-                                    target: "symthaea::broca::direct_path",
-                                    error = %e,
-                                    "Direct Neural Path failed, falling back to text prompt"
-                                );
-                                None
+                // Capability-based Direct Neural Path: backends supporting typed thought
+                // realization return `Some(...)`; others return `None` and use the prompt route.
+                if let Some(result) = backend.generate_from_thought_direct(thought, &channels, &params)
+                {
+                    let generation_time_ms = start.elapsed().as_secs_f64() * 1000.0;
+                    match result {
+                        Ok(text) => {
+                            self.stats.queries_processed += 1;
+                            let tokens_generated = text.split_whitespace().count();
+                            self.stats.tokens_generated += tokens_generated as u64;
+                            let n = self.stats.queries_processed as f64;
+                            self.stats.avg_generation_time_ms =
+                                (self.stats.avg_generation_time_ms * (n - 1.0) + generation_time_ms) / n;
+                            let embedding = self.text_to_embedding(&text);
+
+                            #[cfg(feature = "liquid-mamba")]
+                            {
+                                self.last_liquid_mamba_pe = backend.last_semantic_pe();
                             }
+
+                            tracing::debug!(
+                                target: "symthaea::broca::direct_path",
+                                backend = %backend_name,
+                                generation_time_ms = generation_time_ms,
+                                tokens = tokens_generated,
+                                "Direct Neural Path: thought → typed plan → text"
+                            );
+
+                            return LLMGenerationResult {
+                                text,
+                                confidence: 0.9,
+                                tokens_generated,
+                                generation_time_ms,
+                                embedding,
+                                finish_reason: FinishReason::EndOfSequence,
+                            };
                         }
-                    } else {
-                        // Backend doesn't support direct channels — fall back to text prompt
-                        let direct_prompt = format!(
-                            "SEMANTIC_INTENT: {:?}\nEPISTEMIC_STATUS: {:?}\nMOOD_TEMPERATURE: {:.2}\n",
-                            thought.semantic_intent, thought.epistemic_status, mood_temperature
-                        );
-                        match backend.generate(&direct_prompt, &params).await {
-                            Ok(text) => Some((text, start, backend_name)),
-                            Err(e) => {
-                                tracing::warn!(
-                                    target: "symthaea::broca::direct_path",
-                                    error = %e,
-                                    "Direct Neural Path failed, falling back to text prompt"
-                                );
-                                None
-                            }
+                        Err(e) => {
+                            // Hard failure: never downgrade a failed typed realization to prompt/simulation.
+                            self.stats.errors += 1;
+                            tracing::error!(
+                                target: "symthaea::broca::direct_path",
+                                backend = %backend_name,
+                                error = %e,
+                                "Direct Neural Path failed (failing closed)"
+                            );
+                            return LLMGenerationResult {
+                                text: format!("Translation error ({backend_name}): {e}"),
+                                confidence: 0.0,
+                                tokens_generated: 0,
+                                generation_time_ms,
+                                embedding: ContinuousHV::zero(self.config.dimension),
+                                finish_reason: FinishReason::Error,
+                            };
                         }
                     }
-                } else {
-                    None
                 }
-            } else {
-                None
-            };
-
-            if let Some((text, start, backend_name)) = direct_result {
-                let generation_time_ms = start.elapsed().as_secs_f64() * 1000.0;
-                self.stats.queries_processed += 1;
-                let tokens_generated = text.split_whitespace().count();
-                self.stats.tokens_generated += tokens_generated as u64;
-                let n = self.stats.queries_processed as f64;
-                self.stats.avg_generation_time_ms =
-                    (self.stats.avg_generation_time_ms * (n - 1.0) + generation_time_ms) / n;
-                let embedding = self.text_to_embedding(&text);
-
-                // Capture L-SSM semantic prediction error for cycle telemetry
-                #[cfg(feature = "liquid-mamba")]
-                if let Some(ref backend) = self.backend {
-                    self.last_liquid_mamba_pe = backend.last_semantic_pe();
-                }
-
-                tracing::debug!(
-                    target: "symthaea::broca::direct_path",
-                    backend = %backend_name,
-                    generation_time_ms = generation_time_ms,
-                    tokens = tokens_generated,
-                    "Direct Neural Path: thought → channels → text"
-                );
-
-                return LLMGenerationResult {
-                    text,
-                    confidence: 0.9,
-                    tokens_generated,
-                    generation_time_ms,
-                    embedding,
-                    finish_reason: FinishReason::EndOfSequence,
-                };
             }
         }
 
@@ -886,9 +876,11 @@ impl LLMOrgan {
 
         let result = self.query_async(query).await;
 
-        // Record (channels, text) pair for Broca distillation training
+        // Record (channels, text) pair for Broca distillation training only on non-error outputs
         #[cfg(feature = "ssm_language")]
-        if let Some(ref collector) = self.distillation_collector {
+        if result.finish_reason != FinishReason::Error
+            && let Some(ref collector) = self.distillation_collector
+        {
             let channels = super::ssm_backend::thought_to_channels(thought, mood_temperature);
             collector.record(&channels, &result.text);
         }
@@ -1578,5 +1570,108 @@ impl ConsciousLlmOrgan {
 impl Default for ConsciousLlmOrgan {
     fn default() -> Self {
         Self::new(LLMOrganConfig::default(), LlmProvider::Local)
+    }
+}
+
+#[cfg(test)]
+mod fail_closed_tests {
+    use super::*;
+    use crate::language::llm_backend::{GenerationParams, LLMBackend, UnavailableBackend};
+
+    #[derive(Debug)]
+    struct FailingBackend;
+
+    #[async_trait::async_trait]
+    impl LLMBackend for FailingBackend {
+        async fn generate(&self, _prompt: &str, _params: &GenerationParams) -> anyhow::Result<String> {
+            anyhow::bail!("simulated transport failure")
+        }
+
+        #[cfg(feature = "ssm_language")]
+        fn generate_from_channels_direct(
+            &self,
+            _channels: &symthaea_broca::ThoughtChannels,
+            _params: &GenerationParams,
+        ) -> Option<anyhow::Result<String>> {
+            Some(Err(anyhow::anyhow!("typed realization rejected")))
+        }
+
+        async fn is_available(&self) -> bool {
+            false
+        }
+
+        fn name(&self) -> &str {
+            "failing-test-backend"
+        }
+    }
+
+    #[derive(Debug)]
+    struct PromptOnlyBackend;
+
+    #[async_trait::async_trait]
+    impl LLMBackend for PromptOnlyBackend {
+        async fn generate(&self, _prompt: &str, _params: &GenerationParams) -> anyhow::Result<String> {
+            Ok("prompt-route-ok".to_string())
+        }
+
+        async fn is_available(&self) -> bool {
+            true
+        }
+
+        fn name(&self) -> &str {
+            "prompt-only-test-backend"
+        }
+    }
+
+    #[tokio::test]
+    async fn query_async_fails_closed_without_simulation_or_history_pollution() {
+        let cfg = LLMOrganConfig {
+            memory_enabled: true,
+            ..Default::default()
+        };
+        let mut organ = LLMOrgan::with_backend(cfg, Arc::new(FailingBackend));
+        let q1 = LLMQuery {
+            query_type: QueryType::QA,
+            content: "The water is not contaminated.".to_string(),
+            context: vec![],
+            system_prompt: None,
+            params: None,
+        };
+        let res = organ.query_async(q1).await;
+        assert_eq!(res.finish_reason, FinishReason::Error);
+        assert_eq!(res.confidence, 0.0);
+        assert!(organ.conversation_history.is_empty());
+
+        let unavail = UnavailableBackend {
+            provider: "mamba-rs".to_string(),
+            reason: "missing model dir".to_string(),
+        };
+        let mut organ2 = LLMOrgan::with_backend(LLMOrganConfig::default(), Arc::new(unavail));
+        let q2 = LLMQuery {
+            query_type: QueryType::QA,
+            content: "hello".to_string(),
+            context: vec![],
+            system_prompt: None,
+            params: None,
+        };
+        let res2 = organ2.query_async(q2).await;
+        assert_eq!(res2.finish_reason, FinishReason::Error);
+    }
+
+    #[cfg(feature = "ssm_language")]
+    #[tokio::test]
+    async fn translate_thought_hard_fails_on_typed_err_and_allows_prompt_when_none() {
+        let thought = StructuredThought::default();
+
+        let mut organ_err = LLMOrgan::with_backend(LLMOrganConfig::default(), Arc::new(FailingBackend));
+        let r_err = organ_err.translate_thought(&thought, 0.7).await;
+        assert_eq!(r_err.finish_reason, FinishReason::Error);
+        assert_eq!(r_err.confidence, 0.0);
+
+        let mut organ_prompt =
+            LLMOrgan::with_backend(LLMOrganConfig::default(), Arc::new(PromptOnlyBackend));
+        let r_ok = organ_prompt.translate_thought(&thought, 0.7).await;
+        assert_eq!(r_ok.finish_reason, FinishReason::EndOfSequence);
+        assert_eq!(r_ok.text, "prompt-route-ok");
     }
 }
