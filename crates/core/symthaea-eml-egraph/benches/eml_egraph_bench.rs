@@ -8,6 +8,7 @@ use symthaea_core::hdc::abstract_thought::{canonicalize_expr, expr_canonical_str
 use symthaea_core::hdc::conjecture_engine::{BinOp, Expr, UnaryFn};
 use symthaea_core::hdc::eml::compile_expr;
 use symthaea_eml_egraph::{canonicalize, equivalent};
+use symthaea_eml_egraph::pareto::{extract_profiled_pareto, ParetoCostProfile};
 
 fn benchmark_cases() -> Vec<(&'static str, Expr)> {
     vec![
@@ -159,11 +160,26 @@ fn stress_equivalence_cases(c: &mut Criterion) {
     group.finish();
 }
 
+
+fn pareto_profile_sweep(c: &mut Criterion) {
+    let mut group = c.benchmark_group("pareto_profile_sweep");
+    let profiles = [ParetoCostProfile::compact(), ParetoCostProfile::eml_native()];
+
+    for expr in ["(ln x)", "(exp x)", "(mul (ln x) (exp y))"] {
+        group.bench_function(expr, |b| {
+            b.iter(|| extract_profiled_pareto(black_box(expr), black_box(&profiles), 12).unwrap())
+        });
+    }
+
+    group.finish();
+}
+
 criterion_group!(
     benches,
     canonicalize_small_forms,
     equivalence_checks,
     compare_with_current_symthaea_path,
-    stress_equivalence_cases
+    stress_equivalence_cases,
+    pareto_profile_sweep
 );
 criterion_main!(benches);
