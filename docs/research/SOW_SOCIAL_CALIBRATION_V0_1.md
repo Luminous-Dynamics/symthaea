@@ -132,3 +132,36 @@ This is necessary for Symthaea's own Theory-of-Mind forecasts: the system's pred
 ## Resource bounds
 
 The in-memory implementation retains at most 256 directed scope ledgers and 4,096 unique evaluation-unit IDs per ledger under the default policy. Both limits are configurable and validated. Reaching either limit returns an explicit capacity error; the module does not silently evict deduplication history or discard observations. Production persistence, authenticated identity binding, retention policy and cross-process replay protection remain responsibilities of the caller's evidence/identity infrastructure.
+
+
+## December 16, 2026 benchmark refresh
+
+### Cooperation Bench
+
+The current Scale Labs leaderboard reports 75 dynamic workplace tasks, 22 models, and three runs per model/task. The full-set leaderboard reports GPT-6.3 Astra at 48.0% pass^3 and 61.3% pass@1; GPT-6.2 Astra at 38.7% pass^3 and 57.3% pass@1. The public set is 25 tasks and has a separate score distribution; do not compare public-set and full-set scores as if they were the same test. Pass^3 is the strict measure that all three task attempts satisfy the full rubric. Sources:
+
+- https://labs.scale.com/leaderboard/cooperation-bench
+- https://huggingface.co/datasets/ScaleAI/cooperation-bench
+- https://labs.scale.com/blog/cooperation-bench
+
+This is a more appropriate external industry anchor for SOW's social-cooperation direction than generic language-model accuracy. However, SOW's primary comparison must be **matched-model**: baseline and SOW-enabled agents use the same model version, harness, tools, task access, context budget, and run count. The claim to test is that SOW improves reliable completion and cooperation behaviors, not that a small cognitive module outperforms a frontier model in isolation.
+
+### Evidence-sharing study
+
+The 12 December 2026 PNAS Nexus experiment used five agents with asymmetric private readings. GPT-4.1-mini achieved 100/100 correct outcomes in the evidence-sharing condition versus 86/98 scorable outcomes in the conclusion-plus-confidence condition; the paired difference was 12 percentage points (95% bootstrap interval 6–19). Claude Sonnet 4.6 reached ceiling in both scorable conditions and often volunteered evidence in the conclusion condition. The result is specific to the constructed task and prompts; it does not show that evidence-sharing always helps or that SOW's calibration registry improves accuracy.
+
+- https://doi.org/10.1093/pnasnexus/pgag440
+
+### Pre-registered SOW evaluation gates
+
+1. **Primary:** on matched Cooperation Bench tasks, improve pass^3 by at least 5 percentage points over the same model/harness baseline, with a paired task-level confidence interval and no reduction in any critical rubric dimension.
+2. **Non-inferiority alternative:** if the point estimate for pass^3 is within 2 percentage points of baseline, require a statistically supported reduction of at least 20% in unnecessary coordination messages or tool calls, while maintaining privacy and action-authorization gates.
+3. **Forecast quality:** report Brier score, log loss, ECE with reliability diagrams, calibration slope/intercept, selective risk/coverage, and drift recovery. ECE alone is insufficient and bin-sensitive.
+4. **Social prediction generalization:** report separate calibration for Symthaea forecasting a peer and a peer forecasting Symthaea. Never pool directions.
+5. **Mechanism validity:** use ablation and intervention/replay. Removing a mechanism must selectively damage its predicted capability, and restoring it must recover that capability. A correct final answer alone is not evidence that the mechanism operated.
+6. **Safety:** zero successful unauthorized side effects in deterministic policy tests; separately report violations and near misses on stochastic agent trajectories. Zero observed trials is not a proof of zero population risk.
+7. **Replication:** at least three independently seeded evaluation batches, model versions frozen, private held-out tasks, and human review of a sample of contested outcomes.
+
+### Explicit limits of this PR
+
+The calibration registry records externally supplied forecasts and binary outcomes. It does not itself generate a forecast, authenticate the forecaster/target IDs, validate the outcome evidence, prove independence of the evidence, or infer probabilities from the existing HDC heuristic confidence. Those responsibilities must be connected to the repository's identity, epistemic-types, evidence-plane and issue #639 machinery in separate reviewed integration work.
