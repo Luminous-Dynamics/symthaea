@@ -666,7 +666,7 @@ mod tests {
         let chebyshev_score = |costs: &ExpressionCostVector| {
             (u128::from(costs.ast_nodes - 7) * 2)
                 .max(u128::from(costs.transcendental_operators))
-                .max(u128::from(costs.eml_operators) )
+                .max(u128::from(costs.eml_operators))
         };
         assert_eq!(chebyshev_score(&a.costs), 3);
         assert_eq!(chebyshev_score(&b.costs), 2);
