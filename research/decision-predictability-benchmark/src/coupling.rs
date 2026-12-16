@@ -56,6 +56,83 @@ pub struct CouplingProblem {
     pub loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
 }
 
+/// Closed interval for one state-conditional source marginal.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ProbabilityInterval {
+    pub lower: f64,
+    pub upper: f64,
+}
+
+/// One outcome's interval-bounded marginal probability for every state.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IntervalMarginalOutcome {
+    pub outcome_id: String,
+    pub bounds_by_state: BTreeMap<String, ProbabilityInterval>,
+}
+
+/// A source whose state-conditional marginals are only interval-identified.
+#[derive(Clone, Debug, PartialEq)]
+pub struct IntervalSourceMarginal {
+    pub source_id: String,
+    pub outcomes: Vec<IntervalMarginalOutcome>,
+}
+
+/// Caller-declared calibration provenance for the interval bounds.
+///
+/// This record is validated for completeness and included in every result.
+/// The evaluator does not independently verify the dataset, method, sampling
+/// design, multiplicity correction, or nominal coverage claim.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MarginalCalibrationReceipt {
+    pub calibration_id: String,
+    pub method_id: String,
+    pub dataset_sha256: String,
+    pub sample_size: usize,
+    pub sampling_unit_id: String,
+    pub simultaneous_scope_sha256: String,
+    pub multiplicity_method_id: String,
+    pub nominal_simultaneous_coverage: f64,
+}
+
+/// Robust coupling problem when each source marginal is known only within
+/// caller-declared bounds. The ambiguity set includes both marginal
+/// uncertainty and arbitrary cross-source dependence.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundedCouplingProblem {
+    pub states: Vec<StatePrior>,
+    pub sources: Vec<IntervalSourceMarginal>,
+    pub action_ids: Vec<String>,
+    pub loss_by_action_state: BTreeMap<String, BTreeMap<String, f64>>,
+    pub calibration: MarginalCalibrationReceipt,
+}
+
+/// Marginal probabilities induced by one returned joint-coupling witness.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundedMarginalWitness {
+    pub source_id: String,
+    pub probabilities_by_outcome: Vec<f64>,
+}
+
+/// Worst-case joint coupling for a single hidden state under interval bounds.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundedStateCouplingWitness {
+    pub state_id: String,
+    pub worst_case_expected_loss: f64,
+    pub joint_probabilities: Vec<f64>,
+    pub marginal_witnesses: Vec<BoundedMarginalWitness>,
+    pub simplex_pivots: usize,
+}
+
+/// Evaluation under the union of all joint couplings satisfying the declared
+/// state-conditional source marginal intervals.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BoundedRobustPolicyEvaluation {
+    pub policy_id: String,
+    pub worst_case_expected_loss: f64,
+    pub calibration: MarginalCalibrationReceipt,
+    pub state_witnesses: Vec<BoundedStateCouplingWitness>,
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct DeterministicPolicy {
     pub policy_id: String,
@@ -162,6 +239,21 @@ pub enum CouplingError {
     UnboundedCoupling,
     SimplexIterationLimit,
     NumericalFailure(&'static str),
+    InvalidProbabilityInterval {
+        source_id: String,
+        outcome_id: String,
+        state_id: String,
+        lower: f64,
+        upper: f64,
+    },
+    MarginalIntervalsInfeasible {
+        source_id: String,
+        state_id: String,
+        lower_sum: f64,
+        upper_sum: f64,
+    },
+    InvalidCalibrationReceipt(&'static str),
+    InvalidCalibrationCoverage(f64),
 }
 
 impl Display for CouplingError {
