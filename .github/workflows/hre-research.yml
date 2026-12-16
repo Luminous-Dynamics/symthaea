@@ -1,0 +1,63 @@
+# Copyright (C) 2026 Tristan Stoltz / Luminous Dynamics
+# SPDX-License-Identifier: AGPL-3.0-or-later
+name: HRE Research Fixtures
+
+on:
+  pull_request:
+    paths:
+      - "research/hre-002/**"
+      - ".github/workflows/hre-research.yml"
+  push:
+    branches: [main]
+    paths:
+      - "research/hre-002/**"
+      - ".github/workflows/hre-research.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: hre-research-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  synthetic-fixtures:
+    name: HRE synthetic fixtures (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: "3.13.5"
+
+      - name: Install pinned research dependency
+        run: python -m pip install --disable-pip-version-check numpy==2.3.5
+
+      - name: Run HRE unit tests and deterministic reports
+        working-directory: research/hre-002
+        env:
+          PYTHONDONTWRITEBYTECODE: "1"
+        run: |
+          set -euo pipefail
+          python -m unittest discover -s tests -v
+          python scripts/synthetic_counterexamples.py --replicates 200 --n 5000 --output "$RUNNER_TEMP/hre-effect-modification.json"
+          python scripts/haplotype_phase_counterexample.py --replicates 200 --n 5000 --output "$RUNNER_TEMP/hre-phase-counterexample.json"
+          python - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          root = Path(os.environ["RUNNER_TEMP"])
+          for name in ("hre-effect-modification.json", "hre-phase-counterexample.json"):
+              path = root / name
+              with path.open(encoding="utf-8") as handle:
+                  report = json.load(handle)
+              assert report.get("status") == "synthetic_only", f"{name}: missing synthetic-only status"
+              print(f"validated {name}: {path.stat().st_size} bytes")
+          PY
+          sha256sum "$RUNNER_TEMP/hre-effect-modification.json" "$RUNNER_TEMP/hre-phase-counterexample.json"
