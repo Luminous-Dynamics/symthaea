@@ -87,3 +87,5 @@ The bounded-reference tests also include a manually merged synthetic three-point
 
 
 The bounded module also exposes `select_weighted_chebyshev` to select from an already-computed bounded frontier using a caller-supplied component-wise reference point and four strictly positive weights. It returns the chosen candidate, scalar score, and inherits the reference's enumeration/saturation completeness flags; it cannot upgrade a truncated report to exact.
+
+The bounded module also exposes `select_epsilon_constrained`, which minimizes one of the four objective dimensions under inclusive bounds on all four. It returns `None` when no bounded-frontier candidate satisfies the constraints and carries the exactness/saturation flags forward unchanged. This is a selector over an already-enumerated frontier, not an epsilon-constraint frontier-enumeration algorithm.
