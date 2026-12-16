@@ -9,6 +9,10 @@
 - **Decrypto (ICML 2026):** interactive game-based benchmark for multi-agent reasoning and ToM, with robustness studies and human-AI cross-play. https://proceedings.mlr.press/v306/lupu26a.html
 - **SOTOPIA-TOM (COLM 2026 / arXiv 2605.02307):** 160 human-reviewed multi-party information-management scenarios across eight sectors, 3–5 agents, public/private communication channels and partitioned knowledge. GPT-5 high-reasoning reached 0.62 INFOMGMT; a ToM-Coach intervention reduced GPT-4o critical privacy violations from 9.9% to 2.2% on that benchmark. These results are benchmark-specific. https://arxiv.org/abs/2605.02307
 
+- **FANToM (EMNLP 2023):** conversational information-asymmetry ToM evaluation; useful for stress-testing interaction-conditioned belief reasoning. https://aclanthology.org/2023.emnlp-main.890/
+- **PrivacyLens (NeurIPS 2024 Datasets & Benchmarks):** tests privacy norms from seed to vignette to agent trajectory; highlights the gap between answering privacy probes and acting without leakage. https://arxiv.org/abs/2409.00138
+- **AgentLeak (IEEE Access 2026):** full-stack privacy leakage across multi-agent communication, shared memory and tool/intermediate channels; 1,000 scenarios and 4,979 validated traces. Reported 68.8% inter-agent-message leakage, 27.2% final-output leakage, and 41.7% of traces with a clean final output but internal leakage. DOI 10.1109/ACCESS.2026.3704541. https://doi.org/10.1109/ACCESS.2026.3704541
+
 ## Mental-health AI evidence boundary
 
 - **Wang et al. (2026), Psychiatry Research:** systematic review and three-level meta-analysis of 16 studies / 67 effect sizes; pooled Hedges' g=0.47 (95% CI 0.18–0.77), but overall evidence certainty was low and most studies had some risk of bias. Effects apply to integrated intervention packages, not AI in isolation. DOI 10.1016/j.psychres.2026.117459. https://pubmed.ncbi.nlm.nih.gov/42743601/
