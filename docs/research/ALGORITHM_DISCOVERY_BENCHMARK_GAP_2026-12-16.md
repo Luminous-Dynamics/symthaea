@@ -1,0 +1,132 @@
+# Algorithm-discovery benchmark gap and evaluation protocol — 2026-12-16
+
+## 1. Current field baseline
+
+Symthaea should not position itself as the first system to generate algorithms, evolve complete programs, use contracts, adapt algorithms online, or preserve cross-run experience.
+
+| System / line of work | Established capability | Required Symthaea comparison |
+|---|---|---|
+| A2DEPT (ICML 2026) | System-level algorithm synthesis through evolutionary program trees and feedback-driven code repair; reports a 9.8% average optimality-gap reduction against its evaluated baselines. | Whole-program evolutionary synthesis at matched search/evaluation budget. |
+| LACE (Nature Machine Intelligence, 1 Oct 2026) | Verified input/output/problem contracts, tool library, and time-constrained complementary evolution of specialist heuristic portfolios. Reports 0.945 average on 36 classical CO-Bench problems vs 0.870 for its strongest compared LLM system; on four structurally new problems it reports 0.97–0.99 while five LLM baselines produced no feasible algorithm. | Strongest direct CO algorithm-discovery baseline. Match its 40-task split, portfolio design, run budget, and checker. |
+| OnDesign (preprint, 21 Sep 2026) | Online, state-conditioned algorithm redesign: the algorithm itself becomes a decision variable and is repeatedly regenerated using optimization-state observations and prior design history. | Online adaptive design baseline; compare state reports, proposed edits, validation, and end-to-end run cost. |
+| SEDIMA / AlgoEvo | Persistent insight/experience memory and cross-task transfer for evolutionary search. | Memory/retrieval baselines and ablations; demonstrate gains beyond storing and reusing prior heuristics. |
+| Exact sparse-e-graph extraction (OOPSLA 2024) | Proven optimal extraction on sparse equality graphs under low-treewidth conditions, with a Rust implementation compared with ILP. | Exact reference on tractable e-graphs; do not claim exactness from finite scalar-profile sampling. |
+
+The literature review available online on 11 November 2026 included 33 primary studies and reported that four included mathematical verification, two evaluated on physical hardware, and one explicitly tested novelty rather than recombination. This points to an important evidence gap, but it is not proof that any one system is superior. See the review DOI: https://doi.org/10.1016/j.asoc.2026.116823.
+
+## 2. What the current EML PR actually contributes
+
+The profile-sampled Pareto extractor:
+
+- runs the existing EML rewrite set in an egg e-graph;
+- obtains one scalar-optimal representative per caller-supplied cost profile;
+- includes the original input expression;
+- measures each sampled term using AST nodes, transcendental operator count, EML operator count, and AST depth;
+- preserves the full finite sampled candidate pool, including dominated terms;
+- removes strictly dominated terms from the displayed sampled frontier;
+- records the number of saturation iterations and Runner stop reason;
+- always reports `frontier_is_complete = false`.
+
+This is a narrow candidate-diversity and auditability feature. Scalar profile sweeps can miss non-convex or unsupported Pareto points. The structural vector is not measured runtime, memory, energy, numerical stability or proof cost. The e-graph's equivalence relation still relies on the existing rewrite rules, whose domains and mathematical soundness require separate qualification.
+
+## 3. Required EML extraction baselines
+
+Use fixed, version-pinned expression/e-graph fixtures and independent expected equivalence classes.
+
+1. **AstSize**: current production baseline.
+2. **Single scalar CostFunction profiles**: each profile individually, with exact same rewrite set and saturation budget.
+3. **Profile-sampled Pareto**: this PR's approach; report sampled pool and explicitly incomplete frontier.
+4. **Exhaustive bounded enumeration**: enumerate all finite expression trees below a node/depth bound for small e-graphs; serves as a ground-truth frontier for that bound.
+5. **Exact sparse-e-graph extraction**: compare on graphs meeting the algorithm's treewidth assumptions.
+6. **ILP extraction**: exact small-instance comparator where tractable.
+7. **Multiobjective search baseline**: NSGA-II or another documented MOEA over the same candidate grammar, with equal candidate/saturation budgets.
+
+Report frontier precision/recall against bounded exhaustive ground truth, hypervolume only after objective scales are defined, number of distinct semantic equivalence classes, wall time, peak memory, saturation size, and extraction effort. A larger candidate list is not necessarily a better result.
+
+## 4. Required algorithm-discovery baselines
+
+For algorithm-level claims, EML extraction alone is insufficient. Compare:
+
+- domain-specific human-designed and classical solvers;
+- direct LLM prompting;
+- LACE;
+- A2DEPT;
+- OnDesign for online/state-conditioned scenarios;
+- SEDIMA/AlgoEvo-style experience and retrieval baselines;
+- SMAC/irace and classical design of experiments where algorithm configuration is the task;
+- exact solvers on small instances.
+
+Keep candidate grammar, model access, evaluation calls, CPU/GPU time, inference/token spend, verification budget, stopping condition and human interventions matched or explicitly accounted for.
+
+## 5. Novelty and memorization controls
+
+Each claimed discovery should be compared with:
+
+- exact canonical AST equality;
+- alpha-normalized and commutative/associative normalized forms where semantics permit;
+- subexpression and rewrite-derivation overlap against the known library;
+- nearest retrieved program/heuristic and skill-memory entry;
+- a recombination baseline that can combine the same known primitives;
+- held-out task structures, not merely held-out seeds from the same generator.
+
+Classify a result as:
+1. direct retrieval;
+2. parameter/configuration adaptation;
+3. recombination of known mechanisms;
+4. structural novelty within the declared grammar;
+5. a new primitive or representation requiring independent confirmation.
+
+A novel-looking syntax tree is not sufficient evidence of a novel algorithm.
+
+## 6. Semantic correctness and proof obligations
+
+Separate:
+- rewrite equivalence under the declared EML theory;
+- domain assumptions (real/complex, positivity, zero/singularity boundaries, numerical precision);
+- implementation correctness;
+- evaluator/benchmark correctness;
+- optimization feasibility.
+
+For small fixtures, compare e-graph equivalence against an independent symbolic or SMT-backed checker. For numerical domains, use property-based tests and high-precision differential checks around singularities and branch boundaries. Do not label executable property checks as mathematical proof. Record the derivation or explanation proof when supported by egg explanations; otherwise state that only the rewrite relation was used.
+
+## 7. Measured multi-resource profiles
+
+Before describing a Pareto frontier as a deployment frontier, collect repeated measurements under pinned conditions:
+
+- compiler/toolchain and optimization flags;
+- CPU model, core pinning, frequency governor and OS;
+- warm/cold cache policy and warmup;
+- input-size distribution and representative workload;
+- repeated latency distribution and confidence interval;
+- peak resident memory and allocation count;
+- generated code size;
+- numerical error/stability where applicable;
+- verification/proof cost and failure rate.
+
+Use held-out runs to evaluate cost-model prediction error. Use confidence-aware dominance: do not discard a candidate if uncertainty intervals materially overlap. Hard correctness, feasibility and safety gates are constraints, never compensatory objectives.
+
+## 8. External optimization benchmarks
+
+For algorithm discovery beyond expression extraction:
+
+- **CO-Bench / LACE's 40 problems**: strongest direct LACE comparison; preserve the 36 classical / four structurally new split.
+- **FrontierOR**: standardized OR tasks and unseen-instance generalization; official checkers required.
+- **OEISPerf**: correctness-preserving algorithmic code optimization.
+- **AlgoTune**: expert-contributed numerical and algorithmic optimization.
+- **ALE-Bench**: long-horizon heuristic engineering.
+
+Keep task versions and evaluator digests pinned. Report feasibility/correctness, objective quality, time, memory, all-in cost, transfer regret and robustness separately.
+
+## 9. Success criteria for a stronger claim
+
+A meaningful Symthaea result would require all of the following:
+
+- the sampled frontier contains candidates missed by AstSize and scalar-only selection;
+- bounded exhaustive or exact sparse-graph checks establish the quality of the frontier on tractable fixtures;
+- the extracted candidates pass independent semantic/domain checks;
+- novelty analysis distinguishes structural discoveries from retrieval/recombination;
+- measured resource profiles reproduce on held-out hardware runs;
+- a downstream task demonstrates better objective quality or lower all-in cost than strong baselines;
+- all improvements reproduce across seeds and held-out task families.
+
+Until then, describe the current contribution as profile-sampled Pareto extraction with auditable candidate-pool evidence—not a new exact extractor, a new algorithm, or SOTA algorithm discovery.
