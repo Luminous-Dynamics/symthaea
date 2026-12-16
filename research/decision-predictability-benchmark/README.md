@@ -147,6 +147,38 @@ The point-marginal and interval-marginal results are separate estimands. Do not
 compare them as if they used the same information set. Do not label an arbitrary
 interval or caller-supplied radius a finite-sample confidence region.
 
+## Frozen multi-state / multi-action dependence reference
+
+`reference/f3_binary_coupling_sweep.py` is an independent research reference
+for two binary information sources and three hidden states / three actions.
+It uses the exact Frechet interval for the 2×2 state-conditional coupling
+polytope, then checks the frozen fixture's selected robust joint and
+best-single-source policies with SciPy/HiGHS LPs.
+
+Reproduce it in an environment with Python 3, NumPy and SciPy:
+
+```bash
+python3 research/decision-predictability-benchmark/reference/f3_binary_coupling_sweep.py \
+  > research/decision-predictability-benchmark/reference/f3_binary_coupling_sweep.json
+```
+
+The frozen fixture was the first qualifying case in a disclosed 1,000-case
+generator sweep (seed 14437; threshold: joint policy improves worst-case
+expected loss by more than 0.08). Its worst-case expected losses are
+0.2485377259 for the joint deterministic policy and 0.3460878904 for the best
+single-source policy. SciPy/HiGHS agrees with the Frechet calculation to the
+printed precision.
+
+The generator sweep is intentionally reported alongside the selected case:
+the joint policy beats the best single-source policy in 12.1% of generated
+scenarios, has median gain zero, mean gain 0.0034994 loss units, and 90th
+percentile gain 0.0059863. The selected fixture is an **existence regression**,
+not representative evidence; the sweep is one declared synthetic generator,
+not a real-world prevalence estimate or an external leaderboard. Its purpose
+is to test that the evaluator can represent regimes where multi-source
+dependence-robust decisions help, without implying that pooling is generally
+superior.
+
 ## Evaluator security boundary
 
 The candidate-visible and evaluator-side types make the interface explicit, but a Rust type boundary in one process is **not** a process-security boundary. Confirmatory runs must keep evaluator truth, priors, hidden likelihoods and loss tables in a separately permissioned process/environment and release only authorized observations to candidates.
