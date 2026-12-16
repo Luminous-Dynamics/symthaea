@@ -1,6 +1,28 @@
 # Symthaea Feature Flag Reference
 
-98 feature flags organized into 12 categories. Default: none enabled (`default = []`).
+98 feature flags organized into 12 categories. The root package default is `default = ["default-mind"]` (see the `[features]` section in the root `Cargo.toml`).
+
+The `default-mind` profile currently enables these 15 feature gates:
+
+```
+broca_lite
+reasoning_engine
+integrity
+glyph_codex
+sentinel
+safety-agents
+cpg
+spectral_state
+structured_bottleneck
+ctc_wiring
+continuous_hot
+unified_precision
+england_dissipation
+interoceptive_inference
+observability_module
+```
+
+To disable the default feature bundle for the root package, use `--no-default-features`. This does not remove unconditional dependencies or imply that hardware/model-dependent feature combinations are supported.
 
 ## Quick Reference: Dependencies & Conflicts
 
