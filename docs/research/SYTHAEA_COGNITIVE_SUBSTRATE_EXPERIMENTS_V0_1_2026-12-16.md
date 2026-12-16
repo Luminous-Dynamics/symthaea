@@ -344,9 +344,13 @@ These are useful deliverables in their own right and establish the conditions fo
 | P0 | Synthetic temporal evidence benchmark | Makes progress measurable with deterministic fixtures | None for design; small tests later |
 | P1 | Existing memory baseline evaluation | Reveals what current modules actually do | Small/medium |
 | P1 | Proposition-level verifier | Extends current Broca heuristic boundary | Small/medium |
-| P2 | Multi-tier consolidation ablation | Tests architecture's central memory claim | Medium |
+| P1 | Cross-modal evidence-memory fixtures (E8) | Tests media/time provenance and evidence utilization before model training | None for synthetic fixtures; medium for external benchmark |
+| P2 | Multi-tier consolidation and stateful-vs-reset evaluation (E3/E9) | Tests retention, interference, and whether experience improves future actions | Small/medium |
+| P2 | Bitemporal epistemic/dynamical world-model separation (E10) | Tests late evidence and simulator-to-fact contamination | None for synthetic fixtures; medium for simulator arms |
+| P2 | Sovereign multi-agent evidence exchange (E11) | Tests privacy, correlated-source detection, and local belief autonomy | None for deterministic fixtures |
+| P2 | Decoupled decay/erase/write editing tests | Tests whether memory can revise one association without damaging unrelated ones | None for synthetic reference; heavy for trained mechanism comparison |
 | P2 | Adaptive router | Needs reliable task and cost telemetry | Medium |
-| P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
+| P3 | TTT/Titans/Mamba-3/GDN2 bakeoff | High research value but depends on comparable assets, compute, and licence review | Potentially heavy |
 | P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
 
 ## 16. Current implementation status (2026-12-16)
@@ -354,8 +358,9 @@ These are useful deliverables in their own right and establish the conditions fo
 The research branch now includes:
 - typed evidence-linked memory record and lifecycle contracts;
 - deterministic lifecycle replay;
+- chronological checks requiring evidence/source records to predate the claim or lifecycle event that cites them;
 - a separate v2 SQLite store with normalized lineage links, transactional event validation, v1-to-v2 migration, transitive privacy erasure, and bitemporal reads over world-valid time and system-knowledge time;
-- tests authored for identity, evidence links, time validity, lifecycle transitions, replay ordering and historical replay, chronological reference rejection, evidence-backed conflict resolution, invalid-transition rollback, missing-reference rejection, v1-to-v2 migration and invalid-history rejection, dependent-record erasure, and bitemporal reconstruction before/after supersession.
+- tests authored for identity, evidence links, time validity, lifecycle transitions, replay ordering and historical replay, chronological reference rejection, evidence-backed conflict resolution, invalid-transition rollback, missing-reference rejection, v1-to-v2 migration and invalid-history rejection, transitive dependent-record erasure, and bitemporal reconstruction before/after supersession.
 
 These are authored implementation artifacts, not successful test results. No compiler or test runner executed in this environment. The next technical gate is exact-head formatting/build/test validation, followed by adapting the existing semantic and conversation memory paths without rewriting their current stores.
 
