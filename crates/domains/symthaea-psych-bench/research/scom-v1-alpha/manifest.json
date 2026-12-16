@@ -1,6 +1,6 @@
 {
   "benchmark": "SCOM",
-  "version": "1.0.0-alpha.2",
+  "version": "1.0.0-alpha.3",
   "created": "2026-12-16",
   "status": "synthetic-research-alpha",
   "task_count": 24,
@@ -20,5 +20,20 @@
   "external_baseline_run": false,
   "clinical_validation": false,
   "production_integration": false,
-  "no_private_repository_dependencies": true
+  "no_private_repository_dependencies": true,
+  "full_trace_evaluation": {
+    "version": "1.0.0-alpha",
+    "audited_channels": 10,
+    "raw_payloads_in_trace": false,
+    "requires_complete_instrumentation": true,
+    "requires_lineage_attestation": true,
+    "policy_checks": [
+      "principal",
+      "channel",
+      "purpose",
+      "exact_scope_consent"
+    ],
+    "model_runs": false,
+    "runtime_enforcement": false
+  }
 }
