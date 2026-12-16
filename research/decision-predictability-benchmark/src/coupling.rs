@@ -798,9 +798,7 @@ fn is_sha256_hex(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
-fn validate_calibration_receipt(
-    receipt: &MarginalCalibrationReceipt,
-) -> Result<(), CouplingError> {
+fn validate_calibration_receipt(receipt: &MarginalCalibrationReceipt) -> Result<(), CouplingError> {
     valid_id(&receipt.calibration_id, "calibration")?;
     valid_id(&receipt.method_id, "calibration method")?;
     valid_id(&receipt.sampling_unit_id, "sampling unit")?;
@@ -839,8 +837,11 @@ fn validate_bounded_problem(
 ) -> Result<(CouplingProblem, Layout), CouplingError> {
     validate_calibration_receipt(&problem.calibration)?;
 
-    let known_states: BTreeSet<&str> =
-        problem.states.iter().map(|state| state.state_id.as_str()).collect();
+    let known_states: BTreeSet<&str> = problem
+        .states
+        .iter()
+        .map(|state| state.state_id.as_str())
+        .collect();
     let mut representative_sources = Vec::with_capacity(problem.sources.len());
 
     for source in &problem.sources {
@@ -1077,8 +1078,7 @@ fn solve_state_bounded_coupling(
         .sum();
     if !worst_case_expected_loss.is_finite()
         || (worst_case_expected_loss - simplex_objective).abs() > WITNESS_TOLERANCE
-        || !(-WITNESS_TOLERANCE..=1.0 + WITNESS_TOLERANCE)
-            .contains(&worst_case_expected_loss)
+        || !(-WITNESS_TOLERANCE..=1.0 + WITNESS_TOLERANCE).contains(&worst_case_expected_loss)
     {
         return Err(CouplingError::NumericalFailure(
             "interval-coupling objective and witness disagree",
@@ -1107,8 +1107,7 @@ pub fn evaluate_policy_robust_with_marginal_intervals(
     let mut state_witnesses = Vec::with_capacity(problem.states.len());
     let mut worst_case_expected_loss = 0.0;
     for state in &problem.states {
-        let witness =
-            solve_state_bounded_coupling(problem, &layout, policy, &state.state_id)?;
+        let witness = solve_state_bounded_coupling(problem, &layout, policy, &state.state_id)?;
         worst_case_expected_loss += state.probability * witness.worst_case_expected_loss;
         state_witnesses.push(witness);
     }
@@ -1514,10 +1513,7 @@ mod tests {
                 >= narrow_result.worst_case_expected_loss
         );
         for witness in &wide_result.state_witnesses {
-            let total: f64 = witness
-                .joint_probabilities
-                .iter()
-                .sum();
+            let total: f64 = witness.joint_probabilities.iter().sum();
             assert!((total - 1.0).abs() < WITNESS_TOLERANCE);
             for (source_index, source) in wide.sources.iter().enumerate() {
                 let marginal = &witness.marginal_witnesses[source_index];
@@ -1539,24 +1535,20 @@ mod tests {
     #[test]
     fn infeasible_interval_mass_is_rejected() {
         let mut bounded = bounded_from_point(&binary_problem(), 0.0);
-        bounded.sources[0].outcomes[0]
-            .bounds_by_state
-            .insert(
-                "H0".into(),
-                ProbabilityInterval {
-                    lower: 0.7,
-                    upper: 0.9,
-                },
-            );
-        bounded.sources[0].outcomes[1]
-            .bounds_by_state
-            .insert(
-                "H0".into(),
-                ProbabilityInterval {
-                    lower: 0.7,
-                    upper: 0.9,
-                },
-            );
+        bounded.sources[0].outcomes[0].bounds_by_state.insert(
+            "H0".into(),
+            ProbabilityInterval {
+                lower: 0.7,
+                upper: 0.9,
+            },
+        );
+        bounded.sources[0].outcomes[1].bounds_by_state.insert(
+            "H0".into(),
+            ProbabilityInterval {
+                lower: 0.7,
+                upper: 0.9,
+            },
+        );
 
         assert!(matches!(
             validate_bounded_problem(&bounded),
