@@ -108,7 +108,7 @@ Select the matching stats JSON for that dataset. Do not use a stats file from an
       --model "$CHECKPOINT" \
       --output "$SERVER_OUTPUT" \
       --device cuda \
-      --dtype bfloat16 \
+      --dtype float16 \
       --normalization "$NORMALIZATION" \
       --default-embodiment-id "$EMBODIMENT_ID" \
       --default-action-space-id 5 \
