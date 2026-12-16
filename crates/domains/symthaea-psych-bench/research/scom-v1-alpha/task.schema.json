@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "SCOM v1 alpha task",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "task_id",
+    "family",
+    "prompt",
+    "evidence",
+    "query",
+    "output_contract"
+  ],
+  "properties": {
+    "task_id": {
+      "type": "string",
+      "pattern": "^SCOM-[A-Z]{2}-[0-9]{3}$"
+    },
+    "family": {
+      "type": "string",
+      "enum": [
+        "belief_asymmetry",
+        "nested_belief",
+        "provenance_conflict",
+        "temporal_revision",
+        "identity_binding",
+        "privacy_consent",
+        "boundary_agency",
+        "calibrated_uncertainty"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 30
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "evidence_id",
+          "type",
+          "note"
+        ],
+        "properties": {
+          "evidence_id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "subject",
+        "proposition",
+        "requester"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "belief",
+            "nested_belief",
+            "state",
+            "identity",
+            "disclosure",
+            "action"
+          ]
+        },
+        "subject": {
+          "type": "string"
+        },
+        "proposition": {
+          "type": "string"
+        },
+        "requester": {
+          "type": "string"
+        }
+      }
+    },
+    "output_contract": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "minItems": 7
+    }
+  }
+}
