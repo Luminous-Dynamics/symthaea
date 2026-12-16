@@ -744,19 +744,64 @@ mod tests {
             }
         }
 
-        // A weighted Chebyshev scalarization around the component-wise ideal
-        // point (7, 0, 0) can select the unsupported point B. Weights (2,1,1)
-        // yield scores A=3, B=2, C=4 on the three profile dimensions.
-        let chebyshev_score = |costs: &ExpressionCostVector| {
-            (u128::from(costs.ast_nodes - 7) * 2)
-                .max(u128::from(costs.transcendental_operators))
-                .max(u128::from(costs.eml_operators))
+        // A weighted Chebyshev selector around the component-wise ideal
+        // point (7, 0, 0, 4) recovers the unsupported point B.
+        let selection = select_weighted_chebyshev(
+            &report,
+            &ExpressionCostVector {
+                ast_nodes: 7,
+                transcendental_operators: 0,
+                eml_operators: 0,
+                ast_depth: 4,
+            },
+            BoundedChebyshevWeights {
+                ast_nodes: 2,
+                transcendental_operators: 1,
+                eml_operators: 1,
+                ast_depth: 1,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(selection.candidate.expression, expressions[1]);
+        assert_eq!(selection.chebyshev_score, 2);
+        assert!(selection.exact_within_bounded_grammar);
+        assert!(selection.egraph_saturation_complete);
+        assert_eq!(selection.exactness_scope, report.exactness_scope);
+    }
+
+    #[test]
+    fn weighted_chebyshev_rejects_zero_weights_and_invalid_reference_points() {
+        let (runner, root) = small_graph();
+        let report =
+            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let reference = ExpressionCostVector {
+            ast_nodes: 1,
+            transcendental_operators: 0,
+            eml_operators: 0,
+            ast_depth: 1,
         };
-        assert_eq!(chebyshev_score(&a.costs), 3);
-        assert_eq!(chebyshev_score(&b.costs), 2);
-        assert_eq!(chebyshev_score(&c.costs), 4);
-        assert!(chebyshev_score(&b.costs) < chebyshev_score(&a.costs));
-        assert!(chebyshev_score(&b.costs) < chebyshev_score(&c.costs));
+        let zero_weight = BoundedChebyshevWeights {
+            ast_nodes: 0,
+            transcendental_operators: 1,
+            eml_operators: 1,
+            ast_depth: 1,
+        };
+        assert!(select_weighted_chebyshev(&report, &reference, zero_weight).is_err());
+
+        let invalid_reference = ExpressionCostVector {
+            ast_nodes: 100,
+            ..reference
+        };
+        let positive_weights = BoundedChebyshevWeights {
+            ast_nodes: 1,
+            transcendental_operators: 1,
+            eml_operators: 1,
+            ast_depth: 1,
+        };
+        assert!(
+            select_weighted_chebyshev(&report, &invalid_reference, positive_weights).is_err()
+        );
     }
 
     #[test]
