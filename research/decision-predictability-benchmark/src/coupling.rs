@@ -2522,7 +2522,13 @@ mod tests {
         );
         let expected_n40 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 40.0)).sqrt();
         let expected_n60 = ((2.0 * 8.0_f64 / 0.05).ln() / (2.0 * 60.0)).sqrt();
-        assert!((constructed.maximum_half_width - expected_n40).abs() < TOLERANCE);
+        // The published result reports the widest *clipped interval*,
+        // not the unclipped Hoeffding radius. The 10/40 stratum is widest.
+        let expected_maximum_clipped_half_width = (0.25 + expected_n40) * 0.5;
+        assert!(
+            (constructed.maximum_half_width - expected_maximum_clipped_half_width).abs()
+                < TOLERANCE
+        );
         assert!(expected_n40 > expected_n60);
 
         assert_eq!(
