@@ -103,6 +103,66 @@ Keep objective definitions matched. Do not compare a syntax-structure objective 
 - **Exact Pattern-Aware Extraction for Equality Saturation via Bounded-Depth Tree Covering** studies exact extraction for depth-1/2 pattern objectives using a tree dynamic program. It is a distinct objective and should be treated as a comparator when EML-specific operator patterns matter, not as the same generic Pareto task. https://www.mdpi.com/1999-4893/19/5/377
 - The October 2026 SIGPLAN discussion of equality saturation's evolution highlights alternatives such as ægraphs and new e-graph variants. We should eventually compare representation choices and saturation growth, not assume `egg` is the only relevant backend. https://blog.sigplan.org/2026/10/01/equality-saturation-an-incomplete-project/
 
+
+## Updated state-of-the-art comparator map (16 December 2026)
+
+The bounded reference should not be described as a general SOTA extractor. Adjacent work optimizes different objects and objectives:
+
+| Comparator | Objective / guarantee | How Symthaea should compare |
+|---|---|---|
+| Egg `AstSize` | Standard decomposable tree-size scalar objective | Baseline for speed and selected tree cost |
+| Profile sweep (#14451) | A finite sample of weighted scalar optima; frontier explicitly incomplete | Measure recall/precision against bounded exact results |
+| Exact bounded reference (this PR) | Exact nondominated frontier only inside an explicit grammar, bounds, and exact Runner snapshot | Ground truth for small finite cases, not global completeness |
+| Sparse exact extraction (OOPSLA 2024) | Parameterized exact optimization for low-treewidth sparse e-graphs; evaluated against ILP | Use whenever its treewidth preconditions hold; it is a stronger exact comparator than our finite grammar for eligible graphs |
+| e-boost (ICCAD 2025) | Parallel heuristic DAG-cost extraction, adaptive pruning, warm-started exact ILP | Direct high-priority comparator for shared-DAG cost, pruning quality, runtime and memory |
+| Pattern-aware extraction (2026) | Exact weighted pattern-cover objective for templates of depth ≤2 via tree DP | Compare only on the same pattern vocabulary and coverage objective; do not conflate with generic structural Pareto |
+| Statewalk DP for effectful e-graphs (OOPSLA 2026) | Exact effect-safe extraction parameterized by statewalk width | Relevant if Symthaea's expression domain grows effects/state transitions; different semantics from pure EML terms |
+| CERES (EGRAPHS 2026 work-in-progress) | Memory-oriented rewrite scheduling, trading saturation/search coverage against memory | Compare graph growth, quality under a memory cap and rewrite recall; do not label workshop WIP as peer-reviewed SOTA |
+| Foresight (CC 2026) | Parallel/customizable equality-saturation engine with metadata and deferred parallel rewriting | Compare saturation throughput and metadata overhead separately from extraction quality |
+| ASP-based Egg extraction (EGRAPHS 2026 talk/preprint) | Declarative constraint-based extraction direction | Add as a candidate baseline after its preprint and runnable artifact are pinned |
+
+### Critical distinction: tree cost is not DAG cost
+
+The present `ExpressionCostVector` measures the emitted `RecExpr` tree: AST nodes, transcendental operators, EML operators, and AST depth. It does not count shared subexpressions once across a selected DAG, nor does it measure execution time, allocation, energy, numerical error, or proof cost.
+
+e-boost explicitly distinguishes tree-cost and DAG-cost extraction. Tree costs can double-count shared expressions; DAG costs are more faithful for logic synthesis and other settings with sharing, but make the extraction problem NP-hard. Its reported results include a hybrid heuristic-pruning + exact ILP pipeline. This is directly relevant: a tree-frontier can be exact and still rank candidates poorly for the deployed cost model.
+
+Symthaea should therefore maintain separate Pareto reports, not silently mix these objectives:
+1. **Tree-structural frontier:** the current exact bounded reference.
+2. **Shared-DAG frontier:** counts each shared expression once under an explicit output-DAG reconstruction policy.
+3. **Pattern-coverage frontier:** explicit pattern vocabulary, overlap policy and depth bound.
+4. **Measured-execution frontier:** pinned compiler/runtime/hardware, repeated measurements, numerical acceptance criteria and uncertainty intervals.
+5. **Verification-cost frontier:** proof/checker time, proof size, failure and timeout rates.
+
+A candidate can be dominated under one objective and nondominated under another. A converter must not rename the tree frontier as a runtime or circuit-area frontier.
+
+## Updated tournament protocol
+
+For the same frozen EML graph snapshots and root classes, run:
+- AstSize;
+- each scalar cost profile individually;
+- the existing finite profile sweep;
+- bounded exact tree frontier where its grammar/term caps permit;
+- sparse low-treewidth exact extraction when eligible;
+- ILP / e-boost-style pruning plus exact solve on small and medium graphs;
+- pattern-aware DP for any agreed bounded template objective;
+- NSGA-II or another documented multiobjective method on the same exported candidate universe.
+
+For each run, retain exact input AST/e-graph snapshot digest, rewrite-set digest, root ID, Runner iteration/stop reason, e-node/e-class counts, objective definitions, all candidates examined, candidate-selection rule, term cap, elapsed time, peak RSS, allocation count, and output digest. Report frontiers and resource curves separately.
+
+On small cases with exact ground truth, report precision, recall, false positives, false negatives, and dominated candidates missed. On larger cases where no exact reference is available, report only the bounded or heuristic evidence actually produced; do not estimate global recall from the same sampler that generated the candidates.
+
+For e-boost/ILP comparisons, match the DAG cost definition, shared-node semantics, cycle handling, and integer scaling. For pattern-aware extraction, match the pattern vocabulary and tiling rules. For measured execution, use the same evaluator and compiler flags, warmup, repetitions, hardware isolation and numerical acceptance test. A lower syntax node count is not evidence of lower measured runtime.
+
+## Additional acceptance targets
+
+- 100% exact agreement with an independent exact solver on every bounded/sparse fixture where both have the same objective and preconditions.
+- Report profile-sweep recall against bounded exact frontiers; do not preselect scalar weights after looking at test outcomes.
+- Report non-supported Pareto-point recall separately from supported points.
+- For a shared-DAG objective, validate the selected output graph with a separate DAG-cost recomputation and test adversarial sharing/cycle cases.
+- For measured runtime, use medians and tail percentiles with confidence intervals; do not use one-shot nanosecond timings.
+- For memory-limited saturation, compare CERES-like scheduling only under a pinned memory budget and equal correctness/quality checks.
+
 ## Metrics and acceptance targets
 
 For every frozen small graph, report:
