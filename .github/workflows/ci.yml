@@ -1751,11 +1751,20 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      # The root workspace currently has an unrelated missing-manifest glob
+      # member, so this focused job copies the dependency-free crate outside
+      # that workspace and tests the exact crate sources in isolation.
+      - name: Prepare isolated optics crate
+        run: cp -R crates/domains/symthaea-optics "${RUNNER_TEMP}/symthaea-optics"
+
       - name: Check optics crate formatting
-        run: cargo fmt -p symthaea-optics -- --check
+        working-directory: ${{ runner.temp }}/symthaea-optics
+        run: cargo fmt -- --check
 
       - name: Test optics crate
-        run: cargo test -p symthaea-optics
+        working-directory: ${{ runner.temp }}/symthaea-optics
+        run: cargo test
 
       - name: Clippy optics crate
-        run: cargo clippy -p symthaea-optics -- -D warnings
+        working-directory: ${{ runner.temp }}/symthaea-optics
+        run: cargo clippy -- -D warnings
