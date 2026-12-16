@@ -72,3 +72,26 @@ This harness validates the module against `egg = 0.10.0`; it does not replace fu
 ## Algorithm-discovery benchmark protocol
 
 See [`docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md`](../../../docs/research/ALGORITHM_DISCOVERY_BENCHMARK_GAP_2026-12-16.md) for the current SOTA comparison, extraction baselines, novelty/memorization controls, proof/equivalence requirements, measured-cost protocol, and external benchmark plan.
+
+
+## Exact bounded Pareto reference
+
+The follow-up also exposes `bounded::extract_exact_bounded_pareto`. It enumerates all terms admitted by an explicit finite atom/operator grammar, subject to AST-node, AST-depth, and generated-term caps, and retains only terms found in a supplied e-graph root class. It computes the exact nondominated set for that bounded grammar and graph snapshot when enumeration is not truncated.
+
+This is deliberately separate from profile sampling. The function consumes the actual egg Runner snapshot; it derives saturation completeness from the Runner's stop reason rather than accepting an independently supplied boolean. The report retains the exact grammar, root-class ID, e-graph node/class counts, Runner iteration count, grammar enumeration completeness, saturation completeness, stop reason, and truncation. An exact finite enumeration of a partially saturated graph is not a proof of the full rewrite closure. See [the bounded reference protocol](../../../docs/research/EML_BOUNDED_EXACT_PARETO_REFERENCE_2026-12-16.md).
+
+The focused harness now includes both `pareto.rs` and `bounded.rs` and tests a hand-computable `(exp x)` / `(eml x 1)` trade-off, sampled-frontier precision/recall, cap truncation, depth bounds, and separation of saturation from enumeration completeness.
+
+
+The bounded-reference tests also include a manually merged synthetic three-point e-class that demonstrates a **nonsupported Pareto point**: all three candidates are nondominated, but the middle point cannot minimize any positive weighted sum of AST-node, transcendental-operator and EML-operator costs. This exposes a mathematical limitation of finite weighted-sum profile sweeps. The test does not assert that the manually merged expressions are equivalent under the production EML rewrite theory; it is an objective-geometry fixture only. See the research note for the algebraic inequalities.
+
+
+The bounded module also exposes `select_weighted_chebyshev` to select from an already-computed bounded frontier using a caller-supplied component-wise reference point and four strictly positive weights. It returns the chosen candidate, scalar score, and inherits the reference's enumeration/saturation completeness flags; it cannot upgrade a truncated report to exact.
+
+The bounded module also exposes `select_epsilon_constrained`, which minimizes one of the four objective dimensions under inclusive bounds on all four. It returns `None` when no bounded-frontier candidate satisfies the constraints and carries the exactness/saturation flags forward unchanged. This is a selector over an already-enumerated frontier, not an epsilon-constraint frontier-enumeration algorithm.
+
+
+The current focused harness has **17 passing tests** (5 sampled-extractor tests + 12 bounded-reference tests). It now includes production rewrite-derived `exp→EML`, `ln→EML` and `pow2→mul` fixtures. The logarithm case is a real structural trade-off under the current objective dimensions. The power-squared pair receives equal structural cost because the present vector does not distinguish `pow` from `mul`; this is an intentional research gap to address with operator-aware and measured profiles, not evidence of equal execution cost.
+
+
+Each `BoundedParetoCandidate` now retains a `BoundedOperatorHistogram` (Add, Div, EML, Mul, Pow, Sub, Exp, Ln, Sin, Sqrt). This is audit metadata and does not alter the existing four-dimensional dominance relation. The `pow x 2 → mul x x` fixture verifies that these terms can have equal current structural vectors while their operator histograms differ.

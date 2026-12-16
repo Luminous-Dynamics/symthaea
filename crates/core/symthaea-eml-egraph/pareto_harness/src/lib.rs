@@ -31,14 +31,18 @@ pub enum EgraphSpikeError {
     UnsupportedExpr(String),
     #[error("invalid Pareto extraction profile: {0}")]
     InvalidCostProfile(String),
+    #[error("invalid bounded Pareto reference: {0}")]
+    InvalidBoundedReference(String),
 }
 
 fn parse(expr: &str) -> Result<RecExpr<SymbolLang>, EgraphSpikeError> {
     expr.parse::<RecExpr<SymbolLang>>()
-        .map_err(|source: RecExprParseError<FromOpError>| EgraphSpikeError::Parse {
-            expr: expr.to_string(),
-            detail: source.to_string(),
-        })
+        .map_err(
+            |source: RecExprParseError<FromOpError>| EgraphSpikeError::Parse {
+                expr: expr.to_string(),
+                detail: source.to_string(),
+            },
+        )
 }
 
 fn rewrite_rules() -> Vec<Rewrite<SymbolLang, ()>> {
@@ -61,3 +65,6 @@ fn rewrite_rules() -> Vec<Rewrite<SymbolLang, ()>> {
 
 #[path = "../../src/pareto.rs"]
 pub mod pareto;
+
+#[path = "../../src/bounded.rs"]
+pub mod bounded;

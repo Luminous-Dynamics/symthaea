@@ -130,3 +130,56 @@ A meaningful Symthaea result would require all of the following:
 - all improvements reproduce across seeds and held-out task families.
 
 Until then, describe the current contribution as profile-sampled Pareto extraction with auditable candidate-pool evidence—not a new exact extractor, a new algorithm, or SOTA algorithm discovery.
+
+
+## 10. Exact bounded small-graph reference
+
+Issue #14453 now has an initial implementation in `bounded::extract_exact_bounded_pareto`. It exhaustively enumerates syntax trees from a declared finite atom/operator grammar within AST-node, AST-depth and generated-term limits, then checks membership in the supplied e-graph root class. It is exact only for that finite grammar and graph snapshot when no generation cap is reached.
+
+The report keeps bounded grammar completeness separate from rewrite saturation completeness. This lets us compare the profile-sampled frontier against a finite known-answer reference without claiming that the e-graph itself is complete or the global Pareto frontier is known.
+
+See [EML bounded exact Pareto reference protocol](EML_BOUNDED_EXACT_PARETO_REFERENCE_2026-12-16.md). The next comparisons are AstSize, each scalar profile, sampled Pareto, bounded exhaustive, ILP, the low-treewidth exact sparse-e-graph algorithm, pattern-aware depth-1/2 extraction, and NSGA-II under matched candidate and compute budgets.
+
+
+## 10.1 Nonsupported efficient points
+
+A further bounded fixture manually unions three candidates with structural vectors (7,0,3,4), (8,1,2,5) and (9,0,0,4). Each is Pareto-nondominated, but the middle vector cannot minimize any scalar weighted sum with positive AST-node weight and non-negative transcendental/EML weights. The inequalities required for it to beat both outer candidates are inconsistent. This gives a known-answer test of why a finite positive weighted-sum profile sweep cannot guarantee full Pareto recall.
+
+The e-class is manually merged and explicitly synthetic; it does not prove these expressions are mathematically equivalent under the production EML theory. The useful next test is to find naturally generated, independently validated production e-graphs with non-supported points.
+
+
+## 11. Updated extraction baselines after the bounded-reference implementation
+
+The exact small-graph reference improves our ability to evaluate sampling, but does not outrank stronger existing extraction approaches. Benchmark comparisons must be objective-matched:
+
+- **e-boost (ICCAD 2025)**: parallel heuristic DAG cost, adaptive pruning and warm-started exact ILP. Its published study reports 558× runtime speedup over vanilla ILP and 19.04% improvement over SmoothE on its own formal-verification/logic-synthesis benchmarks, plus 7.6%/8.1% area improvements in two technology libraries. These are paper-reported results, not directly transferable to EML until its DAG cost and benchmark conditions are reproduced. It is our highest-priority DAG-extraction comparator.
+- **Fast and Optimal Extraction for Sparse Equality Graphs (OOPSLA 2024, Distinguished Paper)**: exact extraction parameterized by low treewidth, with a Rust implementation evaluated against ILP. This is a stronger exact comparator whenever our graphs meet its sparsity preconditions.
+- **Pattern-aware extraction (2026)**: exact weighted pattern-cover extraction for templates through depth two. This is a different objective and should be compared only under matched pattern vocabularies and tiling rules.
+- **Statewalk DP for effectful e-graphs (OOPSLA 2026)**: use when EML/algorithm expressions gain effects or state interactions; exactness parameterized by statewalk width, not generic expression Pareto.
+- **CERES (EGRAPHS 2026 work-in-progress)**: memory-scalable rewrite scheduling; compare quality/recall under an equal memory budget. It is a workshop work-in-progress presentation, not peer-reviewed publication through ACM DL.
+- **Foresight (CC 2026)**: parallel/customizable equality saturation. Compare saturation throughput and memory separately from extraction.
+- **ASP for Egg extraction (EGRAPHS 2026 talk/preprint)**: include after pinning the preprint, implementation and solver configuration.
+
+Our current four-dimensional frontier is a **tree-structure proxy**. It is not a shared-DAG cost, runtime, numerical-error, energy, proof-size or verification-time frontier. The next API revision should make objective identity part of the report and keep distinct frontiers separate.
+
+### New paradigm: exact reference + adaptive large-instance solver
+
+For small instances, use bounded exact enumeration or a qualified sparse/ILP solver as ground truth. For larger instances:
+1. generate a diverse candidate set with profile sampling, rewrite scheduling and domain templates;
+2. prune only with a logged admissible bound or a separately measured heuristic, recording every discarded candidate or its certified bound;
+3. run exact solving on the reduced problem when tractable;
+4. compare the final result to exact ground truth on small cases and report the measured optimality gap or an explicit UNKNOWN on larger cases;
+5. use the discrepancy between sampler, exact oracle and measured downstream cost to improve the next search policy.
+
+This is not a new claim of novelty by itself; e-boost already combines heuristic pruning and exact solving for DAG costs. Our potential contribution is a multiobjective EML-specific study that exposes unsupported Pareto points, preserves exactness/saturation scope, and evaluates whether structural, DAG, pattern, and measured objectives select different expressions.
+
+
+The bounded module now implements a weighted Chebyshev selector over its exact/partial bounded frontier. On the synthetic three-vector fixture, a component-wise ideal reference and positive weights select the unsupported point B that the positive weighted-sum profiles cannot select. The selector's result inherits the report's exactness flags. This is a finite-candidate demonstration, not a universal global Pareto optimizer.
+
+The bounded module now has a simple epsilon-constrained selector in addition to Chebyshev selection. It chooses a single objective to minimize subject to inclusive bounds on the other dimensions and returns no candidate when the bound box is infeasible. This is deliberately a selection rule over the existing bounded frontier; a full augmented epsilon-constraint enumeration algorithm remains a benchmark baseline to implement/compare, not a delivered feature.
+
+
+ESACO (IEEE Transactions on Computer-Aided Design of Integrated Circuits and Systems, 2026) is another relevant extraction comparator. It combines simulated annealing local search and ant-colony global search; the paper reports up to 42× single-thread speedup against the compared GPU-accelerated approaches on its evaluated hardware-synthesis benchmarks. It should be compared as a large-instance heuristic under matched hardware, time, memory and cost objectives; it does not provide an exact global Pareto frontier. The bounded oracle should be used for small-instance precision/recall while ESACO, e-boost, and MOEA/D/NSGA-II compete under fixed compute budgets on larger cases.
+
+
+The bounded reference now retains an operator histogram for every candidate separately from the current Pareto objective. The `pow2→mul` production rewrite fixture confirms a blind spot: both expressions have equal values on the existing AST-node/transcendental/EML/depth vector, but the operator histogram distinguishes Pow from Mul. This should motivate a separately versioned operator-aware objective and measured evaluator costs, not a silent change to the current objective after observing outcomes.
