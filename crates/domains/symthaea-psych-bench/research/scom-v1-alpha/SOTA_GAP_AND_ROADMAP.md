@@ -13,12 +13,21 @@
 | CogToM | 8,000+ bilingual items, 46 paradigms, human-validated | Do not claim broad coverage based on 24 alpha cases |
 | Decrypto | Interactive multi-agent reasoning and human-AI cross-play | Include strategic interaction and human comparison |
 | SOTOPIA-TOM | 160 multi-party privacy and information-management scenarios, private/public channels | Directly replicate; do not claim privacy-aware ToM is new |
-| AgentLeak | Full-stack privacy audit across 7 pathways, 1,000 scenarios and 4,979 traces | Capture internal messages, shared memory and tool arguments, not just final answers |
+| AgentLeak | Published 2026 study: 7 pathways, 1,000 scenarios and 4,979 traces; current SDK page describes 8 audited channels | Capture internal messages, shared memory and tool arguments, not just final answers |
 | PrivacyLens | Privacy-norm evaluation from probes through agent actions | Compare stated privacy knowledge with actual disclosure behaviour |
 
 SOTOPIA-TOM is the closest direct comparator for privacy and information asymmetry. Its benchmark reports GPT-5 high reasoning at 0.62 INFOMGMT and GPT-4o privacy-violation rate falling from 9.9% to 2.2% with ToM-Coach. These are benchmark-specific preprint / conference results, not universal model rates.
 
 SCOM v1 alpha has 24 synthetic cases. It is a protocol and evaluator smoke-test, not a larger or more comprehensive alternative. Privacy and information-management evaluation are already active research areas; AgentLeak and SOTOPIA-TOM are direct comparators. The SCOM candidate extension is a typed, time-indexed epistemic ledger with explicit source/assertion/agent-view separation, recipient-scoped correction and retraction, identity continuity, calibration, and a clean boundary between model assertions and externally enforced authority. That distinction remains a hypothesis to test, not a demonstrated advantage.
+
+ 
+### Keep the AgentLeak paper and current software snapshot separate
+
+The AgentLeak 2026 paper reports a seven-pathway evaluation with 1,000 scenarios and 4,979 validated traces. It reports 68.8% inter-agent-message leakage, 27.2% final-output leakage and 41.7% of traces with clean final output but internal leakage. These are benchmark-specific outcomes for the evaluated systems and protocol, not universal production rates.
+
+The current AgentLeak benchmark page describes a later software snapshot with eight audited channels and 491 bundled scenarios. Its dated 15 November 2026 replay reports that pattern matching alone would not block 42% of the leaks in that snapshot. This is a software benchmark result, not a re-analysis of the paper's 4,979 traces. Keep the two datasets, versions and claims distinct.
+
+SCOM's prototype now names ten trace channels and evaluates declared data-reference policy across channel, principal, purpose and revocable consent. It remains much narrower than AgentLeak in scale and validation: synthetic fixtures only, no connected agent framework, no model run and no independently audited adapter. It is not semantic leak detection; dropped provenance references or paraphrases can escape unless an adapter correctly propagates lineage. This is a candidate research direction, not a demonstrated advantage.
 
 ## 2. Paradigm shifts worth testing
 
