@@ -1,8 +1,19 @@
 [package]
-name = "symthaea-factor-graph-exact-validation"
+name = "symthaea-factor-graph"
 version = "0.1.0"
 edition = "2024"
 publish = false
+
+[lib]
+path = "../../crates/domains/symthaea-factor-graph/src/lib.rs"
+
+[[example]]
+name = "economic_macro_scenario"
+path = "../../crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs"
+
+[[example]]
+name = "population_economy_transition"
+path = "../../crates/domains/symthaea-factor-graph/examples/population_economy_transition.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

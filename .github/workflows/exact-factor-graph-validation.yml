@@ -26,7 +26,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install pinned Rust toolchain
         uses: dtolnay/rust-toolchain@1.96.0
-      - name: Run real factor-graph and exact-inference unit tests
+      - name: Run production factor-graph crate tests and compile its examples
         run: cargo test --manifest-path tools/rust-exact-validation/Cargo.toml --all-targets
+      - name: Execute population-economy transition example
+        run: cargo run --manifest-path tools/rust-exact-validation/Cargo.toml --example population_economy_transition
       - name: Check formatting
-        run: rustfmt --check crates/domains/symthaea-factor-graph/src/exact.rs crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs crates/domains/symthaea-factor-graph/examples/population_economy_transition.rs tools/rust-exact-validation/src/lib.rs
+        run: rustfmt --check crates/domains/symthaea-factor-graph/src/exact.rs crates/domains/symthaea-factor-graph/examples/economic_macro_scenario.rs crates/domains/symthaea-factor-graph/examples/population_economy_transition.rs
