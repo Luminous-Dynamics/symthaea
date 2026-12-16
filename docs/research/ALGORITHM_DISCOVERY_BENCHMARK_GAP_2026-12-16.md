@@ -146,3 +146,29 @@ See [EML bounded exact Pareto reference protocol](EML_BOUNDED_EXACT_PARETO_REFER
 A further bounded fixture manually unions three candidates with structural vectors (7,0,3,4), (8,1,2,5) and (9,0,0,4). Each is Pareto-nondominated, but the middle vector cannot minimize any scalar weighted sum with positive AST-node weight and non-negative transcendental/EML weights. The inequalities required for it to beat both outer candidates are inconsistent. This gives a known-answer test of why a finite positive weighted-sum profile sweep cannot guarantee full Pareto recall.
 
 The e-class is manually merged and explicitly synthetic; it does not prove these expressions are mathematically equivalent under the production EML theory. The useful next test is to find naturally generated, independently validated production e-graphs with non-supported points.
+
+
+## 11. Updated extraction baselines after the bounded-reference implementation
+
+The exact small-graph reference improves our ability to evaluate sampling, but does not outrank stronger existing extraction approaches. Benchmark comparisons must be objective-matched:
+
+- **e-boost (ICCAD 2025)**: parallel heuristic DAG cost, adaptive pruning and warm-started exact ILP. Its published study reports 558× runtime speedup over vanilla ILP and 19.04% improvement over SmoothE on its own formal-verification/logic-synthesis benchmarks, plus 7.6%/8.1% area improvements in two technology libraries. These are paper-reported results, not directly transferable to EML until its DAG cost and benchmark conditions are reproduced. It is our highest-priority DAG-extraction comparator.
+- **Fast and Optimal Extraction for Sparse Equality Graphs (OOPSLA 2024, Distinguished Paper)**: exact extraction parameterized by low treewidth, with a Rust implementation evaluated against ILP. This is a stronger exact comparator whenever our graphs meet its sparsity preconditions.
+- **Pattern-aware extraction (2026)**: exact weighted pattern-cover extraction for templates through depth two. This is a different objective and should be compared only under matched pattern vocabularies and tiling rules.
+- **Statewalk DP for effectful e-graphs (OOPSLA 2026)**: use when EML/algorithm expressions gain effects or state interactions; exactness parameterized by statewalk width, not generic expression Pareto.
+- **CERES (EGRAPHS 2026 work-in-progress)**: memory-scalable rewrite scheduling; compare quality/recall under an equal memory budget. It is a workshop work-in-progress presentation, not peer-reviewed publication through ACM DL.
+- **Foresight (CC 2026)**: parallel/customizable equality saturation. Compare saturation throughput and memory separately from extraction.
+- **ASP for Egg extraction (EGRAPHS 2026 talk/preprint)**: include after pinning the preprint, implementation and solver configuration.
+
+Our current four-dimensional frontier is a **tree-structure proxy**. It is not a shared-DAG cost, runtime, numerical-error, energy, proof-size or verification-time frontier. The next API revision should make objective identity part of the report and keep distinct frontiers separate.
+
+### New paradigm: exact reference + adaptive large-instance solver
+
+For small instances, use bounded exact enumeration or a qualified sparse/ILP solver as ground truth. For larger instances:
+1. generate a diverse candidate set with profile sampling, rewrite scheduling and domain templates;
+2. prune only with a logged admissible bound or a separately measured heuristic, recording every discarded candidate or its certified bound;
+3. run exact solving on the reduced problem when tractable;
+4. compare the final result to exact ground truth on small cases and report the measured optimality gap or an explicit UNKNOWN on larger cases;
+5. use the discrepancy between sampler, exact oracle and measured downstream cost to improve the next search policy.
+
+This is not a new claim of novelty by itself; e-boost already combines heuristic pruning and exact solving for DAG costs. Our potential contribution is a multiobjective EML-specific study that exposes unsupported Pareto points, preserves exactness/saturation scope, and evaluates whether structural, DAG, pattern, and measured objectives select different expressions.
