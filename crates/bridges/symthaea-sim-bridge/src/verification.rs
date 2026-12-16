@@ -500,7 +500,10 @@ mod tests {
 
     #[test]
     fn gci_rejects_wrong_grid_count() {
-        let samples = [GridRefinementSample { characteristic_spacing: 1.0, quantity_of_interest: 1.0 }];
+        let samples = [GridRefinementSample {
+            characteristic_spacing: 1.0,
+            quantity_of_interest: 1.0,
+        }];
         assert_eq!(
             evaluate_three_grid_gci(&samples, 1.25, 1.0),
             Err(VerificationError::InvalidGridCount)
