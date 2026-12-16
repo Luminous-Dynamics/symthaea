@@ -14,7 +14,8 @@ use std::collections::{HashMap, VecDeque};
 use symthaea_core::hdc::ContinuousHV;
 
 use super::social_calibration::{
-    CalibrationAssessment, CalibrationError, CalibrationSummary, SocialPredictionCalibration,
+    CalibrationAssessment, CalibrationDisposition, CalibrationError, CalibrationSummary,
+    SocialPredictionCalibration,
 };
 
 /// Configuration for social coherence
