@@ -1,6 +1,6 @@
 # Symthaea Feature Flag Reference
 
-98 feature flags organized into 12 categories. The root package default is `default = ["default-mind"]` (see the `[features]` section in the root `Cargo.toml`).
+**Manifest authority:** the root `Cargo.toml` is the source of truth. At main head `aeca088ea69ec4daf3fe372ba275c09cbcc33d89`, its `[features]` table declares 181 named feature keys excluding the special `default` profile. This document is a partial legacy reference, not a generated catalog: its tables contain 99 unique identifiers, 12 of which are not declared by the current root manifest, and 94 currently declared features are not represented in its tables. Do not infer current feature existence, buildability, or CI coverage from these tables.
 
 The `default-mind` profile currently enables these 15 feature gates:
 
@@ -64,9 +64,9 @@ audio → voice-tts + rodio
 | `ssm-power-hal` | Linux I2C (embedded HAL) |
 | `swarm` | Network access (Iroh P2P) |
 
-### CI-Safe Feature Set (47 flags)
+### Historical CI-safe set (47 entries; not authoritative for current CI)
 
-These are tested together in CI clippy/test-all-features:
+**Stale-list warning:** this historical list includes root feature names that are no longer declared (`vision`, `perception`, and `full_perception`). Do not treat it as the current supported or tested matrix. Verify current feature existence in `Cargo.toml` and actual CI coverage in `.github/workflows/ci.yml` before selecting a feature combination.
 ```
 service, shell, demo, api_module, voice-stt, vocal-tract,
 embeddings, vision, perception, webcam, vision-manifold,
