@@ -231,6 +231,25 @@ Keep four distinct decisions:
 
 Mycelix authority and provenance mechanisms can support the policy/evidence layer, but consensus, reputation, or authorization does not make a factual proposition true. Symthaea cognition must not grant itself authority.
 
+## 14.1 Current Rust prototype mapping
+
+The research branch currently provides an additive first implementation:
+
+| Contract concept | Rust surface |
+|---|---|
+| Durable record wrapper | EvidenceLinkedMemoryRecord |
+| Observation / hypothesis payload | MemoryRecordPayload::Observation / MemoryRecordPayload::MeaningHypothesis |
+| Valid time | ValidTimeInterval |
+| Initial memory state | InitialMemoryState |
+| Lifecycle event | MemoryLifecycleEvent |
+| Lifecycle transition | MemoryLifecycleTransition |
+| Deterministic log replay | replay_lifecycle |
+| SQLite persistence | CognitiveMemoryStore |
+
+The SQLite store uses separate namespaced tables, validates the full replayed lifecycle before committing a new event, and deletes lifecycle rows when an explicit privacy erasure deletes a record. This first implementation does not yet persist independent evidence artifacts or migrate existing memory subsystems.
+
+The tests are authored but have not been compile- or run-verified in the current execution environment. Treat the implementation as a reviewable prototype until exact-head Rust validation succeeds.
+
 ## 14. Schema evolution requirements
 
 - Every serialized object is versioned.
