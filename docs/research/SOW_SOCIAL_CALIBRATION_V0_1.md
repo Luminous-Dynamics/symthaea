@@ -77,3 +77,33 @@ The module contains deterministic unit tests for:
 8. invalid policy and identifier rejection.
 
 Repository CI must validate the exact PR head with Rust 1.96.0 formatting, tests, and strict Clippy. No pass is claimed before those checks complete.
+
+
+## Research positioning and benchmark plan
+
+This work should be evaluated alongside, not in place of, current social-agent baselines:
+
+- Cooperation Bench (December 2026): https://arxiv.org/abs/2612.15271 — tests workplace cooperation such as asking the right colleague, waiting for a decision owner, and informing affected people. The SOW module contributes scoped forecast calibration, not a replacement for the benchmark.
+- Collaborative Intelligence benchmark: https://zou-group.github.io/collaborative-intelligence/ — broad teamwork evaluation across eight dimensions. Use as an external outcome benchmark.
+- AgentWorld: https://agentworld.io/leaderboard — long-horizon multi-agent collaboration, including 3–20 agents and repeated rounds.
+- PNAS Nexus evidence-sharing experiment (12 December 2026): https://doi.org/10.1093/pnasnexus/pgag440 — in one five-agent setting, evidence-sharing prompts improved group accuracy for GPT-4.1-mini; Claude Sonnet 4.6 reached ceiling performance in both conditions. This supports evidence-first communication but does not validate this calibration module.
+- Evidence-grounded diagnosis of collective mechanisms: https://arxiv.org/abs/2609.38761 — argues that correct final answers do not prove that collective mechanisms operated correctly; diagnostics need execution records and intervention/replay evidence.
+
+### Required SOW comparisons
+
+Run identical frozen agent tasks with the same model, tools, prompts, context, compute and agent count under:
+
+1. Existing SocialCoherence heuristic confidence.
+2. Outcome-calibrated peer forecasts only.
+3. Evidence-first capsules with source lineage (using the existing epistemic/evidence infrastructure).
+4. Full SOW combination: scoped calibration, evidence-first exchange, provenance/dependence checks and explicit authorization.
+
+Report Brier score, log loss, ECE with uncertainty intervals, selective risk/coverage, false confidence under distribution shift, calibration recovery after drift, task success, query/communication cost, privacy violations, unsupported consensus and decision audit completeness. Do not collapse these into one score.
+
+### Design limitations
+
+- ECE is binning-sensitive and sample-size-sensitive. Report Brier/log loss and reliability diagrams as well; pre-register bins and confidence intervals.
+- Rolling windows detect recent collapse but can be noisy. Compare fixed, rolling and change-point-triggered calibration in later experiments.
+- Duplicate evaluation IDs prevent repeated scoring of the same local unit. They do not prove cross-agent evidence independence; that remains a separate provenance/dependence problem covered by the existing multi-agent evidence work.
+- Agent IDs passed to this API are not cryptographically authenticated by this module. The caller must bind identity through the existing authenticated transport/identity layer.
+- Calibration of a peer's forecast is not calibration of Symthaea's own ToM prediction about that peer. Keep those forecast directions distinct in future APIs and metrics.
