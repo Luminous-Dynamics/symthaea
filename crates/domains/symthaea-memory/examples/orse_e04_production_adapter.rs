@@ -7,7 +7,7 @@
 //! by timestamp. Raw-store and provenance-filtered evaluator views are reported
 //! separately and must not be confused with a production trust boundary.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use symthaea_core::hdc::unified_hv::ContinuousHV;
 use symthaea_memory::{
@@ -15,7 +15,6 @@ use symthaea_memory::{
 };
 
 const SEED_COUNT: u64 = 32;
-const TRAIN_TAG: u64 = 0x10;
 const TEST_TAG: u64 = 0x20;
 const WORLD_TAG: u64 = 0x01;
 const CURRENT_TIMESTAMP: u64 = 30_000;
@@ -617,28 +616,6 @@ fn evaluate(
     metrics
 }
 
-fn coordinator_run(seed: u64, load: f32) -> (ForecastMetrics, ForecastMetrics, usize, usize) {
-    let records = build_records(seed);
-    let (mut memory, admission) = load_fixture(seed, 0.0, 1_000);
-    let before_count = memory.len();
-    let before_episodes = all_stored(&memory);
-    let before_bytes = episode_bytes(&before_episodes);
-
-    let mut coordinator = MemoryCoordinator::default();
-    let removed = coordinator.prune_memories(&mut memory, load);
-    let after_episodes = all_stored(&memory);
-    let after_bytes = episode_bytes(&after_episodes);
-    let selected = retained_records(&memory, &records);
-    let tasks = build_test(seed, &records);
-
-    let trusted_metrics = evaluate(&selected, &tasks, true);
-    let raw_metrics = evaluate(&selected, &tasks, false);
-
-    // The CSV row is emitted by main; return actual physical bytes/counts here.
-    let _ = (before_bytes, after_bytes, admission);
-    (trusted_metrics, raw_metrics, before_count, removed)
-}
-
 fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
@@ -660,6 +637,10 @@ fn run() {
     for load in [0.0_f32, 0.25, 0.5, 0.75, 1.0] {
         let mut trusted_briers = Vec::new();
         let mut raw_briers = Vec::new();
+        let mut raw_log_losses = Vec::new();
+        let mut raw_coverages = Vec::new();
+        let mut raw_stale_errors = Vec::new();
+        let mut raw_evidence_ids = Vec::new();
         let mut trusted_log_losses = Vec::new();
         let mut trusted_coverages = Vec::new();
         let mut stale_errors = Vec::new();
@@ -688,6 +669,10 @@ fn run() {
 
             trusted_briers.push(trusted.brier);
             raw_briers.push(raw.brier);
+            raw_log_losses.push(raw.log_loss);
+            raw_coverages.push(raw.coverage);
+            raw_stale_errors.push(raw.stale_latest_error_rate);
+            raw_evidence_ids.push(raw.mean_distinct_evidence_ids);
             trusted_log_losses.push(trusted.log_loss);
             trusted_coverages.push(trusted.coverage);
             stale_errors.push(trusted.stale_latest_error_rate);
@@ -728,10 +713,10 @@ fn run() {
             "coordinator_raw_untrusted,{load:.2},{threshold:.3},{:.2},{SEED_COUNT},{:.6},{:.6},{:.6},{:.6},{:.6},{:.6},{:.3},{:.1},{:.3},{:.3},{:.3},{:.3}",
             DEFAULT_PSI_THRESHOLD,
             mean(&raw_briers),
-            mean(&trusted_log_losses),
-            mean(&trusted_coverages),
-            mean(&stale_errors),
-            mean(&evidence_ids),
+            mean(&raw_log_losses),
+            mean(&raw_coverages),
+            mean(&raw_stale_errors),
+            mean(&raw_evidence_ids),
             mean(&corrupt_query_answers),
             mean(&retained_counts),
             mean(&retained_bytes),
