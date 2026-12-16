@@ -1,0 +1,15 @@
+[package]
+name = "pei-041-standalone-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Isolated compile and test harness for the production PEI-041 source"
+
+# Keep this small harness independent of the repository root workspace,
+# which currently contains unrelated manifest-less historical directories.
+[workspace]
+
+[dependencies]
+serde = { version = "=1.0.228", features = ["derive"] }
+thiserror = "=1.0.69"
