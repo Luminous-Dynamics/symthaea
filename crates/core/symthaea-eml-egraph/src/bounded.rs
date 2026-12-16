@@ -262,11 +262,7 @@ pub fn extract_operator_aware_frontier(
             .then(left.costs.operators.ln.cmp(&right.costs.operators.ln))
             .then(left.costs.operators.sin.cmp(&right.costs.operators.sin))
             .then(left.costs.operators.sqrt.cmp(&right.costs.operators.sqrt))
-            .then(
-                left.candidate
-                    .expression
-                    .cmp(&right.candidate.expression),
-            )
+            .then(left.candidate.expression.cmp(&right.candidate.expression))
     });
 
     Ok(OperatorAwareParetoReport {
@@ -1223,10 +1219,28 @@ mod tests {
         let aware = extract_operator_aware_frontier(&report).unwrap();
         assert_eq!(aware.objective_version, "operator-aware-v1");
         assert_eq!(aware.input_candidate_count, 2);
-        assert!(aware.frontier.iter().any(|item| item.candidate.expression == "(pow x 2)"));
-        assert!(aware.frontier.iter().any(|item| item.candidate.expression == "(mul x x)"));
-        let power_aware = aware.frontier.iter().find(|item| item.candidate.expression == "(pow x 2)").unwrap();
-        let mul_aware = aware.frontier.iter().find(|item| item.candidate.expression == "(mul x x)").unwrap();
+        assert!(
+            aware
+                .frontier
+                .iter()
+                .any(|item| item.candidate.expression == "(pow x 2)")
+        );
+        assert!(
+            aware
+                .frontier
+                .iter()
+                .any(|item| item.candidate.expression == "(mul x x)")
+        );
+        let power_aware = aware
+            .frontier
+            .iter()
+            .find(|item| item.candidate.expression == "(pow x 2)")
+            .unwrap();
+        let mul_aware = aware
+            .frontier
+            .iter()
+            .find(|item| item.candidate.expression == "(mul x x)")
+            .unwrap();
         assert_eq!(power_aware.costs.operators.pow, 1);
         assert_eq!(power_aware.costs.operators.mul, 0);
         assert_eq!(mul_aware.costs.operators.pow, 0);
@@ -1238,8 +1252,7 @@ mod tests {
     #[test]
     fn operator_aware_frontier_preserves_incomplete_source_flags() {
         let (runner, root) = small_graph();
-        let mut report =
-            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let mut report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
         report.enumeration_complete = false;
         report.exact_within_bounded_grammar = false;
         report.egraph_saturation_complete = false;
