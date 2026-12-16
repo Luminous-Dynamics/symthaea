@@ -62,11 +62,12 @@ This module does not perform evidence lineage or remote report admission. It com
 
 ## Integration
 
-SocialCoherence owns the registry and exposes additive methods keyed by direction:
+SocialCoherence owns the registry and exposes additive methods keyed by direction. Callers can use `with_calibration_policy(config, policy)` to choose validated memory and quality limits:
 
 - record_social_forecast_outcome(forecaster_id, target_id, scope, ...)
 - social_forecast_calibration(forecaster_id, target_id, scope)
 - social_forecast_assessment(forecaster_id, target_id, scope)
+- with_calibration_policy(config, policy)
 
 No existing method's behavior changes. In particular, should_cooperate() remains a legacy relationship heuristic for compatibility and must not be treated as a permission check. The additive calibration assessment is also not a trust score or permission check.
 
@@ -165,3 +166,8 @@ The 12 December 2026 PNAS Nexus experiment used five agents with asymmetric priv
 ### Explicit limits of this PR
 
 The calibration registry records externally supplied forecasts and binary outcomes. It does not itself generate a forecast, authenticate the forecaster/target IDs, validate the outcome evidence, prove independence of the evidence, or infer probabilities from the existing HDC heuristic confidence. Those responsibilities must be connected to the repository's identity, epistemic-types, evidence-plane and issue #639 machinery in separate reviewed integration work.
+
+
+## Configuration
+
+The default `SocialCoherence::new(config)` retains the documented default calibration policy. Callers that need different bounded scope/retention limits or different calibration thresholds can use `SocialCoherence::with_calibration_policy(config, policy)`. The constructor validates the policy before returning. Do not loosen policy thresholds merely to force a MeetsPolicy status.
