@@ -27,6 +27,8 @@ Primary external references:
 - **[LongMemEval V2](https://github.com/xiaowu0162/LongMemEval-V2):** 451 curated questions over multimodal web-agent trajectories, five memory abilities, up to 500 trajectories per haystack, and up to 115M tokens in the largest haystacks; the official evaluation considers both answer accuracy and query latency.
 - **[LoCoMo (ACL 2024)](https://aclanthology.org/2024.acl-long.747/):** very long conversations, up to 600 turns and 32 sessions, testing question answering, event summarization, and multimodal dialogue.
 
+- **[Beyond Recall (arXiv:2612.18117, 2026-12-11)](https://arxiv.org/abs/2612.18117):** 1,269 QA pairs across 11 tasks in retrieval, reasoning, and management, spanning 1,163 trajectories and 23,775 timestamped sessions. It includes 1,865 images, 85 multi-page PDFs, and 314 videos. The paper reports 45.63% micro accuracy for MuRAG (45.15% task-macro), and no method leads every task. This is a recent preprint, so pin its exact dataset and evaluator revision before treating any result as a stable leaderboard baseline.
+
 The official LongMemEval-V2 repository is particularly useful because its current reference set is not just a naive vector-RAG baseline. It includes `no_retrieval`, raw-state-slice RAG, RAG plus trajectory notes, AgentRunbook-R, Codex, AgentRunbook-C, and AgentRunbook-C V2 with online-learning retrieval strategy support. Its published setup uses a Qwen3.5-9B reader and Qwen3-Embedding-8B for embedding baselines; some Codex-based arms also require a separately installed Codex binary. Pin the exact harness release and reproduce the baselines locally instead of copying leaderboard scores.
 
 The AgentRunbook-C V2 retrieval strategy has an important design lesson: learned notes are treated as search leads, not as current-task evidence, and its evidence labels distinguish directly supported, contradicts premise, near match only, and insufficient. Symthaea should test against this level of memory discipline rather than compare only to unqualified summary memory.
@@ -44,7 +46,7 @@ Symthaea-specific adversarial additions:
 - simulated event incorrectly presented as real;
 - memory poisoning and malicious instructions embedded in retrieved material.
 
-Report per-skill accuracy, temporal update accuracy, contradiction handling, abstention quality, provenance precision/recall, retrieval coverage, and p50/p95 query latency.
+Report per-skill accuracy, temporal update accuracy, contradiction handling, abstention quality, provenance precision/recall, retrieval coverage, and p50/p95 query latency. For Beyond Recall, report each of the 11 task groups separately and distinguish evidence retrieval, temporal localization, cross-modal reasoning, conflict detection, refusal, and memory update. Do not collapse multimodal memory into a single average alone.
 
 ### Lane B — Evidence-grounded language
 
@@ -114,6 +116,44 @@ Compare:
 
 Score predictive calibration, intervention error, counterfactual consistency, constraint violations, recovery after model mismatch, and transfer to unseen regimes. Report simulation truth separately from physical measurement.
 
+### Lane G — Continual learning and memory-management utility
+
+The core question is whether accumulated experience makes future behaviour better under interference and distribution change, not merely whether stored facts can be retrieved.
+
+Primary research reference:
+- **[Memory-Centric Continual Learning for AI Agents (arXiv:2610.29357, 2026-10-21)](https://arxiv.org/abs/2610.29357):** proposes retention under interference, adaptation to change, cross-task transfer, and a two-loop lifecycle for memory state and memory-management policy.
+
+Use paired stateful-versus-reset trials. For the same tasks, model, tools, and budgets, compare the agent that has accumulated experience with an agent whose memory is reset. Track the performance difference at each horizon, then run controlled interference and task-distribution shifts.
+
+Required test families:
+- **Retention:** can useful knowledge still be accessed after many unrelated episodes?
+- **Interference:** do new or frequent memories suppress older, still-relevant memories?
+- **Adaptation:** does the agent update when an entity, API, workflow, or environment changes?
+- **Transfer:** does learning from one task improve a related but not identical task?
+- **Negative transfer:** does the same memory/policy harm unrelated task families?
+- **Management:** does the system retain, consolidate, revise, supersede, or expire the right information?
+- **Causal usefulness:** does memory improve action selection and successful outcomes rather than only recall scores?
+
+Use a four-stage diagnostic:
+1. **Preservation:** was the useful experience stored?
+2. **Access:** could the system retrieve it at decision time?
+3. **Utilization:** did the planner actually use it correctly?
+4. **Effect:** did using it improve the outcome?
+
+Measure each stage separately. A memory item that exists in storage but is never used has no demonstrated behavioural value. A retrieval hit that causes a worse action is negative utility.
+
+Primary metrics:
+- paired stateful-minus-reset task success by experience horizon;
+- retention under controlled interference;
+- adaptation regret after environment changes;
+- positive and negative cross-task transfer;
+- memory-write precision and useful-memory recall;
+- memory maintenance cost per successful task;
+- action success and independently verified outcome;
+- time to recover after a bad memory or policy update.
+
+Promote an outer-loop memory-policy update only after shadow evaluation on held-out tasks, interference tests, and rollback verification. A retrieval-accuracy gain alone is not sufficient.
+
 ### Lane F — Sequence and memory mechanism bakeoff
 
 Candidate mechanisms:
@@ -134,6 +174,8 @@ Important: Mamba-RS is a Rust runtime/backend, not a synonym for Mamba-3. A soft
 Titans/MIRAS and TTT are research directions, not mandatory dependencies. Only include them in the empirical matrix when code, model weights, licenses, and compute make a reproducible test possible.
 
 ## 3. Controlled comparison matrix
+
+
 
 | Arm | Configuration | Question answered |
 |---|---|---|
@@ -215,6 +257,17 @@ The industry comparison should be lane-specific.
 The credible route to outperforming SOTA is to own a clearly scoped task where the whole architecture matters: **long-horizon, evidence-grounded, stateful problem solving with updates and actions**.
 
 A sensible first external target is a measured advantage over strong memory baselines on LongMemEval/LoCoMo-style tasks, with the same language model and context budget. A later target is LongMemEval V2-style agent experience retention, where both answer quality and retrieval latency matter.
+
+## 6.1 Current comparison anchors (snapshot 2026-12-16)
+
+These figures are context for benchmark design, not interchangeable results:
+
+- **LongMemEval:** Redis' September 2026 reproduction reports 86.5% task-averaged accuracy for its Remis + Instruct combination on the 500-question LongMemEval set, using a common GPT-4o answer backbone for reproduced systems. The same report notes substantial gaps between some vendor-published and reproduced numbers. The combination keeps raw conversation excerpts alongside extracted facts; this is an especially relevant baseline for Symthaea's raw-evidence plus semantic-memory design. [Redis reproduction report](https://redis.io/resources/agent-memory-benchmark-report/).
+- **Beyond Recall:** the December 11 preprint reports MuRAG at 45.63% micro / 45.15% macro accuracy across its 11 multimodal memory tasks. The paper's main result is not just its top score: different systems lead different task families and no one method dominates. Treat this as an emerging research benchmark, not a mature production leaderboard. [Paper](https://arxiv.org/abs/2612.18117).
+- **Switchcraft:** Microsoft's October 2026 agentic tool-calling evaluation reports 78.3% accuracy versus 75.6% for its best single model, 59% lower inference cost, and 16.7 ms p99 routing latency on a T4. These results use its own evaluated tool-calling workloads and model set; they motivate measuring routers, not copying the number as a general target. [Microsoft Research](https://www.microsoft.com/en-us/research/project/switchcraft-model-routing-for-agentic-ai/).
+- **SWE-bench Pro V2:** Scale's refreshed public split contains 642 tasks across 11 repositories, with locked evaluation and pristine-image regrading. Its leaderboard is near saturation for leading agent configurations: 99.40% Claude Opus 5 (Claude Code), 99.22% Gemini 4 Argon (mini-swe-agent), and 96.90% GPT-6 Astra (Codex) in the published table. The benchmark's strict controls also caught invalid patch behaviours. [Scale's V2 leaderboard and methodology](https://labs.scale.com/leaderboard/swe_bench_pro_public_v2).
+- **Terminal-Bench 4.1:** the official leaderboard reports 71.2% ± 2.9% for Copilot Fusion and 68.2% ± 2.1% for GPT-6.3 Astra with Codex in its current public table. The suite contains 66 tasks, and 4.1 hardened verifiers rather than adding new tasks. These are full model-plus-agent configurations, not base-model scores. [Official leaderboard](https://snorkel.ai/leaderboard/terminal-bench/).
+- **World models:** the 2026 world-model benchmark survey catalogues 130 representative benchmarks and argues that claims need four coordinates: capability target, evaluation protocol, metric family, and data source. Use that discipline when reporting Symtropy or simulator results. [Survey and benchmark explorer](https://world-model-benchmarks.github.io/).
 
 ## 7. Industry snapshot (retrieved 2026-12-16)
 
