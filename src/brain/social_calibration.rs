@@ -15,14 +15,20 @@ use std::collections::{HashMap, HashSet, VecDeque};
 /// These are explicit, configurable research defaults, not universal safety thresholds.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct CalibrationPolicy {
+    /// Minimum outcome count before a scope can meet policy.
     pub min_observations: usize,
+    /// Number of equal-width bins used for expected calibration error.
     pub bins: usize,
+    /// Number of most recent outcomes used for rolling metrics.
+    /// Configured maximum number of recent outcomes retained for metrics.
     pub rolling_window: usize,
     /// Maximum number of directed (forecaster, target, scope) ledgers retained.
     pub max_scopes: usize,
     /// Maximum unique evaluation-unit IDs retained in each directed scope.
     pub max_evaluation_units: usize,
+    /// Maximum Brier score accepted by the configured policy.
     pub max_brier_score: f64,
+    /// Maximum expected calibration error accepted by the configured policy.
     pub max_expected_calibration_error: f64,
 }
 
@@ -58,24 +64,38 @@ impl CalibrationPolicy {
 /// Failure while recording or constructing scoped prediction calibration.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CalibrationError {
+    /// The forecast author identifier is empty.
     EmptyForecasterId,
+    /// The forecast target identifier is empty.
     EmptyTargetId,
+    /// The versioned task/domain scope is empty.
     EmptyScope,
+    /// The unique evaluation-unit identifier is empty.
     EmptyEvaluationUnit,
+    /// The forecast probability is non-finite or outside the inclusive [0, 1] range.
     InvalidProbability,
+    /// This evaluation unit has already been recorded for this directed scope.
     DuplicateEvaluationUnit,
+    /// The per-scope retained evaluation-unit limit has been reached.
     EvaluationUnitCapacityExceeded,
+    /// The registry's directed-scope limit has been reached.
     ScopeCapacityExceeded,
+    /// The supplied policy has inconsistent or out-of-range parameters.
     InvalidPolicy,
 }
 
 /// Summary calculated only from the current rolling window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CalibrationSummary {
+    /// Number of outcomes in the current rolling window.
     pub observations: usize,
+    /// Mean forecast probability in the current window.
     pub mean_forecast_probability: f64,
+    /// Empirical event frequency in the current window.
     pub observed_frequency: f64,
+    /// Mean squared probability error; lower is better.
     pub brier_score: f64,
+    /// Equal-width-bin expected calibration error; lower is better.
     pub expected_calibration_error: f64,
     pub rolling_window: usize,
 }
@@ -83,12 +103,16 @@ pub struct CalibrationSummary {
 /// A calibration result, never an authorization result.
 #[derive(Debug, Clone, PartialEq)]
 pub enum CalibrationDisposition {
+    /// No outcomes have been recorded for this directed scope.
     NoData,
+    /// The outcome count is below the configured minimum.
     InsufficientData { observed: usize, required: usize },
+    /// Metrics are available but at least one configured threshold is not met.
     OutsidePolicy {
         brier_score: f64,
         expected_calibration_error: f64,
     },
+    /// Metrics meet the configured scoped policy; this is not a trust or permission result.
     MeetsPolicy {
         brier_score: f64,
         expected_calibration_error: f64,
@@ -98,7 +122,9 @@ pub enum CalibrationDisposition {
 /// A calibrated-quality assessment. MeetsPolicy is only a scoped metric result.
 #[derive(Debug, Clone, PartialEq)]
 pub struct CalibrationAssessment {
+    /// Explicit result of evaluating this directed scope.
     pub disposition: CalibrationDisposition,
+    /// Metrics are absent when no outcomes have been recorded.
     pub summary: Option<CalibrationSummary>,
 }
 
@@ -143,6 +169,7 @@ impl Default for SocialPredictionCalibration {
 }
 
 impl SocialPredictionCalibration {
+    /// Construct a bounded calibration registry with a validated policy.
     pub fn new(policy: CalibrationPolicy) -> Result<Self, CalibrationError> {
         if !policy.is_valid() {
             return Err(CalibrationError::InvalidPolicy);
@@ -319,6 +346,7 @@ impl SocialPredictionCalibration {
     }
 
     #[must_use]
+    /// Return the policy governing this registry.
     pub fn policy(&self) -> CalibrationPolicy {
         self.policy
     }
