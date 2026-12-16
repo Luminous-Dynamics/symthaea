@@ -1,0 +1,14 @@
+[package]
+name = "eml-pareto-extraction-harness"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# This is intentionally a nested, standalone workspace. The repository root
+# currently has an unrelated broken crates/core/* glob match, so this focused
+# harness must not inherit the root workspace while validating pareto.rs.
+[workspace]
+
+[dependencies]
+egg = "=0.10.0"
+thiserror = "1.0"
