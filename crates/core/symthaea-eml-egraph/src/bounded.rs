@@ -1265,8 +1265,7 @@ mod tests {
     #[test]
     fn operator_aware_frontier_rejects_candidate_pools_above_hard_cap() {
         let (runner, root) = small_graph();
-        let mut report =
-            extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
+        let mut report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
         let candidate = report.equivalent_candidates[0].clone();
         report.equivalent_candidates = vec![candidate; MAX_OPERATOR_AWARE_CANDIDATES + 1];
         assert!(extract_operator_aware_frontier(&report).is_err());
