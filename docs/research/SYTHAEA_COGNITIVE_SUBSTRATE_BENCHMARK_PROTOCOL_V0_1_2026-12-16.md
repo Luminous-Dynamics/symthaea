@@ -27,6 +27,10 @@ Primary external references:
 - **[LongMemEval V2](https://github.com/xiaowu0162/LongMemEval-V2):** 451 curated questions over multimodal web-agent trajectories, five memory abilities, up to 500 trajectories per haystack, and up to 115M tokens in the largest haystacks; the official evaluation considers both answer accuracy and query latency.
 - **[LoCoMo (ACL 2024)](https://aclanthology.org/2024.acl-long.747/):** very long conversations, up to 600 turns and 32 sessions, testing question answering, event summarization, and multimodal dialogue.
 
+The official LongMemEval-V2 repository is particularly useful because its current reference set is not just a naive vector-RAG baseline. It includes `no_retrieval`, raw-state-slice RAG, RAG plus trajectory notes, AgentRunbook-R, Codex, AgentRunbook-C, and AgentRunbook-C V2 with online-learning retrieval strategy support. Its published setup uses a Qwen3.5-9B reader and Qwen3-Embedding-8B for embedding baselines; some Codex-based arms also require a separately installed Codex binary. Pin the exact harness release and reproduce the baselines locally instead of copying leaderboard scores.
+
+The AgentRunbook-C V2 retrieval strategy has an important design lesson: learned notes are treated as search leads, not as current-task evidence, and its evidence labels distinguish directly supported, contradicts premise, near match only, and insufficient. Symthaea should test against this level of memory discipline rather than compare only to unqualified summary memory.
+
 Symthaea-specific adversarial additions:
 - fact changes over time;
 - contradictory sources with different quality;
