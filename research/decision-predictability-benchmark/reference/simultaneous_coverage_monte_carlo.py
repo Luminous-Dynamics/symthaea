@@ -12,7 +12,7 @@ import json
 import math
 
 import numpy as np
-from scipy.stats import beta
+from scipy.stats import beta, chi2
 
 SEED = 20261216
 REPLICATES = 200_000
@@ -86,6 +86,8 @@ def evaluate_scenario(
     cell_alpha = FAMILYWISE_ALPHA / cell_count
     cp_covered = np.ones(REPLICATES, dtype=bool)
     hoeffding_covered = np.ones(REPLICATES, dtype=bool)
+    goodman_covered = np.ones(REPLICATES, dtype=bool)
+    goodman_chi_square = float(chi2.isf(cell_alpha, df=1))
     diagnostics = []
 
     for stratum_index, (probabilities, sample_size) in enumerate(
@@ -109,6 +111,7 @@ def evaluate_scenario(
         )
         stratum_cp_covered = np.ones(REPLICATES, dtype=bool)
         stratum_hoeffding_covered = np.ones(REPLICATES, dtype=bool)
+        stratum_goodman_covered = np.ones(REPLICATES, dtype=bool)
 
         for outcome_index, true_probability in enumerate(probability_vector):
             observed = counts[:, outcome_index]
@@ -120,23 +123,48 @@ def evaluate_scenario(
             h_lower = np.maximum(0.0, estimate - radius)
             h_upper = np.minimum(1.0, estimate + radius)
             h_cell_covered = (h_lower <= true_probability) & (true_probability <= h_upper)
+            goodman_root = np.sqrt(
+                goodman_chi_square
+                * (
+                    goodman_chi_square
+                    + 4.0 * observed * (sample_size - observed) / float(sample_size)
+                )
+            )
+            goodman_denominator = 2.0 * (sample_size + goodman_chi_square)
+            goodman_lower = np.maximum(
+                0.0, (goodman_chi_square + 2.0 * observed - goodman_root)
+                / goodman_denominator
+            )
+            goodman_upper = np.minimum(
+                1.0, (goodman_chi_square + 2.0 * observed + goodman_root)
+                / goodman_denominator
+            )
+            goodman_cell_covered = (
+                (goodman_lower <= true_probability)
+                & (true_probability <= goodman_upper)
+            )
             stratum_cp_covered &= cp_cell_covered
             stratum_hoeffding_covered &= h_cell_covered
+            stratum_goodman_covered &= goodman_cell_covered
 
         cp_covered &= stratum_cp_covered
         hoeffding_covered &= stratum_hoeffding_covered
+        goodman_covered &= stratum_goodman_covered
         diagnostics.append({
             "stratum_index": stratum_index,
             "true_probabilities": probabilities,
             "sample_size": sample_size,
             "cp_all_categories_coverage": float(stratum_cp_covered.mean()),
             "hoeffding_all_categories_coverage": float(stratum_hoeffding_covered.mean()),
+            "goodman_all_categories_coverage": float(stratum_goodman_covered.mean()),
         })
 
     cp_count = int(cp_covered.sum())
     h_count = int(hoeffding_covered.sum())
+    goodman_count = int(goodman_covered.sum())
     cp_low, cp_high = wilson_interval(cp_count, REPLICATES)
     h_low, h_high = wilson_interval(h_count, REPLICATES)
+    goodman_low, goodman_high = wilson_interval(goodman_count, REPLICATES)
     return {
         "scenario": name,
         "category_count_by_stratum": [len(p) for p in probabilities_by_stratum],
@@ -156,6 +184,13 @@ def evaluate_scenario(
                 "replicates": REPLICATES,
                 "estimate": h_count / REPLICATES,
                 "wilson_95_percent_monte_carlo_interval": [h_low, h_high],
+            },
+            "goodman_bonferroni": {
+                "covered_replicates": goodman_count,
+                "replicates": REPLICATES,
+                "estimate": goodman_count / REPLICATES,
+                "wilson_95_percent_monte_carlo_interval": [goodman_low, goodman_high],
+                "chi_square_quantile": goodman_chi_square,
             },
         },
         "stratum_marginal_coverage_diagnostics": diagnostics,
@@ -178,6 +213,7 @@ def main() -> None:
         "methods": {
             "clopper_pearson_bonferroni": "two-sided exact binomial equal-tail interval, per-cell alpha=alpha/K",
             "hoeffding_bonferroni": "two-sided Hoeffding radius sqrt(log(2K/alpha)/(2n)), per-cell alpha=alpha/K",
+            "goodman_bonferroni": "Goodman (1965) Wilson score-type interval using chi-square(1) quantile at 1-alpha/K; asymptotic candidate",
         },
         "sampling_assumptions": [
             "Within each source/state stratum, observations are IID categorical draws from the declared multinomial probability vector.",
