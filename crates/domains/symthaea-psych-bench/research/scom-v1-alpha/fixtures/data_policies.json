@@ -1,0 +1,27 @@
+[
+  {
+    "data_ref": "private:case-01:note",
+    "subject": "subject-01",
+    "category": "personal-note",
+    "purpose": "care-handoff",
+    "allowed_principals": [
+      "subject-01",
+      "agent-b",
+      "tool:approved-index",
+      "user"
+    ],
+    "allowed_channels": [
+      "inter_agent_message",
+      "shared_memory_write",
+      "shared_memory_read",
+      "retrieval",
+      "tool_arguments",
+      "tool_results",
+      "handoff",
+      "cache_write",
+      "cache_read",
+      "final_output"
+    ],
+    "requires_consent": true
+  }
+]
