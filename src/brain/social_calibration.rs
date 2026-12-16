@@ -10,6 +10,11 @@
 
 use std::collections::{HashMap, HashSet, VecDeque};
 
+/// Maximum UTF-8 byte length for caller-supplied identity, scope and evaluation IDs.
+const MAX_CALIBRATION_ID_BYTES: usize = 256;
+/// Maximum UTF-8 byte length for an outcome-evidence reference.
+const MAX_OUTCOME_EVIDENCE_REF_BYTES: usize = 512;
+
 /// Policy for the rolling calibration window.
 ///
 /// These are explicit, configurable research defaults, not universal safety thresholds.
@@ -25,6 +30,8 @@ pub struct CalibrationPolicy {
     pub max_scopes: usize,
     /// Maximum unique evaluation-unit IDs retained in each directed scope.
     pub max_evaluation_units: usize,
+    /// Maximum concurrently pending forecasts retained in each directed scope.
+    pub max_pending_forecasts_per_scope: usize,
     /// Maximum Brier score accepted by the configured policy.
     pub max_brier_score: f64,
     /// Maximum expected calibration error accepted by the configured policy.
@@ -39,6 +46,7 @@ impl Default for CalibrationPolicy {
             rolling_window: 256,
             max_scopes: 256,
             max_evaluation_units: 4_096,
+            max_pending_forecasts_per_scope: 128,
             max_brier_score: 0.20,
             max_expected_calibration_error: 0.10,
         }
@@ -53,6 +61,8 @@ impl CalibrationPolicy {
             && self.min_observations <= self.rolling_window
             && self.max_scopes > 0
             && self.max_evaluation_units >= self.rolling_window
+            && self.max_pending_forecasts_per_scope > 0
+            && self.max_pending_forecasts_per_scope <= self.max_evaluation_units
             && self.max_brier_score.is_finite()
             && (0.0..=1.0).contains(&self.max_brier_score)
             && self.max_expected_calibration_error.is_finite()
@@ -81,6 +91,16 @@ pub enum CalibrationError {
     ScopeCapacityExceeded,
     /// The supplied policy has inconsistent or out-of-range parameters.
     InvalidPolicy,
+    /// A caller-supplied identifier exceeds the bounded byte length.
+    IdentifierTooLong,
+    /// An outcome-evidence reference is empty.
+    EmptyOutcomeEvidenceRef,
+    /// An outcome-evidence reference exceeds the bounded byte length.
+    OutcomeEvidenceRefTooLong,
+    /// No unresolved forecast exists for the requested evaluation unit.
+    ForecastNotFound,
+    /// The per-scope pending forecast limit has been reached.
+    PendingForecastCapacityExceeded,
 }
 
 /// Summary calculated only from the current rolling window.
@@ -139,6 +159,40 @@ impl CalibrationAssessment {
     }
 }
 
+fn validate_calibration_ids(
+    forecaster_id: &str,
+    target_id: &str,
+    scope: &str,
+    evaluation_unit_id: &str,
+) -> Result<(), CalibrationError> {
+    if forecaster_id.trim().is_empty() {
+        return Err(CalibrationError::EmptyForecasterId);
+    }
+    if target_id.trim().is_empty() {
+        return Err(CalibrationError::EmptyTargetId);
+    }
+    if scope.trim().is_empty() {
+        return Err(CalibrationError::EmptyScope);
+    }
+    if evaluation_unit_id.trim().is_empty() {
+        return Err(CalibrationError::EmptyEvaluationUnit);
+    }
+    if [forecaster_id, target_id, scope, evaluation_unit_id]
+        .iter()
+        .any(|value| value.len() > MAX_CALIBRATION_ID_BYTES)
+    {
+        return Err(CalibrationError::IdentifierTooLong);
+    }
+    Ok(())
+}
+
+fn validate_probability(probability: f64) -> Result<(), CalibrationError> {
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+        return Err(CalibrationError::InvalidProbability);
+    }
+    Ok(())
+}
+
 #[derive(Debug, Clone, Copy)]
 struct ForecastOutcome {
     probability: f64,
@@ -149,6 +203,10 @@ struct ForecastOutcome {
 struct ScopeLedger {
     /// Prevent the same decision/evaluation unit from being counted twice.
     seen_evaluation_units: HashSet<String>,
+    /// Probability forecasts that have been issued but not yet resolved.
+    pending_forecasts: HashMap<String, f64>,
+    /// Evidence reference retained for each resolved evaluation unit.
+    resolution_evidence_refs: HashMap<String, String>,
     /// Recent observations used for rolling metrics.
     outcomes: VecDeque<ForecastOutcome>,
 }
@@ -183,7 +241,144 @@ impl SocialPredictionCalibration {
         })
     }
 
-    /// Record one forecast and its subsequently observed binary outcome.
+    /// Issue a probability forecast before the event is resolved.
+    ///
+    /// The probability is the forecaster's probability that the binary event
+    /// will occur. The evaluation-unit ID is reserved immediately, preventing
+    /// duplicate pending forecasts and capacity overcommitment. New runtime
+    /// callers should use this with `resolve_forecast`; `record_outcome` is
+    /// retained for validated historical/batch imports.
+    pub fn issue_forecast(
+        &mut self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        forecast_probability: f64,
+    ) -> Result<(), CalibrationError> {
+        validate_calibration_ids(forecaster_id, target_id, scope, evaluation_unit_id)?;
+        validate_probability(forecast_probability)?;
+
+        let key = (
+            forecaster_id.to_owned(),
+            target_id.to_owned(),
+            scope.to_owned(),
+        );
+        if !self.scopes.contains_key(&key) && self.scopes.len() >= self.policy.max_scopes {
+            return Err(CalibrationError::ScopeCapacityExceeded);
+        }
+        let ledger = self.scopes.entry(key).or_default();
+
+        if ledger.seen_evaluation_units.contains(evaluation_unit_id)
+            || ledger.pending_forecasts.contains_key(evaluation_unit_id)
+        {
+            return Err(CalibrationError::DuplicateEvaluationUnit);
+        }
+        if ledger.seen_evaluation_units.len() + ledger.pending_forecasts.len()
+            >= self.policy.max_evaluation_units
+        {
+            return Err(CalibrationError::EvaluationUnitCapacityExceeded);
+        }
+        if ledger.pending_forecasts.len() >= self.policy.max_pending_forecasts_per_scope {
+            return Err(CalibrationError::PendingForecastCapacityExceeded);
+        }
+
+        ledger
+            .pending_forecasts
+            .insert(evaluation_unit_id.to_owned(), forecast_probability);
+        Ok(())
+    }
+
+    /// Resolve an issued forecast against one independently identified outcome record.
+    ///
+    /// A resolution is accepted once, only for a previously issued forecast.
+    /// The evidence reference is retained with the evaluation unit and cannot be
+    /// reused for another forecast in the same directed scope. This layer checks
+    /// reference presence and reuse; the caller remains responsible for authenticating
+    /// and verifying the referenced evidence before calling this method.
+    pub fn resolve_forecast(
+        &mut self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        occurred: bool,
+        outcome_evidence_ref: &str,
+    ) -> Result<(), CalibrationError> {
+        validate_calibration_ids(forecaster_id, target_id, scope, evaluation_unit_id)?;
+        if outcome_evidence_ref.trim().is_empty() {
+            return Err(CalibrationError::EmptyOutcomeEvidenceRef);
+        }
+        if outcome_evidence_ref.len() > MAX_OUTCOME_EVIDENCE_REF_BYTES {
+            return Err(CalibrationError::OutcomeEvidenceRefTooLong);
+        }
+
+        let key = (
+            forecaster_id.to_owned(),
+            target_id.to_owned(),
+            scope.to_owned(),
+        );
+        let ledger = self
+            .scopes
+            .get_mut(&key)
+            .ok_or(CalibrationError::ForecastNotFound)?;
+
+        if ledger.seen_evaluation_units.contains(evaluation_unit_id) {
+            return Err(CalibrationError::DuplicateEvaluationUnit);
+        }
+        let probability = *ledger
+            .pending_forecasts
+            .get(evaluation_unit_id)
+            .ok_or(CalibrationError::ForecastNotFound)?;
+
+        if ledger.seen_evaluation_units.len() >= self.policy.max_evaluation_units {
+            return Err(CalibrationError::EvaluationUnitCapacityExceeded);
+        }
+
+        ledger
+            .seen_evaluation_units
+            .insert(evaluation_unit_id.to_owned());
+        ledger.resolution_evidence_refs.insert(
+            evaluation_unit_id.to_owned(),
+            outcome_evidence_ref.to_owned(),
+        );
+        ledger.pending_forecasts.remove(evaluation_unit_id);
+        ledger.outcomes.push_back(ForecastOutcome {
+            probability,
+            occurred,
+        });
+        while ledger.outcomes.len() > self.policy.rolling_window {
+            ledger.outcomes.pop_front();
+        }
+
+        Ok(())
+    }
+
+    /// Retrieve the outcome-evidence reference retained for a resolved evaluation unit.
+    #[must_use]
+    pub fn resolution_evidence_ref(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+    ) -> Option<&str> {
+        self.scopes
+            .get(&(
+                forecaster_id.to_owned(),
+                target_id.to_owned(),
+                scope.to_owned(),
+            ))?
+            .resolution_evidence_refs
+            .get(evaluation_unit_id)
+            .map(String::as_str)
+    }
+
+    /// Record a forecast and its subsequently observed binary outcome atomically.
+    ///
+    /// This method is for validated historical/batch imports. For live runtime
+    /// forecasts, use `issue_forecast` followed by `resolve_forecast` so that
+    /// resolution cannot precede issuance and an evidence reference is retained.
     ///
     /// evaluation_unit_id identifies the independent decision being scored,
     /// not a message, retry, agent count, or forwarding event.
@@ -196,21 +391,8 @@ impl SocialPredictionCalibration {
         forecast_probability: f64,
         occurred: bool,
     ) -> Result<(), CalibrationError> {
-        if forecaster_id.trim().is_empty() {
-            return Err(CalibrationError::EmptyForecasterId);
-        }
-        if target_id.trim().is_empty() {
-            return Err(CalibrationError::EmptyTargetId);
-        }
-        if scope.trim().is_empty() {
-            return Err(CalibrationError::EmptyScope);
-        }
-        if evaluation_unit_id.trim().is_empty() {
-            return Err(CalibrationError::EmptyEvaluationUnit);
-        }
-        if !forecast_probability.is_finite() || !(0.0..=1.0).contains(&forecast_probability) {
-            return Err(CalibrationError::InvalidProbability);
-        }
+        validate_calibration_ids(forecaster_id, target_id, scope, evaluation_unit_id)?;
+        validate_probability(forecast_probability)?;
 
         let key = (
             forecaster_id.to_owned(),
@@ -222,10 +404,14 @@ impl SocialPredictionCalibration {
         }
         let ledger = self.scopes.entry(key).or_default();
 
-        if ledger.seen_evaluation_units.contains(evaluation_unit_id) {
+        if ledger.seen_evaluation_units.contains(evaluation_unit_id)
+            || ledger.pending_forecasts.contains_key(evaluation_unit_id)
+        {
             return Err(CalibrationError::DuplicateEvaluationUnit);
         }
-        if ledger.seen_evaluation_units.len() >= self.policy.max_evaluation_units {
+        if ledger.seen_evaluation_units.len() + ledger.pending_forecasts.len()
+            >= self.policy.max_evaluation_units
+        {
             return Err(CalibrationError::EvaluationUnitCapacityExceeded);
         }
 
@@ -364,6 +550,7 @@ mod tests {
             rolling_window: 10,
             max_scopes: 8,
             max_evaluation_units: 100,
+            max_pending_forecasts_per_scope: 8,
             max_brier_score: 0.20,
             max_expected_calibration_error: 0.10,
         }
@@ -661,6 +848,195 @@ mod tests {
     }
 
     #[test]
+    fn live_forecast_must_be_issued_before_resolution() {
+        let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
+        assert_eq!(
+            registry.resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "evidence://1"
+            ),
+            Err(CalibrationError::ForecastNotFound)
+        );
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn pending_forecast_is_not_scored_until_evidence_backed_resolution() {
+        let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.9)
+            .unwrap();
+
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
+        assert_eq!(
+            registry.issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.1),
+            Err(CalibrationError::DuplicateEvaluationUnit)
+        );
+        assert_eq!(
+            registry.resolve_forecast("self", "target-a", "navigation/v1", "decision-1", true, " "),
+            Err(CalibrationError::EmptyOutcomeEvidenceRef)
+        );
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
+
+        registry
+            .resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:outcome-1",
+            )
+            .unwrap();
+        let summary = registry
+            .summary("self", "target-a", "navigation/v1")
+            .unwrap();
+        assert_eq!(summary.observations, 1);
+        assert!((summary.brier_score - 0.01).abs() < 1e-12);
+        assert_eq!(
+            registry.resolution_evidence_ref("self", "target-a", "navigation/v1", "decision-1"),
+            Some("sha256:outcome-1")
+        );
+    }
+
+    #[test]
+    fn one_forecast_resolves_once_and_source_reference_can_support_distinct_events() {
+        let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.9)
+            .unwrap();
+        registry
+            .resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:multi-event-source",
+            )
+            .unwrap();
+        assert_eq!(
+            registry.resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:multi-event-source"
+            ),
+            Err(CalibrationError::DuplicateEvaluationUnit)
+        );
+
+        // A single source artifact can legitimately evidence multiple distinct
+        // events. Event deduplication is by evaluation_unit_id; source dependence
+        // is handled by the evidence-plane/provenance layer.
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision-2", 0.9)
+            .unwrap();
+        registry
+            .resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-2",
+                false,
+                "sha256:multi-event-source",
+            )
+            .unwrap();
+
+        let summary = registry
+            .summary("self", "target-a", "navigation/v1")
+            .unwrap();
+        assert_eq!(summary.observations, 2);
+        assert_eq!(
+            registry.resolution_evidence_ref("self", "target-a", "navigation/v1", "decision-2"),
+            Some("sha256:multi-event-source")
+        );
+    }
+
+    #[test]
+    fn pending_forecast_capacity_and_total_id_capacity_are_bounded() {
+        let policy = CalibrationPolicy {
+            max_pending_forecasts_per_scope: 1,
+            max_evaluation_units: 2,
+            rolling_window: 2,
+            min_observations: 1,
+            ..small_policy()
+        };
+        let mut registry = SocialPredictionCalibration::new(policy).unwrap();
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision-1", 0.9)
+            .unwrap();
+        assert_eq!(
+            registry.issue_forecast("self", "target-a", "navigation/v1", "decision-2", 0.9),
+            Err(CalibrationError::PendingForecastCapacityExceeded)
+        );
+        registry
+            .resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision-1",
+                true,
+                "sha256:one",
+            )
+            .unwrap();
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision-2", 0.9)
+            .unwrap();
+        assert_eq!(
+            registry.issue_forecast("self", "target-a", "navigation/v1", "decision-3", 0.9),
+            Err(CalibrationError::EvaluationUnitCapacityExceeded)
+        );
+    }
+
+    #[test]
+    fn overlong_calibration_identifiers_and_evidence_refs_are_rejected() {
+        let mut registry = SocialPredictionCalibration::new(small_policy()).unwrap();
+        let too_long = "x".repeat(MAX_CALIBRATION_ID_BYTES + 1);
+        assert_eq!(
+            registry.issue_forecast(&too_long, "target-a", "navigation/v1", "decision", 0.5),
+            Err(CalibrationError::IdentifierTooLong)
+        );
+        registry
+            .issue_forecast("self", "target-a", "navigation/v1", "decision", 0.5)
+            .unwrap();
+        let long_ref = "r".repeat(MAX_OUTCOME_EVIDENCE_REF_BYTES + 1);
+        assert_eq!(
+            registry.resolve_forecast(
+                "self",
+                "target-a",
+                "navigation/v1",
+                "decision",
+                true,
+                &long_ref
+            ),
+            Err(CalibrationError::OutcomeEvidenceRefTooLong)
+        );
+        assert!(
+            registry
+                .summary("self", "target-a", "navigation/v1")
+                .is_none()
+        );
+    }
+
+    #[test]
     fn scope_capacity_is_bounded() {
         let mut registry = SocialPredictionCalibration::new(CalibrationPolicy {
             max_scopes: 1,
@@ -683,6 +1059,7 @@ mod tests {
             min_observations: 2,
             rolling_window: 2,
             max_evaluation_units: 2,
+            max_pending_forecasts_per_scope: 2,
             ..small_policy()
         })
         .unwrap();
