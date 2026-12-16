@@ -35,6 +35,8 @@ The AgentRunbook-C V2 retrieval strategy has an important design lesson: learned
 
 Symthaea-specific adversarial additions:
 - fact changes over time;
+- queries requiring both world-valid time and what-was-known-at-the-time;
+- late-arriving evidence and retrospective correction;
 - contradictory sources with different quality;
 - correction after prior confident misinformation;
 - negation and modality preservation;
@@ -46,7 +48,7 @@ Symthaea-specific adversarial additions:
 - simulated event incorrectly presented as real;
 - memory poisoning and malicious instructions embedded in retrieved material.
 
-Report per-skill accuracy, temporal update accuracy, contradiction handling, abstention quality, provenance precision/recall, retrieval coverage, and p50/p95 query latency. For Beyond Recall, report each of the 11 task groups separately and distinguish evidence retrieval, temporal localization, cross-modal reasoning, conflict detection, refusal, and memory update. Do not collapse multimodal memory into a single average alone.
+Report per-skill accuracy, bitemporal query accuracy (valid_at vs. known_at), temporal update accuracy, contradiction handling, abstention quality, provenance precision/recall, retrieval coverage, and p50/p95 query latency. For Beyond Recall, report each of the 11 task groups separately and distinguish evidence retrieval, temporal localization, cross-modal reasoning, conflict detection, refusal, and memory update. Do not collapse multimodal memory into a single average alone.
 
 ### Lane B — Evidence-grounded language
 
