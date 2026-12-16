@@ -103,10 +103,10 @@ impl PleTask {
         non_empty(&self.session, "session")?;
         non_empty(&self.instruction, "instruction")?;
         non_empty(&self.workdir, "workdir")?;
-        if let Some(seconds) = self.limits.agent_timeout_sec {
-            if seconds == 0 {
-                return Err(PleProtocolError::InvalidTaskLimit("agent_timeout_sec"));
-            }
+        if let Some(seconds) = self.limits.agent_timeout_sec
+            && seconds == 0
+        {
+            return Err(PleProtocolError::InvalidTaskLimit("agent_timeout_sec"));
         }
         if self.limits.exec_timeout_sec == 0
             || self.limits.exec_timeout_sec > MAX_EXEC_TIMEOUT_SECONDS
