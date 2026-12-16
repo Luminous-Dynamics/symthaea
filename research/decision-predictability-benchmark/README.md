@@ -250,8 +250,9 @@ independence is assumed. Coverage and interval width remain separate metrics.
 
 `reference/simultaneous_coverage_monte_carlo.py` and its frozen output
 `reference/simultaneous_coverage_monte_carlo.json` run a fixed-seed IID
-Monte Carlo experiment comparing Hoeffding/Bonferroni and
-Clopper–Pearson/Bonferroni. Reproduce it with Python 3, NumPy and SciPy:
+Monte Carlo experiment comparing Hoeffding/Bonferroni,
+Clopper–Pearson/Bonferroni, and Goodman's Wilson-score/Bonferroni candidate.
+Reproduce it with Python 3, NumPy and SciPy:
 
 ```bash
 python3 research/decision-predictability-benchmark/reference/simultaneous_coverage_monte_carlo.py \
@@ -263,24 +264,28 @@ nominal 95% simultaneous coverage, and 200,000 replications per scenario.
 The familywise cell count is recomputed as the sum of category counts across
 the four strata: K=8 for binary designs and K=12 for ternary designs.
 
-| Scenario | K | Clopper–Pearson | Hoeffding |
-|---|---:|---:|---:|
-| Balanced binary | 8 | 98.599% | 99.905% |
-| Rare binary | 8 | 99.5135% | 100.000% observed |
-| Small unequal binary | 8 | 99.1165% | 99.970% |
-| Heterogeneous larger binary | 8 | 98.5925% | 99.964% |
-| Balanced ternary | 12 | 97.021% | 99.868% |
-| Rare / near-certain ternary | 12 | 98.013% | 99.932% |
+| Scenario | K | Clopper–Pearson | Goodman | Hoeffding |
+|---|---:|---:|---:|---:|
+| Balanced binary | 8 | 98.599% | 97.461% | 99.905% |
+| Rare binary | 8 | 99.5135% | 95.139% | 100.000% observed |
+| Small unequal strata | 8 | 99.1165% | 97.2545% | 99.970% |
+| Heterogeneous larger binary | 8 | 98.5925% | 97.144% | 99.964% |
+| Balanced ternary | 12 | 97.021% | 96.0375% | 99.868% |
+| Rare / near-certain ternary | 12 | 98.013% | **92.325%** | 99.932% |
 
 Wilson 95% intervals for Monte Carlo error and per-stratum diagnostics are
-recorded in the JSON. In these scenarios Hoeffding is substantially more
-conservative; Clopper–Pearson is closer to nominal while remaining above 95%
-in every simulated scenario. The two ternary cases test all three outcome
-probabilities in each multinomial stratum, rather than using complementary
-binary cells. This does **not** prove that actual future data have IID sampling
-units, and the observed rates are not mathematical guarantees. It is not field
-data, not an external benchmark, and not a replacement for the theorem-backed
-conditional coverage argument.
+recorded in the JSON. Hoeffding is substantially more conservative in these
+scenarios. Clopper–Pearson remains above 95% in all six simulated designs.
+Goodman's asymptotic score intervals are shorter, but the rare ternary design
+has 92.325% simultaneous coverage (Wilson Monte Carlo interval
+[92.208%, 92.441%]), below the nominal target. This is a concrete reason not
+to promote Goodman as a default for sparse multinomial data without regime
+restrictions or a further correction.
+
+The ternary cases test all category probabilities in each multinomial stratum,
+rather than relying on complementary binary cells. This does **not** prove
+that actual future data have IID sampling units; observed rates are not
+mathematical guarantees. It is not field data or an external benchmark.
 
 Each stratum's synthetic observations are IID categorical draws, and strata
 are drawn independently in the simulation. The union-bound guarantee does not
