@@ -1,0 +1,314 @@
+# Symthaea Cognitive Substrate: Architecture Extensions v0.1
+
+**Date:** 2026-12-16  
+**Status:** Proposed architectural extension; no claim that these mechanisms are implemented or validated.
+
+## Executive recommendation
+
+The Cognitive Substrate should evolve from a collection of specialist modules into an **object-centric, event-sourced, adaptive cognitive operating system**.
+
+The most important refinements are:
+
+1. Separate the model of **what the evidence supports** from the model of **what may happen**.
+2. Use object-centric and relational state rather than one global recurrent hidden state as the only representation of the world.
+3. Make memory management a learned but guarded policy, not just retrieval.
+4. Make computation allocation an anytime, value-of-information decision over models, memory, solvers, simulators, and verifiers.
+5. Require important plans and actions to carry evidence, preconditions, authority, and postcondition checks.
+6. Evaluate whether experience improves future behaviour under interference and distribution shift.
+
+The goal is not to replace every neural network with a symbolic system. The goal is to let heterogeneous mechanisms cooperate while preserving their distinct strengths and failure modes.
+
+## 1. Two world models, not one
+
+This is the first architectural change I would make explicit.
+
+### 1.1 Epistemic world model — what is supported?
+
+The epistemic model represents:
+- observations and their source lineage;
+- hypotheses and competing interpretations;
+- belief confidence and calibration;
+- temporal validity and source freshness;
+- contradictions, supersession, retraction, and unresolved uncertainty;
+- what is directly observed versus reported, inferred, or predicted.
+
+Its authority derives from evidence and verification procedures. It does not get to declare an event real because a simulator or generative model produced it.
+
+The existing `symthaea-communication` types are the starting foundation:
+`SignalObservation`, `EventFrame`, `GroundedConceptGraph`, `MeaningHypothesis`,
+`CommunicationResult<T>`, `Provenance`, and `CommunicationEvidence`.
+
+### 1.2 Dynamical world model — what may happen?
+
+The dynamical model represents:
+- current estimated state and uncertainty;
+- state-transition dynamics;
+- causal dependencies and constraints;
+- action-conditioned predictions;
+- alternative futures;
+- intervention and counterfactual results;
+- model limitations and distribution-shift indicators.
+
+It can be learned from data and improved from experience. Its output is a prediction or simulation, not an observation.
+
+Symtropy can become an experimental backend for this model. Its forecasts should be scored against held-out outcomes and, where relevant, physical measurement. Agreement with the simulator is not independent evidence that the simulator is correct.
+
+### 1.3 The boundary between them
+
+A predicted state may become a hypothesis in the epistemic model only with:
+- its originating model and version;
+- assumptions and conditioning data;
+- a forecast horizon;
+- uncertainty/calibration;
+- later outcome observations and scoring.
+
+A simulated event must remain marked as simulated. When the actual world is observed, the system compares prediction with observation and records the residual. It never silently rewrites the observation to match the prediction.
+
+**Research hypothesis:** explicit separation of epistemic and dynamical state reduces simulation-to-fact leakage and improves calibration under model misspecification.
+
+## 2. Object-centric, relational temporal dynamics
+
+A single global hidden state is a useful compression mechanism, but it can become an information bottleneck. We should investigate a structured alternative:
+
+- entities own local state and uncertainty;
+- events update the entities they involve;
+- relations couple local dynamics;
+- the global workspace coordinates interactions and allocates attention;
+- a compact global state is a derived summary, not the sole record.
+
+Conceptually:
+
+```
+Entity A state ──┐
+                 ├─ typed relation/event ── local state updates
+Entity B state ──┘
+          │
+          ├─ temporal predictor (CfC/LTC/SSM)
+          ├─ causal graph / constraints
+          └─ workspace summary and task focus
+```
+
+Candidate implementation families:
+- object-centric state-space models;
+- graph neural dynamics;
+- relational state-space models;
+- per-entity CfC/LTC or Mamba-like temporal filters;
+- sparse cross-entity attention for interactions;
+- exact graph/event history as the source of reconstruction.
+
+Do not immediately replace CfC/LTC or Mamba. Build a small synthetic environment where entity identity, interaction edges, and event order are known. Compare a single global latent baseline with per-entity state plus relational coupling.
+
+Measure:
+- identity persistence;
+- state tracking by entity;
+- event ordering;
+- prediction error under changing topology;
+- recovery after entity merges/splits or identity ambiguity;
+- scaling in number of entities and active relations;
+- compute and memory overhead.
+
+A useful result would be a better quality/cost curve on multi-entity temporal tasks, not an architectural diagram with more boxes.
+
+## 3. Memory as a policy-controlled lifecycle
+
+The memory subsystem should have distinct responsibilities:
+
+### 3.1 Evidence archive
+Preserve original observations, source references, timestamps, media spans, and integrity metadata subject to retention and privacy rules. This is the recoverable evidence layer.
+
+### 3.2 Episodic records
+Store what happened in sequence: context, goals, observations, action proposals, attempts, verified outcomes, errors, and consequences.
+
+### 3.3 Semantic belief views
+Consolidate recurring patterns into hypotheses and concepts. Every summary and belief must retain links back to source episodes and evidence.
+
+### 3.4 Procedural and policy memory
+Store skills, tool recipes, failure avoidances, and task policies. A procedure should include preconditions, applicability, known failure modes, success criteria, and version history.
+
+### 3.5 Learned neural memory
+Use neural memory for learned salience, prediction, compression, and generalization only where controlled tests show improvement. It is a lossy view, never the sole evidence archive.
+
+### 3.6 Memory-management controller
+The outer loop decides:
+- what to retain;
+- what to index;
+- what to consolidate;
+- what to mark contested or stale;
+- what to supersede or expire;
+- what retrieval strategy to use;
+- when an old procedure should be requalified.
+
+The controller should optimize future task utility under storage, latency, privacy, and interference constraints. It should not maximize retrieval frequency or memory size.
+
+A safe initial controller is deterministic and inspectable. Learned policies should run in shadow mode and be promoted only after held-out task and negative-transfer tests.
+
+## 4. Anytime adaptive computation and active evidence acquisition
+
+Current model routers primarily choose among models. Symthaea should choose among **computational actions**.
+
+Candidate actions include:
+- exact record lookup;
+- lexical retrieval;
+- HDC/ANN retrieval;
+- graph traversal;
+- ask a clarifying question;
+- gather another observation;
+- execute a symbolic rule or solver;
+- run a sequence model;
+- invoke a Transformer or multimodal specialist;
+- simulate an intervention;
+- ask an independent verifier;
+- stop and abstain.
+
+### 4.1 Sequential value of computation
+
+For a current cognitive state (s), a candidate mechanism (a) has:
+- expected reduction in decision-relevant uncertainty;
+- expected improvement in task outcome;
+- compute, energy, latency, and monetary cost;
+- failure probability and failure severity;
+- verification cost;
+- reversibility and authority requirements.
+
+Use a constrained value-of-computation policy:
+
+```
+Select action a only when:
+  expected benefit(a | state) > measured cost(a)
+  and hard safety / authority constraints hold
+  and the remaining latency / compute budget permits it.
+```
+
+Do not compress safety into a reward term that the router can learn to trade away. Hard constraints remain external to the learned policy.
+
+### 4.2 Anytime behaviour
+
+The system should be able to return a supported partial result at any point, then continue computation only when expected value justifies it.
+
+For example:
+1. exact evidence lookup finds a supported answer;
+2. stop without invoking a large model;
+3. if evidence conflicts, retrieve contradictory sources;
+4. if the proposition is compositional, use a graph or symbolic checker;
+5. if the physical outcome is uncertain, simulate or request another observation;
+6. if required assurance is still unavailable, abstain.
+
+This creates a measurable route to better cost and latency than fixed deep reasoning on every request.
+
+### 4.3 Router learning
+
+Start with a rule-based reference router. Log candidate actions, propensities, predicted success, actual outcomes, and full costs. Later evaluate contextual-bandit or online policies on held-out task distributions.
+
+Microsoft Switchcraft demonstrates that calibrated, cost-aware model routing and abstention can improve tool-call quality/cost on its evaluated workloads. UniScale studies joint optimization of routing and test-time scaling. Symthaea's opportunity is to route across a broader set of cognitive mechanisms and include evidence acquisition and verification.
+
+## 5. Cognitive transactions: plans that carry their proof obligations
+
+For consequential tasks, represent execution as a transaction with explicit stages:
+
+```
+Candidate plan
+    ↓
+Precondition and evidence checks
+    ↓
+Optional counterfactual / simulation
+    ↓
+Independent authorization
+    ↓
+Execution attempt
+    ↓
+Independent observation of result
+    ↓
+Postcondition verification
+    ↓
+Append experience and outcome
+```
+
+The transaction should retain:
+- plan and goal identifiers;
+- assumptions and source evidence;
+- preconditions and constraints;
+- expected outcomes and uncertainty;
+- required authorizer and policy version;
+- exact tool/actuator request;
+- execution receipt;
+- independent result observation;
+- postcondition verifier and result.
+
+This makes it possible to distinguish a proposal from an authorized action, an attempted operation from a completed operation, and a tool success response from an independently observed effect.
+
+Mycelix can provide authority, identity, and provenance mechanisms. It must not be treated as the arbiter of factual truth. Symthaea's cognitive model cannot grant itself authority.
+
+## 6. Multi-timescale state and updates
+
+Use different update rates for different kinds of state:
+
+| Timescale | State | Example |
+|---|---|---|
+| Sensor / milliseconds | modality-specific filters | video, audio, telemetry |
+| Seconds / minutes | interaction and task state | current conversation, tool execution |
+| Hours / days | episodes and active procedures | recurring work, project context |
+| Weeks / months | semantic and procedural policy | stable patterns, qualified skills |
+| Slow meta-loop | architecture and routing policies | memory-management policy, model selection |
+
+Different components may update at different rates. A local SSM update should not automatically change global semantic memory. A learned memory policy should not modify model authority rules. A model-weight change should not bypass the qualification process.
+
+## 7. New research hypotheses
+
+| ID | Hypothesis | First falsifiable experiment |
+|---|---|---|
+| H8 | Separating epistemic and dynamical state reduces simulation-to-fact leakage | Inject deliberately wrong simulator forecasts and test belief/provenance contamination |
+| H9 | Object-centric relational temporal state tracks multi-entity systems better than one global hidden state | Synthetic multi-entity tasks with identity swaps, topology changes, and held-out relations |
+| H10 | Memory-policy learning improves future task success beyond retrieval-only memory | Paired stateful vs. reset trials with interference, drift, and transfer |
+| H11 | Active evidence acquisition reduces unsupported conclusions at acceptable cost | Missing/contradictory evidence tasks with retrieval, observation, abstention actions |
+| H12 | Anytime computation improves quality/cost compared with fixed-depth reasoning | Same task set, fixed model pool, compare always-deep vs. adaptive budget policies |
+| H13 | Proof-carrying cognitive transactions reduce unauthorized or incorrectly reported actions | Fault-injected tool execution and postcondition tests |
+
+Each hypothesis requires a predeclared primary outcome, null result, negative controls, and held-out test cases.
+
+## 8. Benchmark priorities created by these extensions
+
+1. **Beyond Recall:** multimodal evidence retrieval, temporal localization, cross-modal relations, conflict detection, and memory updates.
+2. **LongMemEval V2:** learned environment experience from agent trajectories.
+3. **Memory-Centric Continual Learning protocol:** stateful-versus-reset performance, interference, adaptation, and transfer.
+4. **Switchcraft / UniScale-inspired routing evaluation:** quality, cost, routing latency, and abstention.
+5. **Symtropy intervention suite:** closed-loop prediction and action outcomes, not just open-loop next-state accuracy.
+6. **SWE-bench Pro V2 / Terminal-Bench 4.1:** complete agent capability under controlled tool and cost budgets.
+
+The 2026 world-model benchmark survey is useful for taxonomy: every result should identify its capability target, open- or closed-loop protocol, metric family, and data source. This prevents an open-loop prediction score from being presented as evidence of competent interactive planning.
+
+## 9. Implementation order
+
+### Immediate and runner-independent
+- add the evidence-linked memory record contract;
+- construct deterministic fixtures for conflicting and time-scoped evidence;
+- add simulator-to-fact contamination negatives;
+- add multi-entity temporal synthetic scenarios;
+- specify a common router trace schema and cost accounting;
+- specify the cognitive transaction and postcondition receipt.
+
+### Small local experiments
+- compare global vs. object-centric state;
+- compare fixed vs. anytime computation rules;
+- evaluate memory write/read policies on synthetic history;
+- test lifecycle replay and rollback logic.
+
+### Heavy research only after measurable gains
+- learned memory management;
+- Titans/MIRAS-style neural memory;
+- TTT or other online model adaptation;
+- joint routing and test-time scaling;
+- larger relational world models.
+
+## 10. Decision rule
+
+Symthaea's architecture should grow only when a component gives measurable, reproducible value.
+
+Prefer the smallest system that:
+- preserves evidence and provenance;
+- improves held-out decisions;
+- updates under new information;
+- avoids negative transfer;
+- respects authority boundaries;
+- improves the quality/cost/latency frontier.
+
+More components are not evidence of more intelligence. Better verified behaviour under controlled comparison is.
