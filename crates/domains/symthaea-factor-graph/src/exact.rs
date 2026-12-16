@@ -1494,8 +1494,7 @@ mod tests {
                                         * initial_credit[c0]
                                         * macro_prior[z]
                                         * macro_scenario[z];
-                                    let transition =
-                                        employment[e0 * 4 + z * 2 + e1]
+                                    let transition = employment[e0 * 4 + z * 2 + e1]
                                         * supplier[s0 * 4 + z * 2 + s1]
                                         * credit[c0 * 4 + z * 2 + c1];
                                     let index = e1 * 4 + s1 * 2 + c1;
