@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: sim-bridge-numerical-verification-\${{ github.ref }}
+  group: sim-bridge-numerical-verification-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
