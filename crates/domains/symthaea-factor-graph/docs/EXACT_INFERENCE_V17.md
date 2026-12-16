@@ -31,7 +31,7 @@ The current backend supports arbitrary positive discrete cardinalities, but dens
 
 ## Executable tests
 
-The module tests cover:
+The eleven module tests cover:
 - analytic correlated joint distribution;
 - soft evidence changes weights but preserves hard support;
 - hard evidence changes hard support;
@@ -41,7 +41,9 @@ The module tests cover:
 - ternary state spaces and hidden completion counts;
 - invalid dynamic contexts;
 - fail-closed table budgets;
-- zero-variable scalar model.
+- zero-variable scalar model;
+- exhaustive multistate projection against a direct oracle under all three elimination orders;
+- hard evidence on a hidden variable and selective invalidation of both exact passes.
 
 ## Claim boundary
 
