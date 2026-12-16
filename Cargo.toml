@@ -24,7 +24,11 @@ exclude = [
     "crates/core/symthaea-zkproof/host",
     # Legacy directory contains examples but no Cargo.toml; the root `crates/core/*` glob
     # otherwise treats it as a workspace package and breaks cargo metadata/format/test.
+    # Example/source-only directories under crates/core/* have no package manifest.
+    # Exclude them explicitly so Cargo's workspace glob does not attempt to load them.
     "crates/core/symthaea",
+    "crates/core/symthaea-iit",
+    "crates/core/symthaea-observation-attestation",
     "crates/domains/symthaea-spore/fuzz",
     "crates/domains/spark-engine",
     "crates/domains/symthaea-lab",
