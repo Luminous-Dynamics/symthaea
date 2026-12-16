@@ -1,0 +1,14 @@
+[package]
+name = "symthaea-edge"
+version = "0.1.0"
+edition = "2024"
+description = "Resource-profiled native edge runtime and benchmark harness for Symthaea"
+license = "AGPL-3.0-or-later"
+
+[[bin]]
+name = "symthaea-edge"
+path = "src/main.rs"
+
+[dependencies]
+symthaea-spore = { path = "../symthaea-spore", default-features = false }
+serde_json = { workspace = true }
