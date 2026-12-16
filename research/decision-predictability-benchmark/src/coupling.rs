@@ -134,14 +134,22 @@ pub struct HoeffdingCalibrationConfig {
     pub iid_sampling_assumption_attested: bool,
 }
 
-/// Reproducible output of the finite-sample interval construction.
+/// Reproducible output of a simultaneous finite-sample interval construction.
 #[derive(Clone, Debug, PartialEq)]
-pub struct HoeffdingIntervalConstruction {
+pub struct SimultaneousIntervalConstruction {
     pub problem: BoundedCouplingProblem,
     pub probability_cell_count: usize,
     pub familywise_alpha: f64,
+    /// Maximum half-width among all constructed source/state/outcome intervals.
     pub maximum_half_width: f64,
+    /// Coverage lower bound conditional on the declared sampling assumptions.
     pub conditional_simultaneous_coverage_lower_bound: f64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum SimultaneousMarginalIntervalMethod {
+    Hoeffding,
+    ClopperPearson,
 }
 
 /// Robust coupling problem when each source marginal is known only within
@@ -851,6 +859,227 @@ fn solve_state_coupling(
         joint_probabilities,
         simplex_pivots: pivots,
     })
+}
+
+const MAX_BETA_CF_ITERATIONS: usize = 10_000;
+const MAX_BETA_QUANTILE_ITERATIONS: usize = 256;
+const BETA_CF_EPSILON: f64 = 3.0e-14;
+const BETA_CF_FPMIN: f64 = 1.0e-300;
+
+fn log_gamma_positive(z: f64) -> Result<f64, CouplingError> {
+    const COEFFICIENTS: [f64; 9] = [
+        0.999_999_999_999_809_93,
+        676.520_368_121_885_1,
+        -1_259.139_216_722_402_8,
+        771.323_428_777_653_1,
+        -176.615_029_162_140_6,
+        12.507_343_278_686_905,
+        -0.138_571_095_265_720_12,
+        9.984_369_578_019_572e-6,
+        1.505_632_735_149_311_6e-7,
+    ];
+    if !z.is_finite() || z <= 0.0 {
+        return Err(CouplingError::NumericalFailure(
+            "log-gamma requires a positive finite argument",
+        ));
+    }
+    let shifted = z - 1.0;
+    let mut series = COEFFICIENTS[0];
+    for (index, coefficient) in COEFFICIENTS.iter().enumerate().skip(1) {
+        series += coefficient / (shifted + index as f64);
+    }
+    let t = shifted + 7.5;
+    let result = 0.918_938_533_204_672_7
+        + (shifted + 0.5) * t.ln()
+        - t
+        + series.ln();
+    if result.is_finite() {
+        Ok(result)
+    } else {
+        Err(CouplingError::NumericalFailure(
+            "log-gamma produced a non-finite result",
+        ))
+    }
+}
+
+fn beta_continued_fraction(a: f64, b: f64, x: f64) -> Result<f64, CouplingError> {
+    let qab = a + b;
+    let qap = a + 1.0;
+    let qam = a - 1.0;
+    let mut c = 1.0;
+    let mut d = 1.0 - (qab * x / qap);
+    if d.abs() < BETA_CF_FPMIN {
+        d = BETA_CF_FPMIN;
+    }
+    d = 1.0 / d;
+    let mut h = d;
+
+    for m in 1..=MAX_BETA_CF_ITERATIONS {
+        let m_value = m as f64;
+        let m2 = 2.0 * m_value;
+        let mut aa = m_value * (b - m_value) * x
+            / ((qam + m2) * (a + m2));
+        d = 1.0 + aa * d;
+        if d.abs() < BETA_CF_FPMIN {
+            d = BETA_CF_FPMIN;
+        }
+        c = 1.0 + aa / c;
+        if c.abs() < BETA_CF_FPMIN {
+            c = BETA_CF_FPMIN;
+        }
+        d = 1.0 / d;
+        h *= d * c;
+
+        aa = -(a + m_value) * (qab + m_value) * x
+            / ((a + m2) * (qap + m2));
+        d = 1.0 + aa * d;
+        if d.abs() < BETA_CF_FPMIN {
+            d = BETA_CF_FPMIN;
+        }
+        c = 1.0 + aa / c;
+        if c.abs() < BETA_CF_FPMIN {
+            c = BETA_CF_FPMIN;
+        }
+        d = 1.0 / d;
+        let delta = d * c;
+        h *= delta;
+        if (delta - 1.0).abs() <= BETA_CF_EPSILON && h.is_finite() {
+            return Ok(h);
+        }
+    }
+    Err(CouplingError::NumericalFailure(
+        "incomplete-beta continued fraction did not converge",
+    ))
+}
+
+fn regularized_incomplete_beta(x: f64, a: f64, b: f64) -> Result<f64, CouplingError> {
+    if !a.is_finite() || !b.is_finite() || a <= 0.0 || b <= 0.0 {
+        return Err(CouplingError::NumericalFailure(
+            "incomplete beta requires positive finite shape parameters",
+        ));
+    }
+    if !x.is_finite() || !(0.0..=1.0).contains(&x) {
+        return Err(CouplingError::NumericalFailure(
+            "incomplete beta argument must be in [0, 1]",
+        ));
+    }
+    if x == 0.0 {
+        return Ok(0.0);
+    }
+    if x == 1.0 {
+        return Ok(1.0);
+    }
+
+    let log_beta_density = log_gamma_positive(a + b)?
+        - log_gamma_positive(a)?
+        - log_gamma_positive(b)?
+        + a * x.ln()
+        + b * (-x).ln_1p();
+    let beta_factor = log_beta_density.exp();
+    let result = if x < (a + 1.0) / (a + b + 2.0) {
+        beta_factor * beta_continued_fraction(a, b, x)? / a
+    } else {
+        1.0 - beta_factor * beta_continued_fraction(b, a, 1.0 - x)? / b
+    };
+    if !result.is_finite() {
+        return Err(CouplingError::NumericalFailure(
+            "regularized incomplete beta produced a non-finite result",
+        ));
+    }
+    Ok(result.clamp(0.0, 1.0))
+}
+
+fn beta_quantile(probability: f64, a: f64, b: f64) -> Result<f64, CouplingError> {
+    if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
+        return Err(CouplingError::NumericalFailure(
+            "beta quantile probability must be in [0, 1]",
+        ));
+    }
+    if probability == 0.0 {
+        return Ok(0.0);
+    }
+    if probability == 1.0 {
+        return Ok(1.0);
+    }
+    // Reflect upper-tail requests to keep the root search away from CDF values
+    // that round to one.
+    if probability > 0.5 {
+        return Ok(1.0 - beta_quantile(1.0 - probability, b, a)?);
+    }
+
+    let mut lower = 0.0;
+    let mut upper = 1.0;
+    for _ in 0..MAX_BETA_QUANTILE_ITERATIONS {
+        let midpoint = lower + (upper - lower) * 0.5;
+        let cdf = regularized_incomplete_beta(midpoint, a, b)?;
+        if cdf < probability {
+            lower = midpoint;
+        } else {
+            upper = midpoint;
+        }
+        if upper - lower <= 4.0 * f64::EPSILON * midpoint.abs().max(1.0e-300) {
+            break;
+        }
+    }
+    let quantile = lower + (upper - lower) * 0.5;
+    if quantile.is_finite() {
+        Ok(quantile.clamp(0.0, 1.0))
+    } else {
+        Err(CouplingError::NumericalFailure(
+            "beta quantile produced a non-finite result",
+        ))
+    }
+}
+
+/// Equal-tailed Clopper-Pearson exact binomial interval at the supplied
+/// two-sided per-cell error probability.
+fn clopper_pearson_interval(
+    successes: usize,
+    trials: usize,
+    cell_alpha: f64,
+) -> Result<ProbabilityInterval, CouplingError> {
+    if trials == 0 || successes > trials {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "Clopper-Pearson counts require 0 <= successes <= positive trials",
+        ));
+    }
+    if !cell_alpha.is_finite() || !(0.0..1.0).contains(&cell_alpha) {
+        return Err(CouplingError::InvalidCalibrationCoverage(
+            1.0 - cell_alpha,
+        ));
+    }
+    // usize values above 2^53 cannot be represented as consecutive integers
+    // in f64, which would invalidate the beta shape parameters.
+    if (trials as u128) > (1u128 << 53) {
+        return Err(CouplingError::InvalidCalibrationReceipt(
+            "Clopper-Pearson trial count exceeds exact f64 integer range",
+        ));
+    }
+
+    let n = trials as f64;
+    let k = successes as f64;
+    let tail_probability = cell_alpha * 0.5;
+    let lower = if successes == 0 {
+        0.0
+    } else {
+        beta_quantile(tail_probability, k, n - k + 1.0)?
+    };
+    let upper = if successes == trials {
+        1.0
+    } else {
+        beta_quantile(1.0 - tail_probability, k + 1.0, n - k)?
+    };
+    if !lower.is_finite()
+        || !upper.is_finite()
+        || lower < 0.0
+        || upper > 1.0
+        || lower > upper
+    {
+        return Err(CouplingError::NumericalFailure(
+            "invalid Clopper-Pearson interval endpoints",
+        ));
+    }
+    Ok(ProbabilityInterval { lower, upper })
 }
 
 fn is_sha256_hex(value: &str) -> bool {
