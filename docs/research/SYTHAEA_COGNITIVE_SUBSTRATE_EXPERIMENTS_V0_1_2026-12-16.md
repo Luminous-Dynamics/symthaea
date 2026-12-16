@@ -223,7 +223,73 @@ When possible, hold parameter count, training data, context, hardware, and infer
 
 Mamba-RS should first be qualified as a runtime/backend for the pinned checkpoint. Mamba-3 is a separate model-family experiment. Titans/MIRAS and TTT are optional arms pending reproducible assets and implementation availability.
 
-## 10. Runner-independent tasks to start immediately
+## 9. E8 — Multimodal cross-session evidence memory
+
+**Question:** can Symthaea retain, retrieve, and reason over evidence distributed across images, charts, multipage documents, video, and text sessions without losing source lineage or temporal grounding?
+
+Use **Beyond Recall** as the external target when the official dataset and evaluation package are available. It contains 11 task families across retrieval, reasoning, and memory management. The recent preprint reports that no evaluated method leads all task families, making per-task analysis essential.
+
+Start with a tiny deterministic synthetic suite:
+- an image/document/video evidence bundle for one entity;
+- timestamped changes in state;
+- one distractor with a similar appearance or label;
+- one conflict between an older document and a newer observation;
+- a question requiring cross-modal joins;
+- a question where the necessary media is missing and abstention is correct.
+
+Compare full-context multimodal baseline, modality-specific retrieval, shared HDC retrieval, typed event/graph retrieval, and a hybrid with explicit media/time references.
+
+Metrics:
+- exact evidence span/frame/page attribution;
+- cross-modal relation accuracy;
+- temporal localization;
+- update and conflict accuracy;
+- refusal/abstention accuracy;
+- multimodal evidence access vs. evidence utilization;
+- latency, token use, and media-processing cost.
+
+**Decision gate:** evidence access alone is not a pass. The system must produce the correct grounded relation and retain the exact media/time provenance.
+
+## 10. E9 — Continual behaviour learning and the two-loop memory policy
+
+**Question:** does memory make the agent better at future actions, not just better at answering questions about the past?
+
+Use matched stateful-versus-reset runs with the same model and tool budget. Add interference episodes and controlled task drift. Track the performance difference after each horizon.
+
+Arms:
+1. stateless agent;
+2. retrieval-only memory;
+3. event/episodic memory;
+4. event + semantic/procedural consolidation;
+5. outer-loop memory policy in shadow mode;
+6. qualified outer-loop policy promoted after held-out evaluation.
+
+A four-stage diagnostic is mandatory:
+- **Preservation:** was the useful experience actually stored?
+- **Access:** could the agent retrieve it at decision time?
+- **Utilization:** did the planner use it correctly?
+- **Effect:** did its use improve the independently verified outcome?
+
+Metrics include stateful-minus-reset performance, retention after interference, adaptation regret after drift, positive/negative transfer, and time to recover from a poisoned memory.
+
+**Decision gate:** the stateful system must outperform the reset baseline on predeclared future-action metrics, without material negative transfer on unrelated tasks.
+
+## 11. E10 — Epistemic vs. dynamical world-model separation
+
+**Question:** does maintaining separate evidence-backed beliefs and action-conditioned predictions reduce simulation-to-fact leakage and improve intervention decisions?
+
+Create tasks with:
+- a correct simulator;
+- a simulator with deliberate model misspecification;
+- contradictory real observations;
+- an unobserved outcome;
+- an action whose predicted effect differs from its observed effect.
+
+Compare a single shared state representation with separate epistemic and dynamical states. Measure false promotion of simulated facts, calibration, intervention error, and correction after mismatch.
+
+**Decision gate:** simulated predictions must remain typed predictions until observed or independently supported. The separated system should reduce unsupported factual claims without degrading intervention planning.
+
+## 12. Runner-independent tasks to start immediately
 
 The following tasks do not require waiting for a large training run:
 1. complete the memory caller and schema inventory;
@@ -237,7 +303,7 @@ The following tasks do not require waiting for a large training run:
 
 These are useful deliverables in their own right and establish the conditions for meaningful model experiments.
 
-## 11. Experiment selection order
+## 13. Experiment selection order
 
 | Priority | Workstream | Why now | Runner dependency |
 |---|---|---|---|
@@ -250,7 +316,7 @@ These are useful deliverables in their own right and establish the conditions fo
 | P3 | TTT/Titans/Mamba-3 bakeoff | High research value but depends on comparable assets | Potentially heavy |
 | P3 | Integrated substrate | Only after isolated effects are demonstrated | Heavy |
 
-## 12. Reporting template
+## 14. Reporting template
 
 Every experiment report must include:
 
