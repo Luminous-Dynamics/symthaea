@@ -516,12 +516,12 @@ mod tests {
     #[test]
     fn rewrite_saturation_and_bounded_enumeration_are_separate_claims() {
         let (mut runner, root) = small_graph();
-        runner.stop_reason = None;
+        runner.stop_reason = Some(egg::StopReason::IterationLimit(12));
         let report = extract_exact_bounded_pareto(&runner, root, &grammar(), limits()).unwrap();
 
         assert!(report.enumeration_complete);
         assert!(!report.egraph_saturation_complete);
-        assert_eq!(report.saturation_stop_reason, "None");
+        assert!(report.saturation_stop_reason.contains("IterationLimit(12)"));
     }
 
     #[test]
