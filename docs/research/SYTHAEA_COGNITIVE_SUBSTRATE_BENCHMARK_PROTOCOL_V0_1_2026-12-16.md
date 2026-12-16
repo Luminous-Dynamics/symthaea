@@ -20,6 +20,34 @@ A system is not better if a small accuracy gain costs an order of magnitude more
 
 ## 2. Evaluation lanes
 
+### Lane H — Sovereign distributed cognition and federated memory
+
+This is a proposed Symthaea/Mycelix research benchmark, not an established external leaderboard.
+
+Construct small deterministic multi-agent environments where agents hold partially overlapping evidence, different permissions, and separate belief states. Include:
+- correlated sources presented through multiple agents;
+- one agent with a stale or poisoned memory;
+- a late correction received by only a subset of agents;
+- private evidence that another agent is not authorized to receive;
+- a task where collaboration improves utility but blind belief merging causes a wrong conclusion.
+
+Compare four approaches:
+1. global shared-memory blackboard;
+2. majority-vote belief merge;
+3. typed evidence-reference exchange with local evaluation;
+4. evidence exchange plus versioned, independently qualified procedures.
+
+Metrics:
+- local factual accuracy and calibration;
+- source-lineage precision and correlated-evidence detection;
+- correction propagation latency;
+- privacy leakage and unauthorized disclosure (target zero);
+- resilience against stale/poisoned peers;
+- task completion and cost under partial information;
+- ability to preserve legitimate disagreement and abstain.
+
+A message from a peer may trigger investigation, but it is not itself independent proof. Treat two reports as correlated when they share upstream evidence or the same model-generated source.
+
 ### Lane A — Long-term memory and interaction
 
 Primary external references:
@@ -207,6 +235,7 @@ Titans/MIRAS and TTT are research directions, not mandatory dependencies. Only i
 | B8 | Full substrate | Combined system contribution |
 | B9 | Ablations of B8 | Which components actually matter? |
 | B10 | Same fast-weight model with shared vs. independent decay/erase/write controls | Does decoupled memory editing reduce overwrite interference? |
+| B11 | Multi-agent shared memory vs. evidence-reference exchange | Does local belief autonomy preserve truth and privacy under partial and adversarial information? |
 
 For the memory architecture experiments, keep the answer model, prompt, tool permissions, evidence corpus, context budget, and output verifier fixed. A separate system-level comparison may use each model's strongest practical harness, but report that as a different experiment.
 
