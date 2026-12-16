@@ -81,6 +81,19 @@ This research directory defines:
 - Claim level is never promoted without the corresponding evidence class.
 - Local JSON and deterministic fixtures validate; unavailable Rust toolchains, external data and CI remain explicitly pending.
 
+## Reproducible synthetic fixture
+
+The benchmark-design counterexamples are executable locally without biological data:
+
+```bash
+cd research/hre-002
+python3 -m pip install -r requirements-synthetic.txt
+python3 -m unittest discover -s tests -v
+python3 scripts/synthetic_counterexamples.py --output reports/synthetic_counterexamples.v1.json
+```
+
+The synthetic runner uses NumPy only. Its confidence intervals use a large-df Cornish–Fisher approximation for the Student-t critical value; validate that approximation or replace it with an exact quantile implementation before publication-grade statistical inference.
+
 ## Documents
 
 - [Competitive baseline ledger](competitive_baselines.v1.json)
