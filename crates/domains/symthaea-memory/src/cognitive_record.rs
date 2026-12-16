@@ -162,6 +162,50 @@ pub struct MemoryLifecycleEvent {
     pub transition: MemoryLifecycleTransition,
 }
 
+/// Replay an ordered lifecycle log for one immutable memory record.
+///
+/// The supplied order is the append order. Events for another record,
+/// duplicate event IDs, and timestamps earlier than the previous event are
+/// rejected rather than silently sorted or ignored.
+pub fn replay_lifecycle(
+    record: &EvidenceLinkedMemoryRecord,
+    events: &[MemoryLifecycleEvent],
+) -> Result<MemoryLifecycleState, MemoryContractError> {
+    record.validate()?;
+
+    let mut state = record.initial_lifecycle_state();
+    let mut previous_time = record.recorded_at;
+    let mut seen_event_ids = HashSet::with_capacity(events.len());
+
+    for event in events {
+        event.validate()?;
+
+        if event.target_record_id != record.record_id {
+            return Err(MemoryContractError::LifecycleTargetMismatch {
+                expected: record.record_id.clone(),
+                actual: event.target_record_id.clone(),
+            });
+        }
+        if !seen_event_ids.insert(event.event_id.as_str()) {
+            return Err(MemoryContractError::DuplicateLifecycleEvent(
+                event.event_id.clone(),
+            ));
+        }
+        if event.recorded_at < previous_time {
+            return Err(MemoryContractError::OutOfOrderLifecycleEvent {
+                event_id: event.event_id.clone(),
+                previous_at: previous_time,
+                current_at: event.recorded_at,
+            });
+        }
+
+        state = event.apply_to(state)?;
+        previous_time = event.recorded_at;
+    }
+
+    Ok(state)
+}
+
 impl MemoryLifecycleEvent {
     pub fn validate(&self) -> Result<(), MemoryContractError> {
         validate_non_empty("event_id", &self.event_id)?;
@@ -269,6 +313,16 @@ pub enum MemoryContractError {
     DuplicateReference { field: &'static str, reference: String },
     #[error("record or transition refers to itself")]
     SelfReferentialRecord,
+    #[error("lifecycle event targets {actual}, expected {expected}")]
+    LifecycleTargetMismatch { expected: String, actual: String },
+    #[error("duplicate lifecycle event ID {0}")]
+    DuplicateLifecycleEvent(String),
+    #[error("lifecycle event {event_id} is out of timestamp order")]
+    OutOfOrderLifecycleEvent {
+        event_id: String,
+        previous_at: DateTime<Utc>,
+        current_at: DateTime<Utc>,
+    },
     #[error("transition {transition:?} is invalid from state {current:?}")]
     InvalidLifecycleTransition {
         current: MemoryLifecycleState,
@@ -412,6 +466,59 @@ mod tests {
             replacement_record_id: "memory:observation:003".into(),
         });
         assert_eq!(supersede.apply_to(MemoryLifecycleState::Contested), Ok(MemoryLifecycleState::Superseded));
+    }
+
+    #[test]
+    fn lifecycle_log_replays_in_append_order() {
+        let record = record();
+        let mut events = vec![
+            lifecycle(MemoryLifecycleTransition::Retain),
+            lifecycle(MemoryLifecycleTransition::Contest {
+                conflicting_record_id: "memory:observation:002".into(),
+            }),
+            lifecycle(MemoryLifecycleTransition::Supersede {
+                replacement_record_id: "memory:observation:003".into(),
+            }),
+        ];
+        events[0].event_id = "lifecycle:001".into();
+        events[1].event_id = "lifecycle:002".into();
+        events[2].event_id = "lifecycle:003".into();
+        events[1].recorded_at = utc("2026-12-16T10:06:00Z");
+        events[2].recorded_at = utc("2026-12-16T10:07:00Z");
+
+        assert_eq!(
+            replay_lifecycle(&record, &events),
+            Ok(MemoryLifecycleState::Superseded)
+        );
+    }
+
+    #[test]
+    fn lifecycle_log_rejects_wrong_target_and_out_of_order_events() {
+        let record = record();
+        let mut first = lifecycle(MemoryLifecycleTransition::Retain);
+        first.event_id = "lifecycle:001".into();
+        let mut second = lifecycle(MemoryLifecycleTransition::Contest {
+            conflicting_record_id: "memory:observation:002".into(),
+        });
+        second.event_id = "lifecycle:002".into();
+        second.target_record_id = "memory:other".into();
+
+        assert!(matches!(
+            replay_lifecycle(&record, &[first.clone(), second]),
+            Err(MemoryContractError::LifecycleTargetMismatch { .. })
+        ));
+
+        let mut later = first.clone();
+        later.recorded_at = utc("2026-12-16T10:06:00Z");
+        let mut earlier = lifecycle(MemoryLifecycleTransition::Contest {
+            conflicting_record_id: "memory:observation:002".into(),
+        });
+        earlier.event_id = "lifecycle:002".into();
+        earlier.recorded_at = utc("2026-12-16T10:04:00Z");
+        assert!(matches!(
+            replay_lifecycle(&record, &[later, earlier]),
+            Err(MemoryContractError::OutOfOrderLifecycleEvent { .. })
+        ));
     }
 
     #[test]
