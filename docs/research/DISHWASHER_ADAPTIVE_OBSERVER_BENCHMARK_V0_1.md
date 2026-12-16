@@ -1,3 +1,5 @@
+> Research design preserved from `crates/domains/symthaea-dishwasher-design/docs/adaptive-observer-benchmark.md`. The former domain directory had no manifest and its Rust observer module depended on missing `quality` and `validation` modules. This document remains a proposal, not a validated camera model or cleaning controller.
+
 # Camera, sensor fusion and quality-observer benchmark
 
 Status: research design, 3 November 2026. This is not a validated camera model or cleaning controller.

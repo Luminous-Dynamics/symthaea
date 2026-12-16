@@ -1,3 +1,8 @@
+// QUARANTINED RESEARCH SOURCE — 2026-12-16
+// Original path: crates/domains/symthaea-architecture-engineering/src/lib.rs
+// Status: preserved, non-executable; no complete owning crate was present.
+// Reason: The source root declares numerous modules that are absent from this directory; only two child modules exist. No complete package can be built without recovering the missing implementation files.
+
 //! Fail-closed validation for the frozen Symthaea architecture-engineering v0.1 matrix.
 //!
 //! This crate validates the *design fixture*, not experiment results. Measured results

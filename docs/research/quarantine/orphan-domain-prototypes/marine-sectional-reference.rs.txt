@@ -1,3 +1,8 @@
+// QUARANTINED RESEARCH SOURCE — 2026-12-16
+// Original path: crates/domains/symthaea-marine-geometry/src/sectional_reference.rs
+// Status: preserved, non-executable; no complete owning crate was present.
+// Reason: The source depends on an absent crate::full_envelope API and there is no complete source or package manifest in this directory.
+
 //! Independent sectional-integration reference for full-envelope loading curves.
 //!
 //! This is a deliberately separate check from G2c's polyhedral mesh

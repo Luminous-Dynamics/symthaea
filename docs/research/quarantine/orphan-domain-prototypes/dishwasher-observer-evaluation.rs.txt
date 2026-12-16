@@ -1,3 +1,8 @@
+// QUARANTINED RESEARCH SOURCE — 2026-12-16
+// Original path: crates/domains/symthaea-dishwasher-design/src/observer_evaluation.rs
+// Status: preserved, non-executable; no complete owning crate was present.
+// Reason: The source imports crate::quality and crate::validation, but those modules and a package manifest do not exist in this directory.
+
 //! Run-level risk/coverage evaluation for outcome observers.
 //!
 //! Evaluates frozen per-item/per-endpoint pass probabilities against

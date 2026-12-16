@@ -1,3 +1,8 @@
+// QUARANTINED RESEARCH SOURCE — 2026-12-16
+// Original path: crates/domains/symthaea-architecture-engineering/src/anytime_test_induction.rs
+// Status: preserved, non-executable; no complete owning crate was present.
+// Reason: Standalone research module currently has no complete owning crate or frozen fixture/manifest wiring in this directory.
+
 //! Fixed-horizon Bernoulli tests induced into an anytime-valid sequence.
 //!
 //! This is a finite, simple-null reference inspired by test induction: construct a

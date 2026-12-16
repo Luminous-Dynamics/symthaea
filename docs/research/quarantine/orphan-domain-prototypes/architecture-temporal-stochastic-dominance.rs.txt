@@ -1,3 +1,8 @@
+// QUARANTINED RESEARCH SOURCE — 2026-12-16
+// Original path: crates/domains/symthaea-architecture-engineering/src/temporal_stochastic_dominance.rs
+// Status: preserved, non-executable; no complete owning crate was present.
+// Reason: Depends on a missing temporal_intervention_family module and has no buildable owning crate in this directory.
+
 //! Anytime-valid first-order stochastic-dominance test for finite known exposure support.
 //!
 //! This adapts Arnold et al. (2026), "Betting on Bets", to paired temporal-exposure

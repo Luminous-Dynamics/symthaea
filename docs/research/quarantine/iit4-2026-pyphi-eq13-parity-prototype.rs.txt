@@ -1,3 +1,31 @@
+# IIT4-2026 PyPhi Eq13 parity prototype — quarantined 2026-12-16
+
+This file is preserved from the original path:
+
+`crates/core/symthaea-iit/tests/pyphi_iit4_2026_intrinsic_information_parity.rs`
+
+Original addition commit: `637e0093ab4f39bd8e264b2b50c987e932844206` (2026-11-02), commit message:
+`test(iit): add dense and sparse IIT4-2026 PyPhi Eq13 parity`.
+
+## Why it is quarantined
+
+The test imports `symthaea_iit::{BinaryCausalModel, Iit4SystemState, SparseBinaryCausalModel, SparseMechanismCpt, SystemPhiError}`. Repository-wide code search found these symbols only in this test. Git history for `crates/core/symthaea-iit/Cargo.toml` and `crates/core/symthaea-iit/src/lib.rs` contains no commits. The directory has no crate manifest or implementation, so Cargo cannot build it and this file has never been an executable integration test.
+
+It is preserved as a research/acceptance-contract artifact, not represented as a passing or runnable test. It must not be cited as validated IIT4 implementation evidence.
+
+## Reactivation gate
+
+Before this becomes an executable test again:
+
+1. Implement and review the intended `symthaea-iit` crate API, or map each asserted behavior to a real owning crate with an explicit design decision.
+2. Pin the PyPhi version and the reference fixture-generation artifact.
+3. Restore the file as a Cargo integration test under a real crate with a manifest and CI target.
+4. Run the dense and sparse parity tests against the exact PyPhi fixture and report each numerical tolerance.
+5. Keep the claim ceiling explicit: Eq. 13 intrinsic-information operand parity is not full IIT4 MIP selection or complete system-Phi parity.
+
+The source follows below unchanged from the original committed test.
+
+```rust
 // Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Differential IIT 4.0 (2026) intrinsic-information primitive parity.
@@ -178,3 +206,5 @@ fn dense_and_sparse_reject_non_maximizing_fixed_cause_or_effect_states() {
         })
     ));
 }
+
+```

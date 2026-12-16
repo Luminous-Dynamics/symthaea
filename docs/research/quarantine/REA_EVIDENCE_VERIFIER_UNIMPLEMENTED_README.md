@@ -1,3 +1,6 @@
+> **Unimplemented prototype (2026-12-16).** Original path: `crates/domains/symthaea-rea-evidence-verifier/README.md`. Directory contains only README; the README's cargo commands refer to a package with no manifest, src, tests or CLI. Its workflow would invoke failing Cargo commands.
+> The commands below are not currently runnable; this file is retained as an implementation specification only.
+
 # Symthaea REA Evidence Verifier
 
 A small Rust CLI for independently checking a downloaded Unblob provider-smoke evidence bundle. It performs no network calls and never executes recovered firmware.

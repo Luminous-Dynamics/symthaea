@@ -1,3 +1,12 @@
+# Archived workflow source — 2026-12-16
+
+Original path: `.github/workflows/rea-evidence-receipt.yml`
+
+Workflow runs cargo fmt/test for the absent symthaea-rea-evidence-verifier package. Keep the original workflow as a record, but do not leave a guaranteed failing gate enabled for a nonexistent implementation.
+
+The workflow is disabled because its target package does not exist. Source preserved below:
+
+```yaml
 name: REA Evidence Receipt Verifier
 on:
   pull_request:
@@ -35,3 +44,4 @@ jobs:
         run: cargo fmt --check --package symthaea-rea-evidence-verifier
       - name: Unit and negative-control tests
         run: cargo test -p symthaea-rea-evidence-verifier
+```
