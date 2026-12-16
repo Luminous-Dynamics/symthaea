@@ -24,7 +24,9 @@ Before this becomes an executable test again:
 5. Keep the claim ceiling explicit: Eq. 13 intrinsic-information operand parity is not full IIT4 MIP selection or complete system-Phi parity.
 
 The source follows below unchanged from the original committed test.
-\n```rust\n// Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
+
+```rust
+// Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
 // SPDX-License-Identifier: AGPL-3.0-or-later
 //! Differential IIT 4.0 (2026) intrinsic-information primitive parity.
 //!
@@ -204,4 +206,5 @@ fn dense_and_sparse_reject_non_maximizing_fixed_cause_or_effect_states() {
         })
     ));
 }
-\n```\n
+
+```
