@@ -45,7 +45,7 @@ impl MemoryRecordPayload {
         match self {
             Self::Observation(observation) => observation
                 .validate_identity()
-                .map_err(|error| MemoryContractError::InvalidObservation(error.to_string())),
+                .map_err(|error| MemoryContractError::InvalidObservation(format!("{error:?}"))),
             Self::MeaningHypothesis(hypothesis) => {
                 validate_non_empty("hypothesis.id", &hypothesis.id)?;
                 if !hypothesis.confidence.is_finite()
@@ -101,6 +101,14 @@ pub struct EvidenceLinkedMemoryRecord {
 }
 
 impl EvidenceLinkedMemoryRecord {
+    /// Initial materialized state for replaying lifecycle events.
+    pub fn initial_lifecycle_state(&self) -> MemoryLifecycleState {
+        match self.initial_state {
+            InitialMemoryState::Staged => MemoryLifecycleState::Staged,
+            InitialMemoryState::Retained => MemoryLifecycleState::Retained,
+        }
+    }
+
     pub fn validate(&self) -> Result<(), MemoryContractError> {
         if self.schema_version != MEMORY_RECORD_SCHEMA_VERSION {
             return Err(MemoryContractError::UnsupportedSchemaVersion {
@@ -329,7 +337,22 @@ mod tests {
 
     #[test]
     fn content_addressed_observation_record_validates() {
-        assert!(record().validate().is_ok());
+        let value = record();
+        assert_eq!(value.initial_lifecycle_state(), MemoryLifecycleState::Staged);
+        assert!(value.validate().is_ok());
+    }
+
+    #[test]
+    fn unsupported_schema_versions_fail_closed() {
+        let mut value = record();
+        value.schema_version = MEMORY_RECORD_SCHEMA_VERSION + 1;
+        assert_eq!(
+            value.validate(),
+            Err(MemoryContractError::UnsupportedSchemaVersion {
+                expected: MEMORY_RECORD_SCHEMA_VERSION,
+                actual: MEMORY_RECORD_SCHEMA_VERSION + 1,
+            })
+        );
     }
 
     #[test]
