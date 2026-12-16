@@ -481,13 +481,73 @@ impl SocialCoherence {
         }
     }
 
-    /// Record a directed social forecast and its subsequently observed outcome.
+    /// Issue a directed social forecast before its outcome is observed.
     ///
-    /// The forecaster and target are separate identities: "self" forecasting a
-    /// peer is not the same record as that peer forecasting someone else.
-    /// Scope must be explicit and versioned (for example, "navigation/v2").
-    /// This measures predictive calibration only; it does not update relationship
-    /// trust, establish evidence independence, or grant cooperation authority.
+    /// The caller must supply a genuine event probability from a forecasting
+    /// model. Do not derive this from MentalModel.confidence, relationship trust,
+    /// or the heuristic confidence returned by predict_response().
+    pub fn issue_social_forecast(
+        &mut self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        forecast_probability: f64,
+    ) -> Result<(), CalibrationError> {
+        self.prediction_calibration.issue_forecast(
+            forecaster_id,
+            target_id,
+            scope,
+            evaluation_unit_id,
+            forecast_probability,
+        )
+    }
+
+    /// Resolve one previously issued forecast against a unique outcome-evidence reference.
+    ///
+    /// The caller is responsible for authenticating and independently verifying
+    /// the referenced outcome evidence. A reference is required and cannot be
+    /// reused within the same directed forecaster-target-scope ledger.
+    pub fn resolve_social_forecast(
+        &mut self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+        occurred: bool,
+        outcome_evidence_ref: &str,
+    ) -> Result<(), CalibrationError> {
+        self.prediction_calibration.resolve_forecast(
+            forecaster_id,
+            target_id,
+            scope,
+            evaluation_unit_id,
+            occurred,
+            outcome_evidence_ref,
+        )
+    }
+
+    /// Return the evidence reference for one resolved social forecast.
+    #[must_use]
+    pub fn social_forecast_evidence_ref(
+        &self,
+        forecaster_id: &str,
+        target_id: &str,
+        scope: &str,
+        evaluation_unit_id: &str,
+    ) -> Option<&str> {
+        self.prediction_calibration.resolution_evidence_ref(
+            forecaster_id,
+            target_id,
+            scope,
+            evaluation_unit_id,
+        )
+    }
+
+    /// Import a forecast and resolved outcome atomically from a validated archive.
+    ///
+    /// New live runtime callers should use issue_social_forecast followed by
+    /// resolve_social_forecast so ordering and outcome-evidence references are retained.
     pub fn record_social_forecast_outcome(
         &mut self,
         forecaster_id: &str,
@@ -820,6 +880,60 @@ mod tests {
             ),
             Err(CalibrationError::ScopeCapacityExceeded)
         );
+    }
+
+    #[test]
+    fn social_forecast_lifecycle_records_only_evidence_backed_resolutions() {
+        let mut sc = SocialCoherence::default();
+        sc.issue_social_forecast(
+            "self",
+            "peer",
+            "negotiation/v1",
+            "round-7",
+            0.8,
+        )
+        .unwrap();
+
+        assert!(
+            sc.social_forecast_calibration("self", "peer", "negotiation/v1")
+                .is_none()
+        );
+
+        assert_eq!(
+            sc.resolve_social_forecast(
+                "self",
+                "peer",
+                "negotiation/v1",
+                "round-7",
+                true,
+                "",
+            ),
+            Err(CalibrationError::EmptyOutcomeEvidenceRef)
+        );
+        sc.resolve_social_forecast(
+            "self",
+            "peer",
+            "negotiation/v1",
+            "round-7",
+            true,
+            "sha256:outcome-round-7",
+        )
+        .unwrap();
+
+        let summary = sc
+            .social_forecast_calibration("self", "peer", "negotiation/v1")
+            .unwrap();
+        assert_eq!(summary.observations, 1);
+        assert_eq!(
+            sc.social_forecast_evidence_ref(
+                "self",
+                "peer",
+                "negotiation/v1",
+                "round-7",
+            ),
+            Some("sha256:outcome-round-7")
+        );
+        assert!(sc.get_relationship("peer").is_none());
     }
 
     #[test]
