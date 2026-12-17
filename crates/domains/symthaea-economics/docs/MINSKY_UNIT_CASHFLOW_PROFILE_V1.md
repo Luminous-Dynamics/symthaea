@@ -61,7 +61,7 @@ The v1 candidate rules are:
 
 A positive support source is sufficient to preserve a *candidate* Minsky Ponzi-finance disposition even when other support channels are unobserved; those missing channels remain in `missing_coordinates`. A principal gap with zero interest due cannot produce a Ponzi-finance disposition in this profile.
 
-The classifier records both cash-after-interest and cash-after-total-debt-service. It also records the principal gap before refinancing, the principal refinancing amount, known interest-support amount and support-evidence completeness. It does not silently treat refinancing as operating cash flow.
+The classifier records cash-after-interest and cash-after-total-debt-service, the principal gap before refinancing, the residual principal gap after the evidenced rollover, the known interest-support amount, support-evidence completeness, and the residual interest gap when all support channels are observed. It does not silently treat refinancing as operating cash flow or hide a partial funding gap.
 
 ## 4. Critical non-equivalences
 
@@ -105,6 +105,7 @@ The unit test corpus includes:
 - zero interest with principal rollover: not Ponzi-finance;
 - sovereign and financial institution: unsupported under v1;
 - currency/unit scaling and exact period/currency identity;
+- partial principal refinancing and partial interest support preserve their residual uncovered gaps;
 - invalid negative obligations, malformed currency token and arithmetic overflow.
 
 The hidden-oracle separation and source-independence corpus in #5607 remain a separate qualification layer. This module's unit tests are not that complete oracle tournament.
