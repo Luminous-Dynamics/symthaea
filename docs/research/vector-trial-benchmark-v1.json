@@ -1,0 +1,279 @@
+{
+  "programme_id": "VECTOR-TRIAL-001",
+  "schema_version": "1.0.0",
+  "status": "evidence_protocol_proposed_not_locally_evaluated",
+  "mechanism_classes": [
+    {
+      "id": "wolbachia_population_replacement",
+      "persistence_model": "population establishment and persistence",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "wolbachia_iit_sit_suppression",
+      "persistence_model": "operational suppression with quality and continuity requirements",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "conventional_sit",
+      "persistence_model": "programme-dependent suppression",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "larval_source_management",
+      "persistence_model": "habitat coverage and seasonal regeneration",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "irs_and_insecticide_treated_nets",
+      "persistence_model": "coverage, adherence, residual efficacy and resistance",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "registered_biological_or_chemical_control",
+      "persistence_model": "product- and context-specific",
+      "epidemiological_endpoint_required": true
+    },
+    {
+      "id": "surveillance_and_prevention",
+      "persistence_model": "timely data and response continuity",
+      "epidemiological_endpoint_required": true
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "human_epidemiology",
+      "primary": true,
+      "metrics": [
+        "incidence_rate",
+        "absolute_rate_difference",
+        "relative_effect",
+        "severe_disease",
+        "hospitalization",
+        "diagnostic_coverage",
+        "testing_volume",
+        "serotype_distribution"
+      ]
+    },
+    {
+      "id": "pathogen_vector",
+      "primary": false,
+      "metrics": [
+        "vector_infection_prevalence",
+        "validated_infectiousness",
+        "serotype_genotype_distribution",
+        "assay_sensitivity",
+        "assay_specificity"
+      ]
+    },
+    {
+      "id": "entomology",
+      "primary": false,
+      "metrics": [
+        "species_specific_abundance_per_effort",
+        "species_composition",
+        "seasonality",
+        "resting_biting_behaviour",
+        "habitat",
+        "insecticide_resistance",
+        "immigration_rebound"
+      ]
+    },
+    {
+      "id": "intervention_process",
+      "primary": false,
+      "metrics": [
+        "coverage",
+        "fidelity",
+        "quality_assurance",
+        "persistence",
+        "interruption",
+        "maintenance_burden",
+        "concurrent_intervention"
+      ]
+    },
+    {
+      "id": "non_target_ecology",
+      "primary": false,
+      "metrics": [
+        "sentinel_taxa_abundance",
+        "sentinel_taxa_detection_probability",
+        "aquatic_terrestrial_invertebrate_outcomes",
+        "ecosystem_function",
+        "sampling_effort",
+        "missingness"
+      ]
+    },
+    {
+      "id": "operations_equity",
+      "primary": false,
+      "metrics": [
+        "total_cost",
+        "cost_per_protected_person_year",
+        "staff_burden",
+        "supply_reliability",
+        "geographic_coverage",
+        "community_acceptability",
+        "grievance_resolution",
+        "benefit_burden_distribution"
+      ]
+    }
+  ],
+  "study_designs": [
+    "cluster_randomized_trial",
+    "controlled_interrupted_time_series",
+    "matched_area",
+    "before_after_control_impact",
+    "stepped_implementation"
+  ],
+  "required_design_fields": [
+    "allocation_unit",
+    "clinical_observation_unit",
+    "entomological_sampling_unit",
+    "ecological_sentinel_unit",
+    "pre_intervention_baseline",
+    "comparison_area",
+    "case_definition",
+    "diagnostic_coverage",
+    "seasonality",
+    "serotype",
+    "concurrent_interventions",
+    "human_mobility",
+    "vector_movement",
+    "spillover_assumption",
+    "missingness",
+    "intention_to_treat_estimand"
+  ],
+  "candidate_benchmarks": {
+    "study_mechanism_classification_complete": 1,
+    "clinical_estimate_reporting_complete": 1,
+    "explicit_interference_status_complete": 1,
+    "nominal_95_interval_coverage_min": 0.9,
+    "nominal_95_interval_coverage_max": 0.98,
+    "external_calibration_slope_min": 0.9,
+    "external_calibration_slope_max": 1.1,
+    "target_followup_months_min": 24,
+    "target_followup_note": "proposed floor only; adapt to mechanism and pathogen cycle; does not imply universal adequacy",
+    "clinical_superiority": "require a prespecified clinically meaningful absolute benefit over local standard of care with uncertainty"
+  },
+  "reference_ladder": [
+    {
+      "id": "B0",
+      "name": "local pre-intervention seasonal baseline"
+    },
+    {
+      "id": "B1",
+      "name": "local standard-of-care portfolio and implementation quality"
+    },
+    {
+      "id": "B2",
+      "name": "intervention-specific entomological/pathogen intermediates"
+    },
+    {
+      "id": "B3",
+      "name": "clinical epidemiological evaluation"
+    },
+    {
+      "id": "B4",
+      "name": "durability, rebound and operational costs"
+    },
+    {
+      "id": "B5",
+      "name": "non-target ecology and equity"
+    },
+    {
+      "id": "B6",
+      "name": "integrated portfolio decision comparison with all critical outcomes exposed"
+    }
+  ],
+  "synthetic_negative_controls": [
+    {
+      "id": "trap_to_clinical_overclaim",
+      "expected": "abundance reduction without disease-incidence evidence cannot satisfy clinical benefit"
+    },
+    {
+      "id": "diagnostic_coverage_shift",
+      "expected": "fewer positive cases due to reduced testing must not be misclassified as disease reduction"
+    },
+    {
+      "id": "cluster_spillover",
+      "expected": "cross-boundary human or vector movement is explicitly represented"
+    },
+    {
+      "id": "inter_epidemic_attenuation",
+      "expected": "time-varying effectiveness cannot be hidden in pooled average"
+    },
+    {
+      "id": "persistence_decline",
+      "expected": "initial establishment does not substitute for long-term persistence"
+    },
+    {
+      "id": "residual_disease",
+      "expected": "residual transmission / serotypes prohibit elimination claim"
+    },
+    {
+      "id": "non_target_unmeasured",
+      "expected": "missing sentinel effort is unknown, not zero impact"
+    },
+    {
+      "id": "co_intervention_confounding",
+      "expected": "concurrent interventions and resistance status are included"
+    },
+    {
+      "id": "post_intervention_rebound",
+      "expected": "rebound and immigration are separate from initial efficacy"
+    },
+    {
+      "id": "mechanism_conflation",
+      "expected": "replacement and suppression estimates never pool by default"
+    }
+  ],
+  "study_sources": [
+    {
+      "id": "YOGYAKARTA-2026-LONG-TERM",
+      "design": "prospective enhanced surveillance / matched untreated cities",
+      "mechanism": "wMel_population_replacement",
+      "doi": "10.1038/s41591-026-04764-1",
+      "status": "published",
+      "transfer_limit": "Yogyakarta, Indonesia; residual transmission remains; not causal randomization"
+    },
+    {
+      "id": "SINGAPORE-2026-IIT-SIT-RCT",
+      "design": "cluster_randomized_trial",
+      "mechanism": "wAlbB_male_only_IIT_SIT_suppression",
+      "doi": "10.1016/j.ebiom.2026.106476",
+      "status": "published",
+      "transfer_limit": "Singapore 15 clusters; time-varying effect; suppression mechanism not replacement"
+    },
+    {
+      "id": "AEDES-LIVING-REVIEW-2026",
+      "design": "living_systematic_review_meta_analysis",
+      "mechanism": "multiple_stratified",
+      "url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC13827822/",
+      "status": "published",
+      "transfer_limit": "mixed study designs; high proportion non-randomized; very-low certainty in over half GRADE assessments"
+    },
+    {
+      "id": "WOLBACHIA-CRITICAL-PERSPECTIVE-2026",
+      "design": "critical_perspective",
+      "mechanism": "wMel_replacement",
+      "doi": "10.1080/23744235.2026.2668001",
+      "status": "published_perspective",
+      "transfer_limit": "argument for reassessment; not itself a randomized effectiveness estimate"
+    },
+    {
+      "id": "SA-NATIONAL-VECTOR-STRATEGY-2023-2027",
+      "design": "national_strategy",
+      "mechanism": "multi_intervention",
+      "url": "https://www.health.gov.za/wp-content/uploads/2024/07/National-Vector-Control-Strategy-2023-2027-signed.pdf",
+      "status": "policy_baseline",
+      "transfer_limit": "published in 2023; current 2026 provincial capacity requires refresh"
+    }
+  ],
+  "safety_and_claim_ceiling": [
+    "No release parameters or operational deployment instructions.",
+    "No gene-drive or self-propagating genetic field-release design.",
+    "No blanket mosquito-eradication objective.",
+    "No disease-reduction claim from trap-count reduction alone.",
+    "No ecological-safety claim without non-target measurement."
+  ]
+}
