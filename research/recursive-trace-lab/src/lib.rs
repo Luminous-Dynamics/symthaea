@@ -430,10 +430,10 @@ where
                     .fold(f64::NEG_INFINITY, f64::max);
 
                 if !probability.is_finite()
-                    || probability < -TRACE_TOLERANCE
-                    || probability > 1.0 + TRACE_TOLERANCE
-                    || minimum_entry < -TRACE_TOLERANCE
-                    || maximum_entry > 1.0 + TRACE_TOLERANCE
+                    || probability < 0.0
+                    || probability > 1.0
+                    || minimum_entry < 0.0
+                    || maximum_entry > 1.0
                 {
                     return Err(TraceError::InvalidFirstHitDistribution {
                         row: state,
