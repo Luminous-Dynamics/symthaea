@@ -12,6 +12,8 @@
     "title",
     "capability_scope",
     "source_lineage",
+    "subject_identity",
+    "capability_ledger_binding",
     "tool_dependencies",
     "procedure",
     "test_suite",
@@ -66,6 +68,50 @@
           "last_checked_at": { "type": "string", "format": "date-time" },
           "lineage_group": { "type": "string", "minLength": 1 }
         }
+      }
+    },
+    "subject_identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_commit", "source_tree", "configuration_sha256", "evaluation_profile_sha256"],
+      "properties": {
+        "source_commit": { "type": "string", "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$" },
+        "source_tree": { "type": "string", "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$" },
+        "configuration_sha256": { "$ref": "#/$defs/sha256" },
+        "evaluation_profile_sha256": { "$ref": "#/$defs/sha256" },
+        "model_data_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "capability_ledger_binding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "claim_sha256",
+        "first_event_sequence",
+        "last_event_sequence",
+        "qualification_policy_sha256",
+        "evaluator_identity",
+        "evaluator_revision",
+        "event_chain_root_sha256",
+        "forecast_count",
+        "resolved_count",
+        "held_out_count",
+        "transfer_count"
+      ],
+      "properties": {
+        "claim_id": { "type": "string", "minLength": 1 },
+        "claim_sha256": { "$ref": "#/$defs/sha256" },
+        "first_event_sequence": { "type": "integer", "minimum": 1 },
+        "last_event_sequence": { "type": "integer", "minimum": 1 },
+        "qualification_policy_sha256": { "$ref": "#/$defs/sha256" },
+        "evaluator_identity": { "type": "string", "minLength": 1 },
+        "evaluator_revision": { "type": "string", "minLength": 1 },
+        "event_chain_root_sha256": { "$ref": "#/$defs/sha256" },
+        "forecast_count": { "type": "integer", "minimum": 0 },
+        "resolved_count": { "type": "integer", "minimum": 0 },
+        "held_out_count": { "type": "integer", "minimum": 0 },
+        "transfer_count": { "type": "integer", "minimum": 0 }
       }
     },
     "tool_dependencies": {
@@ -160,9 +206,10 @@
     "lifecycle": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["state", "checked_at", "revocation_records"],
+      "required": ["state", "freshness_status", "checked_at", "revocation_records"],
       "properties": {
-        "state": { "type": "string", "enum": ["draft", "candidate", "trusted", "stale", "quarantined", "revoked", "superseded"] },
+        "state": { "type": "string", "enum": ["proposed", "discovered", "candidate", "qualified", "restricted", "suspended", "retired"] },
+        "freshness_status": { "type": "string", "enum": ["current", "stale", "unknown"] },
         "checked_at": { "type": "string", "format": "date-time" },
         "revocation_records": {
           "type": "array",
@@ -183,12 +230,12 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "state": { "const": "revoked" } }, "required": ["state"] },
+          "if": { "properties": { "state": { "const": "suspended" } }, "required": ["state"] },
           "then": { "properties": { "revocation_records": { "minItems": 1 } } }
         },
         {
-          "if": { "properties": { "state": { "const": "superseded" } }, "required": ["state"] },
-          "then": { "required": ["superseded_by"] }
+          "if": { "properties": { "state": { "const": "qualified" } }, "required": ["state"] },
+          "then": { "properties": { "freshness_status": { "const": "current" } } }
         }
       ]
     },
