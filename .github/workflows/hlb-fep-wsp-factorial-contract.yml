@@ -2,6 +2,7 @@ name: HLB FEP-WSP Factorial Contract
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [main, research/swi-001-weight-space-introspection]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
@@ -47,6 +48,7 @@ concurrency:
 
 jobs:
   protocol-contract:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Validate four-factor protocol contract
     runs-on: ubuntu-latest
     timeout-minutes: 30
