@@ -313,3 +313,29 @@ The operator layer must be measured for overhead. Report:
 The type/effect layer is not an algorithmic SOTA claim by itself. It earns
 value only if it prevents semantic errors at low overhead and improves or
 preserves held-out control performance under matched budgets.
+
+
+## 14. Compact phase-type handoff contract
+
+The phase-type representation must preserve the factorization:
+- Q: transitions among non-target states that can reach the target;
+- B: absorption into ordered target destinations;
+- C: one-step absorption into states that can never reach the target;
+- A_s: initial transition mass from each base-state start into Q;
+- D_s: direct one-step target mass;
+- u_s: immediate one-step non-arrival mass.
+
+For non-target starts:
+- t=1: D_s;
+- t>=2: A_s Q^(t-2) B;
+- eventual target mass: D_s + A_s (I-Q)^(-1) B;
+- eventual non-arrival: u_s + A_s (I-Q)^(-1) C.
+
+For target starts, first hit is immediate at t=0 and post-hit transitions are
+not counted. Verify Q row mass + B + C = 1 and that eventual target plus
+never-arrival mass equals one.
+
+The Rust reference exposes FirstHitPhaseType and a one-pass
+destination_probabilities_through_horizon recurrence. A separate exact
+Fraction oracle checks 2,500 random kernels and 90,720 start-state instances,
+including all requested target orderings and horizons 0..7. Seed: 0xFA5E.
