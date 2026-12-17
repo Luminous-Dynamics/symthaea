@@ -21,6 +21,8 @@ The objective is not to manufacture an impressive score. It is to find the task 
 | Non-arrival handling | Closed non-target recurrent class reachable with positive probability | Missing mass reported, never silently renormalized |
 | Belief handoff | Mix first-hit rows using a declared base-state belief | Matches direct mixture within numerical tolerance |
 | Stationarity | Compare stationary distribution and trace restriction where theorem assumptions hold | Verify theorem-specific mapping; do not assume for reducible/non-unique cases |
+| Strong lumpability | Partition states and compare transition mass into every block | Exact quotient only if every within-block row agrees |
+| Non-lumpability negative control | Perturb one state's transition mass to a destination block | Explicit rejection; never pick an arbitrary representative row |
 
 ## B. Numerical and systems performance
 
@@ -97,3 +99,8 @@ The engine now exposes a finite-horizon joint first-return kernel K(i,j,t), not 
 - for irreducible finite fixtures, the trace stationary distribution equals the base stationary distribution restricted to the observer window and renormalized.
 
 The independent exact-rational property oracle now checks stationary restriction and joint destination-duration mass across the 250 seeded random kernels, plus exact color-chain and geometric-tail fixtures.
+
+
+## H. Exact state-aggregation baseline
+
+The Rust `quotient` operator is an exact strong-lumpability baseline. Compare observer-frame selection based on first-return trace against this quotient operation and against approximate partitions with formal error bounds. A return window changes the time index; a quotient changes state identity at each original time step. These are distinct tasks and their costs must not be conflated.
