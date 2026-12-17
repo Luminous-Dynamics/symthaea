@@ -21,6 +21,16 @@ The first vertical slice should use a finite, known-answer decision world with:
 
 Synthetic known-answer episodes are deliberately the first stage. They test wiring and separation of responsibilities, not the accuracy of a biological, physical or external scientific claim.
 
+A public candidate-visible fixture is now committed at `docs/research/discovery-assurance/fixtures/branch-unlock-v1/`:
+- candidate_bundle.json provides four possible hypotheses, a public terminal-loss table, exact action-offer payload digests, branch-dependent action permissions, nuisance outcomes and component-wise budgets;
+- research_state.json, evidence_prefix.json and source_manifest.json bind the synthetic public evidence context;
+- method_spec.json, output_schema.json, scoring_protocol.json and stopping_rule.json bind the declared procedure and result contract;
+- episode_manifest.json binds the candidate packet bytes, public context, method, output schema, scoring/stopping rules and resource envelope.
+
+The nuisance action has four equally likely outcomes but the same probability distribution and surviving hypothesis support under every hypothesis: its outcome entropy is two bits, but its mutual information about the hypothesis is zero. The branch probe separates two support sets; only the corresponding branch-specific resolving offer becomes available. The public loss table makes one follow-up decision-relevant after the branch probe.
+
+The manifest's sealed-goal/rubric/split digests are explicitly **placeholder commitments**. Their preimages are not in the public PR or fixture directory; no evaluator custody, hidden-truth service or adjudication is established here. The fixture tests the public contract and hashes only.
+
 ## 2. Existing owner map and current evidence
 
 | Contract / owner | Existing implementation or draft | Exact evidence observed | Remaining boundary |
@@ -141,14 +151,14 @@ All thresholds are prospective; the first known-answer synthetic episode qualifi
 
 ## 7. Exact status of the current composition PR
 
-PR #14525 (head be9886ec7f4976fcda678849419d5383ddb72a0f) is open, ready for review and not merged. At the latest exact-head read:
-- Discovery Evaluation Contract run #92 (50145318512) queued;
-- full CI run #70551 (50145318250) queued;
-- Workflow Syntax run #31796 (50145318385) queued.
-- The preceding exact head's PR Governance / Showroom records were pending; these were not reported as passes for the current head.
-- Symthaea Benchmark Suite remains skipped.
+PR #14525 (head b264367eac3049c4a133cb8aa438b260145fb95f) is open, ready for review and not merged. At the latest exact-head read:
+- Discovery Evaluation Contract run #96 (50146472220) queued;
+- full CI run #70569 (50146472149) pending;
+- Workflow Syntax run #31808 (50146472196) queued;
+- PR Governance run #62662 and Showroom Integrity run #39959 queued;
+- Symthaea Benchmark Suite skipped.
 
-The branch contains 85 authored test functions at the prior count, but that does not establish that they all pass. The earlier 31/31 local test result applies only to an earlier schema/paired-validator snapshot. The latest contract and full-CI workflows must finish against this exact head before qualification.
+The branch contains 96 authored test functions across six modules. This is a source/test census, not a pass result. The earlier 31/31 local test result applies only to an earlier schema/paired-validator snapshot. The latest contract and full-CI workflows must finish against this exact head before qualification.
 
 ## 8. What is still missing before claiming end-to-end discovery
 
