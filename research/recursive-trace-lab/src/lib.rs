@@ -902,6 +902,47 @@ mod tests {
     }
 
     #[test]
+    fn trace_stationary_distribution_is_restricted_base_stationary_law() {
+        let chain = MarkovKernel::new(
+            vec![0, 1, 2, 3],
+            vec![
+                vec![0.40, 0.20, 0.10, 0.30],
+                vec![0.10, 0.50, 0.20, 0.20],
+                vec![0.20, 0.10, 0.40, 0.30],
+                vec![0.25, 0.25, 0.25, 0.25],
+            ],
+        ).unwrap();
+
+        // Power iteration computes the unique stationary row vector for this
+        // strictly positive fixture.
+        let n = chain.state_count();
+        let mut stationary = vec![1.0 / n as f64; n];
+        for _ in 0..20_000 {
+            let mut next = vec![0.0; n];
+            for i in 0..n {
+                for j in 0..n {
+                    next[j] += stationary[i] * chain.transitions()[i][j];
+                }
+            }
+            stationary = next;
+        }
+
+        let visible = [0, 1];
+        let visible_mass: f64 = visible.iter().map(|&i| stationary[i]).sum();
+        let restricted = [
+            stationary[visible[0]] / visible_mass,
+            stationary[visible[1]] / visible_mass,
+        ];
+        let traced = chain.trace(&visible).unwrap().kernel;
+        for target in 0..2 {
+            let next_mass = (0..2)
+                .map(|source| restricted[source] * traced.transitions()[source][target])
+                .sum::<f64>();
+            assert!((next_mass - restricted[target]).abs() < 1.0e-11);
+        }
+    }
+
+    #[test]
     fn preserves_trace_tower_for_nested_windows() {
         let chain = MarkovKernel::new(
             vec![0, 1, 2, 3],
