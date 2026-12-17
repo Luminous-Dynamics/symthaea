@@ -189,9 +189,125 @@ def validate_event(
             fail(f"{context}: supersession cites a future replacement")
 
 
+def lifecycle_states_as_of(
+    records: dict[str, dict[str, Any]],
+    events: list[dict[str, Any]],
+    known_at: datetime,
+    context: str,
+) -> tuple[dict[str, str], set[tuple[str, str]], dict[str, str]]:
+    """Replay lifecycle transitions available at the query knowledge-time."""
+    states = {
+        record_id: record.get("initial_state", "").lower()
+        for record_id, record in records.items()
+    }
+    if any(state not in {"staged", "retained"} for state in states.values()):
+        fail(f"{context}: initial_state must be staged or retained")
+
+    active_conflicts: set[tuple[str, str]] = set()
+    replacements: dict[str, str] = {}
+    event_ids: set[str] = set()
+    last_event_time: dict[str, datetime] = {}
+
+    for index, event in enumerate(events):
+        event_context = f"{context}.lifecycle_events[{index}]"
+        event_id = event.get("event_id")
+        if not isinstance(event_id, str) or not event_id.strip():
+            fail(f"{event_context}: event_id is required")
+        if event_id in event_ids:
+            fail(f"{event_context}: duplicate event_id {event_id}")
+        event_ids.add(event_id)
+
+        target_id = event["target_record_id"]
+        event_time = parse_time(event["recorded_at"], f"{event_context}.recorded_at")
+        previous = last_event_time.get(target_id)
+        if previous is not None and event_time < previous:
+            fail(f"{event_context}: target lifecycle log is out of append order")
+        last_event_time[target_id] = event_time
+        transition = event["transition"]
+        kind = transition["kind"]
+
+        if event_time > known_at:
+            continue
+
+        current = states[target_id]
+        if kind == "retain":
+            if current != "staged":
+                fail(f"{event_context}: retain is invalid from {current}")
+            states[target_id] = "retained"
+        elif kind == "contest":
+            if current not in {"staged", "retained", "contested"}:
+                fail(f"{event_context}: contest is invalid from {current}")
+            conflict_id = transition["conflicting_record_id"]
+            states[target_id] = "contested"
+            active_conflicts.add(tuple(sorted((target_id, conflict_id))))
+        elif kind == "resolve_conflict":
+            if current != "contested":
+                fail(f"{event_context}: resolve_conflict requires contested state")
+            states[target_id] = "retained"
+            active_conflicts = {
+                pair for pair in active_conflicts if target_id not in pair
+            }
+        elif kind == "supersede":
+            if current not in {"staged", "retained", "contested"}:
+                fail(f"{event_context}: supersede is invalid from {current}")
+            replacement_id = transition["replacement_record_id"]
+            states[target_id] = "superseded"
+            replacements[target_id] = replacement_id
+            active_conflicts = {
+                pair for pair in active_conflicts if target_id not in pair
+            }
+        elif kind == "retract":
+            if current not in {"staged", "retained", "contested"}:
+                fail(f"{event_context}: retract is invalid from {current}")
+            states[target_id] = "retracted"
+            active_conflicts = {
+                pair for pair in active_conflicts if target_id not in pair
+            }
+        elif kind == "expire":
+            if current not in {"staged", "retained", "contested"}:
+                fail(f"{event_context}: expire is invalid from {current}")
+            states[target_id] = "expired"
+            active_conflicts = {
+                pair for pair in active_conflicts if target_id not in pair
+            }
+
+    # A conflict is active only while both claims remain capable of being
+    # current. A superseded/retracted/expired side cannot keep a live conflict.
+    active_conflicts = {
+        pair
+        for pair in active_conflicts
+        if states.get(pair[0]) in {"staged", "retained", "contested"}
+        and states.get(pair[1]) in {"staged", "retained", "contested"}
+    }
+    return states, active_conflicts, replacements
+
+
+def record_is_valid_at(
+    record: dict[str, Any],
+    valid_at: datetime,
+    context: str,
+) -> bool:
+    interval = record["valid_time"]
+    start = (
+        parse_time(interval["valid_from"], f"{context}.valid_from")
+        if interval.get("valid_from")
+        else None
+    )
+    end = (
+        parse_time(interval["valid_until"], f"{context}.valid_until")
+        if interval.get("valid_until")
+        else None
+    )
+    return not (
+        (start is not None and start > valid_at)
+        or (end is not None and valid_at >= end)
+    )
+
+
 def validate_query(
     query: dict[str, Any],
     known_records: dict[str, dict[str, Any]],
+    lifecycle_events: list[dict[str, Any]],
     context: str,
 ) -> None:
     valid_at = parse_time(query.get("valid_at"), f"{context}.valid_at")
@@ -216,7 +332,7 @@ def validate_query(
         ("evidence_record_ids", evidence),
         ("conflict_record_ids", conflicts),
     ):
-        values = require_string_list(values, f"{context}.{field}")
+        require_string_list(values, f"{context}.{field}")
         for record_id in values:
             record = known_records.get(record_id)
             if record is None:
@@ -224,21 +340,83 @@ def validate_query(
             record_time = parse_time(record["recorded_at"], f"{context}.{record_id}")
             if record_time > known_at:
                 fail(f"{context}: expected result leaks future knowledge {record_id}")
-            interval = record["valid_time"]
-            start = (
-                parse_time(interval["valid_from"], f"{context}.{record_id}.valid_from")
-                if interval.get("valid_from")
-                else None
+            if field != "conflict_record_ids" and not record_is_valid_at(
+                record, valid_at, f"{context}.{record_id}"
+            ):
+                fail(f"{context}: expected record {record_id} is not valid at query time")
+
+    states, active_conflicts, replacements = lifecycle_states_as_of(
+        known_records, lifecycle_events, known_at, context
+    )
+
+    if status == "supported":
+        if not supports or not evidence:
+            fail(f"{context}: supported answers require claim and evidence IDs")
+        for support_id in supports:
+            support = known_records[support_id]
+            state = states[support_id]
+            if state in {"staged", "contested", "retracted", "expired"}:
+                fail(f"{context}: {support_id} cannot support an answer from {state}")
+            if state == "superseded":
+                replacement_id = replacements.get(support_id)
+                replacement = known_records.get(replacement_id or "")
+                if replacement is None:
+                    fail(f"{context}: superseded claim {support_id} has no replacement")
+                if record_is_valid_at(
+                    replacement, valid_at, f"{context}.{replacement_id}"
+                ):
+                    fail(
+                        f"{context}: superseded claim {support_id} was replaced "
+                        f"for this valid-time by {replacement_id}"
+                    )
+            payload = support["payload"]
+            if payload.get("kind") != "meaning_hypothesis":
+                fail(f"{context}: support_record_id {support_id} is not a claim")
+            support_evidence = set(support["evidence_ids"])
+            hypothesis = payload
+            support_evidence.intersection_update(hypothesis["supporting_evidence"])
+            if not support_evidence.intersection(evidence):
+                fail(
+                    f"{context}: support record {support_id} does not ground "
+                    "any expected evidence_record_id"
+                )
+        for evidence_id in evidence:
+            if known_records[evidence_id]["payload"].get("kind") != "observation":
+                fail(f"{context}: evidence_record_id {evidence_id} is not an observation")
+        if conflicts:
+            fail(f"{context}: supported answer cannot also declare conflict_record_ids")
+        for support_id in supports:
+            if any(support_id in pair for pair in active_conflicts):
+                fail(f"{context}: supported record {support_id} remains contested")
+
+    elif status == "contested":
+        if supports or evidence or len(conflicts) < 2:
+            fail(f"{context}: contested answers require a conflict pair and no support")
+        conflict_set = set(conflicts)
+        matching = [
+            pair
+            for pair in active_conflicts
+            if set(pair).issubset(conflict_set)
+            and all(
+                states.get(record_id) in {"staged", "retained", "contested"}
+                and record_is_valid_at(
+                    known_records[record_id],
+                    valid_at,
+                    f"{context}.{record_id}",
+                )
+                for record_id in pair
             )
-            end = (
-                parse_time(interval["valid_until"], f"{context}.{record_id}.valid_until")
-                if interval.get("valid_until")
-                else None
+            and all(
+                parse_time(known_records[record_id]["recorded_at"], context) <= known_at
+                for record_id in pair
             )
-            if start is not None and start > valid_at:
-                fail(f"{context}: expected record {record_id} is not yet valid")
-            if end is not None and valid_at >= end:
-                fail(f"{context}: expected record {record_id} has expired")
+        ]
+        if not matching:
+            fail(f"{context}: expected contested status has no live conflict at known_at")
+
+    elif status == "unknown":
+        if supports or evidence or conflicts:
+            fail(f"{context}: unknown answers must not claim support or conflicts")
 
 
 def main() -> int:
@@ -282,7 +460,12 @@ def main() -> int:
             event_count += 1
 
         for index, query in enumerate(case.get("queries", [])):
-            validate_query(query, known_records, f"{case_id}.queries[{index}]")
+            validate_query(
+                query,
+                known_records,
+                case.get("lifecycle_events", []),
+                f"{case_id}.queries[{index}]",
+            )
             query_count += 1
 
     actual = {
