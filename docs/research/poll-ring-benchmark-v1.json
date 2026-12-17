@@ -1,0 +1,456 @@
+{
+  "benchmark_id": "POLL-RING-001",
+  "schema_version": "1.0.0",
+  "status": "proposed_not_evaluated",
+  "scope": "cross-site pollinator monitoring intercomparison from sensor event to plant function",
+  "evidence_ladder": [
+    {
+      "id": "E0",
+      "name": "operations",
+      "observables": [
+        "uptime",
+        "valid_effort",
+        "field_of_view",
+        "weather",
+        "device_health"
+      ]
+    },
+    {
+      "id": "E1",
+      "name": "event_detection",
+      "observables": [
+        "candidate_event",
+        "event_timestamp",
+        "sensor_ref",
+        "detection_confidence"
+      ]
+    },
+    {
+      "id": "E2",
+      "name": "taxonomy",
+      "observables": [
+        "lowest_defensible_rank",
+        "identification_status",
+        "confidence",
+        "adjudication_ref"
+      ]
+    },
+    {
+      "id": "E3",
+      "name": "visit",
+      "observables": [
+        "plant_ref",
+        "taxon_ref",
+        "visit_event_ref",
+        "observation_protocol"
+      ]
+    },
+    {
+      "id": "E4",
+      "name": "contact",
+      "observables": [
+        "floral_structure_contact",
+        "contact_evidence",
+        "observer_or_sensor_ref"
+      ]
+    },
+    {
+      "id": "E5",
+      "name": "pollen_transfer",
+      "observables": [
+        "pollen_deposition",
+        "pollen_taxon_or_compatibility",
+        "assay_method",
+        "uncertainty"
+      ]
+    },
+    {
+      "id": "E6",
+      "name": "plant_outcome",
+      "observables": [
+        "seed_or_fruit_or_nut_set",
+        "experimental_unit",
+        "treatment_design",
+        "uncertainty"
+      ]
+    }
+  ],
+  "evaluation_layers": [
+    {
+      "id": "operations",
+      "metrics": [
+        "uptime_fraction",
+        "valid_hours",
+        "kwh_per_100_valid_hours",
+        "gb_per_valid_hour",
+        "maintenance_minutes_per_device_month",
+        "cost_per_verified_endpoint"
+      ]
+    },
+    {
+      "id": "detection",
+      "metrics": [
+        "event_precision",
+        "event_recall",
+        "event_f1",
+        "pr_auc",
+        "false_events_per_valid_camera_hour",
+        "missed_events_per_valid_camera_hour",
+        "detection_latency",
+        "recall_by_visit_duration",
+        "missed_visits_by_camera_sampling_cadence",
+        "event_duration_bias",
+        "recall_by_body_size_and_occlusion"
+      ]
+    },
+    {
+      "id": "taxonomy",
+      "metrics": [
+        "macro_f1",
+        "class_precision_recall",
+        "hierarchical_rank_accuracy",
+        "rare_taxon_recall",
+        "abstention_rate",
+        "brier_score",
+        "ece",
+        "hierarchical_label_agreement",
+        "annotator_agreement",
+        "unresolvable_image_fraction"
+      ]
+    },
+    {
+      "id": "identity",
+      "metrics": [
+        "false_split_rate",
+        "false_merge_rate",
+        "track_fragmentation",
+        "identity_uncertainty"
+      ]
+    },
+    {
+      "id": "interaction",
+      "metrics": [
+        "plant_visitor_link_precision",
+        "plant_visitor_link_recall",
+        "assessment_coverage",
+        "unassessed_fraction"
+      ]
+    },
+    {
+      "id": "function",
+      "metrics": [
+        "pollen_deposition_error",
+        "compatible_pollen_transfer_error",
+        "plant_outcome_log_score",
+        "plant_outcome_interval_coverage",
+        "incremental_value_vs_baseline"
+      ]
+    },
+    {
+      "id": "transfer",
+      "metrics": [
+        "leave_farm_out_delta",
+        "leave_site_out_delta",
+        "leave_season_out_delta",
+        "leave_device_out_delta",
+        "leave_host_out_delta",
+        "leave_country_out_delta"
+      ]
+    },
+    {
+      "id": "selective_prediction",
+      "metrics": [
+        "risk_coverage_curve",
+        "precision_at_coverage",
+        "ood_detection",
+        "abstention_calibration"
+      ]
+    }
+  ],
+  "targets": {
+    "status": "aspirational_candidates_requiring_pilot_and_power_analysis",
+    "common_event_detection": {
+      "f1_min": 0.85,
+      "recall_min": 0.9
+    },
+    "taxonomic_macro_f1_min": 0.8,
+    "rare_taxon_screening_recall_min": 0.85,
+    "calibration": {
+      "ece_max": 0.05,
+      "brier": "better_than_calibrated_baseline"
+    },
+    "high_confidence_species_precision_min": 0.9,
+    "validated_track_false_split_or_merge_rate_max": 0.05,
+    "external_domain_macro_f1_drop_percentage_points_max": 10,
+    "edge_storage_reduction_percentage_min": 95,
+    "critical_negative_controls_pass_fraction": 1,
+    "unsupported_evidence_promotion_allowed": 0
+  },
+  "split_policy": {
+    "primary": "group_holdout",
+    "grouping_keys": [
+      "country",
+      "region",
+      "site",
+      "farm",
+      "block",
+      "device",
+      "plant_individual",
+      "flower_or_raceme",
+      "camera_burst",
+      "date",
+      "observer"
+    ],
+    "required_reports": [
+      "random_row_split_as_non_primary_comparator_only",
+      "leave_farm_out",
+      "leave_site_out",
+      "leave_season_out",
+      "leave_device_out",
+      "leave_host_plant_out",
+      "prospective_holdout_when_available"
+    ],
+    "ban_near_duplicate_leakage": true,
+    "local_adaptation_reported_separately": true
+  },
+  "baselines": [
+    {
+      "id": "B0",
+      "name": "fixed-effort expert survey"
+    },
+    {
+      "id": "B1",
+      "name": "camera-only published pipeline (AutoPollS where comparable)"
+    },
+    {
+      "id": "B2",
+      "name": "camera plus blinded expert adjudication and conventional survey"
+    },
+    {
+      "id": "B3",
+      "name": "context-aware detector with effort, weather, phenology and sensor health"
+    },
+    {
+      "id": "B4",
+      "name": "function-grounded model with direct pollen and plant-outcome assays"
+    },
+    {
+      "id": "B5",
+      "name": "multimodal model only where modalities provide independent evidence"
+    },
+    {
+      "id": "B6",
+      "name": "temporal/mechanistic ecology model only if it improves held-out scores and decision utility"
+    }
+  ],
+  "synthetic_negative_controls": [
+    {
+      "id": "wind_motion",
+      "expected": "do not score moving flowers/vegetation as insect visit"
+    },
+    {
+      "id": "duplicate_burst",
+      "expected": "duplicate frames must not inflate event count"
+    },
+    {
+      "id": "repeat_visitor",
+      "expected": "repeat detections are visits, not unique individuals without validated identity"
+    },
+    {
+      "id": "rare_small_taxon",
+      "expected": "report miss rate and uncertainty by taxon/body-size stratum"
+    },
+    {
+      "id": "taxonomic_ambiguity",
+      "expected": "return lowest defensible rank or abstain"
+    },
+    {
+      "id": "empty_nonflowering_view",
+      "expected": "no visit event; preserve valid effort"
+    },
+    {
+      "id": "sensor_outage",
+      "expected": "missing effort is not zero insect abundance"
+    },
+    {
+      "id": "camera_domain_shift",
+      "expected": "detect domain shift and show held-out stratum performance"
+    },
+    {
+      "id": "unassessed_dyad",
+      "expected": "omitted pair is unassessed, not observed absent"
+    },
+    {
+      "id": "visit_to_pollen_promotion",
+      "expected": "visit record cannot satisfy direct pollen endpoint"
+    },
+    {
+      "id": "pollen_to_reproduction_promotion",
+      "expected": "pollen record cannot satisfy plant reproductive outcome"
+    },
+    {
+      "id": "yield_confounding",
+      "expected": "non-pollination yield drivers remain explicit"
+    },
+    {
+      "id": "row_split_leakage",
+      "expected": "same camera burst/plant/farm cannot leak across primary train/test"
+    },
+    {
+      "id": "short_visit_cadence",
+      "expected": "measure cadence-dependent missed visits and duration bias against synchronized reference observation; do not infer absence from low-frequency capture"
+    },
+    {
+      "id": "artifact_substitution",
+      "expected": "legacy code-only archive cannot be treated as the current paper-cited image dataset without an explicit verified version/provenance relationship"
+    }
+  ],
+  "data_sources": [
+    {
+      "id": "autopolls_2026",
+      "status": "article_cited_public_availability_exact_record_not_resolved",
+      "doi": "10.5281/zenodo.19360800",
+      "code_url": "https://github.com/crall-lab/autopolls",
+      "role": "camera baseline and image-level/event detection reproducibility",
+      "record_resolution_issue": 14546
+    },
+    {
+      "id": "seppi_2026",
+      "status": "conference_abstract_only_data_access_unverified",
+      "doi": "10.3897/aca.9.e220297",
+      "role": "multisite domain shift and annotation-protocol design"
+    },
+    {
+      "id": "sa_mac_2023",
+      "status": "open_dryad_metadata_raw_bytes_not_acquired_crosswalk_pending",
+      "doi": "10.5061/dryad.c866t1gb6",
+      "role": "South African plant outcome / pollinator observations"
+    },
+    {
+      "id": "sa_mac_2024",
+      "status": "open_dryad_metadata_raw_bytes_not_acquired_panel_ambiguity_and_crosswalk_pending",
+      "doi": "10.5061/dryad.5dv41nsc6",
+      "role": "South African pollination/biocontrol endpoint candidate"
+    },
+    {
+      "id": "realized_pollination_index_2025",
+      "status": "article_metadata_only_dataset_access_not_verified",
+      "doi": "10.1016/j.agee.2025.109747",
+      "role": "landscape-scale function proxy comparator"
+    },
+    {
+      "id": "freshwater_edna_2026",
+      "status": "published_comparator_not_pollination_gold_standard",
+      "doi": "10.1016/j.ecolind.2026.115316",
+      "role": "multimodal biodiversity monitoring / cost comparison only"
+    }
+  ],
+  "claim_ceiling": [
+    "No sensor output automatically advances from visit to contact, pollen transfer or plant outcome.",
+    "No visit counts are treated as unique individuals without validated identity tracking.",
+    "No pooled row-level metric hides site/farm/season clusters or rare-taxon performance.",
+    "No field efficacy, intervention recommendation or causal claim is made by synthetic benchmark results.",
+    "AutoPollS scores are conditional on its declared target taxa, image-size threshold, occlusion and sampling cadence; do not extrapolate to all pollinators."
+  ],
+  "autopolls_reference_profile": {
+    "paper_doi": "10.1111/2041-210X.70304",
+    "paper_data_code_image_doi": "10.5281/zenodo.19360800",
+    "code_repository": {
+      "url": "https://github.com/crall-lab/autopolls",
+      "default_branch": "main",
+      "latest_commit_at_research_capture": "12103288c0fa085d1a867fe7c42dd09d7bd0d706",
+      "latest_commit_message": "Fixing directory path error in v4l2 mount",
+      "latest_commit_date": "2026-06-04",
+      "root_readme_blob_sha": "ebc13bb99751f76fc6e4ffa59c80eed3111c098c",
+      "readme_tested_configuration_date": "2026-05",
+      "license_status": "repository root LICENSE file not found in checked paths; package-level licence must be verified before reuse"
+    },
+    "field_annotation_scope": {
+      "initial_annotator_count": 1,
+      "additional_reviewers": "at least one reviewer",
+      "minimum_box_width_pixels": 120,
+      "minimum_box_height_pixels": 120,
+      "excluded_when": "substantially occluded",
+      "excluded_taxa_examples": [
+        "ants",
+        "gnats",
+        "spiders",
+        "other groups outside target model outputs"
+      ],
+      "taxonomic_aggregation": "some groups manually labelled at higher rank; Andrena aggregated to Andrenidae in field labels",
+      "visit_counts": {
+        "apple": 842,
+        "sunflower": 1614,
+        "alpine_meadow": 2577
+      },
+      "scope_note": "Published field scores apply to the defined visible target set, not all arthropods or all pollinators."
+    },
+    "threshold_calibration": {
+      "tuning_dataset": "sunflower",
+      "procedure": "five-fold cross-validation with an 80:20 training/validation split and 2500 bootstrap iterations",
+      "thresholds_applied_to": [
+        "sunflower",
+        "alpine_meadow",
+        "apple"
+      ],
+      "transfer_note": "Thresholds tuned on sunflower were reused on alpine and apple. This is a useful cross-context threshold transfer test, not a fully independent multi-country prospective holdout."
+    },
+    "training_context": {
+      "detector_domain_specific_images_added": 924,
+      "detector_split_counts": {
+        "training": 805,
+        "validation": 46,
+        "test": 73
+      },
+      "classifier_domain_specific_images_added": 4590,
+      "classifier_source_contexts": [
+        "cranberry",
+        "apple",
+        "wildflower"
+      ],
+      "use_in_analysis_pipeline": false
+    },
+    "temporal_capture": {
+      "reported_frequency_hz_range": [
+        0.2,
+        1
+      ],
+      "manual_validation_of_short_visit_capture": "authors identify this as outstanding",
+      "required_ring_trial_task": "synchronized manual capture study stratified by visit duration, taxon/body size, camera view and recording cadence"
+    },
+    "artifact_integrity": {
+      "zenodo_record_bytes_acquired": false,
+      "zenodo_record_version_metadata_verified": false,
+      "zenodo_license_verified": false,
+      "repository_commit_pinned": true,
+      "source_files_hashed_by_this_project": false,
+      "paper_cited_data_code_image_doi": "10.5281/zenodo.19360800",
+      "paper_cited_record_resolution": "direct Zenodo record and API lookup not completed in this research pass; publisher article confirms DOI and states Zenodo and AWS availability",
+      "article_data_source_statement": "Data, Code, and image dataset available via Zenodo and AWS",
+      "aws_bucket_or_object_path": "not surfaced in article data availability statement or searched GitHub source at pinned commit",
+      "older_code_only_records": [
+        {
+          "doi": "10.5281/zenodo.17759036",
+          "version": "v2",
+          "published": "2025-11-29",
+          "filename": "AutoPollS_code_V1.1.zip",
+          "size_bytes": 6300000000,
+          "content_description": "on-edge and offline-analysis software archive",
+          "dataset_identity": "not established",
+          "substitution_allowed": false
+        },
+        {
+          "doi": "10.5281/zenodo.18868097",
+          "created": "2026-03-04",
+          "filename": "AutoPollS_code_V1.7.zip",
+          "size_bytes": 1100000000,
+          "content_description": "on-edge and offline-analysis software archive",
+          "dataset_identity": "not established",
+          "substitution_allowed": false
+        }
+      ],
+      "no_data_or_code_archives_downloaded": true,
+      "record_resolution_tracking_issue": 14546
+    }
+  }
+}
