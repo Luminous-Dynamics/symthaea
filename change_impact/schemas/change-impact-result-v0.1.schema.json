@@ -1,0 +1,32 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/pdom-change-impact-result-v0.1.schema.json",
+  "title":"PDOM Change Impact Result v0.1",
+  "description":"Impact analysis result. Explicitly cannot requalify evidence or claims.",
+  "type":"object","required":["disposition","reasons","claims"],
+  "properties":{
+    "disposition":{"enum":["IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED","BLOCKED","REJECTED"]},
+    "change_id":{"type":"string"},"model_id":{"type":"string"},
+    "index_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+    "change_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+    "changed_paths":{"type":"array","items":{"type":"string"}},
+    "changed_domains":{"type":"array","items":{"type":"string"}},
+    "directly_affected_evidence":{"type":"array","items":{"type":"string"}},
+    "invalidated_evidence":{"type":"array","items":{"type":"string"}},
+    "evidence_status":{"type":"array","items":{"$ref":"#/$defs/evidenceStatus"}},
+    "claims":{"type":"array","items":{"$ref":"#/$defs/claimStatus"}},
+    "reasons":{"type":"array","items":{"type":"string"}}
+  },
+  "$defs":{
+    "evidenceStatus":{"type":"object","additionalProperties":false,"required":["evidence_id","status","reasons"],"properties":{
+      "evidence_id":{"type":"string"},
+      "status":{"enum":["INVALIDATED_BY_CHANGE","UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"]},
+      "reasons":{"type":"array","items":{"type":"string"}}
+    }},
+    "claimStatus":{"type":"object","additionalProperties":false,"required":["claim_id","status","reasons"],"properties":{
+      "claim_id":{"type":"string"},
+      "status":{"enum":["INVALIDATED_REQUALIFICATION_REQUIRED","UNCHANGED_BY_DECLARED_CHANGE_NOT_REQUALIFIED","BLOCKED_UNCLASSIFIED_CHANGE","BLOCKED_UNMAPPED_CHANGE_IMPACT"]},
+      "reasons":{"type":"array","items":{"type":"string"}}
+    }}
+  }
+}
