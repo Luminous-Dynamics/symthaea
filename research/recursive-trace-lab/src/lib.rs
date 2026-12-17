@@ -463,7 +463,7 @@ where
         let max_mass_balance_error = hit_probability
             .iter()
             .zip(&non_arrival_probability)
-            .map(|(hit, miss)| (hit + miss - 1.0).abs())
+            .map(|(hit, miss)| (*hit + *miss - 1.0).abs())
             .fold(0.0_f64, f64::max);
 
         Ok(FirstHitResult {
@@ -502,8 +502,9 @@ pub struct TraceResult<S> {
 
 /// Solve A X = B using Gaussian elimination with partial pivoting.
 ///
-/// Returns (X, minimum absolute pivot, maximum absolute residual). The system
-/// and right-hand side are owned because the solver performs elimination.
+/// Returns (X, minimum absolute pivot, maximum absolute residual). The
+/// pivot diagnostic is not a condition-number estimate. The system and right-
+/// hand side are owned because the solver performs elimination.
 fn solve_linear_system(
     mut a: Vec<Vec<f64>>,
     mut b: Vec<Vec<f64>>,
