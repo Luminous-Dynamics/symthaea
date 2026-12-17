@@ -9,9 +9,11 @@
 //! somatic cell nuclear transfer (SCNT), and multi-scale biological prediction.
 //! Uses 16,384D HDC holographic cell state encoding and O(1) CfC closed-form
 //! temporal jumps to predict cell behavior from 1 hour to 9 months.
+//!
 
 mod anatomical_compiler;
 pub mod bioelectric;
+pub mod boolean_network;
 pub mod cell_encoder;
 pub mod consciousness_ethics_framework;
 pub mod culture_controller;
