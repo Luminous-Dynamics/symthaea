@@ -1,0 +1,22 @@
+dataset_id,panel,filename,listed_size,file_stream_id,download_url,license,sha256,acquisition_status,notes
+SA-MAC-2023,2023-10-05,bush_alt_hive_temp_irrigation_var.csv,1.22 KB,2630604,https://datadryad.org/downloads/file_stream/2630604,CC0-1.0,,not_downloaded,Exact page file link resolved; no bytes/checksum obtained
+SA-MAC-2023,2023-10-05,initial_final_nut_set_2020.csv,430.08 KB,2630606,https://datadryad.org/downloads/file_stream/2630606,CC0-1.0,,not_downloaded,README reports 2608 raceme rows and 34 variables
+SA-MAC-2023,2023-10-05,pollinator_observations_2019.csv,26.42 KB,2630607,https://datadryad.org/downloads/file_stream/2630607,CC0-1.0,,not_downloaded,README reports 331 five-minute flower-observation rows
+SA-MAC-2023,2023-10-05,README.md,9.70 KB,2630624,https://datadryad.org/downloads/file_stream/2630624,CC0-1.0,,not_downloaded,Dataset README/data dictionary
+SA-MAC-2023,2023-10-05,Temperatures_all_sites_July_Sept2019.csv,30.93 KB,2630605,https://datadryad.org/downloads/file_stream/2630605,CC0-1.0,,not_downloaded,README reports 592 temperature records
+SA-MAC-2024,first_displayed_panel_2024-08-16,bat_calls.csv,31.42 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,bat_species_abbrev.csv,1.92 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,bpc_pol_nut_sets_treatments.csv,8.04 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,Environmental_data.csv,609 B,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,insect_data.csv,94.19 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,nut_sets_full.csv,178.99 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,README.md,33.41 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,first_displayed_panel_2024-08-16,results.zip,58.81 KB,,,"CC0-1.0",,not_downloaded,Displayed panel 407.40 KB aggregate; file-stream ID not resolved
+SA-MAC-2024,current_input_panel_2024-08-16,bat_calls.csv,31.65 KB,4473966,https://datadryad.org/downloads/file_stream/4473966,CC0-1.0,,not_downloaded,Displayed [Input] panel 396.31 KB; exact file-stream ID
+SA-MAC-2024,current_input_panel_2024-08-16,bat_species_abbrev.csv,1.92 KB,4473967,https://datadryad.org/downloads/file_stream/4473967,CC0-1.0,,not_downloaded,Displayed [Input] panel 396.31 KB; exact file-stream ID
+SA-MAC-2024,current_input_panel_2024-08-16,bpc_pol_nut_sets_treatments.csv,8.04 KB,4473968,https://datadryad.org/downloads/file_stream/4473968,CC0-1.0,,not_downloaded,README documents BPC/pollination treatment and tree-level outcomes
+SA-MAC-2024,current_input_panel_2024-08-16,Environmental_data.csv,609 B,4473969,https://datadryad.org/downloads/file_stream/4473969,CC0-1.0,,not_downloaded,Ten-farm/site environmental data
+SA-MAC-2024,current_input_panel_2024-08-16,insect_data.csv,94.16 KB,4473971,https://datadryad.org/downloads/file_stream/4473971,CC0-1.0,,not_downloaded,README reports 1804 arthropod observation records
+SA-MAC-2024,current_input_panel_2024-08-16,nut_sets_full.csv,178.99 KB,4473970,https://datadryad.org/downloads/file_stream/4473970,CC0-1.0,,not_downloaded,README reports 2142 nut-set records
+SA-MAC-2024,current_input_panel_2024-08-16,README.md,22.13 KB,4473997,https://datadryad.org/downloads/file_stream/4473997,CC0-1.0,,not_downloaded,Dataset README/data dictionary and analysis descriptions
+SA-MAC-2024,current_input_panel_2024-08-16,results.zip,58.81 KB,4473965,https://datadryad.org/downloads/file_stream/4473965,CC0-1.0,,not_downloaded,Archived model outputs; not raw observations
