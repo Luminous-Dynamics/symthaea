@@ -84,7 +84,21 @@ Do not infer colonization or extinction from detection-status changes. Dynamic o
 
 Presence/absence occupancy does not estimate interaction strength. Counts, pollen loads, contact duration or other strengths are conditional outcomes with their own effort, count-process, censoring, units and error model. A zero count may mean no interaction, no detection or zero measured intensity; distinguish these based on the protocol. Do not average raw strengths across incompatible methods or units.
 
-## 4. Observation covariates versus ecological-state covariates
+## 4. Existing ecology-owner audit and implementation boundary
+
+The existing `crates/domains/symthaea-ecology/MODEL_CARDS.md` explicitly records that its biodiversity summaries omit taxonomic identities, phylogeny, traits, detectability, sampling effort and causal interaction structure. Its Levins, directional two-patch and directed patch-network occupancy baselines describe deterministic ecological occupancy / colonization dynamics; they do not model the observation process. The SIR card similarly lists observation error among its absent dimensions.
+
+This is a documented owner gap, not a reason to create a parallel ecology engine. The appropriate implementation path is:
+
+1. retain the current deterministic models as ecological-state/reference baselines;
+2. add a narrowly scoped observation-process contract and oracle in the existing `symthaea-ecology` owner, after the benchmark and semantics are reviewed;
+3. connect snapshots to REL-ECO-002 without changing observed facts into latent estimates;
+4. expose model outputs as a separate inferred layer, preserving posterior/parameter uncertainty and source provenance;
+5. require analytic limiting cases (perfect detection, zero false positives, zero prevalence, stable-state detection shift) before fitting richer hierarchical models.
+
+The benchmark must make it possible to compare raw adjacency, effort-standardized adjacency and detection-adjusted estimates without treating any one of them as universal truth.
+
+## 5. Observation covariates versus ecological-state covariates
 
 Pre-register these separately. Candidate observation-process covariates include:
 
