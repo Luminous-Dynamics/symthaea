@@ -136,6 +136,12 @@ class SkillLifecycleTests(unittest.TestCase):
 
 
 
+
+    def test_canonical_subject_digest_is_independent_of_mapping_order(self) -> None:
+        skill = valid_skill()
+        skill["subject_identity"] = dict(reversed(list(skill["subject_identity"].items())))
+        self.assertEqual(validate_skill_lifecycle(skill), [])
+
     def test_qualified_skill_rejects_mismatched_ledger_subject_digest(self) -> None:
         skill = valid_skill()
         skill["capability_ledger_binding"]["subject_identity_sha256"] = "f" * 64
