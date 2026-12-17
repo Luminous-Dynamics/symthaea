@@ -86,14 +86,15 @@ A correction must not cause indiscriminate deletion of every memory that encount
 
 ## Tests in this change
 
-The new module includes structural tests for:
-- JSON serialization round-trip;
+The new module contains 16 Rust unit tests covering:
+- JSON serialization round-trip and cross-system schema fields;
 - counterevidence preservation alongside sufficient support;
-- unverified/invalid bound handling;
-- requirement for a verified upper bound to conclude insufficiency;
-- threshold checking against distinct supporting origins, not raw attestation volume;
-- duplicate-origin rejection;
-- upper-bound consistency;
+- unverified/invalid bound handling and insufficiency requirements;
+- threshold/lower-bound/list consistency and duplicate-origin rejection;
+- per-assertion evidence-reference retention;
+- verified receipts requiring origin and polarity;
+- unverified receipts carrying no canonical origin or polarity;
+- relation-set consistency and duplicate assertion IDs;
 - empty claim digest rejection.
 
 These are Rust unit tests in source. They must pass in the repository's pinned Nix development environment before merge. This runtime did not execute Cargo.
