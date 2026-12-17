@@ -144,7 +144,7 @@ fn permutation_evidence_receipt_id(
     permutation: &[usize],
 ) -> String {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(b"symthaea-wsp-s4-permutation-evidence-v1\\0");
+    hasher.update(b"symthaea-wsp-s4-permutation-evidence-v1\0");
     for value in [
         source_model_digest,
         candidate_model_digest,
