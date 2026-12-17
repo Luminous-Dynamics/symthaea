@@ -530,3 +530,17 @@ at any raw-time horizon. This is a sufficient dominance rule for all future
 common stochastic continuations and all deadline queries. A weaker
 single-deadline pruning rule must be re-proved for the intended future
 operator family before use.
+
+## 18. Receipt soundness and evidence provenance
+
+Before using an uncertainty radius to authorize frame selection, require:
+- exact finite-law receipts to recompute the maximum row TV with exact rational arithmetic over a complete source-state manifest;
+- statistical receipts to verify family-wise confidence radii over every selected candidate/operator/source-row combination, with the full destination/time/NEVER outcome alphabet;
+- expected SHA-256, model-pair, law, source-scope, candidate-set and confidence-family digests to be anchored in trusted or signed provenance external to the receipt;
+- explicit sampling assumptions and a justified concentration theorem for the actual rollout/telemetry process; conditionally-i.i.d. Weissman receipts must not be applied to arbitrary adaptive dependent streams;
+- zero false accepts across at least 100,000 generated invalid receipts and zero false rejects across at least 100,000 generated valid receipts before calling the contract gate hardened;
+- independently derived source manifests to cover every reachable deployment state or a conservative support superset.
+
+Report proof/receipt verification time and memory at 10, 100, 1,000, 10,000 and 100,000 edges, both cold and cached, p50/p95, with receipt size and terms-per-edge. Proposed target: p95 verifier overhead less than 1% of planning latency for deployed selection loops, without weakening any fail-closed condition. This target is not yet measured.
+
+The current local self-tests are only small deterministic fixtures (11 exact- receipt negative controls; 10 statistical-receipt negative controls). They do not satisfy the 100k hardening gate and do not prove the expected hashes or assumptions are externally trustworthy.
