@@ -50,7 +50,7 @@ def _brd(brd: Any) -> list[str]:
     return errors
 
 def _chain(chain: dict) -> tuple[list[str],list[str]]:
-    blocked=[]; rejected=[]
+    blocked=[]; rejected=[]; dependency_shape_incomplete=False
     mode=chain.get("composition_mode"); stages=chain.get("stages")
     if mode not in ("single_stage","multi_stage"):
         return blocked,["process_chain_mode_missing_or_unknown"]
@@ -71,8 +71,11 @@ def _chain(chain: dict) -> tuple[list[str],list[str]]:
         for field in ("process_family_ref","process_revision","output_state_ref","configuration_ref","evidence_receipt_ref"):
             if not _text(s.get(field)): blocked.append(f"stage_{i}_{field}_missing")
         if not _list(s.get("input_state_refs")): blocked.append(f"stage_{i}_input_state_refs_missing")
-        if not isinstance(s.get("depends_on",[]),list): blocked.append(f"stage_{i}_depends_on_must_be_array")
-        elif any(not _text(dep) for dep in s.get("depends_on",[])): rejected.append(f"stage_{i}_dependency_ref_must_be_nonempty_string")
+        if not isinstance(s.get("depends_on",[]),list):
+            blocked.append(f"stage_{i}_depends_on_must_be_array")
+            dependency_shape_incomplete=True
+        elif any(not _text(dep) for dep in s.get("depends_on",[])):
+            rejected.append(f"stage_{i}_dependency_ref_must_be_nonempty_string")
     if len(ids)!=len(stages):
         return blocked,rejected
     counts=Counter(ids)
@@ -112,10 +115,11 @@ def _chain(chain: dict) -> tuple[list[str],list[str]]:
         visiting.remove(node); visited.add(node); return False
     if any(visit(sid) for sid in ids if sid not in visited):
         rejected.append("process_chain_dependency_cycle")
-    sinks=[s for s in stages if not any(s["stage_id"] in (x.get("depends_on") or []) for x in stages)]
-    if len(sinks)!=1: rejected.append("process_chain_must_have_one_terminal_stage")
-    elif chain.get("result_state_ref")!=sinks[0].get("output_state_ref"):
-        rejected.append("process_chain_result_state_mismatch")
+    if not dependency_shape_incomplete:
+        sinks=[s for s in stages if not any(s["stage_id"] in (x.get("depends_on") or []) for x in stages)]
+        if len(sinks)!=1: rejected.append("process_chain_must_have_one_terminal_stage")
+        elif chain.get("result_state_ref")!=sinks[0].get("output_state_ref"):
+            rejected.append("process_chain_result_state_mismatch")
     if mode=="single_stage" and stages[0].get("depends_on",[])!=[]:
         rejected.append("single_stage_must_not_have_dependencies")
     return blocked,rejected
