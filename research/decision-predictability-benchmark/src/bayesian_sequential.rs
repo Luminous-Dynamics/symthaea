@@ -1072,11 +1072,11 @@ mod tests {
         assert_eq!(branches.len(), 2);
         assert!(branches.iter().any(|branch| {
             branch.outcome_id == "b0"
-                && matches!(*branch.continuation, BayesianPolicyNode::Probe { ref action_id, .. } if action_id == "C0")
+                && matches!(branch.continuation.as_ref(), BayesianPolicyNode::Probe { action_id, .. } if action_id == "C0")
         }));
         assert!(branches.iter().any(|branch| {
             branch.outcome_id == "b1"
-                && matches!(*branch.continuation, BayesianPolicyNode::Probe { ref action_id, .. } if action_id == "C1")
+                && matches!(branch.continuation.as_ref(), BayesianPolicyNode::Probe { action_id, .. } if action_id == "C1")
         }));
     }
 
@@ -1086,7 +1086,15 @@ mod tests {
         problem.decision_deadline_step = 1;
         let result = evaluate_bayesian_sequential(&problem).unwrap();
         assert!((result.expected_terminal_loss - 0.5).abs() < 1.0e-10);
-        assert!(matches!(result.policy, BayesianPolicyNode::Stop { .. }));
+        let BayesianPolicyNode::Probe { action_id, branches, .. } = &result.policy else {
+            panic!("the first action still has value even though its follow-up misses the deadline");
+        };
+        assert_eq!(action_id, "B");
+        assert_eq!(branches.len(), 2);
+        assert!(branches.iter().all(|branch| {
+            matches!(branch.continuation.as_ref(), BayesianPolicyNode::Stop { .. })
+        }));
+        assert!((result.expected_resource_usage["experiments"] - 1.0).abs() < 1.0e-10);
     }
 
 }
