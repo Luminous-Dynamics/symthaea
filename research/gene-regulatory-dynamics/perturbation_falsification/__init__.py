@@ -9,6 +9,7 @@ from .metrics import (
     perturbation_effect_metrics,
 )
 from .split_audit import SplitRow, audit_control_split, audit_split
+from .uncertainty import paired_cluster_bootstrap
 
 __all__ = [
     "SplitRow",
@@ -21,4 +22,5 @@ __all__ = [
     "distribution_calibration_metrics",
     "estimate_neutral_thresholds",
     "perturbation_effect_metrics",
+    "paired_cluster_bootstrap",
 ]
