@@ -1,0 +1,81 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+import unittest
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from skill_lifecycle import validate_skill_lifecycle  # noqa: E402
+from test_skill_schema import valid_skill  # noqa: E402
+
+
+class SkillLifecycleTests(unittest.TestCase):
+    def test_trusted_skill_with_current_sources_passes(self) -> None:
+        self.assertEqual(validate_skill_lifecycle(valid_skill()), [])
+
+    def test_trusted_skill_requires_independent_verifier(self) -> None:
+        skill = valid_skill()
+        skill["independent_verification"]["verifier_id"] = skill["issuer"]["principal_id"]
+        self.assertIn(
+            "trusted skill verifier_id must differ from issuer.principal_id",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_trusted_skill_rejects_unknown_license(self) -> None:
+        skill = valid_skill()
+        skill["source_lineage"][0]["license"]["reuse_permission"] = "unknown"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_trusted_skill_rejects_retracted_source(self) -> None:
+        skill = valid_skill()
+        skill["source_lineage"][0]["status"] = "retracted"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_trusted_skill_rejects_changed_dependency(self) -> None:
+        skill = valid_skill()
+        skill["tool_dependencies"][0]["status"] = "changed"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_trusted_skill_requires_positive_and_negative_controls(self) -> None:
+        skill = valid_skill()
+        skill["test_suite"]["negative_controls"][0]["result"] = "not_run"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_passed_positive_control_must_match_expected_outcome(self) -> None:
+        skill = valid_skill()
+        skill["test_suite"]["positive_controls"][0]["observed_outcome"] = "wrong"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_passed_negative_control_must_match_expected_behavior(self) -> None:
+        skill = valid_skill()
+        skill["test_suite"]["negative_controls"][0]["observed_behavior"] = "accept"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_trusted_skill_requires_held_out_transfer(self) -> None:
+        skill = valid_skill()
+        skill["transfer"]["status"] = "inconclusive"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_stale_skill_requires_stale_source_or_dependency_marker(self) -> None:
+        skill = valid_skill()
+        skill["lifecycle"]["state"] = "stale"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_revoked_skill_requires_revocation_record(self) -> None:
+        skill = valid_skill()
+        skill["lifecycle"]["state"] = "revoked"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_duplicate_source_ids_fail(self) -> None:
+        skill = valid_skill()
+        skill["source_lineage"].append(dict(skill["source_lineage"][0]))
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_revoked_verification_cannot_remain_trusted(self) -> None:
+        skill = valid_skill()
+        skill["independent_verification"]["status"] = "revoked"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+
+if __name__ == "__main__":
+    unittest.main()
