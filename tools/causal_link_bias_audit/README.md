@@ -46,7 +46,7 @@ All three analytic Eq. 17 means fall inside the corresponding cluster-bootstrap 
 
 The direct detector also passes a separate 1+1D null-coordinate comparison. Its link mask is invariant under Lorentz boosts along one spatial axis for rapidities 0.5, 1, 2 and 4 in d=1,2,3, on the frozen sampled fixtures.
 
-Machine-readable receipt: \`direct_interval_mc_rho1000_T1_runs300_seed20261217.json\`. Direct-MC source SHA-256: \`4f2f36b0a1b0fbb9478e966e5ad8c2c3195c5aeafa1a754cc8fbea153ffca4af\`. Receipt file SHA-256: \`c499b3d5329039f787673f43d0d3469ececbfeb23db7da5fe4494de5fb0ea1e5\`.
+Machine-readable receipt: \`direct_interval_mc_rho1000_T1_runs300_seed20261217.json\`. Analytic dependency SHA-256: 19e38a6e48693bd504b333a48fb8a6408ed3b08b71c7fe39585c13753ce8f75a. Direct-MC source SHA-256: \`5194d1bf433f7931ae1acbdc33e30b7dc1f2ea366ea78f8bdd410dbc4885d80f\`. Receipt file SHA-256: \`c0e1b62b16192dface6268e8ca65e932b5846fd67f6f9a8d64abeef049959a07\`.
 
 ## Eq. (9) aggregate root-link accounting audit at paper parameters
 
