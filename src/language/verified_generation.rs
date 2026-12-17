@@ -636,16 +636,26 @@ async fn generate_verified_inner<'a>(
                             .as_ref()
                             .and_then(|p| std::fs::read(p).ok());
 
-                        attestation = Some(SovereignAttestor::attest_with_process_key(
+                        match SovereignAttestor::attest_with_process_key(
                             &spec.name,
                             &smt,
                             "Proven",
                             binary_data.as_deref(),
-                        ));
-                        info!(
-                            "SOVEREIGN ATTESTATION: Generated signed proof and binary hash for {}.",
-                            spec.name
-                        );
+                        ) {
+                            Ok(proof_attestation) => {
+                                attestation = Some(proof_attestation);
+                                info!(
+                                    "SOVEREIGN ATTESTATION: Generated signed proof and binary hash for {}.",
+                                    spec.name
+                                );
+                            }
+                            Err(error) => {
+                                warn!(
+                                    "Proof was formally verified, but durable cryptographic attestation was unavailable: {}",
+                                    error
+                                );
+                            }
+                        }
                     }
 
                     return VerifiedCode {
