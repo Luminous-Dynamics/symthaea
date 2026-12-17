@@ -118,6 +118,33 @@ class RepeatSummaryTests(unittest.TestCase):
         self.assertEqual(len(report["strata"]), 1)
         self.assertEqual(report["strata"][0]["complete_episode_groups"], 2)
 
+
+    def test_cost_summary_keeps_experiments_separate_from_tool_calls(self):
+        digest, episode, raw, receipts = build_group([True, True, False], episode_id="cost-episode")
+        report, errors = aggregate({digest: (episode, raw)}, receipts, HEAD)
+        self.assertEqual(errors, [])
+        metrics = report["strata"][0]["cost_summary"]["metrics"]
+        self.assertEqual(metrics["experiments"]["measured"]["total"], 3.0)
+        self.assertEqual(metrics["experiments"]["measured"]["mean"], 1.0)
+        self.assertEqual(metrics["tool_calls"]["measured"]["total"], 24.0)
+        self.assertEqual(metrics["experiments"]["unit"], "experiments")
+        self.assertEqual(metrics["tool_calls"]["unit"], "calls")
+
+    def test_unavailable_and_estimated_costs_are_not_zero_filled_or_combined(self):
+        digest, episode, raw, receipts = build_group([True, False, False], episode_id="cost-status-episode")
+        receipts[1]["cost_ledger"]["api_cost_usd"] = {
+            "status": "measured", "value": 0.10, "unit": "USD"
+        }
+        report, errors = aggregate({digest: (episode, raw)}, receipts, HEAD)
+        self.assertEqual(errors, [])
+        metrics = report["strata"][0]["cost_summary"]["metrics"]
+        self.assertEqual(metrics["api_cost_usd"]["estimated"]["count"], 2)
+        self.assertAlmostEqual(metrics["api_cost_usd"]["estimated"]["total"], 0.08)
+        self.assertEqual(metrics["api_cost_usd"]["measured"]["count"], 1)
+        self.assertAlmostEqual(metrics["api_cost_usd"]["measured"]["total"], 0.10)
+        self.assertEqual(metrics["energy_wh"]["unavailable_count"], 3)
+        self.assertIsNone(metrics["energy_wh"]["measured"]["total"])
+
     def test_unknown_manifest_digest_is_reported(self):
         digest, episode, raw, receipts = build_group([True, True])
         receipts[0]["episode_manifest_sha256"] = "f" * 64
