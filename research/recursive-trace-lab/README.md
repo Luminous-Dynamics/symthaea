@@ -62,7 +62,8 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
-- [RELATED_WORK.md](RELATED_WORK.md): competing methods, libraries, and positioning.
+- [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
+- [CURRENT_BASELINES_2026.md](CURRENT_BASELINES_2026.md): contemporary competitors and suggested comparisons, dated 2026-12-17.
 
 ## Non-goals for v0.1
 
