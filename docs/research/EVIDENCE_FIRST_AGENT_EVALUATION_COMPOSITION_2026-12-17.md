@@ -92,19 +92,21 @@ Two initial machine-readable contracts are proposed alongside this document:
 
 ### Versioned, evidence-backed skill artifacts
 
-The complementary schema `schemas/verified-skill-artifact-v1.schema.json` defines a skill as a versioned capability record, not an unstructured prompt or memory fragment. It binds the skill to:
+The complementary schema `schemas/verified-skill-artifact-v1.schema.json` defines an evidence envelope for a versioned capability claim, not a second capability ledger or an unstructured prompt/memory fragment. It binds the skill to:
 - a bounded task/domain scope, preconditions, exclusions and explicit non-claims;
 - source lineage with source artifact digest, version, reuse/attribution permission and current/corrected/retracted/superseded state;
 - tool dependency identity, version and support status;
 - explicit procedure steps with preconditions, postconditions and failure handling;
 - positive controls and adversarial negative controls;
 - held-out transfer results, baseline and evaluator identity;
+- the exact subject identity (source commit/tree, configuration and evaluation profile);
+- a claim digest and adapter binding to the capability ledger's monotonic event sequence, evaluator policy/identity/revision, and held-out/transfer counts;
 - independent verification receipt, issuer identity and signature declaration;
-- lifecycle state, revocation records and supersession links.
+- the existing capability lifecycle values (`Proposed`, `Discovered`, `Candidate`, `Qualified`, `Restricted`, `Suspended`, `Retired`), freshness state, revocation records and supersession links.
 
-The `skill_lifecycle.py` validator adds trust-state invariants beyond JSON Schema. A skill marked `trusted` must have independent verification by a verifier ID distinct from the issuer, permitted or attribution-compliant sources, current dependencies, passing positive and negative controls, and qualified held-out transfer. A skill with a retracted source, changed dependency, failed control or revoked receipt cannot remain trusted. Revocation/supersession are explicit states, not silent edits.
+The `skill_lifecycle.py` validator checks the `Qualified` transition against the proposed ledger binding: independent verification by a verifier distinct from the issuer, reusable or attribution-compliant sources, current dependencies, passing positive and negative controls, a current freshness marker, qualified held-out transfer and at least one ledger-backed held-out outcome. A retracted source, changed dependency, failed control or revoked verification cannot remain `Qualified`. It reuses the capability ledger's lifecycle vocabulary rather than introducing another trust state machine.
 
-The CLI validates declarations; it does **not** cryptographically verify the issuer signature, prove verifier independence, fetch live corrections or establish actual task transfer. Those need separate Mycelix authority/identity checks, signed evidence receipts and independent held-out evaluation. SkillsBench and CASCADE make skill transfer a must-measure baseline; this contract makes skill trust and health separately measurable.
+The CLI validates declarations; it does **not** cryptographically verify the issuer signature, prove verifier independence, fetch live corrections or establish actual task transfer. Those need separate Mycelix authority/identity checks, signed evidence receipts and independent held-out evaluation. The earlier capability-ledger PR #7335 is closed unmerged, and its Rust module is not present on inspected `main`; this schema is therefore an interoperability proposal for that ledger design, not evidence that the capability ledger or runtime loop is integrated. Resolver-backed outcome admission remains tracked by #7336. SkillsBench and CASCADE make skill transfer a must-measure baseline; this contract makes skill provenance and health separately measurable.
 
 These schemas are **proposed structural contracts**, not yet adopted runtime interfaces or CI-qualified validators. The candidate-visible task bundle must be distributed separately from the evaluator's sealed goal/rubric/split artifacts; the hashes in the public manifest are commitments, not permission to expose those contents. The companion `cross_validate.py` and `validate_pair.py` add a second layer that binds a receipt to the exact manifest bytes and checks the expected commit, trial range, declared-versus-observed environment, terminal disposition versus execution status, artifact-reference integrity, replay-artifact binding, and rubric commitment. Its tests include positive and negative pairs. This layer still cannot prove source authenticity, actual verifier independence, scientific truth, or that the recorded environment really ran; those require independently controlled attestations and evidence.
 
