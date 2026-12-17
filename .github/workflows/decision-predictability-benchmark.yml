@@ -28,6 +28,8 @@ jobs:
           components: clippy, rustfmt
       - name: Check formatting
         run: cargo fmt --manifest-path research/decision-predictability-benchmark/Cargo.toml -- --check
+      - name: Run independent Python history-conditional controls
+        run: python3 -m unittest discover -s research/decision-predictability-benchmark/reference -p 'test_*.py' -v
       - name: Run evaluator tests with locked dependencies
         run: cargo test --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets
       - name: Run strict Clippy
