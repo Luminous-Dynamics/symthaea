@@ -506,6 +506,62 @@ mod tests {
     }
 
     #[test]
+    fn shared_noise_conditional_law_avoids_false_corroboration() {
+        let first_positive = signal("sensor_1", "positive");
+        let first_negative = signal("sensor_1", "negative");
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![
+                HistoryConditionalRow {
+                    channel_id: "sensor_1".into(),
+                    history_prefix: vec![],
+                    outcomes: vec![
+                        outcome("positive", 0.8, 0.2),
+                        outcome("negative", 0.2, 0.8),
+                    ],
+                },
+                HistoryConditionalRow {
+                    channel_id: "sensor_2".into(),
+                    history_prefix: vec![first_positive.clone()],
+                    // Given the shared positive disturbance, the second
+                    // sensor is equally likely under A and B.
+                    outcomes: vec![
+                        outcome("positive", 0.75, 0.75),
+                        outcome("negative", 0.25, 0.25),
+                    ],
+                },
+                HistoryConditionalRow {
+                    channel_id: "sensor_2".into(),
+                    history_prefix: vec![first_negative],
+                    outcomes: vec![
+                        outcome("positive", 0.25, 0.25),
+                        outcome("negative", 0.75, 0.75),
+                    ],
+                },
+            ],
+        };
+
+        let posterior = posterior_after_history(
+            &states(),
+            &[
+                first_positive,
+                signal("sensor_2", "positive"),
+            ],
+            &model,
+        )
+        .unwrap();
+
+        // The second result is correlated with the first but adds no
+        // information about A vs B after conditioning on the first.
+        assert!((posterior.posterior_by_state["A"] - 0.8).abs() < 1e-12);
+        assert!((posterior.posterior_by_state["B"] - 0.2).abs() < 1e-12);
+
+        // Naive multiplication of the two marginal likelihoods would inflate
+        // P(A) to 0.8813559, despite the common-mode dependence.
+        let naive_a = (0.8_f64 * 0.65) / (0.8_f64 * 0.65 + 0.2_f64 * 0.35);
+        assert!(naive_a > posterior.posterior_by_state["A"] + 0.08);
+    }
+
+    #[test]
     fn history_order_is_part_of_the_key() {
         let a = signal("a", "x");
         let b = signal("b", "y");
