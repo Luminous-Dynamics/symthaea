@@ -189,6 +189,8 @@ Use metric-specific estimands; never infer bounds from field names.
 
 **MSC (Minimum Semantic Content, 2026)** is the first visual anchor. It contains 10,426 natural-scene images, 100 human aesthetic ratings per image, and manipulated variants intended to broaden the rating distribution. Its reduced semantic content is useful for isolating some low-level visual factors, but it is not a universal art dataset, not a cross-cultural norm, and not evidence for music, literary, haptic, or architectural aesthetics. Use raw rating distributions, retain participant/item identifiers where licensing permits, and split by base-scene family so manipulated variants cannot leak across folds.
 
+**Visual Aesthetic Benchmark (VAB, 2026)** should be the first direct expert-consensus, setwise aesthetic benchmark. The released benchmark contains 400 tasks and 1,195 images across fine art (161 tasks / 458 images), illustration (100 / 348), and photography (139 / 389), with matched-subject candidate sets of two to six images. Each set was evaluated by ten independent expert judges; the release retains comparisons with strong consensus. Each task is presented in three randomized option orders. Its official metrics are `ap@1` (mean accuracy over the three presentations) and `pass^3` (a task counts only when all three presentations are correct), in Top-1 and Top-and-Bottom-1 modes. The authors report Claude Sonnet 4.6 at 26.5% on the strict best-and-worst setting versus a 68.9% expert baseline; performance varies by domain, with illustration especially difficult. Treat those as version- and protocol-specific reference values, not a promise that Symthaea should match or exceed them on a different split. VAB deliberately filters out sets where expert judgments do not converge. That makes it a strong measure of expert-consensus discrimination, but not a representative measure of all human taste or legitimate aesthetic disagreement. PsychBench must therefore keep two tracks separate: (a) VAB-style expert-consensus discrimination, and (b) pluralistic preference modelling where rater distributions, minority tastes and disagreement are outcomes to preserve rather than noise to discard. Candidate IDs, task membership, exact option order, mode, accepted endpoints, and the three response records must be retained in the dataset adapter. The VAB release and evaluation code should be pinned by dataset revision and commit before reporting replication results.
+
 **Poetry Assessment EEG Dataset 1 (NEMAR on006648 / OpenNeuro ds006648, 2026)** should be the first literary-aesthetics anchor and the first bridge between aesthetic response, affect, creativity, and physiology. It contains 64-channel EEG and behavioural ratings from 47 participants who evaluated 210 short English-language texts: 70 Haiku, 70 Senryu, and 70 non-poetic controls. Each text was rated on five 7-point dimensions: aesthetic appeal, vivid imagery, being moved/emotional impact, originality, and creativity. The release also includes participant-level trait measures including PANAS, openness, curiosity, visual/auditory imagery, MAAS mindfulness, and AReA aesthetic responsiveness. The dataset is CC0 and its versioned NEMAR record is v1.0.0 (DOI 10.82901/nemar.on006648). Preserve participant-by-item ratings rather than collapsing to mean labels. Use participant-held-out and text-held-out evaluation, with a crossed generalization split for unseen participants and unseen texts; cluster uncertainty by participant and stimulus. EEG can be evaluated as an auxiliary predictor of task-time judgments, but behavioural ratings—not a band-power heuristic—remain the outcome labels. The associated companion dataset on006647 has four additional participants whose segmented recordings were excluded from the primary PSD analyses; keep it separate for EEG/PSD claims and only consider its behavioural records after verifying the participant/item joins and their provenance. The two releases must not be silently pooled as if all recordings had equal technical status.
 
 This is a strong literary/affective aesthetics anchor, not a universal measure of poetry quality, general creativity, cross-cultural taste, or contemplative attainment. It is a single language/cultural sample and a finite set of short text forms. It does not cover spoken performance, music, visual art, architecture, or direct sensory taste.
@@ -319,6 +321,8 @@ Use the following comparator roles:
 | Comparator | Use | Do not claim |
 |---|---|---|
 | MSC 2026 | External, distribution-rich visual preference anchor | Universal aesthetics or cross-modal mastery |
+| VAB 2026 | Expert-consensus setwise visual selection; Top-1 and Top-and-Bottom-1 over three randomized presentations; `ap@1` and `pass^3` | Pluralistic population preference; disagreement-heavy taste; generalization beyond its visual domains |
+| HUMAINE (ICLR 2026) | Methodological comparator for stratified human preference, multidimensional outcomes, hierarchical Bradley–Terry–Davidson modelling, and post-stratification | Direct aesthetic judgement or broad population inference outside its US/UK sampled groups |
 | HCB 2026 preprint | Professional creativity evaluation and disagreement-preserving design | Peer-reviewed SOTA or universal creative quality |
 | AVA / AADB | Established visual-aesthetics model/data comparisons after licence and split audit | Direct equivalence to MSC or human taste in general |
 | AESTHEMOS / aesthetic emotion scales | Vocabulary and construct-development support | One-dimensional "beauty" ground truth |
@@ -628,6 +632,22 @@ It fails closed on empty or duplicate item IDs, missing generator provenance, no
 
 The scorer currently has five source-level unit tests, all unexecuted. It is not an XACLE dataset adapter, does not parse the challenge's submission format, and reports no challenge result. A challenge adapter still needs a pinned versioned dataset manifest, exact test split, generator identifiers and score-target semantics, inference artifact, and the official submission schema. The 2026 baseline/test numbers remain previous-version references only.
 
+## 8.3 Setwise comparative aesthetics — VAB-aligned scorer
+
+A first model-independent scorer is present at `crates/domains/symthaea-psych-bench/src/benchmarks/setwise_aesthetic.rs`, exported as `benchmarks::setwise_aesthetic`.
+
+It supports:
+- **Top-1:** select only the best candidate.
+- **Top-and-Bottom-1:** select both the best and worst candidates.
+- Three indexed presentations per task, each retaining the exact displayed candidate order.
+- Accepted consensus sets rather than forced single winners, preserving legitimate ties when a source provides them.
+- Separate denominators and outputs for the two task modes, official-style `ap@1` and `pass^3` analogues, plus option-order consistency diagnostics.
+- Fail-closed checks for missing/duplicate permutations, malformed candidate sets, unrecognized predictions, absent endpoints, and best/worst overlap.
+
+Repeated displayed orders are permitted: independent random shuffles can repeat, especially for two-candidate tasks. The scorer does not assume that three random permutations must be unique. The VAB adapter must enforce the release's candidate-set sizes and task metadata, pin the official source revision, and reproduce the benchmark's exact scoring semantics before any comparison.
+
+**Status:** scorer source and unit tests are committed; no Rust test/build was executed here. No VAB data adapter, model evaluation, or VAB score is claimed. The official VAB task set is a consensus-filtered expert test, so it must be paired with a separate pluralistic track rather than treated as a universal taste norm.
+
 ## 9. Immediate engineering tickets
 
 | ID | Work item | Acceptance evidence |
@@ -636,6 +656,7 @@ The scorer currently has five source-level unit tests, all unexecuted. It is not
 | ACEE-002 | Implement MSC adapter | Pinned dataset manifest; split-by-base-scene tests; raw ratings retained |
 | ACEE-005 | Implement poetry / music / personalization adapters | on006648, MADB and PAM∃LA split/provenance audits; source-held-out and user-held-out tests |
 | ACEE-006 | Active preference elicitation | Few-shot query-budget curves (3/5/10 questions), regret and calibration vs random/diversity controls |
+| ACEE-007 | VAB setwise aesthetic adapter | Pinned release; Top-1/TB-1 task modes; three randomized response rows; official `ap@1`/`pass^3`; human baseline and order-bias diagnostics |
 | ACEE-003 | Add pluralistic preference scorer | Population and known-user Rust ordinal scorers implemented; clustered uncertainty, pairwise scorer and adapter integration pending |
 | ACEE-004 | Add aesthetics adversarial controls | identity, context, proxy-gaming, counterpoint and cohort tests |
 | CPASR-001 | Add contemplative/ascetic construct cards | distinct practice, purpose, agency, context, risk and stop-rule fields |
@@ -647,6 +668,8 @@ The scorer currently has five source-level unit tests, all unexecuted. It is not
 
 ## 10. Sources and external resources
 
+- Feng, Y. et al. (2026). *Visual Aesthetic Benchmark: Can Frontier Models Judge Beauty?* arXiv:2605.12684. https://arxiv.org/abs/2605.12684. Official project overview and metric protocol: https://huggingface.co/blog/zhangchenxu/visual-aesthetic-benchmark. Dataset: https://huggingface.co/datasets/BakeLab/Visual-Aesthetic-Benchmark. Evaluation code: https://github.com/BakeLab/Visual-Aesthetic-Benchmark. Pin dataset and code revisions; the release is consensus-filtered and must not be treated as a pluralistic population-norm sample.
+- Petrova, N., Gordon, A., & Blindow, E. (2026). *Unpacking Human Preference for LLMs: Demographically Aware Evaluation with the HUMAINE Framework*. ICLR 2026. https://arxiv.org/abs/2603.04409. The study reports 23,404 participants across 22 demographic groups in the US and UK and uses hierarchical Bayesian Bradley–Terry–Davidson modelling with post-stratification. Use as a human-evaluation methodology comparator, not an aesthetics dataset.
 - Penacchio, O. et al. (2026). *The Minimum Semantic Content (MSC) Dataset: A Large, Balanced Resource for Computational Aesthetics Research*. Scientific Data 13, 470. https://doi.org/10.1038/s41597-026-06816-0. Dataset project: https://osf.io/ZGSVJ/
 - Hopkins, A. et al. (2026). *The Human Creativity Benchmark*. arXiv:2606.30561. https://arxiv.org/abs/2606.30561. Treat as a preprint and confirm data access before direct replication.
 - Delorme, A. & Brandmeyer, T. (2026). *EEG meditation study*, NEMAR dataset on001787, DOI: https://doi.org/10.82901/nemar.on001787. Derived from OpenNeuro ds001787: https://doi.org/10.18112/openneuro.ds001787.v1.1.1.
