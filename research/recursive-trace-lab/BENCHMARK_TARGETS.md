@@ -22,7 +22,7 @@ A method only dominates when it improves at least one pre-registered primary met
 | Stochastic-kernel validation | Every accepted row sums to 1 within declared tolerance; all entries finite and in [0,1] | Any malformed input accepted |
 | First-return trace | 100% agreement with exact-rational fixtures and independent rational oracle | Any wrong matrix or silent row renormalization |
 | Trace tower | Direct trace equals nested trace within (10^{-10}) on well-conditioned fixtures | A reproducible mismatch |
-| Return-time kernel | Joint destination-duration mass plus tail equals 1 within (10^{-10}); summing over time converges to trace | Lost/created probability mass |
+| Return-time kernel | Joint destination-duration mass plus destination-resolved late tail equals trace row within (10^{-10}); scalar tail equals sum of destination tails | Lost/created probability mass or wrong late-return destination |
 | First-hit handoff | Target arrival and non-arrival mass match the oracle; target ordering preserved | Missing mass or false arrival |
 | Strong lumpability | Exact quotient accepted only where each source-block row agrees for every destination block | Any non-lumpable partition accepted |
 | Controller-induced kernel | Policy-weighted action kernels match explicit matrix mixture and rollout estimates | Action probabilities or state conditioning misapplied |
@@ -266,3 +266,18 @@ checks a known 2x2 system. The pivot is explicitly not a condition estimate;
 forward error remains unbounded by the current diagnostics when the matrix is
 ill-conditioned. See NUMERICAL_DIAGNOSTICS.md for the exact metric, caveats,
 and next requirements.
+
+
+## 12. Return-time tail by destination
+
+The return-time API now returns tail_destination_probabilities[i][j] in
+addition to scalar tail_probability[i]. Each entry is the eventual visible
+destination probability from the exact trace row minus the explicit
+finite-horizon destination/time mass. Require:
+- sum_j tail_destination_probabilities[i][j] = tail_probability[i];
+- sum_(t<=H,j) joint[i][t][j] + tail_probability[i] = 1;
+- observed plus late-by-destination mass matches the exact trace row;
+- negative tail outside numerical tolerance is rejected, never renormalized.
+
+A dedicated Rust fixture has a two-destination geometric hidden excursion
+whose finite-horizon tail remains split across the two return destinations.
