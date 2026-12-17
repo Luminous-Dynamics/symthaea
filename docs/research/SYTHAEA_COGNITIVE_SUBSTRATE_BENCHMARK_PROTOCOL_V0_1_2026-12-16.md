@@ -397,3 +397,21 @@ Do not interpret stretch targets as directly comparable across unlike harnesses.
 - **reported claims** from **independently reproduced results**.
 
 The competitive strategy is not to maximize one aggregate accuracy number. It is to build a Pareto frontier across correctness, evidence fidelity, abstention risk, adaptation, latency, memory footprint, energy and total task cost. Symthaea only claims superiority where a pinned, matched experiment demonstrates it.
+
+
+## Additional memory-policy and interference comparators (2026-12)
+
+- **MemCon — Memory as a Controlled Process (2026-07-15):** frames memory retrieval, plan reuse, re-retrieval, consolidation and forgetting as policy actions in a Markov decision process. The paper reports a lightweight contextual-bandit controller (UCB) that improves task success by up to 15.2 percentage points while reducing token consumption by 5–20% across its tested six benchmarks, three agent frameworks and three backbones. These are the authors' reported results and require same-task reproduction. Symthaea should compare a fixed policy, hand-auditable rules and a small learned router before introducing an LLM deliberation loop. See [the paper](https://arxiv.org/abs/2607.13591).
+- **Controlled Memory Interference (2026-08-07):** proposes controlled diagnostics for interference among accumulated memories. Its task framing separates retrieving the designated record from adopting its value, and studies how update framing, recency, lexical and dense retrieval paths affect interference and poisoning. This supports testing preservation, retrieval, correct use and downstream behaviour as separate gates. See [the paper](https://arxiv.org/abs/2608.07622).
+- **Memory-Centric Continual Learning for AI Agents (2026-10-21):** proposes a two-loop lifecycle with an inner loop for memory state and an outer loop for memory-management policy, evaluated through retention under interference, adaptation and transfer. It is a conceptual/evaluation framework rather than a report that Symthaea-like systems have solved continual learning. See [the paper](https://arxiv.org/abs/2610.29357).
+
+### Four-gate memory utility evaluation
+
+Every claimed memory improvement must pass four distinct gates:
+
+1. **Preservation:** the useful information survived ingestion, consolidation and delay.
+2. **Access:** the correct record was retrieved within the available budget.
+3. **Utilization:** the reader used the record correctly, preserved temporal scope and did not overstate it.
+4. **Behavioural effect:** use of the memory changed a later action or decision for the better.
+
+Report loss at each gate. A system that stores more facts or retrieves more candidates has not demonstrated learning unless held-out behaviour improves. Pair stateful-versus-reset comparisons with no-memory, full-history and static-RAG controls, matched model/compute budgets, interference and task-drift splits.
