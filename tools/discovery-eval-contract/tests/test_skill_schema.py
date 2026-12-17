@@ -131,7 +131,7 @@ def valid_skill() -> dict:
             "review_scope": "fixture structure and negative control behavior",
         },
         "lifecycle": {
-            "state": "qualified",
+            "state": "Qualified",
             "freshness_status": "current",
             "checked_at": "2026-12-17T13:00:00Z",
             "revocation_records": [],
