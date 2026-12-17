@@ -108,7 +108,7 @@ The unit test corpus includes:
 - sovereign and financial institution: unsupported under v1;
 - currency/unit scaling and exact period/currency identity;
 - partial principal refinancing and partial interest support preserve their residual uncovered gaps;
-- invalid negative obligations, malformed currency token, missing or subject-mismatched measurement-profile identity and arithmetic overflow.
+- invalid negative obligations, principal rollover above principal due, interest support above interest due, malformed currency token, missing or subject-mismatched measurement-profile identity and arithmetic overflow.
 
 The hidden-oracle separation and source-independence corpus in #5607 remain a separate qualification layer. This module's unit tests are not that complete oracle tournament.
 
