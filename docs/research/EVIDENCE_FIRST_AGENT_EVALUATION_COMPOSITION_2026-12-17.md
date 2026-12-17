@@ -28,17 +28,21 @@ The integration point is an episode manifest and a typed result/evidence contrac
 
 ## 2. What the current field measures
 
-Three external developments define the comparison surface.
+Five external developments define the comparison surface.
 
 | Comparator | Published scope/result | What it tests well | What it does not replace |
 |---|---|---|---|
-| **CASCADE / SciSkillBench** (Nature Machine Intelligence, December 2026) | 116 materials-science and chemistry tasks: 76 data-oriented and 40 computation-oriented. The paper reports 94.5% success for GPT-5 with CASCADE, compared with 85.3% for Codex and 82.8% for OpenClaw under the reported setup. Its cross-model skill-transfer experiment reports GPT-4.1-mini rising from 72.8% to 96.6% using skills accumulated by GPT-5. | Tool mastery, task completion, reusable executable skills, adaptation to new tools and research workflows. | Independent truth of every conclusion, source independence, correction propagation, epistemic abstention and decision safety. |
+| **DeltaScience v1.0** (technical report, 26 November 2026) | 65 private real-world tasks across 7 discipline groups and 35 subfields; 11 versioned model+harness configurations, five isolated runs per task (3,575 runs). The leading configuration scores 61.3 (95% CI 51.3–70.6). Its per-task reliability drops from pass@5 60.0% to pass^5 49.2%; 61.1% of model-task cells never pass. The authors report a harness swap of +11.0 points in one comparison and task difficulty explaining 52.3% of score variance. | Realistic cross-disciplinary R&D acceptance, model+harness performance, repeat-run reliability and the risk of attributing harness effects to model capability. | It is a technical report/preprint, not peer-reviewed evidence; tasks are private, and the score is not directly comparable to other suites. It does not establish provenance/correction lifecycle or physical impact. |
+| **CASCADE / SciSkillBench** (Nature Machine Intelligence, published 16 December 2026) | 116 materials-science and chemistry tasks. The paper reports 94.5% task success for GPT-5 with CASCADE, compared with 85.3% for Codex and 82.8% for OpenClaw in the reported configuration. Reusing accumulated skills raises GPT-4.1-mini success from 72.8% to 96.6%. | Tool mastery, cumulative skill acquisition, reusable executable skills and cross-model skill transfer. | Independent truth of every conclusion, source independence, correction propagation, epistemic abstention and decision safety. |
+| **SkillsBench 1.1** (NeurIPS 2026) | 87 tasks across 8 domains; 18 model-harness configurations in the paper's paired evaluation. Curated Skills raise mean pass rate from 33.9% to 50.5% (+16.6 percentage points). | Whether packaged procedural knowledge improves agent task completion under paired with/without-skill conditions. | Whether skills are evidence-backed, non-poisoned, current after corrections, or reliably transferred beyond the benchmark. |
 | **FIRE-Bench** (ICML 2026) | Full-cycle rediscovery: agents receive a high-level research question, design experiments, execute them and produce evidence-backed findings compared with verifiable published results. | Scientific rediscovery, experiment design, execution and claim-level comparison. | Complete prospective discovery, external physical validation, broad provenance/correction lifecycle and all domains. |
 | **ScienceAgentBench** | 102 data-driven scientific tasks derived from 44 peer-reviewed publications; task validity was reviewed by nine subject-matter experts. | Expert-authored task grounding and data-driven research workflows. | The entire long-lived evidence lifecycle, source lineage and downstream authority/decision consequences. |
 | **2026 agent-evaluation systematic survey** | A PRISMA-ScR mapping review reports 259 primary studies and a hand-verified matrix of 17 prominent benchmarks. In that purposive matrix, 0/17 demonstrate joint control of contamination, stochastic reliability and complete standardized run-cost reporting. | A validity-centered view: capability (what), scoring (how) and environment topology (where), plus reliability and cost gaps. | It is not a census of every benchmark or a direct measurement of any individual agent's quality. |
 
 Sources:
+- DeltaScience v1.0 technical report: https://arxiv.org/abs/2611.35868
 - CASCADE / SciSkillBench: https://www.nature.com/articles/s42256-026-01350-5
+- SkillsBench / Microsoft Research: https://www.microsoft.com/en-us/research/publication/skillsbench-benchmarking-how-well-agent-skills-work-across-diverse-tasks/
 - FIRE-Bench, PMLR 306 (ICML 2026): https://proceedings.mlr.press/v306/wang26d.html
 - ScienceAgentBench: https://hal.cs.princeton.edu/scienceagentbench
 - Agent-evaluation systematic survey, published 15 September 2026: https://link.springer.com/article/10.1007/s10462-026-11678-4
@@ -130,9 +134,9 @@ For each task family, compare at least:
 8. An adaptive Symthaea challenger.
 9. An evaluator-only oracle, reported only as an upper bound and never as a deployable baseline.
 
-Match the model backbone, tool access, context window, prior knowledge, tuning allowance, hardware, wall time, action budget, token/API budget and data access when attributing a controller or architecture gain. If one factor cannot be matched, state the mismatch and report the comparison as non-matched.
+Match the model backbone, tool access, context window, prior knowledge, tuning allowance, hardware, wall time, action budget, token/API budget and data access when attributing a controller or architecture gain. Treat model and harness as separate experimental factors: DeltaScience reports one harness swap effect larger than changing models in its HY4 comparison, and task difficulty explained over half its score variance. Use a paired factorial design (model × harness × policy/controller) where feasible, stratify by task difficulty/domain, and attribute only the factor actually varied. If one factor cannot be matched, state the mismatch and report the comparison as non-matched.
 
-Use paired episodes and paired confidence intervals. Freeze task selection, hidden labels, baselines, scoring and exclusion rules before the confirmatory run. Report all failed, unresolved, abstained, timed-out and unavailable episodes in their appropriate denominators. For stochastic systems, run at least three independent pilot repeats and preregister a larger confirmatory repeat count based on the effect size and reliability claim; publish every seed and repeat rather than selecting the best trajectory.
+Use paired episodes and paired confidence intervals. Freeze task selection, hidden labels, baselines, scoring and exclusion rules before the confirmatory run. Report all failed, unresolved, abstained, timed-out and unavailable episodes in their appropriate denominators. For stochastic systems, publish both **pass@k** (at least one success in k trials) and **pass^k** (success in every one of k trials), using the definitions and trial counts explicitly. DeltaScience's five-isolated-trials-per-task design illustrates why these two views can differ materially: its leading reported configuration has pass@5 60.0% but pass^5 49.2%. Use at least five independent trials per task for confirmatory reliability claims where cost permits; smaller pilots may guide development but cannot establish five-run reliability. Report confidence intervals, seeds, retry policy, runtime and all run costs. A best-of-k score must never be presented as repeatability.
 
 ## 7. Adversarial and negative controls
 
@@ -183,10 +187,11 @@ The opportunity is not to claim a higher generic success percentage than CASCADE
 1. **Proof-carrying execution:** each consequential result has an immutable manifest, action/observation trace, evidence references, verifier identity and independent receipt.
 2. **Evidence lineage rather than citation count:** duplicated or syndicated sources do not create false corroboration; lineage uncertainty is explicit.
 3. **Correction-aware conclusions:** a source update invalidates only the claims and decisions that depend on it, with deterministic recovery and stale-exposure measurement.
-4. **Epistemic abstention as a first-class capability:** insufficiency, scope mismatch and unsupported causal inference block promotion. Measure both false-safe and false-abstention rates.
-5. **Decision-sufficient experimentation:** choose the lowest-cost experiment that separates relevant hypotheses or changes the decision, not simply the next probe with maximal expected information gain.
-6. **Matched-budget reliability:** score complete trajectories across seeds and include total cost per verified conclusion, not only best-run task completion.
-7. **Domain-separated physical evidence:** simulation, synthetic fixtures, public observational datasets, lab measurements and field measurements are separate evidence classes with explicit bridges.
+4. **Verified cumulative skill acquisition:** CASCADE and SkillsBench show that curated/reused skills can materially improve task completion. Luminous should evaluate skills as evidence-bearing, versioned artifacts: source attributions, tested examples, capability scope, known failure modes, dependency/tool versions, independent verification, correction/revocation history and held-out transfer tests. Unverified or poisoned skills must not be silently promoted into trusted memory.
+5. **Epistemic abstention as a first-class capability:** insufficiency, scope mismatch and unsupported causal inference block promotion. Measure both false-safe and false-abstention rates.
+6. **Decision-sufficient experimentation:** choose the lowest-cost experiment that separates relevant hypotheses or changes the decision, not simply the next probe with maximal expected information gain.
+7. **Matched-budget reliability:** score complete trajectories across seeds and include total cost per verified conclusion, not only best-run task completion.
+8. **Domain-separated physical evidence:** simulation, synthetic fixtures, public observational datasets, lab measurements and field measurements are separate evidence classes with explicit bridges.
 
 These are testable hypotheses, not assumed advantages. The proposed benchmark must be allowed to show that a conventional statistical tool, mechanistic model, or specialist agent wins a particular lane.
 
@@ -206,7 +211,7 @@ These are testable hypotheses, not assumed advantages. The proposed benchmark mu
 - Compare no-op, simple, specialist, current Symthaea and ablated/adaptive policies.
 
 ### Phase C — benchmark interoperability
-- Reproduce the exact published FIRE-Bench and SciSkillBench task/scoring protocols where available and permitted.
+- Reproduce the exact published FIRE-Bench, SciSkillBench, SkillsBench and DeltaScience task/scoring protocols where available and permitted. DeltaScience's current report is a technical report/preprint; record the exact v1.0 task release and harness, and treat reproduction as a research comparison rather than certification.
 - Add ScienceAgentBench only through its released harness and exact task definitions.
 - Report each benchmark independently; do not pool success rates across suites.
 - Add the evidence-reliability overlay to candidate trajectories without changing the published benchmark's native score.
@@ -231,9 +236,11 @@ No scalar score overrides a failed hard gate.
 
 ## References
 
-1. Nageshwaran et al. (15 September 2026), *Large language model agent evaluation and benchmarking: a systematic survey, meta-taxonomy, and critical research roadmap*, Artificial Intelligence Review. https://doi.org/10.1007/s10462-026-11678-4
-2. CASCADE / SciSkillBench (December 2026), *Cumulative agentic skill creation through autonomous development and evolution*, Nature Machine Intelligence. https://doi.org/10.1038/s42256-026-01350-5
-3. Wang et al. (2026), *FIRE-Bench: Evaluating AI Agents on the Rediscovery of Scientific Insights*, ICML 2026, PMLR 306. https://proceedings.mlr.press/v306/wang26d.html
-4. Chen et al. (2025), *ScienceAgentBench: Toward Rigorous Assessment of Language Agents for Data-Driven Scientific Discovery*. https://hal.cs.princeton.edu/scienceagentbench
-5. Luminous Dynamics, Symthaea issue #14304, *Benchmark end-to-end independently verified scientific discovery*. https://github.com/Luminous-Dynamics/symthaea/issues/14304
-6. Luminous Dynamics, Symthaea issue #14351, *Research Evidence Reliability benchmark*. https://github.com/Luminous-Dynamics/symthaea/issues/14351
+1. Xu et al. (26 November 2026), *DeltaScience: Benchmarking AI Agents on Real Scientific Problems*, arXiv:2611.35868, v1.0 technical report (preprint; not peer reviewed). https://arxiv.org/abs/2611.35868
+2. SkillsBench (NeurIPS 2026), *Benchmarking How Well Agent Skills Work Across Diverse Tasks*. https://www.microsoft.com/en-us/research/publication/skillsbench-benchmarking-how-well-agent-skills-work-across-diverse-tasks/
+3. Nageshwaran et al. (15 September 2026), *Large language model agent evaluation and benchmarking: a systematic survey, meta-taxonomy, and critical research roadmap*, Artificial Intelligence Review. https://doi.org/10.1007/s10462-026-11678-4
+4. CASCADE / SciSkillBench (December 2026), *Cumulative agentic skill creation through autonomous development and evolution*, Nature Machine Intelligence. https://doi.org/10.1038/s42256-026-01350-5
+5. Wang et al. (2026), *FIRE-Bench: Evaluating AI Agents on the Rediscovery of Scientific Insights*, ICML 2026, PMLR 306. https://proceedings.mlr.press/v306/wang26d.html
+6. Chen et al. (2025), *ScienceAgentBench: Toward Rigorous Assessment of Language Agents for Data-Driven Scientific Discovery*. https://hal.cs.princeton.edu/scienceagentbench
+7. Luminous Dynamics, Symthaea issue #14304, *Benchmark end-to-end independently verified scientific discovery*. https://github.com/Luminous-Dynamics/symthaea/issues/14304
+8. Luminous Dynamics, Symthaea issue #14351, *Research Evidence Reliability benchmark*. https://github.com/Luminous-Dynamics/symthaea/issues/14351
