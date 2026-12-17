@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "measurement_id": "stigma-pollen-sample-001",
+  "outcome": "stigma_pollen_count",
+  "experimental_unit": {
+    "unit_id": "stigma-001",
+    "unit_level": "stigma",
+    "site_id": "site-synthetic-macadamia-01",
+    "farm_cluster_id": "farm-synthetic-01",
+    "tree_id": "tree-07",
+    "raceme_id": "raceme-03",
+    "flower_id": "flower-02",
+    "treatment_assignment_ref": "treatment-synthetic-open",
+    "treatment_label": "open pollination"
+  },
+  "method": {
+    "method_id": "stigma-microscopy-v1",
+    "method_version": "1.0.0",
+    "method_type": "stigma_microscopy",
+    "measurement_basis": "direct_count",
+    "observer_or_lab_ref": "lab-synthetic-01"
+  },
+  "measurement": {
+    "value": 24,
+    "unit": "grains_per_stigma",
+    "sample_count": 1,
+    "detection_limit": 1
+  },
+  "linked_event_ids": [
+    "event-expert-stigma-contact-001"
+  ],
+  "design": {
+    "design_ref": "design-synthetic-baci-01",
+    "assignment_unit": "raceme",
+    "randomized": true,
+    "control_group_ref": "control-synthetic-01",
+    "blocking_factors": [
+      "farm",
+      "tree",
+      "bloom_day"
+    ]
+  },
+  "provenance": {
+    "source_ref": "synthetic:POLL-FUNC-001/stigma-pollen-sample-001",
+    "recorded_at_utc": "2026-12-17T00:00:00Z",
+    "license_or_access": "Synthetic fixture; no external biological data.",
+    "transformations": []
+  },
+  "notes": "Direct pollen count synthetic example. Does not itself prove pollen compatibility or fertilization."
+}
