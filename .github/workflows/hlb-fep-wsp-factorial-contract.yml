@@ -147,7 +147,7 @@ jobs:
 
           jq -e '
             .schema_version == "wsp-s4-permutation-orbit-v1" and
-            .status == "protocol_registered_exact_head_execution_pending" and
+            .status == "protocol_contract_only" and
             .orbit.group == "S4" and
             .orbit.expected_permutations == 24 and
             .thresholds.pre_edit_function_max_abs_error == 0.000005 and
