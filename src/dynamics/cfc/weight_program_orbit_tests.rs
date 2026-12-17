@@ -269,7 +269,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         &identity_permutation,
     );
     let source_program = one_coordinate_edit(
-        &source_snapshot, 0, delta, "fault:source-unit-zero-timescale", &source_evidence_receipt);
+        &source_snapshot, 0, delta, "wsp:tau-coordinate-intervention", &source_evidence_receipt);
     let source_candidate = materialize_cfc_weight_program(&source, task_digest.clone(), &source_program)
         .expect("source-coordinate candidate");
     let expected = outputs(&source_candidate.network, &inputs, &dts);
@@ -298,6 +298,10 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             .expect("candidate functional signatures");
         assert_eq!(candidate_signatures.probe_digest, source_signatures.probe_digest);
         assert_eq!(candidate_signatures.model_digest, permuted_snapshot.model_digest);
+        let permuted_base_outputs = outputs(&permuted, &inputs, &dts);
+        let pre_edit_error = max_output_error(&no_edit, &permuted_base_outputs);
+        assert!(pre_edit_error < 5e-6,
+            "permutation itself must preserve the frozen source function; permutation={permutation:?}, error={pre_edit_error}");
 
         // The frozen probe evidence is rebound to the exact source/candidate pair
         // and the known coordinate transport. Every control below reuses it.
@@ -318,7 +322,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             assert_ne!(candidate_evidence_receipt, source_evidence_receipt);
         }
         let transported_program = one_coordinate_edit(
-            &permuted_snapshot, mapped_coordinate, delta, "fault:source-unit-zero-timescale",
+            &permuted_snapshot, mapped_coordinate, delta, "wsp:tau-coordinate-intervention",
             &candidate_evidence_receipt);
         let transported = materialize_cfc_weight_program(&permuted, task_digest.clone(), &transported_program)
             .expect("transported-coordinate candidate");
@@ -372,7 +376,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         if mapped_coordinate != 0 {
             raw_coordinate_trials += 1;
             let raw_program = one_coordinate_edit(
-                &permuted_snapshot, 0, delta, "fault:source-unit-zero-timescale", &candidate_evidence_receipt);
+                &permuted_snapshot, 0, delta, "wsp:tau-coordinate-intervention", &candidate_evidence_receipt);
             let raw = materialize_cfc_weight_program(&permuted, task_digest.clone(), &raw_program)
                 .expect("raw-coordinate negative control");
             let raw_error = max_output_error(&expected, &outputs(&raw.network, &inputs, &dts));
@@ -387,7 +391,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         assert_ne!(random_coordinate, mapped_coordinate);
         random_control_trials += 1;
         let random_program = one_coordinate_edit(
-            &permuted_snapshot, random_coordinate, delta, "fault:source-unit-zero-timescale",
+            &permuted_snapshot, random_coordinate, delta, "wsp:tau-coordinate-intervention",
             &candidate_evidence_receipt);
         let random = materialize_cfc_weight_program(&permuted, task_digest.clone(), &random_program)
             .expect("random matched-sparsity control");
