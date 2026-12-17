@@ -283,6 +283,40 @@ class ReceiptAuditTests(unittest.TestCase):
         self.artifact("raw")["sha256"] = ["a" * 64]
         self.assertEqual(self.run_audit()["disposition"], "REJECTED")
 
+    def test_long_provenance_chain_does_not_recurse(self):
+        bundle = Path(self.temp.name) / "long-chain"
+        artifacts = []
+        count = 1200
+        payload = b"x"
+        digest = hashlib.sha256(payload).hexdigest()
+        artifacts_dir = bundle / "artifacts"
+        artifacts_dir.mkdir(parents=True)
+        for i in range(count):
+            filename = f"node-{i:04d}.bin"
+            (artifacts_dir / filename).write_bytes(payload)
+            artifacts.append({
+                "artifact_id": f"node-{i}",
+                "path": f"artifacts/{filename}",
+                "sha256": digest,
+                "media_type": "application/octet-stream",
+                "role": "other",
+                "created_at": "2026-12-01T00:00:00Z",
+                "parent_artifact_ids": [f"node-{i+1}"] if i < count - 1 else [],
+            })
+        index = {
+            "bundle_id": "SYNTHETIC-LONG-CHAIN",
+            "schema_version": "0.1",
+            "claim_ceiling": "structural_only",
+            "required_artifact_ids": [],
+            "required_roles": ["other"],
+            "artifacts": artifacts,
+        }
+        index_path = bundle / "index.json"
+        index_path.write_text(json.dumps(index), encoding="utf-8")
+        result = audit_bundle(index_path, bundle)
+        self.assertEqual(result["disposition"], "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED")
+        self.assertEqual(result["files_verified"], count)
+
     def test_duplicate_parent_reference_rejected(self):
         self.artifact("analysis")["parent_artifact_ids"] = ["raw", "raw"]
         result = self.run_audit()
