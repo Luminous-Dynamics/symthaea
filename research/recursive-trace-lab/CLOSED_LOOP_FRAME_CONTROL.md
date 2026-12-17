@@ -48,7 +48,7 @@ H_{f\rightarrow g}^{\pi_\ell,c}(s,s',T),
 
 where (c) is execution context (compute budget, observation quality, safety envelope, actuator mode, etc.).
 
-For a latent-state Markov model and a fixed controller, this can be constructed from the induced closed-loop transition kernel:
+For a latent-state Markov model and a fixed memoryless controller, the induced closed-loop transition kernel is:
 
 \[
 P^{\pi_\ell}(s,s')=
