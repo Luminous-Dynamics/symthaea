@@ -257,6 +257,7 @@ mod tests {
         let mut p = profile();
         p.decision = IndependenceDecision::Indeterminate;
         p.canonical_supporting_origin_ids = vec!["origin-a".into()];
+        p.verified_independent_origins_lower_bound = 1;
         p.upper_bound_status = UpperBoundStatus::Invalid;
         p.possible_supporting_origins_upper_bound = None;
         p.validate().unwrap();
@@ -267,6 +268,7 @@ mod tests {
         let mut p = profile();
         p.decision = IndependenceDecision::Indeterminate;
         p.canonical_supporting_origin_ids = vec!["origin-a".into()];
+        p.verified_independent_origins_lower_bound = 1;
         p.upper_bound_status = UpperBoundStatus::Unverified;
         p.possible_supporting_origins_upper_bound = None;
         p.validate().unwrap();
@@ -277,6 +279,7 @@ mod tests {
         let mut p = profile();
         p.decision = IndependenceDecision::Insufficient;
         p.canonical_supporting_origin_ids = vec!["origin-a".into()];
+        p.verified_independent_origins_lower_bound = 1;
         p.upper_bound_status = UpperBoundStatus::Verified;
         p.possible_supporting_origins_upper_bound = Some(1);
         p.validate().unwrap();
@@ -287,6 +290,7 @@ mod tests {
         let mut p = profile();
         p.decision = IndependenceDecision::Insufficient;
         p.canonical_supporting_origin_ids = vec!["origin-a".into()];
+        p.verified_independent_origins_lower_bound = 1;
         p.upper_bound_status = UpperBoundStatus::Unverified;
         p.possible_supporting_origins_upper_bound = None;
         assert_eq!(
@@ -299,6 +303,7 @@ mod tests {
     fn sufficient_requires_support_threshold_not_raw_attestations() {
         let mut p = profile();
         p.canonical_supporting_origin_ids = vec!["origin-a".into()];
+        p.verified_independent_origins_lower_bound = 1;
         assert_eq!(
             p.validate(),
             Err(ProfileValidationError::SufficientBelowThreshold {
