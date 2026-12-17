@@ -1,0 +1,1 @@
+study_id,protocol_version,track,arm_id,run_id,independent_unit_id,cluster_id,block_id,specimen_or_target_id,material_or_seed_lot_id,process_passport_id,process_passport_sha256,timestamp_utc,measurement_name,value,unit,method_id,method_revision,instrument_id,calibration_ref,uncertainty,lod,loq,raw_file_uri,raw_file_sha256,operator_blind_code,deviation_id,missing_reason,notes
