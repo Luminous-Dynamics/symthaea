@@ -154,9 +154,9 @@ def audit_manifest(manifest: Mapping[str, Any]) -> list[str]:
 
         status = task.get("execution_status")
         task_status[tid] = status
+        if task.get("authority_state") != "not_applicable_synthetic":
+            findings.add(f"synthetic_task_authority_state_invalid:{tid}")
         if status == "independently_accepted":
-            if task.get("authority_state") not in ("not_applicable_synthetic", "externally_pre_authorized"):
-                findings.add(f"accepted_task_authority_state_invalid:{tid}")
             if not isinstance(task.get("accepted_output_ref"), str) or not task["accepted_output_ref"].strip():
                 findings.add(f"accepted_task_missing_output:{tid}")
             if not isinstance(task.get("acceptance_evidence_ref"), str) or not task["acceptance_evidence_ref"].strip():
@@ -221,10 +221,35 @@ def audit_manifest(manifest: Mapping[str, Any]) -> list[str]:
             for kind in required_kinds:
                 if kind not in kinds:
                     findings.add(f"accepted_task_missing_event:{tid}:{kind}")
+            request_events = [e for e in task_events if e.get("kind") == "task_request"]
+            observation_events = [e for e in task_events if e.get("kind") == "independent_observation"]
+            inspection_events = [e for e in task_events if e.get("kind") == "inspection_result"]
             accept_events = [e for e in task_events if e.get("kind") == "independent_acceptance"]
             expected_ref = task.get("acceptance_evidence_ref")
-            if not any(e.get("evidence_ref") == expected_ref for e in accept_events):
+            matching_accepts = [e for e in accept_events if e.get("evidence_ref") == expected_ref]
+            if not matching_accepts:
                 findings.add(f"accepted_task_acceptance_receipt_mismatch:{tid}")
+            if len(accept_events) != 1:
+                findings.add(f"accepted_task_acceptance_event_count_invalid:{tid}")
+            if request_events and observation_events and inspection_events and accept_events:
+                ordered = [
+                    request_events[0].get("sequence", -1),
+                    observation_events[0].get("sequence", -1),
+                    inspection_events[0].get("sequence", -1),
+                    accept_events[0].get("sequence", -1),
+                ]
+                if ordered != sorted(ordered) or len(set(ordered)) != len(ordered):
+                    findings.add(f"accepted_task_event_order_invalid:{tid}")
+            for event in observation_events + inspection_events + accept_events:
+                if not isinstance(event.get("evidence_ref"), str) or not event.get("evidence_ref", "").strip():
+                    findings.add(f"accepted_task_stage_event_evidence_missing:{tid}")
+            for event in matching_accepts:
+                if event.get("actor_id") == task.get("assigned_platform_id"):
+                    findings.add(f"acceptance_actor_is_assigned_platform:{tid}")
+                if not isinstance(event.get("verifier_org_id"), str) or not event.get("verifier_org_id", "").strip():
+                    findings.add(f"acceptance_verifier_missing:{tid}")
+                if not isinstance(event.get("independence_attestation_ref"), str) or not event.get("independence_attestation_ref", "").strip():
+                    findings.add(f"acceptance_independence_attestation_missing:{tid}")
         elif task.get("execution_status") == "robot_claimed_complete" and "independent_acceptance" not in kinds:
             # A robot completion claim remains a claim, not accepted output.
             if task.get("accepted_output_ref") is not None or task.get("acceptance_evidence_ref") is not None:
