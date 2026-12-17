@@ -175,3 +175,23 @@ Observed:
 - PASS expected return duration = 5/2 raw steps
 
 This verifies the equation and test fixture independently, not the Rust binary.
+
+
+## 13. Queue-based reachability regression
+
+A 64-state directed cycle fixture checks:
+- forward reachability from one visible state through a 63-state hidden path;
+- a first-return distribution concentrated exactly at raw time 64;
+- reverse reachability from a target at state 63, with conditional first-hit duration 63.
+
+The exact-rational in-session check passed all three properties. The Rust unit test is committed, but awaits the path-scoped Cargo CI run.
+
+## 14. CI workflow state
+
+`.github/workflows/rtl-research.yml` is now path-scoped to this research directory. It runs:
+- `cargo test --all-targets`;
+- Python syntax checks;
+- exact trace/handoff/property oracles;
+- both synthetic pilots.
+
+The latest GitHub Actions run observed for the updated PR head was queued. No CI result is reported as a pass until it completes.
