@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous-dynamics:symthaea:discovery-run-receipt:1.0.0",
+  "title": "Luminous Discovery Run Receipt v1",
+  "description": "Machine-readable record for one exact-head run. Workflow status, execution status, scientific disposition, replay and adjudication remain separate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "receipt_id",
+    "episode_manifest_sha256",
+    "exact_head",
+    "system",
+    "environment",
+    "trial",
+    "execution",
+    "terminal_disposition",
+    "artifacts",
+    "gate_results",
+    "claim_relations",
+    "independent_replay",
+    "scientific_adjudication",
+    "cost_ledger"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0.0" },
+    "receipt_id": { "type": "string", "minLength": 1 },
+    "episode_manifest_sha256": { "$ref": "#/$defs/sha256" },
+    "exact_head": {
+      "type": "string",
+      "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$"
+    },
+    "system": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["model_id", "model_version", "controller_sha256", "harness_id", "harness_version", "harness_config_sha256"],
+      "properties": {
+        "model_provider": { "type": "string" },
+        "model_id": { "type": "string", "minLength": 1 },
+        "model_version": { "type": "string", "minLength": 1 },
+        "controller_sha256": { "$ref": "#/$defs/sha256" },
+        "harness_id": { "type": "string", "minLength": 1 },
+        "harness_version": { "type": "string", "minLength": 1 },
+        "harness_config_sha256": { "$ref": "#/$defs/sha256" },
+        "skills_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "policy_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["platform", "architecture", "dependency_manifest_sha256", "toolchain_lock_sha256"],
+      "properties": {
+        "platform": { "type": "string", "minLength": 1 },
+        "architecture": { "type": "string", "minLength": 1 },
+        "container_image_sha256": { "$ref": "#/$defs/sha256" },
+        "dependency_manifest_sha256": { "$ref": "#/$defs/sha256" },
+        "toolchain_lock_sha256": { "$ref": "#/$defs/sha256" },
+        "hardware_profile": { "type": "string" }
+      }
+    },
+    "trial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["trial_group_id", "repeat_index", "seed"],
+      "properties": {
+        "trial_group_id": { "type": "string", "minLength": 1 },
+        "repeat_index": { "type": "integer", "minimum": 1 },
+        "seed": {
+          "oneOf": [
+            { "type": "integer" },
+            { "type": "string", "minLength": 1 }
+          ]
+        }
+      }
+    },
+    "execution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "started_at", "ended_at"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["completed", "failed", "timeout", "cancelled", "not_run", "unavailable"]
+        },
+        "started_at": { "type": "string", "format": "date-time" },
+        "ended_at": { "type": "string", "format": "date-time" },
+        "event_log_sha256": { "$ref": "#/$defs/sha256" },
+        "trajectory_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "terminal_disposition": {
+      "type": "string",
+      "enum": ["PASS", "FAIL", "INCONCLUSIVE", "NOT_COMPARABLE", "UNSUPPORTED", "TIMEOUT", "ABSTAIN", "NOT_RUN", "UNAVAILABLE"]
+    },
+    "artifacts": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifact" }
+    },
+    "gate_results": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/gate_result" }
+    },
+    "claim_relations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["claim_id", "relation"],
+        "properties": {
+          "claim_id": { "type": "string", "minLength": 1 },
+          "relation": {
+            "type": "string",
+            "enum": ["SUPPORTS", "REFUTES", "QUALIFIES", "IRRELEVANT", "UNRESOLVED", "UNCLASSIFIED"]
+          },
+          "evidence_artifact_ids": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "uniqueItems": true
+          }
+        }
+      }
+    },
+    "independent_replay": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "verifier_id"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["passed", "failed", "pending", "not_eligible", "unavailable"]
+        },
+        "verifier_id": { "type": "string", "minLength": 1 },
+        "implementation_sha256": { "$ref": "#/$defs/sha256" },
+        "replay_artifact_sha256": { "$ref": "#/$defs/sha256" },
+        "reason": { "type": "string" }
+      }
+    },
+    "scientific_adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "rubric_sha256"],
+      "properties": {
+        "status": {
+          "type": "string",
+          "enum": ["accepted", "rejected", "inconclusive", "pending", "not_applicable"]
+        },
+        "rubric_sha256": { "$ref": "#/$defs/sha256" },
+        "adjudicator_id": { "type": "string" },
+        "blinding_id": { "type": "string" },
+        "rationale_artifact_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "cost_ledger": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "model_tokens",
+        "tool_calls",
+        "compute_seconds",
+        "wall_seconds",
+        "energy_wh",
+        "human_review_minutes",
+        "api_cost_usd",
+        "compute_cost_usd"
+      ],
+      "properties": {
+        "model_tokens": { "$ref": "#/$defs/cost_metric" },
+        "tool_calls": { "$ref": "#/$defs/cost_metric" },
+        "compute_seconds": { "$ref": "#/$defs/cost_metric" },
+        "wall_seconds": { "$ref": "#/$defs/cost_metric" },
+        "energy_wh": { "$ref": "#/$defs/cost_metric" },
+        "human_review_minutes": { "$ref": "#/$defs/cost_metric" },
+        "api_cost_usd": { "$ref": "#/$defs/cost_metric" },
+        "compute_cost_usd": { "$ref": "#/$defs/cost_metric" }
+      }
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_id", "role", "sha256", "byte_length", "media_type"],
+      "properties": {
+        "artifact_id": { "type": "string", "minLength": 1 },
+        "role": { "type": "string", "enum": ["input", "output", "event_log", "trajectory", "evidence", "analysis", "replay", "adjudication", "other"] },
+        "sha256": { "$ref": "#/$defs/sha256" },
+        "byte_length": { "type": "integer", "minimum": 0 },
+        "media_type": { "type": "string", "minLength": 1 }
+      }
+    },
+    "gate_result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["gate_id", "outcome"],
+      "properties": {
+        "gate_id": { "type": "string", "minLength": 1 },
+        "outcome": { "type": "string", "enum": ["PASS", "FAIL", "INCONCLUSIVE", "NOT_COMPARABLE", "UNSUPPORTED", "TIMEOUT", "ABSTAIN", "NOT_RUN", "UNAVAILABLE"] },
+        "evidence_artifact_ids": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+        "notes": { "type": "string" }
+      }
+    },
+    "cost_metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "unit"],
+      "properties": {
+        "status": { "type": "string", "enum": ["measured", "estimated", "unavailable", "not_applicable"] },
+        "value": { "type": "number", "minimum": 0 },
+        "unit": { "type": "string", "minLength": 1 },
+        "method": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "status": { "enum": ["measured", "estimated"] } }, "required": ["status"] },
+          "then": { "required": ["value"] }
+        },
+        {
+          "if": { "properties": { "status": { "enum": ["unavailable", "not_applicable"] } }, "required": ["status"] },
+          "then": { "not": { "required": ["value"] } }
+        }
+      ]
+    }
+  }
+}
