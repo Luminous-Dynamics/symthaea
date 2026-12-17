@@ -11,9 +11,9 @@
 //! Process attestation fails closed unless both public and secret key material
 //! are explicitly configured and a challenge signature proves that they match.
 
+use mycelix_zkp_core::dilithium::{DilithiumKeypair, verify_signature};
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
-use mycelix_zkp_core::dilithium::{DilithiumKeypair, verify_signature};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
@@ -75,12 +75,9 @@ impl SovereignAttestor {
         let challenge_signature = keys
             .sign(KEY_CHECK_CHALLENGE)
             .map_err(|e| format!("attestor key-pair self-test signing failed: {e}"))?;
-        let matches = verify_signature(
-            KEY_CHECK_CHALLENGE,
-            &challenge_signature,
-            keys.public_key(),
-        )
-        .map_err(|e| format!("attestor key-pair self-test verification failed: {e}"))?;
+        let matches =
+            verify_signature(KEY_CHECK_CHALLENGE, &challenge_signature, keys.public_key())
+                .map_err(|e| format!("attestor key-pair self-test verification failed: {e}"))?;
         if !matches {
             return Err("configured attestor public and secret keys do not match".to_string());
         }
@@ -232,9 +229,7 @@ fn decode_hex(input: &str) -> Result<Vec<u8>, String> {
         .collect()
 }
 
-static PROCESS_ATTESTOR: Lazy<Mutex<Option<SovereignAttestor>>> =
-    Lazy::new(|| Mutex::new(None));
-
+static PROCESS_ATTESTOR: Lazy<Mutex<Option<SovereignAttestor>>> = Lazy::new(|| Mutex::new(None));
 
 #[cfg(test)]
 mod tests {
