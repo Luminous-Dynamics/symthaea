@@ -141,3 +141,10 @@ The next extension should evaluate portfolios of qualified skills, not only indi
 ## Reference implementation validation boundary
 
 The companion local reference implementation currently includes 33 passing tests and a frozen 500-mutation qualification-boundary campaign across 10 threat classes. It has a synthetic 62-row development fixture and accepts cross-scope/cross-toolchain reuse only when the exact target digests occur in the skill's declared qualification compatibility sets. These are scorer-contract checks only. They do not authenticate signatures, identities, permission authority, byte-level evidence, scientific correctness or executed skills.
+
+
+## Existing Symthaea roadmap integration
+
+The current Symthaea `docs/planning/ROADMAP.md`, Phase 3.2, already lists planned Cerebellum work for action-sequence skill chunking, procedural-memory compression, transfer learning between similar skills, and a skill-reuse benchmark. SAS-TB is intended to supply that work with a rigorous acceptance instrument, not to create a competing skill runtime. The precise implementation module and ownership should be confirmed against the live source tree before any runtime patch; historical architecture documentation and roadmap path names are not proof that a particular implementation file is present or production-ready.
+
+Follow-on implementation tracking is proposed as `SAS-TB-IMPLEMENT-001` after this protocol/schema review.
