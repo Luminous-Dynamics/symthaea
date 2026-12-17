@@ -110,6 +110,9 @@ pub struct InterestSupportEvidence {
 pub struct FinancingRegimeObservation {
     pub classification_profile_id: String,
     pub subject_ref: String,
+    /// Versioned upstream definition of cash-flow construction (included and
+    /// excluded flows); the classifier does not infer this methodology.
+    pub cash_flow_measurement_profile_id: String,
     pub subject_kind: FinancingSubjectKind,
     pub cash_flow_basis: CashFlowBasis,
     pub currency_code: String,
@@ -131,6 +134,9 @@ pub struct FinancingRegimeObservation {
 pub struct FinancingRegimeResult {
     pub classification_profile_id: String,
     pub subject_ref: String,
+    /// Versioned upstream definition of cash-flow construction (included and
+    /// excluded flows); the classifier does not infer this methodology.
+    pub cash_flow_measurement_profile_id: String,
     pub subject_kind: FinancingSubjectKind,
     pub cash_flow_basis: CashFlowBasis,
     pub currency_code: String,
@@ -172,6 +178,7 @@ fn unsupported_pair(subject: FinancingSubjectKind, basis: CashFlowBasis) -> bool
 fn validate_metadata(observation: &FinancingRegimeObservation) -> Result<()> {
     if observation.classification_profile_id.trim().is_empty()
         || observation.subject_ref.trim().is_empty()
+        || observation.cash_flow_measurement_profile_id.trim().is_empty()
         || observation.period_id.trim().is_empty()
     {
         return Err(EconomicsError::InvalidParameter {
@@ -276,6 +283,7 @@ fn indeterminate_result(
     Ok(FinancingRegimeResult {
         classification_profile_id: observation.classification_profile_id.clone(),
         subject_ref: observation.subject_ref.clone(),
+        cash_flow_measurement_profile_id: observation.cash_flow_measurement_profile_id.clone(),
         subject_kind: observation.subject_kind,
         cash_flow_basis: observation.cash_flow_basis,
         currency_code: observation.currency_code.clone(),
@@ -406,6 +414,7 @@ pub fn classify_minsky_unit_cashflow(
     Ok(FinancingRegimeResult {
         classification_profile_id: observation.classification_profile_id.clone(),
         subject_ref: observation.subject_ref.clone(),
+        cash_flow_measurement_profile_id: observation.cash_flow_measurement_profile_id.clone(),
         subject_kind: observation.subject_kind,
         cash_flow_basis: observation.cash_flow_basis,
         currency_code: observation.currency_code.clone(),
@@ -444,6 +453,7 @@ mod tests {
         FinancingRegimeObservation {
             classification_profile_id: MINSKY_UNIT_CASHFLOW_PROFILE_V1.into(),
             subject_ref: "synthetic:firm-001".into(),
+            cash_flow_measurement_profile_id: "CFADS_AFTER_OPERATING_COSTS_TAX_WC_MAINT_V1".into(),
             subject_kind: FinancingSubjectKind::NonFinancialFirm,
             cash_flow_basis: CashFlowBasis::OperatingCashFlow,
             currency_code: "USD".into(),
@@ -657,6 +667,13 @@ mod tests {
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.currency_code, "ZAR");
         assert_eq!(result.period_id, "2026-Q2");
+    }
+
+    #[test]
+    fn empty_cash_flow_measurement_profile_rejects() {
+        let mut observation = firm(100_000, 5_000, 20_000);
+        observation.cash_flow_measurement_profile_id.clear();
+        assert!(classify_minsky_unit_cashflow(&observation).is_err());
     }
 
     #[test]
