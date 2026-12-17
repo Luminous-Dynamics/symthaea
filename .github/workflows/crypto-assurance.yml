@@ -5,6 +5,7 @@ on:
     branches:
       - research/ai-crypto-assurance-arena-2026-12-17
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     branches:
       - main
       - security/attestor-fail-closed-2026-12-17
