@@ -459,6 +459,13 @@ impl ReadOnlySkillRuntime {
             .unwrap_or_else(|_| String::new());
         let dependency_digest =
             digest_json(&invocation.current_dependencies).unwrap_or_default();
+        let mut read_only_policy = current_policy.clone();
+        read_only_policy.capabilities.filesystem.write_patterns.clear();
+        read_only_policy.capabilities.shell.allowed_programs.clear();
+        read_only_policy.capabilities.network.enabled = false;
+        read_only_policy.capabilities.network.allowed_hosts.clear();
+        read_only_policy.capabilities.network.allowed_ports.clear();
+        let policy_digest = digest_json(&read_only_policy).unwrap_or_default();
 
         let mut result = SkillExecutionResultV1 {
             receipt: SkillRunReceiptV1 {
@@ -478,7 +485,7 @@ impl ReadOnlySkillRuntime {
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
-                policy_digest: String::new(),
+                policy_digest: policy_digest.clone(),
                 sandbox_root_digest: blake3::hash(
                     sandbox.root().to_string_lossy().as_bytes(),
                 )
@@ -590,17 +597,8 @@ impl ReadOnlySkillRuntime {
             }
         }
 
-        // Narrow the host policy further for this adapter. It can never gain
-        // write, shell, or network capabilities from a broader ambient policy.
-        let mut read_only_policy = current_policy.clone();
-        read_only_policy.capabilities.filesystem.write_patterns.clear();
-        read_only_policy.capabilities.shell.allowed_programs.clear();
-        read_only_policy.capabilities.network.enabled = false;
-        read_only_policy.capabilities.network.allowed_hosts.clear();
-        read_only_policy.capabilities.network.allowed_ports.clear();
-        result.receipt.policy_digest =
-            digest_json(&read_only_policy).unwrap_or_default();
-
+        // The policy digest was captured before admission checks so rejected
+        // invocations retain the exact policy context that evaluated them.
         let mut total_output_bytes = 0_u64;
         for (step_index, step) in skill.recipe.steps.iter().enumerate() {
             let ReadOnlySkillStep::ReadFile { path } = step;
@@ -854,7 +852,10 @@ fn validate_verified_claims(
     Ok(())
 }
 fn is_digest(value: &str) -> bool {
-    value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn is_safe_relative_path(value: &str) -> bool {
@@ -1164,6 +1165,19 @@ mod tests {
         );
         assert_eq!(result.outputs[0].bytes, b"x,y\n1,2\n");
         assert_eq!(result.receipt.execution_mode, "read_only_observed");
+        assert_eq!(
+            result.receipt.capability_authorization_receipt_sha256,
+            "f".repeat(64)
+        );
+        assert_eq!(result.receipt.policy_digest, digest_json(&{
+            let mut policy = PolicyBundle::restrictive();
+            policy.capabilities.filesystem.write_patterns.clear();
+            policy.capabilities.shell.allowed_programs.clear();
+            policy.capabilities.network.enabled = false;
+            policy.capabilities.network.allowed_hosts.clear();
+            policy.capabilities.network.allowed_ports.clear();
+            policy
+        }).unwrap());
         assert!(result.receipt.receipt_digest().is_ok());
     }
 
@@ -1230,6 +1244,27 @@ mod tests {
         );
         assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
         assert!(result.receipt.error.as_deref().unwrap().contains("path"));
+        assert!(result.outputs.is_empty());
+    }
+
+    #[test]
+    fn host_authority_rejects_unissued_capability_grant() {
+        let sandbox = SandboxRoot::new("skill_runtime_unissued_grant").unwrap();
+        let recipe = recipe("inputs/data.csv");
+        let skill = runtime(true)
+            .qualify(recipe.clone(), qualification_reference(), 100)
+            .unwrap();
+        let mut unissued = grant();
+        unissued.grant_id = "agent-invented-grant".into();
+        let result = runtime(true).invoke(
+            &skill,
+            &invocation(),
+            &unissued,
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert!(result.receipt.error.as_deref().unwrap().contains("capability grant rejected"));
         assert!(result.outputs.is_empty());
     }
 
