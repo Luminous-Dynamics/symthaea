@@ -483,3 +483,15 @@ Local self-test: positive three-edge fixture passes with exact TV total `9/200`,
 A one-run local Python 3.13.5 timing probe with two terms per edge measured approximately 0.75 / 6.26 / 71.2 / 323 ms for 10 / 100 / 1,000 / 5,000 edges. This is an uncontrolled screening probe, not a performance benchmark. Repeat on target hardware before making latency claims.
 
 Contemporary baselines and the novelty boundary are recorded in the design note: generic assume/guarantee contracts (AGC-MAS), ExAbs-JEPA controller-conditioned achievability, Te-LAWM temporal latent actions, ICML 2026 multi-timescale SMDP models, and ERQDP risk-sensitive PMF planning are prior work. The candidate RTL question is typed, provenance-bound composition of joint destination/time/non-arrival law certificates—not generic contracts, temporal abstraction, or TV composition itself.
+
+## 24. Independent exact and statistical TV receipt verification
+
+Two standalone verification scripts are added and wired into CI:
+- `scripts/verify_exact_tv_receipts.py` recomputes maximum row-wise TV over the complete declared source manifest with exact `Fraction` arithmetic. It verifies exact row normalization, nonnegative mass, explicit `NEVER`, operator/law/scope identity, receipt SHA-256 and claimed uniform radius.
+- `scripts/verify_weissman_tv_receipt.py` checks a distribution-free family-wise finite-sample TV radius from per-source-row counts, a complete outcome alphabet including `NEVER`, candidate/selected operator identity, and the declared confidence-family size/alpha. It requires an explicit conditionally-i.i.d.-per-source-row sampling assumption.
+
+Local exact-receipt fixture: maximum row TV (1/20), with 11 negative controls rejected. Local Weissman fixture: (k=3), (n=400), family size (M=9), (alpha=0.05); required radius approximately (0.093439), declared (0.094), with 10 negative controls rejected.
+
+These are distinct evidence types. Exact TV verifies known finite law pairs; Weissman supplies a confidence radius for an unknown row distribution under its sampling assumptions. Neither proves that the source-state manifest covers all deployment-reachable states. Receipt digests must be anchored outside the receipt in trusted/signed provenance, and sampling assumptions must be independently justified. The scripts do not yet automatically resolve receipts from the primary typed-composition JSON; they are independently callable reference verifiers.
+
+The finite-alphabet Weissman bound is conservative and the i.i.d. assumption may not fit adaptive rollouts. Use valid martingale/dependent-data concentration for those streams; do not report the current receipt as a valid deployment confidence interval without the required assumptions.
