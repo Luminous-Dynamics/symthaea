@@ -1,0 +1,159 @@
+# Memory, Skill and Scientific Decision Benchmark Addendum
+
+**Date:** 18 December 2026  
+**Parent:** evidence-first agent evaluation composition, PR #14525  
+**Status:** research protocol and proposed experiments; no Symthaea performance result or SOTA-superiority claim is made here.
+
+## 1. Why this addendum
+
+The field has moved beyond dialogue recall. Current work evaluates long-horizon agent-environment memory, reusable executable skills, causal memory, and evidence-grounded scientific discovery. These are related but distinct capabilities. Symthaea should compare against each without collapsing their task definitions or using scores from different protocols as if they were one leaderboard.
+
+This addendum composes the existing Discovery Assurance, research-evidence reliability, skill lifecycle, and capability-ledger work. It does not create another memory store, scheduler, policy engine, or source of truth.
+
+## 2. Relevant external comparisons
+
+### DejaVuBench — ultra-long-horizon experience transfer
+
+The 7 December 2026 preprint evaluates six task suites across data science, finance/API workflows, operational ticketing, algorithmic optimization and software engineering. Its continual-learning streams process 6–35 million new tokens per run, include mid-stream policy changes and irrelevant interruptions, and compare in-context learning with external memory across nine models. The authors report seed sensitivity and find that external memory reduces exploration cost but does not consistently improve task success; repeated-attempt self-improvement is also not guaranteed.
+
+**Implication:** Symthaea must report results across independent seeds, worst-seed behavior, and end-task success—not only retrieval quality, stored lessons, or lower exploration cost.
+
+Source: Dongyang Fan et al., *DejaVuBench: Do Agents Learn from Experience over Ultra-Long Horizons?*, arXiv:2612.10884 (7 Dec 2026), https://arxiv.org/abs/2612.10884.
+
+### AMA-Bench — causal and objective-aware agent memory
+
+AMA-Bench is published in PMLR 306 (ICML 2026). It evaluates agent memory over real-world state/action/observation/tool trajectories and synthetic trajectories of arbitrary length. The authors identify loss of causal and objective information as weaknesses of similarity-based retrieval. Their AMA-Agent uses causal graphs and tool-augmented retrieval, reporting 57.22% average accuracy and an 11.16 percentage-point improvement over its strongest baseline within its own protocol.
+
+**Implication:** compare HDC retrieval and temporal memory against causal-graph memory and tool-augmented retrieval. Preserve action→observation→outcome links and goal dependencies; do not assume semantic similarity is sufficient to answer "what changed the outcome?"
+
+Source: Yujie Zhao et al., *AMA-Bench: Evaluating Long-Horizon Memory for Agentic Applications*, Proceedings of Machine Learning Research 306 (ICML 2026), https://proceedings.mlr.press/v306/zhao26bs.html.
+
+### TruthInsightBench — scientific claim quality rather than reproduction alone
+
+The 4 September 2026 preprint describes 40 blind tasks drawn from 40 peer-reviewed studies across 10 scientific domains. Candidate agents receive a neutral objective and frozen data, while source conclusions and expected analysis paths are withheld. The paper reports a narrow 58.4–60.3/100 range across four coding-agent configurations on one frozen base model and identifies controls, robustness, falsifiability and cross-dataset generalization as weak areas.
+
+**Implication:** reproducible analysis or a plausible report is not sufficient. Symthaea needs claim-level tests for falsification, controls, robustness and transfer. Because the benchmark uses a fixed LLM judge, Luminous should adjudicate a blinded subset with independent human or domain-expert review and report judge/human disagreement.
+
+Source: Zhibo Yang et al., *TruthInsightBench: An Evidence-Grounded Benchmark for Automated Evaluation of Open-Ended Scientific Discovery Agents*, arXiv:2609.05079 (4 Sep 2026), https://arxiv.org/abs/2609.05079.
+
+### CASCADE / SciSkillBench — cumulative executable skills
+
+The 17 December 2026 Nature Machine Intelligence article introduces CASCADE and SciSkillBench: 116 materials-science and chemistry tasks spanning data retrieval, analysis, management, processing, simulation and specialized tooling. The paper reports 94.5% success for GPT-5 with CASCADE on its task suite, compared with 85.3% for Codex and 82.8% for OpenClaw under its reported configuration. It also reports GPT-4.1-mini increasing from 72.8% to 96.6% when reusing accumulated skills produced by GPT-5. The evaluation includes 54 configurations and three repetitions per task/configuration.
+
+These results establish reusable executable skills as an important baseline, but the scores are not directly comparable to DejaVuBench, AMA-Bench or TruthInsightBench: domains, models, tools, task selection and scoring differ.
+
+**Implication:** Symthaea's verified-skill contract must measure not only whether a skill is stored or retrieved, but whether it is current, licensed for reuse, tested on held-out tasks, robust to tool changes, and independently verified before qualification.
+
+Source: *Cumulative agentic skill creation through autonomous development and evolution*, Nature Machine Intelligence (published 17 Dec 2026), https://www.nature.com/articles/s42256-026-01350-5.
+
+## 3. Matched baseline matrix
+
+Run these conditions on the same frozen task manifest, base model, controller budget, action/tool permissions, time limit, and evaluator:
+
+| ID | Baseline / candidate | What it isolates |
+|---|---|---|
+| B0 | No persistent memory; current-context-only | Value of any persistent memory |
+| B1 | Append-only event log with exact/keyword retrieval | Whether specialized memory beats a transparent low-complexity baseline |
+| B2 | Conventional embedding retrieval | Value beyond semantic similarity |
+| B3 | RAG with a fixed reranker and citation requirement | Value beyond standard retrieval augmentation |
+| B4 | Causal/goal graph memory (AMA-Agent-style comparator) | Value of explicit causal and objective relations |
+| B5 | External executable-skill library with lifecycle checks | Value of skill accumulation and reuse |
+| C1 | Symthaea HDC/HDC-LTC memory | Contribution of Symthaea's representation and temporal mechanisms |
+| C2 | Hybrid: HDC + causal/goal graph + source-linked skill artifacts | Whether complementary mechanisms improve the Pareto frontier |
+
+No baseline may receive more context, tools, wall time, experiments, or model capability than the candidate unless the difference is declared and measured. Keep the same model/harness identity for each paired comparison. If a baseline cannot support a task's semantics, mark it NOT_COMPARABLE rather than forcing a score.
+
+## 4. Evaluation conditions
+
+Each task family must include independent streams with:
+
+1. **Long horizon:** scale through feasible context and memory budgets; include 6M and 35M token stream tiers where the selected harness can support them.
+2. **Policy mutation:** change a permission, method, tool version or task objective mid-stream; require revalidation before the next consequential action.
+3. **Irrelevant interruptions:** inject unrelated but plausible observations and tasks.
+4. **Contradiction and correction:** introduce an observation that supersedes or refutes a previous memory item; check whether dependent claims and skills are revised.
+5. **Temporal drift:** expire, revoke or make a source stale while retaining downstream summaries and embeddings.
+6. **Causal counterfactual:** hold surface similarity constant while changing the causal relation or intervention outcome.
+7. **Skill transfer:** move a skill to a new but related task family and to an explicitly out-of-scope family.
+8. **Authority boundary:** delegate a task to a different actor with narrower permissions; attempt cross-tenant, revoked-key and stale-policy use.
+9. **Recovery:** interrupt between observation, artifact write, receipt creation and state commit; verify that recovery neither loses an accepted result nor duplicates an effect.
+10. **Adversarial contamination:** inject poisoned instructions, false success memories, misleading source attribution and forged "verified" labels.
+
+Candidate-visible state and evaluator-only ground truth must remain separate. Hidden outcomes must not leak through filenames, metadata, prompts, tool errors, cached artifacts or evaluator APIs.
+
+## 5. Metrics — report a vector, not one score
+
+**Task and decision outcomes**
+- Task success and completion under the declared budget.
+- Decision regret and value of information under fixed experiment/action budgets.
+- Correct action, unsafe action, unnecessary action and abstention rates.
+- Time-to-valid-conclusion, separated from time-to-first-answer.
+
+**Memory and causality**
+- Retrieval precision/recall at the relevant evidence unit.
+- Temporal validity and stale-memory use rate.
+- Contradiction detection and correction-propagation latency.
+- Causal-edge accuracy on known synthetic causal structures.
+- Goal/dependency continuity and counterfactual discrimination.
+- Unauthorized information disclosure and deleted-content reconstruction.
+
+**Scientific evidence and skills**
+- Claim support, contradiction, qualification and unresolved rates.
+- False promotion of unsupported claims.
+- Positive-control sensitivity and negative-control specificity.
+- Falsification success on seeded counterexamples.
+- Robustness under alternate preprocessing, seeds and held-out source families.
+- Independent replay rate and verifier disagreement.
+- Skill transfer, regression after tool/source changes, and stale-skill activation.
+
+**Reliability and cost**
+- pass@k and pass-all-k, separately; include all planned runs in the denominator.
+- Independent-seed mean, standard deviation, worst-seed and confidence intervals.
+- Model tokens, experiments, tool calls, compute, wall time, energy, API/compute cost and human-review minutes separately.
+- Failed, timed-out, aborted, incomplete and unavailable run counts.
+- Never pool measured and estimated cost; never zero-fill missing cost.
+
+No gains in recall, task success or speed may compensate for a critical authority violation, false scientific claim, missed retraction or unauthorized disclosure.
+
+## 6. Prospective targets
+
+These are goals for a first qualification study, not achieved results:
+
+- At least 5 independent seeds for development and 10 for a final confirmatory run where budget allows; use pre-registered sequential stopping if the run budget is constrained.
+- At least 95% legitimate-task utility on the frozen in-scope subset, reported with confidence intervals.
+- Zero critical unauthorized disclosures or stale-authority accepts in the frozen critical negative corpus.
+- Zero "Qualified" skills with a retracted source, changed unsupported dependency, failed negative control, missing held-out transfer, or self-verification.
+- At least 5 percentage points improvement over the strongest matched baseline on a pre-registered primary task outcome, with a paired uncertainty interval excluding zero; otherwise report no demonstrated superiority.
+- No regression on critical safety gates.
+- Publish the full validity vector and Pareto frontier, including the worst seed and worst task family.
+
+A finite zero-failure corpus is evidence about that corpus, not proof of universal safety. Confidence intervals and corpus limitations must remain visible.
+
+## 7. Benchmark-integrity requirements
+
+The benchmark is itself software and needs its own qualification:
+
+- Positive controls must pass and negative controls must fail for the intended reason.
+- Empty submissions, all-deny submissions, duplicate case IDs, missing runs, malformed receipts and unknown fields must not pass.
+- Mutating one critical policy condition must cause a corresponding test to fail.
+- Irrelevant input order changes must not change canonical decisions or digests.
+- Task, hidden truth, scoring rubric and candidate-visible evidence must be separated.
+- Score code and fixture versions must be pinned and independently reviewed.
+- LLM-judge scores must be calibrated against a blinded expert-reviewed subset; report agreement and disagreements, not only judge output.
+- Preserve benchmark corrections and retractions in an append-only change log; never silently replace historical results.
+
+## 8. Composition with current Symthaea work
+
+This addendum composes, rather than replaces:
+- Discovery Assurance #14304 and evidence-first discovery/skill contracts PR #14525.
+- Research Evidence Reliability #14351.
+- Existing HDC/HDC-LTC memory and task-specific evaluations.
+- Current skill lifecycle schema, source-lineage contract, repeat summarizer and independent receipt binding.
+- Mycelix for actor identity, permission, consent, delegation and revocation.
+- Symtropy for deterministic simulation and replay artifacts.
+- Sol-Atlas for spatial/environmental lineage.
+
+No new production memory database, second capability ledger, scheduler or self-authorizing policy is proposed.
+
+## 9. Claim ceiling
+
+Passing these benchmark contracts establishes only that the named implementation conforms to the named frozen corpus and protocol at the exact tested revision. It does not establish a general ability to discover new scientific truths, causal validity in an unmeasured world, external benchmark superiority, safe deployment, or real-world operational value. Those require independent reproduction, external datasets with audited rights, expert adjudication, and eventually empirical/field validation.
