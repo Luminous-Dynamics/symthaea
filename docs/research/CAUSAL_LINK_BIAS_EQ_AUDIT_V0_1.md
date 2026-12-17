@@ -1,12 +1,14 @@
-# CAUSAL-LINK-BIAS-001 — independent equation and source-accounting audit v0.2
+# CAUSAL-LINK-BIAS-001 — independent equation, source-accounting and direct Monte Carlo audit v0.3
 
 Date: 2026-12-17  
-Evidence class: FINITE_CHECK  
+Evidence classes: FINITE_CHECK + SIMULATION  
 Disposition: UNRESOLVED_TABLE_RECONCILIATION
 
-This audit advances [Symthaea #11167](https://github.com/Luminous-Dynamics/symthaea/issues/11167) without claiming to solve it. At rho=128000, T=1, the finite-cone Eq. (17) mean proper-time expression was evaluated through Milne/hyperbolic-volume and Cartesian radial-slice coordinate formulations. The maximum observed coordinate-path difference is approximately 1.1e-10.
+This audit advances [Symthaea #11167](https://github.com/Luminous-Dynamics/symthaea/issues/11167). It combines independent finite-cone quadrature with a separate direct interval-emptiness Poisson sprinkling at lower density.
 
-## Eq. (17): two coordinate paths
+## Eq. (17): coordinate-independent finite quadrature
+
+At rho=128000, T=1, the Eq. (17) mean proper-time expression was evaluated through Milne/hyperbolic-volume and Cartesian radial-slice coordinate formulations. They agree to below 1.1e-10 in the floating-point implementation, but do not reproduce the Table I theory values.
 
 | Spacetime | Eq. 17 mean | Table I theory | Relative difference |
 |---|---:|---:|---:|
@@ -14,41 +16,50 @@ This audit advances [Symthaea #11167](https://github.com/Luminous-Dynamics/symth
 | 2+1 | 0.7348663602 | 0.7290 | +0.805% |
 | 3+1 | 0.6881282865 | 0.6807 | +1.091% |
 
-The Milne and Cartesian radial-slice integrations agree to below approximately 1.1e-10. They do not reproduce the printed Table I finite-cone mean-proper-time theory values.
+## Direct interval-emptiness Monte Carlo
 
-## Eq. (9): aggregate root-link accounting
+A separate sampler generates a Poisson point process in the finite future cone and identifies links by directly testing whether the open Alexandrov interval between the origin and each candidate contains another point. The analytical link probability is not used as the link-acceptance rule.
+
+Run: rho=1000, T=1, 300 independent sprinklings per dimension, seed base 20261217, roughly 1,000 points per sprinkling. Uncertainty intervals resample whole sprinklings as clusters.
+
+| Spacetime | Observed root links/run | Eq. 9 expected | Relative difference | Observed mean hat-tau | Eq. 17 mean | Cluster bootstrap 95% |
+|---|---:|---:|---:|---:|---:|---:|
+| 1+1 | 8.1433 | 8.1771 | -0.413% | 0.84215 | 0.81966 | [0.80883, 0.87474] |
+| 2+1 | 60.7133 | 61.3004 | -0.958% | 0.71893 | 0.71833 | [0.71052, 0.72788] |
+| 3+1 | 210.3667 | 212.7932 | -1.140% | 0.66288 | 0.66504 | [0.65748, 0.66818] |
+
+The predicted Eq. 17 mean lies inside the cluster-bootstrap 95% interval in all three dimensions. The direct Eq. 9 mean link counts differ from theory by roughly 0.4–1.2%. This is a finite lower-density cross-check—not a reproduction of the paper's rho=128000 run and not a continuum-limit result.
+
+The independent 1+1D null-coordinate oracle agrees with the Cartesian interval predicate on 50 deterministic sampled fixtures. A further metamorphic test verifies that the link mask remains invariant under boosts along one spatial axis at rapidities 0.5, 1, 2 and 4 in d=1,2,3.
+
+## Eq. (9): source-accounting discrepancy
 
 Our Eq. (9) radial integral gives root-link means about 13.0301, 341.2524 and 2707.9354.
 
-The paper's simulation text reports aggregate root-link totals and the corresponding number of independent sprinklings:
-- 65,953 links / 5,000 runs = 13.1906 per run (1+1);
-- 137,512 links / 400 runs = 343.7800 per run (2+1);
-- 673,778 links / 250 runs = 2,695.1120 per run (3+1).
+The paper's simulation prose reports aggregate root-link totals and runs:
+- 65,953 / 5,000 = 13.1906 per run (1+1);
+- 137,512 / 400 = 343.7800 per run (2+1);
+- 673,778 / 250 = 2,695.1120 per run (3+1).
 
-Those aggregate-derived means are close to the Eq. (9) integrals (+1.23%, +0.74%, and -0.47%).
+Those aggregate-derived means are close to the Eq. (9) integrals (+1.23%, +0.74%, -0.47%).
 
-However, Table I's mean-degree simulation/theory entries are 10.191/10.257, 131.28/130.60, and 655.11/651.42. These are not the aggregate totals divided by run counts, and the table theory entries do not match our direct Eq. (9) integrals.
+However, Table I's mean-degree simulation/theory entries are 10.191/10.257, 131.28/130.60, and 655.11/651.42. The simulation entries do not equal the prose totals divided by run counts, and the table theory entries do not match the direct Eq. (9) integrals.
 
-This is a more specific accounting discrepancy than the earlier formula-only flag. The definition of k-bar sub T, root/sample convention, possible omitted normalization, and relationship between prose totals and table entries must be checked against the authors' exact data/reproduction script. A transcription or presentation mismatch is possible. No explanation is selected here.
+The precise definition of the Table I statistic, root/sample convention, possible omitted normalization, and relationship between prose totals and table entries still require reconciliation with the authors' implementation/data. A transcription or reporting mismatch is possible; no explanation is selected here. This does not refute the paper's central sampling-bias result. The proper-time distribution and the reported degree statistic must remain separate claims.
 
-For comparison, Eq. (24) evaluated at mu=0.6, eta=0.9 and a root at the origin gives approximately 7.06, 34.41 and 80.91 retained future links for d=1,2,3; these also are not the Table I mean-degree values.
+Eq. (24), evaluated at mu=0.6, eta=0.9 with a root at the origin, gives approximately 7.06, 34.41 and 80.91 retained future links for d=1,2,3; these values also differ from Table I's mean-degree values.
 
-This does not refute the central sampling-bias result. The proper-time distribution result is distinct and needs its own assessment. The source-accounting mismatch remains unresolved.
+## Reproducibility
 
-## Validation performed
+- 17 local unit tests pass under unittest and pytest.
+- Python compileall passes.
+- A 300-run-per-dimension direct Monte Carlo receipt is committed alongside the code.
+- Direct-MC source SHA-256: 4f2f36b0a1b0fbb9478e966e5ad8c2c3195c5aeafa1a754cc8fbea153ffca4af.
+- Result JSON SHA-256: c499b3d5329039f787673f43d0d3469ececbfeb23db7da5fe4494de5fb0ea1e5.
+- The direct MC script needs NumPy; the analytical quadrature script needs only the standard library.
 
-- 9 standard-library tests passed with python -m unittest -v.
-- 9 tests passed with python -m pytest -q.
-- python -m compileall -q . passed.
-- Repeated results generation was byte-identical.
-- Eq. (9) at d=2, rho=2, T=4 reproduces the local finite reference 26.9252355703 within 1e-7.
+## Claim ceiling and next gates
 
-## What this does not establish
+This does not reproduce Table I or establish the preprint is wrong. It does not run high-density direct MC at rho=128000, establish an infrared/continuum limit, or provide interval-arithmetic certification. The link detector uses a floating-point near-null margin.
 
-- It does not reproduce Table I.
-- It does not establish the preprint is wrong.
-- It does not include high-density interval-emptiness Monte Carlo at the paper's parameters.
-- It does not establish an infrared/continuum limit.
-- It is floating-point quadrature, not an interval-arithmetic proof.
-
-The next step is to obtain/reconstruct the exact Table I statistic and data pipeline, then implement separate direct interval-emptiness Poisson Monte Carlo in d=1,2,3 and reconcile root count totals. Keep the aggregate link count, root-degree mean, and Table I estimator as separate named quantities until their relation is established.
+Next: run an independently implemented direct interval-emptiness simulation at the paper's density with a predeclared convergence plan; reconstruct the exact Table I statistic and code/data pipeline; then check limit-order and regulator-path sensitivity. Keep raw link counts, root-degree estimates, finite-window statistics and proper-time statistics distinct until their relation is formally established.
