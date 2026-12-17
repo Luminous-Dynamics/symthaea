@@ -257,8 +257,13 @@ def evaluate_governed_change(model_bytes: bytes, approval_bytes: bytes, change_b
         simple_model = {"schema_version": "0.1", "model_id": model["model_id"], **converted}
         simple_change = {"change_id": change["change_id"], "changed_paths": paths}
         result = analyze_v01(json.dumps(simple_model, sort_keys=True).encode(), json.dumps(simple_change, sort_keys=True).encode())
+        normalized_change_digest = result.get("change_sha256")
         result.update({
             "index_sha256": model_digest,
+            "change_sha256": hashlib.sha256(change_bytes).hexdigest(),
+            "normalized_change_sha256": normalized_change_digest,
+            "change_event_source_ref": change["source_event_ref"],
+            "change_event_source_digest": change["source_digest"],
             "model_revision": model["model_revision"],
             "model_sha256": model_digest,
             "approval_record_sha256": approval_digest,
