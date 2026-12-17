@@ -1,60 +1,88 @@
 #!/usr/bin/env bash
-# Reproduce all benchmark results from:
+# Publicly reproducible subset of:
 # "Binary-Field STARKs for Hyperdimensional Computing"
 #
-# Requirements: Rust (stable), ~32GB RAM for full-scale Winterfell
-# Usage: cd papers/binius-hdc && bash reproduce.sh
+# Usage:
+#   bash papers/theory-foundations/binius-hdc/reproduce.sh --public
+#   bash papers/theory-foundations/binius-hdc/reproduce.sh --full
 #
-# This script runs ALL benchmarks and outputs paper-ready tables.
-# Expected runtime: ~3-5 minutes (including 16K Winterfell ~24s)
+# --public runs the Binius benchmarks available in this public repository.
+# --full checks for the separate full proof workspace (Winterfell XOR AIR and
+# health-zkp integration). Those source paths are not present in the public
+# standalone repository; in that case it exits 2 instead of silently claiming
+# to reproduce the complete paper.
 
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-ZKP_CORE="$REPO_ROOT/crates/mycelix-zkp-core"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 HDC_BENCH="$REPO_ROOT/crates/hdc-zkp-bench"
+FULL_ZKP_CORE="$REPO_ROOT/crates/mycelix-zkp-core"
 HEALTH_ZKP="$REPO_ROOT/mycelix-health/crates/health-zkp"
 
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║  Reproducing: Binary-Field STARKs for HDC                   ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
-echo ""
+MODE="${1:---public}"
+case "$MODE" in
+  --public)
+    if [[ ! -f "$HDC_BENCH/Cargo.toml" ]]; then
+      echo "ERROR: public HDC benchmark manifest not found: $HDC_BENCH/Cargo.toml" >&2
+      exit 1
+    fi
+    if ! command -v cargo >/dev/null 2>&1; then
+      echo "ERROR: cargo is required to run the public Binius benchmark." >&2
+      exit 1
+    fi
 
-# ── Table 2: XOR Binding Comparison (both backends, same scale) ──
-echo "=== Table 2: XOR Binding (Binius vs Winterfell) ==="
-echo "Running Binius 16,384-bit XOR + Winterfell 256-bit + 16,384-bit..."
-cd "$HDC_BENCH"
-RUSTFLAGS="-C target-cpu=native" cargo run --release 2>&1 | grep -E "AND constr|Proof size|Prover time|Verifier time|Verification|COMPARISON" | head -20
-echo ""
+    echo "=== Public reproducible subset: Binius HDC benchmark ==="
+    echo "Repository root: $REPO_ROOT"
+    echo "Benchmark manifest: $HDC_BENCH/Cargo.toml"
+    echo "This run measures Binius proofs; the Winterfell line printed by this"
+    echo "crate is an analytic model, not a Winterfell prover/verifier run."
+    (
+      cd "$REPO_ROOT"
+      RUSTFLAGS="-C target-cpu=native" cargo run --release --manifest-path "$HDC_BENCH/Cargo.toml"
+    )
+    echo
+    echo "PUBLIC_SUBSET_COMPLETE"
+    echo "NOT_REPRODUCED: full Winterfell XOR AIR/proof and health-zkp integration."
+    echo "See PUBLIC_REPRODUCIBILITY.md for evidence boundaries."
+    ;;
 
-echo "Running Winterfell 16,384-bit XOR (this takes ~24 seconds)..."
-cd "$ZKP_CORE"
-cargo test circuits::winterfell_xor::tests::test_benchmark_16384bit_xor \
-  --lib --features backend-winterfell -- --ignored --nocapture 2>&1 | \
-  grep -E "MEASURED|constraints|Prove|Verify|Proof"
-echo ""
+  --full)
+    missing=()
+    [[ -f "$FULL_ZKP_CORE/Cargo.toml" ]] || missing+=("$FULL_ZKP_CORE/Cargo.toml")
+    [[ -f "$HEALTH_ZKP/Cargo.toml" ]] || missing+=("$HEALTH_ZKP/Cargo.toml")
+    if (( ${#missing[@]} > 0 )); then
+      echo "FULL_PAPER_REPRODUCTION_UNAVAILABLE" >&2
+      echo "The full Winterfell XOR and health-attestation source paths are not present in this checkout:" >&2
+      printf '  - %s\n' "${missing[@]}" >&2
+      echo "The public stubs/mycelix-zkp-core is not a replacement for these proof backends." >&2
+      echo "Run --public to reproduce the Binius subset, or provide the matching full-workspace checkout." >&2
+      exit 2
+    fi
 
-# ── Table 3: E2E Health Pipeline ──
-echo "=== Table 3: E2E Health Attestation Pipeline ==="
-cd "$HEALTH_ZKP"
-cargo test --test e2e_health_attestation --features verify-full \
-  --target x86_64-unknown-linux-gnu -- --nocapture 2>&1 | \
-  grep -E "PAPER METRICS|STARK|Dilithium|Total|Proof size|Signature|PASSED" | head -10
-echo ""
+    echo "=== Full proof-workspace reproduction ==="
+    (
+      cd "$REPO_ROOT"
+      RUSTFLAGS="-C target-cpu=native" cargo run --release --manifest-path "$HDC_BENCH/Cargo.toml"
+      cd "$FULL_ZKP_CORE"
+      cargo test circuits::winterfell_xor::tests::test_benchmark_16384bit_xor \
+        --lib --features backend-winterfell -- --ignored --nocapture
+      cd "$HEALTH_ZKP"
+      cargo test --test e2e_health_attestation --features verify-full \
+        --target x86_64-unknown-linux-gnu -- --nocapture
+      cd "$FULL_ZKP_CORE"
+      cargo test --lib --features full
+    )
+    echo "FULL_PAPER_REPRODUCTION_COMPLETE"
+    ;;
 
-# ── Table 4: All HDC Operations ──
-echo "=== Table 4: HDC Operation Summary ==="
-cd "$HDC_BENCH"
-RUSTFLAGS="-C target-cpu=native" cargo run --release 2>&1 | \
-  grep -E "AND constr|Proof size|Prover time|BUNDLING|HAMMING|CfC|SIGMOID|PASSED" | head -25
-echo ""
+  -h|--help)
+    sed -n '1,32p' "$0"
+    ;;
 
-# ── Unit test validation ──
-echo "=== Validation: All tests pass ==="
-cd "$ZKP_CORE"
-cargo test --lib --features full 2>&1 | grep "test result"
-echo ""
-
-echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║  All benchmarks complete. See output above for paper tables. ║"
-echo "╚══════════════════════════════════════════════════════════════╝"
+  *)
+    echo "Unknown mode: $MODE" >&2
+    echo "Use --public or --full." >&2
+    exit 64
+    ;;
+esac
