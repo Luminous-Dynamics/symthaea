@@ -277,8 +277,8 @@ Reproduce the dataset, split, baseline and metric before claiming a state-of-the
 
 1. Fix the explicit role-to-relation binding gap in llm_extraction.rs; keep its regression test isolated.
 2. Review the proposition schema and freeze a small, hand-audited set of role/polarity/time/causal minimal pairs.
-3. Implement a standalone scorer that consumes normalized output and independently authored gold frames.
-4. Add held-out splits and hard-negative fixtures before connecting model inference.
+3. Use the initial single-proposition reference scorer and synthetic fixtures in `research/broca-semantic-scorer/` (stacked PR #14570) as a contract smoke test; add a Broca output adapter and independently adjudicated gold frames before treating it as a model benchmark.
+4. Add source-group-disjoint splits and hard-negative fixtures before connecting model inference.
 5. Adapt Broca's canonical measurement pipeline to emit the semantic report as a separate lane.
 6. Run the current pattern extractor, structured decoder, direct generator and available baselines against the same items.
 7. Add Lane C only after SMGF has stable event/lineage contracts and calibrated time/space handling.
