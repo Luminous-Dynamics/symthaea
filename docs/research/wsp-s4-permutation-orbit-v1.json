@@ -54,7 +54,8 @@
     "permutation_transported_tau_edit",
     "canonicalize_then_source_edit",
     "raw_coordinate_reuse_negative_control",
-    "random_matched_sparsity_negative_control"
+    "random_matched_sparsity_negative_control",
+    "permutation_action_group_law_identity_inverse_and_composition"
   ],
   "thresholds": {
     "pre_edit_function_max_abs_error": 0.000005,
@@ -71,7 +72,9 @@
     "transported_edit_checks": 24,
     "canonicalization_checks_non_identity": 23,
     "identity_handled_as_already_canonical": true,
-    "unique_candidate_evidence_receipts": 24
+    "unique_candidate_evidence_receipts": 24,
+    "inverse_recoveries": 24,
+    "composition_checks": 576
   },
   "execution": {
     "candidate_only": true,
