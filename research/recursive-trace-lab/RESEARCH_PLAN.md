@@ -72,3 +72,22 @@ Agents may hold different windows over a shared process. Study the costs and ben
 RTL Lab owns trace semantics, recursive model schemas, experiment definitions, and provenance. Symthaea FEP owns its established inference and action-selection components. Integration should occur through explicit adapters and baseline comparisons after the independent engine is validated.
 
 For Mycelix/Platform, policy selection is not authority. Execution permissions, consent, identity, and enforcement must remain externally governed and independently checked.
+
+
+## Updated frame semantics and closed-loop control agenda (2026-12-17)
+
+The first implementation used “observer window” mainly for a subset (W\subseteq S). This is only one possible frame operation. Future formalization must distinguish:
+
+- **return-window trace:** observe successive visits to a subset; time is compressed and duration must be retained;
+- **state quotient:** map states to blocks; original time is preserved; exact quotient requires strong lumpability;
+- **observation/sensor map:** change (O(o\mid s)) while latent dynamics continue;
+- **policy-conditioned view:** preserve value/decisions only under a declared policy/goal/option;
+- **external model frame:** requires explicit cross-model coupling.
+
+The Rust prototype now has exact trace, first-hit handoff, joint return-time kernel, and exact strong-lumpability quotient primitives. It does not yet have approximate quotient certificates or a typed recursive registry.
+
+Late-2026 hierarchical world-model work adds two mandatory constraints:
+1. high-level predicted subgoals can differ from the actual low-level controller's landing distribution; learn and calibrate controller-conditioned handoff models;
+2. frame planning must support backward reachability / goal-conditioned constraints, not only forward prediction and surprise-triggered switching.
+
+The new research file `CLOSED_LOOP_FRAME_CONTROL.md` specifies these concepts and the corresponding benchmarks.
