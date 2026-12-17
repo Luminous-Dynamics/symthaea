@@ -517,7 +517,7 @@
           "if": {
             "properties": {
               "status": {
-                "const": "Qualified"
+                "const": "qualified"
               }
             },
             "required": [
