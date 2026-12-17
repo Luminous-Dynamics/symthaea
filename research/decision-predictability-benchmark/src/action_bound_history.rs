@@ -14,7 +14,7 @@ use crate::history::{
     HistoryPosterior, ObservedSignal,
 };
 use crate::StateModel;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const ACTION_BOUND_SCHEMA_V1: &str = "mel-hear-024-action-bound-evidence-v0.1";
 pub const ACTION_BOUND_REPLAY_SCHEMA_V1: &str = "mel-hear-024-action-bound-replay-v0.1";
@@ -22,6 +22,8 @@ pub const ACTION_BOUND_REPORT_SCHEMA_V1: &str = "mel-hear-024-action-bound-repor
 
 const MAX_ACTIONS: usize = 64;
 const MAX_OBSERVATIONS: usize = 64;
+const MAX_HISTORY_ROWS: usize = 4_096;
+const MAX_HISTORY_DEPTH: usize = 64;
 const MAX_ID_BYTES: usize = 128;
 
 /// Immutable identity of one selectable measurement action.
@@ -201,14 +203,17 @@ fn action_by_id<'a>(
     problem.actions.iter().find(|action| action.action_id == action_id)
 }
 
-fn find_history_row<'a>(
-    model: &'a HistoryConditionalEvidenceModel,
+fn history_key(
     action_id: &str,
     history_prefix: &[ObservedSignal],
-) -> Option<&'a crate::history::HistoryConditionalRow> {
-    model.rows.iter().find(|row| {
-        row.channel_id == action_id && row.history_prefix.as_slice() == history_prefix
-    })
+) -> (String, Vec<(String, String)>) {
+    (
+        action_id.to_owned(),
+        history_prefix
+            .iter()
+            .map(|signal| (signal.channel_id.clone(), signal.outcome_id.clone()))
+            .collect(),
+    )
 }
 
 fn validate_action(
@@ -376,10 +381,31 @@ pub fn validate_problem(
         }
     }
 
+    if problem.conditional_model.rows.len() > MAX_HISTORY_ROWS {
+        return Err(ActionBoundEvidenceError::ResourceLimit("conditional_history_rows"));
+    }
+    if problem
+        .conditional_model
+        .rows
+        .iter()
+        .any(|row| row.history_prefix.len() > MAX_HISTORY_DEPTH)
+    {
+        return Err(ActionBoundEvidenceError::ResourceLimit("conditional_history_depth"));
+    }
     problem
         .conditional_model
         .validate(&problem.states)
         .map_err(ActionBoundEvidenceError::History)?;
+
+    // Build an exact-prefix index once so validation is bounded by the
+    // committed row count rather than rescanning every row per prefix item.
+    let mut row_index: BTreeMap<
+        (String, Vec<(String, String)>),
+        &crate::history::HistoryConditionalRow,
+    > = BTreeMap::new();
+    for row in &problem.conditional_model.rows {
+        row_index.insert(history_key(&row.channel_id, &row.history_prefix), row);
+    }
 
     // Every conditional row is tied to a declared measurement action. Every
     // history reference must itself be a modeled, ordered observation.
@@ -391,6 +417,11 @@ pub fn validate_problem(
         }
         let mut seen = BTreeSet::new();
         for (index, prior_signal) in row.history_prefix.iter().enumerate() {
+            if prior_signal.channel_id == row.channel_id {
+                return Err(ActionBoundEvidenceError::RepeatedHistoryAction(
+                    prior_signal.channel_id.clone(),
+                ));
+            }
             if !seen.insert(prior_signal.channel_id.as_str()) {
                 return Err(ActionBoundEvidenceError::RepeatedHistoryAction(
                     prior_signal.channel_id.clone(),
@@ -403,12 +434,10 @@ pub fn validate_problem(
                 });
             }
             let prior_prefix = &row.history_prefix[..index];
-            let prior_row = find_history_row(
-                &problem.conditional_model,
-                &prior_signal.channel_id,
-                prior_prefix,
-            )
-            .ok_or_else(|| ActionBoundEvidenceError::InvalidHistoryReference {
+            let prior_row = row_index
+                .get(&history_key(&prior_signal.channel_id, prior_prefix))
+                .copied()
+                .ok_or_else(|| ActionBoundEvidenceError::InvalidHistoryReference {
                 action_id: row.channel_id.clone(),
                 prior_action_id: prior_signal.channel_id.clone(),
             })?;
@@ -449,6 +478,7 @@ pub fn replay_action_bound_history(
     let mut execution_receipts = BTreeSet::new();
     let mut observation_receipts = BTreeSet::new();
     let mut authority_receipts = BTreeSet::new();
+    let mut all_receipts = BTreeSet::new();
     let mut signals = Vec::with_capacity(request.observations.len());
     let mut trace = Vec::with_capacity(request.observations.len());
 
@@ -469,6 +499,15 @@ pub fn replay_action_bound_history(
             &request.problem.conditional_likelihood_model_sha256,
         )?;
 
+        for receipt in [
+            observation.action_execution_receipt_sha256.as_str(),
+            observation.observation_receipt_sha256.as_str(),
+            observation.authority_verification_receipt_sha256.as_str(),
+        ] {
+            if !all_receipts.insert(receipt) {
+                return Err(ActionBoundEvidenceError::DuplicateReceipt("receipt_digest"));
+            }
+        }
         if !execution_receipts.insert(observation.action_execution_receipt_sha256.as_str()) {
             return Err(ActionBoundEvidenceError::DuplicateReceipt(
                 "action_execution_receipt_sha256",
