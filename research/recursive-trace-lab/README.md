@@ -23,6 +23,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - ordered observer-window selection;
 - first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
 - first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
+- seeded, exact-rational Python property oracle for nested trace composition and first-hit mass conservation;
 - expected raw return-step calculation using the same solve;
 - diagnostics for row-sum error, solve residual, and minimum pivot;
 - explicit failure on singular/non-transient hidden blocks;
@@ -33,6 +34,10 @@ Run locally with a Rust toolchain:
 ```bash
 cargo test
 cargo run --example color_chain
+
+# Independent exact-rational oracles (Python standard library only)
+python3 scripts/verify_handoff.py
+python3 scripts/property_oracle.py
 ```
 
 No Rust build is claimed by this initial research commit unless those commands have actually been run in the target environment. The test suite is the first execution gate.
@@ -62,6 +67,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
+- [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
 - [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
