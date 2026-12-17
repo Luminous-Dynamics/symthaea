@@ -1,0 +1,169 @@
+{
+  "$defs": {
+    "certificate": {
+      "additionalProperties": false,
+      "properties": {
+        "admissible_hypothesis_ids": {
+          "items": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "type": "array",
+          "uniqueItems": true
+        },
+        "case_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "completeness_attestation_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "identified_within_declared_class",
+            "non_identified_within_declared_class",
+            "non_identified_within_candidate_set",
+            "unresolved_in_candidate_set",
+            "not_estimable"
+          ]
+        },
+        "hypothesis_set_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "identified_values": {
+          "items": {
+            "type": [
+              "boolean",
+              "string",
+              "integer",
+              "number",
+              "null"
+            ]
+          },
+          "type": "array"
+        },
+        "model_class_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "observation_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "query_id": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "schema_version": {
+          "const": "mel-hear-026-identifiability-certificate-v0.1"
+        },
+        "scope": {
+          "minLength": 1,
+          "type": "string"
+        },
+        "witness": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "additionalProperties": false,
+              "properties": {
+                "hypothesis_ids": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "normalized_residuals": {
+                  "items": {
+                    "minimum": 0,
+                    "type": "number"
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                },
+                "query_values": {
+                  "items": {
+                    "type": [
+                      "boolean",
+                      "string",
+                      "integer",
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "type": "array"
+                }
+              },
+              "required": [
+                "hypothesis_ids",
+                "query_values",
+                "normalized_residuals"
+              ],
+              "type": "object"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "case_id",
+        "query_id",
+        "observation_audio_sha256",
+        "model_class_sha256",
+        "hypothesis_set_sha256",
+        "admissible_hypothesis_ids",
+        "identified_values",
+        "disposition",
+        "completeness_attestation_sha256",
+        "witness",
+        "scope"
+      ],
+      "type": "object"
+    },
+    "sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    }
+  },
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-026-run-v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "certificates": {
+      "items": {
+        "$ref": "#/$defs/certificate"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "configuration_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "schema_version": {
+      "const": "mel-hear-026-identifiability-run-v0.1"
+    },
+    "system_id_sha256": {
+      "$ref": "#/$defs/sha256"
+    }
+  },
+  "required": [
+    "schema_version",
+    "system_id_sha256",
+    "configuration_sha256",
+    "certificates"
+  ],
+  "title": "MEL-HEAR-026 identifiability run v0.1",
+  "type": "object"
+}
