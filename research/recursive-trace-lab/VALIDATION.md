@@ -242,3 +242,49 @@ simple two-route setting.
 CI runs a smaller 300-seed screening pass. These pilot metrics are synthetic
 and are not comparable to OGBench or LAPA leaderboard results. They establish
 a controlled diagnostic, not a claim of superior hierarchical planning.
+
+
+## 17. Exact-rational time-resolved first-hit oracle
+
+The new Rust API first_hit_time_distribution(target, horizon) returns:
+- first-hit target/duration mass at t=0 through H;
+- late-arrival mass after H, separately for each eventual destination;
+- never-arrival mass;
+- conditional expected duration given eventual arrival;
+- a maximum mass-balance error.
+
+The right-censored late-arrival bucket retains destination identity but not
+the exact duration beyond H. It is not a complete tail PMF.
+
+The independent standard-library Fraction oracle
+scripts/verify_first_hit_time_distribution.py checks 2,000 seeded random
+finite kernels, every base start state, arbitrary ordered target subsets, and
+horizons 0, 1, 2, 5, and 8.
+
+Observed output:
+- PASS: 2,000 seeded exact-rational kernels; every start and target order
+- PASS: horizons 0, 1, 2, 5, 8; target-time, late-arrival and never-arrival mass
+- checked base-state instances: 7,951
+- seed = 0xF17A17
+
+This validates the mathematical fixture/oracle path, not the Rust runtime.
+
+## 18. Composed semi-Markov handoff error-budget oracle
+
+HANDOFF_COMPOSITION.md gives the standard sequential Markov-kernel perturbation
+bound: if each edge has a uniform same-space row TV error epsilon_i, then the
+composed path/outcome TV is at most min(1, sum epsilon_i). The exact-rational
+test includes per-edge (next-state, duration) outcomes and an absorbing
+never-arrival outcome, and compares the final (state, accumulated duration)
+law.
+
+Observed output:
+- PASS: 2,000 exact-rational semi-Markov kernel compositions
+- PASS: accumulated duration and absorbing non-arrival mass
+- maximum observed error / sum(epsilon_i): 0.992347
+- seed = 0xC04B05E
+
+This checks a finite randomized set of examples of the composition contract.
+It does not prove that unrelated RTL abstraction certificates may be added.
+The composed kernels must share compatible typed state maps and outcome
+metrics; see HANDOFF_COMPOSITION.md.
