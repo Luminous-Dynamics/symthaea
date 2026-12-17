@@ -313,6 +313,7 @@ def aggregate(
             {
                 **{field: value for field, value in bucket.items() if field != "terminal_dispositions"},
                 "terminal_dispositions": dict(sorted(dispositions.items())),
+                "cost_summary": cost_summary,
                 "pass_at_k": {
                     "successes": pass_at,
                     "episodes": complete,
