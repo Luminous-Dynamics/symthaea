@@ -424,3 +424,57 @@ This may have been intended as consolidation strength rather than truth confiden
 Promote the separated design only if it improves held-out future-task utility while not increasing unsupported assertions, false corroboration, stale-claim retrieval, privacy violations, or calibration error. Repeated evidence copies, repeated retrievals, and persistence duration must have exactly zero direct effect on epistemic confidence unless they carry genuinely new independent evidence.
 
 Do not use a single scalar to represent both “worth remembering” and “probably true.” Do not use Phi or coherence as substitutes for source quality, independent replication, or intervention evidence.
+
+
+## 19. E13 — Learned memory-policy routing
+
+**Question:** can a small policy learn when to retrieve, expand, verify, reuse a procedure, consolidate, or abstain better than a fixed retrieval recipe, without letting policy reward redefine factual support?
+
+### Related work
+
+- [MemCon (2026-07-15)](https://arxiv.org/abs/2607.13591) models memory operations as an MDP and reports a lightweight contextual-bandit controller with task-success and token-efficiency gains in its evaluated setups.
+- [Memory-Centric Continual Learning (2026-10-21)](https://arxiv.org/abs/2610.29357) separates memory-state updates from outer-loop management-policy improvement.
+- [Controlled Memory Interference (2026-08-07)](https://arxiv.org/abs/2608.07622) motivates separate measures for retrieving the intended record and actually adopting it correctly.
+
+These are external baselines and research hypotheses, not evidence that an equivalent controller has been implemented in Symthaea.
+
+### Candidate action space
+
+- exact lookup, lexical retrieval, HDC candidate retrieval, typed-graph expansion;
+- rerank, retrieve alternate query, inspect source lineage;
+- run semantic/temporal verifier, simulator, symbolic solver or external observation;
+- reuse a qualified procedure, ask for clarification, or abstain;
+- stage a memory, consolidate a procedure, revise a retrieval index or decline a memory write.
+
+The policy may choose the amount and order of computation. It may not promote a claim, change evidence identity, bypass privacy/authority checks, or convert retention utility into epistemic confidence.
+
+### Arms
+
+1. fixed retrieval pipeline;
+2. transparent threshold/rule router;
+3. contextual-bandit controller trained only on a training stream;
+4. agent/LLM-deliberated memory policy;
+5. hybrid controller with a learned proposal and deterministic evidence/authority gates.
+
+Use the same backbone, reader prompt, context budget, tool permissions, retries and verifier across arms. Report total cost, not just reader-token cost.
+
+### Four-gate diagnosis
+
+For every test task, record whether memory was:
+1. preserved through ingestion/consolidation;
+2. retrieved within budget;
+3. correctly utilized in the answer or decision;
+4. responsible for a positive change in downstream behaviour.
+
+A miss at each gate has a different remedy; do not collapse them into one accuracy number.
+
+### Negative controls and decision gate
+
+- duplicate/correlated sources must not increase evidential confidence;
+- a policy cannot receive reward for a confident unsupported answer;
+- test distribution shift and delayed feedback;
+- run matched stateful-versus-reset and static-RAG/full-history/no-memory controls;
+- count policy tokens, tool calls, index reads, storage and p95/p99 latency;
+- hold the epistemic evaluator fixed while learning the memory policy.
+
+Promote only if held-out future task success improves at equal or lower total cost, with no increase in unsupported assertions, privacy violations, false corroboration, or stale knowledge. Policy updates run in shadow mode first; failed updates must be reversible.
