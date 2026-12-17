@@ -147,6 +147,8 @@ class DiscoveryPairInvariantTests(unittest.TestCase):
                     str(episode_path),
                     "--run-receipt",
                     str(receipt_path),
+                    "--expected-head",
+                    receipt["exact_head"],
                 ],
                 capture_output=True,
                 text=True,
