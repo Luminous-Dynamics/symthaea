@@ -1,0 +1,9 @@
+{
+  "prefix_id": "prefix:synthetic-branch-unlock-001",
+  "sequence_number": 1,
+  "members": [
+    "synthetic-evidence:branch-unlock-protocol"
+  ],
+  "claim": "The finite protocol has a branch-revealing action and a branch-specific resolving follow-up.",
+  "evidence_class": "synthetic_fixture"
+}
