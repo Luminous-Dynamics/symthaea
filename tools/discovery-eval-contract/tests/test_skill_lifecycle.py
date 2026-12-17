@@ -13,33 +13,33 @@ from test_skill_schema import valid_skill  # noqa: E402
 
 
 class SkillLifecycleTests(unittest.TestCase):
-    def test_trusted_skill_with_current_sources_passes(self) -> None:
+    def test_qualified_skill_with_current_sources_passes(self) -> None:
         self.assertEqual(validate_skill_lifecycle(valid_skill()), [])
 
-    def test_trusted_skill_requires_independent_verifier(self) -> None:
+    def test_qualified_skill_requires_independent_verifier(self) -> None:
         skill = valid_skill()
         skill["independent_verification"]["verifier_id"] = skill["issuer"]["principal_id"]
         self.assertIn(
-            "trusted skill verifier_id must differ from issuer.principal_id",
+            "qualified skill verifier_id must differ from issuer.principal_id",
             validate_skill_lifecycle(skill),
         )
 
-    def test_trusted_skill_rejects_unknown_license(self) -> None:
+    def test_qualified_skill_rejects_unknown_license(self) -> None:
         skill = valid_skill()
         skill["source_lineage"][0]["license"]["reuse_permission"] = "unknown"
         self.assertTrue(validate_skill_lifecycle(skill))
 
-    def test_trusted_skill_rejects_retracted_source(self) -> None:
+    def test_qualified_skill_rejects_retracted_source(self) -> None:
         skill = valid_skill()
         skill["source_lineage"][0]["status"] = "retracted"
         self.assertTrue(validate_skill_lifecycle(skill))
 
-    def test_trusted_skill_rejects_changed_dependency(self) -> None:
+    def test_qualified_skill_rejects_changed_dependency(self) -> None:
         skill = valid_skill()
         skill["tool_dependencies"][0]["status"] = "changed"
         self.assertTrue(validate_skill_lifecycle(skill))
 
-    def test_trusted_skill_requires_positive_and_negative_controls(self) -> None:
+    def test_qualified_skill_requires_positive_and_negative_controls(self) -> None:
         skill = valid_skill()
         skill["test_suite"]["negative_controls"][0]["result"] = "not_run"
         self.assertTrue(validate_skill_lifecycle(skill))
@@ -54,7 +54,7 @@ class SkillLifecycleTests(unittest.TestCase):
         skill["test_suite"]["negative_controls"][0]["observed_behavior"] = "accept"
         self.assertTrue(validate_skill_lifecycle(skill))
 
-    def test_trusted_skill_requires_held_out_transfer(self) -> None:
+    def test_qualified_skill_requires_held_out_transfer(self) -> None:
         skill = valid_skill()
         skill["transfer"]["status"] = "inconclusive"
         self.assertTrue(validate_skill_lifecycle(skill))
@@ -64,7 +64,7 @@ class SkillLifecycleTests(unittest.TestCase):
         skill["lifecycle"]["state"] = "stale"
         self.assertTrue(validate_skill_lifecycle(skill))
 
-    def test_revoked_skill_requires_revocation_record(self) -> None:
+    def test_suspended_skill_requires_revocation_record(self) -> None:
         skill = valid_skill()
         skill["lifecycle"]["state"] = "revoked"
         self.assertTrue(validate_skill_lifecycle(skill))
@@ -114,9 +114,29 @@ class SkillLifecycleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
         self.assertIn("trusted skill contains", result.stdout)
 
-    def test_revoked_verification_cannot_remain_trusted(self) -> None:
+    def test_revoked_verification_requires_suspended_or_retired_state(self) -> None:
         skill = valid_skill()
         skill["independent_verification"]["status"] = "revoked"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_qualified_skill_rejects_non_monotonic_ledger_sequence(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["last_event_sequence"] = 0
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_qualified_skill_rejects_ledger_event_count_mismatch(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["resolved_count"] = 6
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_qualified_skill_rejects_non_current_freshness(self) -> None:
+        skill = valid_skill()
+        skill["lifecycle"]["freshness_status"] = "stale"
+        self.assertTrue(validate_skill_lifecycle(skill))
+
+    def test_qualified_skill_rejects_no_held_out_ledger_evidence(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["held_out_count"] = 0
         self.assertTrue(validate_skill_lifecycle(skill))
 
 
