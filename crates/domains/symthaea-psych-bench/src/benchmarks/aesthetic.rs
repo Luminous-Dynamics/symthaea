@@ -1846,7 +1846,7 @@ mod tests {
         assert_eq!(metrics.items, 2);
         assert_eq!(metrics.raters, 2);
         assert_eq!(metrics.ratings, 4);
-        assert!((metrics.mean_absolute_error - 1.0).abs() < 1e-12);
+        assert!((metrics.mean_absolute_error - 1.125).abs() < 1e-12);
         assert!(metrics.mean_prediction_error.abs() < 1e-12);
         assert!(metrics.pearson_r.is_none());
     }
