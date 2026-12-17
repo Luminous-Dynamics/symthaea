@@ -372,3 +372,25 @@ Paired phase-type minus stagewise competing-risks differences:
 The phase-type model has a small KL/NLL advantage in this particular finite Markov environment, but its structural support graph is provided by the generator and it sees more informative interior state-path telemetry than event-only survival baselines. The Brier result is tied, deadline success remains under-calibrated, and this is not an SOTA or information-matched claim.
 
 The script is scripts/competing_risks_handoff_benchmark.py; the full analysis and limitations are in MULTI_DESTINATION_COMPETING_RISKS_PILOT.md. The 20-seed output JSON was generated locally in this session but is not committed as a benchmark dataset.
+
+
+### Additional temporal calibration metrics
+
+The screening script evaluates cumulative incidence at every raw-time budget,
+treating each destination and the residual no-target-by-budget outcome as
+mutually exclusive categories. It reports:
+- integrated cumulative-incidence Brier score across t=1..H;
+- mean and maximum absolute cumulative-incidence error over destination/time;
+- expected multiclass Brier and final-horizon deadline probability.
+
+20-seed means:
+- integrated CIF Brier: independent projection 0.056515; competing risks
+  0.001199; learned phase-type 0.001251; oracle 0; flat route competing risks
+  0.001252.
+- maximum destination/time CIF absolute error: 0.1744; 0.0238; 0.0211; 0;
+  0.0227, respectively.
+
+The phase-type model's integrated Brier was marginally worse than the
+stagewise competing-risks model, despite lower KL and NLL. This reinforces the
+need to evaluate full calibration curves and multiple proper scores rather
+than report a single metric.
