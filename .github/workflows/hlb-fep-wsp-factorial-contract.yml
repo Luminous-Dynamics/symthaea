@@ -156,6 +156,8 @@ jobs:
             .expected_coverage.pre_edit_permutation_checks == 24 and
             .expected_coverage.transported_edit_checks == 24 and
             .expected_coverage.canonicalization_checks_non_identity == 23 and
+            .expected_coverage.inverse_recoveries == 24 and
+            .expected_coverage.composition_checks == 576 and
             .execution.candidate_only == true and
             .execution.live_model_mutation == false and
             .execution.deployment_authorized == false
