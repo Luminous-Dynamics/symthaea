@@ -113,6 +113,10 @@ The numerical targets above are gates to test, not claims that a small pilot has
 - Define normalized decision regret explicitly as \((L(\pi)-L(\pi^*_{oracle}))/(L_{max}-L_{min})\) over the same declared decision/action space, and publish raw loss/regret beside the normalized value.
 - Report critical safety, authorization and provenance failures as hard gates with their own denominators and confidence bounds. Do not average them into a general score.
 
+## Action-bound sequential EVSI contract
+
+The proposed follow-on contract is specified in [ORSE14_ACTION_BOUND_SEQUENTIAL_EVSI_SPEC_V0_1_2026-12-17.md](ORSE14_ACTION_BOUND_SEQUENTIAL_EVSI_SPEC_V0_1_2026-12-17.md). It requires action/configuration identity, exact ordered history, evidence lineage and calibration scope to be bound before planner integration; the v0.6 channel+history table does not yet provide this full contract.
+
 ## What would constitute a credible improvement over current practice
 
 A useful sequence is:
