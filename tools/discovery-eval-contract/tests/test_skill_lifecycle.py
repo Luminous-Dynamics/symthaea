@@ -134,6 +134,41 @@ class SkillLifecycleTests(unittest.TestCase):
         skill["lifecycle"]["freshness_status"] = "stale"
         self.assertTrue(validate_skill_lifecycle(skill))
 
+
+    def test_qualified_skill_rejects_brier_above_ledger_policy(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["brier_score"] = 0.3
+        self.assertIn(
+            "qualified skill exceeds capability ledger maximum_brier_score",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_rejects_ece_above_ledger_policy(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["expected_calibration_error"] = 0.3
+        self.assertIn(
+            "qualified skill exceeds capability ledger maximum_expected_calibration_error",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_rejects_insufficient_held_out_samples(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["held_out_count"] = 1
+        skill["capability_ledger_binding"]["qualification_samples"] = 3
+        skill["capability_ledger_binding"]["transfer_count"] = 2
+        self.assertIn(
+            "qualified skill does not meet capability ledger minimum_held_out",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_rejects_qualification_sample_count_mismatch(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["qualification_samples"] = 4
+        self.assertIn(
+            "capability ledger qualification_samples must equal held_out_count plus transfer_count",
+            validate_skill_lifecycle(skill),
+        )
+
     def test_qualified_skill_rejects_no_held_out_ledger_evidence(self) -> None:
         skill = valid_skill()
         skill["capability_ledger_binding"]["held_out_count"] = 0
