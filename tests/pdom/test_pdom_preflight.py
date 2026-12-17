@@ -7,7 +7,7 @@ def passport():
         "schema_version":"0.2",
         "maturity":"instrumented_observation",
         "application_profile":"surface-coupon-research",
-        "process_identity":{"mode":"direct_nonthermal_plasma"},
+        "process_identity":{"process_family_ref":"luminous:surface-plasma","process_revision":"r1","mode":"direct_nonthermal_plasma"},
         "equipment_and_calibration":{"equipment_id":"demo-rig","calibration_refs":["cal-1"]},
         "matrix_or_substrate":{"identity_ref":"polymer-A","lot_or_batch_id":"lot-1"},
         "process_trace":{"trace_artifact_ref":"trace-1"},
@@ -45,6 +45,26 @@ class PdomPreflightTests(unittest.TestCase):
     def test_prohibited_claim_rejected(self):
         p = passport()
         p["safety_byproducts_and_waste"]["potable_water_claim"] = True
+        disposition, _ = evaluate(p)
+        self.assertEqual(disposition, "REJECTED")
+
+    def test_superiority_requires_canonical_statistics_review(self):
+        p = passport()
+        p["claim_ceiling"]["claim_class"] = "superiority"
+        disposition, reasons = evaluate(p)
+        self.assertEqual(disposition, "BLOCKED")
+        self.assertIn("comparative_claim_requires_CEB_STAT_review", reasons)
+
+    def test_missing_waste_route_blocks(self):
+        p = passport()
+        p["safety_byproducts_and_waste"].pop("waste_route_ref")
+        disposition, reasons = evaluate(p)
+        self.assertEqual(disposition, "BLOCKED")
+        self.assertIn("safety_reference_missing:waste_route_ref", reasons)
+
+    def test_wrong_schema_rejected(self):
+        p = passport()
+        p["schema_version"] = "0.1"
         disposition, _ = evaluate(p)
         self.assertEqual(disposition, "REJECTED")
 
