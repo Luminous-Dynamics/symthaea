@@ -1,0 +1,175 @@
+{
+  "campaign_budget": {
+    "energy_kwh": 120,
+    "robot_hours": 40,
+    "sample_mass_kg": 8,
+    "sols": 24
+  },
+  "candidate_actions": [
+    {
+      "action_id": "scan-1",
+      "cost": {
+        "energy_kwh": 4,
+        "robot_hours": 3,
+        "sample_mass_kg": 1,
+        "sols": 2
+      },
+      "cost_origin": "synthetic_fixture_not_estimate",
+      "depth_interval_m": [1, 5],
+      "enabled": true,
+      "preserve_status": "clear",
+      "sensor_mode": "synthetic_geophysical",
+      "spatial_unit_id": "synthetic-tile-01"
+    },
+    {
+      "action_id": "sample-1",
+      "cost": {
+        "energy_kwh": 4,
+        "robot_hours": 3,
+        "sample_mass_kg": 1,
+        "sols": 2
+      },
+      "cost_origin": "synthetic_fixture_not_estimate",
+      "depth_interval_m": [1, 5],
+      "enabled": true,
+      "preserve_status": "clear",
+      "sensor_mode": "synthetic_sample",
+      "spatial_unit_id": "synthetic-tile-01"
+    },
+    {
+      "action_id": "blocked-1",
+      "cost": {
+        "energy_kwh": 4,
+        "robot_hours": 3,
+        "sample_mass_kg": 1,
+        "sols": 2
+      },
+      "cost_origin": "synthetic_fixture_not_estimate",
+      "depth_interval_m": [1, 5],
+      "enabled": false,
+      "preserve_status": "unknown",
+      "sensor_mode": "synthetic_blocked_probe",
+      "spatial_unit_id": "synthetic-tile-01"
+    }
+  ],
+  "evidence_class": "synthetic_fixture",
+  "hidden_evaluator": {
+    "not_for_policy": true,
+    "truth": {
+      "ice": false
+    }
+  },
+  "policy_arms": [
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "fixed_grid"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "posterior_mean"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "maximum_uncertainty"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "expected_information_gain"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "decision_value"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": true,
+      "observation_access": "policy_view",
+      "policy_id": "seeded_random"
+    },
+    {
+      "budget": {
+        "energy_kwh": 120,
+        "robot_hours": 40,
+        "sample_mass_kg": 8,
+        "sols": 24
+      },
+      "deployable": false,
+      "observation_access": "hidden_evaluator",
+      "policy_id": "perfect_information_oracle"
+    }
+  ],
+  "policy_view": {
+    "depth_intervals_m": [[0, 1], [1, 5], [5, 10]],
+    "lookahead": 0,
+    "observations": [],
+    "prior_model_id": "synthetic-prior-v0",
+    "prior_origin": "synthetic_illustration_not_martian_data",
+    "prior_ref": "synthetic-prior",
+    "source_context_ref": "USGS-PSJ-2026-183",
+    "spatial_unit_id": "synthetic-tile-01",
+    "target_commodity": "water"
+  },
+  "scenario_id": "MARS-ICE-VOI-SYNTHETIC-001",
+  "source_register": [
+    {
+      "doi": "10.3847/PSJ/ae8904",
+      "published_on": "2026-07-31",
+      "source_id": "USGS-PSJ-2026-183",
+      "title": "Subsurface water ice mapping on Mars: A probabilistic approach",
+      "url": "https://doi.org/10.3847/PSJ/ae8904",
+      "use": "methodological_context_only_not_fixture_measurements"
+    },
+    {
+      "source_id": "NASA-ISRU-OVERVIEW",
+      "title": "Overview: In-Situ Resource Utilization",
+      "url": "https://www.nasa.gov/overview-in-situ-resource-utilization/",
+      "use": "test_maturity_and_analogue_boundary"
+    },
+    {
+      "source_id": "NASA-MOXIE-RESULT",
+      "title": "The Sound of MOXIE at Work on Mars",
+      "url": "https://science.nasa.gov/resource/the-sound-of-moxie-at-work-on-mars/",
+      "use": "separate_atmospheric_process_control_not_water_evidence"
+    }
+  ]
+}
