@@ -25,6 +25,8 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
 - seeded, exact-rational Python property oracle for nested trace composition and first-hit mass conservation;
 - expected raw return-step calculation using the same solve;
+- finite-horizon joint first-return destination/duration probabilities and tail mass;
+- stationary-distribution restriction as an independent trace invariant;
 - diagnostics for row-sum error, solve residual, and minimum pivot;
 - explicit failure on singular/non-transient hidden blocks;
 - tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, a non-transient hidden class, and nested trace composition.
@@ -67,6 +69,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
+- [RETURN_TIME_SEMANTICS.md](RETURN_TIME_SEMANTICS.md): joint first-return destination/duration kernel, tail probability, and stationary trace law.
 - [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
