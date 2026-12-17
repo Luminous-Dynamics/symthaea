@@ -150,7 +150,7 @@ The local run passed:
 - all 27 full-law TV bounds;
 - all 27 deadline lower-bound checks;
 - 27 candidate enumeration and budget filtering;
-- 9 non-dominated Pareto alternatives.
+- 7 non-dominated Pareto alternatives. The exact-rational oracle confirms the corrected frontier count; the float enumerator uses a 1e-12 tolerance to collapse mathematically equal certificate budgets.
 
 ## 5. Research novelty boundary
 
