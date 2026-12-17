@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import copy
 import json
 from pathlib import Path
 import sys
@@ -218,6 +217,43 @@ class DiscoveryContractSchemaTests(unittest.TestCase):
     def test_receipt_rejects_non_commit_sha(self) -> None:
         instance = valid_receipt()
         instance["exact_head"] = "queued-or-latest"
+        self.assertTrue(validate_instance("receipt", instance))
+
+    def test_receipt_started_execution_requires_both_timestamps(self) -> None:
+        instance = valid_receipt()
+        del instance["execution"]["ended_at"]
+        self.assertTrue(validate_instance("receipt", instance))
+
+    def test_receipt_not_run_does_not_fabricate_execution_times(self) -> None:
+        instance = valid_receipt()
+        instance["execution"] = {"status": "not_run"}
+        instance["terminal_disposition"] = "NOT_RUN"
+        instance["artifacts"] = []
+        instance["gate_results"] = [{"gate_id": "not-run", "outcome": "NOT_RUN"}]
+        instance["claim_relations"] = []
+        instance["independent_replay"] = {
+            "status": "not_eligible",
+            "verifier_id": "not-invoked",
+        }
+        instance["scientific_adjudication"] = {
+            "status": "not_applicable",
+            "rubric_sha256": DIGEST_C,
+        }
+        instance["cost_ledger"] = {
+            "model_tokens": {"status": "not_applicable", "unit": "tokens"},
+            "tool_calls": {"status": "not_applicable", "unit": "calls"},
+            "compute_seconds": {"status": "not_applicable", "unit": "seconds"},
+            "wall_seconds": {"status": "not_applicable", "unit": "seconds"},
+            "energy_wh": {"status": "not_applicable", "unit": "Wh"},
+            "human_review_minutes": {"status": "not_applicable", "unit": "minutes"},
+            "api_cost_usd": {"status": "not_applicable", "unit": "USD"},
+            "compute_cost_usd": {"status": "not_applicable", "unit": "USD"},
+        }
+        self.assertEqual(validate_instance("receipt", instance), [])
+
+    def test_receipt_rejects_malformed_datetime(self) -> None:
+        instance = valid_receipt()
+        instance["execution"]["started_at"] = "yesterday"
         self.assertTrue(validate_instance("receipt", instance))
 
     def test_receipt_measured_cost_requires_value(self) -> None:
