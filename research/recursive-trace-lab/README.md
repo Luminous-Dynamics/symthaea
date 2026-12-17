@@ -81,6 +81,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [FRAME_SEMANTICS.md](FRAME_SEMANTICS.md): distinct semantics for return windows, quotient partitions, sensor maps, and policy-conditioned abstractions.
+- [FRAME_OPERATOR_ALGEBRA.md](FRAME_OPERATOR_ALGEBRA.md): proposed type/effect contract for compiling legal observer-frame transformations.
 - [APPROXIMATE_ABSTRACTION.md](APPROXIMATE_ABSTRACTION.md): barycentric approximate quotient and finite-horizon abstract-path TV certificate.
 - [NUMERICAL_DIAGNOSTICS.md](NUMERICAL_DIAGNOSTICS.md): absolute residual, componentwise backward error, condition-estimation caveats, and solver benchmarks.
 - [CLOSED_LOOP_COMPETENCE_PILOT.md](CLOSED_LOOP_COMPETENCE_PILOT.md): deployed-controller competence-gap pilot, flat-outcome baseline, and reproducible script at `scripts/closed_loop_competence_gap.py`.
