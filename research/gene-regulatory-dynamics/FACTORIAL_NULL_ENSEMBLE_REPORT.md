@@ -34,9 +34,9 @@ Across the complete finite ensemble:
 - A descriptive standardized linear model controlling for network-level mean
   rule bias, variance of local-rule bias, and mean number of essential inputs
   assigns canalization coefficient -0.5625; full-model R² = 0.9370.
-- Canalization adds 0.8200 to the reduced model's fraction of explained
-  variation in this finite ensemble. This is descriptive and not a causal or
-  out-of-sample claim.
+- The partial R² for adding canalization to the reduced model is 0.8200
+  (fraction of reduced-model residual sum of squares removed). This is
+  descriptive and is not a causal or out-of-sample claim.
 
 Exact matched strata provide additional checks:
 
