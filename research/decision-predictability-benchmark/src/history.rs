@@ -164,9 +164,7 @@ impl HistoryConditionalEvidenceModel {
                     row.history_prefix.len(),
                 ));
             }
-            total_prefix_signals = total_prefix_signals
-                .checked_add(row.history_prefix.len())
-                .unwrap_or(usize::MAX);
+            total_prefix_signals = total_prefix_signals.saturating_add(row.history_prefix.len());
             if total_prefix_signals > MAX_TOTAL_PREFIX_SIGNALS {
                 return Err(HistoryEvidenceError::TooManyPrefixSignals(total_prefix_signals));
             }
@@ -187,12 +185,8 @@ impl HistoryConditionalEvidenceModel {
                     count: row.outcomes.len(),
                 });
             }
-            let row_outcome_cells = row.outcomes.len()
-                .checked_mul(states.len())
-                .unwrap_or(usize::MAX);
-            total_outcome_cells = total_outcome_cells
-                .checked_add(row_outcome_cells)
-                .unwrap_or(usize::MAX);
+            let row_outcome_cells = row.outcomes.len().saturating_mul(states.len());
+            total_outcome_cells = total_outcome_cells.saturating_add(row_outcome_cells);
             if total_outcome_cells > MAX_TOTAL_OUTCOME_CELLS {
                 return Err(HistoryEvidenceError::TooManyOutcomeCells(total_outcome_cells));
             }
