@@ -23,6 +23,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - ordered observer-window selection;
 - first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
 - exact state quotient for strongly lumpable partitions, with non-lumpability rejection;
+- controller-induced kernels from action-conditioned transition matrices and a state-conditioned stochastic policy;
 - queue-based reachability passes for forward hidden-state discovery and reverse first-hit reachability;
 - first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
 - seeded, exact-rational Python property oracle for nested trace composition and first-hit mass conservation;
