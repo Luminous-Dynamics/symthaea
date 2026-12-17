@@ -1,4 +1,10 @@
 import csv
+from pathlib import Path
+import sys
+
+PACKAGE_PARENT = Path(__file__).resolve().parents[1].parent
+sys.path.insert(0, str(PACKAGE_PARENT))
+
 import numpy as np
 import pytest
 
