@@ -311,3 +311,31 @@ Observed output:
 
 This test is an exact mathematical oracle for the return PMF/tail identity;
 it does not compile or execute the Rust implementation.
+
+
+## 20. Compact phase-type handoff oracle
+
+FirstHitPhaseType exposes the transient block Q, target absorption B,
+non-arrival absorption C, initial mass A, direct target mass D, and immediate
+non-arrival mass u. For non-target starts, the first-hit destination PMF is
+D at t=1 and A*Q^(t-2)*B for t>=2. Target starts are immediate at t=0.
+
+The exact-rational oracle scripts/verify_phase_type_handoff.py checks:
+- 2,500 seeded random finite Markov kernels;
+- 90,720 base start-state instances;
+- all sampled target orderings;
+- horizons 0 through 7;
+- Q row mass + B + C = 1;
+- exact agreement between A*Q^(t-2)*B and explicit path enumeration;
+- eventual target mass + never-arrival probability = 1.
+
+Observed output:
+- PASS: 2,500 exact-rational kernels
+- PASS: 90,720 start-state instances; all target orders; horizons 0..7
+- PASS: A*Q^(t-2)*B matches exact first-hit path enumeration
+- PASS: Q row mass + B + non-arrival absorption C = 1
+- PASS: eventual target mass + never-arrival mass = 1
+- seed = 0xFA5E
+
+This validates the finite-state mathematical factorization independently.
+The Rust API and tests still require compiler/CI verification.
