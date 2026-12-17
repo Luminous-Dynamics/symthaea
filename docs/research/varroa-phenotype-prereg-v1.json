@@ -37,12 +37,12 @@
     ]
   },
   "candidate_genetics": {
-    "dbR_markers_status": "candidate_variants_not_validated_local_predictors",
     "report_allele_frequency_by_population": true,
     "account_for_population_structure": true,
     "account_for_relatedness": true,
     "multiple_testing_correction": true,
-    "claim_causality_without_functional_evidence": false
+    "claim_causality_without_functional_evidence": false,
+    "DBR_candidate_markers_status": "candidate_variants_not_validated_local_predictors"
   },
   "model_comparisons": [
     "management_apiary_season_baseline",
