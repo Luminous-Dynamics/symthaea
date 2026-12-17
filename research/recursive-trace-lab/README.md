@@ -48,6 +48,7 @@ python3 scripts/property_oracle.py
 python3 scripts/verify_approximate_quotient.py
 python3 scripts/verify_return_time_tail.py
 python3 scripts/verify_first_hit_time_distribution.py
+python3 scripts/verify_phase_type_handoff.py
 python3 scripts/verify_handoff_composition.py
 python3 scripts/compositional_handoff_transfer.py --seeds 500
 python3 scripts/closed_loop_competence_gap.py --seeds 500
@@ -90,6 +91,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability, duration, and time-resolved censored distribution.
 - [HANDOFF_COMPOSITION.md](HANDOFF_COMPOSITION.md): sequential handoff composition theorem and error-budget contract.
+- [PHASE_TYPE_HANDOFF.md](PHASE_TYPE_HANDOFF.md): compact (A,Q,B,C) phase-type representation for complete first-hit time/destination laws.
 - [RETURN_TIME_SEMANTICS.md](RETURN_TIME_SEMANTICS.md): joint first-return destination/duration kernel, tail probability, and stationary trace law.
 - [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs and the belief-conditioned policy caveat.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
