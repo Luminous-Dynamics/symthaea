@@ -1738,3 +1738,46 @@ jobs:
           sudo mv gitleaks /usr/local/bin/
       - name: Run gitleaks
         run: gitleaks detect --source . --config .gitleaks.toml --verbose --exit-code 1
+
+  mars-worksite-composition-contract:
+    name: Mars worksite composition contract (Python 3.13)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install pinned JSON Schema validator
+        run: python -m pip install --disable-pip-version-check jsonschema==4.26.0
+      - name: Run worksite manifest audit tests
+        run: python -m unittest discover -s research/mars-worksite-composition -p 'test_*.py' -v
+      - name: Validate manifest schema and fixture
+        run: |
+          python - <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+
+          root = Path("research/mars-worksite-composition")
+          schema = json.loads((root / "mars_worksite_manifest_v0_1.schema.json").read_text())
+          manifest = json.loads((root / "mars_worksite_manifest_v0_1.json").read_text())
+          Draft202012Validator.check_schema(schema)
+          errors = sorted(
+              Draft202012Validator(schema).iter_errors(manifest),
+              key=lambda error: list(map(str, error.absolute_path)),
+          )
+          if errors:
+              for error in errors:
+                  print(f"{list(error.absolute_path)}: {error.message}")
+              raise SystemExit(1)
+          sys.path.insert(0, str(root))
+          from audit import audit_manifest
+          findings = audit_manifest(manifest)
+          if findings:
+              raise SystemExit("\\n".join(findings))
+          assert manifest["execution_boundary"]["physical_actuation_enabled"] is False
+          assert manifest["claim_ceiling"] == "synthetic_worksite_manifest_and_trace_audit_only"
+          print("VALID: synthetic worksite manifest; no physical actuation authority.")
+          PY
