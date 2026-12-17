@@ -86,6 +86,12 @@ Every evaluated task is a frozen episode with the following minimum fields:
 
 The receipt must bind to the exact tested commit and exact episode manifest. A result for a parent commit, cached artifact, prior model version or different data split is not an exact-head result.
 
+Two initial machine-readable contracts are proposed alongside this document:
+- `schemas/discovery-episode-manifest-v1.schema.json` defines the candidate-visible task bundle, evidence-prefix digests, authority/action scope, environment and resource envelope, method/output/scoring commitments, repeat protocol, and evaluator-only goal/rubric/split commitments.
+- `schemas/discovery-run-receipt-v1.schema.json` defines exact-head/model+harness identity, repeat seed, execution state, non-interchangeable terminal disposition, artifacts, gate outcomes, claim/evidence relations, independent replay, scientific adjudication and a cost ledger that distinguishes measured, estimated, unavailable and not-applicable values.
+
+These schemas are **proposed structural contracts**, not yet adopted runtime interfaces or CI-qualified validators. The candidate-visible task bundle must be distributed separately from the evaluator's sealed goal/rubric/split artifacts; the hashes in the public manifest are commitments, not permission to expose those contents. JSON syntax has been checked, but schema conformance tests, adversarial fixtures, cross-field invariants and independent implementation review remain required before relying on them.
+
 ### Outcome vocabulary
 
 Use explicit terminal states, with no coercion between them:
@@ -199,7 +205,7 @@ These are testable hypotheses, not assumed advantages. The proposed benchmark mu
 
 ### Phase A — benchmark contract (no expensive runners required)
 - Compose #14304 discovery episodes and #14351 evidence-reliability tracks.
-- Freeze the episode manifest, outcome vocabulary, cost schema and evidence-state semantics.
+- Freeze the episode manifest, outcome vocabulary, cost schema and evidence-state semantics; validate both JSON Schemas against positive and negative fixtures, then test cross-field invariants (receipt ↔ episode digest, artifact allowlist, exact head, trial count, verifier independence and cost completeness).
 - Add a small deterministic fixture pack for positive, negative, mutation, correction, retraction, abstention and replay cases.
 - Ensure the evaluator and verifier are implementation-separated from the candidate pipeline.
 
