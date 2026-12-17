@@ -1,0 +1,33 @@
+{
+  "schema_version":"0.1",
+  "approval_id":"SYNTHETIC-APPROVAL-001",
+  "model_id":"SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
+  "model_revision":"0.2.0",
+  "model_sha256":"19ba3b65f8b7a347a77203f7dd20877a2cab293f6971333f1c21e7bc6c2e2df7",
+  "approval_status":"approved",
+  "valid_from":"2026-12-01T00:00:00Z",
+  "valid_until":"2027-12-01T00:00:00Z",
+  "required_reviewer_roles":["evidence_architecture_authority","application_domain_authority"],
+  "minimum_distinct_reviewers":2,
+  "reviewers":[
+    {
+      "reviewer_ref":"SYNTHETIC-REVIEWER-ARCH-001",
+      "reviewer_role":"evidence_architecture_authority",
+      "authority_ref":"SYNTHETIC-AUTHORITY-ARCH",
+      "review_receipt_ref":"SYNTHETIC-REVIEW-ARCH-001",
+      "signature_ref":"SYNTHETIC-SIGNATURE-REF-ARCH",
+      "approved_at":"2026-12-02T00:00:00Z",
+      "independent_of_model_authoring":true
+    },
+    {
+      "reviewer_ref":"SYNTHETIC-REVIEWER-DOMAIN-001",
+      "reviewer_role":"application_domain_authority",
+      "authority_ref":"SYNTHETIC-AUTHORITY-DOMAIN",
+      "review_receipt_ref":"SYNTHETIC-REVIEW-DOMAIN-001",
+      "signature_ref":"SYNTHETIC-SIGNATURE-REF-DOMAIN",
+      "approved_at":"2026-12-02T00:00:00Z",
+      "independent_of_model_authoring":true
+    }
+  ],
+  "approval_policy_ref":"SYNTHETIC-APPROVAL-POLICY-001"
+}
