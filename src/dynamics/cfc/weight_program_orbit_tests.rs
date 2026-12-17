@@ -301,6 +301,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         // and the known coordinate transport. Every control below reuses it.
         let inverse = inverse_permutation(permutation);
         let mapped_coordinate = inverse[0];
+        let identity = permutation.iter().enumerate().all(|(index, mapped)| index == *mapped);
         let candidate_evidence_receipt = permutation_evidence_receipt_id(
             &source_signatures.model_digest,
             &candidate_signatures.model_digest,
@@ -327,7 +328,6 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         // Canonicalize then edit for every non-identity orbit element. The
         // identity element is already canonical, and the canonicalizer correctly
         // rejects a zero-change/no-op canonicalization program.
-        let identity = permutation.iter().enumerate().all(|(index, mapped)| index == *mapped);
         if identity {
             assert_eq!(permuted_snapshot.model_digest, source_snapshot.model_digest);
             let identity_edit = materialize_cfc_weight_program(
