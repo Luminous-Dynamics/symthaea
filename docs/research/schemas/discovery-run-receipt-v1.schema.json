@@ -77,7 +77,7 @@
     "execution": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["status", "started_at", "ended_at"],
+      "required": ["status"],
       "properties": {
         "status": {
           "type": "string",
@@ -87,7 +87,32 @@
         "ended_at": { "type": "string", "format": "date-time" },
         "event_log_sha256": { "$ref": "#/$defs/sha256" },
         "trajectory_sha256": { "$ref": "#/$defs/sha256" }
-      }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": { "enum": ["completed", "failed", "timeout", "cancelled"] }
+            },
+            "required": ["status"]
+          },
+          "then": { "required": ["started_at", "ended_at"] }
+        },
+        {
+          "if": {
+            "properties": { "status": { "const": "not_run" } },
+            "required": ["status"]
+          },
+          "then": {
+            "not": {
+              "anyOf": [
+                { "required": ["started_at"] },
+                { "required": ["ended_at"] }
+              ]
+            }
+          }
+        }
+      ]
     },
     "terminal_disposition": {
       "type": "string",
