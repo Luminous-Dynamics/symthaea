@@ -61,3 +61,18 @@ Primary outcomes: held-out predictive log loss, task reward, cumulative regret, 
 - RTL-enabled behavior is deterministically replayable from model digest and seed.
 - Performance and task comparisons use paired seeds and identical information/compute budgets.
 - Consciousness indicators or Φ values are not treated as proof that the integrated agent is conscious.
+
+
+## Controller-conditioned kernel adapter update
+
+The Rust reference now exposes `MarkovKernel::under_policy`, which accepts one validated action-conditioned transition kernel per action and an explicit state-conditioned stochastic policy table `policy[state][action]`. It constructs the closed-loop chain before trace or handoff operations.
+
+This API is a clean adapter target for an FEP model only after a categorical state mapping and an actual policy table are provided.
+
+**Important Symthaea-specific limitation:** the existing `ActiveInferenceAgent::select_action()` returns a distribution over actions for the current belief. That is not automatically a stationary state-conditioned policy table (pi(a\mid s)). Broadcasting the current action distribution across every discrete state is a modeling assumption, not an identity. It may be useful as a frozen-current-belief snapshot, but it must be labelled as such and cannot represent the full agent dynamics over changing beliefs. For a faithful closed-loop model, augment the Markov state with a sufficient belief/controller state or derive a validated state-conditioned policy table from the FEP controller.
+
+The first integration benchmark should therefore have two clearly separated modes:
+1. **Frozen-belief snapshot:** use a declared current action distribution as a state-independent policy; measure its local trace/handoff behavior only.
+2. **Belief-augmented controller:** model belief/controller state transitions and use the induced policy-conditioned kernel over the augmented states.
+
+No production FEP behavior changes until both modes are tested against direct rollouts.
