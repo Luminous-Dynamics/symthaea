@@ -505,11 +505,26 @@ def main() -> int:
             validate_event(event, known_records, context)
             event_count += 1
 
+        lifecycle_events = case.get("lifecycle_events", [])
+        if lifecycle_events:
+            # Validate the complete append-only log, including transitions
+            # that happen after the final query in this fixture.
+            latest_event_time = max(
+                parse_time(event.get("recorded_at"), f"{case_id}.lifecycle_events")
+                for event in lifecycle_events
+            )
+            lifecycle_states_as_of(
+                known_records,
+                lifecycle_events,
+                latest_event_time,
+                f"{case_id}.complete_lifecycle_log",
+            )
+
         for index, query in enumerate(case.get("queries", [])):
             validate_query(
                 query,
                 known_records,
-                case.get("lifecycle_events", []),
+                lifecycle_events,
                 f"{case_id}.queries[{index}]",
             )
             query_count += 1
