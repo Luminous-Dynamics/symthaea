@@ -46,8 +46,15 @@ class HistoryDependenceFixtureTests(unittest.TestCase):
             ]
             expected_error = case["expected_error"]
             if expected_error is not None:
+                error_text = {
+                    "unmodeled_history": "unmodeled or ambiguous history",
+                    "zero_likelihood": "zero-likelihood sequence",
+                }[expected_error["kind"]]
                 with self.subTest(case=case["case_id"]):
-                    with self.assertRaises(ValueError):
+                    with self.assertRaisesRegex(
+                        ValueError,
+                        rf"{error_text} at step {expected_error['step']}",
+                    ):
                         posterior(states, observations, rows)
                 continue
 
