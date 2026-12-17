@@ -1,15 +1,18 @@
 #!/usr/bin/env python3
-"""Aggregate exact, complete repeat groups without conflating pass@k and pass^k.
+"""Aggregate exact repeat groups without pooling different model/harness systems.
 
 A group is scored only when every declared repeat is present exactly once and
-all runs match on model, controller, harness and environment identity. Incomplete
-or non-comparable groups are reported rather than silently discarded.
+all runs match on model, controller, harness and environment identity.
+Distinct systems using the same task manifest are aggregated in separate
+strata. Incomplete or non-comparable groups are reported, never silently
+discarded or blended into another system's rate.
 """
 
 from __future__ import annotations
 
 import argparse
 from collections import Counter, defaultdict
+import hashlib
 import json
 from pathlib import Path
 import sys
@@ -55,12 +58,34 @@ def wilson_interval(successes: int, trials: int, z: float = 1.959963984540054) -
     return [max(0.0, center - margin), min(1.0, center + margin)]
 
 
-def identity_signature(receipt: dict[str, Any]) -> tuple[Any, ...]:
+def identity_payload(receipt: dict[str, Any]) -> dict[str, Any]:
     system = receipt.get("system", {})
     environment = receipt.get("environment", {})
-    return tuple(system.get(key) for key in SYSTEM_KEYS) + tuple(
-        environment.get(key) for key in ENVIRONMENT_KEYS
-    )
+    return {
+        "system": {key: system.get(key) for key in SYSTEM_KEYS},
+        "environment": {key: environment.get(key) for key in ENVIRONMENT_KEYS},
+    }
+
+
+def identity_key(payload: dict[str, Any]) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def make_bucket(task_family: str, planned: int, system_identity: dict[str, Any] | None) -> dict[str, Any]:
+    return {
+        "task_family": task_family,
+        "k": planned,
+        "system_identity": system_identity,
+        "planned_episode_groups": 0,
+        "complete_episode_groups": 0,
+        "incomplete_episode_groups": 0,
+        "non_comparable_episode_groups": 0,
+        "pass_at_k_episode_groups": 0,
+        "pass_all_k_episode_groups": 0,
+        "terminal_dispositions": Counter(),
+        "missing_repeat_indices": 0,
+        "duplicate_repeat_indices": 0,
+    }
 
 
 def load_manifests(directory: Path) -> tuple[dict[str, tuple[dict[str, Any], bytes]], list[str]]:
@@ -77,7 +102,6 @@ def load_manifests(directory: Path) -> tuple[dict[str, tuple[dict[str, Any], byt
         if schema_errors:
             errors.extend(f"{path}: {error}" for error in schema_errors)
             continue
-        import hashlib
         digest = hashlib.sha256(raw).hexdigest()
         if digest in manifests:
             errors.append(f"{path}: duplicate episode manifest digest {digest}")
@@ -111,82 +135,112 @@ def load_receipts(path: Path) -> tuple[list[dict[str, Any]], list[str]]:
     return receipts, errors
 
 
-def aggregate(manifests: dict[str, tuple[dict[str, Any], bytes]], receipts: list[dict[str, Any]], expected_head: str) -> tuple[dict[str, Any], list[str]]:
+def aggregate(
+    manifests: dict[str, tuple[dict[str, Any], bytes]],
+    receipts: list[dict[str, Any]],
+    expected_head: str,
+) -> tuple[dict[str, Any], list[str]]:
     errors: list[str] = []
     by_digest: dict[str, list[dict[str, Any]]] = defaultdict(list)
+
     for receipt in receipts:
         digest = receipt.get("episode_manifest_sha256")
         if digest not in manifests:
-            errors.append(f"receipt {receipt.get('receipt_id')!r} references an unknown episode manifest digest")
+            errors.append(
+                f"receipt {receipt.get('receipt_id')!r} references an unknown episode manifest digest"
+            )
             continue
         manifest, raw = manifests[digest]
         pair_errors = validate_pair(manifest, receipt, raw, expected_head=expected_head)
         errors.extend(f"receipt {receipt.get('receipt_id')!r}: {error}" for error in pair_errors)
         by_digest[digest].append(receipt)
 
-    strata: dict[tuple[str, int], dict[str, Any]] = {}
+    strata: dict[tuple[str, int, str], dict[str, Any]] = {}
+
+    def bucket_for(
+        task_family: str,
+        planned: int,
+        key: str,
+        system_identity: dict[str, Any] | None,
+    ) -> dict[str, Any]:
+        stratum_key = (task_family, planned, key)
+        return strata.setdefault(
+            stratum_key,
+            make_bucket(task_family, planned, system_identity),
+        )
+
     for digest, (manifest, _) in manifests.items():
         task_family = manifest["benchmark"]["task_family"]
         planned = manifest["repeat_protocol"]["planned_trials"]
-        stratum_key = (task_family, planned)
-        bucket = strata.setdefault(
-            stratum_key,
-            {
-                "task_family": task_family,
-                "k": planned,
-                "planned_episode_groups": 0,
-                "complete_episode_groups": 0,
-                "incomplete_episode_groups": 0,
-                "non_comparable_episode_groups": 0,
-                "pass_at_k_episode_groups": 0,
-                "pass_all_k_episode_groups": 0,
-                "terminal_dispositions": Counter(),
-                "missing_repeat_indices": 0,
-                "duplicate_repeat_indices": 0,
-            },
-        )
-        bucket["planned_episode_groups"] += 1
-        group = by_digest.get(digest, [])
-        if not group:
+        group_map: dict[str, list[dict[str, Any]]] = defaultdict(list)
+        for receipt in by_digest.get(digest, []):
+            group_map[receipt["trial"]["trial_group_id"]].append(receipt)
+
+        # No receipt means no system identity can be attributed. Keep this as
+        # its own incomplete / unknown-system stratum, not mixed with a model.
+        if not group_map:
+            missing_key = identity_key({"status": "NO_RECEIPTS"})
+            bucket = bucket_for(task_family, planned, missing_key, None)
+            bucket["planned_episode_groups"] += 1
             bucket["incomplete_episode_groups"] += 1
             bucket["missing_repeat_indices"] += planned
             continue
 
-        group_ids = {item["trial"]["trial_group_id"] for item in group}
-        signatures = {identity_signature(item) for item in group}
-        indices = [item["trial"]["repeat_index"] for item in group]
-        duplicate_indices = len(indices) - len(set(indices))
-        expected_indices = set(range(1, planned + 1))
-        missing = len(expected_indices - set(indices))
-        extra = sorted(set(indices) - expected_indices)
+        for group_id, group in sorted(group_map.items()):
+            signatures = {identity_key(identity_payload(item)) for item in group}
+            if len(signatures) == 1:
+                signature = next(iter(signatures))
+                system_identity = json.loads(signature)
+                stratum_key = signature
+            else:
+                # Do not choose one system identity or blend a switched model /
+                # harness group into either system's reliability denominator.
+                system_identity = None
+                stratum_key = identity_key(
+                    {"status": "NON_COMPARABLE_IDENTITY", "trial_group_id": group_id}
+                )
 
-        for item in group:
-            bucket["terminal_dispositions"][item["terminal_disposition"]] += 1
+            bucket = bucket_for(task_family, planned, stratum_key, system_identity)
+            bucket["planned_episode_groups"] += 1
 
-        if len(group_ids) != 1:
-            errors.append(f"episode {manifest['episode_id']!r}: repeat group IDs differ")
-            bucket["non_comparable_episode_groups"] += 1
-            continue
-        if len(signatures) != 1:
-            errors.append(f"episode {manifest['episode_id']!r}: model/controller/harness/environment changed across repeats")
-            bucket["non_comparable_episode_groups"] += 1
-            continue
-        if duplicate_indices:
-            errors.append(f"episode {manifest['episode_id']!r}: duplicate repeat_index values")
-            bucket["duplicate_repeat_indices"] += duplicate_indices
-            bucket["non_comparable_episode_groups"] += 1
-            continue
-        if missing or extra or len(group) != planned:
-            bucket["incomplete_episode_groups"] += 1
-            bucket["missing_repeat_indices"] += missing
-            continue
+            for item in group:
+                bucket["terminal_dispositions"][item["terminal_disposition"]] += 1
 
-        bucket["complete_episode_groups"] += 1
-        successes = sum(item["terminal_disposition"] == "PASS" for item in group)
-        if successes >= 1:
-            bucket["pass_at_k_episode_groups"] += 1
-        if successes == planned:
-            bucket["pass_all_k_episode_groups"] += 1
+            if len(signatures) != 1:
+                errors.append(
+                    f"episode {manifest['episode_id']!r}, group {group_id!r}: "
+                    "model/controller/harness/environment changed across repeats"
+                )
+                bucket["non_comparable_episode_groups"] += 1
+                continue
+
+            indices = [item["trial"]["repeat_index"] for item in group]
+            duplicate_indices = len(indices) - len(set(indices))
+            expected_indices = set(range(1, planned + 1))
+            actual_indices = set(indices)
+            missing = len(expected_indices - actual_indices)
+            extra = sorted(actual_indices - expected_indices)
+
+            if duplicate_indices:
+                errors.append(
+                    f"episode {manifest['episode_id']!r}, group {group_id!r}: "
+                    "duplicate repeat_index values"
+                )
+                bucket["duplicate_repeat_indices"] += duplicate_indices
+                bucket["non_comparable_episode_groups"] += 1
+                continue
+
+            if missing or extra or len(group) != planned:
+                bucket["incomplete_episode_groups"] += 1
+                bucket["missing_repeat_indices"] += missing
+                continue
+
+            bucket["complete_episode_groups"] += 1
+            successes = sum(item["terminal_disposition"] == "PASS" for item in group)
+            if successes >= 1:
+                bucket["pass_at_k_episode_groups"] += 1
+            if successes == planned:
+                bucket["pass_all_k_episode_groups"] += 1
 
     results = []
     for key in sorted(strata):
@@ -197,7 +251,7 @@ def aggregate(manifests: dict[str, tuple[dict[str, Any], bytes]], receipts: list
         dispositions = bucket["terminal_dispositions"]
         results.append(
             {
-                **{k: v for k, v in bucket.items() if k != "terminal_dispositions"},
+                **{field: value for field, value in bucket.items() if field != "terminal_dispositions"},
                 "terminal_dispositions": dict(sorted(dispositions.items())),
                 "pass_at_k": {
                     "successes": pass_at,
@@ -213,6 +267,7 @@ def aggregate(manifests: dict[str, tuple[dict[str, Any], bytes]], receipts: list
                 },
             }
         )
+
     return {
         "schema_version": "1.0.0",
         "expected_head": expected_head,
