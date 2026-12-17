@@ -16,12 +16,12 @@ The new type is a **consumer contract**, not a cryptographic verifier and not a 
 
 ## Profile semantics
 
-An `EvidenceIndependenceProfile` binds its assessment to an exact `claim_digest` and carries:
+An `EvidenceIndependenceProfile` binds its assessment to an exact `claim_digest` and uses the same serialized field names as Mycelix's schema-v1 `EvidenceIndependenceProfile::from_assessment` exporter. Its contract carries:
 
-- policy threshold in distinct supporting origins;
-- separately listed canonical supporting, refuting, mixed, contextual and unclear origin IDs;
+- `minimum_supporting_origins` and `verified_independent_origins_lower_bound` (the latter must equal the length of the canonical support-origin list);
+- separately listed `canonical_supporting_origin_ids`, `canonical_refuting_origin_ids`, `canonical_mixed_origin_ids`, `canonical_contextual_origin_ids` and `canonical_unclear_origin_ids`;
 - lineage coverage (`Complete`, `Partial`, `Unknown`);
-- an optional supporting-origin upper bound and its authentication status;
+- `possible_supporting_origins_upper_bound` and `upper_bound_status`;
 - the decision (`Sufficient`, `Insufficient`, `Indeterminate`);
 - verifier and policy profile references;
 - diagnostic counts for unverified, invalid, unclear and duplicate assertions.
@@ -46,14 +46,14 @@ E/N/M remains a useful coordinate system, but no scalar combination of empirical
 
 ## Mycelix integration boundary
 
-Mycelix's `dkg::independence` module is the authority for issuing this profile after a configured `OriginVerifier` authenticates:
+Mycelix's `dkg::independence` module is the authority for producing this profile. Its `EvidenceIndependenceProfile::from_assessment` converter emits the version-1 field names and rejects threshold, lower-bound and upper-bound inconsistencies. The configured `OriginVerifier` must authenticate:
 - the exact claim digest;
 - evidence-to-claim binding;
 - origin/derivation lineage and canonicalization;
 - evidence polarity;
 - any upper-bound proof.
 
-Symthaea should not trust a profile merely because it deserializes or passes `validate()`. The receiving adapter must authenticate the profile receipt, verifier identity/version, policy identity/version, revocation state and exact claim binding. Structural validation only checks internal consistency.
+Symthaea should not trust a profile merely because it deserializes or passes `validate()`. The receiving adapter must authenticate the profile receipt, verifier identity/version, policy identity/version, revocation state and exact claim binding. The converter is a format adapter, not a signature or authenticity layer. Structural validation only checks internal consistency.
 
 ## Cognitive memory integration
 
