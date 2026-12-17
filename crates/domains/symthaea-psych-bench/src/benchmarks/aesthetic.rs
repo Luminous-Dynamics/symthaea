@@ -1060,6 +1060,436 @@ fn ordinal_earth_mover_distance(
     distance / (category_count - 1) as f64
 }
 
+
+/// One observed continuous human rating for one item and rater.
+///
+/// Preserve the source scale exactly (for example, PAM∃LA's continuous 1–5
+/// slider). Do not quantize continuous ratings into ordinal bins.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ContinuousRating {
+    pub item_id: String,
+    pub rater_id: String,
+    pub value: f64,
+}
+
+/// Population prediction of a continuous rating distribution for one item.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PopulationContinuousPrediction {
+    pub item_id: String,
+    pub mean: f64,
+    /// Predictive standard deviation in the same units as the rating scale.
+    pub standard_deviation: f64,
+}
+
+/// Personalized continuous prediction for one exact rater-item pair.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PersonalizedContinuousPrediction {
+    pub item_id: String,
+    pub rater_id: String,
+    pub mean: f64,
+    pub standard_deviation: f64,
+}
+
+/// Continuous-rating prediction metrics. Lower errors and Gaussian NLL are
+/// better; correlation is descriptive and is None when mathematically undefined.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ContinuousRatingMetrics {
+    pub items: usize,
+    pub raters: usize,
+    pub ratings: usize,
+    pub mean_absolute_error: f64,
+    pub root_mean_squared_error: f64,
+    /// Mean(prediction - observed rating); positive means systematic over-rating.
+    pub mean_prediction_error: f64,
+    /// Mean Gaussian negative log likelihood using the predicted mean and SD.
+    pub gaussian_negative_log_likelihood: f64,
+    pub pearson_r: Option<f64>,
+}
+
+/// Invalid continuous-rating inputs. Scoring is fail-closed.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ContinuousScoringError {
+    EmptyRatings,
+    EmptyPredictions,
+    InvalidScale { minimum: f64, maximum: f64 },
+    EmptyIdentifier { field: &'static str, index: usize },
+    NonFiniteRating { item_id: String, rater_id: String, value: f64 },
+    RatingOutOfRange {
+        item_id: String,
+        rater_id: String,
+        value: f64,
+        minimum: f64,
+        maximum: f64,
+    },
+    InvalidPredictionMean { item_id: String, value: f64 },
+    InvalidPredictionStandardDeviation { item_id: String, value: f64 },
+    DuplicateRating { item_id: String, rater_id: String },
+    DuplicatePopulationPrediction { item_id: String },
+    DuplicatePersonalizedPrediction { item_id: String, rater_id: String },
+    MissingPopulationPrediction { item_id: String },
+    UnexpectedPopulationPrediction { item_id: String },
+    MissingPersonalizedPrediction { item_id: String, rater_id: String },
+    UnexpectedPersonalizedPrediction { item_id: String, rater_id: String },
+}
+
+impl fmt::Display for ContinuousScoringError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyRatings => write!(f, "at least one continuous human rating is required"),
+            Self::EmptyPredictions => write!(f, "at least one continuous prediction is required"),
+            Self::InvalidScale { minimum, maximum } => {
+                write!(f, "continuous scale must have finite minimum < maximum, got {minimum}..={maximum}")
+            }
+            Self::EmptyIdentifier { field, index } => {
+                write!(f, "{field} at continuous-rating row {index} must not be empty")
+            }
+            Self::NonFiniteRating { item_id, rater_id, value } => {
+                write!(f, "rating for item {item_id} by rater {rater_id} is not finite: {value}")
+            }
+            Self::RatingOutOfRange { item_id, rater_id, value, minimum, maximum } => {
+                write!(f, "rating {value} for item {item_id} by rater {rater_id} is outside {minimum}..={maximum}")
+            }
+            Self::InvalidPredictionMean { item_id, value } => {
+                write!(f, "predicted mean for item {item_id} is outside the allowed scale or not finite: {value}")
+            }
+            Self::InvalidPredictionStandardDeviation { item_id, value } => {
+                write!(f, "predicted standard deviation for item {item_id} must be finite and > 0, got {value}")
+            }
+            Self::DuplicateRating { item_id, rater_id } => {
+                write!(f, "duplicate continuous rating for item {item_id} by rater {rater_id}")
+            }
+            Self::DuplicatePopulationPrediction { item_id } => {
+                write!(f, "duplicate population continuous prediction for item {item_id}")
+            }
+            Self::DuplicatePersonalizedPrediction { item_id, rater_id } => {
+                write!(f, "duplicate personalized continuous prediction for item {item_id} by rater {rater_id}")
+            }
+            Self::MissingPopulationPrediction { item_id } => {
+                write!(f, "missing population continuous prediction for item {item_id}")
+            }
+            Self::UnexpectedPopulationPrediction { item_id } => {
+                write!(f, "population continuous prediction has no human ratings for item {item_id}")
+            }
+            Self::MissingPersonalizedPrediction { item_id, rater_id } => {
+                write!(f, "missing personalized continuous prediction for item {item_id} by rater {rater_id}")
+            }
+            Self::UnexpectedPersonalizedPrediction { item_id, rater_id } => {
+                write!(f, "personalized continuous prediction has no matching rating for item {item_id} by rater {rater_id}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for ContinuousScoringError {}
+
+/// Score a population-level Gaussian predictor against all individual ratings.
+///
+/// Predictions are keyed by item, and each rating row is scored separately.
+/// This measures prediction of individual responses, not only the item mean;
+/// disagreement therefore remains in the residuals. For known-user estimates,
+/// use `score_personalized_continuous`.
+pub fn score_population_continuous(
+    ratings: &[ContinuousRating],
+    predictions: &[PopulationContinuousPrediction],
+    minimum: f64,
+    maximum: f64,
+) -> Result<ContinuousRatingMetrics, ContinuousScoringError> {
+    validate_continuous_scale(minimum, maximum)?;
+    if ratings.is_empty() {
+        return Err(ContinuousScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(ContinuousScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_item = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_continuous_prediction(
+            &prediction.item_id,
+            prediction.mean,
+            prediction.standard_deviation,
+            minimum,
+            maximum,
+            index,
+        )?;
+        if prediction_by_item
+            .insert(
+                prediction.item_id.clone(),
+                (prediction.mean, prediction.standard_deviation),
+            )
+            .is_some()
+        {
+            return Err(ContinuousScoringError::DuplicatePopulationPrediction {
+                item_id: prediction.item_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut items = HashSet::new();
+    let mut raters = HashSet::new();
+    let mut actual = Vec::with_capacity(ratings.len());
+    let mut predicted = Vec::with_capacity(ratings.len());
+    let mut predicted_sd = Vec::with_capacity(ratings.len());
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_continuous_rating(rating, minimum, maximum, index)?;
+        if !seen.insert((rating.item_id.clone(), rating.rater_id.clone())) {
+            return Err(ContinuousScoringError::DuplicateRating {
+                item_id: rating.item_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let (mean, standard_deviation) = *prediction_by_item
+            .get(&rating.item_id)
+            .ok_or_else(|| ContinuousScoringError::MissingPopulationPrediction {
+                item_id: rating.item_id.clone(),
+            })?;
+        items.insert(rating.item_id.clone());
+        raters.insert(rating.rater_id.clone());
+        actual.push(rating.value);
+        predicted.push(mean);
+        predicted_sd.push(standard_deviation);
+    }
+
+    for item_id in prediction_by_item.keys() {
+        if !items.contains(item_id) {
+            return Err(ContinuousScoringError::UnexpectedPopulationPrediction {
+                item_id: item_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_continuous_metrics(
+        &actual,
+        &predicted,
+        &predicted_sd,
+        items.len(),
+        raters.len(),
+    ))
+}
+
+/// Score a known-user Gaussian predictor against exact (rater, item) matches.
+pub fn score_personalized_continuous(
+    ratings: &[ContinuousRating],
+    predictions: &[PersonalizedContinuousPrediction],
+    minimum: f64,
+    maximum: f64,
+) -> Result<ContinuousRatingMetrics, ContinuousScoringError> {
+    validate_continuous_scale(minimum, maximum)?;
+    if ratings.is_empty() {
+        return Err(ContinuousScoringError::EmptyRatings);
+    }
+    if predictions.is_empty() {
+        return Err(ContinuousScoringError::EmptyPredictions);
+    }
+
+    let mut prediction_by_pair = HashMap::new();
+    for (index, prediction) in predictions.iter().enumerate() {
+        validate_continuous_prediction(
+            &prediction.item_id,
+            prediction.mean,
+            prediction.standard_deviation,
+            minimum,
+            maximum,
+            index,
+        )?;
+        let key = (prediction.item_id.clone(), prediction.rater_id.clone());
+        if prediction_by_pair
+            .insert(key, (prediction.mean, prediction.standard_deviation))
+            .is_some()
+        {
+            return Err(ContinuousScoringError::DuplicatePersonalizedPrediction {
+                item_id: prediction.item_id.clone(),
+                rater_id: prediction.rater_id.clone(),
+            });
+        }
+    }
+
+    let mut seen = HashSet::new();
+    let mut items = HashSet::new();
+    let mut raters = HashSet::new();
+    let mut actual = Vec::with_capacity(ratings.len());
+    let mut predicted = Vec::with_capacity(ratings.len());
+    let mut predicted_sd = Vec::with_capacity(ratings.len());
+
+    for (index, rating) in ratings.iter().enumerate() {
+        validate_continuous_rating(rating, minimum, maximum, index)?;
+        let key = (rating.item_id.clone(), rating.rater_id.clone());
+        if !seen.insert(key.clone()) {
+            return Err(ContinuousScoringError::DuplicateRating {
+                item_id: rating.item_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            });
+        }
+        let (mean, standard_deviation) = *prediction_by_pair
+            .get(&key)
+            .ok_or_else(|| ContinuousScoringError::MissingPersonalizedPrediction {
+                item_id: rating.item_id.clone(),
+                rater_id: rating.rater_id.clone(),
+            })?;
+        items.insert(rating.item_id.clone());
+        raters.insert(rating.rater_id.clone());
+        actual.push(rating.value);
+        predicted.push(mean);
+        predicted_sd.push(standard_deviation);
+    }
+
+    for (item_id, rater_id) in prediction_by_pair.keys() {
+        if !seen.contains(&(item_id.clone(), rater_id.clone())) {
+            return Err(ContinuousScoringError::UnexpectedPersonalizedPrediction {
+                item_id: item_id.clone(),
+                rater_id: rater_id.clone(),
+            });
+        }
+    }
+
+    Ok(aggregate_continuous_metrics(
+        &actual,
+        &predicted,
+        &predicted_sd,
+        items.len(),
+        raters.len(),
+    ))
+}
+
+fn validate_continuous_scale(
+    minimum: f64,
+    maximum: f64,
+) -> Result<(), ContinuousScoringError> {
+    if !minimum.is_finite() || !maximum.is_finite() || minimum >= maximum {
+        return Err(ContinuousScoringError::InvalidScale { minimum, maximum });
+    }
+    Ok(())
+}
+
+fn validate_continuous_rating(
+    rating: &ContinuousRating,
+    minimum: f64,
+    maximum: f64,
+    index: usize,
+) -> Result<(), ContinuousScoringError> {
+    if rating.item_id.trim().is_empty() {
+        return Err(ContinuousScoringError::EmptyIdentifier {
+            field: "item_id",
+            index,
+        });
+    }
+    if rating.rater_id.trim().is_empty() {
+        return Err(ContinuousScoringError::EmptyIdentifier {
+            field: "rater_id",
+            index,
+        });
+    }
+    if !rating.value.is_finite() {
+        return Err(ContinuousScoringError::NonFiniteRating {
+            item_id: rating.item_id.clone(),
+            rater_id: rating.rater_id.clone(),
+            value: rating.value,
+        });
+    }
+    if rating.value < minimum || rating.value > maximum {
+        return Err(ContinuousScoringError::RatingOutOfRange {
+            item_id: rating.item_id.clone(),
+            rater_id: rating.rater_id.clone(),
+            value: rating.value,
+            minimum,
+            maximum,
+        });
+    }
+    Ok(())
+}
+
+fn validate_continuous_prediction(
+    item_id: &str,
+    mean: f64,
+    standard_deviation: f64,
+    minimum: f64,
+    maximum: f64,
+    index: usize,
+) -> Result<(), ContinuousScoringError> {
+    if item_id.trim().is_empty() {
+        return Err(ContinuousScoringError::EmptyIdentifier {
+            field: "item_id",
+            index,
+        });
+    }
+    if !mean.is_finite() || mean < minimum || mean > maximum {
+        return Err(ContinuousScoringError::InvalidPredictionMean {
+            item_id: item_id.to_owned(),
+            value: mean,
+        });
+    }
+    if !standard_deviation.is_finite() || standard_deviation <= 0.0 {
+        return Err(ContinuousScoringError::InvalidPredictionStandardDeviation {
+            item_id: item_id.to_owned(),
+            value: standard_deviation,
+        });
+    }
+    Ok(())
+}
+
+fn aggregate_continuous_metrics(
+    actual: &[f64],
+    predicted: &[f64],
+    predicted_sd: &[f64],
+    items: usize,
+    raters: usize,
+) -> ContinuousRatingMetrics {
+    let count = actual.len() as f64;
+    let mut absolute_error = 0.0;
+    let mut squared_error = 0.0;
+    let mut prediction_error = 0.0;
+    let mut negative_log_likelihood = 0.0;
+
+    for ((&observed, &mean), &standard_deviation) in
+        actual.iter().zip(predicted).zip(predicted_sd)
+    {
+        let error = mean - observed;
+        absolute_error += error.abs();
+        squared_error += error * error;
+        prediction_error += error;
+        let variance = standard_deviation * standard_deviation;
+        negative_log_likelihood +=
+            0.5 * (std::f64::consts::TAU * variance).ln()
+                + (error * error) / (2.0 * variance);
+    }
+
+    ContinuousRatingMetrics {
+        items,
+        raters,
+        ratings: actual.len(),
+        mean_absolute_error: absolute_error / count,
+        root_mean_squared_error: (squared_error / count).sqrt(),
+        mean_prediction_error: prediction_error / count,
+        gaussian_negative_log_likelihood: negative_log_likelihood / count,
+        pearson_r: pearson_correlation(actual, predicted),
+    }
+}
+
+fn pearson_correlation(left: &[f64], right: &[f64]) -> Option<f64> {
+    if left.len() != right.len() || left.len() < 2 {
+        return None;
+    }
+    let count = left.len() as f64;
+    let left_mean = left.iter().sum::<f64>() / count;
+    let right_mean = right.iter().sum::<f64>() / count;
+    let mut covariance = 0.0;
+    let mut left_variance = 0.0;
+    let mut right_variance = 0.0;
+    for (&left_value, &right_value) in left.iter().zip(right) {
+        let left_delta = left_value - left_mean;
+        let right_delta = right_value - right_mean;
+        covariance += left_delta * right_delta;
+        left_variance += left_delta * left_delta;
+        right_variance += right_delta * right_delta;
+    }
+    if left_variance <= f64::EPSILON || right_variance <= f64::EPSILON {
+        return None;
+    }
+    Some(covariance / (left_variance * right_variance).sqrt())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1372,6 +1802,120 @@ mod tests {
                 42
             ),
             Err(OrdinalBootstrapError::InvalidConfidenceLevel(_))
+        ));
+    }
+
+
+    #[test]
+    fn continuous_population_scorer_preserves_decimal_ratings() {
+        let ratings = vec![
+            ContinuousRating {
+                item_id: "image-1".to_owned(),
+                rater_id: "r1".to_owned(),
+                value: 1.25,
+            },
+            ContinuousRating {
+                item_id: "image-1".to_owned(),
+                rater_id: "r2".to_owned(),
+                value: 4.75,
+            },
+            ContinuousRating {
+                item_id: "image-2".to_owned(),
+                rater_id: "r1".to_owned(),
+                value: 2.5,
+            },
+            ContinuousRating {
+                item_id: "image-2".to_owned(),
+                rater_id: "r2".to_owned(),
+                value: 3.5,
+            },
+        ];
+        let predictions = vec![
+            PopulationContinuousPrediction {
+                item_id: "image-1".to_owned(),
+                mean: 3.0,
+                standard_deviation: 1.8,
+            },
+            PopulationContinuousPrediction {
+                item_id: "image-2".to_owned(),
+                mean: 3.0,
+                standard_deviation: 0.5,
+            },
+        ];
+        let metrics = score_population_continuous(&ratings, &predictions, 1.0, 5.0).unwrap();
+        assert_eq!(metrics.items, 2);
+        assert_eq!(metrics.raters, 2);
+        assert_eq!(metrics.ratings, 4);
+        assert!((metrics.mean_absolute_error - 1.0).abs() < 1e-12);
+        assert!(metrics.mean_prediction_error.abs() < 1e-12);
+        assert!(metrics.pearson_r.is_none());
+    }
+
+    #[test]
+    fn personalized_continuous_scorer_uses_exact_rater_item_pairs() {
+        let ratings = vec![
+            ContinuousRating {
+                item_id: "poem-1".to_owned(),
+                rater_id: "r1".to_owned(),
+                value: 1.5,
+            },
+            ContinuousRating {
+                item_id: "poem-1".to_owned(),
+                rater_id: "r2".to_owned(),
+                value: 4.5,
+            },
+        ];
+        let predictions = vec![
+            PersonalizedContinuousPrediction {
+                item_id: "poem-1".to_owned(),
+                rater_id: "r1".to_owned(),
+                mean: 1.4,
+                standard_deviation: 0.2,
+            },
+            PersonalizedContinuousPrediction {
+                item_id: "poem-1".to_owned(),
+                rater_id: "r2".to_owned(),
+                mean: 4.6,
+                standard_deviation: 0.2,
+            },
+        ];
+        let metrics =
+            score_personalized_continuous(&ratings, &predictions, 1.0, 5.0).unwrap();
+        assert!(metrics.mean_absolute_error < 0.11);
+        assert!(metrics.gaussian_negative_log_likelihood.is_finite());
+        assert_eq!(metrics.pearson_r, Some(1.0));
+    }
+
+    #[test]
+    fn continuous_scorer_rejects_out_of_scale_ratings_and_nonpositive_sigma() {
+        let bad_rating = vec![ContinuousRating {
+            item_id: "image".to_owned(),
+            rater_id: "r1".to_owned(),
+            value: 5.1,
+        }];
+        let prediction = vec![PopulationContinuousPrediction {
+            item_id: "image".to_owned(),
+            mean: 4.0,
+            standard_deviation: 1.0,
+        }];
+        assert!(matches!(
+            score_population_continuous(&bad_rating, &prediction, 1.0, 5.0),
+            Err(ContinuousScoringError::RatingOutOfRange { .. })
+        ));
+
+        let good_rating = vec![ContinuousRating {
+            item_id: "image".to_owned(),
+            rater_id: "r1".to_owned(),
+            value: 4.0,
+        }];
+        let bad_sigma = vec![PopulationContinuousPrediction {
+            item_id: "image".to_owned(),
+            mean: 4.0,
+            standard_deviation: 0.0,
+        }];
+        assert!(matches!(
+            score_population_continuous(&good_rating, &bad_sigma, 1.0, 5.0),
+            Err(ContinuousScoringError::InvalidPredictionStandardDeviation { .. })
         ));
     }
 
