@@ -1,0 +1,31 @@
+{
+  "manifest_id":"org.luminousdynamics.pdom.qualification-change-impact",
+  "version":"0.7.0",
+  "status":"frozen_synthetic_scope_and_invalidation_cases",
+  "claim_ceiling":"Synthetic dependency-graph contract only. Impact computation is not external review, requalification, process qualification or evidence of current validity.",
+  "cases":[
+    {"id":"substrate_lot_invalidates_surface_only","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"seed_lot_invalidates_paw_only","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"surface_method_revision_invalidates_surface_only","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"paw_assay_revision_invalidates_paw_only","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"paw_storage_protocol_invalidates_paw_only","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"firmware_change_invalidates_both_claims","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"adapter_profile_change_invalidates_trace_descendants","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"calibration_change_invalidates_measurement_dependents","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"multi_change_union_is_deterministic","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"unknown_change_path_blocks_all_claims","expected":"BLOCKED"},
+    {"id":"unrepresented_change_domain_blocks","expected":"BLOCKED"},
+    {"id":"empty_changed_paths_blocks","expected":"BLOCKED"},
+    {"id":"duplicate_changed_paths_rejected","expected":"REJECTED"},
+    {"id":"duplicate_json_key_rejected","expected":"REJECTED"},
+    {"id":"evidence_cycle_rejected","expected":"REJECTED"},
+    {"id":"missing_evidence_parent_rejected","expected":"REJECTED"},
+    {"id":"claim_missing_evidence_rejected","expected":"REJECTED"},
+    {"id":"unregistered_declared_scope_rejected","expected":"REJECTED"},
+    {"id":"unknown_model_field_rejected","expected":"REJECTED"},
+    {"id":"unknown_change_field_rejected","expected":"REJECTED"},
+    {"id":"malformed_list_member_rejected_without_crash","expected":"REJECTED"},
+    {"id":"unaffected_claim_never_marked_requalified","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
+    {"id":"combined_surface_and_paw_changes_invalidate_both","expected":"IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"}
+  ]
+}
