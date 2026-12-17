@@ -44,6 +44,9 @@ jobs:
       - name: Verify first-hit handoffs
         run: python research/recursive-trace-lab/scripts/verify_handoff.py
 
+      - name: Verify time-resolved first-hit handoffs
+        run: python research/recursive-trace-lab/scripts/verify_first_hit_time_distribution.py
+
       - name: Verify exact-rational properties
         run: python research/recursive-trace-lab/scripts/property_oracle.py
 
