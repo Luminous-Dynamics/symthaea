@@ -530,14 +530,14 @@ impl ReadOnlySkillRuntime {
         for (step_index, step) in skill.recipe.steps.iter().enumerate() {
             let ReadOnlySkillStep::ReadFile { path } = step;
             let relative_path = PathBuf::from(path);
-            let action = ActionIR::ReadFile {
+            let relative_action = ActionIR::ReadFile {
                 path: relative_path.clone(),
                 encoding: None,
             };
 
             // Run the same ActionIR validator used by the normal action path
             // before even checking file metadata.
-            if let Err(error) = action.validate(
+            if let Err(error) = relative_action.validate(
                 &read_only_policy,
                 sandbox,
                 invocation.current_phi,
@@ -546,7 +546,7 @@ impl ReadOnlySkillRuntime {
                     step_index,
                     "read_file",
                     path,
-                    &action,
+                    &relative_action,
                     error.to_string(),
                 ));
                 result.receipt.status = SkillRunStatus::Rejected;
@@ -561,7 +561,7 @@ impl ReadOnlySkillRuntime {
                         step_index,
                         "read_file",
                         path,
-                        &action,
+                        &relative_action,
                         error.to_string(),
                     ));
                     result.receipt.status = SkillRunStatus::Rejected;
@@ -569,6 +569,29 @@ impl ReadOnlySkillRuntime {
                     return result;
                 }
             };
+
+            // Pin the canonical in-sandbox path for the executor call rather
+            // than resolving the original relative path a second time.
+            let action = ActionIR::ReadFile {
+                path: canonical_path.clone(),
+                encoding: None,
+            };
+            if let Err(error) = action.validate(
+                &read_only_policy,
+                sandbox,
+                invocation.current_phi,
+            ) {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    error.to_string(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("canonical read path rejected by active policy".into());
+                return result;
+            }
 
             let metadata = match std::fs::metadata(&canonical_path) {
                 Ok(metadata) if metadata.is_file() => metadata,
@@ -762,6 +785,9 @@ fn is_safe_relative_path(value: &str) -> bool {
         return false;
     }
     let mut saw_component = false;
+    if value.len() > 1024 {
+        return false;
+    }
     for component in path.components() {
         match component {
             Component::Normal(_) => saw_component = true,
