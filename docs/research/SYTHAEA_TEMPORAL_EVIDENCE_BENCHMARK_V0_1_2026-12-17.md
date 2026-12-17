@@ -133,3 +133,35 @@ cargo test -p symthaea-memory --locked
 ```
 
 The benchmark loader and runner should additionally verify the manifest counts, JSONL schema, reference order, stable fixture hash, and every expected query result. Do not count skipped tests or missing runners as passes.
+
+
+## Retrieval scaling: exact HDC scan versus indexed candidates
+
+The current `SemanticMemory::find_similar` scans every stored vector. This is a useful exact baseline, but it is not a scalable retrieval architecture. At 100,000 records × 16,384 float32 dimensions, a full scan touches approximately **6.55 GB (6.10 GiB) of vector payload per query**, before metadata, sorting, or downstream verification. This is a data-volume calculation, not a measured latency result.
+
+The 100k-record p95 target therefore applies to an indexed candidate-retrieval design, not to the existing dense full scan. Preserve the full scan as an accuracy oracle for the smaller benchmark fixtures.
+
+### Proposed hybrid retrieval pipeline
+
+1. **Exact filters first:** entity identifiers, typed attributes, valid-time interval, known-time cutoff, lifecycle state and privacy permissions. Do not ask vector similarity to rediscover exact identities or time boundaries.
+2. **Lexical retrieval:** BM25 or an inverted term index for identifiers, rare names, numbers and exact phrases.
+3. **Compact semantic candidate index:** HDC projection bands, LSH or a measured ANN index to propose candidates without reading every full vector.
+4. **Typed graph expansion:** follow source, claim, event, contradiction and derivation links with bounded fan-out.
+5. **Exact reranking:** recompute full-vector similarity only for the bounded candidate set; apply freshness and source-lineage features as retrieval signals, not truth scores.
+6. **Epistemic verification:** evaluate support, contradictions, independent source families, lifecycle and time semantics. Unknown and contested outputs remain explicit.
+
+This is a retrieval cascade, not a serial pipeline that must invoke every component. A value-of-computation router should skip stages when exact lookup already resolves the query or escalate when uncertainty remains.
+
+### Required scale ablation
+
+Add arms for exact full-scan HDC, LSH/ANN HDC candidate generation, lexical-only, typed-graph-only and the hybrid cascade. At 1k / 10k / 100k / 1M records, report:
+
+- candidate recall@10 and evidence recall@10 against the exact-scan oracle;
+- strict answer accuracy and source-attribution accuracy after the same verifier;
+- p50/p95/p99 latency, index build/update/delete time and concurrent query throughput;
+- bytes read, index memory, persistent storage per record and CPU/GPU utilization;
+- performance under distribution shift, vector dimension mismatch, corrupted/non-finite entries and high near-neighbour density.
+
+**Scale gate:** target at least 98% candidate recall@10 and p95 indexed retrieval below 100 ms at 100k records on a declared machine, while preserving STEM contract correctness. At 1M records, publish the Pareto frontier rather than silently weakening recall or evidence checks. ANN/LSH is not an assertion of truth; every returned claim must still pass evidence and temporal qualification.
+
+The new semantic-memory input hardening rejects dimension mismatches and non-finite values. It intentionally does not introduce an ANN dependency or alter the existing ring-buffer API.
