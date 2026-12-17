@@ -1,0 +1,79 @@
+{
+  "suite": "CHAIN_ALPHA_INDEPENDENT_MATRIX_RECONSTRUCTION",
+  "version": "0.1.0",
+  "evidence_class": "INDEPENDENT_FINITE_COMPUTATION",
+  "source_snapshot": {
+    "repository": "physical-superintelligence/chain-theory",
+    "commit": "a28db8998bce5bd5ef11195c05f13c86cd9dac5c",
+    "enumerator_blob_sha": "7dcd99644b6646841792c4724a7eed8edafbb038",
+    "author_records_csv_blob_sha": "ff67bf8bfe6643812d2543470a0aaef4b7eb3891",
+    "lean_source_blob_sha": "08d8e371cc3cd3d9894f32f444679151ab3baf07",
+    "lean_toolchain": "leanprover/lean4:v4.35.0"
+  },
+  "independent_implementation": {
+    "path": "tools/chain_alpha_reference/chain_alpha_independent.py",
+    "git_blob_sha": "8f50f978bfd3053478a97c63e55a068229a4be4c",
+    "method": "integer traceless matrices; Frobenius commutator expansion; explicit read-exchange orbit diagonalization; qudit-occupancy-based link exchange",
+    "does_not_import": [
+      "author enumerate_records.py",
+      "author ChainAlpha.lean",
+      "author records.csv"
+    ]
+  },
+  "result": {
+    "raw_product_terms": 169,
+    "product_exchange_eigenrecords": 169,
+    "additional_qubit_commutator_records": 3,
+    "total_records": 172,
+    "readout_dimension": 31104,
+    "sector_counts": {
+      "X_plus_Y_plus": 79,
+      "X_plus_Y_minus": 48,
+      "X_minus_Y_plus": 42,
+      "X_minus_Y_minus": 3
+    },
+    "radical_numerator": {
+      "rational": 79,
+      "sqrt2": 48,
+      "sqrt3": 42,
+      "sqrt6": 3
+    },
+    "expression": "(79 + 48*sqrt(2) + 42*sqrt(3) + 3*sqrt(6)) / 31104",
+    "alpha_candidate": "0.007297352563662260254797635588008932013851591856999083856614023863885327",
+    "alpha_inverse_candidate": "137.0359991895661550291837440208667995664086846738542655412494771889732",
+    "orientation_free_record_digest": "54b73a6c6eaa74d5bf94766b68fa9df921fb9cff5db390a7816ffaaa05a67cbc"
+  },
+  "comparison_with_author_csv": {
+    "author_csv_was_used_only_as_a_posthoc_aggregate_comparator": true,
+    "class_count_matches": {
+      "odd_mixed": 48,
+      "odd_same": 31,
+      "even_mixed": 48,
+      "even_same": 31,
+      "exchange_fixed_same": 11,
+      "commutator": 3
+    },
+    "caveat": "No claim is made that an aggregate CSV match proves the generating definitions are physically correct."
+  },
+  "metamorphic_and_negative_controls": {
+    "reverse_raw_product_enumeration_order": "same weights, sectors and orientation-free record digest",
+    "reverse_basis_order_for_dimensions_2_and_3": "same weights and alpha inverse",
+    "remove_commutator_clause": "changes result and removes the sqrt(6) sector",
+    "suppress_link_exchange": "changes sector weights and candidate",
+    "identity_read_exchange": "rejected because commutator difference is no longer exchange-odd"
+  },
+  "validation": {
+    "local_workspace_unittest": "14 passed",
+    "local_workspace_pytest": "14 passed",
+    "local_workspace_compileall": "passed",
+    "exact_branch_ci": "pending GitHub Actions workflow on PR #8922 head"
+  },
+  "claim_ceiling": "Independent computational reconstruction of the published finite definitions only. Does not validate the model's physical premises, derive QED or the Standard Model, prove the Photon Conjecture, or establish equality with alpha(0).",
+  "limitations": [
+    "Lean 4.35.0 was not executed in this environment; lean and lake are unavailable.",
+    "No Rust implementation or Rust parity result is claimed.",
+    "No complete Supplement S9 choice-space enumeration has been completed.",
+    "No new independent physical observable prediction has been established."
+  ],
+  "result_sha256": "2fe7f0f6c031131f19bab00e22ddeeca4d6743b3d23df7fcd4cc1a8f467c0ff1"
+}

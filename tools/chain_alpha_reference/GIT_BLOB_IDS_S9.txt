@@ -1,0 +1,3 @@
+# Git object blob IDs for the exact branch files (Git SHA-1; not file SHA-256 checksums)
+b9d8eeae9bd08dfba36b6a66832714c9286df3b1  tools/chain_alpha_reference/s9_sensitivity.py
+9f63d3a99ef790dfd3582a22f110e1db4ead0b8c  tools/chain_alpha_reference/test_s9_sensitivity.py

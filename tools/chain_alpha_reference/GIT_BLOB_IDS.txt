@@ -1,0 +1,5 @@
+# Git object blob IDs for this reference lane (Git SHA-1; not SHA-256 file digests)
+8f50f978bfd3053478a97c63e55a068229a4be4c  tools/chain_alpha_reference/chain_alpha_independent.py
+1bfc10264fb50fdc4bf988c041f47b1225a9abc3  tools/chain_alpha_reference/test_chain_alpha_independent.py
+ee7abca137dcc297cdd7443badc109ae22627f1c  tools/chain_alpha_reference/README.md
+38aee622a9925c11f05fc96fb398f20f1bb442fc  tools/chain_alpha_reference/independent-result-v0.1.json
