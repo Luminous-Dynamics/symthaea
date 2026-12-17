@@ -1,0 +1,21 @@
+{
+  "name": "three_state_first_return_profile",
+  "semantics": "finite_horizon_first_return_not_yet_returned_mass",
+  "transition": [
+    ["1/4", "1/4", "1/2"],
+    ["1/10", "2/5", "1/2"],
+    ["1/5", "3/10", "1/2"]
+  ],
+  "observer_states": [0, 1],
+  "horizon": 3,
+  "return_by_step": [
+    [["1/4", "1/4"], ["1/10", "2/5"]],
+    [["1/10", "3/20"], ["1/10", "3/20"]],
+    [["1/20", "3/40"], ["1/20", "3/40"]]
+  ],
+  "unresolved_mass_by_step": [
+    ["1/2", "1/2"],
+    ["1/4", "1/4"],
+    ["1/8", "1/8"]
+  ]
+}

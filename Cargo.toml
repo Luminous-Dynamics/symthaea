@@ -20,6 +20,12 @@ exclude = [
     # `nixward` path dependency. Keep it out of the workspace and build it
     # standalone (`cargo build -p nixward-web` from its own directory).
     "crates/core/nixward-web",
+    # This directory only contains an empty historical examples placeholder, not a crate.
+    "crates/core/symthaea",
+    # Placeholder directory with no Cargo manifest (tests only); not a workspace crate.
+    "crates/core/symthaea-iit",
+    # Source tree has not yet been given a Cargo manifest; keep it out of the crate glob.
+    "crates/core/symthaea-observation-attestation",
     "crates/core/symthaea-zkproof/methods",
     "crates/core/symthaea-zkproof/host",
     "crates/domains/symthaea-spore/fuzz",
@@ -31,6 +37,13 @@ exclude = [
     # live modules. Excluded so the workspace stops compiling a dead island;
     # the adopt path (foveation RealVentralPipeline) still works via path dep.
     "crates/domains/symthaea-perception",
+    # Work-in-progress domain directories without Cargo manifests; keep out of crates/domains/*.
+    "crates/domains/symthaea-architecture-engineering",
+    "crates/domains/symthaea-dishwasher-design",
+    "crates/domains/symthaea-experiment-design",
+    "crates/domains/symthaea-marine-geometry",
+    "crates/domains/symthaea-rea-compat",
+    "crates/domains/symthaea-rea-evidence-verifier",
 ]
 default-members = [
     "xtask",
