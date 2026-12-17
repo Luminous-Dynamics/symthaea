@@ -19,3 +19,4 @@ A successful result means only IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED. A claim
 Reviewer and signature references are not cryptographically authenticated. The dependency model may be wrong or incomplete; a well-formed but incorrect digest-pinned model can still produce a false-unaffected classification. This limitation is deliberately covered by a negative test.
 
 The package does not requalify equipment, materials, processes, safety, product performance or production release.
+The governed change receipt binds both the exact source change-event digest and the normalized internal projection digest as separate fields.
