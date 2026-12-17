@@ -273,6 +273,7 @@ pub enum SnapshotValidationError {
     EvidenceStatusMismatch { status: EdgeAssessmentStatus, evidence: EvidenceClass },
     NonDetectionHasStrength,
     PositiveEdgeParticipantNotDetected { taxon_id: String },
+    NonDetectionParticipantNotSampled { taxon_id: String },
     InvalidStrength(&'static str),
     ProvenanceProtocolMismatch,
 }
@@ -547,6 +548,12 @@ pub fn validate_snapshot(
         }
         _ => return Err(SnapshotValidationError::DetectionProbabilityStatusMismatch),
     }
+    if snapshot.evidence_class == EvidenceClass::Observed
+        && snapshot.survey.detection.probability_status
+            == DetectionProbabilityStatus::NotApplicable
+    {
+        return Err(SnapshotValidationError::DetectionProbabilityStatusMismatch);
+    }
 
     let coverage = &snapshot.survey.coverage;
     if coverage.sampled_taxa_count > coverage.target_taxa_count {
@@ -653,8 +660,24 @@ pub fn validate_snapshot(
                 evidence: snapshot.evidence_class,
             });
         }
-        if edge.status == EdgeAssessmentStatus::ObservedNotDetected && edge.strength.is_some() {
-            return Err(SnapshotValidationError::NonDetectionHasStrength);
+        if edge.status == EdgeAssessmentStatus::ObservedNotDetected {
+            if edge.strength.is_some() {
+                return Err(SnapshotValidationError::NonDetectionHasStrength);
+            }
+            for taxon_id in [&edge.source_taxon_id, &edge.target_taxon_id] {
+                let taxon = snapshot
+                    .taxa
+                    .iter()
+                    .find(|candidate| candidate.taxon_id == *taxon_id)
+                    .expect("taxon endpoint was checked above");
+                if taxon.observation_status == TaxonObservationStatus::NotSampled {
+                    return Err(
+                        SnapshotValidationError::NonDetectionParticipantNotSampled {
+                            taxon_id: taxon_id.clone(),
+                        },
+                    );
+                }
+            }
         }
         if edge.status.is_positive() {
             for taxon_id in [&edge.source_taxon_id, &edge.target_taxon_id] {
@@ -1435,6 +1458,29 @@ mod tests {
             validate_snapshot(&invalid),
             Err(SnapshotValidationError::SelfEdge { .. })
         ));
+    }
+
+    #[test]
+    fn non_detection_requires_both_participants_to_have_been_sampled() {
+        let mut invalid = snapshot();
+        invalid.taxa[1].observation_status = TaxonObservationStatus::NotSampled;
+        invalid.survey.coverage.sampled_taxa_count = 2;
+        invalid.survey.coverage.taxon_coverage_fraction = 2.0 / 3.0;
+        assert!(matches!(
+            validate_snapshot(&invalid),
+            Err(SnapshotValidationError::NonDetectionParticipantNotSampled { .. })
+        ));
+    }
+
+    #[test]
+    fn observed_survey_cannot_mark_detection_process_not_applicable() {
+        let mut invalid = snapshot();
+        invalid.survey.detection.probability_status = DetectionProbabilityStatus::NotApplicable;
+        invalid.survey.detection.detection_probability = None;
+        assert_eq!(
+            validate_snapshot(&invalid),
+            Err(SnapshotValidationError::DetectionProbabilityStatusMismatch)
+        );
     }
 
     #[test]
