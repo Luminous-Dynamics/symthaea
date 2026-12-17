@@ -1052,6 +1052,114 @@ mod tests {
         }
     }
 
+    // Independent exhaustive policy-tree evaluator for tiny test worlds.
+    // It enumerates all stop choices and the Cartesian product of child policy
+    // values for every possible public outcome. It does not call the production
+    // DP, posterior, terminal-risk, resource or feasibility helpers.
+    fn exhaustive_policy_values(
+        problem: &BayesianSequentialProblem,
+        belief: &BTreeMap<String, f64>,
+        protocol_id: &str,
+        resources: &BTreeMap<String, u64>,
+        step: u64,
+        actions_left: u8,
+    ) -> Vec<f64> {
+        let mut values = Vec::new();
+        for decision_id in &problem.decision_ids {
+            let mut loss = 0.0;
+            for state_id in &problem.state_ids {
+                loss += belief[state_id] * problem.decision_loss[decision_id][state_id];
+            }
+            values.push(loss);
+        }
+        if actions_left == 0 {
+            return values;
+        }
+
+        let Some(protocol) = problem
+            .protocol_states
+            .iter()
+            .find(|state| state.protocol_state_id == protocol_id)
+        else {
+            return values;
+        };
+        let mut legal_ids = protocol.legal_action_ids.clone();
+        legal_ids.sort();
+        for action_id in legal_ids {
+            let Some(action) = problem.actions.iter().find(|item| item.action_id == action_id) else {
+                continue;
+            };
+            let mut next_resources = resources.clone();
+            let mut affordable = true;
+            for (dimension, cost) in &action.resource_costs {
+                let Some(remaining) = next_resources.get_mut(dimension) else {
+                    affordable = false;
+                    break;
+                };
+                if *remaining < *cost {
+                    affordable = false;
+                    break;
+                }
+                *remaining -= *cost;
+            }
+            if !affordable {
+                continue;
+            }
+            let Some(next_step) = step.checked_add(action.result_delay_steps) else {
+                continue;
+            };
+            if next_step > problem.decision_deadline_step {
+                continue;
+            }
+
+            let mut branch_choices: Vec<(f64, Vec<f64>)> = Vec::new();
+            let mut action_outcome_mass = 0.0;
+            for outcome in &action.outcomes {
+                let mut joint = BTreeMap::new();
+                let mut marginal = 0.0;
+                for state_id in &problem.state_ids {
+                    let mass = belief[state_id] * outcome.likelihood_by_state[state_id];
+                    joint.insert(state_id.clone(), mass);
+                    marginal += mass;
+                }
+                if marginal <= 0.0 {
+                    continue;
+                }
+                action_outcome_mass += marginal;
+                let posterior: BTreeMap<String, f64> = joint
+                    .into_iter()
+                    .map(|(state, mass)| (state, mass / marginal))
+                    .collect();
+                let child_values = exhaustive_policy_values(
+                    problem,
+                    &posterior,
+                    &outcome.next_protocol_state_id,
+                    &next_resources,
+                    next_step,
+                    actions_left - 1,
+                );
+                branch_choices.push((marginal, child_values));
+            }
+            if !near_one(action_outcome_mass) || branch_choices.is_empty() {
+                continue;
+            }
+
+            // Enumerate the Cartesian product of all branch-continuation choices.
+            let mut combined_values = vec![0.0];
+            for (outcome_probability, child_values) in branch_choices {
+                let mut next_values = Vec::new();
+                for partial in &combined_values {
+                    for child_value in &child_values {
+                        next_values.push(partial + outcome_probability * child_value);
+                    }
+                }
+                combined_values = next_values;
+            }
+            values.extend(combined_values);
+        }
+        values
+    }
+
     #[test]
     fn two_stage_branch_unlock_policy_matches_exact_known_answer() {
         let problem = branch_unlock_problem();
@@ -1065,6 +1173,16 @@ mod tests {
         assert_eq!(result.terminal_paths.len(), 4);
         assert!((result.expected_resource_usage["experiments"] - 2.0).abs() < 1.0e-10);
         assert!((result.expected_resource_usage["compute"] - 0.5).abs() < 1.0e-10);
+        let exhaustive_values = exhaustive_policy_values(
+            &problem,
+            &problem.prior_by_state,
+            &problem.initial_protocol_state_id,
+            &problem.resource_budget,
+            problem.current_step,
+            problem.maximum_actions,
+        );
+        let exhaustive_best = exhaustive_values.iter().copied().fold(f64::INFINITY, f64::min);
+        assert!((result.expected_terminal_loss - exhaustive_best).abs() < 1.0e-10);
         let BayesianPolicyNode::Probe { action_id, branches, .. } = &result.policy else {
             panic!("expected branch-unlock root probe");
         };
