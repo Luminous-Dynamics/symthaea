@@ -142,6 +142,38 @@ class TraceQualityV02Tests(unittest.TestCase):
             self.assertEqual(result["disposition"],"REJECTED")
             self.assertIn("normalized_trace_receipt_reading_quality_state_mismatch:normalized-receipt-v02-a:0",result["reasons"])
 
+    def test_receipt_numeric_projection_tamper_detected_after_rehash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle=Path(tmp)/"bundle"
+            index_path=build_interop_fixture(bundle)
+            index=json.loads(index_path.read_text())
+            artifact=next(x for x in index["artifacts"] if x["artifact_id"]=="normalized-receipt-v02-a")
+            path=bundle/artifact["path"]
+            receipt=json.loads(path.read_text())
+            receipt["normalized_readings"][0]["converted_value"] += 123.0
+            path.write_text(json.dumps(receipt))
+            artifact["sha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
+            index_path.write_text(json.dumps(index))
+            result=audit_bundle(index_path,bundle)
+            self.assertEqual(result["disposition"],"BLOCKED")
+            self.assertIn("normalized_trace_receipt_replay_mismatch:normalized-receipt-v02-a",result["reasons"])
+
+    def test_receipt_source_identity_tamper_detected_after_rehash(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bundle=Path(tmp)/"bundle"
+            index_path=build_interop_fixture(bundle)
+            index=json.loads(index_path.read_text())
+            artifact=next(x for x in index["artifacts"] if x["artifact_id"]=="normalized-receipt-v02-b")
+            path=bundle/artifact["path"]
+            receipt=json.loads(path.read_text())
+            receipt["source_identity"]["controller_id"]["value"]="SYNTHETIC-FORGED-CONTROLLER"
+            path.write_text(json.dumps(receipt))
+            artifact["sha256"]=hashlib.sha256(path.read_bytes()).hexdigest()
+            index_path.write_text(json.dumps(index))
+            result=audit_bundle(index_path,bundle)
+            self.assertEqual(result["disposition"],"BLOCKED")
+            self.assertIn("normalized_trace_receipt_replay_mismatch:normalized-receipt-v02-b",result["reasons"])
+
 
 if __name__=="__main__":
     unittest.main()
