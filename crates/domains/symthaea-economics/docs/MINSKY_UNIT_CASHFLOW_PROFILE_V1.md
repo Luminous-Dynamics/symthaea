@@ -24,7 +24,7 @@ Each observation binds:
 
 - named profile ID: `MINSKY_UNIT_CASHFLOW_V1`;
 - subject reference and subject kind;
-- explicit cash-flow basis;
+- explicit cash-flow basis and versioned cash-flow measurement-profile ID;
 - three-letter currency code token and minor-unit exponent;
 - period identity;
 - available cash flow before interest/principal;
@@ -33,7 +33,7 @@ Each observation binds:
 - separately identified new borrowing, asset realization and capitalized interest used to meet/defer interest;
 - optional debt stock, retained as context but not used for classification.
 
-Monetary amounts use signed/unsigned-as-appropriate `i128` integer minor units. The caller must ensure all amounts share the same currency, period, consolidation perimeter, valuation basis and evidence frontier. Source provenance remains owned by Mycelix.
+Monetary amounts use signed/unsigned-as-appropriate `i128` integer minor units. The caller must ensure all amounts share the same currency, period, consolidation perimeter, valuation basis and evidence frontier. The measurement-profile ID must identify exactly how operating/household cash flow was constructed (including the treatment of taxes, working-capital changes, maintenance capital expenditure and essential expenditure). Source provenance and the transformation receipt remain owned by Mycelix.
 
 A missing coordinate is `None`; an observed zero is `Some(0)`. The distinction is mandatory.
 
@@ -106,7 +106,7 @@ The unit test corpus includes:
 - sovereign and financial institution: unsupported under v1;
 - currency/unit scaling and exact period/currency identity;
 - partial principal refinancing and partial interest support preserve their residual uncovered gaps;
-- invalid negative obligations, malformed currency token and arithmetic overflow.
+- invalid negative obligations, malformed currency token, missing measurement-profile identity and arithmetic overflow.
 
 The hidden-oracle separation and source-independence corpus in #5607 remain a separate qualification layer. This module's unit tests are not that complete oracle tournament.
 
