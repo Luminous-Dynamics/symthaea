@@ -1,0 +1,25 @@
+{
+  "experiment": "exact function-uniform 4-node Boolean network ensemble",
+  "n_nodes": 4,
+  "regulators_per_node": 2,
+  "topology": "fixed directed circulant: node i reads (i-1) mod 4 and (i-2) mod 4",
+  "n_networks": 65536,
+  "update_semantics": "synchronous",
+  "canalization_derrida_pearson_r": -0.7559289460184544,
+  "canalization_adjusted_standardized_beta": -0.5624825621948332,
+  "adjusted_r_squared": 0.937007874015748,
+  "incremental_r_squared_from_canalization": 0.8200224971878516,
+  "exact_matched_strata": {
+    "mean_bias_and_rule_bias_variance": 34,
+    "mean_bias_and_essential_inputs": 29,
+    "rule_bias_variance_and_essential_inputs": 7,
+    "all_three_controls": 0
+  },
+  "claim_boundary": [
+    "synthetic four-node fixed-topology ensemble only",
+    "not a BoolForge execution",
+    "not a curated biological GRN",
+    "no asynchronous dynamics or game/task generalization",
+    "descriptive association, not causal biological evidence"
+  ]
+}
