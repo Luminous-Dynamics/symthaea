@@ -191,6 +191,17 @@ pub trait QualificationAuthority: Send + Sync {
         reference: &SkillQualificationReferenceV1,
         now_unix_ms: u64,
     ) -> Result<VerifiedSkillClaimsV1, String>;
+
+    /// Verify that this exact capability grant was issued by the host ledger
+    /// to the invoking principal, is current and has not been revoked. Return
+    /// the SHA-256 digest of the immutable authorization event/receipt.
+    fn authorize_read_only_grant(
+        &self,
+        recipe: &SkillRecipeV1,
+        reference: &SkillQualificationReferenceV1,
+        grant: &ReadOnlySkillGrant,
+        invocation: &SkillInvocationV1,
+    ) -> Result<String, String>;
 }
 
 /// An admitted skill. Fields are private so callers cannot construct one by
@@ -224,8 +235,13 @@ impl QualifiedSkill {
 ///
 /// This grant intentionally has no write, shell, network, instrument, or
 /// physical-action fields. A skill cannot widen it through recipe metadata.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ReadOnlySkillGrant {
+    /// Registry identifier for the host-issued capability grant.
+    pub grant_id: String,
+    /// SHA-256 of the canonical grant record in the capability ledger.
+    pub grant_sha256: String,
     pub scope_id: String,
     /// Relative path prefixes the host permits the skill to read.
     pub allowed_read_prefixes: Vec<String>,
@@ -237,6 +253,12 @@ pub struct ReadOnlySkillGrant {
 
 impl ReadOnlySkillGrant {
     pub fn validate(&self) -> Result<(), String> {
+        if self.grant_id.trim().is_empty()
+            || self.grant_id.len() > 256
+            || !is_digest(&self.grant_sha256)
+        {
+            return Err("capability grant id or ledger SHA-256 is missing or invalid".into());
+        }
         if self.scope_id.trim().is_empty() {
             return Err("capability grant has an empty scope".into());
         }
@@ -272,6 +294,8 @@ impl ReadOnlySkillGrant {
 /// recipe; a mismatch blocks execution before the first read.
 #[derive(Debug, Clone)]
 pub struct SkillInvocationV1 {
+    /// Authenticated principal initiating this invocation.
+    pub principal_id: String,
     pub scope_id: String,
     pub current_dependencies: Vec<SkillDependencyPin>,
     pub now_unix_ms: u64,
@@ -324,6 +348,9 @@ pub struct SkillRunReceiptV1 {
     pub verification_receipt_sha256: String,
     pub qualification_policy_sha256: String,
     pub evaluator_identity: String,
+    pub capability_grant_id: String,
+    pub capability_grant_sha256: String,
+    pub capability_authorization_receipt_sha256: String,
     pub scope_id: String,
     pub invoked_at_unix_ms: u64,
     pub dependency_digest: String,
@@ -445,6 +472,9 @@ impl ReadOnlySkillRuntime {
                 verification_receipt_sha256: skill.verified_claims.verification_receipt_sha256.clone(),
                 qualification_policy_sha256: skill.verified_claims.qualification_policy_sha256.clone(),
                 evaluator_identity: skill.verified_claims.evaluator_identity.clone(),
+                capability_grant_id: grant.grant_id.clone(),
+                capability_grant_sha256: grant.grant_sha256.clone(),
+                capability_authorization_receipt_sha256: String::new(),
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
@@ -523,6 +553,30 @@ impl ReadOnlySkillRuntime {
                 return result;
             }
         }
+        let authorization_receipt_sha256 = match self.qualification_authority.authorize_read_only_grant(
+            &skill.recipe,
+            &skill.qualification_reference,
+            grant,
+            invocation,
+        ) {
+            Ok(digest) if is_digest(&digest) => digest,
+            Ok(_) => {
+                reject(
+                    &mut result,
+                    "capability authority returned an invalid authorization receipt digest".into(),
+                );
+                return result;
+            }
+            Err(error) => {
+                reject(
+                    &mut result,
+                    format!("host capability grant rejected: {error}"),
+                );
+                return result;
+            }
+        };
+        result.receipt.capability_authorization_receipt_sha256 = authorization_receipt_sha256;
+
         for step in &skill.recipe.steps {
             match step {
                 ReadOnlySkillStep::ReadFile { path } if !grant.allows_path(path) => {
@@ -915,6 +969,25 @@ mod tests {
             }
             Ok(claims(reference, self.artifact_sha256_override.clone()))
         }
+
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            grant: &ReadOnlySkillGrant,
+            invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            if !self.accept {
+                return Err("test capability grant revoked".into());
+            }
+            if grant.grant_id != "readonly-grant-fixture-001"
+                || grant.grant_sha256 != "e".repeat(64)
+                || invocation.principal_id != "scientific-agent-fixture"
+            {
+                return Err("grant is not present in the test host capability ledger".into());
+            }
+            Ok("f".repeat(64))
+        }
     }
 
     struct MutableTestQualificationAuthority {
@@ -932,6 +1005,24 @@ mod tests {
                 Ok(claims(reference, None))
             } else {
                 Err("test authority revoked or expired the qualification".into())
+            }
+        }
+
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            grant: &ReadOnlySkillGrant,
+            invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            if self.accept.load(std::sync::atomic::Ordering::SeqCst)
+                && grant.grant_id == "readonly-grant-fixture-001"
+                && grant.grant_sha256 == "e".repeat(64)
+                && invocation.principal_id == "scientific-agent-fixture"
+            {
+                Ok("f".repeat(64))
+            } else {
+                Err("test capability grant revoked or mismatched".into())
             }
         }
     }
@@ -966,6 +1057,8 @@ mod tests {
 
     fn grant() -> ReadOnlySkillGrant {
         ReadOnlySkillGrant {
+            grant_id: "readonly-grant-fixture-001".into(),
+            grant_sha256: "e".repeat(64),
             scope_id: "dataset:fixture-001".into(),
             allowed_read_prefixes: vec!["inputs".into()],
             max_steps: 8,
@@ -977,6 +1070,7 @@ mod tests {
 
     fn invocation() -> SkillInvocationV1 {
         SkillInvocationV1 {
+            principal_id: "scientific-agent-fixture".into(),
             scope_id: "dataset:fixture-001".into(),
             current_dependencies: vec![SkillDependencyPin {
                 name: "fixture-dataset".into(),
