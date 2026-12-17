@@ -1,0 +1,36 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous-dynamics:mda:mda-markov-trace-certificate-v1.json",
+  "title": "MDA Markov trace certificate envelope v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["protocol", "problem_sha256", "certificate", "certificate_sha256"],
+  "properties": {
+    "protocol": {"const": "mda.markov-trace-certificate.v1"},
+    "problem_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "certificate_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "certificate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["hidden", "transience_power", "inverse_witness", "hidden_exit_steps", "trace_kernel", "first_moment_kernel", "expected_return_steps"],
+      "properties": {
+        "hidden": {"type": "array", "maxItems": 12, "items": {"type": "integer", "minimum": 0, "maximum": 11}},
+        "transience_power": {"type": "integer", "minimum": 0, "maximum": 256},
+        "inverse_witness": {"$ref": "#/$defs/matrix"},
+        "hidden_exit_steps": {"$ref": "#/$defs/vector"},
+        "trace_kernel": {"$ref": "#/$defs/matrix"},
+        "first_moment_kernel": {"$ref": "#/$defs/matrix"},
+        "expected_return_steps": {"$ref": "#/$defs/vector"}
+      }
+    }
+  },
+  "$defs": {
+    "rational": {
+      "type": "string",
+      "maxLength": 256,
+      "pattern": "^(0|-?[1-9][0-9]*(?:/[2-9]|/[1-9][0-9]+)?)$"
+    },
+    "vector": {"type": "array", "maxItems": 12, "items": {"$ref": "#/$defs/rational"}},
+    "matrix": {"type": "array", "maxItems": 12, "items": {"type": "array", "maxItems": 12, "items": {"$ref": "#/$defs/rational"}}}
+  }
+}
