@@ -148,6 +148,11 @@ pub struct FinancingRegimeResult {
     pub cash_after_interest_and_principal_minor: Option<i128>,
     pub interest_shortfall_minor: Option<i128>,
     pub principal_shortfall_after_cash_flow_minor: Option<i128>,
+    /// Residual principal gap after subtracting the evidenced rollover amount.
+    pub principal_shortfall_after_rollover_minor: Option<i128>,
+    /// Residual interest gap only when all three non-operating support channels
+    /// are observed; otherwise None because total support is incomplete.
+    pub interest_shortfall_after_complete_support_minor: Option<i128>,
     pub missing_coordinates: Vec<MissingFinancingCoordinate>,
 }
 
@@ -288,6 +293,8 @@ fn indeterminate_result(
         cash_after_interest_and_principal_minor: None,
         interest_shortfall_minor: None,
         principal_shortfall_after_cash_flow_minor: None,
+        principal_shortfall_after_rollover_minor: None,
+        interest_shortfall_after_complete_support_minor: None,
         missing_coordinates,
     })
 }
@@ -416,6 +423,11 @@ pub fn classify_minsky_unit_cashflow(
         cash_after_interest_and_principal_minor: Some(cash_after_total),
         interest_shortfall_minor: Some(interest_shortfall),
         principal_shortfall_after_cash_flow_minor: Some(principal_shortfall),
+        principal_shortfall_after_rollover_minor: observation
+            .principal_refinanced_minor
+            .map(|refinanced| principal_shortfall.saturating_sub(refinanced)),
+        interest_shortfall_after_complete_support_minor: support_complete
+            .then(|| interest_shortfall.saturating_sub(support_known)),
         missing_coordinates,
     })
 }
@@ -480,6 +492,17 @@ mod tests {
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.disposition, FinancingRegimeDisposition::SpeculativeFinanceCandidate);
         assert_eq!(result.principal_shortfall_after_cash_flow_minor, Some(30_000));
+        assert_eq!(result.principal_shortfall_after_rollover_minor, Some(0));
+    }
+
+    #[test]
+    fn partial_principal_rollover_retains_the_uncovered_remainder() {
+        let mut observation = firm(50_000, 20_000, 60_000);
+        observation.principal_refinanced_minor = Some(10_000);
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(result.disposition, FinancingRegimeDisposition::SpeculativeFinanceCandidate);
+        assert_eq!(result.principal_shortfall_after_cash_flow_minor, Some(30_000));
+        assert_eq!(result.principal_shortfall_after_rollover_minor, Some(20_000));
     }
 
     #[test]
@@ -489,6 +512,17 @@ mod tests {
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.disposition, FinancingRegimeDisposition::PonziFinanceCandidate);
         assert_eq!(result.interest_shortfall_minor, Some(20_000));
+        assert_eq!(result.interest_shortfall_after_complete_support_minor, Some(0));
+    }
+
+    #[test]
+    fn partial_interest_support_retains_the_uncovered_remainder() {
+        let mut observation = firm(40_000, 60_000, 10_000);
+        observation.interest_support.new_borrowing_used_for_interest_minor = Some(5_000);
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(result.disposition, FinancingRegimeDisposition::PonziFinanceCandidate);
+        assert_eq!(result.interest_shortfall_minor, Some(20_000));
+        assert_eq!(result.interest_shortfall_after_complete_support_minor, Some(15_000));
     }
 
     #[test]
