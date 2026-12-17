@@ -1,0 +1,6 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-CALIBRATION-001",
+  "changed_paths": [
+    "measurement.calibration_ref"
+  ]
+}
