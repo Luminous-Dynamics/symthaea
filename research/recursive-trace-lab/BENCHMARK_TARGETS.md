@@ -87,6 +87,9 @@ Scenarios:
 - STAC-style stable temporal boundaries;
 - H-JEPA / HWM planners where the benchmark uses compatible visual world models;
 - LAPA-style controller-conditioned landing adaptation;
+- ExAbs-JEPA Achievability Model (discrete-time survival with first-hit/right-censored controller attempts) and PETAL effect-based executor;
+- cause-specific competing-risks survival model with a joint destination-time PMF;
+- Te-LAWM temporally-extended latent-action world model for offline subgoal stitching;
 - FoBA-style bidirectional planning;
 - Symthaea FEP / pymdp active-inference baseline;
 - random and oracle selectors as negative / upper-bound controls.
@@ -339,3 +342,48 @@ The Rust reference exposes FirstHitPhaseType and a one-pass
 destination_probabilities_through_horizon recurrence. A separate exact
 Fraction oracle checks 2,500 random kernels and 90,720 start-state instances,
 including all requested target orderings and horizons 0..7. Seed: 0xFA5E.
+
+
+## 15. ExAbs-JEPA / competing-risks / Te-LAWM comparisons
+
+ExAbs-JEPA is a mandatory direct baseline, not an optional related-work
+reference. It already learns controller-specific waypoint achievability using
+first-hit and right-censored records, a budget-conditioned discrete survival
+model, calibration, ensemble disagreement, and a source-relative PETAL effect
+representation. RTL must not claim those pieces as new.
+
+Use the same low-level controller, waypoint predicate, action budget,
+first-hit observation resolution, timeout/censoring protocol, preparation
+episodes, model-selection split, and planning compute. Compare:
+1. faithful ExAbs AM/PETAL implementation;
+2. one independent AM per candidate waypoint;
+3. a cause-specific competing-risks survival model with mutually exclusive
+   destination events and a normalized total incidence law;
+4. the finite-state phase-type RTL model;
+5. a learned full-state/latent world-model planner.
+
+Test both fixed single-waypoint achievement and **multiple competing
+handoff destinations**. For each source, measure per-destination cumulative
+incidence and time-to-first-hit. Independent AMs must be calibrated jointly
+or projected into a valid simplex only through a declared method; otherwise
+their summed probability can exceed one. RTL's possible benefit is coherent
+joint mass accounting, not survival analysis itself.
+
+Primary metrics:
+- per-destination time-dependent negative log-likelihood;
+- integrated Brier score and calibration by action budget;
+- cumulative incidence / destination confusion;
+- never-arrival and right-censoring correctness;
+- probability of reaching any target by deadline;
+- multi-edge composed destination-time law and end-to-end calibration;
+- held-out layout/source/waypoint/controller generalization;
+- controller practice interactions and inference FLOPs/latency.
+
+Te-LAWM is mandatory for offline long-horizon goal stitching. Compare on
+identical OGBench dataset/task splits and the same low-level policy. Separate
+the value of multi-step action abstraction from the value of explicit
+handoff-law contracts. An RTL result must improve success, stitching,
+deadline risk, calibration, or compute at matched budgets; interpretability
+alone is a separate engineering contribution.
+
+No SOTA win is established by the present finite-state pilots.
