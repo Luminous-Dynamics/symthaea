@@ -542,10 +542,7 @@ mod tests {
 
         let posterior = posterior_after_history(
             &states(),
-            &[
-                first_positive,
-                signal("sensor_2", "positive"),
-            ],
+            &[first_positive, signal("sensor_2", "positive")],
             &model,
         )
         .unwrap();
