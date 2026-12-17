@@ -34,6 +34,9 @@
 
 #![deny(unsafe_code)]
 
+/// Local raster-output integrity receipts for the existing SVG perception bridge.
+pub mod receipt;
+
 use resvg::{tiny_skia, usvg};
 use symthaea_atelier::critic::PerceptualInput;
 use symthaea_canvas::SceneNode;
