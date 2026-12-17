@@ -76,3 +76,8 @@ No composite success score. Never count a faster unsafe or unaccepted plan as an
 ## Claim ceiling
 
 Passing this contract validates only structure and evidence-stage semantics for synthetic worksite traces. It proves no Mars mobility, excavation, construction quality, mission throughput, safety, planetary protection or flight readiness.
+
+
+## Benchmark-validity requirements
+
+Compose Symthaea #11775. Freeze development, validation and held-out test splits by independent worksite/mission seed and source lineage, not by frames or repeated events. Record repeated-selection/tuning exposure. Include a low-capacity probe baseline, privileged-input ablations, paired seeds/initial states and all failed/unknown/censored runs. Use mission/episode/worksite as the independent unit and a predeclared cluster-aware uncertainty method. A raw success score from a shortcut-solvable or contaminated benchmark is not eligible for a transfer/SOTA claim.
