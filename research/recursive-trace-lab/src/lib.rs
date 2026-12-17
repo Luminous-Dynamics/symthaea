@@ -37,6 +37,19 @@ pub enum TraceError {
     NumericalInstability { residual: f64 },
     InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
     InvalidExpectedDuration { state: usize, value: f64 },
+    EmptyPartition,
+    EmptyPartitionBlock { block: usize },
+    PartitionStateOutOfBounds { state: usize, state_count: usize },
+    DuplicatePartitionState { state: usize },
+    IncompletePartition { state: usize },
+    NonLumpablePartition {
+        block: usize,
+        state: usize,
+        representative: usize,
+        destination_block: usize,
+        probability: f64,
+        representative_probability: f64,
+    },
 }
 
 impl Display for TraceError {
@@ -93,6 +106,31 @@ impl Display for TraceError {
             Self::InvalidExpectedDuration { state, value } => write!(
                 f,
                 "conditional expected handoff duration for state {state} is invalid: {value:e}"
+            ),
+            Self::EmptyPartition => write!(f, "state partition must contain at least one block"),
+            Self::EmptyPartitionBlock { block } => write!(f, "partition block {block} is empty"),
+            Self::PartitionStateOutOfBounds { state, state_count } => write!(
+                f,
+                "partition state {state} is out of bounds for {state_count} states"
+            ),
+            Self::DuplicatePartitionState { state } => write!(
+                f,
+                "state {state} appears more than once in the partition"
+            ),
+            Self::IncompletePartition { state } => write!(
+                f,
+                "partition omits state {state}"
+            ),
+            Self::NonLumpablePartition {
+                block,
+                state,
+                representative,
+                destination_block,
+                probability,
+                representative_probability,
+            } => write!(
+                f,
+                "partition is not strongly lumpable: states {representative} and {state} in block {block} have different transition mass to block {destination_block} ({representative_probability} vs {probability})"
             ),
         }
     }
@@ -177,6 +215,84 @@ where
 
     pub fn state_count(&self) -> usize {
         self.states.len()
+    }
+
+    /// Construct the exact quotient chain for a strongly lumpable partition.
+    ///
+    /// Each inner vector is one block of base-state indices. Blocks must be
+    /// non-empty, pairwise disjoint, and cover the entire state space.
+    ///
+    /// Strong lumpability requires that for every pair of states x,y in the
+    /// same source block C and every destination block D:
+    ///
+    ///   sum_{z in D} P(x,z) == sum_{z in D} P(y,z)
+    ///
+    /// The quotient transition probability is this common value. This is
+    /// state aggregation, not first-return tracing: it does not wait for a
+    /// return to a subset and does not preserve raw holding times.
+    pub fn quotient(
+        &self,
+        blocks: &[Vec<usize>],
+    ) -> Result<MarkovKernel<usize>, TraceError> {
+        if blocks.is_empty() {
+            return Err(TraceError::EmptyPartition);
+        }
+
+        let n = self.states.len();
+        let mut owner = vec![None; n];
+        for (block_index, block) in blocks.iter().enumerate() {
+            if block.is_empty() {
+                return Err(TraceError::EmptyPartitionBlock { block: block_index });
+            }
+            for &state in block {
+                if state >= n {
+                    return Err(TraceError::PartitionStateOutOfBounds {
+                        state,
+                        state_count: n,
+                    });
+                }
+                if owner[state].is_some() {
+                    return Err(TraceError::DuplicatePartitionState { state });
+                }
+                owner[state] = Some(block_index);
+            }
+        }
+        if let Some(state) = owner.iter().position(Option::is_none) {
+            return Err(TraceError::IncompletePartition { state });
+        }
+
+        let block_count = blocks.len();
+        let mut quotient = vec![vec![0.0; block_count]; block_count];
+
+        for (source_block, states) in blocks.iter().enumerate() {
+            let representative = states[0];
+            for (destination_block, destination_states) in blocks.iter().enumerate() {
+                let reference_probability: f64 = destination_states
+                    .iter()
+                    .map(|&destination| self.transitions[representative][destination])
+                    .sum();
+                quotient[source_block][destination_block] = reference_probability;
+
+                for &state in states.iter().skip(1) {
+                    let probability: f64 = destination_states
+                        .iter()
+                        .map(|&destination| self.transitions[state][destination])
+                        .sum();
+                    if (probability - reference_probability).abs() > STOCHASTIC_TOLERANCE {
+                        return Err(TraceError::NonLumpablePartition {
+                            block: source_block,
+                            state,
+                            representative,
+                            destination_block,
+                            probability,
+                            representative_probability: reference_probability,
+                        });
+                    }
+                }
+            }
+        }
+
+        MarkovKernel::new((0..block_count).collect(), quotient)
     }
 
     /// Trace this chain to the ordered subset of state indices in visible.
@@ -830,6 +946,61 @@ mod tests {
         let result = chain.trace(&[0, 1, 2]).unwrap();
         assert_matrix_close(result.kernel.transitions(), chain.transitions(), 1.0e-12);
         assert!(result.expected_return_steps.iter().all(|steps| (*steps - 1.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn exact_quotient_accepts_strongly_lumpable_partition() {
+        let chain = MarkovKernel::new(
+            vec!["a", "b", "c", "d"],
+            vec![
+                vec![0.3, 0.3, 0.2, 0.2],
+                vec![0.1, 0.5, 0.3, 0.1],
+                vec![0.1, 0.1, 0.4, 0.4],
+                vec![0.2, 0.0, 0.2, 0.6],
+            ],
+        ).unwrap();
+
+        let quotient = chain.quotient(&[vec![0, 1], vec![2, 3]]).unwrap();
+        assert_matrix_close(
+            quotient.transitions(),
+            &[vec![0.6, 0.4], vec![0.2, 0.8]],
+            1.0e-12,
+        );
+    }
+
+    #[test]
+    fn exact_quotient_rejects_non_lumpable_partition() {
+        let chain = MarkovKernel::new(
+            vec![0, 1, 2, 3],
+            vec![
+                vec![0.3, 0.3, 0.2, 0.2],
+                vec![0.1, 0.4, 0.3, 0.2],
+                vec![0.1, 0.1, 0.4, 0.4],
+                vec![0.2, 0.0, 0.2, 0.6],
+            ],
+        ).unwrap();
+
+        assert!(matches!(
+            chain.quotient(&[vec![0, 1], vec![2, 3]]),
+            Err(TraceError::NonLumpablePartition { .. })
+        ));
+    }
+
+    #[test]
+    fn exact_quotient_rejects_incomplete_and_overlapping_partitions() {
+        let chain = color_chain();
+        assert!(matches!(
+            chain.quotient(&[vec![0], vec![1]]),
+            Err(TraceError::IncompletePartition { state: 2 })
+        ));
+        assert!(matches!(
+            chain.quotient(&[vec![0, 1], vec![1, 2]]),
+            Err(TraceError::DuplicatePartitionState { state: 1 })
+        ));
+        assert!(matches!(
+            chain.quotient(&[vec![0], vec![], vec![1, 2]]),
+            Err(TraceError::EmptyPartitionBlock { block: 1 })
+        ));
     }
 
     #[test]
