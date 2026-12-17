@@ -76,6 +76,13 @@ Measure encoder + transport + fusion + memory cost, not just neural forward-pass
 
 Metrics: p50/p95/p99 latency, joules per verified event, bytes transferred, peak RAM/VRAM, dropped-event rate under burst load, thermal throttling, recovery after sensor loss.
 
+### T7 — Competing hypotheses and background/none rejection
+Maintain an explicit candidate set rather than forcing every observation to select the nearest event label. The candidate set must include a target hypothesis, plausible rivals, and a background/none option. Rank candidates using eligible evidence while keeping source-dependence groups separate; abstain when no candidate has sufficient margin or no eligible evidence remains.
+
+Metrics: top-1 candidate accuracy; target-versus-rival margin; role-swap intervention sensitivity; false-foreground rate on background-only examples; background/none precision and recall; abstention risk/coverage; candidate-pool sensitivity; retrieval error versus conditional localization error. Report candidate-set size and class novelty for every slice.
+
+The target–rival contrast is a diagnostic score, not a probability. Its sign must be measured against a preregistered target/rival pair and must change under a controlled evidence-role swap. Do not compute the contrast against whichever hypothesis already won, which would make a positive margin tautological.
+
 ## 5. Required baselines
 
 B0 — single best modality (per task).  
