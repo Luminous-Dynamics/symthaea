@@ -22,7 +22,7 @@ The receipt binds:
 - output width, height, RGBA8 straight-alpha format, byte length and pixel SHA-256;
 - a deterministic receipt self-digest.
 
-The public API is `rasterize_svg_with_receipt(svg, profile, context)`. Persist with `to_json`; restore with `from_json`; verify original input and output pixels with `verify`; rerender locally with `replay`.
+The public API is `rasterize_svg_with_receipt(svg, profile, context)`. Persist with `to_json`; restore with `from_json`; verify original input and output pixels with `verify`; rerender locally with `replay`. The Art Eye convenience entry point `see_with_receipt(scene, svg, profile, context)` computes the SceneNode serde_json digest used by perceptual comparison, fills it when absent, and rejects a conflicting caller-supplied digest. This binds the measured scene but does not prove that the supplied SVG was rendered from that scene; the upstream render-input manifest must bind that relationship.
 
 ## Claim ceiling and security boundary
 
@@ -34,7 +34,7 @@ Production reuse must still require separate host-side sandbox/attestation verif
 
 ## Validation added
 
-Eleven unit tests cover exact input/profile/output binding, deterministic receipt replay, SVG substitution, pixel tampering, receipt-field tampering, context and upstream input-closure sensitivity, JSON roundtrip, missing external identity, and fail-closed digest/profile validation.
+Thirteen unit tests cover exact input/profile/output binding, deterministic receipt replay, SVG substitution, pixel tampering, receipt-field tampering, context and upstream input-closure sensitivity, JSON roundtrip, missing external identity, and fail-closed digest/profile validation.
 
 ## Next benchmark
 
