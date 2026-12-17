@@ -222,3 +222,23 @@ Observed output:
 The executable oracle is scripts/verify_approximate_quotient.py. This is an
 independent Python check of the theorem's finite examples, not Rust
 compilation or a formal proof assistant result.
+
+
+## 16. Closed-loop competence-gap pilot reproducibility
+
+Run:
+```bash
+python3 scripts/closed_loop_competence_gap.py --seeds 500 --out /tmp/rtl-competence-pilot
+```
+
+The script stores per-seed route selections, predicted and true expected success,
+regret, and a JSON summary. It uses a fixed PRNG seed schedule and balances
+practice attempts between the two routes. The documented 500-seed report
+records the offline/deployed route-ranking reversal, the insufficiency of a
+first-stage-only metric, and the fact that the stagewise backward estimate
+does not materially outperform the terminal route-success baseline in this
+simple two-route setting.
+
+CI runs a smaller 300-seed screening pass. These pilot metrics are synthetic
+and are not comparable to OGBench or LAPA leaderboard results. They establish
+a controlled diagnostic, not a claim of superior hierarchical planning.
