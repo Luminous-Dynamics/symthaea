@@ -262,5 +262,43 @@
     "claim_ceiling": {
       "const": "bounded_functional_or_causal_equivalence_only"
     }
-  }
+  },
+  "allOf": [
+    {
+      "properties": {
+        "arms": {
+          "contains": {
+            "const": "baseline"
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "arms": {
+          "contains": {
+            "const": "target"
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "arms": {
+          "contains": {
+            "const": "matched_sham"
+          }
+        }
+      }
+    },
+    {
+      "properties": {
+        "arms": {
+          "contains": {
+            "const": "positive_control"
+          }
+        }
+      }
+    }
+  ]
 }
