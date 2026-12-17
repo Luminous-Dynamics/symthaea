@@ -16,6 +16,18 @@ from datetime import datetime
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+# Versioned local adapters used for deterministic projection replay. Replay checks
+# consistency with exact source/profile bytes; it does not validate unit semantics.
+_ADAPTER_ROOT = Path(__file__).resolve().parents[1] / "interop"
+if str(_ADAPTER_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ADAPTER_ROOT))
+try:
+    from pdom_trace_adapter_v0_1 import normalize_trace_bytes as _normalize_v01
+    from pdom_trace_adapter_v0_2 import normalize_trace_bytes as _normalize_v02
+except ImportError:  # Keep core bundle audit usable when adapters are not installed.
+    _normalize_v01 = None
+    _normalize_v02 = None
+
 VALID_ROLES = {
     "process_passport", "study_record", "preregistration", "calibration",
     "method", "raw_data", "analysis", "result", "safety_review",
@@ -383,6 +395,21 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         else:
             rejected.append(f"normalized_trace_receipt_version_unsupported:{aid}")
 
+        # Replay the full normalized projection from exact source/profile bytes.
+        # This detects altered receipt values even if an attacker recalculates the
+        # receipt artifact hash and bundle index. The same implementation performs
+        # replay, so it is deterministic consistency, not independent semantics.
+        try:
+            replay_adapter = _normalize_v01 if receipt_version == "0.1" else _normalize_v02 if receipt_version == "0.2" else None
+            if replay_adapter is None:
+                blocked.append(f"normalized_trace_receipt_replay_adapter_unavailable:{aid}")
+            else:
+                replayed = replay_adapter(trace_bytes, profile_bytes)
+                if replayed != receipt:
+                    blocked.append(f"normalized_trace_receipt_replay_mismatch:{aid}")
+        except Exception as exc:
+            blocked.append(f"normalized_trace_receipt_replay_failed:{aid}:{type(exc).__name__}")
+
         readings = receipt.get("normalized_readings")
         if not isinstance(readings, list):
             rejected.append(f"normalized_trace_receipt_readings_invalid:{aid}")
@@ -410,6 +437,7 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         "disposition": disposition,
         "reasons": sorted(set(rejected + blocked)) or [
             "bundle_file_digests_and_declared_references_verified_only",
+            "normalized_trace_receipts_replayed_from_exact_source_and_profile_bytes",
             "index_digest_is_not_pinned_to_an_external_trust_anchor" if expected_index_sha256 is None else "index_digest_matches_external_expected_value",
             "no_author_identity_signature_or_source_authenticity_verified",
             "no_metrological_traceability_or_measurement_fitness_claimed",
