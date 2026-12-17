@@ -1,5 +1,5 @@
 dataset_id,panel,filename,listed_size,file_stream_id,download_url,license,sha256,acquisition_status,notes
-SA-MAC-2023,2023-10-05, bush_alt_hive_temp_irrigation_var.csv,1.22 KB,2630604,https://datadryad.org/downloads/file_stream/2630604,CC0-1.0,,not_downloaded,Exact page file link resolved; no bytes/checksum obtained
+SA-MAC-2023,2023-10-05,bush_alt_hive_temp_irrigation_var.csv,1.22 KB,2630604,https://datadryad.org/downloads/file_stream/2630604,CC0-1.0,,not_downloaded,Exact page file link resolved; no bytes/checksum obtained
 SA-MAC-2023,2023-10-05,initial_final_nut_set_2020.csv,430.08 KB,2630606,https://datadryad.org/downloads/file_stream/2630606,CC0-1.0,,not_downloaded,README reports 2608 raceme rows and 34 variables
 SA-MAC-2023,2023-10-05,pollinator_observations_2019.csv,26.42 KB,2630607,https://datadryad.org/downloads/file_stream/2630607,CC0-1.0,,not_downloaded,README reports 331 five-minute flower-observation rows
 SA-MAC-2023,2023-10-05,README.md,9.70 KB,2630624,https://datadryad.org/downloads/file_stream/2630624,CC0-1.0,,not_downloaded,Dataset README/data dictionary
