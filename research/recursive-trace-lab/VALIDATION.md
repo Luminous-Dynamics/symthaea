@@ -415,7 +415,7 @@ Observed output:
 - 4 feasible at total TV budget 0.08 and compute budget 8;
 - all 27 full-law TV bounds passed;
 - all 27 deadline lower-bound checks passed;
-- 9 non-dominated Pareto alternatives.
+- 7 non-dominated Pareto alternatives, confirmed by the exact-rational oracle.
 
 At those budgets, the risk-budgeted selector chooses balanced/balanced/
 verified:
