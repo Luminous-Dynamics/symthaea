@@ -73,9 +73,10 @@ The finite-horizon survival tail is:
 The v0.1 API returns:
 - the marginal duration probabilities up to a caller-specified horizon;
 - the joint destination-duration probabilities up to that horizon;
-- the remaining tail mass after the horizon.
+- the remaining tail mass after the horizon;
+- the remaining tail mass resolved by eventual visible destination, obtained by subtracting finite-horizon destination/time mass from the exact trace row.
 
-The current API does not claim a certified numerical error bound on the tail beyond the computed mass. Later versions should add conditioning-aware error bounds, interval enclosures, and quantile estimates.
+The late-tail destination is known, but its exact duration beyond the horizon is not retained by this finite-horizon API. It does not claim a certified numerical error bound on the tail beyond the computed mass. Later versions should add conditioning-aware error bounds, interval enclosures, phase-type tail evaluation, and quantile estimates.
 
 ## 4. Expected return time
 
