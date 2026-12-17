@@ -453,3 +453,11 @@ Related work: Symthaea [#14426](https://github.com/Luminous-Dynamics/symthaea/is
 
 
 The implementation also enforces aggregate input bounds in addition to per-field limits: at most 500,000 total stored history-prefix signals and 100,000 row-outcome × state likelihood cells. The exact-prefix table is intentionally a small finite evaluator representation; its storage can grow with the number and length of distinct histories. Larger applications need a separately qualified parameterized conditional model or validated sufficient-state representation, not simply larger limits. The public error type implements `Display` and `std::error::Error`.
+
+
+## External benchmark positioning and v0.6 research notes
+
+- [ORSE-14 / Observer Dynamics v0.6 — history-conditional evidence](../../docs/research/ORSE14_HISTORY_CONDITIONAL_EVIDENCE_V0_6_2026-12-17.md)
+- [ORSE-14 external benchmark and state-of-the-art map](../../docs/research/ORSE14_EXTERNAL_BENCHMARK_MAP_2026-12-17.md)
+
+The independent standard-library Python fixture is now covered by a no-dependency `unittest` suite in `reference/test_history_conditional_reference.py`. The focused workflow runs that suite in addition to Rust formatting, tests and strict Clippy.
