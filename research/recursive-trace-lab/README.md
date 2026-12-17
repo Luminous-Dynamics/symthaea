@@ -45,6 +45,9 @@ cargo run --example color_chain
 # Independent exact-rational oracles (Python standard library only)
 python3 scripts/verify_handoff.py
 python3 scripts/property_oracle.py
+python3 scripts/verify_approximate_quotient.py
+python3 scripts/compositional_handoff_transfer.py --seeds 500
+python3 scripts/closed_loop_competence_gap.py --seeds 500
 python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
 ```
@@ -77,7 +80,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [FRAME_SEMANTICS.md](FRAME_SEMANTICS.md): distinct semantics for return windows, quotient partitions, sensor maps, and policy-conditioned abstractions.
 - [APPROXIMATE_ABSTRACTION.md](APPROXIMATE_ABSTRACTION.md): barycentric approximate quotient and finite-horizon abstract-path TV certificate.
-- [CLOSED_LOOP_COMPETENCE_PILOT.md](CLOSED_LOOP_COMPETENCE_PILOT.md): deployed-controller competence-gap pilot and its flat-outcome negative baseline.
+- [CLOSED_LOOP_COMPETENCE_PILOT.md](CLOSED_LOOP_COMPETENCE_PILOT.md): deployed-controller competence-gap pilot, flat-outcome baseline, and reproducible script at `scripts/closed_loop_competence_gap.py`.
 - [COMPOSITIONAL_HANDOFF_TRANSFER.md](COMPOSITIONAL_HANDOFF_TRANSFER.md): unpracticed route-composition transfer pilot and limitations.
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
