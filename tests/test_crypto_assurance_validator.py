@@ -121,12 +121,7 @@ class CryptoAssuranceValidatorTests(unittest.TestCase):
     def test_renamed_external_package_dependency_fails(self) -> None:
         consumer = self.root / "crates/consumer"
         consumer.mkdir(parents=True)
-        (consumer / "Cargo.toml").write_text(
-            '[package]\nname = "consumer"\nversion = "0.1.0"\n'
-            '[dependencies.experimental_hdc] = {}\n',
-            encoding="utf-8",
-        )
-        # Exercise the package-rename path directly with valid TOML.
+        # Exercise the package-rename path with valid Cargo TOML.
         (consumer / "Cargo.toml").write_text(
             '[package]\nname = "consumer"\nversion = "0.1.0"\n'
             '[dependencies.experimental_hdc]\npackage = "symthaea-hdc-crypto"\n'
