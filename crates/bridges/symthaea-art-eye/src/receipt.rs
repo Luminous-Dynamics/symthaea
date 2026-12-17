@@ -61,6 +61,9 @@ impl RasterizationProfile {
 pub struct RasterReceiptContext {
     /// Digest of the source SceneNode or other canonical scene representation.
     pub scene_sha256: Option<String>,
+    /// Digest of the canonical upstream render-input closure (prompt, conditioning,
+    /// model/checkpoint, assets, camera, colour pipeline, and other render inputs).
+    pub render_input_manifest_sha256: Option<String>,
     /// Source revision or generator build identity.
     pub generator_revision: Option<String>,
     /// Deterministic generation seed, when available.
@@ -75,6 +78,7 @@ impl RasterReceiptContext {
     fn validate(&self) -> Result<(), RasterReceiptError> {
         for (field, value) in [
             ("scene_sha256", self.scene_sha256.as_deref()),
+            ("render_input_manifest_sha256", self.render_input_manifest_sha256.as_deref()),
             ("renderer_binary_sha256", self.renderer_binary_sha256.as_deref()),
             ("environment_sha256", self.environment_sha256.as_deref()),
         ] {
@@ -100,6 +104,7 @@ impl RasterReceiptContext {
     /// This is descriptive only and does not confer trust.
     pub fn identity_fields_complete(&self) -> bool {
         self.scene_sha256.is_some()
+            && self.render_input_manifest_sha256.is_some()
             && self.generator_revision.is_some()
             && self.renderer_binary_sha256.is_some()
             && self.environment_sha256.is_some()
@@ -366,6 +371,7 @@ mod tests {
     fn context() -> RasterReceiptContext {
         RasterReceiptContext {
             scene_sha256: Some("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa".into()),
+            render_input_manifest_sha256: Some("dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd".into()),
             generator_revision: Some("atelier-test-revision".into()),
             generator_seed: Some(42),
             renderer_binary_sha256: Some(
@@ -459,6 +465,18 @@ mod tests {
         let mut second_context = context();
         second_context.generator_seed = Some(43);
         let second = rasterize_svg_with_receipt(RED_SVG, profile, second_context).unwrap();
+        assert_eq!(first.0.rgba, second.0.rgba);
+        assert_ne!(first.1.receipt_sha256, second.1.receipt_sha256);
+    }
+
+    #[test]
+    fn upstream_render_input_closure_changes_receipt_identity() {
+        let profile = RasterizationProfile::FitLongestSide { max_dim: 64 };
+        let first = rasterize_svg_with_receipt(RED_SVG, profile.clone(), context()).unwrap();
+        let mut changed_context = context();
+        changed_context.render_input_manifest_sha256 =
+            Some("eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee".into());
+        let second = rasterize_svg_with_receipt(RED_SVG, profile, changed_context).unwrap();
         assert_eq!(first.0.rgba, second.0.rgba);
         assert_ne!(first.1.receipt_sha256, second.1.receipt_sha256);
     }

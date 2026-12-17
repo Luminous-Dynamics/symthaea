@@ -34,7 +34,7 @@ Production reuse must still require separate host-side sandbox/attestation verif
 
 ## Validation added
 
-Ten unit tests cover exact input/profile/output binding, deterministic receipt replay, SVG substitution, pixel tampering, receipt-field tampering, context sensitivity, JSON roundtrip, missing external identity, and fail-closed digest/profile validation.
+Eleven unit tests cover exact input/profile/output binding, deterministic receipt replay, SVG substitution, pixel tampering, receipt-field tampering, context and upstream input-closure sensitivity, JSON roundtrip, missing external identity, and fail-closed digest/profile validation.
 
 ## Next benchmark
 
