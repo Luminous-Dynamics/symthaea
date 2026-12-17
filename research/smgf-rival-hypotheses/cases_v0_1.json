@@ -1,0 +1,599 @@
+{
+  "schema_version": 1,
+  "suite_id": "SMGF-RIVAL-SYNTH-001",
+  "description": "Synthetic candidate-ranking and background-rejection fixtures. Truth is only read by the evaluator after candidate scoring.",
+  "cases": [
+    {
+      "id": "target_a_beats_rival",
+      "truth": "event_a",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.8,
+            "event_b": 0.1,
+            "background": -0.3
+          }
+        },
+        {
+          "dependence_id": "microphone",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.6,
+            "event_b": 0,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "rival_b_beats_target",
+      "truth": "event_b",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.1,
+            "event_b": 0.8,
+            "background": -0.3
+          }
+        },
+        {
+          "dependence_id": "microphone",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0,
+            "event_b": 0.6,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "background_only_rejection",
+      "truth": "background",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": -0.2,
+            "event_b": -0.1,
+            "background": 0.8
+          }
+        },
+        {
+          "dependence_id": "microphone",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": -0.1,
+            "event_b": -0.2,
+            "background": 0.5
+          }
+        }
+      ]
+    },
+    {
+      "id": "ambiguous_target_rival",
+      "truth": "abstain",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.4,
+            "event_b": 0.36,
+            "background": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "no_eligible_observation_abstains",
+      "truth": "abstain",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "bad-calibration",
+          "quality": 1,
+          "eligible": false,
+          "supports": {
+            "event_a": 0.9,
+            "event_b": -0.3,
+            "background": -0.4
+          }
+        }
+      ]
+    },
+    {
+      "id": "duplicate_views_count_once",
+      "truth": "event_a",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "same-capture",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.6,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "same-capture",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.6,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "same-capture",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.6,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "independent_roots_accumulate",
+      "truth": "event_a",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera-root",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.45,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "audio-root",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.45,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "within_root_conflict_abstains",
+      "truth": "abstain",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "shared-source",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.8,
+            "event_b": 0,
+            "background": -0.1
+          }
+        },
+        {
+          "dependence_id": "shared-source",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0,
+            "event_b": 0.8,
+            "background": -0.1
+          }
+        }
+      ]
+    },
+    {
+      "id": "candidate_pool_expansion",
+      "truth": "event_a",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        },
+        {
+          "id": "decoy_01",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_02",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_03",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_04",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_05",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_06",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_07",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_08",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_09",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_10",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_11",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "decoy_12",
+          "kind": "event",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.75,
+            "event_b": 0.2,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "strong_alternative_wins",
+      "truth": "event_b",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.55,
+            "event_b": 0.8,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "audio",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.1,
+            "event_b": 0.5,
+            "background": -0.2
+          }
+        }
+      ]
+    },
+    {
+      "id": "weak_foreground_loses_to_background",
+      "truth": "background",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "camera",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.25,
+            "event_b": 0.12,
+            "background": 0.6
+          }
+        }
+      ]
+    },
+    {
+      "id": "independent_rival_overrides_duplicate_target",
+      "truth": "event_b",
+      "contrast_target": "event_a",
+      "contrast_rival": "event_b",
+      "min_margin": 0.1,
+      "candidates": [
+        {
+          "id": "event_a",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "event_b",
+          "kind": "event",
+          "prior": 0
+        },
+        {
+          "id": "background",
+          "kind": "background",
+          "prior": 0
+        }
+      ],
+      "evidence": [
+        {
+          "dependence_id": "derived-capture",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.7,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "derived-capture",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0.7,
+            "event_b": 0.1,
+            "background": -0.2
+          }
+        },
+        {
+          "dependence_id": "independent-audio",
+          "quality": 1,
+          "eligible": true,
+          "supports": {
+            "event_a": 0,
+            "event_b": 0.9,
+            "background": -0.2
+          }
+        }
+      ]
+    }
+  ]
+}
