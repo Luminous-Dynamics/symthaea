@@ -90,6 +90,22 @@ Two initial machine-readable contracts are proposed alongside this document:
 - `schemas/discovery-episode-manifest-v1.schema.json` defines the candidate-visible task bundle, evidence-prefix digests, authority/action scope, environment and resource envelope, method/output/scoring commitments, repeat protocol, and evaluator-only goal/rubric/split commitments.
 - `schemas/discovery-run-receipt-v1.schema.json` defines exact-head/model+harness identity, repeat seed, execution state, non-interchangeable terminal disposition, artifacts, gate outcomes, claim/evidence relations, independent replay, scientific adjudication and a cost ledger that distinguishes measured, estimated, unavailable and not-applicable values.
 
+### Versioned, evidence-backed skill artifacts
+
+The complementary schema `schemas/verified-skill-artifact-v1.schema.json` defines a skill as a versioned capability record, not an unstructured prompt or memory fragment. It binds the skill to:
+- a bounded task/domain scope, preconditions, exclusions and explicit non-claims;
+- source lineage with source artifact digest, version, reuse/attribution permission and current/corrected/retracted/superseded state;
+- tool dependency identity, version and support status;
+- explicit procedure steps with preconditions, postconditions and failure handling;
+- positive controls and adversarial negative controls;
+- held-out transfer results, baseline and evaluator identity;
+- independent verification receipt, issuer identity and signature declaration;
+- lifecycle state, revocation records and supersession links.
+
+The `skill_lifecycle.py` validator adds trust-state invariants beyond JSON Schema. A skill marked `trusted` must have independent verification by a verifier ID distinct from the issuer, permitted or attribution-compliant sources, current dependencies, passing positive and negative controls, and qualified held-out transfer. A skill with a retracted source, changed dependency, failed control or revoked receipt cannot remain trusted. Revocation/supersession are explicit states, not silent edits.
+
+The CLI validates declarations; it does **not** cryptographically verify the issuer signature, prove verifier independence, fetch live corrections or establish actual task transfer. Those need separate Mycelix authority/identity checks, signed evidence receipts and independent held-out evaluation. SkillsBench and CASCADE make skill transfer a must-measure baseline; this contract makes skill trust and health separately measurable.
+
 These schemas are **proposed structural contracts**, not yet adopted runtime interfaces or CI-qualified validators. The candidate-visible task bundle must be distributed separately from the evaluator's sealed goal/rubric/split artifacts; the hashes in the public manifest are commitments, not permission to expose those contents. The companion `cross_validate.py` and `validate_pair.py` add a second layer that binds a receipt to the exact manifest bytes and checks the expected commit, trial range, declared-versus-observed environment, terminal disposition versus execution status, artifact-reference integrity, replay-artifact binding, and rubric commitment. Its tests include positive and negative pairs. This layer still cannot prove source authenticity, actual verifier independence, scientific truth, or that the recorded environment really ran; those require independently controlled attestations and evidence.
 
 ### Outcome vocabulary
@@ -205,7 +221,7 @@ These are testable hypotheses, not assumed advantages. The proposed benchmark mu
 
 ### Phase A — benchmark contract (no expensive runners required)
 - Compose #14304 discovery episodes and #14351 evidence-reliability tracks.
-- Freeze the episode manifest, outcome vocabulary, cost schema and evidence-state semantics; retain schema-positive/negative fixtures and cross-artifact tests (receipt ↔ exact episode digest, declared environment, exact head, trial count, claim/artifact references, replay artifact and rubric commitment). Add independent attestation checks for verifier identity, source authenticity and measured environment before adoption.
+- Freeze the episode and skill artifact manifests, outcome vocabulary, cost schema and evidence-state semantics; retain schema-positive/negative fixtures and cross-artifact tests (receipt ↔ exact episode digest, declared environment/budget, exact head, trial count, claim/artifact references, replay artifact and rubric commitment). Add independent attestation checks for verifier identity, source authenticity, skill signatures and measured environment before adoption.
 - Add a small deterministic fixture pack for positive, negative, mutation, correction, retraction, abstention and replay cases.
 - Ensure the evaluator and verifier are implementation-separated from the candidate pipeline.
 
