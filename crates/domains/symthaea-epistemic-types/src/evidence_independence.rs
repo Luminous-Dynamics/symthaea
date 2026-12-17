@@ -462,7 +462,7 @@ mod tests {
         p.canonical_supporting_origin_ids = vec!["origin-b".into()];
         p.verified_independent_origins_lower_bound = 1;
         p.canonical_refuting_origin_ids.clear();
-        p.evidence_assertions.remove(1);
+        p.evidence_assertions.remove(2);
         p.validate().unwrap();
     }
 
