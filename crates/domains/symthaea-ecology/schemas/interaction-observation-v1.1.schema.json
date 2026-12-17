@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/interaction-observation-v1.1.schema.json",
+  "title": "Relational Ecology Interaction Observation v1.1",
+  "description": "A context-bound interaction record. evidence_class describes the evidential origin of the record; interaction_status distinguishes a directly detected interaction from a survey non-detection, inference, simulation or forecast. A non-detection is not proof of absence.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "schema_version",
+    "evidence_class",
+    "interaction",
+    "context",
+    "sampling",
+    "provenance"
+  ],
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "1.1.0"
+    },
+    "evidence_class": {
+      "enum": [
+        "observed",
+        "inferred",
+        "simulated",
+        "forecast"
+      ]
+    },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interaction_type",
+        "interaction_status",
+        "directionality",
+        "participants"
+      ],
+      "properties": {
+        "interaction_type": {
+          "enum": [
+            "pollination",
+            "parasitism",
+            "predation",
+            "herbivory",
+            "competition",
+            "mutualism",
+            "commensalism",
+            "facilitation",
+            "pathogen_transmission",
+            "resource_transfer",
+            "other",
+            "unknown"
+          ]
+        },
+        "interaction_status": {
+          "enum": [
+            "observed_present",
+            "observed_not_detected",
+            "inferred_present",
+            "simulated_present",
+            "forecast_present",
+            "unassessed"
+          ]
+        },
+        "directionality": {
+          "enum": [
+            "directed",
+            "undirected",
+            "reciprocal",
+            "unknown"
+          ]
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taxon_ref",
+              "role"
+            ],
+            "properties": {
+              "taxon_ref": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Stable taxon concept identifier or explicitly scoped unresolved identifier."
+              },
+              "role": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Context-specific ecological role, not a moral label."
+              },
+              "identification_status": {
+                "enum": [
+                  "expert_confirmed",
+                  "molecular_confirmed",
+                  "machine_suggested",
+                  "provisional",
+                  "unresolved"
+                ]
+              },
+              "identification_confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "effect_estimates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "participant_ref",
+              "outcome",
+              "estimate_status"
+            ],
+            "properties": {
+              "participant_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "outcome": {
+                "type": "string",
+                "minLength": 1
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "interval_lower": {
+                "type": "number"
+              },
+              "interval_upper": {
+                "type": "number"
+              },
+              "estimate_status": {
+                "enum": [
+                  "measured",
+                  "estimated",
+                  "qualitative",
+                  "unknown"
+                ]
+              },
+              "method_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_at",
+        "spatial_scale"
+      ],
+      "properties": {
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "location_ref": {
+          "type": "string"
+        },
+        "coordinate_reference_system": {
+          "type": "string"
+        },
+        "spatial_scale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "habitat": {
+          "type": "string"
+        },
+        "life_stage": {
+          "type": "string"
+        },
+        "environmental_conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "effort"
+      ],
+      "properties": {
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "number",
+          "minimum": 0
+        },
+        "effort_unit": {
+          "type": "string"
+        },
+        "detection_probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "non_detection": {
+          "type": "boolean",
+          "description": "Must be true for observed_not_detected. Never convert a non-detection into an absence or extinction claim."
+        },
+        "observer_ref": {
+          "type": "string"
+        },
+        "instrument_ref": {
+          "type": "string"
+        },
+        "model_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taxonomic": {
+          "type": "string"
+        },
+        "sampling": {
+          "type": "string"
+        },
+        "causal_attribution": {
+          "type": "string"
+        },
+        "distribution_shift": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "protocol_version",
+        "recorded_at"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_snapshot_digest": {
+          "type": "string"
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license": {
+          "type": "string"
+        },
+        "collector_ref": {
+          "type": "string"
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "observed"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "enum": [
+                  "observed_present",
+                  "observed_not_detected",
+                  "unassessed"
+                ]
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "inferred"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "const": "inferred_present"
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "simulated"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "const": "simulated_present"
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "forecast"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "const": "forecast_present"
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "const": "observed_not_detected"
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        },
+        "required": [
+          "interaction"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sampling": {
+            "properties": {
+              "non_detection": {
+                "const": true
+              },
+              "effort": {
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "non_detection",
+              "effort"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "interaction": {
+            "properties": {
+              "interaction_status": {
+                "const": "observed_present"
+              }
+            },
+            "required": [
+              "interaction_status"
+            ]
+          }
+        },
+        "required": [
+          "interaction"
+        ]
+      },
+      "then": {
+        "properties": {
+          "sampling": {
+            "properties": {
+              "non_detection": {
+                "const": false
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

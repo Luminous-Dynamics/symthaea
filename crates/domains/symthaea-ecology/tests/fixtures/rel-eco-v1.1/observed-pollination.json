@@ -1,0 +1,58 @@
+{
+  "record_id": "REL-FIX-001",
+  "schema_version": "1.1.0",
+  "evidence_class": "observed",
+  "interaction": {
+    "interaction_type": "pollination",
+    "interaction_status": "observed_present",
+    "directionality": "directed",
+    "participants": [
+      {
+        "taxon_ref": "taxon-concept:plant-A",
+        "role": "pollen-receiving plant",
+        "identification_status": "expert_confirmed",
+        "identification_confidence": 0.99
+      },
+      {
+        "taxon_ref": "taxon-concept:pollinator-B",
+        "role": "flower visitor / candidate pollinator",
+        "identification_status": "expert_confirmed",
+        "identification_confidence": 0.95
+      }
+    ],
+    "effect_estimates": []
+  },
+  "context": {
+    "observed_at": "2026-10-14T08:00:00Z",
+    "location_ref": "synthetic-site:SA-LIM-001",
+    "coordinate_reference_system": "not_applicable_synthetic",
+    "spatial_scale": "orchard transect",
+    "habitat": "synthetic macadamia orchard edge",
+    "life_stage": "adult forager",
+    "environmental_conditions": {
+      "temperature_c": 24,
+      "wind_m_s": 1.2
+    }
+  },
+  "sampling": {
+    "method": "standardized timed observation",
+    "effort": 30,
+    "effort_unit": "minutes per transect",
+    "detection_probability": 0.7,
+    "non_detection": false,
+    "observer_ref": "synthetic-observer:001"
+  },
+  "uncertainty": {
+    "taxonomic": "Synthetic fixture; no real specimen or field record.",
+    "sampling": "Detection probability is deliberately declared rather than assumed perfect.",
+    "causal_attribution": "This interaction record alone does not establish a causal crop-yield effect."
+  },
+  "provenance": {
+    "source_ref": "synthetic-fixture:REL-FIX-001",
+    "protocol_version": "REL-ECO-OBS-1.1",
+    "recorded_at": "2026-12-17T15:00:00Z",
+    "license": "CC0-1.0 synthetic fixture",
+    "transformations": []
+  },
+  "notes": "Positive observation. Presence of a flower visit is not by itself proof of effective pollen transfer."
+}

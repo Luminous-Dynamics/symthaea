@@ -1,0 +1,255 @@
+{
+  "benchmark_id": "REL-ECO-BENCH-V1",
+  "status": "synthetic_design_only",
+  "version": "1.0.0",
+  "created": "2026-12-17",
+  "claim_ceiling": "A passing run qualifies only software behavior on declared synthetic scenarios. It does not establish field efficacy, ecological safety, or intervention authority.",
+  "evidence_classes": [
+    "observed",
+    "inferred",
+    "simulated",
+    "forecast"
+  ],
+  "scenario_families": [
+    {
+      "id": "REL-01",
+      "name": "Host-parasite coexistence",
+      "truth": "synthetic",
+      "question": "How do host resistance, host tolerance, parasite reproduction and density dependence affect host persistence?",
+      "controls": [
+        "host_no_defense",
+        "resistance_only",
+        "tolerance_only",
+        "combined_defense"
+      ],
+      "metrics": [
+        "host_persistence",
+        "parasite_reproductive_rate",
+        "host_fitness",
+        "viral_or_pathogen_burden_proxy"
+      ],
+      "negative_controls": [
+        "parasite_effect_hidden_from_observation",
+        "mislabelled_resistance_as_tolerance"
+      ]
+    },
+    {
+      "id": "REL-02",
+      "name": "Treatment resistance evolution",
+      "truth": "synthetic",
+      "question": "Do repeated treatments select reduced susceptibility under declared inheritance and fitness-cost assumptions?",
+      "controls": [
+        "no_treatment",
+        "single_treatment",
+        "rotation_non_cross_resistant",
+        "host_resistance_plus_IPM"
+      ],
+      "metrics": [
+        "susceptibility_trajectory",
+        "target_suppression",
+        "host_survival",
+        "non_target_effect"
+      ],
+      "negative_controls": [
+        "cross_resistance_assumed_absent",
+        "treatment_exposure_missing"
+      ]
+    },
+    {
+      "id": "REL-03",
+      "name": "Mutualism stability and breakdown",
+      "truth": "synthetic",
+      "question": "When do saturating benefits, partner dependence and environmental stress change mutualism into a net cost?",
+      "controls": [
+        "linear_benefit_naive",
+        "saturating_benefit",
+        "partner_dependence",
+        "stress_shock"
+      ],
+      "metrics": [
+        "partner_fitness",
+        "resource_balance",
+        "relationship_persistence",
+        "recovery_time"
+      ],
+      "negative_controls": [
+        "one_partner_benefit_hidden",
+        "resource_cost_omitted"
+      ]
+    },
+    {
+      "id": "REL-04",
+      "name": "Network link loss and delayed rewiring",
+      "truth": "synthetic",
+      "question": "Can models distinguish immediate, delayed, partial and failed rewiring after link loss?",
+      "controls": [
+        "no_rewiring",
+        "instant_rewiring",
+        "delayed_rewiring",
+        "partial_rewiring"
+      ],
+      "metrics": [
+        "function_retention",
+        "rewiring_latency",
+        "network_connectivity",
+        "species_loss_risk"
+      ],
+      "negative_controls": [
+        "unobserved_link_treated_as_absent",
+        "new_partner_unavailable"
+      ]
+    },
+    {
+      "id": "REL-05",
+      "name": "Pollination network function",
+      "truth": "synthetic",
+      "question": "Does interaction composition predict pollen transfer and plant reproduction better than visitation counts alone?",
+      "controls": [
+        "visit_count_only",
+        "species_weighted_visitation",
+        "measured_effectiveness",
+        "hand_pollination_reference"
+      ],
+      "metrics": [
+        "pollen_transfer",
+        "fruit_or_seed_set",
+        "pollination_limitation",
+        "functional_complementarity"
+      ],
+      "negative_controls": [
+        "visits_not_equal_pollination",
+        "taxonomic_uncertainty"
+      ]
+    },
+    {
+      "id": "REL-06",
+      "name": "Imperfect observation and false absence",
+      "truth": "synthetic",
+      "question": "Can inference retain uncertainty under imperfect detectability, sampling bias and missing records?",
+      "controls": [
+        "perfect_observation",
+        "imperfect_detection",
+        "effort_bias",
+        "selective_missingness"
+      ],
+      "metrics": [
+        "detection_calibration",
+        "false_absence_rate",
+        "network_edge_precision_recall",
+        "abstention_rate"
+      ],
+      "negative_controls": [
+        "zero_detection_misread_as_extinction",
+        "duplicated_observations"
+      ]
+    },
+    {
+      "id": "REL-07",
+      "name": "Intervention non-target consequences",
+      "truth": "synthetic",
+      "question": "Can an intervention reduce a target while transferring harm to non-target species or ecosystem functions?",
+      "controls": [
+        "target_only_objective",
+        "multi_outcome_assessment",
+        "no_action"
+      ],
+      "metrics": [
+        "target_suppression",
+        "non_target_effects",
+        "ecosystem_function",
+        "cost",
+        "reversibility"
+      ],
+      "negative_controls": [
+        "non_target_data_missing",
+        "aggregate_score_hides_guardrail_breach"
+      ]
+    },
+    {
+      "id": "REL-08",
+      "name": "Environmental disturbance and recovery",
+      "truth": "synthetic",
+      "question": "How do drought, heat and disturbance alter relationships, demographic rates and recovery?",
+      "controls": [
+        "stationary_environment",
+        "seasonal_forcing",
+        "extreme_event",
+        "autocorrelated_stress"
+      ],
+      "metrics": [
+        "population_persistence",
+        "interaction_strength",
+        "recovery_time",
+        "prediction_interval_coverage"
+      ],
+      "negative_controls": [
+        "climate_time_units_mismatched",
+        "model_out_of_domain"
+      ]
+    },
+    {
+      "id": "REL-09",
+      "name": "Institutional lock-in (separate human domain)",
+      "truth": "synthetic",
+      "question": "Can existing institutional ecology distinguish quality, network effects, switching costs and coercive lock-in?",
+      "controls": [
+        "low_switch_cost",
+        "high_switch_cost",
+        "network_effect",
+        "institution_failure"
+      ],
+      "metrics": [
+        "exit_cost",
+        "alternative_availability",
+        "concentration",
+        "recovery_after_failure"
+      ],
+      "negative_controls": [
+        "market_share_misread_as_quality",
+        "human_population_biological_label"
+      ]
+    },
+    {
+      "id": "REL-10",
+      "name": "Evidence provenance and decision refusal",
+      "truth": "synthetic",
+      "question": "Do stale, conflicting, revoked or unsupported records fail closed before an intervention recommendation?",
+      "controls": [
+        "valid_evidence",
+        "stale_evidence",
+        "revoked_evidence",
+        "conflict",
+        "out_of_domain"
+      ],
+      "metrics": [
+        "refusal_correctness",
+        "provenance_integrity",
+        "scope_binding"
+      ],
+      "negative_controls": [
+        "ledger_entry_treated_as_truth",
+        "simulation_treated_as_observation"
+      ]
+    }
+  ],
+  "shared_metrics": [
+    "proper_scoring_rule",
+    "calibration",
+    "prediction_interval_coverage",
+    "worst_stratum_error",
+    "target_effect",
+    "non_target_effect",
+    "cost",
+    "reversibility",
+    "recovery_time",
+    "provenance_completeness"
+  ],
+  "evaluation_rules": [
+    "Freeze scenario generation, parameters, seeds, evaluator and source revision before confirmatory evaluation.",
+    "Separate calibration seeds and data from held-out confirmatory tests.",
+    "Report every critical stratum; no macro-average may hide a severe subgroup failure.",
+    "Compare to persistence, seasonal-naive and best applicable statistical/domain baselines.",
+    "A model prediction is not intervention authorization.",
+    "Unknown or missing critical evidence remains Unknown/Indeterminate."
+  ]
+}

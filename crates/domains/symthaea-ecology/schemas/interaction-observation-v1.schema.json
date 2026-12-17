@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/interaction-observation-v1.schema.json",
+  "title": "Relational Ecology Interaction Observation v1",
+  "description": "Context-bound observation or inference of an ecological interaction. This record is not itself proof that the inferred relationship is true.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "record_id",
+    "schema_version",
+    "evidence_class",
+    "interaction",
+    "context",
+    "sampling",
+    "provenance"
+  ],
+  "properties": {
+    "record_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "evidence_class": {
+      "enum": [
+        "observed",
+        "inferred",
+        "simulated",
+        "forecast"
+      ]
+    },
+    "interaction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "interaction_type",
+        "directionality",
+        "participants"
+      ],
+      "properties": {
+        "interaction_type": {
+          "enum": [
+            "pollination",
+            "parasitism",
+            "predation",
+            "herbivory",
+            "competition",
+            "mutualism",
+            "commensalism",
+            "facilitation",
+            "pathogen_transmission",
+            "resource_transfer",
+            "other",
+            "unknown"
+          ]
+        },
+        "directionality": {
+          "enum": [
+            "directed",
+            "undirected",
+            "reciprocal",
+            "unknown"
+          ]
+        },
+        "participants": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "taxon_ref",
+              "role"
+            ],
+            "properties": {
+              "taxon_ref": {
+                "type": "string",
+                "description": "Stable taxon concept identifier, or explicitly scoped unresolved identifier."
+              },
+              "role": {
+                "type": "string",
+                "description": "Context-specific ecological role, not a moral label."
+              },
+              "identification_status": {
+                "enum": [
+                  "expert_confirmed",
+                  "molecular_confirmed",
+                  "machine_suggested",
+                  "provisional",
+                  "unresolved"
+                ]
+              },
+              "identification_confidence": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              }
+            }
+          }
+        },
+        "effect_estimates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "participant_ref",
+              "outcome",
+              "estimate_status"
+            ],
+            "properties": {
+              "participant_ref": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string"
+              },
+              "value": {
+                "type": "number"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "interval_lower": {
+                "type": "number"
+              },
+              "interval_upper": {
+                "type": "number"
+              },
+              "estimate_status": {
+                "enum": [
+                  "measured",
+                  "estimated",
+                  "qualitative",
+                  "unknown"
+                ]
+              },
+              "method_ref": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "observed_at",
+        "spatial_scale"
+      ],
+      "properties": {
+        "observed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "location_ref": {
+          "type": "string"
+        },
+        "coordinate_reference_system": {
+          "type": "string"
+        },
+        "spatial_scale": {
+          "type": "string"
+        },
+        "habitat": {
+          "type": "string"
+        },
+        "life_stage": {
+          "type": "string"
+        },
+        "environmental_conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "effort"
+      ],
+      "properties": {
+        "method": {
+          "type": "string"
+        },
+        "effort": {
+          "type": "number",
+          "minimum": 0
+        },
+        "effort_unit": {
+          "type": "string"
+        },
+        "detection_probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "non_detection": {
+          "type": "boolean",
+          "description": "A non-detection is not equivalent to ecological absence."
+        },
+        "observer_ref": {
+          "type": "string"
+        },
+        "instrument_ref": {
+          "type": "string"
+        },
+        "model_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taxonomic": {
+          "type": "string"
+        },
+        "sampling": {
+          "type": "string"
+        },
+        "causal_attribution": {
+          "type": "string"
+        },
+        "distribution_shift": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "protocol_version",
+        "recorded_at"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string"
+        },
+        "source_snapshot_digest": {
+          "type": "string"
+        },
+        "protocol_version": {
+          "type": "string"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license": {
+          "type": "string"
+        },
+        "collector_ref": {
+          "type": "string"
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}
