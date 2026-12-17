@@ -43,3 +43,23 @@ The strongest credible differentiator is not “a nicer graph” or “another h
 5. independently auditable policy-selection provenance;
 6. reproducible comparisons to lumpability, HRL, POMDP, and active-inference baselines;
 7. a visualization that exposes the mathematics, assumptions, uncertainty, and hidden cost.
+
+
+## Additional 2025–2026 comparators
+
+### Non-stationary and contextual bandits
+
+Garivier and Moulines (2008/2011) analyze discounted UCB and sliding-window UCB for abruptly changing reward distributions, with regret bounds matching a lower bound up to logarithmic factors under piecewise-stationary assumptions. See [arXiv:0805.3415](https://arxiv.org/abs/0805.3415). Contextual/non-stationary GLM bandits provide a closer baseline when frame utility depends on context, belief state, or task features; see [arXiv:2003.10113](https://arxiv.org/abs/2003.10113).
+
+The current pilot's UCB baselines are intentionally simple LCB/UCB-style selectors. They should not be described as theorem-faithful reproductions until the exact algorithmic confidence terms and tuning are implemented.
+
+### Formal approximation bounds for Markov reduction
+
+The 2025 paper *Formal error bounds for the state space reduction of Markov chains* derives error bounds for transient distributions under state reduction, including aggregation/lumpability relations. This matters for any future extension from exact subset traces to approximate feature projections. DOI: [10.1016/j.peva.2024.102464](https://doi.org/10.1016/j.peva.2024.102464).
+
+### Current active-inference and distributional-RL tooling
+
+- **pymdp 1.0:** JAX-first active inference, compiled/batched rollouts, autodiff, accelerator execution, and model-fitting workflows. [Release notes](https://pymdp-rtd.readthedocs.io/en/main/development/release-notes/).
+- **Value Flows (ICLR 2026):** flow-based modeling of the full future-return distribution, with reported evaluation on 37 state-based and 25 image-based tasks. [ICLR paper](https://proceedings.iclr.cc/paper_files/paper/2026/hash/d11731354c5e446df4e050a89df78522-Abstract-Conference.html).
+
+Value distributions and first-return duration distributions are complementary. RTL should retain the latter and integrate with, not replace, strong value/risk estimators.
