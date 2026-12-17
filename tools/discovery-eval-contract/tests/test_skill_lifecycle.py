@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import json
+import subprocess
+import tempfile
 import sys
 from pathlib import Path
 import unittest
@@ -70,6 +73,46 @@ class SkillLifecycleTests(unittest.TestCase):
         skill = valid_skill()
         skill["source_lineage"].append(dict(skill["source_lineage"][0]))
         self.assertTrue(validate_skill_lifecycle(skill))
+
+
+    def test_skill_cli_accepts_trusted_fixture(self) -> None:
+        skill = valid_skill()
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "skill.json"
+            path.write_text(json.dumps(skill), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve().parents[1] / "validate_skill.py"),
+                    "--skill-artifact",
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS", result.stdout)
+
+    def test_skill_cli_rejects_trusted_artifact_with_retracted_source(self) -> None:
+        skill = valid_skill()
+        skill["source_lineage"][0]["status"] = "retracted"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "skill.json"
+            path.write_text(json.dumps(skill), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve().parents[1] / "validate_skill.py"),
+                    "--skill-artifact",
+                    str(path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("trusted skill contains", result.stdout)
 
     def test_revoked_verification_cannot_remain_trusted(self) -> None:
         skill = valid_skill()
