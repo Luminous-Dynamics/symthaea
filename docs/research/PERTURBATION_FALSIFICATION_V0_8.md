@@ -44,3 +44,16 @@ A defensible improvement must be demonstrated in at least one declared dimension
 ## Evidence boundary
 
 Current work includes unit-tested metrics and a summary-table audit only. It has not rerun raw AnnData, implemented the calibration paper's interpolated-duplicate positive-control generator, benchmarked every external method, run a wet-lab experiment or established therapeutic efficacy. The DRF equation is implemented for supplied scores; this is not full metric-calibration reproduction.
+
+
+## Cluster-level statistical uncertainty
+
+The package includes `paired_cluster_bootstrap`. It estimates a paired mean
+score difference and percentile interval by resampling independent evaluation
+units after within-unit aggregation (for example, donor or biological replicate).
+It requires unique unit IDs and rejects repeated gene/cell rows from the same unit.
+Its fraction of bootstrap means above zero is descriptive, not a p-value.
+
+For confirmatory studies, define the experimental unit before scoring, preserve
+donor/replicate nesting, pair methods on the same units, preregister endpoints,
+and report the number of independent units and bootstrap seed/resample count.
