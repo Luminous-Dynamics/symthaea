@@ -41,6 +41,18 @@ ENVIRONMENT_KEYS = (
     "toolchain_lock_sha256",
     "hardware_profile",
 )
+COST_KEYS = (
+    "experiments",
+    "model_tokens",
+    "tool_calls",
+    "compute_seconds",
+    "wall_seconds",
+    "energy_wh",
+    "human_review_minutes",
+    "api_cost_usd",
+    "compute_cost_usd",
+)
+COST_STATUSES = ("measured", "estimated", "unavailable", "not_applicable")
 
 
 def wilson_interval(successes: int, trials: int, z: float = 1.959963984540054) -> list[float] | None:
@@ -85,7 +97,47 @@ def make_bucket(task_family: str, planned: int, system_identity: dict[str, Any] 
         "terminal_dispositions": Counter(),
         "missing_repeat_indices": 0,
         "duplicate_repeat_indices": 0,
+        "cost_receipts": [],
     }
+
+
+def summarize_costs(receipts: list[dict[str, Any]]) -> tuple[dict[str, Any], list[str]]:
+    """Summarize each cost field without mixing measured, estimated or missing values."""
+    summary: dict[str, Any] = {"attempt_count": len(receipts), "metrics": {}}
+    errors: list[str] = []
+    for key in COST_KEYS:
+        buckets: dict[str, list[float]] = {status: [] for status in COST_STATUSES}
+        units: set[str] = set()
+        for receipt in receipts:
+            metric = receipt.get("cost_ledger", {}).get(key, {})
+            status = metric.get("status")
+            if status not in buckets:
+                continue
+            if status in ("measured", "estimated"):
+                value = metric.get("value")
+                if isinstance(value, (int, float)):
+                    buckets[status].append(float(value))
+                unit = metric.get("unit")
+                if unit:
+                    units.add(unit)
+        if len(units) > 1:
+            errors.append(f"cost_ledger.{key} uses inconsistent units across repeats: {sorted(units)!r}")
+        summary["metrics"][key] = {
+            "unit": next(iter(units)) if len(units) == 1 else None,
+            "measured": {
+                "count": len(buckets["measured"]),
+                "total": sum(buckets["measured"]) if buckets["measured"] else None,
+                "mean": sum(buckets["measured"]) / len(buckets["measured"]) if buckets["measured"] else None,
+            },
+            "estimated": {
+                "count": len(buckets["estimated"]),
+                "total": sum(buckets["estimated"]) if buckets["estimated"] else None,
+                "mean": sum(buckets["estimated"]) / len(buckets["estimated"]) if buckets["estimated"] else None,
+            },
+            "unavailable_count": len(buckets["unavailable"]),
+            "not_applicable_count": len(buckets["not_applicable"]),
+        }
+    return summary, errors
 
 
 def load_manifests(directory: Path) -> tuple[dict[str, tuple[dict[str, Any], bytes]], list[str]]:
@@ -206,6 +258,9 @@ def aggregate(
             for item in group:
                 bucket["terminal_dispositions"][item["terminal_disposition"]] += 1
 
+            if len(signatures) == 1:
+                bucket["cost_receipts"].extend(group)
+
             if len(signatures) != 1:
                 errors.append(
                     f"episode {manifest['episode_id']!r}, group {group_id!r}: "
@@ -249,6 +304,11 @@ def aggregate(
         pass_at = bucket["pass_at_k_episode_groups"]
         pass_all = bucket["pass_all_k_episode_groups"]
         dispositions = bucket["terminal_dispositions"]
+        cost_summary, cost_errors = summarize_costs(bucket["cost_receipts"])
+        errors.extend(
+            f"task_family={bucket['task_family']!r}: {error}"
+            for error in cost_errors
+        )
         results.append(
             {
                 **{field: value for field, value in bucket.items() if field != "terminal_dispositions"},
