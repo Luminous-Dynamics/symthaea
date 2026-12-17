@@ -1,0 +1,52 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/pdom-governed-impact-model-v0.2.schema.json",
+  "title":"PDOM Governed Change Impact Model v0.2",
+  "description":"Ownership- and review-scoped dependency model. Validity does not authenticate reviewers or prove model completeness.",
+  "type":"object","additionalProperties":false,
+  "required":["schema_version","model_id","model_revision","effective_from","expires_at","model_owner","scope_registry","evidence","claims","coverage_declaration"],
+  "properties":{
+    "schema_version":{"const":"0.2"},
+    "model_id":{"type":"string","minLength":1},
+    "model_revision":{"type":"string","minLength":1},
+    "effective_from":{"type":"string","format":"date-time"},
+    "expires_at":{"type":"string","format":"date-time"},
+    "model_owner":{"type":"object","additionalProperties":false,"required":["owner_ref","accountability_role","change_control_ref"],"properties":{
+      "owner_ref":{"type":"string"},"accountability_role":{"type":"string"},"change_control_ref":{"type":"string"}
+    }},
+    "scope_registry":{"type":"object","minProperties":1,"additionalProperties":{
+      "type":"object","additionalProperties":false,"required":["impact_domains","mapping_owner_ref","rationale_ref","review_receipt_ref","severity","last_reviewed_at","review_due_at"],
+      "properties":{
+        "impact_domains":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "mapping_owner_ref":{"type":"string","minLength":1},"rationale_ref":{"type":"string","minLength":1},
+        "review_receipt_ref":{"type":"string","minLength":1},"severity":{"enum":["critical","high","moderate","low"]},
+        "last_reviewed_at":{"type":"string","format":"date-time"},"review_due_at":{"type":"string","format":"date-time"}
+      }
+    }},
+    "evidence":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,
+      "required":["evidence_id","impact_domains","depends_on","evidence_owner_ref","evidence_type","source_ref"],
+      "properties":{
+        "evidence_id":{"type":"string","minLength":1},
+        "impact_domains":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "depends_on":{"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "evidence_owner_ref":{"type":"string","minLength":1},"evidence_type":{"type":"string","minLength":1},"source_ref":{"type":"string","minLength":1}
+      }
+    }},
+    "claims":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,
+      "required":["claim_id","requires_evidence","sensitive_domains","claim_authority_ref","requalification_gate_ref"],
+      "properties":{
+        "claim_id":{"type":"string","minLength":1},
+        "requires_evidence":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "sensitive_domains":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+        "claim_authority_ref":{"type":"string","minLength":1},"requalification_gate_ref":{"type":"string","minLength":1}
+      }
+    }},
+    "coverage_declaration":{"type":"object","additionalProperties":false,"required":["change_inventory_ref","review_scope_ref","unknown_change_policy","owner_attestation_ref","reviewed_at","review_due_at"],
+      "properties":{
+        "change_inventory_ref":{"type":"string","minLength":1},"review_scope_ref":{"type":"string","minLength":1},
+        "unknown_change_policy":{"const":"block_all_claims"},"owner_attestation_ref":{"type":"string","minLength":1},
+        "reviewed_at":{"type":"string","format":"date-time"},"review_due_at":{"type":"string","format":"date-time"}
+      }
+    }
+  }
+}
