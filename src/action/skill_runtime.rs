@@ -180,7 +180,7 @@ pub struct VerifiedSkillClaimsV1 {
 /// Implementations should resolve artifact_id from an allowlisted registry,
 /// verify artifact_sha256 against its exact bytes, run the existing schema and
 /// lifecycle validators, authenticate the issuer signature, ensure issuer /
-// evaluator / verifier separation, and enforce current freshness and revocation.
+/// evaluator / verifier separation, and enforce current freshness and revocation.
 /// They must also bind the artifact's declared procedure to the exact typed
 /// SkillRecipeV1 supplied here. The skill recipe itself must never supply this
 /// implementation.
@@ -947,9 +947,13 @@ mod tests {
         artifact_sha256_override: Option<String>,
     }
 
-    fn claims(reference: &SkillQualificationReferenceV1, artifact_sha256: Option<String>) -> VerifiedSkillClaimsV1 {
+    fn claims(
+        reference: &SkillQualificationReferenceV1,
+        artifact_sha256: Option<String>,
+    ) -> VerifiedSkillClaimsV1 {
         VerifiedSkillClaimsV1 {
-            artifact_sha256: artifact_sha256.unwrap_or_else(|| reference.artifact_sha256.clone()),
+            artifact_sha256: artifact_sha256
+                .unwrap_or_else(|| reference.artifact_sha256.clone()),
             test_harness_sha256: "b".repeat(64),
             verifier_id: "independent-fixture-verifier".into(),
             verification_receipt_sha256: "c".repeat(64),
