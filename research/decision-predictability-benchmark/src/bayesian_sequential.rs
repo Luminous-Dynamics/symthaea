@@ -208,7 +208,10 @@ impl BayesianSequentialProblem {
             return Err(BayesianOracleError::EmptySet("decision"));
         }
         if self.decision_ids.len() > MAX_DECISIONS {
-            return Err(BayesianOracleError::TooMany("decision", self.decision_ids.len()));
+            return Err(BayesianOracleError::TooMany(
+                "decision",
+                self.decision_ids.len(),
+            ));
         }
         if self.actions.len() > MAX_ACTIONS {
             return Err(BayesianOracleError::TooMany("action", self.actions.len()));
@@ -222,9 +225,7 @@ impl BayesianSequentialProblem {
                 self.protocol_states.len(),
             ));
         }
-        if self.resource_budget.is_empty()
-            || self.resource_budget.len() > MAX_RESOURCE_DIMENSIONS
-        {
+        if self.resource_budget.is_empty() || self.resource_budget.len() > MAX_RESOURCE_DIMENSIONS {
             return Err(BayesianOracleError::TooMany(
                 "resource dimension",
                 self.resource_budget.len(),
@@ -241,7 +242,9 @@ impl BayesianSequentialProblem {
         unique_ids("decision", self.decision_ids.iter())?;
         let protocols = unique_ids(
             "protocol state",
-            self.protocol_states.iter().map(|item| &item.protocol_state_id),
+            self.protocol_states
+                .iter()
+                .map(|item| &item.protocol_state_id),
         )?;
         let actions = unique_ids("action", self.actions.iter().map(|item| &item.action_id))?;
 
@@ -261,17 +264,13 @@ impl BayesianSequentialProblem {
         }
         let mut prior_total = 0.0;
         for state_id in &self.state_ids {
-            let probability = self
-                .prior_by_state
-                .get(state_id)
-                .copied()
-                .ok_or_else(|| {
-                    BayesianOracleError::MissingValue(
-                        "prior",
-                        state_id.clone(),
-                        "probability".to_owned(),
-                    )
-                })?;
+            let probability = self.prior_by_state.get(state_id).copied().ok_or_else(|| {
+                BayesianOracleError::MissingValue(
+                    "prior",
+                    state_id.clone(),
+                    "probability".to_owned(),
+                )
+            })?;
             valid_probability(format!("prior.{state_id}"), probability)?;
             prior_total += probability;
         }
@@ -352,15 +351,16 @@ impl BayesianSequentialProblem {
                     action.action_id.clone(),
                 ));
             }
-            if action.outcomes.is_empty()
-                || action.outcomes.len() > MAX_OUTCOMES_PER_ACTION
-            {
+            if action.outcomes.is_empty() || action.outcomes.len() > MAX_OUTCOMES_PER_ACTION {
                 return Err(BayesianOracleError::TooMany(
                     "outcome",
                     action.outcomes.len(),
                 ));
             }
-            unique_ids("outcome", action.outcomes.iter().map(|outcome| &outcome.outcome_id))?;
+            unique_ids(
+                "outcome",
+                action.outcomes.iter().map(|outcome| &outcome.outcome_id),
+            )?;
             for outcome in &action.outcomes {
                 if !protocols.contains(outcome.next_protocol_state_id.as_str()) {
                     return Err(BayesianOracleError::UnknownIdentifier(
@@ -420,16 +420,13 @@ fn terminal_decision(
     let mut decision_ids = problem.decision_ids.clone();
     decision_ids.sort();
     for decision_id in decision_ids {
-        let losses = problem
-            .decision_loss
-            .get(&decision_id)
-            .ok_or_else(|| {
-                BayesianOracleError::MissingValue(
-                    "decision loss",
-                    decision_id.clone(),
-                    "state map".to_owned(),
-                )
-            })?;
+        let losses = problem.decision_loss.get(&decision_id).ok_or_else(|| {
+            BayesianOracleError::MissingValue(
+                "decision loss",
+                decision_id.clone(),
+                "state map".to_owned(),
+            )
+        })?;
         let mut expected = 0.0;
         for state_id in &problem.state_ids {
             let probability = posterior.get(state_id).copied().unwrap_or(0.0);
@@ -509,7 +506,14 @@ fn posterior_for_outcome(
         ));
     }
     if marginal <= 0.0 {
-        return Ok((0.0, problem.state_ids.iter().map(|id| (id.clone(), 0.0)).collect()));
+        return Ok((
+            0.0,
+            problem
+                .state_ids
+                .iter()
+                .map(|id| (id.clone(), 0.0))
+                .collect(),
+        ));
     }
     let mut posterior = std::collections::BTreeMap::new();
     for state_id in &problem.state_ids {
@@ -524,9 +528,7 @@ fn posterior_for_outcome(
     Ok((marginal, posterior))
 }
 
-fn zero_resources(
-    problem: &BayesianSequentialProblem,
-) -> std::collections::BTreeMap<String, u64> {
+fn zero_resources(problem: &BayesianSequentialProblem) -> std::collections::BTreeMap<String, u64> {
     problem
         .resource_budget
         .keys()
@@ -580,10 +582,7 @@ fn solve_node(
         .iter()
         .find(|state| state.protocol_state_id == protocol_state_id)
         .ok_or_else(|| {
-            BayesianOracleError::UnknownIdentifier(
-                "protocol state",
-                protocol_state_id.to_owned(),
-            )
+            BayesianOracleError::UnknownIdentifier("protocol state", protocol_state_id.to_owned())
         })?;
     let mut legal_action_ids = protocol.legal_action_ids.clone();
     legal_action_ids.sort();
@@ -594,8 +593,7 @@ fn solve_node(
             .iter()
             .find(|candidate| candidate.action_id == action_id)
             .ok_or_else(|| BayesianOracleError::UnknownIdentifier("action", action_id.clone()))?;
-        let Some(next_resources) =
-            subtract_resources(remaining_resources, &action.resource_costs)
+        let Some(next_resources) = subtract_resources(remaining_resources, &action.resource_costs)
         else {
             continue;
         };
@@ -721,7 +719,8 @@ pub fn evaluate_bayesian_sequential(
             .terminal_paths
             .iter()
             .map(|path| {
-                path.path_probability * path.resource_usage.get(dimension).copied().unwrap_or(0) as f64
+                path.path_probability
+                    * path.resource_usage.get(dimension).copied().unwrap_or(0) as f64
             })
             .sum();
         expected_resource_usage.insert(dimension.clone(), expected);
@@ -734,8 +733,7 @@ pub fn evaluate_bayesian_sequential(
         terminal_paths: solution.terminal_paths,
         expected_resource_usage,
         search_nodes_evaluated: search_nodes,
-    })
-}
+    })}
 
 #[cfg(test)]
 mod tests {
@@ -807,7 +805,16 @@ mod tests {
         assert!((result.expected_terminal_loss - 0.15).abs() < 1.0e-10);
         assert!((result.gross_evsi - 0.35).abs() < 1.0e-10);
         assert_eq!(result.terminal_paths.len(), 2);
-        assert!((result.terminal_paths.iter().map(|p| p.path_probability).sum::<f64>() - 1.0).abs() < 1.0e-10);
+        assert!(
+            (result
+                .terminal_paths
+                .iter()
+                .map(|p| p.path_probability)
+                .sum::<f64>()
+                - 1.0)
+                .abs()
+                < 1.0e-10
+        );
         assert!((result.expected_resource_usage["experiments"] - 1.0).abs() < 1.0e-10);
         assert!((result.expected_resource_usage["compute"] - 2.0).abs() < 1.0e-10);
     }
@@ -839,7 +846,9 @@ mod tests {
     #[test]
     fn invalid_likelihood_mass_is_rejected() {
         let mut problem = one_step_problem();
-        problem.actions[0].outcomes[0].likelihood_by_state.insert("h1".to_owned(), 0.7);
+        problem.actions[0].outcomes[0]
+            .likelihood_by_state
+            .insert("h1".to_owned(), 0.7);
         assert!(matches!(
             evaluate_bayesian_sequential(&problem),
             Err(BayesianOracleError::ProbabilityNotNormalized(_, _, _))
@@ -850,7 +859,9 @@ mod tests {
     fn deadline_and_resource_budget_can_force_stopping() {
         let mut problem = one_step_problem();
         problem.resource_budget.insert("experiments".to_owned(), 0);
-        problem.actions[0].resource_costs.insert("experiments".to_owned(), 1);
+        problem.actions[0]
+            .resource_costs
+            .insert("experiments".to_owned(), 1);
         let result = evaluate_bayesian_sequential(&problem).unwrap();
         assert_eq!(result.expected_terminal_loss, 0.5);
         assert!(matches!(result.policy, BayesianPolicyNode::Stop { .. }));
@@ -861,21 +872,17 @@ mod tests {
     fn terminal_decision_ties_are_lexicographic_and_deterministic() {
         let mut problem = one_step_problem();
         problem.decision_ids.reverse();
-        problem.decision_loss.insert(
-            "d0".to_owned(),
-            map(&[("h0", 0.25), ("h1", 0.25)]),
-        );
-        problem.decision_loss.insert(
-            "d1".to_owned(),
-            map(&[("h0", 0.25), ("h1", 0.25)]),
-        );
-        problem.actions[0].outcomes = vec![
-            BayesianOutcome {
-                outcome_id: "only".to_owned(),
-                likelihood_by_state: map(&[("h0", 1.0), ("h1", 1.0)]),
-                next_protocol_state_id: "root".to_owned(),
-            },
-        ];
+        problem
+            .decision_loss
+            .insert("d0".to_owned(), map(&[("h0", 0.25), ("h1", 0.25)]));
+        problem
+            .decision_loss
+            .insert("d1".to_owned(), map(&[("h0", 0.25), ("h1", 0.25)]));
+        problem.actions[0].outcomes = vec![BayesianOutcome {
+            outcome_id: "only".to_owned(),
+            likelihood_by_state: map(&[("h0", 1.0), ("h1", 1.0)]),
+            next_protocol_state_id: "root".to_owned(),
+        }];
         let result = evaluate_bayesian_sequential(&problem).unwrap();
         assert!(matches!(
             result.policy,
@@ -902,11 +909,17 @@ mod tests {
             exhaustive_best = exhaustive_best.min(loss);
         }
         for action in &problem.actions {
-            if !problem.protocol_states[0].legal_action_ids.contains(&action.action_id) {
+            if !problem.protocol_states[0]
+                .legal_action_ids
+                .contains(&action.action_id)
+            {
                 continue;
             }
             if action.result_delay_steps > problem.decision_deadline_step
-                || action.resource_costs.iter().any(|(key, value)| *value > problem.resource_budget[key])
+                || action
+                    .resource_costs
+                    .iter()
+                    .any(|(key, value)| *value > problem.resource_budget[key])
             {
                 continue;
             }
@@ -928,9 +941,11 @@ mod tests {
                 let child_loss = decision_ids
                     .iter()
                     .map(|decision| {
-                        problem.state_ids.iter().map(|state| {
-                            joint[state] * problem.decision_loss[decision][state]
-                        }).sum::<f64>()
+                        problem
+                            .state_ids
+                            .iter()
+                            .map(|state| joint[state] * problem.decision_loss[decision][state])
+                            .sum::<f64>()
                     })
                     .fold(f64::INFINITY, f64::min);
                 expected += marginal * child_loss;
@@ -995,14 +1010,20 @@ mod tests {
                         BayesianOutcome {
                             outcome_id: "b0".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 1.0), ("s01", 1.0), ("s10", 0.0), ("s11", 0.0),
+                                ("s00", 1.0),
+                                ("s01", 1.0),
+                                ("s10", 0.0),
+                                ("s11", 0.0),
                             ]),
                             next_protocol_state_id: "after0".to_owned(),
                         },
                         BayesianOutcome {
                             outcome_id: "b1".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 0.0), ("s01", 0.0), ("s10", 1.0), ("s11", 1.0),
+                                ("s00", 0.0),
+                                ("s01", 0.0),
+                                ("s10", 1.0),
+                                ("s11", 1.0),
                             ]),
                             next_protocol_state_id: "after1".to_owned(),
                         },
@@ -1016,14 +1037,20 @@ mod tests {
                         BayesianOutcome {
                             outcome_id: "c00".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 1.0), ("s01", 0.0), ("s10", 1.0), ("s11", 0.0),
+                                ("s00", 1.0),
+                                ("s01", 0.0),
+                                ("s10", 1.0),
+                                ("s11", 0.0),
                             ]),
                             next_protocol_state_id: "done".to_owned(),
                         },
                         BayesianOutcome {
                             outcome_id: "c01".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 0.0), ("s01", 1.0), ("s10", 0.0), ("s11", 1.0),
+                                ("s00", 0.0),
+                                ("s01", 1.0),
+                                ("s10", 0.0),
+                                ("s11", 1.0),
                             ]),
                             next_protocol_state_id: "done".to_owned(),
                         },
@@ -1037,14 +1064,20 @@ mod tests {
                         BayesianOutcome {
                             outcome_id: "c10".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 1.0), ("s01", 0.0), ("s10", 1.0), ("s11", 0.0),
+                                ("s00", 1.0),
+                                ("s01", 0.0),
+                                ("s10", 1.0),
+                                ("s11", 0.0),
                             ]),
                             next_protocol_state_id: "done".to_owned(),
                         },
                         BayesianOutcome {
                             outcome_id: "c11".to_owned(),
                             likelihood_by_state: likelihood(&[
-                                ("s00", 0.0), ("s01", 1.0), ("s10", 0.0), ("s11", 1.0),
+                                ("s00", 0.0),
+                                ("s01", 1.0),
+                                ("s10", 0.0),
+                                ("s11", 1.0),
                             ]),
                             next_protocol_state_id: "done".to_owned(),
                         },
@@ -1092,7 +1125,11 @@ mod tests {
         let mut legal_ids = protocol.legal_action_ids.clone();
         legal_ids.sort();
         for action_id in legal_ids {
-            let Some(action) = problem.actions.iter().find(|item| item.action_id == action_id) else {
+            let Some(action) = problem
+                .actions
+                .iter()
+                .find(|item| item.action_id == action_id)
+            else {
                 continue;
             };
             let mut next_resources = resources.clone();
@@ -1187,9 +1224,17 @@ mod tests {
             problem.current_step,
             problem.maximum_actions,
         );
-        let exhaustive_best = exhaustive_values.iter().copied().fold(f64::INFINITY, f64::min);
+        let exhaustive_best = exhaustive_values
+            .iter()
+            .copied()
+            .fold(f64::INFINITY, f64::min);
         assert!((result.expected_terminal_loss - exhaustive_best).abs() < 1.0e-10);
-        let BayesianPolicyNode::Probe { action_id, branches, .. } = &result.policy else {
+        let BayesianPolicyNode::Probe {
+            action_id,
+            branches,
+            ..
+        } = &result.policy
+        else {
             panic!("expected branch-unlock root probe");
         };
         assert_eq!(action_id, "B");
@@ -1210,13 +1255,23 @@ mod tests {
         problem.decision_deadline_step = 1;
         let result = evaluate_bayesian_sequential(&problem).unwrap();
         assert!((result.expected_terminal_loss - 0.5).abs() < 1.0e-10);
-        let BayesianPolicyNode::Probe { action_id, branches, .. } = &result.policy else {
-            panic!("the first action still has value even though its follow-up misses the deadline");
+        let BayesianPolicyNode::Probe {
+            action_id,
+            branches,
+            ..
+        } = &result.policy
+        else {
+            panic!(
+                "the first action still has value even though its follow-up misses the deadline"
+            );
         };
         assert_eq!(action_id, "B");
         assert_eq!(branches.len(), 2);
         assert!(branches.iter().all(|branch| {
-            matches!(branch.continuation.as_ref(), BayesianPolicyNode::Stop { .. })
+            matches!(
+                branch.continuation.as_ref(),
+                BayesianPolicyNode::Stop { .. }
+            )
         }));
         assert!((result.expected_resource_usage["experiments"] - 1.0).abs() < 1.0e-10);
     }
