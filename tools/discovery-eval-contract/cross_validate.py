@@ -130,6 +130,12 @@ def validate_pair(
             errors.append("PASS requires at least one declared gate result")
         elif any(gate.get("outcome") != "PASS" for gate in gate_results):
             errors.append("PASS is inconsistent with a non-PASS gate result")
+        replay_status = receipt.get("independent_replay", {}).get("status")
+        if replay_status not in ("passed", "not_eligible"):
+            errors.append("PASS requires independent replay to be passed or explicitly not_eligible")
+        adjudication_status = receipt.get("scientific_adjudication", {}).get("status")
+        if adjudication_status not in ("accepted", "not_applicable"):
+            errors.append("PASS requires scientific adjudication accepted or explicitly not_applicable")
 
     replay = receipt.get("independent_replay", {})
     if replay.get("status") == "passed":
