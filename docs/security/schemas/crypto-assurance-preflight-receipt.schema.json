@@ -1,0 +1,160 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/symthaea.crypto-assurance-preflight-receipt.v1.schema.json",
+  "title": "Symthaea Crypto Assurance Preflight Receipt v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "status",
+    "repository_head",
+    "manifest_path",
+    "manifest_sha256",
+    "quarantine",
+    "fixture_count",
+    "test_reference_count",
+    "source_sha256",
+    "validated_tests",
+    "cargo_workspace_scan",
+    "evidence_boundary",
+    "receipt_sha256"
+  ],
+  "properties": {
+    "schema": {
+      "const": "symthaea.crypto-assurance-preflight-receipt.v1"
+    },
+    "status": {
+      "const": "preflight_passed"
+    },
+    "repository_head": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        }
+      ]
+    },
+    "manifest_path": {
+      "type": "string",
+      "minLength": 1
+    },
+    "manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "quarantine": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "crate",
+        "cargo_manifest_sha256",
+        "readme_sha256",
+        "production_allowed",
+        "default_features"
+      ],
+      "properties": {
+        "crate": {
+          "const": "symthaea-hdc-crypto"
+        },
+        "cargo_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "readme_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "production_allowed": {
+          "const": false
+        },
+        "default_features": {
+          "const": []
+        }
+      }
+    },
+    "fixture_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "test_reference_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "source_sha256": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "validated_tests": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "fixture_id",
+          "source",
+          "test"
+        ],
+        "properties": {
+          "fixture_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "string",
+            "minLength": 1
+          },
+          "test": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "cargo_workspace_scan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status",
+        "external_reference_count",
+        "cargo_manifest_count",
+        "cargo_manifest_sha256"
+      ],
+      "properties": {
+        "status": {
+          "const": "passed"
+        },
+        "external_reference_count": {
+          "const": 0
+        },
+        "cargo_manifest_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "cargo_manifest_sha256": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          }
+        }
+      }
+    },
+    "evidence_boundary": {
+      "type": "string",
+      "minLength": 1
+    },
+    "receipt_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
