@@ -1139,6 +1139,29 @@ mod tests {
     }
 
     #[test]
+    fn queue_reachability_handles_long_hidden_path() {
+        let n = 64;
+        let mut transitions = vec![vec![0.0; n]; n];
+        for state in 0..(n - 1) {
+            transitions[state][state + 1] = 1.0;
+        }
+        transitions[n - 1][0] = 1.0;
+
+        let chain = MarkovKernel::new((0..n).collect(), transitions).unwrap();
+        let trace = chain.trace(&[0]).unwrap();
+        assert!((trace.kernel.transitions()[0][0] - 1.0).abs() < 1.0e-12);
+        assert!((trace.expected_return_steps[0] - n as f64).abs() < 1.0e-9);
+
+        let duration = chain.return_time_distribution(&[0], n).unwrap();
+        assert!((duration.probabilities[0][n - 1] - 1.0).abs() < 1.0e-12);
+        assert!(duration.tail_probability[0].abs() < 1.0e-12);
+
+        let handoff = chain.first_hit(&[n - 1]).unwrap();
+        assert!((handoff.hit_probability[0] - 1.0).abs() < 1.0e-12);
+        assert!((handoff.expected_steps_given_hit[0].unwrap() - (n - 1) as f64).abs() < 1.0e-9);
+    }
+
+    #[test]
     fn ignores_unreachable_closed_hidden_component() {
         let chain = MarkovKernel::new(
             vec!["visible-a", "visible-b", "unreachable-trap"],
