@@ -1,0 +1,99 @@
+{
+  "programme_id": "VARROA-RESILIENCE-001",
+  "schema_version": "1.0.0",
+  "status": "proposed_protocol_no_local_data_or_field_results",
+  "estimands": {
+    "resistance": [
+      "repeated_adult_bee_mite_infestation_trajectory",
+      "brood_cell_infestation_fraction",
+      "suppressed_mite_reproduction",
+      "drone_brood_resistance",
+      "varroa_sensitive_hygiene",
+      "recapping_rate",
+      "grooming_or_mite_removal"
+    ],
+    "tolerance": [
+      "colony_strength_conditional_on_mite_burden",
+      "brood_area_conditional_on_mite_burden",
+      "queen_performance_conditional_on_mite_burden",
+      "colony_viability_conditional_on_mite_burden",
+      "virus_burden_conditional_on_mite_burden",
+      "productivity_conditional_on_mite_burden"
+    ],
+    "prohibited_composite": "single_resistance_or_colony_health_score"
+  },
+  "sampling": {
+    "observational_longitudinal": true,
+    "repeated_seasonal_measurements": true,
+    "colony_nested_within_apiary": true,
+    "queen_lineage_and_relatedness_recorded": true,
+    "treatment_history_is_time_varying": true,
+    "treatment_withholding": false,
+    "target_sample_size": "determine_after_pilot_variance_repeatability_and_power_analysis",
+    "holdout_units": [
+      "entire_apiary",
+      "later_season",
+      "independent_population_context"
+    ]
+  },
+  "candidate_genetics": {
+    "dbR_markers_status": "candidate_variants_not_validated_local_predictors",
+    "report_allele_frequency_by_population": true,
+    "account_for_population_structure": true,
+    "account_for_relatedness": true,
+    "multiple_testing_correction": true,
+    "claim_causality_without_functional_evidence": false
+  },
+  "model_comparisons": [
+    "management_apiary_season_baseline",
+    "candidate_marker_only",
+    "repeated_phenotype_only",
+    "genotype_phenotype_environment_treatment_history"
+  ],
+  "evaluation": {
+    "continuous_outcomes": [
+      "MAE",
+      "RMSE",
+      "predictive_interval_calibration"
+    ],
+    "binary_or_time_to_event": [
+      "Brier",
+      "log_loss",
+      "calibration_slope",
+      "calibration_intercept",
+      "PR_AUC_when_imbalanced"
+    ],
+    "threshold_decisions": [
+      "sensitivity_at_preregistered_operational_threshold",
+      "false_negative_cost",
+      "false_positive_cost",
+      "decision_utility_if_costs_defined"
+    ],
+    "leakage_controls": [
+      "no_random_row_split_of_repeated_colony_records",
+      "hold_out_entire_apiaries",
+      "hold_out_later_seasons"
+    ]
+  },
+  "measurement_controls": [
+    "protocol_version_and_sampling_effort",
+    "colony_and_apiary_identifiers",
+    "raw_numerator_and_denominator",
+    "sampled_not_detected_vs_measured_zero_vs_not_sampled",
+    "inter_rater_reliability",
+    "blinded_genotype_assay_controls",
+    "treatment_date_and_response",
+    "provenance_license_and_checksum"
+  ],
+  "safety": {
+    "standard_of_care_treatment_continues": true,
+    "deliberate_colony_collapse": false,
+    "deliberate_mite_or_virus_challenge": false,
+    "cross_region_queen_or_colony_release": false,
+    "environmental_gene_edited_bee_release": false,
+    "gene_drive_release": false,
+    "preserve_local_genetic_diversity": true,
+    "separate_review_for_any_future_breeding_trial": true
+  },
+  "acceptance_targets": "targets_are_preregistered_after_pilot_and_not_reported_as_achieved"
+}
