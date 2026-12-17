@@ -132,7 +132,6 @@
           "enum": [
             "recorded",
             "partial_capture",
-            "sensor_gap",
             "manual_record"
           ]
         },
@@ -267,7 +266,7 @@
             "direct_observation",
             "machine_detection_pending_review",
             "expert_verified",
-            "inferred"
+            "model_inference"
           ]
         },
         "confidence": {
@@ -360,37 +359,5 @@
     "notes": {
       "type": "string"
     }
-  },
-  "allOf": [
-    {
-      "if": {
-        "properties": {
-          "sampling": {
-            "properties": {
-              "capture_status": {
-                "const": "sensor_gap"
-              }
-            },
-            "required": [
-              "capture_status"
-            ]
-          }
-        },
-        "required": [
-          "sampling"
-        ]
-      },
-      "then": {
-        "properties": {
-          "event": {
-            "properties": {
-              "stage": {
-                "const": "organism_detected"
-              }
-            }
-          }
-        }
-      }
-    }
-  ]
+  }
 }
