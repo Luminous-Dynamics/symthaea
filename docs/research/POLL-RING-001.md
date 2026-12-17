@@ -210,6 +210,8 @@ The companion `poll-ring-data-intake-v1.csv` separates:
 - South African data whose records need exact version pinning and cross-dataset dependence analysis;
 - complementary modalities that do not directly measure pollination function.
 
+The AutoPollS GitHub source has also been pinned for code inspection: `Crall-Lab/Autopolls` main at commit `12103288c0fa085d1a867fe7c42dd09d7bd0d706` (latest commit retrieved, 4 June 2026), with root README blob `ebc13bb99751f76fc6e4ffa59c80eed3111c098c`. The README describes a May 2026 Raspberry Pi 4B setup. No root `LICENSE` file was found in the checked paths, so package-level code and model-weight licences must be verified before reuse. The paper cites Zenodo DOI `10.5281/zenodo.19360800` for data, code and images, but exact record/version metadata, file list, bytes and record licence were not verified or acquired in this execution. Earlier code-only Zenodo records must not be substituted for the paper-cited dataset record without an explicit provenance decision.
+
 No raw dataset is claimed to be downloaded, hashed, curated, annotated or independently reproduced in this PR.
 
 ## 12. Architecture and ownership
