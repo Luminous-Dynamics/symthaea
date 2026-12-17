@@ -1,0 +1,21 @@
+{
+  "configuration_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+  "manifest_sha256": "9ff5f72b27364d5de2ccebcb157e8bbd6dc5f38f6a384d8d1d15b1e96bced635",
+  "model_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+  "predictions": [
+    {"analysis_audio_sha256":"7ce8e82ad7f0c0443f6f4bc91c0bfc921099526cc2f2369482e6150792d0f9b5","case_id":"MEL025-001","confidence_ppm":990000,"decision":"present","intervals_samples":[[3200,9600]],"pathway":"oracle_stem"},
+    {"analysis_audio_sha256":"b596d8b72488ced383a6277709357ba801aecf572575d1ee19635971074b95e8","case_id":"MEL025-001","confidence_ppm":990000,"decision":"present","intervals_samples":[[3200,9600]],"pathway":"mixture"},
+    {"analysis_audio_sha256":"53f9fc9a5af55da6db90f09174db2f24c35222f10482aabad7112578e2c91e56","case_id":"MEL025-001","confidence_ppm":990000,"decision":"present","intervals_samples":[[3200,9600]],"pathway":"estimated_stem"},
+    {"analysis_audio_sha256":"643f8a8dc8bd9c19225afffad2becfec5426180b3749cb208abdf1a6c8354efc","case_id":"MEL025-002","confidence_ppm":990000,"decision":"absent","intervals_samples":[],"pathway":"oracle_stem"},
+    {"analysis_audio_sha256":"7ce8e82ad7f0c0443f6f4bc91c0bfc921099526cc2f2369482e6150792d0f9b5","case_id":"MEL025-002","confidence_ppm":990000,"decision":"ambiguous","intervals_samples":[],"pathway":"mixture"},
+    {"analysis_audio_sha256":"f89a8f75282cacfc1f0196dba68a6fa131e33c469268fa179071cd073153851e","case_id":"MEL025-002","confidence_ppm":990000,"decision":"present","intervals_samples":[],"pathway":"estimated_stem"},
+    {"analysis_audio_sha256":"6930e89105d37f1bf7a8fc77cf8f8392dd29a99cbf287845a5a1885e4403eb93","case_id":"MEL025-003","confidence_ppm":990000,"decision":"present","intervals_samples":[[2400,5200],[9600,13600]],"pathway":"oracle_stem"},
+    {"analysis_audio_sha256":"d675686a8457ba7f9a90dbe9e92fad51b450d51f828e0d537f44f3d89294e5f9","case_id":"MEL025-003","confidence_ppm":990000,"decision":"present","intervals_samples":[[2400,5200],[9600,13600]],"pathway":"mixture"},
+    {"analysis_audio_sha256":"8a56cdc673ea46cf43f4ba042a6e9f90aae176caf440275e7721fe47791991c0","case_id":"MEL025-003","confidence_ppm":990000,"decision":"present","intervals_samples":[[2400,5200]],"pathway":"estimated_stem"},
+    {"analysis_audio_sha256":"4dbdef037069b50e5fb99b6d35764f7ef897abaeee6ebea32c3b20c9bed9fcdf","case_id":"MEL025-004","confidence_ppm":990000,"decision":"present","intervals_samples":[[3200,10400]],"pathway":"oracle_stem"},
+    {"analysis_audio_sha256":"99daf8a777e98b9559bed53550e67c2ab92c2c2407bb6ea2c4463cd673ce9efa","case_id":"MEL025-004","confidence_ppm":990000,"decision":"ambiguous","intervals_samples":[],"pathway":"mixture"},
+    {"analysis_audio_sha256":"99daf8a777e98b9559bed53550e67c2ab92c2c2407bb6ea2c4463cd673ce9efa","case_id":"MEL025-004","confidence_ppm":990000,"decision":"ambiguous","intervals_samples":[],"pathway":"estimated_stem"}
+  ],
+  "schema_version": "mel-hear-025-prediction-run-v0.1",
+  "system_id": "4444444444444444444444444444444444444444444444444444444444444444"
+}

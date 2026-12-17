@@ -1,0 +1,96 @@
+{
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-025-score-report-v0.1.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "by_pathway": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "type": "object"
+    },
+    "claim_boundary": {
+      "minLength": 1,
+      "type": "string"
+    },
+    "estimated_stem_provenance_kinds": {
+      "items": {
+        "enum": [
+          "synthetic_failure_injection_proxy",
+          "external_separator"
+        ]
+      },
+      "type": "array",
+      "uniqueItems": true
+    },
+    "iou_threshold": {
+      "exclusiveMinimum": 0,
+      "maximum": 1,
+      "type": "number"
+    },
+    "manifest_sha256": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "schema_version": {
+      "const": "mel-hear-025-score-report-v0.1"
+    },
+    "separator_signal_metrics": {
+      "properties": {
+        "estimated_stem_si_sdr_db_by_case": {
+          "additionalProperties": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "type": "object"
+        },
+        "mean_si_sdr_db_over_non_silent_targets": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "valid_si_sdr_cases": {
+          "minimum": 0,
+          "type": "integer"
+        },
+        "warning": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "required": [
+        "estimated_stem_si_sdr_db_by_case",
+        "mean_si_sdr_db_over_non_silent_targets",
+        "valid_si_sdr_cases",
+        "warning"
+      ],
+      "type": "object"
+    },
+    "system_id": {
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "transfer_penalty_vs_oracle": {
+      "additionalProperties": {
+        "type": "object"
+      },
+      "type": "object"
+    }
+  },
+  "required": [
+    "schema_version",
+    "manifest_sha256",
+    "system_id",
+    "iou_threshold",
+    "estimated_stem_provenance_kinds",
+    "separator_signal_metrics",
+    "by_pathway",
+    "transfer_penalty_vs_oracle",
+    "claim_boundary"
+  ],
+  "title": "MEL-HEAR-025 Score Report v0.1",
+  "type": "object"
+}

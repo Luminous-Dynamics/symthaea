@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-025-prediction-run-v0.1.schema.json",
+  "title": "MEL-HEAR-025 Prediction Run v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "manifest_sha256", "system_id", "model_sha256", "configuration_sha256", "predictions"],
+  "properties": {
+    "schema_version": {"const": "mel-hear-025-prediction-run-v0.1"},
+    "manifest_sha256": {"$ref": "#/$defs/sha256"},
+    "system_id": {"$ref": "#/$defs/sha256"},
+    "model_sha256": {"$ref": "#/$defs/sha256"},
+    "configuration_sha256": {"$ref": "#/$defs/sha256"},
+    "predictions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/prediction"}
+    }
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "interval": {
+      "type": "array",
+      "prefixItems": [{"type": "integer", "minimum": 0}, {"type": "integer", "minimum": 1}],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "pathway", "analysis_audio_sha256", "decision", "confidence_ppm", "intervals_samples"],
+      "properties": {
+        "case_id": {"type": "string", "minLength": 1, "maxLength": 128},
+        "pathway": {"enum": ["oracle_stem", "mixture", "estimated_stem"]},
+        "analysis_audio_sha256": {"$ref": "#/$defs/sha256"},
+        "decision": {"enum": ["present", "absent", "ambiguous", "abstain"]},
+        "confidence_ppm": {"type": "integer", "minimum": 0, "maximum": 1000000},
+        "intervals_samples": {"type": "array", "items": {"$ref": "#/$defs/interval"}}
+      }
+    }
+  }
+}
