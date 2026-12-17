@@ -1,0 +1,39 @@
+# WSP permutation-orbit qualification (S4 / CfC)
+
+**Scope:** test-only metamorphic qualification on a one-layer, non-residual, non-backbone, unidirectional CfC network with hidden width 4. This is an incremental acceptance test for SWI permutation issue #11392 and the existing HLB/WSP branch (#10751), not a new editor, alignment service, or parameter mutation path.
+
+## Why this test is needed
+
+The existing HLB/WSP branch already implements activation signatures, hidden-unit assignment, canonicalization, a Gaussian permutation-information-gain probe selector, and single-/multi-layer permutation-preservation tests. The additional qualification is whether a **nontrivial WSP edit** commutes with the hidden-unit permutation action, while raw-coordinate reuse and random matched-sparsity controls do not.
+
+## Metamorphic property
+
+Let P be a hidden-unit permutation and T_P transport parameter coordinates through input rows, recurrent rows/columns, hidden bias, tau and output columns. For a source-bound WSP program E, let E_P be the same semantic edit with its coordinate transported through P. The acceptance property is:
+
+`f(E(theta), x) ~= f(E_P(T_P(theta)), x)`
+
+The canonicalization path checks that the existing functional-signature alignment recovers the correspondence, canonicalizes the candidate, and then applies the exact original source-bound program.
+
+## Arms
+
+1. No edit baseline.
+2. Source-coordinate edit: one-coordinate `AddDelta` to source unit 0's learned time constant.
+3. Permutation-transported edit: same semantic role and absolute delta, applied at the corresponding candidate coordinate.
+4. Canonicalize then edit: use the existing alignment/canonicalization receipt, then the original program.
+5. Raw-coordinate reuse: apply offset 0 without transport; correct only when the permutation fixes unit 0.
+6. Seeded random matched-sparsity control: one tau coordinate and the same absolute delta, chosen by a deterministic hash-derived random stream.
+
+## Frozen fixture and criteria
+
+- Genesis-seeded CfC; input/output width 2; hidden width 4; one layer; no backbone, residual or bidirectionality; online learning disabled.
+- Exhaust all 24 elements of S4.
+- Six fixed input/elapsed-time probes and identical reset/forward semantics across arms.
+- Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest.
+- Transported and canonicalize-then-edit output error < 5e-6 for all 24 transformations.
+- Raw-coordinate arm runs on all 18 transformations that move source coordinate 0; at least 12 must be non-equivalent.
+- Random matched-sparsity arm runs on all 24 transformations; at least 12 must be non-equivalent.
+- All candidates are materialized on clones; no live model is mutated.
+
+## Claim ceiling and next work
+
+This is an exact small-orbit metamorphic test, not a performance or SOTA benchmark. It does not establish equivariance for residual, backbone, bidirectional, multi-layer or HDC-LTC topologies. The branch already has a separate two-layer canonicalization test. It does not establish causal repair, task-accuracy improvement, cross-checkpoint transfer, or deployment safety. Follow-up under #11392 should extend width 5/6 sampled orbits, tied/near-tied units, multi-group edits, multi-layer transport and independently authored held-out function probes.
