@@ -60,8 +60,9 @@ These are not a forced monotone chain: some methods directly measure later outco
 
 ## Data and architecture
 
-- `pollinator-event-v1.schema.json` specifies sensor event observations and their provenance.
-- Functional outcomes must be separately linked to a sample / experimental unit. A visit event does not itself contain an inferred crop-yield effect.
+- `pollinator-event-v1.schema.json` specifies sensor event observations and their provenance. It records only observed / model-detected event stages; a sensor gap belongs in the survey-effort ledger, not as a fake event.
+- `pollination-function-measurement-v1.schema.json` records separately measured pollen, fertilization and plant outcomes at explicit experimental units. Fractions require numerators and denominators. Model-estimated outcomes require a model reference.
+- Functional outcomes may link to supporting event IDs, but a linked visit does not itself establish attribution or causality.
 - REL-ECO-002 holds time-varying typed network snapshots and their detection semantics.
 - REL-ECO-001 holds the broader evidence and benchmark governance contract.
 - Mycelix can later anchor consent, ownership, license, provenance and immutable audit receipts; it does not decide biological truth by consensus.
