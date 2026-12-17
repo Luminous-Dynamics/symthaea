@@ -38,6 +38,15 @@ jobs:
       - name: Validate manifest and quarantine receipt
         run: python scripts/validate_crypto_assurance.py --preflight --json --receipt target/crypto-assurance-preflight.json
 
+      - name: Upload deterministic preflight receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crypto-assurance-preflight-${{ github.sha }}
+          path: target/crypto-assurance-preflight.json
+          if-no-files-found: warn
+          retention-days: 90
+
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
 
