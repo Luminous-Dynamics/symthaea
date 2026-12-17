@@ -148,6 +148,9 @@ impl Default for SemanticMemory {
 impl SemanticMemory {
     /// Create a new semantic memory with specified capacity
     pub fn new(max_entries: usize) -> Self {
+        // The ring-buffer write path uses modulo capacity. Keep the invariant
+        // explicit so a zero-capacity configuration cannot panic on first write.
+        let max_entries = max_entries.max(1);
         Self {
             entries: Vec::with_capacity(max_entries),
             max_entries,
@@ -160,10 +163,9 @@ impl SemanticMemory {
 
     /// Create with custom similarity threshold
     pub fn with_threshold(max_entries: usize, similarity_threshold: f32) -> Self {
-        Self {
-            similarity_threshold,
-            ..Self::new(max_entries)
-        }
+        let mut memory = Self::new(max_entries);
+        memory.set_similarity_threshold(similarity_threshold);
+        memory
     }
 
     /// Store a new entry in semantic memory.
@@ -262,9 +264,18 @@ impl SemanticMemory {
             return Vec::new();
         }
 
-        // Compute query magnitude for cosine similarity
-        let query_mag = query.iter().map(|x| x * x).sum::<f32>().sqrt();
-        if query_mag < 1e-10 {
+        // Compute query magnitude in f64 to avoid f32 overflow. A malformed or
+        // zero vector is a retrieval miss, never a weak semantic match.
+        if query.iter().any(|value| !value.is_finite()) {
+            self.stats.semantic_misses += 1;
+            return Vec::new();
+        }
+        let query_mag_sq = query
+            .iter()
+            .map(|value| (*value as f64) * (*value as f64))
+            .sum::<f64>();
+        let query_mag = query_mag_sq.sqrt();
+        if !query_mag.is_finite() || query_mag < 1e-10 {
             self.stats.semantic_misses += 1;
             return Vec::new();
         }
@@ -275,7 +286,15 @@ impl SemanticMemory {
             .iter()
             .enumerate()
             .filter_map(|(idx, entry)| {
-                let sim = Self::cosine_similarity(query, &entry.hdc_vector, query_mag);
+                // Invalid metadata must not flow into learning-rate modulation.
+                if !entry.prediction_error.is_finite()
+                    || entry.prediction_error < 0.0
+                    || !entry.encoding_confidence.is_finite()
+                    || !(0.0..=1.0).contains(&entry.encoding_confidence)
+                {
+                    return None;
+                }
+                let sim = Self::cosine_similarity(query, &entry.hdc_vector, query_mag)?;
                 if sim >= self.similarity_threshold {
                     Some((idx, sim))
                 } else {
@@ -455,7 +474,12 @@ impl SemanticMemory {
 
         // Phi modulation: higher Phi → wider learning range
         // Range of phi_factor: 0.5 (at Phi=0) to 1.0 (at Phi=1)
-        let phi_factor = 0.5 + current_phi.clamp(0.0, 1.0) * 0.5;
+        let bounded_phi = if current_phi.is_finite() {
+            current_phi.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        let phi_factor = 0.5 + bounded_phi * 0.5;
 
         // Final formula
         let lr = 0.5 + (weighted_error * phi_factor) as f32;
@@ -464,29 +488,43 @@ impl SemanticMemory {
 
     /// Compute cosine similarity between two vectors
     ///
-    /// Optimized version that takes pre-computed query magnitude.
+    /// Optimized cosine similarity with a pre-computed query magnitude.
+    /// Different vector dimensions are not comparable and are rejected rather
+    /// than silently truncating both vectors to their shared prefix.
     #[inline]
-    fn cosine_similarity(query: &[f32], entry: &[f32], query_mag: f32) -> f32 {
-        let min_len = query.len().min(entry.len());
-        if min_len == 0 {
-            return 0.0;
+    fn cosine_similarity(query: &[f32], entry: &[f32], query_mag: f64) -> Option<f32> {
+        if query.is_empty() || query.len() != entry.len() {
+            return None;
         }
 
         let mut dot = 0.0f64;
         let mut entry_mag_sq = 0.0f64;
 
-        for i in 0..min_len {
-            dot += query[i] as f64 * entry[i] as f64;
-            entry_mag_sq += entry[i] as f64 * entry[i] as f64;
+        for (&query_value, &entry_value) in query.iter().zip(entry.iter()) {
+            if !query_value.is_finite() || !entry_value.is_finite() {
+                return None;
+            }
+            let query_value = query_value as f64;
+            let entry_value = entry_value as f64;
+            dot += query_value * entry_value;
+            entry_mag_sq += entry_value * entry_value;
         }
 
-        let entry_mag = entry_mag_sq.sqrt() as f32;
-        let dot = dot as f32;
-        if entry_mag < 1e-10 {
-            return 0.0;
+        let entry_mag = entry_mag_sq.sqrt();
+        let denominator = query_mag * entry_mag;
+        if !entry_mag.is_finite()
+            || entry_mag < 1e-10
+            || !denominator.is_finite()
+            || denominator < 1e-20
+        {
+            return None;
         }
 
-        dot / (query_mag * entry_mag)
+        let similarity = dot / denominator;
+        if !similarity.is_finite() {
+            return None;
+        }
+        Some(similarity.clamp(-1.0, 1.0) as f32)
     }
 
     /// Get the number of entries currently stored
@@ -523,7 +561,11 @@ impl SemanticMemory {
 
     /// Set the similarity threshold for retrieval
     pub fn set_similarity_threshold(&mut self, threshold: f32) {
-        self.similarity_threshold = threshold.clamp(0.0, 1.0);
+        self.similarity_threshold = if threshold.is_finite() {
+            threshold.clamp(0.0, 1.0)
+        } else {
+            0.3
+        };
     }
 
     /// Get the current similarity threshold
@@ -706,4 +748,57 @@ mod tests {
 
         assert!((stats.hit_rate() - 0.75).abs() < 0.01);
     }
+    #[test]
+    fn zero_capacity_is_promoted_to_one_safe_slot() {
+        let mut memory = SemanticMemory::new(0);
+        assert_eq!(memory.capacity(), 1);
+        assert_eq!(memory.len(), 0);
+
+        let vector = make_hdc_vector(700, 32);
+        memory.store(vector.clone(), 0.1, None);
+        assert_eq!(memory.len(), 1);
+        assert_eq!(memory.find_similar(&vector, 1).len(), 1);
+    }
+
+    #[test]
+    fn mismatched_dimensions_are_never_compared_by_prefix() {
+        let mut memory = SemanticMemory::with_threshold(4, 0.0);
+        memory.store(vec![1.0, 0.0], 0.1, None);
+
+        // The common prefix is identical, but the representation spaces differ.
+        assert!(memory.find_similar(&[1.0, 0.0, 1.0], 1).is_empty());
+    }
+
+    #[test]
+    fn non_finite_vectors_and_metadata_fail_closed() {
+        let mut memory = SemanticMemory::new(8);
+        memory.store(vec![f32::NAN, 0.0], 0.1, None);
+        memory.store(vec![1.0, 0.0], f32::INFINITY, None);
+        memory.store(vec![1.0, 0.0], 0.1, None);
+
+        assert!(memory.find_similar(&[f32::NAN, 0.0], 8).is_empty());
+        assert_eq!(memory.find_similar(&[1.0, 0.0], 8).len(), 1);
+    }
+
+    #[test]
+    fn invalid_threshold_uses_safe_default() {
+        let mut memory = SemanticMemory::with_threshold(8, f32::NAN);
+        assert!((memory.similarity_threshold() - 0.3).abs() < f32::EPSILON);
+
+        memory.set_similarity_threshold(f32::INFINITY);
+        assert!((memory.similarity_threshold() - 0.3).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn non_finite_phi_keeps_learning_rate_finite() {
+        let mut memory = SemanticMemory::new(8);
+        let vector = make_hdc_vector(701, 32);
+        memory.store(vector.clone(), 0.2, None);
+
+        let factor =
+            memory.compute_lr_factor_phi_weighted(&vector, 1, f64::NAN, 0);
+        assert!(factor.is_finite());
+        assert!((0.5..=1.5).contains(&factor));
+    }
+
 }
