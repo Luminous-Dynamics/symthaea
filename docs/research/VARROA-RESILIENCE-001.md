@@ -158,6 +158,26 @@ A candidate marker or phenotype becomes eligible for breeding research only afte
 
 No marker alone is a selection rule. No claim of causality without functional evidence.
 
+## Eusocial GWAS design: queen, worker and colony-level effects
+
+A new 2026 *Scientific Reports* design study identifies a major methodological issue for colony-level honey-bee genetics: the phenotype is expressed by the colony, while genotype measurements may come from queens, workers, drones or pooled workers. Those sources capture different direct and indirect genetic contributions.
+
+Fikere et al. (2026), DOI https://doi.org/10.1038/s41598-026-51476-0, evaluated 432 simulated honey-bee GWAS scenarios. Their design varied sample sizes (100, 500, 1,000 and 1,600), QTL number, marker density, heritability and genotyped caste. They report that combining queen and worker components increased statistical power by over 40% in their simulation scenarios. Their results suggest sample sizes above 1,000 for many low-heritability scenarios, but these are **simulation-specific study-design findings for a honey-yield trait**, not a universal sample-size requirement or a Varroa-resistance effect estimate.
+
+The study used 1,625 worker whole-genome sequences representing 980 colonies and retained 342,491 SNP markers after quality control. Its data are linked to Dryad DOI 10.5061/dryad.j3tx95xpg, EVA project PRJEB112074 / analysis accession ERZ29311177, and the authors' code repository https://github.com/DrMulusewFikere/BeeGWAS. These resources are methodological comparators; their honey-yield phenotype does not establish Varroa-resistance biology.
+
+This changes the proposed design in five ways:
+
+1. **Separate direct and indirect effects.** Where feasible, model worker genetic effects, queen genetic effects and their covariance. Do not assume that queen genotype alone represents the colony phenotype. Worker genotype or pooled-worker data must retain sampling strategy and within-colony patriline composition.
+2. **Represent polyandry and colony structure.** Record queen lineage, mating / sire information where known, relatedness and apiary structure. The colony is the phenotype unit; individual genotypes are nested genetic contributors, not independent colony replicates.
+3. **Power the actual trait.** Before recruiting a cohort, simulate power and false-discovery rate for the planned Varroa phenotype using pilot heritability / repeatability, allele-frequency spectrum, marker density, expected polygenicity, colony relatedness, mating structure and missingness. Use the published 1,000-colony result as a reference point only.
+4. **Compare association and prediction.** Evaluate single-marker GWAS, multi-locus / mixed-model association, queen-only, worker-only and queen+worker models, plus genomic prediction (e.g. GBLUP / Bayesian genomic models where appropriate). Report discovery and prediction as distinct tasks.
+5. **Validate population transfer.** Hold out whole apiaries, seasons and genetic backgrounds. Report calibration, prediction slope, error and rank stability in each held-out stratum. Do not describe a discovery locus as a breeding predictor without independent prospective validation.
+
+For the 2025 multi-ancestry Varroa GWAS, NCBI BioProject PRJNA1083455 exposes raw sequence reads (1,623 SRA experiments and 1,514 BioSamples; NCBI reports approximately 5.96 TB). The study describes pooled DNA from 500 workers per colony across more than 1,500 colonies and three genetic backgrounds. This is a potentially valuable reproduction resource, but raw-read scale, pool design, phenotype availability, variant-build harmonization and access/compute requirements must be assessed before any acquisition or analysis. Pooled worker reads do not automatically provide individual queen genotypes or a directly identifiable queen–worker model.
+
+The key acceptance gate is not “more than 1,000 colonies” by itself. It is a preregistered, trait-specific design showing acceptable power and false-discovery control under plausible architecture, followed by independent apiary / season validation.
+
 ## Safety and stewardship constraints
 
 - Continue legal, evidence-based standard-of-care Varroa management; this programme is not a treatment guide.
