@@ -64,5 +64,5 @@ The `financing_regime` module exposes a pure-std Minsky-style unit cash-flow cla
 - Returns `UnsupportedProfile` for sovereigns, financial institutions and aggregates until their own financing/liquidity semantics are specified.
 - Does not detect criminal Ponzi fraud, classify a country/system, forecast crises or authorize policy.
 
-The current synthetic test tranche covers 26 Rust unit cases, including partial rollover/support residuals. See [MINSKY_UNIT_CASHFLOW_PROFILE_V1.md](docs/MINSKY_UNIT_CASHFLOW_PROFILE_V1.md), Symthaea [#5605](https://github.com/Luminous-Dynamics/symthaea/issues/5605) and synthetic oracle [#5607](https://github.com/Luminous-Dynamics/symthaea/issues/5607).
+The current synthetic test tranche covers 28 Rust unit cases, including partial rollover/support residuals. See [MINSKY_UNIT_CASHFLOW_PROFILE_V1.md](docs/MINSKY_UNIT_CASHFLOW_PROFILE_V1.md), Symthaea [#5605](https://github.com/Luminous-Dynamics/symthaea/issues/5605) and synthetic oracle [#5607](https://github.com/Luminous-Dynamics/symthaea/issues/5607).
 
