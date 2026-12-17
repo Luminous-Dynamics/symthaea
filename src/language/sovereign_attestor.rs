@@ -235,3 +235,76 @@ fn decode_hex(input: &str) -> Result<Vec<u8>, String> {
 
 static PROCESS_ATTESTOR: Lazy<Mutex<Option<SovereignAttestor>>> =
     Lazy::new(|| Mutex::new(None));
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn attestation_verifies_against_an_independent_trust_anchor() {
+        let attestor = SovereignAttestor::new();
+        let binary = b"reproducible compiled artifact";
+        let attestation = attestor
+            .attest("unit-test", "(set-logic QF_BV)", "Proven", Some(binary))
+            .expect("test attestation should sign");
+
+        assert!(SovereignAttestor::verify(
+            &attestation,
+            Some(binary),
+            attestor.keys.public_key()
+        ));
+
+        let other = SovereignAttestor::new();
+        assert!(!SovereignAttestor::verify(
+            &attestation,
+            Some(binary),
+            other.keys.public_key()
+        ));
+    }
+
+    #[test]
+    fn binary_bound_attestation_rejects_missing_or_modified_artifact() {
+        let attestor = SovereignAttestor::new();
+        let binary = b"artifact-v1";
+        let attestation = attestor
+            .attest("unit-test", "(assert true)", "Proven", Some(binary))
+            .expect("test attestation should sign");
+
+        assert!(!SovereignAttestor::verify(
+            &attestation,
+            None,
+            attestor.keys.public_key()
+        ));
+        assert!(!SovereignAttestor::verify(
+            &attestation,
+            Some(b"artifact-v2"),
+            attestor.keys.public_key()
+        ));
+    }
+
+    #[test]
+    fn transcript_mutations_are_rejected() {
+        let attestor = SovereignAttestor::new();
+        let mut attestation = attestor
+            .attest("unit-test", "(assert true)", "Proven", None)
+            .expect("test attestation should sign");
+
+        attestation.verdict = "NotProven".to_string();
+        assert!(!SovereignAttestor::verify(
+            &attestation,
+            None,
+            attestor.keys.public_key()
+        ));
+    }
+
+    #[test]
+    fn empty_trust_anchor_is_rejected() {
+        let attestor = SovereignAttestor::new();
+        let attestation = attestor
+            .attest("unit-test", "(assert true)", "Proven", None)
+            .expect("test attestation should sign");
+
+        assert!(!SovereignAttestor::verify(&attestation, None, &[]));
+    }
+}
