@@ -220,6 +220,14 @@ class GovernedChangeImpactTests(unittest.TestCase):
         self.assertEqual(state["surface_bond_performance_within_tested_envelope"], "UNCHANGED_BY_DECLARED_CHANGE_NOT_REQUALIFIED")
         self.assertEqual(state["paw_response_within_tested_envelope"], "INVALIDATED_REQUALIFICATION_REQUIRED")
 
+    def test_output_binds_exact_source_change_event_and_normalized_projection_separately(self):
+        result = call()
+        self.assertEqual(result["change_sha256"], hashlib.sha256(CHANGE_BYTES).hexdigest())
+        self.assertEqual(result["change_event_source_ref"], "SYNTHETIC-SOURCE-CHANGE-EVENT-001")
+        self.assertEqual(result["change_event_source_digest"], self.change["source_digest"])
+        self.assertTrue(result["normalized_change_sha256"])
+        self.assertNotEqual(result["change_sha256"], result["normalized_change_sha256"])
+
     def test_source_approval_references_are_not_claimed_authenticated(self):
         result = call()
         self.assertEqual(result["approval_evidence_status"], "DIGEST_PIN_MATCHED_REVIEW_REFERENCES_PRESENT_NOT_AUTHENTICATED")
