@@ -50,6 +50,27 @@ def valid_skill() -> dict:
                 "lineage_group": "fixture-origin-a",
             }
         ],
+        "subject_identity": {
+            "source_commit": "0123456789abcdef0123456789abcdef01234567",
+            "source_tree": "1123456789abcdef0123456789abcdef01234567",
+            "configuration_sha256": DIGEST_A,
+            "evaluation_profile_sha256": DIGEST_B,
+            "model_data_sha256": DIGEST_C,
+        },
+        "capability_ledger_binding": {
+            "claim_id": "skill/source-audit",
+            "claim_sha256": DIGEST_D,
+            "first_event_sequence": 1,
+            "last_event_sequence": 10,
+            "qualification_policy_sha256": DIGEST_A,
+            "evaluator_identity": "independent-evaluator-001",
+            "evaluator_revision": "eval-v1",
+            "event_chain_root_sha256": DIGEST_B,
+            "forecast_count": 5,
+            "resolved_count": 5,
+            "held_out_count": 3,
+            "transfer_count": 2,
+        },
         "tool_dependencies": [
             {
                 "dependency_id": "python-jsonschema",
@@ -110,7 +131,8 @@ def valid_skill() -> dict:
             "review_scope": "fixture structure and negative control behavior",
         },
         "lifecycle": {
-            "state": "trusted",
+            "state": "qualified",
+            "freshness_status": "current",
             "checked_at": "2026-12-17T13:00:00Z",
             "revocation_records": [],
             "revalidation_due_at": "2027-01-17T13:00:00Z",
