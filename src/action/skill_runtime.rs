@@ -180,7 +180,7 @@ pub struct VerifiedSkillClaimsV1 {
 /// Implementations should resolve artifact_id from an allowlisted registry,
 /// verify artifact_sha256 against its exact bytes, run the existing schema and
 /// lifecycle validators, authenticate the issuer signature, ensure issuer /
-— evaluator / verifier separation, and enforce current freshness and revocation.
+// evaluator / verifier separation, and enforce current freshness and revocation.
 /// They must also bind the artifact's declared procedure to the exact typed
 /// SkillRecipeV1 supplied here. The skill recipe itself must never supply this
 /// implementation.
@@ -366,7 +366,7 @@ pub enum SkillAdmissionError {
     InvalidRecipe(String),
     #[error("invalid qualification envelope: {0}")]
     InvalidQualification(String),
-    #[error("recipe digest mismatch: expected {expected}, envelope binds {actual}")]
+    #[error("qualification artifact digest mismatch: expected {expected}, verifier returned {actual}")]
     DigestMismatch { expected: String, actual: String },
     #[error("qualification authority rejected skill: {0}")]
     AuthorityRejected(String),
@@ -886,20 +886,34 @@ mod tests {
 
     struct TestQualificationAuthority {
         accept: bool,
+        artifact_sha256_override: Option<String>,
+    }
+
+    fn claims(reference: &SkillQualificationReferenceV1, artifact_sha256: Option<String>) -> VerifiedSkillClaimsV1 {
+        VerifiedSkillClaimsV1 {
+            artifact_sha256: artifact_sha256.unwrap_or_else(|| reference.artifact_sha256.clone()),
+            test_harness_sha256: "b".repeat(64),
+            verifier_id: "independent-fixture-verifier".into(),
+            verification_receipt_sha256: "c".repeat(64),
+            qualification_policy_sha256: "d".repeat(64),
+            evaluator_identity: "independent-fixture-evaluator".into(),
+        }
     }
 
     impl QualificationAuthority for TestQualificationAuthority {
         fn verify(
             &self,
             _recipe: &SkillRecipeV1,
-            _qualification: &SkillQualificationEnvelopeV1,
-            _now_unix_ms: u64,
-        ) -> Result<(), String> {
-            if self.accept {
-                Ok(())
-            } else {
-                Err("test authority rejected the qualification".into())
+            reference: &SkillQualificationReferenceV1,
+            now_unix_ms: u64,
+        ) -> Result<VerifiedSkillClaimsV1, String> {
+            if !self.accept {
+                return Err("test authority rejected or revoked the qualification".into());
             }
+            if now_unix_ms >= 5_000 {
+                return Err("canonical artifact is stale and requires revalidation".into());
+            }
+            Ok(claims(reference, self.artifact_sha256_override.clone()))
         }
     }
 
@@ -911,19 +925,29 @@ mod tests {
         fn verify(
             &self,
             _recipe: &SkillRecipeV1,
-            _qualification: &SkillQualificationEnvelopeV1,
-            _now_unix_ms: u64,
-        ) -> Result<(), String> {
-            if self.accept.load(std::sync::atomic::Ordering::SeqCst) {
-                Ok(())
+            reference: &SkillQualificationReferenceV1,
+            now_unix_ms: u64,
+        ) -> Result<VerifiedSkillClaimsV1, String> {
+            if self.accept.load(std::sync::atomic::Ordering::SeqCst) && now_unix_ms < 5_000 {
+                Ok(claims(reference, None))
             } else {
-                Err("test authority revoked the qualification".into())
+                Err("test authority revoked or expired the qualification".into())
             }
         }
     }
 
     fn runtime(accept: bool) -> ReadOnlySkillRuntime {
-        ReadOnlySkillRuntime::new(Arc::new(TestQualificationAuthority { accept }))
+        ReadOnlySkillRuntime::new(Arc::new(TestQualificationAuthority {
+            accept,
+            artifact_sha256_override: None,
+        }))
+    }
+
+    fn qualification_reference() -> SkillQualificationReferenceV1 {
+        SkillQualificationReferenceV1 {
+            artifact_id: "verified-skill-fixture-001".into(),
+            artifact_sha256: "a".repeat(64),
+        }
     }
 
     fn recipe(path: &str) -> SkillRecipeV1 {
@@ -985,20 +1009,24 @@ mod tests {
     }
 
     #[test]
-    fn qualification_requires_matching_digest_and_host_authority() {
+    fn qualification_reference_requires_canonical_host_authority() {
         let recipe = recipe("inputs/data.csv");
-        let qualification = qualification(&recipe);
+        let reference = qualification_reference();
         assert!(runtime(true)
-            .qualify(recipe.clone(), qualification.clone(), 100)
+            .qualify(recipe.clone(), reference.clone(), 100)
             .is_ok());
         assert!(runtime(false)
-            .qualify(recipe.clone(), qualification.clone(), 100)
+            .qualify(recipe.clone(), reference.clone(), 100)
             .is_err());
 
-        let mut mismatched = qualification;
-        mismatched.recipe_digest = "c".repeat(64);
+        let mismatched_authority = ReadOnlySkillRuntime::new(Arc::new(
+            TestQualificationAuthority {
+                accept: true,
+                artifact_sha256_override: Some("e".repeat(64)),
+            },
+        ));
         assert!(matches!(
-            runtime(true).qualify(recipe, mismatched, 100),
+            mismatched_authority.qualify(recipe, reference, 100),
             Err(SkillAdmissionError::DigestMismatch { .. })
         ));
     }
@@ -1007,11 +1035,11 @@ mod tests {
     fn recipe_rejects_parent_traversal_and_absolute_paths() {
         let authority = runtime(true);
         let traversing = recipe("../secret.txt");
-        let envelope = qualification(&traversing);
+        let envelope = qualification_reference();
         assert!(authority.qualify(traversing, envelope, 100).is_err());
 
         let mut absolute = recipe("/etc/passwd");
-        let envelope = qualification(&absolute);
+        let envelope = qualification_reference();
         assert!(authority.qualify(absolute.clone(), envelope, 100).is_err());
         absolute.steps.clear();
     }
@@ -1034,7 +1062,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
         let result = runtime(true).invoke(
             &skill,
@@ -1057,7 +1085,7 @@ mod tests {
     }
 
     #[test]
-    fn scope_dependency_and_expiry_mismatches_reject_before_read() {
+    fn scope_dependency_and_stale_artifact_mismatches_reject_before_read() {
         let sandbox = SandboxRoot::new("skill_runtime_scope").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
@@ -1149,7 +1177,7 @@ mod tests {
     }
 
     #[test]
-    fn revoked_qualification_is_rechecked_at_invocation() {
+    fn revoked_artifact_is_rechecked_at_invocation() {
         let sandbox = SandboxRoot::new("skill_runtime_revoked").unwrap();
         let recipe = recipe("inputs/data.csv");
         let accept = Arc::new(std::sync::atomic::AtomicBool::new(true));
