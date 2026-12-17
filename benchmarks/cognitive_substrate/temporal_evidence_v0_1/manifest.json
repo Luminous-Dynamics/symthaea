@@ -13,7 +13,7 @@
     "scenarios": 7,
     "queries": 10,
     "records": 24,
-    "lifecycle_events": 5
+    "lifecycle_events": 6
   },
   "time_semantics": {
     "valid_time": "Half-open interval [valid_from, valid_until); null bound means unbounded.",
