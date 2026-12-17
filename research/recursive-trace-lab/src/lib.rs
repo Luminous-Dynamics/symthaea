@@ -36,7 +36,7 @@ pub enum TraceError {
         minimum_entry: f64,
         maximum_entry: f64,
     },
-    NumericalInstability { residual: f64 },
+    NumericalInstability { residual: f64, backward_error: f64 },
     InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
     InvalidFirstHitTimeMass {
         row: usize,
@@ -106,8 +106,8 @@ impl Display for TraceError {
                 f,
                 "computed trace row {row} is invalid (sum={sum:e}, min={minimum_entry:e}, max={maximum_entry:e})"
             ),
-            Self::NumericalInstability { residual } => {
-                write!(f, "linear solve residual {residual:e} exceeds tolerance")
+            Self::NumericalInstability { residual, backward_error } => {
+                write!(f, "linear solve is numerically unstable (absolute residual={residual:e}, componentwise backward error={backward_error:e})")
             }
             Self::InvalidFirstHitDistribution { row, hit_probability, minimum_entry, maximum_entry } => write!(
                 f,
@@ -1090,6 +1090,7 @@ fn solve_linear_system(
     {
         return Err(TraceError::NumericalInstability {
             residual: max_residual,
+            backward_error: max_componentwise_backward_error,
         });
     }
 
