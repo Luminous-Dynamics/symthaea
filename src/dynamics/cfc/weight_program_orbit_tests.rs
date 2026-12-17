@@ -282,6 +282,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
 
     let mut transported_successes = 0usize;
     let mut canonicalized_successes = 0usize;
+    let mut identity_direct_successes = 0usize;
     let mut raw_coordinate_trials = 0usize;
     let mut raw_coordinate_mismatches = 0usize;
     let mut random_control_trials = 0usize;
@@ -342,6 +343,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             let identity_error = max_output_error(
                 &expected, &outputs(&identity_edit.network, &inputs, &dts));
             assert!(identity_error < 5e-6, "identity-orbit edit mismatch: {identity_error}");
+            identity_direct_successes += 1;
         } else {
             // The existing activation-signature/canonicalization route must give
             // the same edit result, but only after proving correspondence.
@@ -368,8 +370,8 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             let canonical_error = max_output_error(&expected, &outputs(&canonical_edit.network, &inputs, &dts));
             assert!(canonical_error < 5e-6,
                 "canonicalize-then-edit must match transported edit; permutation={permutation:?}, error={canonical_error}");
+            canonicalized_successes += 1;
         }
-        canonicalized_successes += 1;
 
         // Negative control: reuse the raw source coordinate without transporting
         // it. It is only valid where the permutation fixes coordinate zero.
@@ -402,7 +404,8 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
     }
 
     assert_eq!(transported_successes, 24);
-    assert_eq!(canonicalized_successes, 24);
+    assert_eq!(canonicalized_successes, 23);
+    assert_eq!(identity_direct_successes, 1);
     assert_eq!(raw_coordinate_trials, 18);
     assert!(raw_coordinate_mismatches >= 12,
         "raw coordinate reuse should fail on most nontrivial permutations");
@@ -412,7 +415,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         "matched-sparsity random edits should rarely reproduce the transported edit");
 
     println!(
-        "WSP-S4-ORBIT: permutations=24 transported={transported_successes} canonicalized={canonicalized_successes} receipts={} raw_mismatches={raw_coordinate_mismatches}/{raw_coordinate_trials} random_mismatches={random_control_mismatches}/{random_control_trials} no_edit_distance={no_edit_distance:.8}", candidate_evidence_receipts.len()
+        "WSP-S4-ORBIT: permutations=24 pre_edit=24 transported={transported_successes} canonicalized={canonicalized_successes} identity_direct={identity_direct_successes} receipts={} raw_mismatches={raw_coordinate_mismatches}/{raw_coordinate_trials} random_mismatches={random_control_mismatches}/{random_control_trials} no_edit_distance={no_edit_distance:.8}", candidate_evidence_receipts.len()
     );
 }
 
