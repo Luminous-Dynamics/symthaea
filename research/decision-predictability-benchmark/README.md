@@ -437,7 +437,7 @@ where the conditioning key is the exact ordered observation prefix and channel. 
 
 The existing `EvaluatorWorld`, `evaluate_candidate`, and one-step probe-EVSI paths are unchanged. This is a primitive for a later history-conditional sequential-EVSI adapter, not a second scheduler.
 
-Focused tests cover copied-report double-counting, a genuinely fresh conditional probe, missing-prefix rejection, duplicate keys, per-state normalization, impossible sequences, order sensitivity, and long-history log-space stability.
+Focused Rust tests cover copied-report double-counting, a genuinely fresh conditional probe, shared-noise dependence, missing-prefix rejection, duplicate keys, per-state normalization, impossible sequences, order sensitivity, and long-history log-space stability. The Python standard-library reference tests and frozen shared-noise sweep are run in the focused workflow.
 
 Run the standalone checks:
 
