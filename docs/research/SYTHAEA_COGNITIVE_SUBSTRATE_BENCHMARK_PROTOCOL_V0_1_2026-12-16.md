@@ -347,3 +347,53 @@ The competitive strategy is not to claim a win based on a local memory score aga
 - Publish raw task-level outputs where licensing and privacy permit.
 - Retain failed experiments and retractions.
 - Promote a benchmark from design to runnable only when the harness, dataset, scorer, and reproduction path exist.
+
+
+## Industry and research snapshot — 2026-12-17
+
+This is a dated orientation snapshot, not a normalized leaderboard. The numbers below come from different datasets and protocols and must not be collapsed into a single rank.
+
+### Agent memory
+
+- **LongMemEval-S:** vendor-published results commonly report scores in the low-to-mid 90% range, but there is no official cross-vendor leaderboard as of 2026-12-15. Published values can differ in reader model, prompting, aggregation (single run vs. multiple attempts), and which split is scored. Treat them as claims to reproduce, not as a single ground-truth SOTA number. See the [December 2026 leaderboard survey](https://aiagentmemory.org/articles/agent-memory-leaderboard/).
+- **LongMemEval-V2:** the benchmark evaluates memory over multimodal web-agent trajectories using an insert/query interface and a fixed downstream reader; answer accuracy and query latency are both reported. The project page reports AgentRunbook-C at 74.9% on its Small setting and 70.1% on Medium in the displayed configuration, with reported query latencies of 108.3 s and 139.9 s respectively. This is a different benchmark from LongMemEval-S and must not be ranked against it. See the [official benchmark page](https://xiaowu0162.github.io/longmemeval-v2/).
+- **Beyond Recall (2026-12-11 preprint):** 1,163 trajectories, 23,775 timestamped sessions, 1,269 QA pairs and evidence spanning images, multi-page PDFs and videos. The authors report that complete evidence access averages 70.0% while answer accuracy on those cases averages 40.7%; no one evaluated method leads every task family. The central implication is to measure evidence access and evidence use separately. See [the paper](https://arxiv.org/abs/2612.18117).
+
+### Recurrent and fast-weight sequence mechanisms
+
+- **Gated DeltaNet-2:** the authors report matched experiments at 1.3B parameters and 100B training tokens. On the reported recurrent RULER multi-key NIAH setting, Gated DeltaNet-2 scores 37.8 versus 18.0 for Mamba-3 MIMO; in the hybrid setting, 48.0 versus 46.6. These are author-reported, paper-specific results, not an independent reproduction. The official implementation declares a non-commercial license, so keep it as a research comparator unless product licensing is cleared. See the [official results and code](https://github.com/NVlabs/GatedDeltaNet-2).
+
+### Adaptive model and tool routing
+
+- **Switchcraft (Microsoft Research):** its October 2026 paper/project snapshot reports 78.3% tool-call answer accuracy versus 75.6% for the best individual model, 59% lower inference cost, 86.4% routing accuracy when correct abstentions count, and 16.7 ms p99 routing latency on a T4. The paper's held-out benchmark design and in-distribution split details must be retained when comparing; this does not imply equivalent performance on arbitrary Symthaea tasks. See [Microsoft Research's project summary](https://www.microsoft.com/en-us/research/project/switchcraft-model-routing-for-agentic-ai/).
+
+### World models and interactive utility
+
+- The 2026 world-model benchmark survey catalogs 130 benchmarks across visual/temporal quality, state consistency, long-horizon memory, physical plausibility, causal reasoning, control fidelity and functional utility. Its snapshot contains 124 open-loop evaluation tracks and 17 closed-loop interaction tracks (categories overlap). Only 15 benchmarks target functional utility. This indicates a broad evaluation gap: plausible prediction is not the same as useful control or successful planning. Symtropy experiments should therefore include closed-loop task success, intervention outcomes and constraint violations, not only next-state prediction. See the [survey and benchmark explorer](https://world-model-benchmarks.github.io/).
+
+### Continual learning and memory policy
+
+- **Memory-Centric Continual Learning for AI Agents (2026-10-21):** argues that memory should be evaluated by the effect of accumulated experience on future behaviour. It proposes a two-loop design: an inner loop updates memory state while an outer loop improves the memory-management policy based on task feedback; its evaluation emphasizes retention under interference, adaptation to change and transfer. This gives Symthaea a concrete falsifiable target beyond recall. See [the paper](https://arxiv.org/abs/2610.29357).
+
+## Competitive qualification targets for Symthaea
+
+The following are proposed targets, not achieved results. Always run the official pinned harness and a same-reader baseline.
+
+| Evaluation lane | First qualification gate | Stretch target |
+|---|---|---|
+| Temporal Evidence Memory (STEM v0.1) | 100% deterministic fixture correctness; zero future-knowledge leakage; zero unsupported answers on unknown/contested cases | Expand to 1,000+ held-out generated scenarios with at least 95% exact supported-answer accuracy and at most 0.5% unsupported assertions |
+| LongMemEval-S | Reproduce a published baseline with exact reader, split, prompt and aggregation | Exceed 95% under the same pinned protocol while preserving calibration and evidence-set precision |
+| LongMemEval-V2 | Reproduce the official AgentRunbook-C/reader configuration and report Small + Medium separately | Exceed 75% Small and 70% Medium, then target 80% on both without a coding-agent memory gatherer costing minutes per query |
+| Beyond Recall | Run the official harness with a fixed multimodal reader; report each of 11 tasks and separate evidence access from answer accuracy | Improve strict answer accuracy by at least 10 absolute percentage points over the strongest same-backbone baseline without reducing PDF/video task performance |
+| RULER / memory editing | Match the recurrent model, context, state size and tokenizer; test multi-key recall after overwrite/interference | Exceed the best available compatible recurrent baseline on multi-key recall and edit isolation at equal state/compute budgets |
+| Adaptive routing | Compare fixed-best-model, fixed-small-model, heuristic router and learned router on identical tool-call tasks | Match or beat 78.3% answer accuracy while reducing inference cost; target p99 router overhead below 20 ms on the same class of hardware |
+| Symtropy closed-loop world tasks | Establish deterministic simulator oracle, held-out parameter regimes and no-model baseline | Improve task success and intervention accuracy without increasing hard-constraint violations; publish transfer and model-mismatch recovery separately |
+
+Do not interpret the stretch targets as directly comparable across unlike harnesses. For every published result, pin dataset hash, harness commit, model/checkpoint hash, prompt hash, context budget, memory-policy version, tool permissions, retry policy, hardware, runtime, cost and per-task results. Separate:
+- **model capability** from **agent/harness capability**;
+- **retrieval recall** from **answer correctness**;
+- **open-loop prediction** from **closed-loop utility**;
+- **simulation truth** from **physical measurement**;
+- **reported claims** from **independently reproduced results**.
+
+The competitive strategy is not to maximize one aggregate accuracy number. It is to build a Pareto frontier across correctness, evidence fidelity, abstention risk, adaptation, latency, memory footprint, energy and total task cost. Symthaea only claims superiority where a pinned, matched experiment demonstrates it.
