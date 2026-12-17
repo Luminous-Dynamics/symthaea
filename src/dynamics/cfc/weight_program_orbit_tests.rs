@@ -110,6 +110,7 @@ fn one_coordinate_edit(
     coordinate: usize,
     delta: f32,
     hypothesis: &str,
+    evidence_receipt_id: &str,
 ) -> WeightProgram {
     WeightProgram {
         format_version: 1,
@@ -118,7 +119,7 @@ fn one_coordinate_edit(
         base_model_digest: snapshot.model_digest.clone(),
         target_specification_digest: digest('d'),
         fault_hypothesis_ids: vec![hypothesis.to_owned()],
-        evidence_receipt_ids: vec!["receipt:s4-orbit-frozen-evidence-v1".to_owned()],
+        evidence_receipt_ids: vec![evidence_receipt_id.to_owned()],
         max_changed_parameters: 1,
         max_total_l2_delta: 10.0,
         max_abs_delta: 10.0,
@@ -128,6 +129,36 @@ fn one_coordinate_edit(
             values: vec![delta],
         }],
     }
+}
+
+/// Bind the frozen functional evidence to both model representations and the
+/// exact permutation transport. Raw/random controls reuse this receipt so that
+/// their only changed factor is the edited coordinate.
+fn permutation_evidence_receipt_id(
+    source_model_digest: &str,
+    candidate_model_digest: &str,
+    architecture_digest: &str,
+    manifest_digest: &str,
+    probe_digest: &str,
+    permutation: &[usize],
+) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"symthaea-wsp-s4-permutation-evidence-v1\\0");
+    for value in [
+        source_model_digest,
+        candidate_model_digest,
+        architecture_digest,
+        manifest_digest,
+        probe_digest,
+    ] {
+        hasher.update(&(value.len() as u64).to_le_bytes());
+        hasher.update(value.as_bytes());
+    }
+    hasher.update(&(permutation.len() as u64).to_le_bytes());
+    for coordinate in permutation {
+        hasher.update(&(*coordinate as u64).to_le_bytes());
+    }
+    format!("receipt:s4:{}", hasher.finalize().to_hex())
 }
 
 fn all_s4_permutations() -> Vec<Vec<usize>> {
@@ -220,17 +251,29 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
     let source_snapshot = cfc_weight_model_snapshot(&source, task_digest.clone()).expect("source snapshot");
     let tau = group_values(&source_snapshot, CfCWeightGroupId::CellTimeConstant { cell: 0 });
     let delta = tau[0] * 0.2;
-    let source_program = one_coordinate_edit(&source_snapshot, 0, delta, "fault:source-unit-zero-timescale");
-    let source_candidate = materialize_cfc_weight_program(&source, task_digest.clone(), &source_program)
-        .expect("source-coordinate candidate");
     let (inputs, dts) = inputs_and_dts();
-    let expected = outputs(&source_candidate.network, &inputs, &dts);
-    let no_edit = outputs(&source, &inputs, &dts);
-    let no_edit_distance = max_output_error(&expected, &no_edit);
-
     let probes = inputs.iter().zip(&dts)
         .map(|(input, dt)| CfCFunctionalProbe { input: input.to_vec(), dt: *dt })
         .collect::<Vec<_>>();
+    let source_signatures = cfc_hidden_unit_activation_signatures(&source, 0, &probes)
+        .expect("source functional signatures");
+    assert_eq!(source_signatures.model_digest, source_snapshot.model_digest);
+    let identity_permutation = (0..HIDDEN).collect::<Vec<_>>();
+    let source_evidence_receipt = permutation_evidence_receipt_id(
+        &source_signatures.model_digest,
+        &source_signatures.model_digest,
+        &source_signatures.architecture_digest,
+        &source_signatures.manifest_digest,
+        &source_signatures.probe_digest,
+        &identity_permutation,
+    );
+    let source_program = one_coordinate_edit(
+        &source_snapshot, 0, delta, "fault:source-unit-zero-timescale", &source_evidence_receipt);
+    let source_candidate = materialize_cfc_weight_program(&source, task_digest.clone(), &source_program)
+        .expect("source-coordinate candidate");
+    let expected = outputs(&source_candidate.network, &inputs, &dts);
+    let no_edit = outputs(&source, &inputs, &dts);
+    let no_edit_distance = max_output_error(&expected, &no_edit);
     let permutations = all_s4_permutations();
     assert_eq!(permutations.len(), 24, "all elements of S4 must be covered");
 
@@ -247,12 +290,26 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             .expect("permuted model snapshot");
         assert_eq!(permuted_snapshot.architecture_digest, source_snapshot.architecture_digest);
         assert_eq!(permuted_snapshot.manifest_digest, source_snapshot.manifest_digest);
+        let candidate_signatures = cfc_hidden_unit_activation_signatures(&permuted, 0, &probes)
+            .expect("candidate functional signatures");
+        assert_eq!(candidate_signatures.probe_digest, source_signatures.probe_digest);
+        assert_eq!(candidate_signatures.model_digest, permuted_snapshot.model_digest);
 
-        // Correctly transport source coordinate 0 into the candidate's coordinates.
+        // The frozen probe evidence is rebound to the exact source/candidate pair
+        // and the known coordinate transport. Every control below reuses it.
         let inverse = inverse_permutation(permutation);
         let mapped_coordinate = inverse[0];
+        let candidate_evidence_receipt = permutation_evidence_receipt_id(
+            &source_signatures.model_digest,
+            &candidate_signatures.model_digest,
+            &candidate_signatures.architecture_digest,
+            &candidate_signatures.manifest_digest,
+            &candidate_signatures.probe_digest,
+            permutation,
+        );
         let transported_program = one_coordinate_edit(
-            &permuted_snapshot, mapped_coordinate, delta, "fault:transported-source-unit-zero");
+            &permuted_snapshot, mapped_coordinate, delta, "fault:transported-source-unit-zero",
+            &candidate_evidence_receipt);
         let transported = materialize_cfc_weight_program(&permuted, task_digest.clone(), &transported_program)
             .expect("transported-coordinate candidate");
         let transported_error = max_output_error(&expected, &outputs(&transported.network, &inputs, &dts));
@@ -275,10 +332,6 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         } else {
             // The existing activation-signature/canonicalization route must give
             // the same edit result, but only after proving correspondence.
-            let source_signatures = cfc_hidden_unit_activation_signatures(&source, 0, &probes)
-                .expect("source functional signatures");
-            let candidate_signatures = cfc_hidden_unit_activation_signatures(&permuted, 0, &probes)
-                .expect("candidate functional signatures");
             let alignment = align_cfc_hidden_unit_signatures(&source_signatures, &candidate_signatures)
                 .expect("functional hidden-unit correspondence");
             assert_eq!(alignment.source_to_candidate, inverse,
@@ -310,7 +363,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         if mapped_coordinate != 0 {
             raw_coordinate_trials += 1;
             let raw_program = one_coordinate_edit(
-                &permuted_snapshot, 0, delta, "negative:raw-coordinate-reuse");
+                &permuted_snapshot, 0, delta, "negative:raw-coordinate-reuse", &candidate_evidence_receipt);
             let raw = materialize_cfc_weight_program(&permuted, task_digest.clone(), &raw_program)
                 .expect("raw-coordinate negative control");
             let raw_error = max_output_error(&expected, &outputs(&raw.network, &inputs, &dts));
@@ -325,7 +378,8 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         assert_ne!(random_coordinate, mapped_coordinate);
         random_control_trials += 1;
         let random_program = one_coordinate_edit(
-            &permuted_snapshot, random_coordinate, delta, "negative:random-matched-sparsity");
+            &permuted_snapshot, random_coordinate, delta, "negative:random-matched-sparsity",
+            &candidate_evidence_receipt);
         let random = materialize_cfc_weight_program(&permuted, task_digest.clone(), &random_program)
             .expect("random matched-sparsity control");
         let random_error = max_output_error(&expected, &outputs(&random.network, &inputs, &dts));
