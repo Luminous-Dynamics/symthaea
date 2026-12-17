@@ -97,6 +97,12 @@ class PdomTraceInteropTests(unittest.TestCase):
         with self.assertRaisesRegex(AdapterError,"volumetric_flow_basis_required"):
             normalize_trace_bytes((DATA/"traces"/"synthetic_a_telemetry.json").read_bytes(),json.dumps(profile).encode())
 
+    def test_unhashable_flow_basis_fails_closed(self):
+        profile=json.loads((DATA/"profiles"/"synthetic_a_v0_1.json").read_text())
+        profile["mappings"][1]["volume_basis"]={"basis":["actual_at_meter"]}
+        with self.assertRaisesRegex(AdapterError,"volumetric_flow_basis_required"):
+            normalize_trace_bytes((DATA/"traces"/"synthetic_a_telemetry.json").read_bytes(),json.dumps(profile).encode())
+
     def test_conversion_declaration_is_not_claimed_verified(self):
         self.assertEqual(load_case("b")[0]["conversion_validation_status"],"declared_mapping_not_independently_verified")
 
