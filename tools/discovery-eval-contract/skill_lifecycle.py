@@ -113,6 +113,15 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
             errors.append("qualified skill requires every negative control to pass")
         if skill.get("transfer", {}).get("status") != "qualified":
             errors.append("qualified skill requires held-out transfer.status=qualified")
+        if not skill.get("test_suite", {}).get("test_harness_sha256"):
+            errors.append("qualified skill requires a pinned test_harness_sha256")
+        if any(not item.get("last_checked_at") for item in skill.get("source_lineage", [])):
+            errors.append("qualified skill requires last_checked_at for every source")
+        if any(not step.get("failure_handling") for step in skill.get("procedure", [])):
+            errors.append("qualified skill requires failure_handling on every procedure step")
+        transfer_evaluator = skill.get("transfer", {}).get("independent_evaluator_id")
+        if not transfer_evaluator or transfer_evaluator == issuer_id:
+            errors.append("qualified skill transfer evaluator must be present and distinct from issuer")
         minimum_resolved = ledger_binding.get("minimum_resolved", 1)
         minimum_held_out = ledger_binding.get("minimum_held_out", 1)
         if ledger_binding.get("resolved_count", 0) < minimum_resolved:
