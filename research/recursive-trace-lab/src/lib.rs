@@ -1036,6 +1036,7 @@ where
 
         let mut transient_kernel = vec![vec![0.0; r]; r];
         let mut absorption_kernel = vec![vec![0.0; m]; r];
+        let mut non_arrival_absorption_probabilities = vec![0.0; r];
         for (row, &state) in transient_states.iter().enumerate() {
             for next_state in 0..n {
                 let probability = self.transitions[state][next_state];
@@ -1043,6 +1044,8 @@ where
                     absorption_kernel[row][column] += probability;
                 } else if let Some(column) = transient_index[next_state] {
                     transient_kernel[row][column] += probability;
+                } else {
+                    non_arrival_absorption_probabilities[row] += probability;
                 }
             }
         }
@@ -1076,6 +1079,7 @@ where
             transient_states,
             transient_kernel,
             absorption_kernel,
+            non_arrival_absorption_probabilities,
             time_zero_probabilities,
             one_step_target_probabilities,
             initial_transient_probabilities,
@@ -1241,6 +1245,9 @@ pub struct FirstHitPhaseType<S> {
     pub transient_kernel: Vec<Vec<f64>>,
     /// B = P[R,V], preserving caller-supplied target order.
     pub absorption_kernel: Vec<Vec<f64>>,
+    /// C[r] = P(r,U), the probability of entering the set U of states that
+    /// cannot reach the target from each transient state r.
+    pub non_arrival_absorption_probabilities: Vec<f64>,
     /// First-hit mass at t=0 for starts already in the target.
     pub time_zero_probabilities: Vec<Vec<f64>>,
     /// Direct first-hit mass at t=1 from every non-target base state.
@@ -1739,6 +1746,10 @@ mod tests {
         assert!((phase.transient_kernel[0][0] - 0.5).abs() < 1.0e-12);
         assert!((phase.absorption_kernel[0][0] - 0.25).abs() < 1.0e-12);
         assert!((phase.immediate_non_arrival_probability[0] - 0.25).abs() < 1.0e-12);
+        assert!((phase.non_arrival_absorption_probabilities[0] - 0.25).abs() < 1.0e-12);
+        assert!((phase.transient_kernel[0][0]
+            + phase.absorption_kernel[0][0]
+            + phase.non_arrival_absorption_probabilities[0] - 1.0).abs() < 1.0e-12);
         assert!((phase.eventual_non_arrival_probability[0] - 0.5).abs() < 1.0e-12);
 
         for time in 0..=5 {
