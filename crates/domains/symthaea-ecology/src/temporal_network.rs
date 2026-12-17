@@ -404,6 +404,74 @@ pub struct TemporalNetworkDelta {
     pub coverage_after: SurveyCoverage,
 }
 
+fn parse_utc_timestamp(value: &str) -> Option<i64> {
+    // Canonical v1 representation: YYYY-MM-DDTHH:MM:SSZ.
+    // Fixed-width whole-second timestamps avoid lexical-order traps caused by
+    // variable fractional precision and make ordering deterministic.
+    let bytes = value.as_bytes();
+    if bytes.len() != 20
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+        || bytes[19] != b'Z'
+    {
+        return None;
+    }
+    let parse = |range: std::ops::Range<usize>| -> Option<i64> {
+        let mut result = 0i64;
+        for byte in &bytes[range] {
+            if !byte.is_ascii_digit() {
+                return None;
+            }
+            result = result * 10 + i64::from(byte - b'0');
+        }
+        Some(result)
+    };
+    let year = parse(0..4)?;
+    let month = parse(5..7)?;
+    let day = parse(8..10)?;
+    let hour = parse(11..13)?;
+    let minute = parse(14..16)?;
+    let second = parse(17..19)?;
+
+    if !(1..=12).contains(&month)
+        || !(0..=23).contains(&hour)
+        || !(0..=59).contains(&minute)
+        || !(0..=59).contains(&second)
+    {
+        return None;
+    }
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let days_in_month = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day < 1 || day > days_in_month {
+        return None;
+    }
+
+    // Howard Hinnant's civil-date conversion: days since 1970-01-01.
+    let adjusted_year = year - if month <= 2 { 1 } else { 0 };
+    let era = if adjusted_year >= 0 {
+        adjusted_year
+    } else {
+        adjusted_year - 399
+    } / 400;
+    let year_of_era = adjusted_year - era * 400;
+    let shifted_month = month + if month > 2 { -3 } else { 9 };
+    let day_of_year = (153 * shifted_month + 2) / 5 + day - 1;
+    let day_of_era = year_of_era * 365 + year_of_era / 4 - year_of_era / 100
+        + day_of_year;
+    let days_since_epoch = era * 146_097 + day_of_era - 719_468;
+
+    Some(days_since_epoch * 86_400 + hour * 3_600 + minute * 60 + second)
+}
+
 /// Validate semantic invariants that cannot be expressed by the wire schema.
 pub fn validate_snapshot(
     snapshot: &TemporalNetworkSnapshot,
@@ -446,12 +514,11 @@ pub fn validate_snapshot(
     {
         return Err(SnapshotValidationError::InvalidTimeInterval);
     }
-    // v1 wire timestamps are canonical UTC RFC 3339 values ending in Z.
-    // Under that representation, lexical order is chronological order.
-    if !snapshot.time_window.start_utc.ends_with('Z')
-        || !snapshot.time_window.end_utc.ends_with('Z')
-        || snapshot.time_window.start_utc >= snapshot.time_window.end_utc
-    {
+    let start_seconds = parse_utc_timestamp(&snapshot.time_window.start_utc)
+        .ok_or(SnapshotValidationError::InvalidTimeWindow)?;
+    let end_seconds = parse_utc_timestamp(&snapshot.time_window.end_utc)
+        .ok_or(SnapshotValidationError::InvalidTimeWindow)?;
+    if start_seconds >= end_seconds {
         return Err(SnapshotValidationError::InvalidTimeWindow);
     }
 
@@ -1094,6 +1161,20 @@ mod tests {
         invalid.time_window.end_utc = "2026-10-02T00:00:00+02:00".to_owned();
         assert_eq!(
             validate_snapshot(&invalid),
+            Err(SnapshotValidationError::InvalidTimeWindow)
+        );
+    }
+
+    #[test]
+    fn utc_timestamp_parser_accepts_leap_day_and_rejects_invalid_dates() {
+        let mut valid = snapshot();
+        valid.time_window.start_utc = "2024-02-29T23:59:59Z".to_owned();
+        valid.time_window.end_utc = "2024-03-01T00:00:00Z".to_owned();
+        assert!(validate_snapshot(&valid).is_ok());
+
+        valid.time_window.start_utc = "2026-02-29T00:00:00Z".to_owned();
+        assert_eq!(
+            validate_snapshot(&valid),
             Err(SnapshotValidationError::InvalidTimeWindow)
         );
     }
