@@ -10,8 +10,6 @@
 //! Uses 16,384D HDC holographic cell state encoding and O(1) CfC closed-form
 //! temporal jumps to predict cell behavior from 1 hour to 9 months.
 //!
-//! The crate contains computational models and planning tools; a simulated
-//! biological process is not itself a validated biological intervention.
 
 mod anatomical_compiler;
 pub mod bioelectric;
