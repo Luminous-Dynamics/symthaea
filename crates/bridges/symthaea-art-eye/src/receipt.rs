@@ -111,6 +111,15 @@ impl RasterReceiptContext {
     }
 }
 
+/// SHA-256 of the SceneNode's serde_json byte representation for this schema/build.
+/// This binds the scene used by Art Eye's perceptual feature extractor; it does not
+/// prove that a caller-supplied SVG was rendered from that scene.
+pub fn scene_sha256(scene: &symthaea_canvas::SceneNode) -> Result<String, RasterReceiptError> {
+    let serialized = serde_json::to_vec(scene)
+        .map_err(|error| RasterReceiptError::Serialization(error.to_string()))?;
+    Ok(sha256_hex(&serialized))
+}
+
 /// Versioned, serializable receipt for one rasterized SVG artifact.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct RasterReceiptV1 {
@@ -257,6 +266,7 @@ pub enum RasterReceiptError {
     InvalidProfile(&'static str),
     InvalidContextDigest(&'static str),
     InvalidContextValue(&'static str),
+    SceneDigestMismatch,
     UnsupportedSchema,
     RendererIdentityMismatch,
     InvalidReceiptDigest,
@@ -276,6 +286,7 @@ impl fmt::Display for RasterReceiptError {
             Self::InvalidProfile(message) => write!(f, "invalid rasterization profile: {message}"),
             Self::InvalidContextDigest(field) => write!(f, "invalid context digest: {field}"),
             Self::InvalidContextValue(field) => write!(f, "invalid context value: {field}"),
+            Self::SceneDigestMismatch => write!(f, "declared scene digest does not match the perceived SceneNode"),
             Self::UnsupportedSchema => write!(f, "unsupported raster receipt schema"),
             Self::RendererIdentityMismatch => write!(f, "renderer identity mismatch"),
             Self::InvalidReceiptDigest => write!(f, "invalid receipt digest field"),
