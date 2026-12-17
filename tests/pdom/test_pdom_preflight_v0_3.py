@@ -87,6 +87,12 @@ class PdomV03Tests(unittest.TestCase):
     def test_superiority_requires_cebstat(self):
         p=base(); p["claim_ceiling"]["claim_class"]="superiority"
         self.assertEqual(evaluate(p)[0],"BLOCKED")
+    def test_invalid_dependency_shape_blocks_without_crashing(self):
+        p=pfas(); p["process_chain"]["stages"][1]["depends_on"]=None
+        disposition,reasons=evaluate(p)
+        self.assertEqual(disposition,"BLOCKED")
+        self.assertIn("stage_1_depends_on_must_be_array",reasons)
+
     def test_pfas_result_state_mismatch_rejected(self):
         p=pfas(); p["process_chain"]["result_state_ref"]="wrong"
         self.assertEqual(evaluate(p)[0],"REJECTED")

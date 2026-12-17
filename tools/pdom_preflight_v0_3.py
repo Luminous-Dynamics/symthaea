@@ -72,12 +72,14 @@ def _chain(chain: dict) -> tuple[list[str],list[str]]:
             if not _text(s.get(field)): blocked.append(f"stage_{i}_{field}_missing")
         if not _list(s.get("input_state_refs")): blocked.append(f"stage_{i}_input_state_refs_missing")
         if not isinstance(s.get("depends_on",[]),list): blocked.append(f"stage_{i}_depends_on_must_be_array")
+        elif any(not _text(dep) for dep in s.get("depends_on",[])): rejected.append(f"stage_{i}_dependency_ref_must_be_nonempty_string")
     if len(ids)!=len(stages):
         return blocked,rejected
     counts=Counter(ids)
     if any(n>1 for n in counts.values()): rejected.append("duplicate_process_stage_id")
     outs=[s.get("output_state_ref") for s in stages]
-    if len(outs)!=len(set(outs)): rejected.append("duplicate_process_output_state_ref")
+    if any(not _text(x) for x in outs): blocked.append("process_stage_output_state_ref_missing_or_invalid")
+    elif len(outs)!=len(set(outs)): rejected.append("duplicate_process_output_state_ref")
     known=set(ids); byid={s["stage_id"]:s for s in stages}
     for s in stages:
         sid=s["stage_id"]; deps=s.get("depends_on",[]); inputs=s.get("input_state_refs",[])
@@ -94,8 +96,11 @@ def _chain(chain: dict) -> tuple[list[str],list[str]]:
         if node in visiting: return True
         if node in visited: return False
         visiting.add(node)
-        for dep in byid[node].get("depends_on",[]):
-            if dep in known and visit(dep): return True
+        deps=byid[node].get("depends_on",[])
+        if not isinstance(deps,list):
+            visiting.remove(node); visited.add(node); return False
+        for dep in deps:
+            if _text(dep) and dep in known and visit(dep): return True
         visiting.remove(node); visited.add(node); return False
     if any(visit(sid) for sid in ids if sid not in visited):
         rejected.append("process_chain_dependency_cycle")
