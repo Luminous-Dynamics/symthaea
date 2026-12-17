@@ -46,6 +46,7 @@ cargo run --example color_chain
 python3 scripts/verify_handoff.py
 python3 scripts/property_oracle.py
 python3 scripts/verify_approximate_quotient.py
+python3 scripts/verify_first_hit_time_distribution.py
 python3 scripts/compositional_handoff_transfer.py --seeds 500
 python3 scripts/closed_loop_competence_gap.py --seeds 500
 python3 scripts/synthetic_switching_frames.py
