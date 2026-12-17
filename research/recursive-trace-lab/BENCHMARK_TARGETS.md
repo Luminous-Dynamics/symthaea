@@ -34,11 +34,11 @@ Scale the exact-rational property tests from 250 to 10,000 seeded small kernels 
 
 ### Numerical targets
 
-- Track backward residual normalized by (|A||x|+|b|), not only absolute residual.
+- Track maximum componentwise backward error max_ij |(Ax-b)_ij| / (sum_k |A_ik||x_kj| + |b_ij|), as well as absolute residual.
 - Estimate conditioning (or a conservative proxy) and distinguish singularity from poor conditioning.
 - For well-conditioned double-precision cases, target backward error (\le 10^{-12}); for near-singular cases, report error bounds / precision loss and fail closed when results cannot be trusted.
 - Differential-test dense reference, optimized dense (e.g. faer/nalgebra), sparse and iterative solvers against exact rational fixtures and each other.
-- Never call a pivot magnitude a condition number.
+- Never call a pivot magnitude a condition number; a reciprocal condition estimate must be independently validated.
 
 ### Performance suite
 
@@ -256,3 +256,13 @@ scripts/verify_handoff_composition.py.
 Do not add error terms from different abstractions unless the typed mappings
 and metrics are compatible. A block-path approximation bound is not
 automatically a first-hit or control-value bound. See HANDOFF_COMPOSITION.md.
+
+
+## 11. Numerical diagnostics update
+
+The solver now reports maximum componentwise normalized backward error in
+addition to absolute residual and minimum absolute pivot. A linear-solve test
+checks a known 2x2 system. The pivot is explicitly not a condition estimate;
+forward error remains unbounded by the current diagnostics when the matrix is
+ill-conditioned. See NUMERICAL_DIAGNOSTICS.md for the exact metric, caveats,
+and next requirements.
