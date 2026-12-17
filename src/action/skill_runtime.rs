@@ -1169,12 +1169,10 @@ mod tests {
         let authority = runtime(true);
         let traversing = recipe("../secret.txt");
         let reference = qualification_reference();
-        assert!(authority.qualify(traversing, reference, 100).is_err());
+        assert!(authority.qualify(traversing, reference.clone(), 100).is_err());
 
-        let mut absolute = recipe("/etc/passwd");
-        let envelope = qualification_reference();
-        assert!(authority.qualify(absolute.clone(), reference, 100).is_err());
-        absolute.steps.clear();
+        let absolute = recipe("/etc/passwd");
+        assert!(authority.qualify(absolute, reference, 100).is_err());
     }
 
     #[test]
