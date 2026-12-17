@@ -116,7 +116,7 @@ A covariate can affect both the ecological process and detectability. For exampl
 
 Do not treat a weather station several kilometres away as measured flower-level exposure without a justified spatial/temporal linkage and uncertainty.
 
-## 5. Benchmark task and scenario suite
+## 6. Benchmark task and scenario suite
 
 The synthetic oracle must separate hidden ecological truth from the observation model. Model inputs contain only simulated observations and declared covariates; evaluator-only truth is kept behind the observation firewall.
 
@@ -135,7 +135,7 @@ The synthetic oracle must separate hidden ecological truth from the observation 
 
 Include null and adversarial cases: duplicated frames, unassessed dyads, blank/no-visitor periods, false taxon labels, missing survey effort and unequal replicate counts.
 
-## 6. Reference model ladder
+## 7. Reference model ladder
 
 - **B0 — raw observed adjacency:** binary records, no detection adjustment. Retain as the descriptive baseline, not latent truth.
 - **B1 — effort/coverage-standardized observed network:** explicit sampled pairs, survey effort and observation coverage. This does not fully correct imperfect detection.
@@ -146,7 +146,7 @@ Include null and adversarial cases: duplicated frames, unassessed dyads, blank/n
 
 A model does not win by generating more inferred links. It must improve recovery of latent state, calibration, proper scores, uncertainty coverage and external decision value against the strongest applicable lower-level baseline.
 
-## 7. Power, identifiability and validation grid
+## 8. Power, identifiability and validation grid
 
 Do not state “N sites is enough” without defining the task. Independently vary:
 
@@ -162,7 +162,7 @@ This is a simulation design grid, not a claim that all combinations are feasible
 
 Freeze power and false-discovery targets for medium/strong links after design-specific simulation. Weak links may remain unidentifiable. Require a predeclared minimum useful effect / predictive value rather than maximizing discovery count.
 
-## 8. Metrics and candidate targets (aspirational)
+## 9. Metrics and candidate targets (aspirational)
 
 - **Stable-state false turnover:** at most 5% in designated synthetic stable-network/detection-shift controls.
 - **False-positive edge rate:** at most 5% in designated no-link / misidentification controls, with uncertainty intervals.
@@ -176,7 +176,7 @@ Freeze power and false-discovery targets for medium/strong links after design-sp
 
 All targets require simulation calibration, pilot prevalence, replication, independent-cluster counts and power analysis before they become acceptance gates.
 
-## 9. Sampling / study-design checklist
+## 10. Sampling / study-design checklist
 
 - Define pair universe and whether candidate links are potential or realized.
 - Define spatial boundary, plant/taxon resolution, life stage and time window.
@@ -190,7 +190,7 @@ All targets require simulation calibration, pilot prevalence, replication, indep
 - Freeze split manifest before model fitting; hold out whole sites/farms, periods, devices and observers.
 - Report failed convergence, non-identifiability and sensitivity to priors/covariate structure.
 
-## 10. Architecture and ownership
+## 11. Architecture and ownership
 
 - REL-ECO-001 owns evidence class, provenance and benchmark governance.
 - REL-ECO-002 owns the temporal snapshot wire contract and conservative observed comparator, after #14536/#14538 corrections.
@@ -198,7 +198,7 @@ All targets require simulation calibration, pilot prevalence, replication, indep
 - POLL-FUNC-001 owns event/function schemas; POLL-RING-001 owns independent cross-site sensor/field intercomparison.
 - Existing `symthaea-ecology` owns analytic baselines. No new ecology engine, graph database or data lake is introduced.
 
-## 11. Non-goals and claim ceiling
+## 12. Non-goals and claim ceiling
 
 No inference that every missing edge is absent; no automatic colonization/extinction claim; no unqualified interaction-strength estimate from occupancy; no intervention recommendation; no claim that occupancy recovers every weak interaction under realistic field sample sizes; no empirical performance claim from synthetic tests alone.
 
