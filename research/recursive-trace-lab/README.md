@@ -28,8 +28,9 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - finite-horizon joint first-return destination/duration probabilities and tail mass;
 - stationary-distribution restriction as an independent trace invariant;
 - diagnostics for row-sum error, solve residual, and minimum pivot;
-- explicit failure on singular/non-transient hidden blocks;
-- tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, a non-transient hidden class, and nested trace composition.
+- pruning of hidden states unreachable from the selected observer window;
+- explicit failure when a reachable hidden class is non-transient or prevents almost-sure return;
+- tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, reachable and unreachable closed hidden classes, and nested trace composition.
 
 Run locally with a Rust toolchain:
 
