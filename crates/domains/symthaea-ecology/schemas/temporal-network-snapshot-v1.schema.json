@@ -599,6 +599,19 @@
                 "required": [
                   "value"
                 ]
+              },
+              "detection": {
+                "properties": {
+                  "probability_status": {
+                    "enum": [
+                      "estimated",
+                      "unknown"
+                    ]
+                  }
+                },
+                "required": [
+                  "probability_status"
+                ]
               }
             }
           }
