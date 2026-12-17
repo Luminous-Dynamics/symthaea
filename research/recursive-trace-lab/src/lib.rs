@@ -208,7 +208,40 @@ where
                 return Err(TraceError::DuplicateWindowIndex { index });
             }
         }
-        let hidden: Vec<usize> = (0..n).filter(|index| !selected.contains(index)).collect();
+        let all_hidden: Vec<usize> = (0..n).filter(|index| !selected.contains(index)).collect();
+
+        // Only hidden states reachable from at least one visible start can
+        // contribute to a first-return excursion. Unreachable closed classes
+        // are irrelevant to this observer window and must not make (I-Q)
+        // appear singular.
+        let mut reachable = vec![false; n];
+        for &index in visible {
+            reachable[index] = true;
+        }
+        loop {
+            let mut changed = false;
+            for state in 0..n {
+                if reachable[state] {
+                    for next_state in 0..n {
+                        if self.transitions[state][next_state] > 0.0
+                            && !reachable[next_state]
+                        {
+                            reachable[next_state] = true;
+                            changed = true;
+                        }
+                    }
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+
+        let hidden: Vec<usize> = all_hidden
+            .iter()
+            .copied()
+            .filter(|index| reachable[*index])
+            .collect();
 
         let m = visible.len();
         let h = hidden.len();
@@ -291,7 +324,8 @@ where
         Ok(TraceResult {
             kernel,
             visible_indices: visible.to_vec(),
-            hidden_indices: hidden,
+            hidden_indices: all_hidden,
+            effective_hidden_indices: hidden,
             expected_return_steps,
             diagnostics: TraceDiagnostics {
                 max_row_sum_error,
@@ -321,7 +355,7 @@ where
         }
 
         let traced = self.trace(visible)?;
-        let hidden = traced.hidden_indices;
+        let hidden = traced.effective_hidden_indices;
         let m = visible.len();
         let h = hidden.len();
         let mut probabilities = vec![vec![0.0; horizon]; m];
@@ -596,7 +630,11 @@ pub struct TraceDiagnostics {
 pub struct TraceResult<S> {
     pub kernel: MarkovKernel<S>,
     pub visible_indices: Vec<usize>,
+    /// Every state excluded from the visible observer window.
     pub hidden_indices: Vec<usize>,
+    /// Hidden states reachable from at least one visible start and therefore
+    /// included in the first-return linear system.
+    pub effective_hidden_indices: Vec<usize>,
     /// Expected number of raw transitions between consecutive visible returns.
     pub expected_return_steps: Vec<f64>,
     pub diagnostics: TraceDiagnostics,
@@ -792,6 +830,28 @@ mod tests {
         let result = chain.trace(&[0, 1, 2]).unwrap();
         assert_matrix_close(result.kernel.transitions(), chain.transitions(), 1.0e-12);
         assert!(result.expected_return_steps.iter().all(|steps| (*steps - 1.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn ignores_unreachable_closed_hidden_component() {
+        let chain = MarkovKernel::new(
+            vec!["visible-a", "visible-b", "unreachable-trap"],
+            vec![
+                vec![0.7, 0.3, 0.0],
+                vec![0.4, 0.6, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.trace(&[0, 1]).unwrap();
+        assert_matrix_close(
+            result.kernel.transitions(),
+            &[vec![0.7, 0.3], vec![0.4, 0.6]],
+            1.0e-12,
+        );
+        assert_eq!(result.hidden_indices, vec![2]);
+        assert!(result.effective_hidden_indices.is_empty());
+        assert_eq!(result.expected_return_steps, vec![1.0, 1.0]);
     }
 
     #[test]
