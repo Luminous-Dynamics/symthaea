@@ -59,13 +59,13 @@ A separate competing-risks estimator is trained on direct complete-route attempt
 
 20 independent seeds; 800 attempts per stage source; 3,000 held-out composed-route episodes per seed; horizon 16. Intervals below are normal-approximation 95% intervals across seeds.
 
-| Method | KL to exact destination/time law ↓ | Expected multiclass Brier ↓ | Held-out NLL ↓ | Predicted deadline success | True deadline success |
-|---|---:|---:|---:|---:|---:|
-| Independent marginals + simplex projection | 1.1459 | 0.17040 | 3.3518 | 0.9282 | 0.5465 |
-| Discrete competing risks | 0.00964 | 0.001629 | 2.1368 | 0.5118 | 0.5465 |
-| Learned phase-type | 0.00442 | 0.001608 | 2.1324 | 0.5116 | 0.5465 |
-| Oracle phase-type | 0.00000 | 0.000000 | 2.1340 | 0.5465 | 0.5465 |
-| Flat route competing risks | 0.05138 | 0.001874 | 2.1729 | 0.5090 | 0.5465 |
+| Method | KL ↓ | Expected multiclass Brier ↓ | Integrated CIF Brier ↓ | Max CIF error ↓ | Held-out NLL ↓ | Predicted deadline success | True deadline success |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Independent marginals + simplex projection | 1.1459 | 0.17040 | 0.056515 | 0.1744 | 3.3518 | 0.9282 | 0.5465 |
+| Discrete competing risks | 0.00964 | 0.001629 | 0.001199 | 0.0238 | 2.1368 | 0.5118 | 0.5465 |
+| Learned phase-type | 0.00442 | 0.001608 | 0.001251 | 0.0211 | 2.1324 | 0.5116 | 0.5465 |
+| Oracle phase-type | 0.00000 | 0.000000 | 0.000000 | 0.0000 | 2.1340 | 0.5465 | 0.5465 |
+| Flat route competing risks | 0.05138 | 0.001874 | 0.001252 | 0.0227 | 2.1729 | 0.5090 | 0.5465 |
 
 The oracle NLL is a finite-sample estimate on held-out rollouts; it need not be numerically lower than every fitted model's NLL in each sample. KL and expected Brier compare the predicted law directly with the exact theoretical law.
 
@@ -74,8 +74,8 @@ The oracle NLL is a finite-sample estimate on held-out rollouts; it need not be 
 - Independent one-vs-rest raw event mass averaged **2.4537** at stage 1 and **2.3215** at stage 2, before projection. The model was estimating overlapping/net risks as though they were jointly realizable destination probabilities. Its post-hoc projection still left very poor deadline calibration.
 - The proper discrete competing-risks estimator and learned phase-type estimator preserved total mass at every stage and after composition.
 - The phase-type model's paired KL difference versus stagewise competing risks was -0.00522 (95% CI [-0.00610, -0.00434]); the paired held-out NLL difference was -0.00437 (95% CI [-0.00508, -0.00367]).
-- Expected multiclass Brier was effectively tied: phase-type minus competing-risks -0.000021 (95% CI [-0.000097, +0.000055]). The pilot does not show broad dominance on all metrics.
-- The phase-type deadline estimate was 0.5116 against the true 0.5465. It still underestimates deadline success by about 3.5 points; calibration is not solved.
+- Expected multiclass Brier was effectively tied: phase-type minus competing-risks -0.000021 (95% CI [-0.000097, +0.000055]). Integrated CIF Brier was also slightly worse for phase-type (0.001251 vs 0.001199), while the maximum CIF absolute error was slightly lower (0.0211 vs 0.0238). The pilot does not show broad dominance on all metrics.
+- The phase-type deadline estimate was 0.5116 against the true 0.5465. It still underestimates deadline success by about 3.5 points; calibration is not solved. The added integrated CIF Brier evaluates every intermediate budget, not only the final horizon.
 - The learned stagewise phase-type model saw about 8,014 observed training transitions, while the flat route baseline saw about 12,047. Training attempt counts were equal (3,200), but telemetry and observed primitive-transition budgets differed.
 
 ## 5. Interpretation
