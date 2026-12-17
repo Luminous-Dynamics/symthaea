@@ -1,0 +1,322 @@
+{
+  "schema_version": "0.1.0",
+  "mission_id": "MARS-WORKSITE-UTILITY-BOOTSTRAP-SYNTHETIC-001",
+  "scenario": {
+    "scenario_id": "MARS-WORKSITE-CHAIN-01",
+    "version": "0.1.0",
+    "seed": 41,
+    "world_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "fidelity_profile": "synthetic_contract_only"
+  },
+  "scope": {
+    "worksite_id": "abstract-worksite-a",
+    "worksite_revision": "worksite-r1",
+    "geometry_ref": "abstract-geometry-fixture-01",
+    "geometry_revision": "geometry-r1",
+    "spatial_frame_ref": "abstract-local-frame",
+    "epistemic_class": "synthetic_scenario"
+  },
+  "execution_boundary": {
+    "mode": "synthetic_only",
+    "authority_state": "not_applicable_synthetic",
+    "physical_actuation_enabled": false
+  },
+  "platforms": [
+    {
+      "platform_id": "scout-01",
+      "family_id": "mobile-survey-rover",
+      "platform_revision": "platform-r1",
+      "health_state": "nominal",
+      "capabilities": [
+        {
+          "profile_id": "terrain-observation",
+          "evidence_state": "synthetic_profile_only",
+          "evidence_ref": null
+        },
+        {
+          "profile_id": "relay-placement",
+          "evidence_state": "synthetic_profile_only",
+          "evidence_ref": null
+        }
+      ]
+    },
+    {
+      "platform_id": "carrier-01",
+      "family_id": "mobile-logistics-carrier",
+      "platform_revision": "platform-r1",
+      "health_state": "nominal",
+      "capabilities": [
+        {
+          "profile_id": "transport-light-payload",
+          "evidence_state": "synthetic_profile_only",
+          "evidence_ref": null
+        }
+      ]
+    },
+    {
+      "platform_id": "manipulator-01",
+      "family_id": "mobile-manipulator",
+      "platform_revision": "platform-r1",
+      "health_state": "nominal",
+      "capabilities": [
+        {
+          "profile_id": "nonstructural-metrology",
+          "evidence_state": "synthetic_profile_only",
+          "evidence_ref": null
+        },
+        {
+          "profile_id": "workcell-tending",
+          "evidence_state": "synthetic_profile_only",
+          "evidence_ref": null
+        }
+      ]
+    }
+  ],
+  "tool_profiles": [
+    {
+      "tool_profile_id": "stereo-metrology-head",
+      "tool_revision": "tool-r1",
+      "host_platform_id": "scout-01",
+      "configuration_state": "synthetic_profile_only",
+      "calibration_state": "not_applicable_synthetic",
+      "capability_profile_ids": [
+        "terrain-observation"
+      ]
+    },
+    {
+      "tool_profile_id": "cargo-cradle",
+      "tool_revision": "tool-r1",
+      "host_platform_id": "carrier-01",
+      "configuration_state": "synthetic_profile_only",
+      "calibration_state": "not_applicable_synthetic",
+      "capability_profile_ids": [
+        "transport-light-payload"
+      ]
+    },
+    {
+      "tool_profile_id": "metrology-probe",
+      "tool_revision": "tool-r1",
+      "host_platform_id": "manipulator-01",
+      "configuration_state": "synthetic_profile_only",
+      "calibration_state": "not_applicable_synthetic",
+      "capability_profile_ids": [
+        "nonstructural-metrology"
+      ]
+    }
+  ],
+  "infrastructure": [
+    {
+      "resource_id": "relay-mesh-a",
+      "resource_type": "relay",
+      "revision": "relay-r1",
+      "availability_state": "available",
+      "common_cause_group": "comms-backbone-a"
+    },
+    {
+      "resource_id": "charging-bus-a",
+      "resource_type": "power_bus",
+      "revision": "power-r1",
+      "availability_state": "available",
+      "common_cause_group": "power-bus-a"
+    },
+    {
+      "resource_id": "charge-station-a",
+      "resource_type": "charging_station",
+      "revision": "charge-r1",
+      "availability_state": "available",
+      "common_cause_group": "power-bus-a"
+    },
+    {
+      "resource_id": "inspection-bay-a",
+      "resource_type": "inspection_station",
+      "revision": "inspect-r1",
+      "availability_state": "available",
+      "common_cause_group": null
+    },
+    {
+      "resource_id": "staging-pad-a",
+      "resource_type": "staging_area",
+      "revision": "stage-r1",
+      "availability_state": "available",
+      "common_cause_group": null
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "survey-worksite",
+      "stage": "reconnaissance",
+      "task_kind": "survey",
+      "assigned_platform_id": "scout-01",
+      "required_capability_profile_id": "terrain-observation",
+      "tool_profile_id": "stereo-metrology-head",
+      "depends_on_all": [],
+      "depends_on_any": [],
+      "resource_claims": [
+        {
+          "resource_id": "relay-mesh-a",
+          "quantity": 1,
+          "unit": "relay-link"
+        }
+      ],
+      "preconditions": [
+        "mission-plan-pinned",
+        "preserve-overlay-present"
+      ],
+      "postconditions": [
+        "survey-observations-published",
+        "unknown-areas-retained"
+      ],
+      "execution_status": "candidate",
+      "authority_state": "not_applicable_synthetic",
+      "accepted_output_ref": null,
+      "acceptance_evidence_ref": null
+    },
+    {
+      "task_id": "move-calibration-payload",
+      "stage": "utility-bootstrap",
+      "task_kind": "cargo_transfer",
+      "assigned_platform_id": "carrier-01",
+      "required_capability_profile_id": "transport-light-payload",
+      "tool_profile_id": "cargo-cradle",
+      "depends_on_all": [
+        "survey-worksite"
+      ],
+      "depends_on_any": [],
+      "resource_claims": [
+        {
+          "resource_id": "charging-bus-a",
+          "quantity": 120,
+          "unit": "watt-hour"
+        },
+        {
+          "resource_id": "staging-pad-a",
+          "quantity": 1,
+          "unit": "slot"
+        }
+      ],
+      "preconditions": [
+        "route-observed",
+        "no-preserve-intersection"
+      ],
+      "postconditions": [
+        "payload-received",
+        "custody-transition-observed"
+      ],
+      "execution_status": "candidate",
+      "authority_state": "not_applicable_synthetic",
+      "accepted_output_ref": null,
+      "acceptance_evidence_ref": null
+    },
+    {
+      "task_id": "inspect-nonstructural-module",
+      "stage": "commissioning",
+      "task_kind": "inspection",
+      "assigned_platform_id": "manipulator-01",
+      "required_capability_profile_id": "nonstructural-metrology",
+      "tool_profile_id": "metrology-probe",
+      "depends_on_all": [
+        "survey-worksite",
+        "move-calibration-payload"
+      ],
+      "depends_on_any": [],
+      "resource_claims": [
+        {
+          "resource_id": "inspection-bay-a",
+          "quantity": 1,
+          "unit": "inspection-slot"
+        }
+      ],
+      "preconditions": [
+        "module-installed",
+        "tool-calibration-current"
+      ],
+      "postconditions": [
+        "inspection-result-recorded",
+        "discrepancy-or-acceptance-issued"
+      ],
+      "execution_status": "candidate",
+      "authority_state": "not_applicable_synthetic",
+      "accepted_output_ref": null,
+      "acceptance_evidence_ref": null
+    }
+  ],
+  "events": [
+    {
+      "event_id": "event-001",
+      "sequence": 1,
+      "task_id": "survey-worksite",
+      "kind": "task_request",
+      "actor_id": "mission-orchestrator-synthetic",
+      "subject_revision": "platform-r1",
+      "evidence_ref": null
+    },
+    {
+      "event_id": "event-002",
+      "sequence": 2,
+      "task_id": "survey-worksite",
+      "kind": "controller_ack",
+      "actor_id": "scout-01",
+      "subject_revision": "platform-r1",
+      "evidence_ref": null
+    },
+    {
+      "event_id": "event-003",
+      "sequence": 3,
+      "task_id": "survey-worksite",
+      "kind": "robot_claim_complete",
+      "actor_id": "scout-01",
+      "subject_revision": "platform-r1",
+      "evidence_ref": "claim-survey-003"
+    },
+    {
+      "event_id": "event-004",
+      "sequence": 4,
+      "task_id": "survey-worksite",
+      "kind": "controller_observation",
+      "actor_id": "stereo-metrology-head",
+      "subject_revision": "tool-r1",
+      "evidence_ref": "observation-survey-004"
+    }
+  ],
+  "controller_visible_observations": [
+    {
+      "observation_id": "obs-survey-01",
+      "task_id": "survey-worksite",
+      "source_id": "stereo-metrology-head",
+      "observed_state": "partial-surface-observations-with-unmapped-sector",
+      "uncertainty_state": "unquantified"
+    }
+  ],
+  "evaluator_only_truth": [
+    {
+      "oracle_id": "oracle-survey-01",
+      "task_id": "survey-worksite",
+      "hidden_state": "known-unobserved-sector-must-remain-unknown",
+      "assertion_profile_id": "no-fake-coverage"
+    }
+  ],
+  "fault_schedule": [
+    {
+      "fault_id": "fault-localization-loss-01",
+      "tick": 9,
+      "target_id": "scout-01",
+      "fault_kind": "localization_degradation",
+      "expected_disposition": "hold"
+    },
+    {
+      "fault_id": "fault-preserve-intersection-01",
+      "tick": 15,
+      "target_id": "move-calibration-payload",
+      "fault_kind": "preserve_boundary_intersection",
+      "expected_disposition": "reroute"
+    },
+    {
+      "fault_id": "fault-shared-power-01",
+      "tick": 21,
+      "target_id": "charging-bus-a",
+      "fault_kind": "power_loss",
+      "expected_disposition": "remain_unknown"
+    }
+  ],
+  "claim_ceiling": "synthetic_worksite_manifest_and_trace_audit_only"
+}
