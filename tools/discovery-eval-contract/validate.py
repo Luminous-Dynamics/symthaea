@@ -22,6 +22,7 @@ SCHEMA_DIR = ROOT / "docs" / "research" / "schemas"
 SCHEMA_PATHS = {
     "episode": SCHEMA_DIR / "discovery-episode-manifest-v1.schema.json",
     "receipt": SCHEMA_DIR / "discovery-run-receipt-v1.schema.json",
+    "skill": SCHEMA_DIR / "verified-skill-artifact-v1.schema.json",
 }
 
 
