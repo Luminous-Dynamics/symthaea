@@ -42,9 +42,9 @@ Use for: freshwater community, aquatic insect, hydrological/ecological condition
 
 ### 2.5 SAEON Observations Database and Observations Monitor
 
-SAEON exposes a national environmental time-series API and a public Observations Monitor for weather and eddy-covariance stations. The current API overview reports 37 sites, 284 stations, 1,035 instruments, 1,798 sensors, 1,506 datasets and 68,700,111 verified observations. The separate Observations Monitor reports 141,868,376 public-available entries and a full dataset size of 324,489,718, with its latest sync on 4 December 2026.
+SAEON exposes a national environmental time-series API and a public Observations Monitor for weather and eddy-covariance stations. The current API overview reports 37 sites, 284 stations, 1,035 instruments, 1,798 sensors, 1,506 datasets and 68,700,111 verified observations. The separate Observations Monitor reports two figures—141,868,376 and 324,489,718—and a last sync of 4 December 2026. Its page labels these counters inconsistently between its headline and data-description sections (available entries vs full dataset / raw archive). Treat the exact mapping and semantics as unresolved until reconciled against the API; neither value is a verified unique biological sample count.
 
-These counts are different service counters / data layers, not additive sample totals and not necessarily unique observations. Some site/table/data API calls require sign-in. Dataset-level access, licences, calibration records, units, sensor metadata, missing intervals and quality flags must be checked before reuse.
+These are service counters / data layers, not additive sample totals and not necessarily unique observations. Some site/table/data API calls require sign-in. Dataset-level access, licences, calibration records, units, sensor metadata, missing intervals and quality flags must be checked before reuse.
 
 Use for: covariates and long time series (weather, microclimate, hydrology, fluxes, disturbance context). Do not use environmental time series alone as biological observation, disease incidence or interaction evidence.
 
