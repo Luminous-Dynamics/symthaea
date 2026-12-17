@@ -474,6 +474,7 @@ where
 
         let mut expected_return_steps = vec![1.0; m];
         let mut max_linear_residual = 0.0;
+        let mut max_componentwise_backward_error = 0.0;
         let mut min_abs_pivot = f64::INFINITY;
 
         if h > 0 {
@@ -493,9 +494,10 @@ where
                 rhs[i][m] = 1.0;
             }
 
-            let (solution, pivot, residual) = solve_linear_system(system, rhs)?;
+            let (solution, pivot, residual, backward_error) = solve_linear_system(system, rhs)?;
             min_abs_pivot = pivot;
             max_linear_residual = residual;
+            max_componentwise_backward_error = backward_error;
 
             for i in 0..m {
                 let mut hidden_excursion = 0.0;
@@ -546,6 +548,7 @@ where
             diagnostics: TraceDiagnostics {
                 max_row_sum_error,
                 max_linear_residual,
+                max_componentwise_backward_error,
                 min_abs_pivot,
             },
         })
@@ -733,6 +736,7 @@ where
         }
 
         let mut max_linear_residual = 0.0_f64;
+        let mut max_componentwise_backward_error = 0.0_f64;
         let mut min_abs_pivot = f64::INFINITY;
 
         if r > 0 {
@@ -750,9 +754,10 @@ where
             }
 
             // H[i,j] = Pr_i(first target hit is target[j]).
-            let (h, pivot_h, residual_h) = solve_linear_system(system.clone(), rhs)?;
+            let (h, pivot_h, residual_h, backward_h) = solve_linear_system(system.clone(), rhs)?;
             min_abs_pivot = min_abs_pivot.min(pivot_h);
             max_linear_residual = max_linear_residual.max(residual_h);
+            max_componentwise_backward_error = max_componentwise_backward_error.max(backward_h);
 
             let mut h_total = vec![vec![0.0; 1]; r];
             for i in 0..r {
@@ -766,9 +771,10 @@ where
             // G_i = E_i[T * 1{target is eventually hit}]. First-step
             // decomposition gives (I - Q) G = H * 1. Thus G/H is the
             // expected handoff duration conditional on eventual arrival.
-            let (g, pivot_g, residual_g) = solve_linear_system(system, h_total)?;
+            let (g, pivot_g, residual_g, backward_g) = solve_linear_system(system, h_total)?;
             min_abs_pivot = min_abs_pivot.min(pivot_g);
             max_linear_residual = max_linear_residual.max(residual_g);
+            max_componentwise_backward_error = max_componentwise_backward_error.max(backward_g);
 
             for i in 0..r {
                 let state = eligible[i];
@@ -829,6 +835,7 @@ where
             diagnostics: FirstHitDiagnostics {
                 max_mass_balance_error,
                 max_linear_residual,
+                max_componentwise_backward_error,
                 min_abs_pivot,
             },
         })
@@ -961,6 +968,8 @@ where
 pub struct TraceDiagnostics {
     pub max_row_sum_error: f64,
     pub max_linear_residual: f64,
+    /// Maximum componentwise normalized backward error across all right-hand sides.
+    pub max_componentwise_backward_error: f64,
     /// INFINITY when no hidden states are present and no solve is required.
     pub min_abs_pivot: f64,
 }
@@ -981,16 +990,17 @@ pub struct TraceResult<S> {
 
 /// Solve A X = B using Gaussian elimination with partial pivoting.
 ///
-/// Returns (X, minimum absolute pivot, maximum absolute residual). The
-/// pivot diagnostic is not a condition-number estimate. The system and right-
-/// hand side are owned because the solver performs elimination.
+/// Returns (X, minimum absolute pivot, maximum absolute residual, maximum
+/// componentwise normalized backward error). The pivot diagnostic is not a
+/// condition-number estimate. The system and right-hand side are owned because
+/// the solver performs elimination.
 fn solve_linear_system(
     mut a: Vec<Vec<f64>>,
     mut b: Vec<Vec<f64>>,
-) -> Result<(Vec<Vec<f64>>, f64, f64), TraceError> {
+) -> Result<(Vec<Vec<f64>>, f64, f64, f64), TraceError> {
     let n = a.len();
     if n == 0 {
-        return Ok((Vec::new(), f64::INFINITY, 0.0));
+        return Ok((Vec::new(), f64::INFINITY, 0.0, 0.0));
     }
     let rhs_columns = b.first().map_or(0, Vec::len);
     let original_a = a.clone();
@@ -1049,25 +1059,49 @@ fn solve_linear_system(
     }
 
     let mut max_residual = 0.0_f64;
+    let mut max_componentwise_backward_error = 0.0_f64;
     for i in 0..n {
         for j in 0..rhs_columns {
             let predicted: f64 = (0..n).map(|k| original_a[i][k] * x[k][j]).sum();
-            max_residual = max_residual.max((predicted - original_b[i][j]).abs());
+            let residual = (predicted - original_b[i][j]).abs();
+            max_residual = max_residual.max(residual);
+
+            // Componentwise backward error: |A*x-b| / (|A|*|x| + |b|).
+            // Unlike an absolute residual, this is dimensionless and tracks
+            // the scale of each equation and right-hand side independently.
+            let denominator: f64 = (0..n)
+                .map(|k| original_a[i][k].abs() * x[k][j].abs())
+                .sum::<f64>()
+                + original_b[i][j].abs();
+            let component_error = if denominator > 0.0 {
+                residual / denominator
+            } else if residual == 0.0 {
+                0.0
+            } else {
+                f64::INFINITY
+            };
+            max_componentwise_backward_error =
+                max_componentwise_backward_error.max(component_error);
         }
     }
-    if !max_residual.is_finite() || max_residual > 1.0e-8 {
+    if !max_residual.is_finite()
+        || max_residual > 1.0e-8
+        || !max_componentwise_backward_error.is_finite()
+    {
         return Err(TraceError::NumericalInstability {
             residual: max_residual,
         });
     }
 
-    Ok((x, min_abs_pivot, max_residual))
+    Ok((x, min_abs_pivot, max_residual, max_componentwise_backward_error))
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirstHitDiagnostics {
     pub max_mass_balance_error: f64,
     pub max_linear_residual: f64,
+    /// Maximum componentwise normalized backward error across all solves.
+    pub max_componentwise_backward_error: f64,
     /// Minimum absolute elimination pivot; diagnostic only, not a condition number.
     pub min_abs_pivot: f64,
 }
@@ -1151,6 +1185,19 @@ mod tests {
                     "{actual_value} != {expected_value}");
             }
         }
+    }
+
+    #[test]
+    fn linear_solver_reports_scale_normalized_backward_error() {
+        let (solution, pivot, residual, backward) = solve_linear_system(
+            vec![vec![4.0, 1.0], vec![1.0, 3.0]],
+            vec![vec![1.0], vec![2.0]],
+        ).unwrap();
+        assert!((solution[0][0] - 1.0 / 11.0).abs() < 1.0e-12);
+        assert!((solution[1][0] - 7.0 / 11.0).abs() < 1.0e-12);
+        assert!(pivot > 0.0);
+        assert!(residual < 1.0e-12);
+        assert!(backward < 1.0e-14);
     }
 
     #[test]
