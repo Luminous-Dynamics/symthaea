@@ -66,7 +66,7 @@ It adds:
 - conditional-history references checked against registered actions and prior modeled outcomes;
 - typed failure on missing history via the existing evaluator;
 - action/receipt trace returned alongside the generic posterior;
-- 14 authored Rust tests, including configuration/calibration/lineage/source substitution, duplicate receipt/action, unregistered action, unmodeled history, strict digest format, and a shared-history positive replay.
+- 15 authored Rust tests, including configuration/calibration/lineage/source substitution, duplicate receipt/action, unregistered action, unmodeled history, strict digest format, and a shared-history positive replay.
 
 src/lib.rs exports this module. No existing evaluator API is changed.
 
