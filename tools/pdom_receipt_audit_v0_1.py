@@ -19,7 +19,7 @@ from typing import Any
 VALID_ROLES = {
     "process_passport", "study_record", "preregistration", "calibration",
     "method", "raw_data", "analysis", "result", "safety_review",
-    "byproduct_report", "waste_route", "other",
+    "byproduct_report", "waste_route", "process_trace", "adapter_profile", "normalized_trace_receipt", "other",
 }
 SHA256_RE = re.compile(r"^[a-fA-F0-9]{64}$")
 
@@ -71,6 +71,8 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
     blocked: list[str] = []
     rejected: list[str] = []
     verified_files = 0
+    normalized_quality_checked = 0
+    normalized_quality_not_assessed = 0
     root = bundle_root.resolve()
 
     try:
@@ -284,6 +286,119 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
             if method_id not in artifact.get("parent_artifact_ids", []):
                 blocked.append(f"measurement_method_not_in_lineage:{aid}")
 
+    # Normalized telemetry receipts must remain bound to exactly one native
+    # trace and one adapter profile in their declared lineage.
+    for aid, artifact in by_id.items():
+        if artifact.get("role") != "normalized_trace_receipt":
+            continue
+        try:
+            receipt_path, receipt_path_error = _safe_bundle_file(root, artifact.get("path"))
+            if receipt_path_error or receipt_path is None:
+                continue
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            blocked.append(f"normalized_trace_receipt_unreadable_or_invalid:{aid}")
+            continue
+        if not isinstance(receipt, dict):
+            rejected.append(f"normalized_trace_receipt_root_invalid:{aid}")
+            continue
+        parents = artifact.get("parent_artifact_ids", [])
+        parent_artifacts = [item for item in parents if item in by_id]
+        trace_parents = [by_id[item] for item in parent_artifacts if by_id[item].get("role") == "process_trace"]
+        profile_parents = [by_id[item] for item in parent_artifacts if by_id[item].get("role") == "adapter_profile"]
+        if len(trace_parents) != 1 or len(profile_parents) != 1:
+            blocked.append(f"normalized_trace_receipt_requires_one_trace_and_one_profile_parent:{aid}")
+            continue
+        trace_parent, profile_parent = trace_parents[0], profile_parents[0]
+        try:
+            trace_path, trace_path_error = _safe_bundle_file(root, trace_parent.get("path"))
+            profile_path, profile_path_error = _safe_bundle_file(root, profile_parent.get("path"))
+            if trace_path_error or profile_path_error or trace_path is None or profile_path is None:
+                blocked.append(f"normalized_trace_receipt_parent_unreadable:{aid}")
+                continue
+            trace_bytes, profile_bytes = trace_path.read_bytes(), profile_path.read_bytes()
+            trace_document = json.loads(trace_bytes.decode("utf-8"))
+            profile_document = json.loads(profile_bytes.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, json.JSONDecodeError):
+            blocked.append(f"normalized_trace_receipt_parent_unreadable_or_invalid:{aid}")
+            continue
+        trace_digest = hashlib.sha256(trace_bytes).hexdigest()
+        profile_digest = hashlib.sha256(profile_bytes).hexdigest()
+        if receipt.get("source_native_trace_sha256") != trace_digest:
+            blocked.append(f"normalized_trace_receipt_source_digest_mismatch:{aid}")
+        if receipt.get("adapter_profile_sha256") != profile_digest:
+            blocked.append(f"normalized_trace_receipt_profile_digest_mismatch:{aid}")
+        if receipt.get("source_trace_ref") != trace_parent.get("path"):
+            blocked.append(f"normalized_trace_receipt_source_ref_mismatch:{aid}")
+        if receipt.get("source_native_trace_preserved_by_reference") is not True:
+            rejected.append(f"normalized_trace_receipt_source_reference_not_preserved:{aid}")
+        if receipt.get("claim_ceiling") != "telemetry_normalization_only_not_dose_or_qualification":
+            rejected.append(f"normalized_trace_receipt_claim_ceiling_invalid:{aid}")
+        if receipt.get("conversion_validation_status") != "declared_mapping_not_independently_verified":
+            rejected.append(f"normalized_trace_receipt_conversion_claim_invalid:{aid}")
+
+        # v0.2 binds event quality to a source field and exact adapter-profile map.
+        # This checks consistency only; a source-declared "good" is not proof
+        # that the controller or sensor is truthful or the measurement fit.
+        receipt_version = receipt.get("receipt_version")
+        expected_quality_state = None
+        if receipt_version == "0.2":
+            context = profile_document.get("quality_context") if isinstance(profile_document, dict) else None
+            quality = receipt.get("source_quality")
+            if not isinstance(context, dict) or not isinstance(quality, dict):
+                blocked.append(f"normalized_trace_receipt_quality_context_missing:{aid}")
+            else:
+                native_path = context.get("native_path")
+                mapping_ref = context.get("mapping_ref")
+                code_map = context.get("code_map")
+                if not isinstance(native_path, str) or not native_path or not isinstance(mapping_ref, str) or not mapping_ref or not isinstance(code_map, dict):
+                    rejected.append(f"normalized_trace_receipt_quality_profile_invalid:{aid}")
+                else:
+                    native_value = trace_document
+                    try:
+                        for part in native_path.split("."):
+                            if not isinstance(native_value, dict) or part not in native_value:
+                                raise KeyError(part)
+                            native_value = native_value[part]
+                    except (KeyError, TypeError):
+                        blocked.append(f"normalized_trace_receipt_quality_source_field_missing:{aid}")
+                        native_value = None
+                    if not isinstance(native_value, str) or not native_value:
+                        blocked.append(f"normalized_trace_receipt_quality_source_value_invalid:{aid}")
+                    else:
+                        expected_quality_state = code_map.get(native_value, "unknown")
+                        if quality.get("native_path") != native_path or quality.get("native_code") != native_value:
+                            rejected.append(f"normalized_trace_receipt_quality_source_mismatch:{aid}")
+                        if quality.get("mapping_ref") != mapping_ref:
+                            rejected.append(f"normalized_trace_receipt_quality_mapping_ref_mismatch:{aid}")
+                        if quality.get("mapping_status") != "declared_exact_code_mapping_not_independently_verified":
+                            rejected.append(f"normalized_trace_receipt_quality_mapping_status_invalid:{aid}")
+                        if quality.get("mapped_state") != expected_quality_state:
+                            rejected.append(f"normalized_trace_receipt_quality_state_promotion:{aid}")
+                        normalized_quality_checked += 1
+                        if expected_quality_state != "good":
+                            blocked.append(f"normalized_trace_receipt_source_quality_not_good:{aid}:{expected_quality_state}")
+        elif receipt_version == "0.1":
+            normalized_quality_not_assessed += 1
+        else:
+            rejected.append(f"normalized_trace_receipt_version_unsupported:{aid}")
+
+        readings = receipt.get("normalized_readings")
+        if not isinstance(readings, list):
+            rejected.append(f"normalized_trace_receipt_readings_invalid:{aid}")
+            continue
+        for reading_index, reading in enumerate(readings):
+            if not isinstance(reading, dict):
+                rejected.append(f"normalized_trace_receipt_reading_invalid:{aid}:{reading_index}")
+                continue
+            expected_measurement = reading.get("reading_kind") == "measured"
+            if reading.get("is_measurement") is not expected_measurement:
+                rejected.append(f"normalized_trace_receipt_reading_kind_promotion:{aid}:{reading_index}")
+            if reading.get("uncertainty_status") == "not_reported" and (reading.get("native_uncertainty") is not None or reading.get("canonical_uncertainty") is not None):
+                rejected.append(f"normalized_trace_receipt_missing_uncertainty_fabricated:{aid}:{reading_index}")
+            if receipt_version == "0.2" and expected_quality_state is not None and reading.get("event_quality_state") != expected_quality_state:
+                rejected.append(f"normalized_trace_receipt_reading_quality_state_mismatch:{aid}:{reading_index}")
+
     if rejected:
         disposition = "REJECTED"
     elif blocked:
@@ -299,8 +414,11 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
             "no_author_identity_signature_or_source_authenticity_verified",
             "no_metrological_traceability_or_measurement_fitness_claimed",
             "no_scientific_validity_safety_or_process_qualification_claimed",
+            *([f"source_quality_not_assessed_for_{normalized_quality_not_assessed}_v0_1_receipts"] if normalized_quality_not_assessed else []),
         ],
         "files_verified": verified_files,
+        "normalized_quality_events_checked": normalized_quality_checked,
+        "normalized_quality_events_not_assessed": normalized_quality_not_assessed,
         "index_sha256": index_digest,
         "index_digest_pinned": expected_index_sha256 is not None,
         "artifacts_declared": len(by_id),
