@@ -40,14 +40,14 @@
         "start_utc": {
           "type": "string",
           "format": "date-time",
-          "pattern": "Z$",
-          "description": "Canonical UTC RFC 3339 timestamp ending in Z."
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "description": "Canonical UTC timestamp YYYY-MM-DDTHH:MM:SSZ; whole-second precision."
         },
         "end_utc": {
           "type": "string",
           "format": "date-time",
-          "pattern": "Z$",
-          "description": "Canonical UTC RFC 3339 timestamp ending in Z and later than start_utc."
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+          "description": "Canonical UTC timestamp YYYY-MM-DDTHH:MM:SSZ; whole-second precision and strictly later than start_utc."
         },
         "interval_value": {
           "type": "number",
