@@ -990,6 +990,122 @@ where
             max_mass_balance_error,
         })
     }
+
+    /// Construct a compact phase-type representation of the complete
+    /// first-hit destination/time law. Unlike a finite-horizon PMF, this
+    /// stores the transient subkernel Q and target absorption matrix B.
+    ///
+    /// For non-target start state s:
+    ///   Pr(first hit at target j at t=1) = P(s,V_j)
+    ///   Pr(first hit at target j at t>=2) = A_s Q^(t-2) B[:,j]
+    /// where A_s is the one-step probability of entering the transient
+    /// states that can reach the target. Transitions into states that cannot
+    /// reach the target are retained as immediate non-arrival mass.
+    ///
+    /// This is an exact algebraic representation relative to the supplied
+    /// finite Markov kernel; floating-point evaluation of powers/solves still
+    /// inherits the numerical limitations documented for the reference solver.
+    pub fn first_hit_phase_type(
+        &self,
+        target: &[usize],
+    ) -> Result<FirstHitPhaseType<S>, TraceError>
+    where
+        S: Clone,
+    {
+        let eventual = self.first_hit(target)?;
+        let n = self.state_count();
+        let m = target.len();
+
+        let mut target_column = vec![None; n];
+        for (column, &state) in target.iter().enumerate() {
+            target_column[state] = Some(column);
+        }
+
+        // Reverse reachability isolates the transient states that can reach
+        // at least one target. States outside this set cannot subsequently
+        // enter it, otherwise they would themselves be reverse-reachable.
+        let mut can_reach_target = vec![false; n];
+        let mut predecessors = vec![Vec::new(); n];
+        for state in 0..n {
+            for next_state in 0..n {
+                if self.transitions[state][next_state] > 0.0 {
+                    predecessors[next_state].push(state);
+                }
+            }
+        }
+        let mut frontier = VecDeque::with_capacity(n);
+        for &state in target {
+            can_reach_target[state] = true;
+            frontier.push_back(state);
+        }
+        while let Some(state) = frontier.pop_front() {
+            for &predecessor in &predecessors[state] {
+                if !can_reach_target[predecessor] {
+                    can_reach_target[predecessor] = true;
+                    frontier.push_back(predecessor);
+                }
+            }
+        }
+
+        let transient_states: Vec<usize> = (0..n)
+            .filter(|&state| target_column[state].is_none() && can_reach_target[state])
+            .collect();
+        let r = transient_states.len();
+        let mut transient_index = vec![None; n];
+        for (index, &state) in transient_states.iter().enumerate() {
+            transient_index[state] = Some(index);
+        }
+
+        let mut transient_kernel = vec![vec![0.0; r]; r];
+        let mut absorption_kernel = vec![vec![0.0; m]; r];
+        for (row, &state) in transient_states.iter().enumerate() {
+            for next_state in 0..n {
+                let probability = self.transitions[state][next_state];
+                if let Some(column) = target_column[next_state] {
+                    absorption_kernel[row][column] += probability;
+                } else if let Some(column) = transient_index[next_state] {
+                    transient_kernel[row][column] += probability;
+                }
+            }
+        }
+
+        let mut time_zero_probabilities = vec![vec![0.0; m]; n];
+        let mut one_step_target_probabilities = vec![vec![0.0; m]; n];
+        let mut initial_transient_probabilities = vec![vec![0.0; r]; n];
+        let mut immediate_non_arrival_probability = vec![0.0; n];
+
+        for start in 0..n {
+            if let Some(column) = target_column[start] {
+                time_zero_probabilities[start][column] = 1.0;
+                continue;
+            }
+
+            for next_state in 0..n {
+                let probability = self.transitions[start][next_state];
+                if let Some(column) = target_column[next_state] {
+                    one_step_target_probabilities[start][column] += probability;
+                } else if let Some(column) = transient_index[next_state] {
+                    initial_transient_probabilities[start][column] += probability;
+                } else {
+                    immediate_non_arrival_probability[start] += probability;
+                }
+            }
+        }
+
+        Ok(FirstHitPhaseType {
+            target_states: eventual.target_states,
+            target_indices: eventual.target_indices,
+            transient_states,
+            transient_kernel,
+            absorption_kernel,
+            time_zero_probabilities,
+            one_step_target_probabilities,
+            initial_transient_probabilities,
+            immediate_non_arrival_probability,
+            eventual_probabilities: eventual.probabilities,
+            eventual_non_arrival_probability: eventual.non_arrival_probability,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1133,6 +1249,75 @@ pub struct FirstHitDiagnostics {
     pub max_componentwise_backward_error: f64,
     /// Minimum absolute elimination pivot; diagnostic only, not a condition number.
     pub min_abs_pivot: f64,
+}
+
+/// Compact phase-type representation of the first-hit destination/time law.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitPhaseType<S> {
+    pub target_states: Vec<S>,
+    pub target_indices: Vec<usize>,
+    /// Non-target states with a positive-probability path to the target.
+    pub transient_states: Vec<usize>,
+    /// Q = P[R,R], where R is transient relative to the target.
+    pub transient_kernel: Vec<Vec<f64>>,
+    /// B = P[R,V], preserving caller-supplied target order.
+    pub absorption_kernel: Vec<Vec<f64>>,
+    /// First-hit mass at t=0 for starts already in the target.
+    pub time_zero_probabilities: Vec<Vec<f64>>,
+    /// Direct first-hit mass at t=1 from every non-target base state.
+    pub one_step_target_probabilities: Vec<Vec<f64>>,
+    /// A_s = P[s,R], for every base-state start s.
+    pub initial_transient_probabilities: Vec<Vec<f64>>,
+    /// Immediate one-step mass into states that can never reach the target.
+    /// Eventual non-arrival also includes paths that first enter R and later
+    /// exit to a non-reaching closed class.
+    pub immediate_non_arrival_probability: Vec<f64>,
+    /// Exact eventual target-destination probabilities from the shared solver.
+    pub eventual_probabilities: Vec<Vec<f64>>,
+    pub eventual_non_arrival_probability: Vec<f64>,
+}
+
+impl<S> FirstHitPhaseType<S> {
+    /// Evaluate the first-hit destination probabilities at one raw transition
+    /// count. Time zero is immediate occupancy; time one is direct absorption;
+    /// later times use A * Q^(t-2) * B.
+    pub fn destination_probabilities_at(&self, time: usize) -> Vec<Vec<f64>> {
+        if time == 0 {
+            return self.time_zero_probabilities.clone();
+        }
+        if time == 1 {
+            return self.one_step_target_probabilities.clone();
+        }
+
+        let starts = self.initial_transient_probabilities.len();
+        let transient = self.transient_states.len();
+        let targets = self.target_indices.len();
+        let mut mass = self.initial_transient_probabilities.clone();
+
+        for _ in 0..(time - 2) {
+            let mut next = vec![vec![0.0; transient]; starts];
+            for start in 0..starts {
+                for from in 0..transient {
+                    for to in 0..transient {
+                        next[start][to] +=
+                            mass[start][from] * self.transient_kernel[from][to];
+                    }
+                }
+            }
+            mass = next;
+        }
+
+        let mut result = vec![vec![0.0; targets]; starts];
+        for start in 0..starts {
+            for from in 0..transient {
+                for target in 0..targets {
+                    result[start][target] +=
+                        mass[start][from] * self.absorption_kernel[from][target];
+                }
+            }
+        }
+        result
+    }
 }
 
 /// Finite-horizon distribution of raw transitions between visible returns.
@@ -1555,6 +1740,63 @@ mod tests {
         assert!((result.tail_destination_probabilities[0][2] - 0.0625).abs() < 1.0e-12);
         assert!((result.tail_probability[0] - 0.125).abs() < 1.0e-12);
         assert!((result.tail_destination_probabilities[0].iter().sum::<f64>() - result.tail_probability[0]).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn phase_type_handoff_matches_finite_horizon_first_hit_law() {
+        let chain = MarkovKernel::new(
+            vec!["start", "target", "trap"],
+            vec![
+                vec![0.5, 0.25, 0.25],
+                vec![0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let phase = chain.first_hit_phase_type(&[1]).unwrap();
+        let finite = chain.first_hit_time_distribution(&[1], 5).unwrap();
+        assert_eq!(phase.transient_states, vec![0]);
+        assert!((phase.transient_kernel[0][0] - 0.5).abs() < 1.0e-12);
+        assert!((phase.absorption_kernel[0][0] - 0.25).abs() < 1.0e-12);
+        assert!((phase.immediate_non_arrival_probability[0] - 0.25).abs() < 1.0e-12);
+        assert!((phase.eventual_non_arrival_probability[0] - 0.5).abs() < 1.0e-12);
+
+        for time in 0..=5 {
+            let phase_mass = phase.destination_probabilities_at(time);
+            let finite_mass: Vec<Vec<f64>> = finite
+                .joint_probabilities
+                .iter()
+                .map(|start| vec![start[time][0]])
+                .collect();
+            assert_matrix_close(&phase_mass, &finite_mass, 1.0e-12);
+        }
+
+        // The target is immediate at t=0; the closed trap never arrives.
+        assert!((phase.destination_probabilities_at(0)[1][0] - 1.0).abs() < 1.0e-12);
+        assert_eq!(phase.destination_probabilities_at(5)[2][0], 0.0);
+        assert_eq!(phase.eventual_non_arrival_probability[2], 1.0);
+    }
+
+    #[test]
+    fn phase_type_handoff_preserves_target_order_and_all_start_rows() {
+        let chain = MarkovKernel::new(
+            vec!["start", "x", "y", "trap"],
+            vec![
+                vec![0.0, 0.25, 0.25, 0.5],
+                vec![0.5, 0.5, 0.0, 0.0],
+                vec![0.5, 0.0, 0.5, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let phase = chain.first_hit_phase_type(&[2, 1]).unwrap();
+        assert_eq!(phase.target_states, vec!["y", "x"]);
+        assert_eq!(phase.target_indices, vec![2, 1]);
+        assert_eq!(phase.destination_probabilities_at(0)[2], vec![1.0, 0.0]);
+        assert_eq!(phase.destination_probabilities_at(0)[1], vec![0.0, 1.0]);
+        let at_one = phase.destination_probabilities_at(1);
+        assert_eq!(at_one[0], vec![0.25, 0.25]);
+        assert_eq!(phase.eventual_non_arrival_probability[3], 1.0);
     }
 
     #[test]
