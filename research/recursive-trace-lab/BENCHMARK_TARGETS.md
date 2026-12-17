@@ -455,3 +455,56 @@ confirmatory benchmark; it does not establish algorithmic superiority.
 - Report 95% paired intervals over at least 30 seeds for screening and at
   least 5 independent layouts/controllers; final confirmatory sample size
   must be powered from pilot variance.
+
+
+## 17. Risk-budgeted frame selection
+
+Require a planner that optimizes a lower confidence bound on success by a
+raw-time deadline, subject to explicit approximation and compute budgets.
+Compare:
+- risk-neutral point prediction with compute penalty;
+- risk-budgeted lower-bound maximization;
+- fixed coarse and fixed high-fidelity operators;
+- robust/chance-constrained MDP;
+- ERQDP-style PMF dynamic programming with anytime risk certificates;
+- decision-aware robust MDP ambiguity sets;
+- distributionally robust optimization and CVaR;
+- exact oracle Pareto selector.
+
+Hard correctness gates:
+- 100% of selected sequences satisfy each operator's uniform row-TV
+  precondition and compatible typed state/clock/controller contracts;
+- composed full outcome-law TV never exceeds min(1, sum_i epsilon_i);
+- empirical deadline-success probability never falls below the advertised
+  deterministic lower bound when deterministic certificates are used;
+- statistical lower bounds report simultaneous family-wise coverage over all
+  candidate operators and source rows, including post-selection effects;
+- transformation, statistical, distribution-shift, and numerical error
+  ledgers are not combined unless their metrics and domains are compatible;
+- no execution is allowed when a required certificate is missing or stale.
+
+Practical targets on held-out controller/layout variants:
+- at least 90% family-wise lower-bound coverage (and 88–92% observed
+  coverage in repeated calibration studies);
+- no more than 2 percentage points task-success loss versus the strongest
+  fair baseline at matched compute, or at least 10% lower compute at matched
+  deadline success;
+- lower-bound slack (true success minus certified lower bound) reported by
+  stage, frame, and risk regime; no hidden negative coverage cases;
+- explicit Pareto comparisons over success lower bound, compute, and
+  uncertainty budget.
+
+### Deterministic proof-of-mechanics result
+
+The 3-stage, 27-sequence pilot in RISK_BUDGETED_FRAME_PLANNING.md passes all
+full-outcome TV union-bound and deadline lower-bound checks. At total TV
+budget 0.08 and compute budget 8, the selector chooses balanced/balanced/
+verified and obtains a predicted deadline success of 73.87%, true fixture
+success 69.86%, lower bound 68.37%, and cost 8. The risk-neutral choice has
+81.43% predicted versus 67.12% true success, violates the TV budget, and
+has a lower bound of 62.93%. This is a deterministic synthetic fixture,
+not a learned policy or real runtime comparison.
+
+The pilot assumes exact declared per-edge certificates. It does not include
+statistical confidence radii. A confirmatory benchmark must use simultaneous
+post-selection coverage.
