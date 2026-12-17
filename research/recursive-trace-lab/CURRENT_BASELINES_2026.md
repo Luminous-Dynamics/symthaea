@@ -97,3 +97,47 @@ The potential novelty is narrower but sharper:
 5. Cost-aware, stable, uncertainty-aware frame switching, evaluated against UCB variants, contextual bandits, QSO, STAC, rate-distortion abstraction, and active inference.
 
 The present research branch has only the mathematical reference and small synthetic pilots. It has not yet demonstrated a competitive adaptive agent, and no SOTA claim is warranted.
+
+
+## Newer direct competitors and late-2026 world-model results (reviewed 2026-12-17)
+
+### Online policy-wise abstraction selected using free energy (IEEE TNNLS, 2026-09-30)
+
+*Online Policy-Wise State Abstraction for Reinforcement Learning Agents Leveraging Free Energy* proposes parallel learners sharing replay: one full-state learner plus learners applying adaptive binary masks to state dimensions; a free-energy metric selects which learner supplies the action. The reported aim is online, task-relevant abstraction and lower regret under limited learning budgets. This is especially close to RTL's "select the representation while acting" premise. Its abstract is available through PubMed; full methods/results should be obtained before designing a fair reproduction. DOI: [10.1109/TNNLS.2026.3735939](https://doi.org/10.1109/TNNLS.2026.3735939).
+
+**Implication:** RTL cannot claim novelty from online state abstraction plus free-energy-based selection. The comparator should include full-state and masked parallel learners, replay sharing, and the same selection budget. RTL's possible distinction is the typed separation of return traces, lumpable quotients, sensor models and cross-frame handoffs, plus temporal-return distributions and explicit non-arrival mass.
+
+### H-JEPA (2026-10-05)
+
+*H-JEPA: End-to-End Learning of Hierarchical World Models for Visual Planning* learns action-conditioned predictive models at separate latent spaces and temporal strides. Its three-level hierarchy raises reported Visual AntMaze success from 18% to 73% while using less planner compute than the flat JEPA baseline; it also studies DROID real-robot videos. [arXiv:2610.06805](https://arxiv.org/abs/2610.06805).
+
+**Implication:** hierarchical latent state spaces and multi-timescale prediction are already a strong current direction. RTL should be tested as an observer-transform and temporal-kernel layer on top of capable world models, not positioned as the first method to learn multiple abstraction levels.
+
+### LAPA: closed-loop competence / landing gap (2026-12-02)
+
+*Plan Where You Land: Closed-Loop Adaptation for Hierarchical World Models* identifies a mismatch between where an offline high-level model predicts the lower-level controller will land and where that actual controller lands. It reports that practice episodes from the deployed controller can be much more informative than large amounts of demonstrator-only data; the paper reports gains across HWM/H-JEPA variants and held-out maze tasks. [arXiv:2612.04158](https://arxiv.org/abs/2612.04158).
+
+**Implication:** a frame/meta-policy cannot rely only on abstract model predictions. It should learn a calibrated *closed-loop handoff model* conditioned on the actual lower-level controller, and attribute frame-switch failure to (a) wrong world dynamics, (b) abstraction/observation loss, or (c) controller competence/implementation error. This becomes a mandatory benchmark axis.
+
+### FoBA: bidirectional planning in hierarchical world models (2026-12-11)
+
+*Forward Proposals, Backward Anchors: Bidirectional Planning in Hierarchical World Models* adds backward goal-conditioned anchors and a calibrated reachability score to frozen hierarchical JEPA models. It reports improvements over released LeWM, H-JEPA and HWM official planners on seven standard/hard tasks, with large reported gains on difficult layouts at comparable or lower model FLOPs. [arXiv:2612.19224](https://arxiv.org/abs/2612.19224).
+
+**Implication:** recursive observer selection should not be only a forward uncertainty-driven loop. It should support backward constraints from target requirements: which frames would make a goal or invariant observable/reachable, and which handoffs have a calibrated chance of success? A new benchmark should include blocked routes, hard-to-reach target frames, and backward-reachability calibration.
+
+### STAC and Q-Shaped Options remain mandatory
+
+STAC explicitly constrains premature replanning and stale persistence; QSO learns option abstractions that must preserve both high- and low-level control-relevant information. Both are close comparators and must remain in the benchmark matrix. [STAC](https://arxiv.org/abs/2610.05473), [QSO](https://arxiv.org/abs/2610.12135).
+
+## Revised novelty thesis
+
+Do not claim that RTL invents recursive abstractions, multi-timescale latent models, value-guided state abstraction, or temporal stability. Those areas have credible 2026 work.
+
+A defensible RTL contribution would need to demonstrate all of the following:
+1. A typed algebra that distinguishes return-window trace, exact/approximate state quotient, observation model, and policy-conditioned view.
+2. A joint first-return destination-duration kernel and a probabilistic cross-frame handoff with non-arrival mass.
+3. A closed-loop handoff/landing model calibrated to the actual lower-level controller.
+4. Forward/backward frame reachability and explicit safety/observability constraints.
+5. A controller that improves the Pareto frontier of task performance, calibration, recovery, and raw compute over QSO/STAC/policy-wise abstraction/H-JEPA+FoBA+LAPA baselines.
+
+The current Rust prototype implements parts 1 and 2 for finite Markov kernels, plus exact strong-lumpability validation. Parts 3–5 are research targets, not accomplishments.
