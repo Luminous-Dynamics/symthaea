@@ -350,7 +350,8 @@ pub struct SkillRunReceiptV1 {
     pub evaluator_identity: String,
     pub capability_grant_id: String,
     pub capability_grant_sha256: String,
-    pub capability_authorization_receipt_sha256: String,
+    pub capability_authorization_receipt_sha256: Option<String>,
+    pub principal_id: String,
     pub scope_id: String,
     pub invoked_at_unix_ms: u64,
     pub dependency_digest: String,
@@ -481,7 +482,8 @@ impl ReadOnlySkillRuntime {
                 evaluator_identity: skill.verified_claims.evaluator_identity.clone(),
                 capability_grant_id: grant.grant_id.clone(),
                 capability_grant_sha256: grant.grant_sha256.clone(),
-                capability_authorization_receipt_sha256: String::new(),
+                capability_authorization_receipt_sha256: None,
+                principal_id: invocation.principal_id.clone(),
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
@@ -582,7 +584,8 @@ impl ReadOnlySkillRuntime {
                 return result;
             }
         };
-        result.receipt.capability_authorization_receipt_sha256 = authorization_receipt_sha256;
+        result.receipt.capability_authorization_receipt_sha256 =
+            Some(authorization_receipt_sha256);
 
         for step in &skill.recipe.steps {
             match step {
@@ -1166,8 +1169,8 @@ mod tests {
         assert_eq!(result.outputs[0].bytes, b"x,y\n1,2\n");
         assert_eq!(result.receipt.execution_mode, "read_only_observed");
         assert_eq!(
-            result.receipt.capability_authorization_receipt_sha256,
-            "f".repeat(64)
+            result.receipt.capability_authorization_receipt_sha256.as_deref(),
+            Some("f".repeat(64).as_str())
         );
         assert_eq!(result.receipt.policy_digest, digest_json(&{
             let mut policy = PolicyBundle::restrictive();
