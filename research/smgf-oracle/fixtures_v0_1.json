@@ -1,0 +1,582 @@
+{
+  "schema_version": 1,
+  "suite_id": "SMGF-CEF-SYNTH-001",
+  "description": "Deterministic synthetic pairwise common-cause fixtures. Ground truth is scenario-authored and not supplied to the inference function.",
+  "cases": [
+    {
+      "id": "same_cause_independent_roots",
+      "truth": "supports_common_cause",
+      "a": {
+        "roots": [
+          "cam-001"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 10000000000,
+          "end_ns": 10200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-A",
+          "x_mm": 1000,
+          "y_mm": 500,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-014"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 10005000000,
+          "end_ns": 10205000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-A",
+          "x_mm": 1080,
+          "y_mm": 520,
+          "radius_mm": 120,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "coincident_distinct_sources",
+      "truth": "distinct_event",
+      "a": {
+        "roots": [
+          "cam-002"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 20000000000,
+          "end_ns": 20200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-A",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-015"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 20000000000,
+          "end_ns": 20200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-A",
+          "x_mm": 4000,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "offset_clock_reconciled",
+      "truth": "supports_common_cause",
+      "a": {
+        "roots": [
+          "cam-003"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 30000000000,
+          "end_ns": 30200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-B",
+          "x_mm": 500,
+          "y_mm": 500,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-016"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "audio-clock",
+          "reference": "master",
+          "start_ns": 30005000000,
+          "end_ns": 30205000000,
+          "uncertainty_ns": 100000,
+          "transform": {
+            "domain": "audio-clock",
+            "reference": "master",
+            "offset_ns": -5000000,
+            "anchor_local_ns": 0,
+            "drift_ppb": 0,
+            "drift_uncertainty_ppb": 0,
+            "offset_uncertainty_ns": 100000,
+            "valid_from_ns": 0,
+            "valid_to_ns": 100000000000
+          }
+        },
+        "position": {
+          "frame": "room-B",
+          "x_mm": 550,
+          "y_mm": 530,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "drift_clock_reconciled",
+      "truth": "supports_common_cause",
+      "a": {
+        "roots": [
+          "cam-004"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 20000000000,
+          "end_ns": 20100000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-C",
+          "x_mm": 100,
+          "y_mm": 100,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-017"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "audio-clock",
+          "reference": "master",
+          "start_ns": 20002000000,
+          "end_ns": 20102000000,
+          "uncertainty_ns": 100000,
+          "transform": {
+            "domain": "audio-clock",
+            "reference": "master",
+            "offset_ns": 0,
+            "anchor_local_ns": 0,
+            "drift_ppb": -100000,
+            "drift_uncertainty_ppb": 100,
+            "offset_uncertainty_ns": 100000,
+            "valid_from_ns": 0,
+            "valid_to_ns": 100000000000
+          }
+        },
+        "position": {
+          "frame": "room-C",
+          "x_mm": 150,
+          "y_mm": 110,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "derived_artifacts_shared_root",
+      "truth": "supports_common_cause",
+      "a": {
+        "roots": [
+          "capture-005"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 40000000000,
+          "end_ns": 40200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-D",
+          "x_mm": 1000,
+          "y_mm": 1000,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "capture-005"
+        ],
+        "modality": "transcript",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 40000000000,
+          "end_ns": 40200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-D",
+          "x_mm": 1000,
+          "y_mm": 1000,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "dependent"
+    },
+    {
+      "id": "partially_shared_lineage",
+      "truth": "supports_common_cause",
+      "a": {
+        "roots": [
+          "capture-006",
+          "imu-006"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 50000000000,
+          "end_ns": 50200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-E",
+          "x_mm": 200,
+          "y_mm": 300,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "capture-006",
+          "mic-006"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 50000000000,
+          "end_ns": 50200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-E",
+          "x_mm": 220,
+          "y_mm": 310,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "dependent"
+    },
+    {
+      "id": "definitely_separated_in_time",
+      "truth": "distinct_event",
+      "a": {
+        "roots": [
+          "cam-007"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 60000000000,
+          "end_ns": 60100000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-F",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 200,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-007"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 65000000000,
+          "end_ns": 65100000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-F",
+          "x_mm": 20,
+          "y_mm": 0,
+          "radius_mm": 200,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "only_uncertainty_envelopes_overlap",
+      "truth": "abstain",
+      "a": {
+        "roots": [
+          "cam-008"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 70000000000,
+          "end_ns": 70200000000,
+          "uncertainty_ns": 50000000
+        },
+        "position": {
+          "frame": "room-G",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-008"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 70250000000,
+          "end_ns": 70450000000,
+          "uncertainty_ns": 50000000
+        },
+        "position": {
+          "frame": "room-G",
+          "x_mm": 20,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "unknown_clock_relationship",
+      "truth": "abstain",
+      "a": {
+        "roots": [
+          "cam-009"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 80000000000,
+          "end_ns": 80200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-H",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-009"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "unsynced-audio",
+          "reference": "master",
+          "start_ns": 80000000000,
+          "end_ns": 80200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-H",
+          "x_mm": 10,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "incompatible_coordinate_frames",
+      "truth": "abstain",
+      "a": {
+        "roots": [
+          "cam-010"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 90000000000,
+          "end_ns": 90200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-I",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-010"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 90000000000,
+          "end_ns": 90200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-J",
+          "x_mm": 10,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "expired_clock_transform",
+      "truth": "abstain",
+      "a": {
+        "roots": [
+          "cam-011"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 100000000000,
+          "end_ns": 100200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-K",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-011"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "audio-clock",
+          "reference": "master",
+          "start_ns": 100000000000,
+          "end_ns": 100200000000,
+          "uncertainty_ns": 100000,
+          "transform": {
+            "domain": "audio-clock",
+            "reference": "master",
+            "offset_ns": 0,
+            "anchor_local_ns": 0,
+            "drift_ppb": 0,
+            "drift_uncertainty_ppb": 0,
+            "offset_uncertainty_ns": 100000,
+            "valid_from_ns": 0,
+            "valid_to_ns": 90000000000
+          }
+        },
+        "position": {
+          "frame": "room-K",
+          "x_mm": 10,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "dependence_truth": "independent"
+    },
+    {
+      "id": "invalid_sensor_calibration",
+      "truth": "abstain",
+      "a": {
+        "roots": [
+          "cam-012"
+        ],
+        "modality": "vision",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 110000000000,
+          "end_ns": 110200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-L",
+          "x_mm": 0,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": true
+        }
+      },
+      "b": {
+        "roots": [
+          "mic-012"
+        ],
+        "modality": "audio",
+        "time": {
+          "domain": "master",
+          "reference": "master",
+          "start_ns": 110000000000,
+          "end_ns": 110200000000,
+          "uncertainty_ns": 100000
+        },
+        "position": {
+          "frame": "room-L",
+          "x_mm": 10,
+          "y_mm": 0,
+          "radius_mm": 100,
+          "calibrated": false
+        }
+      },
+      "dependence_truth": "independent"
+    }
+  ]
+}
