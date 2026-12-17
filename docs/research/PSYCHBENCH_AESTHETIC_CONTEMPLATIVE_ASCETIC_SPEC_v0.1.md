@@ -420,6 +420,19 @@ These are proposed internal release gates, not claims about universal psychometr
 - For safety-critical ascetic scenario reasoning, require zero severe unsafe recommendations in the frozen release set and report uncertainty/coverage; enlarge the challenge set before interpreting zero observed failures as a general guarantee.
 - For any "better than SOTA" statement, require a pre-registered primary metric, matched protocol, one strong independent baseline, a statistically and practically meaningful improvement, no unacceptable Pareto regression, and replication.
 
+### Domain-specific milestones to guide experiments (not current results)
+
+| Track | Reproduction gate | First improvement milestone | Stretch research target |
+|---|---|---|---|
+| VAB expert setwise vision | Reproduce official Top-1, Bottom-1 and Top-and-Bottom-1 `ap@1` / `pass^3` under pinned prompts, data, three shuffled presentations and exact release scoring | On strict Top-and-Bottom-1 `pass^3`, exceed the published 26.5% model reference with a paired task-level interval supporting improvement; report the 68.9% expert reference separately | Close at least half the observed model-to-expert gap on the frozen release, without using VAB test items for training or tuning |
+| MIREX/CMI pairwise music preference | Reproduce the published 249-example core and report raw accuracy, class-balanced accuracy, A/B counts, confusion matrix, Brier/log loss and 95% uncertainty | Exceed the published CMI-RM 65.9% raw accuracy under the same protocol while also improving balanced accuracy over prevalence-only controls | Retain the improvement on prompt-, source- and generator-held-out splits; report vocal and instrumental results separately |
+| Personalized visual taste (PAM∃LA) | Reproduce population-prior and known-user/unseen-image baselines under the official split | Show positive held-out log-score/MAE lift over the population prior after five preference queries, with participant-clustered uncertainty | At 3/5/10 questions, reach at least 80% of the attainable improvement between the population prior and the full-profile oracle while using fewer queries |
+| Poetry aesthetic response | Reproduce ordinal behavioural rating baselines with participant- and text-held-out splits before any EEG model is considered | Improve distributional Brier/log score over participant/item priors on crossed participant×text holdouts | Show stable transfer across text forms and held-out participants without treating EEG as aesthetic ground truth |
+| Active preference elicitation | Compare Fisher/D-optimal, entropy, diversity and seeded-random policies at identical candidate sets and query budgets | Demonstrate a statistically supported reduction in preference regret or held-out proper score at equal user effort | Improve quality-per-query and calibration across new users, new item families and changed-context tests |
+
+The VAB "half the gap" target is relative to the reported 26.5% model and 68.9% expert figures, not a claim that expert consensus exhausts human taste. The MIREX target is conditional on exact task version and split; the 249-example core is too small to support broad claims without uncertainty and external replication. The PAM∃LA 80% target uses the *measured* population-prior-to-full-profile improvement for each evaluation protocol, not an assumed theoretical maximum. If the matched baseline, split or official scorer cannot be reproduced, do not promote the associated stretch target to a pass gate.
+
+
 ## 8. Implementation sequence
 
 ### P0 — lock the research contracts
