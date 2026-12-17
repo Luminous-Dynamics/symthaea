@@ -741,24 +741,26 @@ fn ensure_pattern(
     sandbox: &SandboxRoot,
     access: AccessKind,
 ) -> Result<(), PolicyViolation> {
-    let path_str = path.to_string_lossy();
-    let root_str = sandbox.root().to_string_lossy();
-
-    // Simple prefix-based allowlist; replace with glob if needed.
-    if patterns.iter().any(|p| {
-        let normalized = if p.ends_with("**") {
-            p.trim_end_matches("**")
+    // Patterns are path prefixes, not byte-string prefixes. Path::starts_with
+    // compares whole components, so "inputs" cannot authorize "inputs-private".
+    // A trailing "**" retains the existing subtree-prefix convention.
+    if patterns.iter().any(|pattern| {
+        let normalized = if pattern.ends_with("**") {
+            pattern.trim_end_matches("**")
         } else {
-            p
+            pattern
         };
 
-        if normalized.starts_with('/') {
-            path_str.starts_with(normalized)
+        let candidate = if Path::new(normalized).is_absolute() {
+            PathBuf::from(normalized)
         } else {
-            // Treat non-absolute pattern as relative to sandbox root.
-            let candidate = format!("{}/{}", root_str, normalized.trim_start_matches("./"));
-            path_str.starts_with(&candidate)
-        }
+            // Treat non-absolute patterns as relative to the sandbox root.
+            sandbox
+                .root()
+                .join(normalized.trim_start_matches("./"))
+        };
+
+        path.starts_with(&candidate)
     }) {
         Ok(())
     } else {
@@ -1990,6 +1992,40 @@ mod tests {
         assert!(matches!(
             err,
             ExecutionError::Policy(PolicyViolation::ShellBudgetExceeded { .. })
+        ));
+    }
+}
+
+
+#[cfg(test)]
+mod policy_path_prefix_regression_tests {
+    use super::*;
+
+    #[test]
+    fn relative_pattern_does_not_match_sibling_with_same_textual_prefix() {
+        let sandbox = SandboxRoot::new(&format!("policy-prefix-{}", Uuid::new_v4())).unwrap();
+        let allowed = sandbox.root().join("inputs").join("data.csv");
+        let sibling = sandbox.root().join("inputs-private").join("secret.csv");
+        let patterns = vec!["inputs".to_string()];
+
+        assert!(ensure_pattern(&allowed, &patterns, &sandbox, AccessKind::Read).is_ok());
+        assert!(matches!(
+            ensure_pattern(&sibling, &patterns, &sandbox, AccessKind::Read),
+            Err(PolicyViolation::ReadNotAllowed(_))
+        ));
+    }
+
+    #[test]
+    fn absolute_double_star_pattern_keeps_subtree_semantics_without_sibling_match() {
+        let sandbox = SandboxRoot::new(&format!("policy-prefix-glob-{}", Uuid::new_v4())).unwrap();
+        let allowed = sandbox.root().join("inputs").join("data.csv");
+        let sibling = sandbox.root().join("inputs-private").join("secret.csv");
+        let patterns = vec![format!("{}/inputs/**", sandbox.root().display())];
+
+        assert!(ensure_pattern(&allowed, &patterns, &sandbox, AccessKind::Read).is_ok());
+        assert!(matches!(
+            ensure_pattern(&sibling, &patterns, &sandbox, AccessKind::Read),
+            Err(PolicyViolation::ReadNotAllowed(_))
         ));
     }
 }
