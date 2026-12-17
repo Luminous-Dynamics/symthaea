@@ -114,10 +114,17 @@ For Beyond Recall, report both evidence access and answer correctness. Its Decem
 
 This fixture set does not show that Symthaea beats commercial memory products, that the Rust store compiles, or that any model achieves the qualification targets. It is a frozen contract dataset and an experiment boundary. The corresponding Rust loader, end-to-end answer harness, large generated split, and external benchmark runs remain future work.
 
-## Exact validation commands once a Rust toolchain is available
+## Validation commands
+
+The fixture validator is standard-library Python and does not require Rust or CI runners. It validates the fixture file, manifest digest, references, chronology, and expected-answer metadata; it does not execute the Rust store.
 
 ```bash
 python3 benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py
+```
+
+When a Rust toolchain is available, run the implementation checks separately:
+
+```bash
 cargo fmt -p symthaea-memory -- --check
 cargo check -p symthaea-memory --locked
 cargo test -p symthaea-memory --locked
