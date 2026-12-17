@@ -1,0 +1,82 @@
+{
+  "benchmark_id": "REL-ECO-DET-001",
+  "fixture_version": "1.0.0",
+  "fixture_status": "analytic_synthetic_oracles_not_empirical_data",
+  "model_equations": {
+    "latent": "z ~ Bernoulli(psi)",
+    "observation_given_link": "y | z=1 ~ Bernoulli(p)",
+    "observation_given_no_link": "y | z=0 ~ Bernoulli(q)",
+    "marginal_observation_probability": "r = psi*p + (1-psi)*q",
+    "both_positive_probability_two_periods": "b = psi*p0*p1 + (1-psi)*q0*q1",
+    "note": "The two-period expression assumes conditional independence of replicate observations given a stable latent state and the declared p/q values. If conditional dependence exists, the oracle must change."
+  },
+  "cases": [
+    {
+      "scenario_id": "stable_latent_detection_shift_exact",
+      "candidate_pairs": 1000,
+      "latent_link_prevalence": 0.35,
+      "latent_state_change": 0,
+      "false_positive_before": 0.005,
+      "false_positive_after": 0.005,
+      "detection_before": 0.15,
+      "detection_after": 0.75,
+      "oracle": {
+        "beforeObservedProbability": 0.05575,
+        "afterObservedProbability": 0.26574999999999993,
+        "bothObservedProbability": 0.03939125,
+        "observedLossProbability": 0.01635875,
+        "observedGainProbability": 0.22635874999999994,
+        "unionProbability": 0.28210874999999996,
+        "ratioOfExpectedIntersectionToUnion": 0.139631436458458,
+        "expectedCountsFor1000CandidatePairs": {
+          "beforeObserved": 55.75,
+          "afterObserved": 265.74999999999994,
+          "persistentObserved": 39.39125,
+          "observedLoss": 16.358749999999997,
+          "observedGain": 226.35874999999993,
+          "union": 282.10875
+        }
+      },
+      "interpretation": "The latent network does not change, but detection rises from 0.15 to 0.75. Raw observed adjacency is expected to show strong apparent gain and low overlap even though latent prevalence is fixed.",
+      "expected_claim": "An unadjusted link-delta or Jaccard result must not be called ecological turnover. A calibrated observation model with known p/q should recover a stable latent prevalence in this oracle."
+    },
+    {
+      "scenario_id": "true_gain_masked_by_detection_decline",
+      "candidate_pairs": 1000,
+      "latent_prevalence_before": 0.25,
+      "latent_prevalence_after": 0.4,
+      "detection_before": 0.6,
+      "detection_after": 0.3,
+      "false_positive_before": 0.005,
+      "false_positive_after": 0.005,
+      "expectedObservedBefore": 0.15375,
+      "expectedObservedAfter": 0.123,
+      "observedDifference": -0.03075,
+      "latentDifference": 0.15000000000000002,
+      "interpretation": "True latent interaction prevalence increases by 0.15, but detection falls from 0.60 to 0.30. The observed edge fraction can decline despite a true increase.",
+      "expected_claim": "The raw adjacency direction is not a reliable direction of latent ecological change under detection shift."
+    },
+    {
+      "scenario_id": "no_latent_links_false_positive_shift",
+      "candidate_pairs": 1000,
+      "latent_link_prevalence_before": 0,
+      "latent_link_prevalence_after": 0,
+      "detection_before": 0.5,
+      "detection_after": 0.5,
+      "false_positive_before": 0.001,
+      "false_positive_after": 0.05,
+      "expectedObservedBefore": 0.001,
+      "expectedObservedAfter": 0.05,
+      "expectedObservedDifference": 0.049,
+      "interpretation": "No latent links exist in either period, but the false-positive rate increases from 0.001 to 0.05.",
+      "expected_claim": "False-positive validation and classification specificity are necessary; a rise in recorded edges is not evidence of latent links."
+    }
+  ],
+  "scoring": [
+    "report latent-state recovery separately from observed-edge recovery",
+    "score calibration and proper scores for psi/p/q where each is identifiable",
+    "measure false observed-turnover under stable latent truth",
+    "report the ratio-of-expected intersection to union only as a large-candidate-pair approximation, not as exact finite-sample expected Jaccard",
+    "do not score unidentifiable cases as ordinary classification errors; report the Unidentifiable/abstain decision and its coverage"
+  ]
+}
