@@ -298,3 +298,63 @@ showing that a typed, destination-and-duration-preserving handoff algebra
 supports multi-frame composition, auditability, or risk calibration that
 cannot be matched by a fair ExAbs-AM/competing-risks or Te-LAWM baseline at
 the same controller, data, interaction and compute budgets.
+
+
+## Competing-risks survival benchmarking (2026-07-31)
+
+Sierra et al., *A reproducible and extensible framework for benchmarking
+competing risks survival models* (arXiv:2608.00271, 2026-07-31), provides an
+important evaluation reference. It compares competing-risk methods using
+calibration, discrimination, overall prediction error, and clinical utility,
+and emphasizes that treating competing events as censoring can bias risk
+estimates. It discusses Aalen-Johansen and cause-specific methods among the
+standard approaches.
+
+Implication for RTL:
+- a multi-destination frame handoff is mathematically a competing-event
+  process when the first reached target excludes later targets;
+- independent one-vs-rest survival curves are not a joint probability law;
+- a valid benchmark must include Aalen-Johansen / cumulative-incidence
+  baselines and discrete cause-specific hazards;
+- no algorithmic novelty claim can be based on right-censoring or competing
+  risk estimation alone.
+
+Source: https://arxiv.org/abs/2608.00271.
+
+## Multi-destination pilot results and updated novelty boundary (2026-12-18)
+
+The new finite two-stage pilot demonstrates the practical cost of a bad
+probability contract: independently fit destination-specific one-vs-rest
+hazards produced aggregate raw event mass around 2.45 at stage one and 2.32
+at stage two. Projecting onto a simplex restored normalization but not
+calibration. A discrete competing-risks estimator and a phase-type transition
+model were much better.
+
+The phase-type learner had lower mean KL and NLL than the stagewise
+competing-risks estimator in this pilot, but the expected multiclass Brier
+difference was not distinguishable from zero. More importantly, it was given
+full state paths and the known successor-support graph, while event-only
+survival methods received only destination/time/censor records. It is a
+structure-informed screening result, not a fair information-matched
+superiority claim. A direct flat route-level model also had more observed
+primitive transitions than the stagewise training set.
+
+The required follow-up is not to claim that phase-type models beat survival
+models. It is to equalize telemetry, remove privileged graph support, add
+controller/context drift and non-Markov behavior, and compare against
+ExAbs-AM/PETAL, cause-specific neural survival, Aalen-Johansen, and
+Te-LAWM on compatible held-out OGBench tasks.
+
+The credible novelty boundary remains:
+- ExAbs already handles deployed-controller achievability and right-censored
+  waypoint attempts;
+- competing-risk statistics already provide cumulative incidence and
+  calibration methodology;
+- phase-type distributions and Markov-chain composition are established;
+- Te-LAWM already addresses temporal action abstractions and subgoal stitching.
+
+The candidate research contribution is the typed integration of
+destination/time/non-arrival handoff laws across distinct observer-frame
+operators, with state/clock/controller provenance and compatible error
+contracts. It must demonstrate a decision or safety advantage under a
+matched benchmark before being described as a new method.
