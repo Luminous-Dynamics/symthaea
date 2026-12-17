@@ -3,7 +3,7 @@
   "snapshot_id": "isolated-taxon-t1",
   "time_window": {
     "start_utc": "2026-11-01T00:00:00Z",
-    "end_utc": "2026-12-01T00:00:00.000Z",
+    "end_utc": "2026-12-01T00:00:00Z",
     "interval_value": 30,
     "interval_unit": "day"
   },
