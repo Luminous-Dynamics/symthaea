@@ -31,7 +31,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - expected raw return-step calculation using the same solve;
 - finite-horizon joint first-return destination/duration probabilities and tail mass;
 - stationary-distribution restriction as an independent trace invariant;
-- diagnostics for row-sum error, solve residual, and minimum pivot;
+- diagnostics for row-sum error, absolute solve residual, componentwise normalized backward error, and minimum pivot (not a condition estimate);
 - pruning of hidden states unreachable from the selected observer window;
 - explicit failure when a reachable hidden class is non-transient or prevents almost-sure return;
 - tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, reachable and unreachable closed hidden classes, exact and approximate quotient behavior, malformed partitions, and nested trace composition.
@@ -82,6 +82,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
 - [FRAME_SEMANTICS.md](FRAME_SEMANTICS.md): distinct semantics for return windows, quotient partitions, sensor maps, and policy-conditioned abstractions.
 - [APPROXIMATE_ABSTRACTION.md](APPROXIMATE_ABSTRACTION.md): barycentric approximate quotient and finite-horizon abstract-path TV certificate.
+- [NUMERICAL_DIAGNOSTICS.md](NUMERICAL_DIAGNOSTICS.md): absolute residual, componentwise backward error, condition-estimation caveats, and solver benchmarks.
 - [CLOSED_LOOP_COMPETENCE_PILOT.md](CLOSED_LOOP_COMPETENCE_PILOT.md): deployed-controller competence-gap pilot, flat-outcome baseline, and reproducible script at `scripts/closed_loop_competence_gap.py`.
 - [COMPOSITIONAL_HANDOFF_TRANSFER.md](COMPOSITIONAL_HANDOFF_TRANSFER.md): unpracticed route-composition transfer pilot and limitations.
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
