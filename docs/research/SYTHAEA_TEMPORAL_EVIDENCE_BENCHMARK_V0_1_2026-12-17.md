@@ -22,7 +22,7 @@ Machine-readable fixtures:
 - [Manifest](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/manifest.json)
 - [Cases](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/cases.jsonl)
 
-v0.1 contains **7 synthetic scenarios, 10 queries, 16 memory records, and 4 lifecycle events**. It is deliberately small: these fixtures are contract tests, not statistically meaningful performance data. The cases cover direct recall, half-open valid-time boundaries, delayed/backdated correction, unresolved contradiction, evidence-backed supersession, unknown-answer abstention, and source attribution.
+v0.1 contains **7 synthetic scenarios, 10 queries, 24 memory records, and 6 lifecycle events**. It is deliberately small: these fixtures are contract tests, not statistically meaningful performance data. The cases cover direct recall, half-open valid-time boundaries, delayed/backdated correction, unresolved contradiction, evidence-backed supersession, unknown-answer abstention, and source attribution.
 
 The fixture JSON is a benchmark-domain format rather than direct serde output. The loader contract is documented in the manifest. For observations, construct the canonical communication object and compute its content-addressed ID via `refresh_id()`; do not hand-author IDs. Hypotheses must preserve their evidence IDs in both the hypothesis and enclosing memory record.
 
