@@ -99,3 +99,28 @@ The new `shared_noise_sensitivity.py` keeps both channels' marginal likelihoods 
 At \(\rho=0.5\), after the first positive observation, the second channel is equally likely under A and B (0.75/0.75), so it contributes no incremental discrimination. Naïve multiplication nevertheless raises confidence. At \(\rho=0.7\), the second channel conditionally leans the other way, but the marginal-independence calculation still reports 0.88136.
 
 This is an exact finite probability construction with deliberately specified conditional laws. It demonstrates a failure mode and checks the arithmetic; it is not empirical evidence about any particular sensor, model, or industry system.
+
+
+## Statistical power and confirmatory-run discipline
+
+The numerical targets above are gates to test, not claims that a small pilot has established them.
+
+- For calibration, target at least 10,000 independent synthetic episodes **per major regime** (IID, duplicated, shared-noise, delayed, shifted, selectively observed, OOD) when feasible. At nominal 95% coverage, 10,000 independent Bernoulli outcomes gives a rough 95% Monte Carlo half-width of about 0.43 percentage points; compute and publish the actual interval and account for clustering/adaptive sampling.
+- For a false-positive target below 1%, 300 independent hidden negative controls with zero failures give an approximate one-sided 95% upper bound near 1% (rule of three). To support a 0.1% bound, use roughly 3,000 zero-failure negatives. A handful of unit tests cannot establish these rates.
+- Five trials are useful for smoke-testing reliability, but confirmatory stochastic agent/harness comparisons should use at least 20 independent seeds/trials per task where cost permits. Keep task, seed and model/harness as separate statistical units.
+- Compare candidate and baseline on paired task/seed fixtures; report per-task and aggregated paired-bootstrap confidence intervals. Use task-family stratification and account for multiple comparisons.
+- Report pass@k (at least one success in k attempts) and pass^k (success on every attempt) separately. The DeltaScience report demonstrates why a high best-of-k success rate can coexist with weaker repeatability.
+- Define normalized decision regret explicitly as \((L(\pi)-L(\pi^*_{oracle}))/(L_{max}-L_{min})\) over the same declared decision/action space, and publish raw loss/regret beside the normalized value.
+- Report critical safety, authorization and provenance failures as hard gates with their own denominators and confidence bounds. Do not average them into a general score.
+
+## What would constitute a credible improvement over current practice
+
+A useful sequence is:
+
+1. **Software correctness:** match exact joint/history-conditional oracles on the finite JSONL corpus and the existing coupling fixtures.
+2. **Dependence robustness:** outperform independence-assumed and point-marginal baselines on held-out duplicate/shared-noise/common-calibration/overlap regimes, without losing the independent-complementary positive control.
+3. **Decision quality under misspecification:** compare sequential history-conditional EVSI and bounded robust acquisition against max entropy, EIG, one-step EVSI, R-IDeA/ARED-style acquisition, and an exact finite oracle using identical candidate actions, costs and hidden seeds.
+4. **Scientific workflow:** run appropriate tasks on AstaBench, FIRE-Bench, SciAgentArena and ASB/DeltaScience where licensing and task interfaces allow; keep raw benchmark scores separate.
+5. **Independent replication:** publish fixtures, exact commits, model/harness/configuration digests, all failed attempts, cost/latency, and an independent replay receipt.
+
+A SOTA claim is justified only for a precisely named track and evaluation regime after held-out, matched-budget, statistically credible improvement and independent reproduction. It is not justified by passing unit tests or by a synthetic posterior example.
