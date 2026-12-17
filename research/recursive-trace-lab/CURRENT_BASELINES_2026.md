@@ -197,3 +197,104 @@ receives event-level stage feedback and UCB receives terminal-only outcomes,
 so the result is not an information-matched SOTA comparison. The held-out
 compositions and feedback protocol must be preserved in a larger confirmatory
 benchmark.
+
+
+## ExAbs-JEPA: execution-aware abstraction and censored survival model (2026-12-04)
+
+*ExAbs-JEPA: Learning Execution-Aware Abstractions for Hierarchical World Models*
+(arXiv:2612.07358, submitted 2026-12-04) is now the closest direct comparator
+to the execution-aware component of the RTL proposal.
+
+Its Achievability Model (AM) estimates
+
+  q(B | z,w) = Pr(T <= B | z,w),
+
+where T is the first time the deployed local controller satisfies a fixed
+waypoint's completion predicate. T=∞ represents noncompletion, and attempts
+still incomplete at the observation limit are right-censored. AM is trained
+as a discrete-time survival model using first-hit and censored records.
+Budget-specific calibration and ensemble disagreement are used in its
+segmentation and planning scores. AM selects offline trajectory segment
+boundaries and scores online candidate waypoints. PETAL separately distills
+planner decisions into source-relative transition-effect representations.
+
+This directly overlaps with claims that RTL might otherwise make for
+controller-conditioned achievability, survival/time-to-waypoint estimation,
+censored attempts, calibration, or executor-aware temporal abstraction.
+Those are not novel RTL contributions. ExAbs reports gains over hierarchical
+baselines across seven primary simulated tasks, four world-model backbones,
+and three physical-robot tasks; e.g. hard Maze success is reported as
+77.5% -> 90.0%, and sequential Button-Window as 0% -> 21.7%.
+
+The narrower potential distinction is a **joint, mass-conserving,
+multi-destination handoff law** for finite Markov models:
+- competing destination states are represented in one normalized law;
+- elapsed raw time is retained jointly with destination identity;
+- entry into a set of states that cannot reach the next frame is explicit
+  non-arrival mass;
+- a compact phase-type representation (A,Q,B,C) supports repeated evaluation;
+- state/clock/controller semantics and error certificates are attached to
+  the frame operator and composed only under compatible mappings.
+
+Even this distinction is not automatically novel: competing-risks survival,
+phase-type distributions, absorbing Markov chains, and Markov-kernel
+perturbation bounds are established mathematical tools. RTL's claim must be
+that this combination solves a concrete multi-frame planning problem more
+reliably or efficiently than ExAbs's learned AM/PETAL system—not that it
+invented survival analysis or phase-type models.
+
+**Mandatory fair comparison:** reproduce ExAbs's AM with the same controller,
+waypoint predicate, first-hit/censoring protocol, practice budget, and
+inference budget. Add a cause-specific competing-risks survival baseline,
+then compare:
+1. independent per-waypoint AMs;
+2. normalized competing-risk PMFs/CDFs;
+3. RTL phase-type multi-destination kernels;
+4. a full learned world-model baseline.
+
+Primary metrics: destination-time negative log-likelihood, integrated Brier
+score, calibration by budget, cumulative incidence by destination,
+never-arrival detection, deadline success, compositional route success, and
+latency/compute. Use identical practice/query support and split by source
+state, waypoint, controller version, and layout. Report both one-waypoint
+and multi-frame held-out composition.
+
+Sources: [ExAbs-JEPA arXiv:2612.07358](https://arxiv.org/abs/2612.07358).
+
+## Te-LAWM: temporally-extended latent action world models (2026-12-12)
+
+*Hierarchical Reinforcement Learning with Temporally-extended Latent Action
+World Models* (arXiv:2612.20272, submitted 2026-12-12) learns multi-step
+latent actions, a multi-step transition model conditioned on those actions,
+and a state-conditioned prior that can generate subgoals. Its framework is
+offline goal-conditioned RL evaluated on OGBench; the paper emphasizes
+stitching experience across trajectories and reducing the number of
+autoregressive predictions at long horizons.
+
+This is a strong comparator for the claim that preserving temporal
+abstractions and composing subgoals improves long-horizon planning. It is
+different from a finite-state first-hit phase-type kernel: Te-LAWM learns
+continuous latent macro-actions and high-level state predictions, while RTL
+currently provides an interpretable Markov-renewal reference representation.
+Neither should be presumed better. The right experiment is to compare
+goal-reaching success, stitching generalization, deadline calibration,
+non-arrival detection, planner calls/FLOPs, and runtime under matched OGBench
+tasks and the same low-level executor.
+
+Source: [Te-LAWM arXiv:2612.20272](https://arxiv.org/abs/2612.20272).
+
+## Updated differentiation boundary
+
+After ExAbs-JEPA and Te-LAWM, do not claim novelty for:
+- closed-loop controller-specific waypoint achievability;
+- discrete-time survival models, first-hit labels, right-censoring, or
+  budget-dependent completion probabilities;
+- generic temporal abstraction, multi-step macro-actions, or subgoal stitching;
+- phase-type distributions or absorbing Markov chains in isolation;
+- adding per-stage TV errors under standard Markov-kernel composition.
+
+A defensible research contribution must be established by a controlled result
+showing that a typed, destination-and-duration-preserving handoff algebra
+supports multi-frame composition, auditability, or risk calibration that
+cannot be matched by a fair ExAbs-AM/competing-risks or Te-LAWM baseline at
+the same controller, data, interaction and compute budgets.
