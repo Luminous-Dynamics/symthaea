@@ -1,0 +1,31 @@
+{
+  "manifest_id":"org.luminousdynamics.pdom.trace-interoperability",
+  "version":"0.6.0",
+  "status":"frozen_synthetic_contract_cases",
+  "claim_ceiling":"Synthetic adapter and evidence-bundle integrity only; no vendor conformance, metrological traceability, physical process or qualification claims.",
+  "cases":[
+    {"id":"synthetic_a_normalization","expected":"NORMALIZED_NOT_QUALIFIED"},
+    {"id":"synthetic_b_normalization","expected":"NORMALIZED_NOT_QUALIFIED"},
+    {"id":"source_trace_digest_bound","expected":"PASS"},
+    {"id":"adapter_profile_digest_bound","expected":"PASS"},
+    {"id":"source_event_and_equipment_identity_bound","expected":"PASS"},
+    {"id":"unknown_native_fields_preserved_as_unmapped_paths","expected":"PASS"},
+    {"id":"commanded_setpoint_not_measurement","expected":"PASS"},
+    {"id":"measured_readback_retains_measured_kind","expected":"PASS"},
+    {"id":"missing_uncertainty_remains_null","expected":"PASS"},
+    {"id":"clock_offset_and_uncertainty_explicit","expected":"PASS"},
+    {"id":"timezone_naive_timestamp","expected":"BLOCKED"},
+    {"id":"duplicate_json_key","expected":"BLOCKED"},
+    {"id":"duplicate_native_mapping_path","expected":"BLOCKED"},
+    {"id":"volume_flow_without_basis","expected":"BLOCKED"},
+    {"id":"standard_flow_without_reference_conditions","expected":"BLOCKED"},
+    {"id":"non_finite_converted_value","expected":"BLOCKED"},
+    {"id":"different_power_measurands_not_collapsed","expected":"PASS"},
+    {"id":"source_trace_tampering_after_normalization","expected":"BLOCKED"},
+    {"id":"adapter_profile_tampering_after_normalization","expected":"BLOCKED"},
+    {"id":"measured_reading_promoted_to_non_measurement","expected":"REJECTED"},
+    {"id":"commanded_reading_promoted_to_measurement","expected":"REJECTED"},
+    {"id":"telemetry_receipt_claim_promoted_to_dose","expected":"REJECTED"},
+    {"id":"combined_17_artifact_evidence_bundle","expected":"PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"}
+  ]
+}
