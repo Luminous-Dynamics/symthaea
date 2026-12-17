@@ -1,0 +1,363 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/pollinator-event-v1.schema.json",
+  "title": "Pollinator Sensor Event v1",
+  "description": "A provenance-bound sensor or observer event. Event stage describes directly observed behaviour only; it does not independently assert pollen delivery or plant reproductive success.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "event_id",
+    "event_time_utc",
+    "site",
+    "sensor",
+    "sampling",
+    "plant",
+    "visitor",
+    "event",
+    "review",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "event_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "event_time_utc": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_id",
+        "boundary_id",
+        "spatial_scale"
+      ],
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boundary_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spatial_scale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "location_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "sensor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sensor_id",
+        "modality",
+        "device_model",
+        "software_version"
+      ],
+      "properties": {
+        "sensor_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "modality": {
+          "enum": [
+            "rgb_image",
+            "rgb_video",
+            "thermal",
+            "acoustic",
+            "radar",
+            "manual_observer",
+            "pollen_microscopy",
+            "pollen_metabarcoding",
+            "other"
+          ]
+        },
+        "device_model": {
+          "type": "string",
+          "minLength": 1
+        },
+        "software_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calibration_ref": {
+          "type": "string"
+        },
+        "clock_uncertainty_ms": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "sampling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_id",
+        "protocol_version",
+        "active_effort_seconds",
+        "scheduled_window_seconds",
+        "capture_status"
+      ],
+      "properties": {
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "active_effort_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "scheduled_window_seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "capture_status": {
+          "enum": [
+            "recorded",
+            "partial_capture",
+            "manual_record"
+          ]
+        },
+        "occlusion_status": {
+          "enum": [
+            "none",
+            "partial",
+            "substantial",
+            "unknown"
+          ]
+        },
+        "weather_ref": {
+          "type": "string"
+        },
+        "observer_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "plant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taxon_ref",
+        "identification_status"
+      ],
+      "properties": {
+        "taxon_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "identification_status": {
+          "enum": [
+            "expert_confirmed",
+            "molecular_confirmed",
+            "machine_suggested",
+            "provisional",
+            "unresolved"
+          ]
+        }
+      }
+    },
+    "visitor": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "taxon_ref",
+        "taxonomic_rank",
+        "identification_status"
+      ],
+      "properties": {
+        "taxon_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "label": {
+          "type": "string"
+        },
+        "taxonomic_rank": {
+          "enum": [
+            "species",
+            "genus",
+            "family",
+            "order",
+            "class",
+            "functional_group",
+            "unresolved"
+          ]
+        },
+        "functional_group": {
+          "type": "string"
+        },
+        "identification_status": {
+          "enum": [
+            "expert_confirmed",
+            "molecular_confirmed",
+            "machine_suggested",
+            "provisional",
+            "unresolved"
+          ]
+        },
+        "model_confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "alternative_taxa": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "evidence_method",
+        "evidence_status"
+      ],
+      "properties": {
+        "stage": {
+          "enum": [
+            "organism_detected",
+            "flower_approach",
+            "flower_landing",
+            "anther_contact",
+            "stigma_contact",
+            "pollen_collected",
+            "other_direct_behaviour"
+          ]
+        },
+        "evidence_method": {
+          "enum": [
+            "image",
+            "video",
+            "acoustic",
+            "radar",
+            "manual_observation",
+            "microscopy",
+            "molecular_assay",
+            "other"
+          ]
+        },
+        "evidence_status": {
+          "enum": [
+            "direct_observation",
+            "machine_detection_pending_review",
+            "expert_verified",
+            "model_inference"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "duration_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "annotation_ref": {
+          "type": "string"
+        },
+        "review_note": {
+          "type": "string"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "enum": [
+            "not_reviewed",
+            "human_review_pending",
+            "expert_verified",
+            "unresolved",
+            "rejected"
+          ]
+        },
+        "reviewer_ref": {
+          "type": "string"
+        },
+        "adjudication_ref": {
+          "type": "string"
+        },
+        "reviewed_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    },
+    "related_sample_refs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "recorded_at_utc",
+        "license_or_access"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recorded_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license_or_access": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data_owner_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}

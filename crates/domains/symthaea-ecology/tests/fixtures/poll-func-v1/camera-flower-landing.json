@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "event_id": "event-camera-landing-001",
+  "event_time_utc": "2026-10-15T08:30:00Z",
+  "site": {
+    "site_id": "site-synthetic-macadamia-01",
+    "boundary_id": "block-01",
+    "spatial_scale": "orchard_block"
+  },
+  "sensor": {
+    "sensor_id": "camera-01",
+    "modality": "rgb_video",
+    "device_model": "Synthetic camera fixture",
+    "software_version": "fixture-1.0",
+    "calibration_ref": "calibration-synthetic-01",
+    "clock_uncertainty_ms": 250
+  },
+  "sampling": {
+    "protocol_id": "flower-camera-survey",
+    "protocol_version": "1.0.0",
+    "active_effort_seconds": 900,
+    "scheduled_window_seconds": 900,
+    "capture_status": "recorded",
+    "occlusion_status": "partial",
+    "weather_ref": "weather-synthetic-01"
+  },
+  "plant": {
+    "taxon_ref": "plant-species-A",
+    "label": "Macadamia-like plant A (synthetic)",
+    "identification_status": "expert_confirmed"
+  },
+  "visitor": {
+    "taxon_ref": "visitor-unresolved-A",
+    "label": "Unresolved bee-like visitor",
+    "taxonomic_rank": "unresolved",
+    "functional_group": "bee",
+    "identification_status": "machine_suggested",
+    "model_confidence": 0.61,
+    "alternative_taxa": [
+      "Apidae",
+      "Halictidae"
+    ]
+  },
+  "event": {
+    "stage": "flower_landing",
+    "evidence_method": "video",
+    "evidence_status": "machine_detection_pending_review",
+    "confidence": 0.61,
+    "duration_seconds": 4.2,
+    "annotation_ref": "annotation-synthetic-001"
+  },
+  "review": {
+    "status": "human_review_pending"
+  },
+  "related_sample_refs": [],
+  "provenance": {
+    "source_ref": "synthetic:POLL-FUNC-001/event-camera-landing-001",
+    "recorded_at_utc": "2026-12-17T00:00:00Z",
+    "license_or_access": "Synthetic fixture; no external biological data.",
+    "transformations": []
+  },
+  "notes": "Landing detection only. Does not assert stigma contact, pollen delivery or crop function."
+}
