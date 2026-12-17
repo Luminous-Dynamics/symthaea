@@ -110,5 +110,85 @@
     "uncapping": "initial inspection/opening step; not equivalent to brood removal",
     "vsh": "specific removal behaviour associated with infested reproducing mite brood",
     "recapping": "separate cell-resealing behaviour; do not treat as equivalent to uncapping or VSH"
+  },
+  "eusocial_gwas_design": {
+    "status": "methodological_reference_not_varroa_specific_effect_evidence",
+    "reference": {
+      "title": "Establishing standards for genome wide association studies in eusocial insects through a case study in honey bees",
+      "doi": "10.1038/s41598-026-51476-0",
+      "publication_date": "2026-05-01",
+      "data_accession": "PRJEB112074",
+      "analysis_accession": "ERZ29311177",
+      "dryad_doi": "10.5061/dryad.j3tx95xpg",
+      "code_repository": "https://github.com/DrMulusewFikere/BeeGWAS",
+      "phenotype_domain": "simulated colony-level honey yield, not Varroa resistance"
+    },
+    "design_grid_reported": [
+      {
+        "dimension": "sampled_colonies",
+        "levels": [
+          100,
+          500,
+          1000,
+          1600
+        ]
+      },
+      {
+        "dimension": "qtl_per_chromosome",
+        "levels": [
+          1,
+          10,
+          100
+        ]
+      },
+      {
+        "dimension": "snp_markers_per_chromosome",
+        "levels": [
+          100,
+          1000,
+          10000
+        ]
+      },
+      {
+        "dimension": "heritability",
+        "levels": "low_intermediate_high"
+      },
+      {
+        "dimension": "genotyped_components",
+        "levels": [
+          "queens",
+          "workers",
+          "queens_and_workers"
+        ]
+      }
+    ],
+    "reported_findings": {
+      "simulation_scenarios": 432,
+      "queen_and_worker_model_power_improvement_percent": "over_40_in_reported_simulations",
+      "p_value_threshold": "1e-6_under_reported_simulation_settings",
+      "sample_size": "over_1000_for_many_low_heritability_scenarios",
+      "caution": "These are simulation results for honey-yield phenotype and must not be copied as universal Varroa-specific sample-size or threshold rules."
+    },
+    "required_local_extensions": [
+      "simulate power and false-discovery rate for each planned Varroa phenotype using pilot heritability and repeatability",
+      "model worker direct effects and queen indirect effects separately where genotypes permit",
+      "include queen-worker covariance and colony mating / patriline structure",
+      "compare queen-only, worker-only and joint queen-worker association models",
+      "compare single-marker discovery with multi-locus and genome-wide prediction",
+      "include genomic relationship matrices and MLM-LOCO sensitivity where marker count supports it",
+      "report discovery and out-of-sample prediction as separate estimands",
+      "hold out entire apiaries, seasons and genetic backgrounds"
+    ],
+    "data_intake": {
+      "varroa_multi_ancestry_gwas_bioproject": "PRJNA1083455",
+      "public_archive_description": "NCBI reports 1,623 SRA experiments, 1,514 BioSamples and approximately 5.96 TB; pooled DNA from 500 workers per colony across >1,500 colonies and three genetic backgrounds.",
+      "limitations": [
+        "raw read volume is large and requires compute/storage planning",
+        "pooled worker reads do not directly provide individual queen genotypes",
+        "phenotype tables and mapping to SRA accessions must be verified",
+        "reference genome build, allele coding and population metadata must be harmonized",
+        "no local sequence data has been downloaded or processed"
+      ]
+    }
   }
 }
