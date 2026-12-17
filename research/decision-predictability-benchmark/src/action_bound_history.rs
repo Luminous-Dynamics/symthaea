@@ -875,6 +875,51 @@ mod tests {
     }
 
     #[test]
+    fn changed_root_source_binding_is_rejected() {
+        let mut problem = problem();
+        problem.actions[0].source_artifact_sha256 = digest('f');
+        assert!(matches!(
+            validate_problem(&problem),
+            Err(ActionBoundEvidenceError::ActionBindingMismatch {
+                field: "source_artifact_sha256",
+                ..
+            })
+        ));
+    }
+
+    #[test]
+    fn self_referential_history_row_is_rejected() {
+        let mut problem = problem();
+        problem.conditional_model.rows.push(HistoryConditionalRow {
+            channel_id: "probe-a".into(),
+            history_prefix: vec![ObservedSignal {
+                channel_id: "probe-a".into(),
+                outcome_id: "positive".into(),
+            }],
+            outcomes: vec![outcome("positive", 0.5, 0.5), outcome("negative", 0.5, 0.5)],
+        });
+        assert_eq!(
+            validate_problem(&problem).unwrap_err(),
+            ActionBoundEvidenceError::RepeatedHistoryAction("probe-a".into())
+        );
+    }
+
+    #[test]
+    fn history_depth_is_bounded_before_indexing() {
+        let mut problem = problem();
+        problem.conditional_model.rows[1].history_prefix = (0..=MAX_HISTORY_DEPTH)
+            .map(|_| ObservedSignal {
+                channel_id: "probe-a".into(),
+                outcome_id: "positive".into(),
+            })
+            .collect();
+        assert_eq!(
+            validate_problem(&problem).unwrap_err(),
+            ActionBoundEvidenceError::ResourceLimit("conditional_history_depth")
+        );
+    }
+
+    #[test]
     fn digest_encoding_is_strict_lowercase_sha256() {
         let mut problem = problem();
         problem.actions[0].configuration_sha256 = "F".repeat(64);
