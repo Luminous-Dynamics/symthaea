@@ -339,3 +339,36 @@ Observed output:
 
 This validates the finite-state mathematical factorization independently.
 The Rust API and tests still require compiler/CI verification.
+
+
+## 21. Multi-destination competing-risks handoff screening pilot
+
+Reproduction command:
+
+    python3 scripts/competing_risks_handoff_benchmark.py --seed-start 20261218 --seeds 20 --attempts 800 --test-episodes 3000 --horizon 16 --out /tmp/rtl-competing-risks-results.json
+
+Observed setup:
+- 20 independent seeds, 800 attempts per stage source.
+- 3,200 stagewise attempts; 3,200 direct composed-route attempts for the flat baseline.
+- 3,000 held-out route rollouts per seed (60,000 aggregate).
+- random administrative budgets in {2,3,4,6,8,12,16}; censoring fractions averaged 11.50% at stage 1 and 10.45% at stage 2.
+- phase-type model receives state paths and known successor support; cause-specific survival models receive destination/time/censor records. This is not an information-matched comparison.
+- the direct flat model sees an average 12,047 observed primitive transitions versus 8,014 for the stagewise data.
+
+Results, mean over seeds:
+- independent one-vs-rest marginals + simplex projection: KL 1.1459; expected multiclass Brier 0.17040; held-out NLL 3.3518; predicted deadline success 0.9282.
+- proper discrete competing risks: KL 0.00964; expected Brier 0.001629; NLL 2.1368; predicted deadline success 0.5118.
+- learned phase-type: KL 0.00442; expected Brier 0.001608; NLL 2.1324; predicted deadline success 0.5116.
+- oracle phase-type: KL/Brier zero by construction; true deadline success 0.5465.
+- flat route competing risks: KL 0.05138; expected Brier 0.001874; NLL 2.1729; predicted deadline success 0.5090.
+
+The one-vs-rest raw event mass averaged 2.4537 for stage 1 and 2.3215 for stage 2 before projection. This is the expected failure mode of treating mutually exclusive destination outcomes as independent marginal survival events. The projection restored a normalized output distribution but did not restore predictive quality.
+
+Paired phase-type minus stagewise competing-risks differences:
+- KL: -0.00522 (95% CI [-0.00610, -0.00434]).
+- NLL: -0.00437 (95% CI [-0.00508, -0.00367]).
+- expected multiclass Brier: -0.000021 (95% CI [-0.000097, +0.000055]), indistinguishable from zero.
+
+The phase-type model has a small KL/NLL advantage in this particular finite Markov environment, but its structural support graph is provided by the generator and it sees more informative interior state-path telemetry than event-only survival baselines. The Brier result is tied, deadline success remains under-calibrated, and this is not an SOTA or information-matched claim.
+
+The script is scripts/competing_risks_handoff_benchmark.py; the full analysis and limitations are in MULTI_DESTINATION_COMPETING_RISKS_PILOT.md. The 20-seed output JSON was generated locally in this session but is not committed as a benchmark dataset.
