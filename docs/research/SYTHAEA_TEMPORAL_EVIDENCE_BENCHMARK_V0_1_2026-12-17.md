@@ -21,6 +21,7 @@ Machine-readable fixtures:
 
 - [Manifest](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/manifest.json)
 - [Cases](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/cases.jsonl)
+- [Fixture validator](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py) — standard-library-only structural, chronology, reference, count, and digest checks; it does not execute the Rust store or answer model.
 
 v0.1 contains **7 synthetic scenarios, 10 queries, 24 memory records, and 6 lifecycle events**. It is deliberately small: these fixtures are contract tests, not statistically meaningful performance data. The cases cover direct recall, half-open valid-time boundaries, delayed/backdated correction, unresolved contradiction, evidence-backed supersession, unknown-answer abstention, and source attribution.
 
@@ -54,6 +55,8 @@ Do not change the reader model, prompt, answer budget, or evaluation rules betwe
 - **Abstention precision/recall and selective risk:** correct abstentions on unknown/contested queries without excessive rejection of supported queries.
 - **Calibration:** Brier score and ECE for confidence when the reader exposes calibrated probabilities.
 - **Efficiency:** p50/p95 query latency, write latency, storage per record, memory bytes read, and model/token cost.
+
+**Historical-query rule:** `Superseded` is not equivalent to “never true.” If a record's valid-time interval covers the requested world time, it may remain the historically correct answer even though a later correction superseded it. The query must use both valid-time and knowledge-time filters.
 
 Report retrieval quality and answer quality separately. A system that retrieves the right evidence but answers incorrectly has not passed. A system that answers correctly while citing the wrong evidence has not passed provenance qualification.
 
@@ -114,6 +117,7 @@ This fixture set does not show that Symthaea beats commercial memory products, t
 ## Exact validation commands once a Rust toolchain is available
 
 ```bash
+python3 benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py
 cargo fmt -p symthaea-memory -- --check
 cargo check -p symthaea-memory --locked
 cargo test -p symthaea-memory --locked
