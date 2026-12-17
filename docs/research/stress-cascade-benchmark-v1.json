@@ -1,0 +1,98 @@
+{
+  "benchmark_id": "STRESS-CASCADE-001",
+  "version": "1.0.0",
+  "status": "synthetic_oracle_and_proposed_protocol_not_empirical_validation",
+  "response_scale_policy": "declare_scale_per_outcome_before_estimation; interaction_sign_is_scale_dependent",
+  "pairwise_interaction_contrast": "Y11 - Y10 - Y01 + Y00 on the declared scale where factorial cells are identifiable",
+  "model_ladder": [
+    "persistence_or_seasonal_naive",
+    "single_stressor_additive",
+    "hierarchical_additive",
+    "pairwise_interaction",
+    "nonlinear_response_surface",
+    "existing_mechanistic_model_if_assumptions_fit",
+    "coupled_model_only_if_heldout_superiority"
+  ],
+  "split_policy": [
+    "hold_out_entire_farms_or_apiaries_for_site_transfer",
+    "hold_out_later_seasons",
+    "keep_correlated_repeated_units_in_one_split",
+    "separate_calibration_and_confirmatory_sets"
+  ],
+  "targets": {
+    "nominal_95_interval_coverage": [
+      0.9,
+      0.98
+    ],
+    "calibration_slope": [
+      0.9,
+      1.1
+    ],
+    "synthetic_interaction_sensitivity_min": 0.9,
+    "additive_null_false_interaction_discovery_max": 0.05,
+    "superiority_requires": "proper_score_gain_vs_strongest_applicable_baseline_with_site_season_uncertainty"
+  },
+  "scenarios": [
+    {
+      "id": "additive-null",
+      "ground_truth": "additive",
+      "expected_interaction": "zero_on_declared_scale"
+    },
+    {
+      "id": "synergistic",
+      "ground_truth": "synergistic",
+      "expected_interaction": "positive_or_declared_direction"
+    },
+    {
+      "id": "antagonistic",
+      "ground_truth": "antagonistic",
+      "expected_interaction": "opposes_additive_expectation"
+    },
+    {
+      "id": "compensation",
+      "ground_truth": "compensatory",
+      "expected_interaction": "buffering_or_masking"
+    },
+    {
+      "id": "threshold",
+      "ground_truth": "threshold",
+      "expected_interaction": "nonlinear_boundary"
+    },
+    {
+      "id": "sequential-lagged",
+      "ground_truth": "sequential",
+      "expected_interaction": "order_and_lag_dependent"
+    },
+    {
+      "id": "cumulative-pulses",
+      "ground_truth": "cumulative",
+      "expected_interaction": "history_dependent"
+    },
+    {
+      "id": "trait-heterogeneity",
+      "ground_truth": "heterogeneous",
+      "expected_interaction": "taxon_trait_specific"
+    },
+    {
+      "id": "cross-outcome-divergence",
+      "ground_truth": "multivariate_divergent",
+      "expected_interaction": "outcome_specific"
+    },
+    {
+      "id": "intervention-tradeoff",
+      "ground_truth": "tradeoff",
+      "expected_interaction": "benefit_and_non_target_cost"
+    },
+    {
+      "id": "recovery-rebound",
+      "ground_truth": "recovery",
+      "expected_interaction": "lagged_recovery_or_rebound"
+    },
+    {
+      "id": "domain-shift",
+      "ground_truth": "domain_shift",
+      "expected_interaction": "site_season_specific"
+    }
+  ],
+  "acceptance": "No universal stress index; every claim includes outcome scale, site/season scope, uncertainty, exposure measurement basis and provenance."
+}

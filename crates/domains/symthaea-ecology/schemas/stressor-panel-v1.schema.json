@@ -1,0 +1,492 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/stressor-panel-v1.schema.json",
+  "title": "Ecological Stressor Panel v1",
+  "description": "A repeated context-bound panel of measured stressor exposures and outcomes. Proxies remain explicitly distinct from direct measurements.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "panel_id",
+    "time_window",
+    "site",
+    "experimental_unit",
+    "exposures",
+    "outcomes",
+    "design",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "panel_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_utc",
+        "end_utc",
+        "window_unit",
+        "window_value"
+      ],
+      "properties": {
+        "start_utc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "end_utc": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$"
+        },
+        "window_unit": {
+          "enum": [
+            "hour",
+            "day",
+            "week",
+            "month",
+            "season",
+            "year"
+          ]
+        },
+        "window_value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_id",
+        "boundary_id",
+        "habitat"
+      ],
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boundary_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "habitat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "farm_cluster_id": {
+          "type": "string"
+        },
+        "apiary_cluster_id": {
+          "type": "string"
+        },
+        "spatial_scale": {
+          "type": "string"
+        }
+      }
+    },
+    "experimental_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "unit_level"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_level": {
+          "enum": [
+            "farm",
+            "plot",
+            "apiary",
+            "colony",
+            "tree",
+            "raceme",
+            "transect",
+            "trap",
+            "individual",
+            "other"
+          ]
+        },
+        "parent_unit_id": {
+          "type": "string"
+        },
+        "assignment_unit": {
+          "enum": [
+            "farm",
+            "plot",
+            "apiary",
+            "colony",
+            "tree",
+            "raceme",
+            "other"
+          ]
+        }
+      }
+    },
+    "exposures": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "stressor_id",
+          "stressor_type",
+          "status",
+          "measurement_basis"
+        ],
+        "properties": {
+          "stressor_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "stressor_type": {
+            "enum": [
+              "habitat_quality",
+              "habitat_fragmentation",
+              "floral_resource_gap",
+              "nutritional_diversity",
+              "chemical_hazard",
+              "chemical_residue",
+              "heat_stress",
+              "drought_stress",
+              "rainfall_extreme",
+              "parasite_burden",
+              "pathogen_burden",
+              "managed_bee_density",
+              "land_use_change",
+              "phenological_mismatch",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "estimated",
+              "proxy_only",
+              "not_sampled",
+              "missing",
+              "below_detection_limit"
+            ]
+          },
+          "measurement_basis": {
+            "enum": [
+              "direct_measurement",
+              "validated_assay",
+              "proxy_indicator",
+              "model_estimate",
+              "expert_assessment"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "method_ref": {
+            "type": "string",
+            "minLength": 1
+          },
+          "exposure_start_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "exposure_end_utc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "uncertainty_sd": {
+            "type": "number",
+            "minimum": 0
+          },
+          "detection_limit": {
+            "type": "number"
+          },
+          "source_ref": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "measured",
+                    "estimated",
+                    "proxy_only",
+                    "below_detection_limit"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "value",
+                "unit",
+                "method_ref"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "not_sampled"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "proxy_only"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "properties": {
+                "measurement_basis": {
+                  "const": "proxy_indicator"
+                }
+              }
+            }
+          }
+        ]
+      }
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "outcome_id",
+          "outcome_type",
+          "status",
+          "measurement_basis"
+        ],
+        "properties": {
+          "outcome_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcome_type": {
+            "enum": [
+              "individual_survival",
+              "reproduction",
+              "colony_strength",
+              "brood_area",
+              "parasite_trajectory",
+              "abundance",
+              "richness",
+              "functional_diversity",
+              "phylogenetic_diversity",
+              "network_topology",
+              "interaction_strength",
+              "pollen_deposition",
+              "nut_set",
+              "fruit_set",
+              "seed_set",
+              "non_target_effect",
+              "recovery_time",
+              "other"
+            ]
+          },
+          "status": {
+            "enum": [
+              "measured",
+              "estimated",
+              "not_sampled",
+              "missing"
+            ]
+          },
+          "measurement_basis": {
+            "enum": [
+              "direct_measurement",
+              "validated_assay",
+              "proxy_indicator",
+              "model_estimate"
+            ]
+          },
+          "value": {
+            "type": "number"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "method_ref": {
+            "type": "string"
+          },
+          "uncertainty_sd": {
+            "type": "number",
+            "minimum": 0
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "measured",
+                    "estimated"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "required": [
+                "value",
+                "unit",
+                "method_ref"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "not_sampled",
+                    "missing"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "study_type",
+        "protocol_id",
+        "protocol_version"
+      ],
+      "properties": {
+        "study_type": {
+          "enum": [
+            "observational",
+            "natural_experiment",
+            "BACI",
+            "matched_control",
+            "cluster_randomized",
+            "factorial",
+            "simulation"
+          ]
+        },
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "assignment_unit": {
+          "type": "string"
+        },
+        "blocking_factors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "co_interventions_recorded": {
+          "type": "boolean"
+        },
+        "spillover_assessment": {
+          "enum": [
+            "measured",
+            "modelled",
+            "not_assessed",
+            "not_applicable"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "recorded_at_utc",
+        "license_or_access"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recorded_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license_or_access": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  }
+}
