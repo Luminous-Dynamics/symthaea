@@ -46,6 +46,6 @@ A second test checks the transformation itself, independently of the WSP edit: a
 This is an exact small-orbit metamorphic test, not a performance or SOTA benchmark. It does not establish equivariance for residual, backbone, bidirectional, multi-layer or HDC-LTC topologies. The branch already has a separate two-layer canonicalization test. It does not establish causal repair, task-accuracy improvement, cross-checkpoint transfer, or deployment safety. Follow-up under #11392 should extend width 5/6 sampled orbits, tied/near-tied units, multi-group edits, multi-layer transport and independently authored held-out function probes.
 
 
-Machine-readable contract: `docs/research/wsp-s4-permutation-orbit-v1.json`. Its status is `protocol_registered_exact_head_execution_pending`; the JSON is a protocol contract, not an execution receipt.
+Machine-readable contract: `docs/research/wsp-s4-permutation-orbit-v1.json`. Its status is `protocol_contract_only`; the JSON is a protocol contract, not an execution receipt. Actual exact-head execution state belongs to the GitHub workflow and its source-bound receipt.
 
 The machine-readable JSON contract now records the 24 inverse-recovery and 576 composition checks separately from the function/edit orbit checks.
