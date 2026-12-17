@@ -97,15 +97,16 @@ The complementary schema `schemas/verified-skill-artifact-v1.schema.json` define
 - source lineage with source artifact digest, version, reuse/attribution permission and current/corrected/retracted/superseded state;
 - tool dependency identity, version and support status;
 - explicit procedure steps with preconditions, postconditions and failure handling;
-- positive controls and adversarial negative controls;
-- held-out transfer results, baseline and evaluator identity;
+- positive controls and adversarial negative controls, each bound to a test receipt when passed;
+- pinned test-harness digest, source `last_checked_at` timestamps, and mandatory per-step failure handling;
+- held-out transfer results, baseline and independent evaluator identity distinct from the issuer;
 - the exact subject identity (source commit/tree, configuration and evaluation profile);
 - a canonical subject-identity SHA-256 binding and ledger qualification counts/metrics (resolved, held-out, transfer, Brier and ECE) against the pinned policy thresholds;
 - a claim digest and adapter binding to the capability ledger's monotonic event sequence, evaluator policy/identity/revision, and held-out/transfer counts;
 - independent verification receipt, issuer identity and signature declaration;
 - the existing capability lifecycle values (`Proposed`, `Discovered`, `Candidate`, `Qualified`, `Restricted`, `Suspended`, `Retired`), freshness state, revocation records and supersession links.
 
-The `skill_lifecycle.py` validator checks the `Qualified` transition against the proposed ledger binding and verifies the canonical subject digest: independent verification by a verifier distinct from the issuer, reusable or attribution-compliant sources, current dependencies, passing positive and negative controls, a current freshness marker, qualified held-out transfer and at least one ledger-backed held-out outcome. A retracted source, changed dependency, failed control or revoked verification cannot remain `Qualified`. It reuses the capability ledger's lifecycle vocabulary rather than introducing another trust state machine.
+The `skill_lifecycle.py` validator checks the `Qualified` transition against the proposed ledger binding and verifies the canonical subject digest. The JSON Schema also requires passing test cases to carry their own receipt digests, pins the test harness and source-check timestamps, and requires every procedure step to declare failure handling. The transfer evaluator must be identified separately from the skill issuer: independent verification by a verifier distinct from the issuer, reusable or attribution-compliant sources, current dependencies, passing positive and negative controls, a current freshness marker, qualified held-out transfer and at least one ledger-backed held-out outcome. A retracted source, changed dependency, failed control or revoked verification cannot remain `Qualified`. It reuses the capability ledger's lifecycle vocabulary rather than introducing another trust state machine.
 
 The CLI validates declarations; it does **not** cryptographically verify the issuer signature, prove verifier independence, fetch live corrections or establish actual task transfer. Those need separate Mycelix authority/identity checks, signed evidence receipts and independent held-out evaluation. The earlier capability-ledger PR #7335 is closed unmerged, and its Rust module is not present on inspected `main`; this schema is therefore an interoperability proposal for that ledger design, not evidence that the capability ledger or runtime loop is integrated. Resolver-backed outcome admission remains tracked by #7336. SkillsBench and CASCADE make skill transfer a must-measure baseline; this contract makes skill provenance and health separately measurable.
 
