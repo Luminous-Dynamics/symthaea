@@ -275,6 +275,8 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
     let expected = outputs(&source_candidate.network, &inputs, &dts);
     let no_edit = outputs(&source, &inputs, &dts);
     let no_edit_distance = max_output_error(&expected, &no_edit);
+    assert!(no_edit_distance > 1e-8,
+        "the planted tau edit must have a measurable effect on the frozen probe sequence");
     let permutations = all_s4_permutations();
     assert_eq!(permutations.len(), 24, "all elements of S4 must be covered");
 
