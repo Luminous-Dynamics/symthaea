@@ -48,6 +48,7 @@ The current prototype does not verify digital signatures, author identity, time-
 ## Run locally
 
 \`\`\`bash
+python3 tools/pdom_build_demo_bundle_v0_1.py fixtures/valid_bundle
 python3 tools/pdom_receipt_audit_v0_1.py \\
   --index fixtures/valid_bundle/index.json \\
   --root fixtures/valid_bundle
