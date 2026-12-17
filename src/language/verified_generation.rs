@@ -631,27 +631,32 @@ async fn generate_verified_inner<'a>(
                         let smt = spec.metadata.get("smtlib2").cloned().unwrap_or_default();
 
                         // Supply-chain integrity: Link formal proof to physical binary artifact (INV-14)
-                        let binary_data = result
-                            .binary_path
-                            .as_ref()
-                            .and_then(|p| std::fs::read(p).ok());
-
-                        match SovereignAttestor::attest_with_process_key(
-                            &spec.name,
-                            &smt,
-                            "Proven",
-                            binary_data.as_deref(),
-                        ) {
-                            Ok(proof_attestation) => {
-                                attestation = Some(proof_attestation);
-                                info!(
-                                    "SOVEREIGN ATTESTATION: Generated signed proof and binary hash for {}.",
-                                    spec.name
-                                );
+                        match result.binary_path.as_ref().map(std::fs::read).transpose() {
+                            Ok(binary_data) => {
+                                match SovereignAttestor::attest_with_process_key(
+                                    &spec.name,
+                                    &smt,
+                                    "Proven",
+                                    binary_data.as_deref(),
+                                ) {
+                                    Ok(proof_attestation) => {
+                                        attestation = Some(proof_attestation);
+                                        info!(
+                                            "SOVEREIGN ATTESTATION: Generated signed proof and binary hash for {}.",
+                                            spec.name
+                                        );
+                                    }
+                                    Err(error) => {
+                                        warn!(
+                                            "Proof was formally verified, but durable cryptographic attestation was unavailable: {}",
+                                            error
+                                        );
+                                    }
+                                }
                             }
                             Err(error) => {
                                 warn!(
-                                    "Proof was formally verified, but durable cryptographic attestation was unavailable: {}",
+                                    "Proof was formally verified, but its binary artifact could not be read for attestation: {}",
                                     error
                                 );
                             }
@@ -931,22 +936,33 @@ async fn generate_verified_inner<'a>(
                             let mut attestation = None;
                             if formally_verified == Some(true) {
                                 let smt = spec.metadata.get("smtlib2").cloned().unwrap_or_default();
-                                let binary_data = retry_result
+                                match retry_result
                                     .binary_path
                                     .as_ref()
-                                    .and_then(|p| std::fs::read(p).ok());
-                                match SovereignAttestor::attest_with_process_key(
-                                    &spec.name,
-                                    &smt,
-                                    "Proven",
-                                    binary_data.as_deref(),
-                                ) {
-                                    Ok(proof_attestation) => {
-                                        attestation = Some(proof_attestation);
+                                    .map(std::fs::read)
+                                    .transpose()
+                                {
+                                    Ok(binary_data) => {
+                                        match SovereignAttestor::attest_with_process_key(
+                                            &spec.name,
+                                            &smt,
+                                            "Proven",
+                                            binary_data.as_deref(),
+                                        ) {
+                                            Ok(proof_attestation) => {
+                                                attestation = Some(proof_attestation);
+                                            }
+                                            Err(error) => {
+                                                warn!(
+                                                    "Proof was formally verified, but durable cryptographic attestation was unavailable: {}",
+                                                    error
+                                                );
+                                            }
+                                        }
                                     }
                                     Err(error) => {
                                         warn!(
-                                            "Proof was formally verified, but durable cryptographic attestation was unavailable: {}",
+                                            "Proof was formally verified, but its binary artifact could not be read for attestation: {}",
                                             error
                                         );
                                     }
