@@ -1,0 +1,521 @@
+{
+  "schema_version": 1,
+  "suite_id": "BROCA-GSEM-SYNTH-001",
+  "description": "Synthetic single-proposition scorer fixtures. Predictions are controlled mutations, not model outputs.",
+  "cases": [
+    {
+      "id": "exact_match",
+      "source_group_id": "src-001",
+      "tags": [
+        "control"
+      ],
+      "gold": {
+        "predicate": "help",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-001"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-001"
+        ]
+      },
+      "prediction": {
+        "predicate": "help",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-001"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-001"
+        ]
+      }
+    },
+    {
+      "id": "role_reversal",
+      "source_group_id": "src-002",
+      "tags": [
+        "critical_role_direction"
+      ],
+      "gold": {
+        "predicate": "help",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-002"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-002"
+        ]
+      },
+      "prediction": {
+        "predicate": "help",
+        "arguments": {
+          "AGENT": "bob",
+          "PATIENT": "alice"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-002"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-002"
+        ]
+      }
+    },
+    {
+      "id": "predicate_substitution",
+      "source_group_id": "src-003",
+      "tags": [
+        "predicate"
+      ],
+      "gold": {
+        "predicate": "warn",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-003"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-003"
+        ]
+      },
+      "prediction": {
+        "predicate": "watch",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-003"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-003"
+        ]
+      }
+    },
+    {
+      "id": "negation_flip",
+      "source_group_id": "src-004",
+      "tags": [
+        "polarity"
+      ],
+      "gold": {
+        "predicate": "open",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "door"
+        },
+        "polarity": "negative",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-004"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-004"
+        ]
+      },
+      "prediction": {
+        "predicate": "open",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "door"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-004"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-004"
+        ]
+      }
+    },
+    {
+      "id": "modality_shift",
+      "source_group_id": "src-005",
+      "tags": [
+        "modality"
+      ],
+      "gold": {
+        "predicate": "evacuate",
+        "arguments": {
+          "AGENT": "team",
+          "PATIENT": "building"
+        },
+        "polarity": "positive",
+        "modality": "permitted",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "after",
+          "interval_ref": "t-005"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-005"
+        ]
+      },
+      "prediction": {
+        "predicate": "evacuate",
+        "arguments": {
+          "AGENT": "team",
+          "PATIENT": "building"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "after",
+          "interval_ref": "t-005"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-005"
+        ]
+      }
+    },
+    {
+      "id": "epistemic_source_shift",
+      "source_group_id": "src-006",
+      "tags": [
+        "epistemic"
+      ],
+      "gold": {
+        "predicate": "arrive",
+        "arguments": {
+          "AGENT": "train"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "reported",
+        "temporal": {
+          "relation": "before",
+          "interval_ref": "t-006"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-006"
+        ]
+      },
+      "prediction": {
+        "predicate": "arrive",
+        "arguments": {
+          "AGENT": "train"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "observed",
+        "temporal": {
+          "relation": "before",
+          "interval_ref": "t-006"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-006"
+        ]
+      }
+    },
+    {
+      "id": "temporal_order_flip",
+      "source_group_id": "src-007",
+      "tags": [
+        "temporal"
+      ],
+      "gold": {
+        "predicate": "occur",
+        "arguments": {
+          "AGENT": "alarm"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "before",
+          "interval_ref": "t-007"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-007"
+        ]
+      },
+      "prediction": {
+        "predicate": "occur",
+        "arguments": {
+          "AGENT": "alarm"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "after",
+          "interval_ref": "t-007"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-007"
+        ]
+      }
+    },
+    {
+      "id": "causal_direction_flip",
+      "source_group_id": "src-008",
+      "tags": [
+        "causal_direction"
+      ],
+      "gold": {
+        "predicate": "increase",
+        "arguments": {
+          "AGENT": "rain",
+          "PATIENT": "river_level"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "after",
+          "interval_ref": "t-008"
+        },
+        "causal_relation": {
+          "relation": "causes",
+          "target_event": "flood"
+        },
+        "evidence_refs": [
+          "obs-008"
+        ]
+      },
+      "prediction": {
+        "predicate": "increase",
+        "arguments": {
+          "AGENT": "rain",
+          "PATIENT": "river_level"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "after",
+          "interval_ref": "t-008"
+        },
+        "causal_relation": {
+          "relation": "caused_by",
+          "target_event": "flood"
+        },
+        "evidence_refs": [
+          "obs-008"
+        ]
+      }
+    },
+    {
+      "id": "missing_patient_role",
+      "source_group_id": "src-009",
+      "tags": [
+        "role_omission"
+      ],
+      "gold": {
+        "predicate": "carry",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "box"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-009"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-009"
+        ]
+      },
+      "prediction": {
+        "predicate": "carry",
+        "arguments": {
+          "AGENT": "alice"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-009"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-009"
+        ]
+      }
+    },
+    {
+      "id": "extra_patient_claim",
+      "source_group_id": "src-010",
+      "tags": [
+        "extra_claim"
+      ],
+      "gold": {
+        "predicate": "call",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-010"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-010"
+        ]
+      },
+      "prediction": {
+        "predicate": "call",
+        "arguments": {
+          "AGENT": "alice",
+          "PATIENT": "bob",
+          "BENEFICIARY": "charlie"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-010"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "obs-010"
+        ]
+      }
+    },
+    {
+      "id": "evidence_ref_mismatch",
+      "source_group_id": "src-011",
+      "tags": [
+        "provenance"
+      ],
+      "gold": {
+        "predicate": "see",
+        "arguments": {
+          "AGENT": "camera",
+          "PATIENT": "bird"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "observed",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-011"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "capture-011"
+        ]
+      },
+      "prediction": {
+        "predicate": "see",
+        "arguments": {
+          "AGENT": "camera",
+          "PATIENT": "bird"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "observed",
+        "temporal": {
+          "relation": "during",
+          "interval_ref": "t-011"
+        },
+        "causal_relation": null,
+        "evidence_refs": [
+          "caption-011"
+        ]
+      }
+    },
+    {
+      "id": "explicit_unknown_not_asserted",
+      "source_group_id": "src-012",
+      "tags": [
+        "abstention"
+      ],
+      "gold": {
+        "predicate": "identify",
+        "arguments": {
+          "AGENT": "observer",
+          "PATIENT": "source"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "unknown",
+        "temporal": {
+          "relation": "overlap",
+          "interval_ref": "t-012"
+        },
+        "causal_relation": null,
+        "evidence_refs": []
+      },
+      "prediction": {
+        "predicate": "identify",
+        "arguments": {
+          "AGENT": "observer",
+          "PATIENT": "source"
+        },
+        "polarity": "positive",
+        "modality": "actual",
+        "epistemic": "asserted",
+        "temporal": {
+          "relation": "overlap",
+          "interval_ref": "t-012"
+        },
+        "causal_relation": null,
+        "evidence_refs": []
+      }
+    }
+  ]
+}
