@@ -964,17 +964,6 @@ mod tests {
         }
     }
 
-    fn qualification(recipe: &SkillRecipeV1) -> SkillQualificationEnvelopeV1 {
-        SkillQualificationEnvelopeV1 {
-            recipe_digest: recipe.recipe_digest().unwrap(),
-            harness_digest: "a".repeat(64),
-            verifier_id: "independent-fixture-verifier".into(),
-            evidence_receipt_digests: vec!["b".repeat(64)],
-            qualified_at_unix_ms: 10,
-            expires_at_unix_ms: 10_000,
-        }
-    }
-
     fn grant() -> ReadOnlySkillGrant {
         ReadOnlySkillGrant {
             scope_id: "dataset:fixture-001".into(),
@@ -1089,7 +1078,7 @@ mod tests {
         let sandbox = SandboxRoot::new("skill_runtime_scope").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
 
         let mut wrong_scope = invocation();
@@ -1134,7 +1123,7 @@ mod tests {
         let sandbox = SandboxRoot::new("skill_runtime_path_grant").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
         let mut restricted_grant = grant();
         restricted_grant.allowed_read_prefixes = vec!["metadata".into()];
@@ -1159,7 +1148,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
         let mut deny_policy = PolicyBundle::restrictive();
         deny_policy.capabilities.filesystem.read_patterns.clear();
@@ -1186,7 +1175,7 @@ mod tests {
         });
         let runtime = ReadOnlySkillRuntime::new(authority);
         let skill = runtime
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
 
         // The same authority instance changes state after admission. The
@@ -1212,7 +1201,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .qualify(recipe.clone(), qualification_reference(), 100)
             .unwrap();
         let mut small_grant = grant();
         small_grant.max_file_bytes = 10;
