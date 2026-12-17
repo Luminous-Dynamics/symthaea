@@ -133,6 +133,16 @@ class DiscoveryPairInvariantTests(unittest.TestCase):
             validate_pair(episode, receipt, episode_bytes),
         )
 
+
+    def test_experiment_budget_is_enforced_separately_from_tool_calls(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        receipt["cost_ledger"]["experiments"]["value"] = 3
+        receipt["cost_ledger"]["tool_calls"]["value"] = 1
+        self.assertIn(
+            "receipt.cost_ledger.experiments exceeds the declared episode budget",
+            validate_pair(episode, receipt, episode_bytes),
+        )
+
     def test_timeout_requires_timeout_disposition(self) -> None:
         episode, receipt, episode_bytes = bound_pair()
         receipt["execution"]["status"] = "timeout"
