@@ -22,6 +22,21 @@ exclude = [
     "crates/core/nixward-web",
     "crates/core/symthaea-zkproof/methods",
     "crates/core/symthaea-zkproof/host",
+    # Legacy directory contains examples but no Cargo.toml; the root `crates/core/*` glob
+    # otherwise treats it as a workspace package and breaks cargo metadata/format/test.
+    # Example/source-only directories under crates/core/* have no package manifest.
+    # Exclude them explicitly so Cargo's workspace glob does not attempt to load them.
+    "crates/core/symthaea",
+    "crates/core/symthaea-iit",
+    "crates/core/symthaea-observation-attestation",
+    # Legacy/source-only directories discovered by auditing the crates/domains/* glob.
+    # Each lacks a Cargo.toml, so Cargo otherwise treats it as a broken workspace member.
+    "crates/domains/symthaea-architecture-engineering",
+    "crates/domains/symthaea-dishwasher-design",
+    "crates/domains/symthaea-experiment-design",
+    "crates/domains/symthaea-marine-geometry",
+    "crates/domains/symthaea-rea-compat",
+    "crates/domains/symthaea-rea-evidence-verifier",
     "crates/domains/symthaea-spore/fuzz",
     "crates/domains/spark-engine",
     "crates/domains/symthaea-lab",
