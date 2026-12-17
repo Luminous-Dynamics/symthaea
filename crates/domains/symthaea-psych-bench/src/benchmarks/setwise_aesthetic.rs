@@ -616,6 +616,76 @@ mod tests {
     }
 
     #[test]
+    fn mixed_task_modes_keep_separate_denominators() {
+        let mut top = task(SetwiseEvaluationMode::Top1);
+        top.task_id = "top".to_owned();
+        let mut bottom = task(SetwiseEvaluationMode::Bottom1);
+        bottom.task_id = "bottom".to_owned();
+        let mut both = task(SetwiseEvaluationMode::TopAndBottom1);
+        both.task_id = "both".to_owned();
+
+        let mut predictions = Vec::new();
+        for (task_id, mode) in [
+            ("top", SetwiseEvaluationMode::Top1),
+            ("bottom", SetwiseEvaluationMode::Bottom1),
+            ("both", SetwiseEvaluationMode::TopAndBottom1),
+        ] {
+            for index in 0..3 {
+                let order = match index {
+                    0 => ["a", "b", "c", "d"],
+                    1 => ["d", "c", "b", "a"],
+                    _ => ["c", "a", "d", "b"],
+                };
+                let mut row = prediction(
+                    index,
+                    &order,
+                    match mode {
+                        SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1 => Some("b"),
+                        SetwiseEvaluationMode::Bottom1 => None,
+                    },
+                    match mode {
+                        SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1 => Some("d"),
+                        SetwiseEvaluationMode::Top1 => None,
+                    },
+                );
+                row.task_id = task_id.to_owned();
+                predictions.push(row);
+            }
+        }
+
+        let metrics = score_setwise_aesthetics(&[top, bottom, both], &predictions).unwrap();
+        assert_eq!(metrics.tasks, 3);
+        assert_eq!(metrics.responses, 9);
+        assert_eq!(metrics.top1_tasks, 1);
+        assert_eq!(metrics.top1_responses, 3);
+        assert_eq!(metrics.top1_ap_at_1, Some(1.0));
+        assert_eq!(metrics.top1_pass_3, Some(1.0));
+        assert_eq!(metrics.bottom1_tasks, 1);
+        assert_eq!(metrics.bottom1_responses, 3);
+        assert_eq!(metrics.bottom1_ap_at_1, Some(1.0));
+        assert_eq!(metrics.bottom1_pass_3, Some(1.0));
+        assert_eq!(metrics.top_and_bottom_tasks, 1);
+        assert_eq!(metrics.top_and_bottom_responses, 3);
+        assert_eq!(metrics.top_and_bottom_ap_at_1, Some(1.0));
+        assert_eq!(metrics.top_and_bottom_pass_3, Some(1.0));
+    }
+
+    #[test]
+    fn rejects_endpoint_predictions_not_requested_by_task_mode() {
+        let predictions = vec![
+            prediction(0, &["a", "b", "c", "d"], Some("b"), Some("d")),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), Some("d")),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
+        ];
+        let error = score_setwise_aesthetics(
+            &[task(SetwiseEvaluationMode::Top1)],
+            &predictions,
+        )
+        .unwrap_err();
+        assert!(matches!(error, SetwiseAestheticError::UnexpectedPredictedWorst { .. }));
+    }
+
+    #[test]
     fn rejects_best_worst_overlap_in_consensus() {
         let mut invalid = task(SetwiseEvaluationMode::TopAndBottom1);
         invalid.accepted_worst_ids = vec!["b".to_owned()];
