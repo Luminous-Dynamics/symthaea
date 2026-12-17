@@ -1,0 +1,7 @@
+{
+  "equipment":{"controller_id":"SYNTHETIC-B-RF-CTRL-007","source_head":"SYNTHETIC-B-HEAD-X2","software_build":"SYNTHETIC-BUILD-2.1"},
+  "record_id":"SYNTHETIC-B-REC-0001","recorded_at":"2026-12-17T09:00:00.000+00:00",
+  "rf":{"forward_power_kw":0.455,"forward_power_uncertainty_kw":0.003,"forward_power_setpoint_kw":0.500,"reflected_power_kw":0.012},
+  "gas":{"flow_actual_l_min":2.4,"flow_uncertainty_l_min":0.04,"valve_position_percent":32.0},
+  "line":{"batch_token":"SYNTHETIC-BATCH-B-009","quality_flag":"SYNTHETIC-VALID"}
+}
