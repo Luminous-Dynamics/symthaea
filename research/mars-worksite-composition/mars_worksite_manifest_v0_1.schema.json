@@ -36,7 +36,11 @@
         "version",
         "seed",
         "world_manifest_sha256",
-        "fidelity_profile"
+        "fidelity_profile",
+        "evaluation_split",
+        "source_lineage_id",
+        "independent_unit_id",
+        "policy_tuned_on_scenario"
       ],
       "properties": {
         "scenario_id": {
@@ -60,6 +64,24 @@
             "analytic_reference",
             "simulation"
           ]
+        },
+        "evaluation_split": {
+          "enum": [
+            "development",
+            "validation",
+            "held_out_test"
+          ]
+        },
+        "source_lineage_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independent_unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "policy_tuned_on_scenario": {
+          "type": "boolean"
         }
       }
     },
