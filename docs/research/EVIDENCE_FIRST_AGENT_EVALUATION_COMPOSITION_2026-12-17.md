@@ -28,7 +28,7 @@ The integration point is an episode manifest and a typed result/evidence contrac
 
 ## 2. What the current field measures
 
-Five external developments define the comparison surface.
+Six external developments define the comparison surface.
 
 | Comparator | Published scope/result | What it tests well | What it does not replace |
 |---|---|---|---|
