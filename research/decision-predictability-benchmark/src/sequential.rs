@@ -22,6 +22,9 @@ const MAX_SEARCH_NODES: usize = 100_000;
 const MAX_ENUMERATED_CHOICES: usize = 100_000;
 const VALUE_TOLERANCE: f64 = 1.0e-12;
 
+// Resource vector after a sequential action and the step at which it completes.
+type FeasibleAction = (BTreeMap<String, u64>, u64);
+
 /// Frozen finite problem definition for prior-free sequential policy planning.
 ///
 /// Resource dimensions are integer, application-declared units. Each action
@@ -519,7 +522,7 @@ fn feasible_action(
     action: &SequentialAction,
     remaining_budget: &BTreeMap<String, u64>,
     current_step: u64,
-) -> Result<Option<(BTreeMap<String, u64>, u64)>, SequentialOracleError> {
+) -> Result<Option<FeasibleAction>, SequentialOracleError> {
     let next_step = current_step
         .checked_add(action.result_delay_steps)
         .ok_or(SequentialOracleError::TimeOverflow)?;
@@ -812,7 +815,7 @@ fn enumeration_feasible_action(
     action: &SequentialAction,
     remaining_budget: &BTreeMap<String, u64>,
     current_step: u64,
-) -> Result<Option<(BTreeMap<String, u64>, u64)>, SequentialOracleError> {
+) -> Result<Option<FeasibleAction>, SequentialOracleError> {
     let completed_at = current_step
         .checked_add(action.result_delay_steps)
         .ok_or(SequentialOracleError::TimeOverflow)?;
