@@ -889,68 +889,46 @@ where
     where
         S: Clone,
     {
-        // Reuse the exact eventual first-hit solver for the destination law,
-        // non-arrival probability, and conditional mean duration.
-        let eventual = self.first_hit(target)?;
+        // Evaluate the compact phase-type representation at each requested
+        // time. Its eventual law supplies destination-resolved late mass and
+        // separate never-arrival probability.
+        let phase = self.first_hit_phase_type(target)?;
         let n = self.state_count();
-        let m = target.len();
-        let mut target_column = vec![None; n];
-        for (column, &state) in target.iter().enumerate() {
-            target_column[state] = Some(column);
+        let m = phase.target_indices.len();
+        let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon + 1]; n];
+
+        for time in 0..=horizon {
+            let at_time = phase.destination_probabilities_at(time);
+            for start in 0..n {
+                for destination in 0..m {
+                    joint_probabilities[start][time][destination] =
+                        at_time[start][destination];
+                }
+            }
         }
 
-        let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon + 1]; n];
         let mut tail_target_probabilities = vec![vec![0.0; m]; n];
         let mut tail_probability = vec![0.0; n];
         let mut max_mass_balance_error = 0.0_f64;
 
         for start in 0..n {
-            if let Some(column) = target_column[start] {
-                joint_probabilities[start][0][column] = 1.0;
-            } else {
-                // Propagate only paths that have not yet entered the target.
-                // Probability is absorbed into the first-hit time/destination
-                // table and is never propagated beyond the first target visit.
-                let mut current = vec![0.0; n];
-                current[start] = 1.0;
-
-                for time in 1..=horizon {
-                    let mut next = vec![0.0; n];
-                    for from in 0..n {
-                        let mass = current[from];
-                        if mass == 0.0 {
-                            continue;
-                        }
-                        for to in 0..n {
-                            let probability = mass * self.transitions[from][to];
-                            if probability == 0.0 {
-                                continue;
-                            }
-                            if let Some(column) = target_column[to] {
-                                joint_probabilities[start][time][column] += probability;
-                            } else {
-                                next[to] += probability;
-                            }
-                        }
-                    }
-                    current = next;
-                }
-            }
-
-            for column in 0..m {
+            for destination in 0..m {
                 let observed: f64 = (0..=horizon)
-                    .map(|time| joint_probabilities[start][time][column])
+                    .map(|time| joint_probabilities[start][time][destination])
                     .sum();
-                let late = eventual.probabilities[start][column] - observed;
-                if !late.is_finite() || late < -TRACE_TOLERANCE || late > 1.0 + TRACE_TOLERANCE {
+                let late = phase.eventual_probabilities[start][destination] - observed;
+                if !late.is_finite()
+                    || late < -TRACE_TOLERANCE
+                    || late > 1.0 + TRACE_TOLERANCE
+                {
                     return Err(TraceError::InvalidFirstHitTimeMass {
                         row: start,
                         observed_mass: observed,
                         tail_probability: late,
-                        non_arrival_probability: eventual.non_arrival_probability[start],
+                        non_arrival_probability: phase.eventual_non_arrival_probability[start],
                     });
                 }
-                tail_target_probabilities[start][column] = late.max(0.0);
+                tail_target_probabilities[start][destination] = late.max(0.0);
                 tail_probability[start] += late.max(0.0);
             }
 
@@ -959,7 +937,7 @@ where
                 .flat_map(|at_time| at_time.iter())
                 .sum();
             let late_mass: f64 = tail_target_probabilities[start].iter().sum();
-            let non_arrival = eventual.non_arrival_probability[start];
+            let non_arrival = phase.eventual_non_arrival_probability[start];
             let mass_error = (observed_mass + late_mass + non_arrival - 1.0).abs();
             max_mass_balance_error = max_mass_balance_error.max(mass_error);
 
@@ -979,14 +957,14 @@ where
         }
 
         Ok(FirstHitTimeDistribution {
-            target_states: eventual.target_states,
-            target_indices: eventual.target_indices,
+            target_states: phase.target_states,
+            target_indices: phase.target_indices,
             horizon,
             joint_probabilities,
             tail_target_probabilities,
             tail_probability,
-            non_arrival_probability: eventual.non_arrival_probability,
-            expected_steps_given_hit: eventual.expected_steps_given_hit,
+            non_arrival_probability: phase.eventual_non_arrival_probability,
+            expected_steps_given_hit: phase.expected_steps_given_hit,
             max_mass_balance_error,
         })
     }
@@ -1104,6 +1082,7 @@ where
             immediate_non_arrival_probability,
             eventual_probabilities: eventual.probabilities,
             eventual_non_arrival_probability: eventual.non_arrival_probability,
+            expected_steps_given_hit: eventual.expected_steps_given_hit,
         })
     }
 }
@@ -1275,6 +1254,7 @@ pub struct FirstHitPhaseType<S> {
     /// Exact eventual target-destination probabilities from the shared solver.
     pub eventual_probabilities: Vec<Vec<f64>>,
     pub eventual_non_arrival_probability: Vec<f64>,
+    pub expected_steps_given_hit: Vec<Option<f64>>,
 }
 
 impl<S> FirstHitPhaseType<S> {
