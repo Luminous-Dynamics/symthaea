@@ -11,7 +11,6 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/"tools"))
 from pdom_trace_adapter_v0_1 import AdapterError, normalize_trace_bytes
 from pdom_receipt_audit_v0_1 import audit_bundle
-from pdom_build_demo_bundle_v0_1 import build_fixture
 from pdom_build_interop_demo_bundle_v0_1 import build_interop_fixture
 
 DATA=ROOT/"docs"/"research"/"pdom"/"interop"
@@ -104,7 +103,7 @@ class PdomTraceInteropTests(unittest.TestCase):
     def test_integrated_bundle_has_17_verified_artifacts(self):
         with tempfile.TemporaryDirectory() as tmp:
             bundle=Path(tmp)/"bundle"
-            index_path=build_interop_fixture(bundle,build_fixture)
+            index_path=build_interop_fixture(bundle)
             result=audit_bundle(index_path,bundle)
             self.assertEqual(result["disposition"],"PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED")
             self.assertEqual(result["files_verified"],17)
