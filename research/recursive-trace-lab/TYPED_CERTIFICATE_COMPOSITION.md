@@ -81,3 +81,11 @@ The candidate RTL question is narrower: can a typed, provenance-bound chain of j
 5. Report success, deadline success, destination/time calibration, NEVER calibration, expected duration, false-safe rate, lower-bound coverage, abstention, compute/energy and p50/p95 latency. Use held-out environments and at least 20 seeds for screening; run a pre-registered, power-aware confirmatory study for superiority.
 
 **Proposed gates, not achieved results:** zero false accepts in 100k adversarial mutations; simultaneous lower-bound coverage at or above nominal 95% on held-out stochastic fixtures; no more than 1 percentage-point success loss vs the best matched baseline; at least 20% lower compute per successful deadline completion to justify the extra gate; p95 validation overhead below 1% of planning latency. Revise after power analysis and deployment constraints.
+
+## Independent receipt verifiers
+
+The typed gate's digest linkage is necessary but does not prove a radius. The companion reference implementations in [RECEIPT_VERIFICATION.md](RECEIPT_VERIFICATION.md) close part of that gap:
+- exact `Fraction` row-TV recomputation for known finite transition laws;
+- a Weissman/Bonferroni finite-sample radius checker for conditionally i.i.d. row samples.
+
+These verifiers are separately callable CI tests, not yet automatically wired as receipt backends inside `verify_typed_certificate_composition.py`. The exact checker verifies supplied laws and manifest coverage, not environment fidelity or completeness of the reachable-state manifest. The statistical checker verifies the radius under declared assumptions; it does not prove independence or authenticate the candidate-set digest. Both require expected digests from trusted provenance. No stronger assurance claim follows from merely passing their synthetic fixtures.
