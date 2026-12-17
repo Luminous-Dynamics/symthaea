@@ -30,7 +30,7 @@ class RivalOracleTests(unittest.TestCase):
         full = score_case(case, use_lineage=True)
         naive = score_case(case, use_lineage=False)
         self.assertEqual(full["independent_group_count"], 1)
-        self.assertAlmostEqual(full["candidate_scores"]["event_a"], 0.6)
+        self.assertEqual(full["candidate_scores"]["event_a"], 0.6)
         self.assertAlmostEqual(naive["candidate_scores"]["event_a"], 1.8)
 
     def test_independent_acquisitions_accumulate(self):
