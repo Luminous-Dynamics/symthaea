@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from hashlib import sha256
 from typing import Any
 
 
@@ -63,6 +65,17 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
     ]
 
     ledger_binding = skill.get("capability_ledger_binding", {})
+    subject_identity = skill.get("subject_identity", {})
+    if ledger_binding and subject_identity:
+        canonical_subject = json.dumps(
+            subject_identity,
+            sort_keys=True,
+            separators=(",", ":"),
+            ensure_ascii=False,
+        ).encode("utf-8")
+        subject_digest = sha256(canonical_subject).hexdigest()
+        if ledger_binding.get("subject_identity_sha256") != subject_digest:
+            errors.append("capability ledger subject_identity_sha256 does not match the canonical subject identity")
     if ledger_binding:
         first_sequence = ledger_binding.get("first_event_sequence", 0)
         last_sequence = ledger_binding.get("last_event_sequence", 0)
