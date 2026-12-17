@@ -6,7 +6,7 @@
 
 Do not create a second general science-agent leaderboard. Reuse established end-to-end benchmarks for agent workflow capability, then add a narrow, independently scored epistemic-control layer for identifiability, dependence, calibration, decision value and safe abstention.
 
-The Symthaea finite-world evaluator is a component, not a complete model + agent + tools + harness configuration. Its numerical results must not be directly ranked against whole-agent science benchmarks. Compare at matched estimands and disclose task, model, harness, tool, compute, cost, trial count and validation boundary.
+The Symthaea finite-world evaluator is a component, not a complete model + agent + tools + harness configuration. The implementation PR now includes the versioned five-case language-neutral fixture corpus at `research/decision-predictability-benchmark/reference/history_dependence_v0_1/`. Its numerical results must not be directly ranked against whole-agent science benchmarks. Compare at matched estimands and disclose task, model, harness, tool, compute, cost, trial count and validation boundary.
 
 ## Current external comparators
 
