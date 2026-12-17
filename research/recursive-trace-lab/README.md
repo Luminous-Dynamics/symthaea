@@ -1,0 +1,70 @@
+# Recursive Trace Lab (RTL Lab)
+
+**Status: research prototype, v0.1.** This directory begins an isolated Rust research implementation of finite-state first-return trace kernels and the experiments needed to evaluate Recursive Trace Logic (RTL).
+
+The project deliberately separates four things:
+
+1. **Trace mathematics** — finite Markov kernels, observer windows, first-return kernels, and their numerical diagnostics.
+2. **Recursive model architecture** — policies that select legal state-space transformations, meta-policies that select policies, and further levels. This is a developing formalization target, not yet a validated general-purpose agent.
+3. **Decision optimization** — objectives such as predictive discrepancy, task utility, uncertainty, and computational cost. These are pluggable research choices, not silently assumed to be part of the trace theorem.
+4. **Visualization** — an interface over immutable, versioned model snapshots. It must not be the source of mathematical truth.
+
+## Why this is separate from production Symthaea
+
+Symthaea already contains active-inference, expected-free-energy, attention, and Markov-boundary machinery. RTL Lab is deliberately isolated under `research/` so we can reproduce trace mathematics and compare it with existing methods before proposing production integration. It does not replace the active-inference stack and does not claim to establish consciousness.
+
+The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the main Symthaea workspace members.
+
+## Current implementation
+
+`rtl-math` is a dependency-free Rust library containing:
+
+- validated finite row-stochastic kernels;
+- ordered observer-window selection;
+- first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
+- expected raw return-step calculation using the same solve;
+- diagnostics for row-sum error, solve residual, and minimum pivot;
+- explicit failure on singular/non-transient hidden blocks;
+- tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, a non-transient hidden class, and nested trace composition.
+
+Run locally with a Rust toolchain:
+
+```bash
+cargo test
+cargo run --example color_chain
+```
+
+No Rust build is claimed by this initial research commit unless those commands have actually been run in the target environment. The test suite is the first execution gate.
+
+## Mathematical contract
+
+For visible states `W` and hidden states `H`, partition a row-stochastic kernel as
+
+\[
+P = \begin{bmatrix} P_{WW} & P_{WH} \\ P_{HW} & P_{HH} \end{bmatrix}.
+\]
+
+When the hidden block is transient, the first-return kernel is
+
+\[
+P^W = P_{WW} + P_{WH}(I-P_{HH})^{-1}P_{HW}.
+\]
+
+The implementation solves the corresponding linear system; it does not construct an explicit matrix inverse. For each visible starting state it also returns the expected number of raw transitions until the next visible return. This second quantity is important: the trace kernel preserves the distribution of visible next states, but the reduced chain alone does not retain elapsed-time information.
+
+## Canonical fixture
+
+Use the exact rational color-chain example in the 2026 *Trace Logic and Theory of Computation* working paper. It gives exact traces for `{red, green}`, `{red, blue}`, and `{green, blue}`. See [VALIDATION.md](VALIDATION.md) for the full matrices and a source-audit note about an apparent numerical mismatch in the earlier 2025 example as printed.
+
+## Research plan
+
+- [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
+- [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
+- [RELATED_WORK.md](RELATED_WORK.md): competing methods, libraries, and positioning.
+
+## Non-goals for v0.1
+
+- No claim that RTL outperforms state abstraction, hierarchical reinforcement learning, active inference, or POMDP methods.
+- No claim that a recursive policy hierarchy is mathematically settled merely because the finite-state trace operator is implementable.
+- No consciousness, physics, or real-world autonomy claims from a visualization.
+- No self-authorizing meta-policy: policy adaptation and authorization remain separate.
