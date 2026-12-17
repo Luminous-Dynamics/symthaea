@@ -71,11 +71,11 @@ Choose and encode one explicit model:
 
 Do not describe a one-time preflight authorization as instantaneous revocation.
 
-### P0 — fix path-prefix semantics in the lower-level policy matcher
+### P0 — component-aware path policy matcher (code changed; tests unexecuted)
 
-The inherited `ensure_pattern` implementation in `src/action/mod.rs` uses string `starts_with` matching. A policy path prefix such as `.../inputs` can therefore also match a sibling such as `.../inputs-private`. The skill grant's `Path::starts_with` is component-aware, but the lower-level policy check should be component-aware too.
+The inherited `ensure_pattern` in `src/action/mod.rs` used string `starts_with`, allowing a prefix such as `.../inputs` to also match a sibling such as `.../inputs-private`. This PR branch now replaces that check with `Path::starts_with` over path components and adds regression tests for relative prefixes and absolute `**` subtree patterns.
 
-Replace string-prefix authorization with a normalized component/path-prefix comparison, with explicit semantics for exact path, subtree, and wildcard patterns. Add sibling-prefix regression tests. Preserve existing policy intent by testing current callers before migration.
+This is a source-level fix, not a verified fix: the new tests have not run. Before treating the issue as closed, run them and verify compatibility across existing filesystem-policy callers, exact paths, descendants, sibling prefixes, wildcard suffixes, Unicode names, and every supported platform.
 
 ### P1 — bind receipts to actual execution state, not just a path string
 
@@ -212,7 +212,7 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 - Introduce capability-rooted atomic file open; fail closed on unsupported platform semantics.
 - Replace unbounded file reads with streaming, hard-capped reads from the opened handle.
 - Move trusted time, principal, scope and environment/dependency identity into host-owned context.
-- Fix lower-level path-prefix matching and add sibling-prefix regression tests.
+- Run the new component-aware matcher regression tests and verify compatibility across all filesystem-policy callers/platforms; extend edge cases before closing this gate.
 - Define and implement either per-step authorization or a revocable run lease.
 - Add tests for symlink swap, rename race, file growth, mount boundary, hardlink, wrong principal, stale clock, false dependency claims, grant revocation mid-run, and prefix collision.
 
@@ -243,6 +243,7 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - The existing executor's pathname read is not an atomic capability-rooted open.
 - The declared file-size budget is checked before and after an unbounded read, so it is not yet a hard memory bound under concurrent file growth.
+- The lower-level string-prefix matcher has been replaced in this branch with component-aware matching and two regression tests, but those tests remain unexecuted.
 - Invocation time and dependency facts are caller-carried values unless the host adapter replaces them with trusted facts.
 - Receipts are locally digestable, not yet host-signed, persisted or independently replayed.
 - Rust tests are authored but were not executed at this head. GitHub checks were skipped, not passed.
