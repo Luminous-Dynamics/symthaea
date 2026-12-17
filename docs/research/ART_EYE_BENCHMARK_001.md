@@ -279,7 +279,7 @@ These snapshots are date-sensitive and should be refreshed immediately before an
 
 1. Land and validate the local Art Eye receipt API in [PR #14500](https://github.com/Luminous-Dynamics/symthaea/pull/14500). Rust compilation, formatting, Clippy and tests remain unverified until the qualified workspace is available.
 2. Add a narrow Art Eye receipt benchmark executable using the frozen Track A controls. Keep output artifacts under a fresh per-run directory; emit a manifest with source HEAD, tree, lockfile, toolchain, renderer, fixture digests and metrics.
-3. Add an Atelier adapter that returns the percept and receipt for each candidate. Preserve current public APIs and make scorer participation explicit in exploration and exploit phases.
+3. Add an Atelier adapter that returns the percept and receipt for each candidate. Prefer `see_scene_with_receipt` when the Canvas renderer creates the SVG from a SceneNode; for external neural-renderer outputs, use `see_with_receipt` only with an upstream manifest that binds the renderer/model, prompt, conditioning, assets, camera and colour pipeline. Preserve current public APIs and make scorer participation explicit in exploration and exploit phases.
 4. Instrument candidate accounting and compare B0–B3 under fixed render/critic-call budgets. Record every candidate and failure.
 5. Add structured edit operations and immutable scene-node identities before implementing dependency-aware regeneration.
 6. Add the MSESpace/StreamEval mapping and a temporal renderer adapter only after the image-edit control track is reproducible.
