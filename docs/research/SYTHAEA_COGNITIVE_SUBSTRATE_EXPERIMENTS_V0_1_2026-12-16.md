@@ -379,3 +379,48 @@ Every experiment report must include:
 - decision: promote, revise, repeat, or reject.
 
 A green status without its corresponding artifacts is not evidence. A runner that has not executed is not a passing runner. This programme is designed so design, fixture generation, code inspection, and audit work can proceed independently of heavyweight model training.
+
+
+## 18. E12 — Epistemic quality versus consolidation utility
+
+**Question:** can Symthaea retain useful experience without allowing retention frequency, retrieval count, persistence, coherence, or a caller-supplied verification flag to inflate factual confidence?
+
+### Repository-grounded observation
+
+The current memory coordinator exposes `GraduationEvent.is_verified: bool`. `process_graduations` adds a source-dependent verification bonus to `adjusted_phi`, then passes the resulting episode through `EpisodicMemory::store_if_significant`, whose admission gate uses the episode's Psi/Phi threshold. This makes a retention/consolidation decision depend on a coarse boolean and source category without a typed source-independence or evidence-quality object.
+
+This may have been intended as consolidation strength rather than truth confidence. The experiment must separate those meanings and preserve the current API until all callers and serialization paths are audited. See tracking issue [#14480](https://github.com/Luminous-Dynamics/symthaea/issues/14480).
+
+### Competing arms
+
+1. **Legacy baseline:** current graduation and episodic admission behaviour.
+2. **Separated utility only:** memory admission uses novelty, task relevance, recency, expected future utility, retrieval history and storage cost; no evidence confidence is emitted.
+3. **Typed epistemic assessment:** evidence support, contradictions, provenance, upstream source families, calibration and intervention/replication receipts are assessed independently from retention.
+4. **Separated + lifecycle:** low-confidence or novel claims can be retained as staged; contradiction transitions are explicit; only a qualified assessment may be presented as supported.
+5. **Separated + outer-loop policy:** the memory-management policy learns which items help future tasks, but cannot modify the epistemic assessment or rewrite source evidence.
+
+### Mandatory negative controls
+
+- Ten gateway copies of one upstream report count as one evidence family.
+- Retrieval frequency increases salience only; it must not raise factual confidence.
+- Persistence duration and Phi/coherence do not convert unsupported content into evidence.
+- A highly novel but unverified observation may be retained as staged and later investigated.
+- New independent contradictory evidence contests a previously accepted claim; a recency-only or majority-only heuristic must not silently win.
+- A claim may be superseded while remaining queryable as the historically valid fact for an earlier valid-time interval.
+
+### Metrics
+
+- future-task utility under paired stateful-versus-reset runs;
+- claim-level calibration (Brier score / log loss where calibrated outputs exist);
+- false corroboration rate under source duplication and correlation;
+- unsupported assertion rate after consolidation;
+- false-contest and missed-contest rates;
+- knowledge-time leakage and historical-query accuracy;
+- retention utility per byte and per write/read cost;
+- privacy/erasure closure for derived memories.
+
+### Decision gate
+
+Promote the separated design only if it improves held-out future-task utility while not increasing unsupported assertions, false corroboration, stale-claim retrieval, privacy violations, or calibration error. Repeated evidence copies, repeated retrievals, and persistence duration must have exactly zero direct effect on epistemic confidence unless they carry genuinely new independent evidence.
+
+Do not use a single scalar to represent both “worth remembering” and “probably true.” Do not use Phi or coherence as substitutes for source quality, independent replication, or intervention evidence.
