@@ -81,6 +81,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs and the belief-conditioned policy caveat.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
+- [BENCHMARK_TARGETS.md](BENCHMARK_TARGETS.md): proposed confirmatory gates and practical improvement targets.
 - [SYNTHETIC_RESULTS.md](SYNTHETIC_RESULTS.md): 40-seed coupled switching-frame pilot and dual-clock tradeoffs.
 - [SYNTHETIC_BANDIT_RESULTS.md](SYNTHETIC_BANDIT_RESULTS.md): 60-seed piecewise-stationary bandit comparison and its limitations.
 - [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
