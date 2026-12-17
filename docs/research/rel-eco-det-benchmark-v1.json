@@ -1,0 +1,277 @@
+{
+  "benchmark_id": "REL-ECO-DET-001",
+  "schema_version": "1.0.0",
+  "status": "proposed_not_evaluated",
+  "scope": "latent ecological interaction state versus imperfect and potentially false-positive observation",
+  "latent_state": {
+    "variable": "z_ijst",
+    "definition": "realized interaction present for declared pair i,j at site s during closed window t",
+    "distribution": "Bernoulli(psi_ijst)",
+    "caveat": "closure and state identifiability must be justified; do not infer permanent absence or extinction"
+  },
+  "observation_process": {
+    "variable": "y_ijstk",
+    "detection_probability": "p_ijstk",
+    "false_positive_probability": "q_ijstk",
+    "distribution_if_present": "Bernoulli(p_ijstk)",
+    "distribution_if_absent": "Bernoulli(q_ijstk)",
+    "covariates": [
+      "observer",
+      "observer_experience",
+      "device",
+      "optics",
+      "sampling_cadence",
+      "focus",
+      "field_of_view",
+      "weather",
+      "wind",
+      "lighting",
+      "occlusion",
+      "body_size",
+      "visit_duration",
+      "flower_architecture",
+      "flower_density",
+      "time_of_day",
+      "method",
+      "effort",
+      "source_type",
+      "taxonomic_confidence"
+    ],
+    "requirements": [
+      "separate ecological-state and detection covariates",
+      "validate false-positive process",
+      "preserve source/method effects",
+      "report identifiability"
+    ]
+  },
+  "measurement_process": {
+    "separate_from_occupancy": true,
+    "required_for_strength": [
+      "unit",
+      "normalization",
+      "method",
+      "effort",
+      "conditional_on_link_state",
+      "uncertainty",
+      "censoring_or_count_process"
+    ],
+    "caveat": "presence/absence occupancy does not estimate interaction strength"
+  },
+  "evidence_layers": [
+    "potential_interaction",
+    "latent_realized_interaction",
+    "observed_detection",
+    "inferred_latent_state",
+    "interaction_strength"
+  ],
+  "reference_models": [
+    {
+      "id": "B0",
+      "name": "raw observed adjacency matrix",
+      "role": "descriptive baseline, not latent truth"
+    },
+    {
+      "id": "B1",
+      "name": "effort/coverage-standardized observed network",
+      "role": "improves sampling transparency; does not fully correct imperfect detection"
+    },
+    {
+      "id": "B2",
+      "name": "repeated-survey detection baseline with false-positive sensitivity",
+      "role": "pair-level detection model when repeat data support it"
+    },
+    {
+      "id": "B3",
+      "name": "hierarchical interaction occupancy model",
+      "role": "separates ecological-state and observation covariates"
+    },
+    {
+      "id": "B4",
+      "name": "dynamic multi-season interaction occupancy",
+      "role": "only when repeated seasons support state transitions"
+    },
+    {
+      "id": "B5",
+      "name": "abundance/trait-mediated or mechanistic interaction model",
+      "role": "only when independent abundance, trait and mechanism evidence supports it"
+    }
+  ],
+  "benchmark_scenarios": [
+    {
+      "id": "stable_latent_detection_shift",
+      "expected": "raw observed adjacency may change; latent-state estimator should not infer ecological turnover without evidence"
+    },
+    {
+      "id": "true_turnover_constant_detection",
+      "expected": "recover latent gain/loss and calibrated uncertainty"
+    },
+    {
+      "id": "joint_turnover_and_detection_shift",
+      "expected": "separate both effects or return unidentifiable"
+    },
+    {
+      "id": "false_positive_interaction",
+      "expected": "represent q and recover false-positive uncertainty"
+    },
+    {
+      "id": "rare_small_taxa",
+      "expected": "report taxon-specific p and uncertainty; abstain where unsupported"
+    },
+    {
+      "id": "detection_ecology_confounding",
+      "expected": "detect confounding/non-identifiability when p covaries with ecological-state predictors"
+    },
+    {
+      "id": "short_visit_camera_cadence",
+      "expected": "quantify cadence-dependent misses and event-duration bias"
+    },
+    {
+      "id": "observer_method_effects",
+      "expected": "estimate method/observer effects or retain method-stratified outputs"
+    },
+    {
+      "id": "closure_violation",
+      "expected": "reject static occupancy interpretation or use explicitly dynamic model"
+    },
+    {
+      "id": "sparse_weak_link",
+      "expected": "return Unknown/Unidentifiable rather than a confident edge"
+    },
+    {
+      "id": "domain_shift",
+      "expected": "report held-out farm/site/device/observer/taxon performance"
+    },
+    {
+      "id": "network_metric_uncertainty",
+      "expected": "propagate edge posterior to network metric distributions"
+    }
+  ],
+  "sample_design_grid": {
+    "independent_sites": [
+      25,
+      50,
+      100,
+      250,
+      500,
+      1000,
+      2980
+    ],
+    "repeat_visits_per_site_window": [
+      2,
+      3,
+      5,
+      10
+    ],
+    "detection_probability": [
+      0.05,
+      0.1,
+      0.25,
+      0.5,
+      0.8
+    ],
+    "false_positive_probability": [
+      0,
+      0.001,
+      0.01,
+      0.05
+    ],
+    "effect_magnitude": [
+      "null",
+      "weak",
+      "medium",
+      "strong"
+    ],
+    "status": "candidate simulation grid; not an empirically validated sample-size rule",
+    "required_reporting": [
+      "independent cluster count",
+      "repeat surveys separately",
+      "effective sample size",
+      "closure assumption",
+      "power",
+      "false discovery",
+      "identifiability"
+    ]
+  },
+  "candidate_targets": {
+    "status": "aspirational_require_pilot_simulation",
+    "stable_state_false_turnover_max": 0.05,
+    "false_positive_edge_rate_max": 0.05,
+    "nominal_95_interval_coverage_min": 0.9,
+    "nominal_95_interval_coverage_max": 0.98,
+    "calibration_slope_min": 0.9,
+    "calibration_slope_max": 1.1,
+    "power_medium_strong_min": 0.8,
+    "weak_link_policy": "Unknown or Unidentifiable is acceptable and preferred over unsupported certainty"
+  },
+  "evaluation_metrics": [
+    "Brier score / log score for latent edge state",
+    "posterior interval coverage and width",
+    "calibration slope/intercept and reliability",
+    "false observed-turnover under stable latent network",
+    "false-positive edge rate",
+    "power and false discovery stratified by true effect strength",
+    "risk-coverage and abstention",
+    "leave-site/farm/season/device/method/observer/taxon-out transfer",
+    "posterior distributions for connectance/nestedness/modularity/specialization/evenness/robustness"
+  ],
+  "split_policy": {
+    "primary": "grouped_holdout",
+    "groups": [
+      "farm",
+      "site",
+      "landscape",
+      "season",
+      "device",
+      "observer",
+      "plant_individual",
+      "taxon",
+      "sampling_event"
+    ],
+    "prevent_leakage": [
+      "camera burst",
+      "same plant repeated frames",
+      "same survey replicate",
+      "duplicate annotation"
+    ],
+    "local_adaptation_separate": true
+  },
+  "claim_ceiling": [
+    "No missing edge is automatically a negative link.",
+    "No occupancy output is interpreted as extinction or colonization without an appropriate dynamic model and evidence.",
+    "No presence/absence model is treated as an interaction-strength model.",
+    "No universal sample-size threshold is claimed.",
+    "No synthetic result is described as empirical ecological performance."
+  ],
+  "sources": [
+    {
+      "id": "PERALTA-2024",
+      "doi": "10.1016/j.tree.2023.12.005",
+      "scope": "plant-pollinator interaction prediction review",
+      "limitation": "review; not a benchmark performance estimate"
+    },
+    {
+      "id": "LEE-2026",
+      "doi": "10.1002/eap.70221",
+      "scope": "direct bee-plant interaction occupancy and detection estimation",
+      "limitation": "US island study; not local South African transfer evidence"
+    },
+    {
+      "id": "ULRICH-SARGENT-2025",
+      "doi": "10.1111/1365-2656.70159",
+      "scope": "imperfect detection of individual wild bees; restoration confounding",
+      "limitation": "individual abundance detection, not pairwise interaction occupancy"
+    },
+    {
+      "id": "COWANS-2025",
+      "doi": "10.1002/ecy.70175",
+      "scope": "multi-species occupancy/co-occurrence sample size and identifiability simulation",
+      "limitation": "not direct bee-plant interaction model; no universal N"
+    },
+    {
+      "id": "SERRA-MARIN-2025",
+      "doi": "10.1111/2041-210X.70165",
+      "scope": "automated camera versus direct pollinator observation network comparison",
+      "limitation": "13 campaigns, six sites, two spring seasons; small-bodied taxa challenge"
+    }
+  ]
+}
