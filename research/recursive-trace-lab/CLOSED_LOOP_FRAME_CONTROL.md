@@ -55,7 +55,7 @@ P^{\pi_\ell}(s,s')=
 \sum_a \pi_\ell(a\mid s) P(s'\mid s,a).
 \]
 
-For finite-state stochastic controllers, the handoff trace can then be computed on (P^{\pi_\ell}). If controller state is not Markov with respect to (s), augment the state with the controller's sufficient internal state or use a history-dependent/semi-Markov model explicitly.
+The Rust reference now exposes `MarkovKernel::under_policy`: it validates each action-conditioned kernel and every state's stochastic policy row, then constructs this mixture. First-return trace, return-time distributions, and first-hit handoffs can be computed on that induced closed-loop chain. If controller state is not Markov with respect to the latent state, augment the state with the controller's sufficient internal state or use a history-dependent/semi-Markov model explicitly.
 
 This is a concrete way to combine first-return trace with a deployed policy without assuming that intended goals are achieved.
 
