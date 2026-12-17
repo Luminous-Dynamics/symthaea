@@ -22,6 +22,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - validated finite row-stochastic kernels;
 - ordered observer-window selection;
 - first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
+- exact state quotient for strongly lumpable partitions, with non-lumpability rejection;
 - first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
 - seeded, exact-rational Python property oracle for nested trace composition and first-hit mass conservation;
 - expected raw return-step calculation using the same solve;
@@ -30,7 +31,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - diagnostics for row-sum error, solve residual, and minimum pivot;
 - pruning of hidden states unreachable from the selected observer window;
 - explicit failure when a reachable hidden class is non-transient or prevents almost-sure return;
-- tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, reachable and unreachable closed hidden classes, and nested trace composition.
+- tests for the 2026 exact-rational color-chain fixture, all three two-color windows, identity tracing, input validation, reachable and unreachable closed hidden classes, exact lumpable and non-lumpable partitions, and nested trace composition.
 
 Run locally with a Rust toolchain:
 
@@ -71,6 +72,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
+- [FRAME_SEMANTICS.md](FRAME_SEMANTICS.md): distinct semantics for return windows, quotient partitions, sensor maps, and policy-conditioned abstractions.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
 - [RETURN_TIME_SEMANTICS.md](RETURN_TIME_SEMANTICS.md): joint first-return destination/duration kernel, tail probability, and stationary trace law.
 - [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs.
