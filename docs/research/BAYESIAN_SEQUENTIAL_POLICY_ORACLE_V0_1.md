@@ -20,6 +20,9 @@ This module fills the finite-horizon Bayesian step explicitly requested by #1356
 
 These are different estimands and must remain separately reported.
 
+The per-action likelihood contract is conditional on the **complete declared hidden state**. Shared latent noise, instrument calibration drift or correlated measurement errors must be represented in that state or in a richer joint observation model. Do not multiply marginal likelihoods for correlated measurements while omitting their shared cause; that would double-count evidence and produce overconfident posteriors.
+
+
 ## Mathematical contract
 
 Let hidden state be (S\in\mathcal S), terminal decision (d\in\mathcal D), and caller-supplied task loss (L(d,s)\in[0,1]). The prior is (p_0(s)). Each legal action (a) has cost vector (c_a\in\mathbb N^m), result delay \(\tau_a\), outcomes (o\in\mathcal O_a\), likelihood (P(o\mid s,a)), and a public next-protocol state.
