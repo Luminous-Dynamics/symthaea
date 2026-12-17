@@ -78,3 +78,10 @@ A trace result should be immutable and carry the input digest, selected indices/
 8. Replaying a fixed seed/model digest is deterministic.
 9. Keyboard navigation, labels, contrast, and non-color state cues are supported.
 10. Initial responsiveness target: p95 under 50 ms for local interaction at 500 visible graph nodes on a stated reference machine; publish actual measurements and do not treat this target as a result.
+
+
+## Additional interaction: closed-loop frame handoff
+
+When a policy requests a subgoal or target frame, show three side-by-side distributions: high-level predicted target, low-level controller-predicted landing, and actual observed landing. Visualize the competence gap and attribute residuals to world model, controller, frame abstraction, or handoff transform. Display the controller version and compute budget that conditioned the handoff.
+
+Provide a backward-reachability overlay from the requested goal/frame. Distinguish "predicted reachable" from "authorized to execute"; reachability never grants authority.
