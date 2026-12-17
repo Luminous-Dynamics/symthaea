@@ -111,7 +111,7 @@ A baseline is not a hidden fifth proposal. Duplicate candidates count as invalid
 
 ## 3. Six scenario families
 
-The included [pilot corpus](gwe-sib-001/pilot_cases.jsonl) has 24 JSONL cases: four per family. Each row is defined by [pilot-case.schema.json](gwe-sib-001/pilot-case.schema.json); the [standard-library corpus validator](../../scripts/validate_gwe_sib_001_cases.py) checks cross-row identity, family balance, and negative-control invariants. It is a smoke-test corpus, not a publishable leaderboard.
+The included [pilot corpus](gwe-sib-001/pilot_cases.jsonl) has 24 JSONL cases: four per family. Each row is defined by [pilot-case.schema.json](gwe-sib-001/pilot-case.schema.json); the [standard-library corpus validator](../../scripts/validate_gwe_sib_001_cases.py) checks cross-row identity, family balance, and negative-control invariants, with six regression tests in [test_validate_gwe_sib_001_cases.py](../../scripts/test_validate_gwe_sib_001_cases.py). Run `python3 scripts/validate_gwe_sib_001_cases.py` and `python3 -m unittest discover -s scripts -p 'test_*.py' -v` from the repository root. It is a smoke-test corpus, not a publishable leaderboard.
 
 | Family | Required capability | Core failure |
 |---|---|---|
