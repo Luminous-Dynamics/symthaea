@@ -96,7 +96,11 @@
         "pr_auc",
         "false_events_per_valid_camera_hour",
         "missed_events_per_valid_camera_hour",
-        "detection_latency"
+        "detection_latency",
+        "recall_by_visit_duration",
+        "missed_visits_by_camera_sampling_cadence",
+        "event_duration_bias",
+        "recall_by_body_size_and_occlusion"
       ]
     },
     {
@@ -108,7 +112,10 @@
         "rare_taxon_recall",
         "abstention_rate",
         "brier_score",
-        "ece"
+        "ece",
+        "hierarchical_label_agreement",
+        "annotator_agreement",
+        "unresolvable_image_fraction"
       ]
     },
     {
@@ -288,6 +295,10 @@
     {
       "id": "row_split_leakage",
       "expected": "same camera burst/plant/farm cannot leak across primary train/test"
+    },
+    {
+      "id": "short_visit_cadence",
+      "expected": "measure cadence-dependent missed visits and duration bias against synchronized reference observation; do not infer absence from low-frequency capture"
     }
   ],
   "data_sources": [
@@ -333,6 +344,81 @@
     "No sensor output automatically advances from visit to contact, pollen transfer or plant outcome.",
     "No visit counts are treated as unique individuals without validated identity tracking.",
     "No pooled row-level metric hides site/farm/season clusters or rare-taxon performance.",
-    "No field efficacy, intervention recommendation or causal claim is made by synthetic benchmark results."
-  ]
+    "No field efficacy, intervention recommendation or causal claim is made by synthetic benchmark results.",
+    "AutoPollS scores are conditional on its declared target taxa, image-size threshold, occlusion and sampling cadence; do not extrapolate to all pollinators."
+  ],
+  "autopolls_reference_profile": {
+    "paper_doi": "10.1111/2041-210X.70304",
+    "paper_data_code_image_doi": "10.5281/zenodo.19360800",
+    "code_repository": {
+      "url": "https://github.com/crall-lab/autopolls",
+      "default_branch": "main",
+      "latest_commit_at_research_capture": "12103288c0fa085d1a867fe7c42dd09d7bd0d706",
+      "latest_commit_message": "Fixing directory path error in v4l2 mount",
+      "latest_commit_date": "2026-06-04",
+      "root_readme_blob_sha": "ebc13bb99751f76fc6e4ffa59c80eed3111c098c",
+      "readme_tested_configuration_date": "2026-05",
+      "license_status": "repository root LICENSE file not found in checked paths; package-level licence must be verified before reuse"
+    },
+    "field_annotation_scope": {
+      "initial_annotator_count": 1,
+      "additional_reviewers": "at least one reviewer",
+      "minimum_box_width_pixels": 120,
+      "minimum_box_height_pixels": 120,
+      "excluded_when": "substantially occluded",
+      "excluded_taxa_examples": [
+        "ants",
+        "gnats",
+        "spiders",
+        "other groups outside target model outputs"
+      ],
+      "taxonomic_aggregation": "some groups manually labelled at higher rank; Andrena aggregated to Andrenidae in field labels",
+      "visit_counts": {
+        "apple": 842,
+        "sunflower": 1614,
+        "alpine_meadow": 2577
+      },
+      "scope_note": "Published field scores apply to the defined visible target set, not all arthropods or all pollinators."
+    },
+    "threshold_calibration": {
+      "tuning_dataset": "sunflower",
+      "procedure": "five-fold cross-validation with an 80:20 training/validation split and 2500 bootstrap iterations",
+      "thresholds_applied_to": [
+        "sunflower",
+        "alpine_meadow",
+        "apple"
+      ],
+      "transfer_note": "Thresholds tuned on sunflower were reused on alpine and apple. This is a useful cross-context threshold transfer test, not a fully independent multi-country prospective holdout."
+    },
+    "training_context": {
+      "detector_domain_specific_images_added": 924,
+      "detector_split_counts": {
+        "training": 805,
+        "validation": 46,
+        "test": 73
+      },
+      "classifier_domain_specific_images_added": 4590,
+      "classifier_source_contexts": [
+        "cranberry",
+        "apple",
+        "wildflower"
+      ],
+      "use_in_analysis_pipeline": false
+    },
+    "temporal_capture": {
+      "reported_frequency_hz_range": [
+        0.2,
+        1
+      ],
+      "manual_validation_of_short_visit_capture": "authors identify this as outstanding",
+      "required_ring_trial_task": "synchronized manual capture study stratified by visit duration, taxon/body size, camera view and recording cadence"
+    },
+    "artifact_integrity": {
+      "zenodo_record_bytes_acquired": false,
+      "zenodo_record_version_metadata_verified": false,
+      "zenodo_license_verified": false,
+      "repository_commit_pinned": true,
+      "source_files_hashed_by_this_project": false
+    }
+  }
 }
