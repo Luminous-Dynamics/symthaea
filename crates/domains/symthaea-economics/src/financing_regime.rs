@@ -18,6 +18,19 @@ use crate::error::{EconomicsError, Result};
 /// Exact profile identifier implemented by this first bounded kernel.
 pub const MINSKY_UNIT_CASHFLOW_PROFILE_V1: &str = "MINSKY_UNIT_CASHFLOW_V1";
 
+/// Cash-flow construction profile for non-financial firms. Includes cash
+/// operating receipts less operating costs, cash taxes, working-capital
+/// investment and maintenance capex; excludes interest, principal, new
+/// borrowing, asset sales and financial revaluations.
+pub const FIRM_CFADS_MEASUREMENT_PROFILE_V1: &str =
+    "FIRM_CFADS_AFTER_OPEX_TAX_WC_MAINTENANCE_V1";
+
+/// Cash-flow construction profile for households. Includes recurring
+/// after-tax disposable resources less essential non-debt expenditure;
+/// excludes debt service, new borrowing, asset sales and asset revaluations.
+pub const HOUSEHOLD_DISPOSABLE_MEASUREMENT_PROFILE_V1: &str =
+    "HOUSEHOLD_DISPOSABLE_AFTER_ESSENTIAL_NONDEBT_V1";
+
 /// Subject whose debt-service cash flow is being evaluated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FinancingSubjectKind {
@@ -162,15 +175,21 @@ pub struct FinancingRegimeResult {
     pub missing_coordinates: Vec<MissingFinancingCoordinate>,
 }
 
-fn unsupported_pair(subject: FinancingSubjectKind, basis: CashFlowBasis) -> bool {
-    !matches!(
-        (subject, basis),
+fn supported_measurement_profile(
+    subject: FinancingSubjectKind,
+    basis: CashFlowBasis,
+    profile_id: &str,
+) -> bool {
+    matches!(
+        (subject, basis, profile_id),
         (
             FinancingSubjectKind::NonFinancialFirm,
-            CashFlowBasis::OperatingCashFlow
+            CashFlowBasis::OperatingCashFlow,
+            FIRM_CFADS_MEASUREMENT_PROFILE_V1
         ) | (
             FinancingSubjectKind::Household,
-            CashFlowBasis::DisposableCashFlowAfterEssentials
+            CashFlowBasis::DisposableCashFlowAfterEssentials,
+            HOUSEHOLD_DISPOSABLE_MEASUREMENT_PROFILE_V1
         )
     )
 }
@@ -330,7 +349,11 @@ pub fn classify_minsky_unit_cashflow(
     validate_metadata(observation)?;
 
     if observation.classification_profile_id != MINSKY_UNIT_CASHFLOW_PROFILE_V1
-        || unsupported_pair(observation.subject_kind, observation.cash_flow_basis)
+        || !supported_measurement_profile(
+            observation.subject_kind,
+            observation.cash_flow_basis,
+            &observation.cash_flow_measurement_profile_id,
+        )
     {
         let mut result = indeterminate_result(observation, Vec::new())?;
         result.disposition = FinancingRegimeDisposition::UnsupportedProfile;
@@ -453,7 +476,7 @@ mod tests {
         FinancingRegimeObservation {
             classification_profile_id: MINSKY_UNIT_CASHFLOW_PROFILE_V1.into(),
             subject_ref: "synthetic:firm-001".into(),
-            cash_flow_measurement_profile_id: "CFADS_AFTER_OPERATING_COSTS_TAX_WC_MAINT_V1".into(),
+            cash_flow_measurement_profile_id: FIRM_CFADS_MEASUREMENT_PROFILE_V1.into(),
             subject_kind: FinancingSubjectKind::NonFinancialFirm,
             cash_flow_basis: CashFlowBasis::OperatingCashFlow,
             currency_code: "USD".into(),
@@ -491,6 +514,8 @@ mod tests {
         let mut observation = firm(100_000, 5_000, 20_000);
         observation.subject_kind = FinancingSubjectKind::Household;
         observation.cash_flow_basis = CashFlowBasis::DisposableCashFlowAfterEssentials;
+        observation.cash_flow_measurement_profile_id =
+            HOUSEHOLD_DISPOSABLE_MEASUREMENT_PROFILE_V1.into();
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.disposition, FinancingRegimeDisposition::HedgeFinanceCandidate);
     }
@@ -667,6 +692,15 @@ mod tests {
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.currency_code, "ZAR");
         assert_eq!(result.period_id, "2026-Q2");
+    }
+
+    #[test]
+    fn mismatched_firm_cash_flow_measurement_profile_is_unsupported() {
+        let mut observation = firm(100_000, 5_000, 20_000);
+        observation.cash_flow_measurement_profile_id =
+            HOUSEHOLD_DISPOSABLE_MEASUREMENT_PROFILE_V1.into();
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(result.disposition, FinancingRegimeDisposition::UnsupportedProfile);
     }
 
     #[test]
