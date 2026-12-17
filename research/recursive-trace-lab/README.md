@@ -78,7 +78,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
 - [RETURN_TIME_SEMANTICS.md](RETURN_TIME_SEMANTICS.md): joint first-return destination/duration kernel, tail probability, and stationary trace law.
-- [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs.
+- [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs and the belief-conditioned policy caveat.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
 - [SYNTHETIC_RESULTS.md](SYNTHETIC_RESULTS.md): 40-seed coupled switching-frame pilot and dual-clock tradeoffs.
