@@ -281,3 +281,35 @@ finite-horizon destination/time mass. Require:
 
 A dedicated Rust fixture has a two-destination geometric hidden excursion
 whose finite-horizon tail remains split across the two return destinations.
+
+
+## 13. Frame-operator type/effect contract
+
+Before a meta-policy can switch between frames, the frame registry/compiler
+must reject incompatible transformations. Add negative controls for:
+- stale base-model digest;
+- stale deployed-controller digest;
+- incompatible source/target state schema;
+- lost or implicit raw-time versus visible-return clock;
+- observation map falsely declared as a Markov quotient;
+- history-dependent policy represented as memoryless;
+- missing coupling for unrelated external models;
+- missing non-arrival or censoring semantics;
+- error certificates expressed in incompatible metrics or horizons.
+
+For every valid operator, emit a receipt binding the source/target schema,
+model/controller digests, assumptions, certificate, resource estimate, and
+validation fixture. A changed digest invalidates the receipt. Unknown
+preconditions fail closed; they never default to success.
+
+The operator layer must be measured for overhead. Report:
+- type-check / proof-check latency;
+- certificate construction latency;
+- receipt size and memory overhead;
+- additional frame-switch delay;
+- invalidation/revalidation frequency;
+- decision quality with and without typed guards.
+
+The type/effect layer is not an algorithmic SOTA claim by itself. It earns
+value only if it prevents semantic errors at low overhead and improves or
+preserves held-out control performance under matched budgets.
