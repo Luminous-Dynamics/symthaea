@@ -117,8 +117,24 @@ A meta-controller can compare these alternatives only after their semantic and c
 | Joint return-time/destination kernel | Rust reference implemented |
 | First-hit handoff between windows | Rust reference implemented |
 | Exact strong-lumpability quotient | Rust reference implemented |
-| Approximate quotient with formal error bounds | Research task |
+| Approximate quotient with finite-horizon TV certificate | Rust reference added; compiler/CI verification pending |
 | Sensor/observation model switching | Adapter/design task |
 | Policy-conditioned abstraction | Comparator + formalization task |
 | Typed recursive frame registry | Design task |
 | Unified frame-selection controller | Not yet demonstrated |
+
+
+## 7. Approximate quotient certificate update (2026-12-17)
+
+The Rust research crate now contains a distinct approximate quotient operation.
+It builds a uniform barycentric transition row for each partition block and
+reports the maximum pairwise within-block total-variation defect epsilon.
+For abstract block trajectories over H transitions, the accompanying
+coupling certificate is min(1, H * epsilon).
+
+This does not weaken exact strong lumpability. The exact quotient API still
+rejects non-lumpable partitions. The approximate operation is explicitly
+marked approximate and does not claim reward, value, optimal-policy, hidden-
+state trajectory, or controller-competence preservation. See
+APPROXIMATE_ABSTRACTION.md for the definition, proof, limitations, and
+independent random-kernel path-law check.
