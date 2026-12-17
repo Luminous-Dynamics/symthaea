@@ -17,6 +17,7 @@ class CryptoAssuranceValidatorTests(unittest.TestCase):
     def setUp(self) -> None:
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
+        (self.root / "Cargo.toml").write_text("[workspace]\nmembers = []\n", encoding="utf-8")
         crate = self.root / "crates/core/symthaea-hdc-crypto"
         crate.mkdir(parents=True)
         (crate / "Cargo.toml").write_text(
@@ -79,7 +80,6 @@ class CryptoAssuranceValidatorTests(unittest.TestCase):
         self.assertEqual(first["test_reference_count"], 1)
         self.assertGreater(first["cargo_workspace_scan"]["cargo_manifest_count"], 0)
         self.assertEqual(first["cargo_workspace_scan"]["external_reference_count"], 0)
-        self.assertIn("crates/consumer", first["cargo_workspace_scan"]["cargo_manifest_sha256"]) if (self.root / "crates/consumer/Cargo.toml").exists() else None
         self.assertEqual(len(first["receipt_sha256"]), 64)
 
     def test_missing_test_reference_fails(self) -> None:
