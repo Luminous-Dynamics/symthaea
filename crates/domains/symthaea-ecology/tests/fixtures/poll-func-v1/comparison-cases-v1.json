@@ -1,0 +1,54 @@
+{
+  "benchmark_id": "POLL-FUNC-001-SYNTHETIC-FIXTURES",
+  "schema_versions": {
+    "event": "1.0.0",
+    "functional_measurement": "1.0.0"
+  },
+  "status": "synthetic_fixture_oracle_not_field_evidence",
+  "fixtures": [
+    {
+      "file": "camera-flower-landing.json",
+      "schema": "event",
+      "expected": "valid",
+      "claim_ceiling": "flower_landing_only"
+    },
+    {
+      "file": "expert-stigma-contact.json",
+      "schema": "event",
+      "expected": "valid",
+      "claim_ceiling": "stigma_contact_only"
+    },
+    {
+      "file": "stigma-pollen-count.json",
+      "schema": "functional_measurement",
+      "expected": "valid",
+      "claim_ceiling": "direct_stigma_pollen_count_only"
+    },
+    {
+      "file": "nut-set-fraction.json",
+      "schema": "functional_measurement",
+      "expected": "valid",
+      "claim_ceiling": "measured_raceme_nut_set_not_causal_attribution"
+    },
+    {
+      "file": "invalid-effective-pollination-stage.json",
+      "schema": "event",
+      "expected": "invalid",
+      "reason": "event_stage_cannot_assert_effective_pollination"
+    },
+    {
+      "file": "invalid-nut-set-fraction-no-denominator.json",
+      "schema": "functional_measurement",
+      "expected": "invalid",
+      "reason": "fraction_outcome_requires_numerator_and_denominator"
+    }
+  ],
+  "negative_controls": [
+    "flower_landing_not_pollen_delivery",
+    "stigma_contact_not_fertilization",
+    "pollen_count_not_compatibility",
+    "nut_set_and_visitor_event_link_not_causal_effect",
+    "sensor_gap_not_an_event_or_ecological_absence",
+    "machine_suggestion_not_expert_identification"
+  ]
+}
