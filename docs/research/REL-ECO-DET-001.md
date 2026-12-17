@@ -116,6 +116,18 @@ A covariate can affect both the ecological process and detectability. For exampl
 
 Do not treat a weather station several kilometres away as measured flower-level exposure without a justified spatial/temporal linkage and uncertainty.
 
+## 6.1 Exact analytic negative controls
+
+The companion `rel-eco-det-oracle-cases-v1.json` contains deterministic probability oracles. These are useful because they expose the observation-process failure without random sampling noise.
+
+**Stable latent network, changing detection.** For 1,000 candidate pairs, latent prevalence is fixed at `psi = 0.35`; detection increases from `p = 0.15` to `p = 0.75`; false-positive rate is fixed at `q = 0.005`. The marginal observed edge probability changes from 0.05575 to 0.26575, while the latent state is unchanged. Under the declared conditional-independence model, expected persistent observations are 39.391 per 1,000 candidate pairs, expected observed gains 226.359, and expected observed losses 16.359. The ratio of expected intersection to expected union is approximately 0.1396; this is a large-pair-count approximation, not the exact finite-sample expectation of Jaccard.
+
+**True latent gain masked by lower detection.** Latent prevalence rises from 0.25 to 0.40, but detection falls from 0.60 to 0.30, with `q = 0.005` in both periods. The observed edge probability falls from 0.15375 to 0.123 despite the true latent gain. Raw adjacency therefore reports the wrong direction.
+
+**No latent links, changing false-positive rate.** With `psi = 0` in both periods, increasing `q` from 0.001 to 0.05 raises the observed false-link probability from 0.001 to 0.05.
+
+These exact cases are algebraic fixtures, not empirical measurements or fitted models. Their assumptions (especially conditional independence of replicate observations given a stable latent state) are declared in the JSON. The next simulation phase must vary those assumptions and test identifiability.
+
 ## 6. Benchmark task and scenario suite
 
 The synthetic oracle must separate hidden ecological truth from the observation model. Model inputs contain only simulated observations and declared covariates; evaluator-only truth is kept behind the observation firewall.
