@@ -124,3 +124,21 @@ Added Rust tests:
 - incomplete, overlapping, and empty-block validation.
 
 The separate exact-rational Python oracle also checks the same quotient fixture, rejects a non-lumpable fixture, and verifies that the singleton partition reproduces the original kernel exactly. This oracle check is supplementary; Rust compilation remains unverified.
+
+
+## 10. Exact quotient and property checks executed in this continuation
+
+An independent in-session Fraction implementation (not the Rust binary) reproduced:
+- the four-state exact quotient `[[3/5, 2/5], [1/5, 4/5]]`;
+- rejection of a perturbed non-lumpable partition;
+- identity of the singleton quotient;
+- direct-vs-nested trace and stationary restriction for 250 deterministic rational kernels (3–8 states each).
+
+Observed output:
+- PASS exact lumpability quotient fixture
+- PASS non-lumpable negative control
+- PASS singleton quotient identity
+- PASS 250 exact-rational trace-tower properties
+- PASS 250 restricted stationary-law properties
+
+These results independently verify the mathematical definitions and fixtures, not the Rust source's compilation or runtime behavior.
