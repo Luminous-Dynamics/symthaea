@@ -10,17 +10,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let grn_examples = fs::read(root.join("fixtures/grn_examples5.json"))?;
     let grn_noise = fs::read(root.join("fixtures/grn_prompt_noise18.json"))?;
 
-    let parsed = validate_compatibility_fixtures(
-        &manifest,
-        &chem,
-        &grn_examples,
-        &grn_noise,
-    )?;
+    let parsed = validate_compatibility_fixtures(&manifest, &chem, &grn_examples, &grn_noise)?;
     println!(
         "validated={} upstream_commit={} scope={}",
-        parsed.adapter_id,
-        parsed.upstream.commit,
-        parsed.status
+        parsed.adapter_id, parsed.upstream.commit, parsed.status
     );
     Ok(())
 }
