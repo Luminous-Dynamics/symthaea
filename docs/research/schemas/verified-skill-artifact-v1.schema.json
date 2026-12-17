@@ -88,6 +88,7 @@
       "required": [
         "claim_id",
         "claim_sha256",
+        "subject_identity_sha256",
         "first_event_sequence",
         "last_event_sequence",
         "qualification_policy_sha256",
@@ -110,6 +111,7 @@
       "properties": {
         "claim_id": { "type": "string", "minLength": 1 },
         "claim_sha256": { "$ref": "#/$defs/sha256" },
+        "subject_identity_sha256": { "$ref": "#/$defs/sha256" },
         "first_event_sequence": { "type": "integer", "minimum": 1 },
         "last_event_sequence": { "type": "integer", "minimum": 1 },
         "qualification_policy_sha256": { "$ref": "#/$defs/sha256" },
