@@ -246,6 +246,22 @@ fn support_amount_known(
     Ok((total, complete, any_positive))
 }
 
+fn missing_support_coordinates(
+    evidence: InterestSupportEvidence,
+) -> Vec<MissingFinancingCoordinate> {
+    let mut missing = Vec::new();
+    if evidence.new_borrowing_used_for_interest_minor.is_none() {
+        missing.push(MissingFinancingCoordinate::NewBorrowingUsedForInterest);
+    }
+    if evidence.asset_realization_used_for_interest_minor.is_none() {
+        missing.push(MissingFinancingCoordinate::AssetRealizationUsedForInterest);
+    }
+    if evidence.interest_capitalized_minor.is_none() {
+        missing.push(MissingFinancingCoordinate::InterestCapitalized);
+    }
+    missing
+}
+
 fn indeterminate_result(
     observation: &FinancingRegimeObservation,
     missing_coordinates: Vec<MissingFinancingCoordinate>,
@@ -366,34 +382,17 @@ pub fn classify_minsky_unit_cashflow(
             ),
         }
     } else if support_positive {
-        (FinancingRegimeDisposition::PonziFinanceCandidate, Vec::new())
+        (
+            FinancingRegimeDisposition::PonziFinanceCandidate,
+            missing_support_coordinates(observation.interest_support),
+        )
     } else if support_complete {
         (
             FinancingRegimeDisposition::CashFlowDebtServiceGap,
             Vec::new(),
         )
     } else {
-        if observation
-            .interest_support
-            .new_borrowing_used_for_interest_minor
-            .is_none()
-        {
-            missing_coordinates.push(MissingFinancingCoordinate::NewBorrowingUsedForInterest);
-        }
-        if observation
-            .interest_support
-            .asset_realization_used_for_interest_minor
-            .is_none()
-        {
-            missing_coordinates.push(MissingFinancingCoordinate::AssetRealizationUsedForInterest);
-        }
-        if observation
-            .interest_support
-            .interest_capitalized_minor
-            .is_none()
-        {
-            missing_coordinates.push(MissingFinancingCoordinate::InterestCapitalized);
-        }
+        missing_coordinates = missing_support_coordinates(observation.interest_support);
         (FinancingRegimeDisposition::Indeterminate, missing_coordinates)
     };
 
@@ -513,6 +512,41 @@ mod tests {
         let observation = firm(40_000, 60_000, 10_000);
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
         assert_eq!(result.disposition, FinancingRegimeDisposition::CashFlowDebtServiceGap);
+    }
+
+    #[test]
+    fn zero_interest_principal_rollover_is_not_ponzi_finance() {
+        let mut observation = firm(-5_000, 0, 20_000);
+        observation.principal_refinanced_minor = Some(20_000);
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(
+            result.disposition,
+            FinancingRegimeDisposition::SpeculativeFinanceCandidate
+        );
+        assert_eq!(result.interest_shortfall_minor, Some(0));
+    }
+
+    #[test]
+    fn missing_principal_rollover_evidence_is_indeterminate() {
+        let mut observation = firm(50_000, 20_000, 60_000);
+        observation.principal_refinanced_minor = None;
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(result.disposition, FinancingRegimeDisposition::Indeterminate);
+        assert!(result.missing_coordinates.contains(
+            &MissingFinancingCoordinate::PrincipalRefinanced
+        ));
+    }
+
+    #[test]
+    fn positive_support_does_not_hide_other_missing_support_coordinates() {
+        let mut observation = firm(40_000, 60_000, 10_000);
+        observation.interest_support.new_borrowing_used_for_interest_minor = Some(5_000);
+        observation.interest_support.asset_realization_used_for_interest_minor = None;
+        let result = classify_minsky_unit_cashflow(&observation).unwrap();
+        assert_eq!(result.disposition, FinancingRegimeDisposition::PonziFinanceCandidate);
+        assert!(result.missing_coordinates.contains(
+            &MissingFinancingCoordinate::AssetRealizationUsedForInterest
+        ));
     }
 
     #[test]
