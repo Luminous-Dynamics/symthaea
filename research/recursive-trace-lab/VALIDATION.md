@@ -142,3 +142,17 @@ Observed output:
 - PASS 250 restricted stationary-law properties
 
 These results independently verify the mathematical definitions and fixtures, not the Rust source's compilation or runtime behavior.
+
+
+## 11. Controller-conditioned Markov kernel checks
+
+The Rust reference adds `MarkovKernel::under_policy`. It validates:
+- at least one action model;
+- one policy row per base state;
+- a consistent action dimension for every policy row;
+- finite probabilities in [0, 1] and row-stochastic policy distributions;
+- each action-conditioned transition matrix as a valid row-stochastic kernel.
+
+It then constructs (P^\pi(s,s')=\sum_a\pi(a\mid s)P_a(s,s')). A two-state fixture checks the induced kernel `[[0.25, 0.75], [0.5, 0.5]]`, then traces it to one visible state and checks the expected return duration of 2.5 raw steps. Negative controls cover malformed policy rows and wrong action dimensions.
+
+This supports a memoryless state-conditioned policy. A history-dependent controller must be augmented with its sufficient internal state before this API is mathematically applicable.
