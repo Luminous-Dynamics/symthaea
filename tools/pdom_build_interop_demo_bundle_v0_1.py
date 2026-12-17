@@ -24,11 +24,9 @@ def add(index,bundle,aid,role,path,parents=None):
     index["required_roles"].append(role)
 
 
-def build_interop_fixture(bundle:Path,base_bundle_builder=None)->Path:
+def build_interop_fixture(bundle:Path)->Path:
     bundle.mkdir(parents=True,exist_ok=True)
-    if base_bundle_builder is None:
-        raise ValueError("provide a baseline synthetic evidence bundle index builder")
-    index_path=base_bundle_builder(bundle)
+    index_path=build_base_fixture(bundle)
     index=json.loads(index_path.read_text(encoding="utf-8"))
     for sub in ("traces","profiles","receipts"):
         (bundle/"interop"/sub).mkdir(parents=True,exist_ok=True)
@@ -56,4 +54,6 @@ def build_interop_fixture(bundle:Path,base_bundle_builder=None)->Path:
 
 
 if __name__=="__main__":
-    raise SystemExit("Import build_interop_fixture and pass the base PDOM fixture builder.")
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: pdom_build_interop_demo_bundle_v0_1.py OUTPUT_DIR")
+    print(build_interop_fixture(Path(sys.argv[1])))
