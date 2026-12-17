@@ -26,6 +26,13 @@ exclude = [
     "crates/core/symthaea",
     "crates/core/symthaea-iit",
     "crates/core/symthaea-observation-attestation",
+    # Domain directories matched by the broad domains glob but not Cargo packages.
+    "crates/domains/symthaea-architecture-engineering",
+    "crates/domains/symthaea-dishwasher-design",
+    "crates/domains/symthaea-experiment-design",
+    "crates/domains/symthaea-marine-geometry",
+    "crates/domains/symthaea-rea-compat",
+    "crates/domains/symthaea-rea-evidence-verifier",
     "crates/domains/symthaea-spore/fuzz",
     "crates/domains/spark-engine",
     "crates/domains/symthaea-lab",
