@@ -895,17 +895,8 @@ where
         let phase = self.first_hit_phase_type(target)?;
         let n = self.state_count();
         let m = phase.target_indices.len();
-        let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon + 1]; n];
-
-        for time in 0..=horizon {
-            let at_time = phase.destination_probabilities_at(time);
-            for start in 0..n {
-                for destination in 0..m {
-                    joint_probabilities[start][time][destination] =
-                        at_time[start][destination];
-                }
-            }
-        }
+        let joint_probabilities =
+            phase.destination_probabilities_through_horizon(horizon);
 
         let mut tail_target_probabilities = vec![vec![0.0; m]; n];
         let mut tail_probability = vec![0.0; n];
@@ -1301,6 +1292,55 @@ impl<S> FirstHitPhaseType<S> {
                     result[start][target] +=
                         mass[start][from] * self.absorption_kernel[from][target];
                 }
+            }
+        }
+        result
+    }
+
+    /// Evaluate the complete destination/time PMF from t=0 through the
+    /// requested horizon in one forward recurrence. This avoids recomputing
+    /// Q powers independently for every time point.
+    pub fn destination_probabilities_through_horizon(
+        &self,
+        horizon: usize,
+    ) -> Vec<Vec<Vec<f64>>> {
+        let starts = self.initial_transient_probabilities.len();
+        let transient = self.transient_states.len();
+        let targets = self.target_indices.len();
+        let mut result = vec![vec![vec![0.0; targets]; horizon + 1]; starts];
+
+        for start in 0..starts {
+            for target in 0..targets {
+                result[start][0][target] = self.time_zero_probabilities[start][target];
+                if horizon >= 1 {
+                    result[start][1][target] =
+                        self.one_step_target_probabilities[start][target];
+                }
+            }
+        }
+
+        let mut mass = self.initial_transient_probabilities.clone();
+        for time in 2..=horizon {
+            for start in 0..starts {
+                for from in 0..transient {
+                    for target in 0..targets {
+                        result[start][time][target] +=
+                            mass[start][from] * self.absorption_kernel[from][target];
+                    }
+                }
+            }
+
+            if time < horizon {
+                let mut next = vec![vec![0.0; transient]; starts];
+                for start in 0..starts {
+                    for from in 0..transient {
+                        for to in 0..transient {
+                            next[start][to] +=
+                                mass[start][from] * self.transient_kernel[from][to];
+                        }
+                    }
+                }
+                mass = next;
             }
         }
         result
@@ -1752,6 +1792,7 @@ mod tests {
             + phase.non_arrival_absorption_probabilities[0] - 1.0).abs() < 1.0e-12);
         assert!((phase.eventual_non_arrival_probability[0] - 0.5).abs() < 1.0e-12);
 
+        let through_horizon = phase.destination_probabilities_through_horizon(5);
         for time in 0..=5 {
             let phase_mass = phase.destination_probabilities_at(time);
             let finite_mass: Vec<Vec<f64>> = finite
@@ -1760,6 +1801,11 @@ mod tests {
                 .map(|start| vec![start[time][0]])
                 .collect();
             assert_matrix_close(&phase_mass, &finite_mass, 1.0e-12);
+            let recurrence_mass: Vec<Vec<f64>> = through_horizon
+                .iter()
+                .map(|start| vec![start[time][0]])
+                .collect();
+            assert_matrix_close(&recurrence_mass, &finite_mass, 1.0e-12);
         }
 
         // The target is immediate at t=0; the closed trap never arrives.
