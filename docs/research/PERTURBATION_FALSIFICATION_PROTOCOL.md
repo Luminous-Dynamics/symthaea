@@ -36,3 +36,20 @@
 - Do not report a binary sign score as the sole direction endpoint.
 - Do not claim calibrated superiority from DRF arithmetic alone; reproduce the positive-control predictor.
 - Do not claim causal mechanism or biological efficacy from observational prediction data alone.
+
+
+## Inference and uncertainty
+
+- Aggregate gene/cell outcomes within the biological replicate, donor or other
+  true experimental unit before uncertainty estimation.
+- Use paired cluster bootstrap for paired model-vs-baseline comparisons when
+  the same independent units are evaluated by both methods.
+- Keep donor, replicate, condition and batch nesting explicit. A donor with
+  multiple replicates or cell types must not be counted as multiple independent
+  donors.
+- Report the number of independent units, seed, resample count, interval method
+  and unit of resampling.
+- A bootstrap proportion above zero is descriptive; it is not a p-value.
+- With few independent biological units, disclose limited power and use a
+  design-appropriate hierarchical model or randomization procedure rather than
+  manufacturing precision from thousands of genes.
