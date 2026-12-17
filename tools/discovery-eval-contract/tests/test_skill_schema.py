@@ -170,9 +170,9 @@ class SkillSchemaTests(unittest.TestCase):
         skill["lifecycle"]["state"] = "trusted-ish"
         self.assertTrue(validate_instance("skill", skill))
 
-    def test_skill_rejects_revoked_without_reason_record(self) -> None:
+    def test_skill_rejects_suspended_without_revocation_record(self) -> None:
         skill = valid_skill()
-        skill["lifecycle"]["state"] = "revoked"
+        skill["lifecycle"]["state"] = "Suspended"
         self.assertTrue(validate_instance("skill", skill))
 
     def test_skill_rejects_qualified_transfer_without_report(self) -> None:
