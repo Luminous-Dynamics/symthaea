@@ -1,0 +1,11 @@
+{
+  "benchmark_id":"PDOM-INTEROP-LOCAL-MICROBENCH-001",
+  "claim_ceiling":"Local synthetic microbenchmark; not a SOTA, production throughput or capacity comparison.",
+  "environment":{"python":"3.13.5","platform":"Linux 6.18.64 x86_64, glibc 2.41","machine":"x86_64"},
+  "workload":{"trace_a_bytes":761,"trace_b_bytes":623,"bundle_artifacts":17},
+  "results":{
+    "normalize_a":{"n":500,"median_ms":0.0835,"p95_ms_nearest_rank":0.2126},
+    "normalize_b":{"n":500,"median_ms":0.0800,"p95_ms_nearest_rank":0.2036},
+    "audit_17_artifact_bundle":{"n":50,"median_ms":2.3148,"p95_ms_nearest_rank":3.3371}
+  }
+}
