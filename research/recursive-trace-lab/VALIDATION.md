@@ -156,3 +156,22 @@ The Rust reference adds `MarkovKernel::under_policy`. It validates:
 It then constructs (P^\pi(s,s')=\sum_a\pi(a\mid s)P_a(s,s')). A two-state fixture checks the induced kernel `[[0.25, 0.75], [0.5, 0.5]]`, then traces it to one visible state and checks the expected return duration of 2.5 raw steps. Negative controls cover malformed policy rows and wrong action dimensions.
 
 This supports a memoryless state-conditioned policy. A history-dependent controller must be augmented with its sufficient internal state before this API is mathematically applicable.
+
+
+## 12. Independent controller-conditioned kernel fixture
+
+An exact-rational in-session check verified the two-state action-conditioned example:
+
+- action 0: identity dynamics;
+- action 1: state swap;
+- state-conditioned policy rows: `[[1/4, 3/4], [1/2, 1/2]]`;
+- induced closed-loop kernel: `[[1/4, 3/4], [1/2, 1/2]]`;
+- trace to state 0: `[[1]]`;
+- expected raw return duration from state 0: `5/2).
+
+Observed:
+- PASS action-conditioned kernel mixing
+- PASS closed-loop first-return trace
+- PASS expected return duration = 5/2 raw steps
+
+This verifies the equation and test fixture independently, not the Rust binary.
