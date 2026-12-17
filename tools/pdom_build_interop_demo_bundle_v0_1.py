@@ -8,6 +8,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"tools"))
+from pdom_build_demo_bundle_v0_1 import build_fixture as build_base_fixture
 from pdom_trace_adapter_v0_1 import normalize_trace_bytes
 
 
@@ -36,8 +37,8 @@ def build_interop_fixture(bundle:Path)->Path:
         trace_rel=f"interop/traces/{trace_name}"
         profile_rel=f"interop/profiles/{profile_name}"
         receipt_rel=f"interop/receipts/synthetic_{suffix}_normalized.json"
-        trace_src=ROOT/"interop"/"traces"/trace_name
-        profile_src=ROOT/"interop"/"profiles"/profile_name
+        trace_src=ROOT/"docs"/"research"/"pdom"/"interop"/"traces"/trace_name
+        profile_src=ROOT/"docs"/"research"/"pdom"/"interop"/"profiles"/profile_name
         trace_bytes,profile_bytes=trace_src.read_bytes(),profile_src.read_bytes()
         (bundle/trace_rel).write_bytes(trace_bytes)
         (bundle/profile_rel).write_bytes(profile_bytes)
