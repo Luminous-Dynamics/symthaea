@@ -9,6 +9,9 @@ license = "AGPL-3.0-or-later"
 # resvg re-exports usvg + tiny_skia; use those re-exports so the three stay
 # version-locked.
 resvg = "0.45"
+serde = { workspace = true }
+serde_json = { workspace = true }
+sha2 = { workspace = true }
 symthaea-atelier = { path = "../../domains/symthaea-atelier" }
 symthaea-canvas = { path = "../../domains/symthaea-canvas" }
 

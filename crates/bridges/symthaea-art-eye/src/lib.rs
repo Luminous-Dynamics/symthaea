@@ -34,6 +34,9 @@
 
 #![deny(unsafe_code)]
 
+/// Local raster-output integrity receipts for the existing SVG perception bridge.
+pub mod receipt;
+
 use resvg::{tiny_skia, usvg};
 use symthaea_atelier::critic::PerceptualInput;
 use symthaea_canvas::SceneNode;
@@ -402,6 +405,43 @@ pub fn see(scene: &SceneNode, svg: &str, max_dim: u32) -> Result<PerceptualInput
     Ok(perceptual_input(scene, &render))
 }
 
+/// See an SVG while emitting a local integrity receipt for the exact rasterized pixels.
+/// The SceneNode digest is computed here rather than trusted from the caller. This binds
+/// the scene used for perceptual comparison, but does not establish that svg was rendered
+/// from scene; callers must bind that generation/render relationship in their input manifest.
+pub fn see_with_receipt(
+    scene: &SceneNode,
+    svg: &str,
+    profile: receipt::RasterizationProfile,
+    mut context: receipt::RasterReceiptContext,
+) -> Result<(PerceptualInput, receipt::RasterReceiptV1), receipt::RasterReceiptError> {
+    let actual_scene_sha256 = receipt::scene_sha256(scene)?;
+    if let Some(declared) = context.scene_sha256.as_deref() {
+        if declared != actual_scene_sha256 {
+            return Err(receipt::RasterReceiptError::SceneDigestMismatch);
+        }
+    } else {
+        context.scene_sha256 = Some(actual_scene_sha256);
+    }
+
+    let (raster, receipt) = receipt::rasterize_svg_with_receipt(svg, profile, context)?;
+    let render = percept(&raster);
+    Ok((perceptual_input(scene, &render), receipt))
+}
+
+/// Preferred local path when the existing Canvas SVG renderer is the source of the image.
+/// Art Eye renders this exact SceneNode, then hashes the scene and raster output in one call.
+/// The serialized receipt still does not attest the running process or environment.
+pub fn see_scene_with_receipt(
+    scene: &SceneNode,
+    consciousness_level: f64,
+    profile: receipt::RasterizationProfile,
+    context: receipt::RasterReceiptContext,
+) -> Result<(PerceptualInput, receipt::RasterReceiptV1), receipt::RasterReceiptError> {
+    let svg = symthaea_canvas::render_svg(scene, consciousness_level);
+    see_with_receipt(scene, &svg, profile, context)
+}
+
 /// Cosine similarity between two hue histograms; both all-zero (two
 /// achromatic pieces) counts as coherent (1.0), one-sided zero as 0.0.
 fn hue_cosine(a: &[f32; HUE_BINS], b: &[f32; HUE_BINS]) -> f32 {
@@ -531,6 +571,91 @@ mod tests {
             p.brightness_contrast > 0.0 || p.chromatic_fraction > 0.0,
             "render should contain visible content"
         );
+    }
+
+    #[test]
+    fn see_with_receipt_binds_the_scene_used_for_perception() {
+        let config = AtelierConfig {
+            style: AtelierStyle::Composite,
+            iteration_budget: 1,
+            ..Default::default()
+        };
+        let artwork = create_artwork(&config, &rich_snapshot(), 42);
+        let (input, receipt) = see_with_receipt(
+            &artwork.scene,
+            &artwork.svg,
+            receipt::RasterizationProfile::FitLongestSide { max_dim: 192 },
+            receipt::RasterReceiptContext::default(),
+        )
+        .expect("receipt-aware perception");
+
+        let expected_scene_sha256 = receipt::scene_sha256(&artwork.scene).expect("scene digest");
+        assert_eq!(
+            receipt.context.scene_sha256.as_deref(),
+            Some(expected_scene_sha256.as_str())
+        );
+        assert_eq!(input.visual_features.len(), 4 + HUE_BINS + 16);
+    }
+
+    #[test]
+    fn see_scene_with_receipt_renders_the_bound_scene() {
+        let config = AtelierConfig {
+            style: AtelierStyle::Composite,
+            iteration_budget: 1,
+            ..Default::default()
+        };
+        let snapshot = rich_snapshot();
+        let artwork = create_artwork(&config, &snapshot, 43);
+        let profile = receipt::RasterizationProfile::FitLongestSide { max_dim: 96 };
+        let context = receipt::RasterReceiptContext::default();
+
+        let expected_svg = symthaea_canvas::render_svg(
+            &artwork.scene,
+            snapshot.consciousness_level,
+        );
+        let (_, expected_receipt) = see_with_receipt(
+            &artwork.scene,
+            &expected_svg,
+            profile.clone(),
+            context.clone(),
+        )
+        .expect("explicit SVG receipt");
+
+        let (input, scene_receipt) = see_scene_with_receipt(
+            &artwork.scene,
+            snapshot.consciousness_level,
+            profile,
+            context,
+        )
+        .expect("scene-derived SVG receipt");
+
+        assert_eq!(scene_receipt, expected_receipt);
+        assert_eq!(input.visual_features.len(), 4 + HUE_BINS + 16);
+    }
+
+    #[test]
+    fn see_with_receipt_rejects_a_mismatched_declared_scene() {
+        let config = AtelierConfig {
+            style: AtelierStyle::ColorField,
+            iteration_budget: 1,
+            ..Default::default()
+        };
+        let artwork = create_artwork(&config, &rich_snapshot(), 7);
+        let context = receipt::RasterReceiptContext {
+            scene_sha256: Some("f".repeat(64)),
+            ..Default::default()
+        };
+
+        let result = see_with_receipt(
+            &artwork.scene,
+            &artwork.svg,
+            receipt::RasterizationProfile::FitLongestSide { max_dim: 64 },
+            context,
+        );
+        assert!(matches!(
+            result,
+            Err(receipt::RasterReceiptError::SceneDigestMismatch)
+        ));
     }
 
     #[test]
