@@ -1,0 +1,163 @@
+{
+  "manifest_id": "org.luminousdynamics.pdom.benchmark",
+  "version": "0.2.0",
+  "date": "2026-12-17",
+  "maturity": "research_design_not_physically_qualified",
+  "claim_ceiling": "A structurally valid passport is not physical, chemical, biological, safety, regulatory, or production qualification.",
+  "canonical_owners": {
+    "manufacturing_process": "Luminous-Dynamics/symthaea#5686",
+    "comparative_statistics": "Luminous-Dynamics/symthaea#10619",
+    "contamination_transparency": "Luminous-Dynamics/symthaea#10626",
+    "plasma_transfer": "Luminous-Dynamics/symthaea#12081",
+    "plasma_derived_endpoints": "Luminous-Dynamics/symthaea#12085"
+  },
+  "tracks": [
+    {
+      "id": "PDOM-SURF-001",
+      "domain": "surface_engineering",
+      "priority": "P0",
+      "primary_outcomes": [
+        "downstream_bond_or_coating_performance",
+        "aged_retention",
+        "surface_integrity",
+        "process_transfer"
+      ],
+      "negative_controls": [
+        "untreated",
+        "incumbent_process",
+        "over-treatment_integrity_control"
+      ],
+      "physical_authority": "qualified_materials_lab"
+    },
+    {
+      "id": "PDOM-AG-001",
+      "domain": "plasma_activated_liquid_agriculture",
+      "priority": "P0",
+      "primary_outcomes": [
+        "chemistry_at_application",
+        "target_normalized_dose",
+        "crop_specific_response"
+      ],
+      "negative_controls": [
+        "untreated_water",
+        "pH_matched",
+        "nitrate_matched_where_applicable",
+        "matrix_sham"
+      ],
+      "physical_authority": "qualified_agronomy_lab"
+    },
+    {
+      "id": "PDOM-WW-PFAS-001",
+      "domain": "environmental_chemistry",
+      "priority": "P1",
+      "primary_outcomes": [
+        "parent_compound",
+        "transformation_products",
+        "defluorination",
+        "fluorine_mass_balance",
+        "residual_toxicity",
+        "whole_train_energy"
+      ],
+      "negative_controls": [
+        "matrix_blank",
+        "analytical_recovery",
+        "treatment_train_control"
+      ],
+      "physical_authority": "qualified_environmental_chemistry_lab"
+    },
+    {
+      "id": "PDOM-FOOD-001",
+      "domain": "food_process_research",
+      "priority": "P2",
+      "primary_outcomes": [
+        "food_specific_microbial_endpoint",
+        "nutritional_quality",
+        "sensory_quality",
+        "oxidation_products",
+        "packaging_compatibility"
+      ],
+      "negative_controls": [
+        "untreated",
+        "established_food_process",
+        "matrix_sham"
+      ],
+      "physical_authority": "qualified_food_lab"
+    },
+    {
+      "id": "PDOM-AIR-001",
+      "domain": "contained_air_emissions",
+      "priority": "P2",
+      "primary_outcomes": [
+        "target_removal",
+        "ozone",
+        "nox",
+        "carbonyls",
+        "secondary_aerosol",
+        "energy"
+      ],
+      "negative_controls": [
+        "HEPA",
+        "activated_carbon",
+        "sealed_chamber_blank"
+      ],
+      "physical_authority": "qualified_emissions_lab_sealed_chamber_only"
+    },
+    {
+      "id": "PDOM-ML-001",
+      "domain": "scientific_ml_and_experiment_design",
+      "priority": "P0_supporting",
+      "primary_outcomes": [
+        "grouped_generalization",
+        "calibration",
+        "selective_risk",
+        "decision_regret",
+        "value_per_cost"
+      ],
+      "negative_controls": [
+        "random_split_only",
+        "random_acquisition",
+        "space_filling",
+        "uncertainty_only",
+        "exact_small_oracle"
+      ],
+      "physical_authority": "offline_reference_evaluation_only"
+    }
+  ],
+  "required_passport_sections": [
+    "application_profile",
+    "process_identity",
+    "equipment_and_calibration",
+    "matrix_or_substrate",
+    "process_trace",
+    "energy_measurement",
+    "exposure_and_dose",
+    "outcome_methods",
+    "study_design",
+    "safety_byproducts_and_waste",
+    "provenance",
+    "claim_ceiling"
+  ],
+  "dispositions": [
+    "PASS_STRUCTURAL_CONTRACT_ONLY",
+    "BLOCKED_MISSING_EVIDENCE",
+    "REJECTED_CONTRADICTION_OR_PROHIBITED_CLAIM",
+    "OUT_OF_DOMAIN",
+    "UNRESOLVED"
+  ],
+  "comparative_claim_requirements": {
+    "preregister_primary_endpoint": true,
+    "preregister_practical_margin": true,
+    "preserve_cluster_unit": true,
+    "control_multiplicity": true,
+    "show_paired_effect_and_interval": true,
+    "hard_gates_non_compensatory": true
+  },
+  "prohibited_promotions": [
+    "ORP_to_species_specific_chemistry",
+    "parent_compound_loss_to_mineralization",
+    "microbial_reduction_to_food_safety",
+    "failure_mode_classification_to_acceptability",
+    "simulation_to_observation",
+    "structural_contract_pass_to_physical_qualification"
+  ]
+}
