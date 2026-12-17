@@ -6,7 +6,10 @@
 //! finite state/action/outcome model supplied to the evaluator.
 //!
 //! This evaluator does not execute experiments, authorize actions, or establish
-//! that the supplied prior/likelihood model is scientifically adequate. Keep
+//! that the supplied prior/likelihood model is scientifically adequate. The
+//! declared hidden state must include shared latent noise/calibration factors
+//! needed to make the per-action likelihoods valid; residual cross-action
+//! dependence must not be silently treated as conditional independence. Keep
 //! evaluator-only priors, likelihoods and losses outside candidate-facing state.
 
 use std::collections::BTreeSet;
@@ -62,7 +65,10 @@ pub struct BayesianAction {
 
 /// P(outcome | hidden state, action), plus the next public protocol state.
 /// Likelihoods are supplied for every declared state and must sum to one
-/// across outcomes separately for each state.
+/// across outcomes separately for each state. Shared latent noise or
+/// calibration factors must be represented in the hidden state (or a richer
+/// joint outcome model); do not multiply marginal likelihoods for correlated
+/// measurements as though they were conditionally independent.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BayesianOutcome {
     pub outcome_id: String,
