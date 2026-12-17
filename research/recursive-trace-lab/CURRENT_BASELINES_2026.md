@@ -64,3 +64,36 @@ Compare:
 - an oracle meta-policy upper bound.
 
 Primary outcomes: held-out prediction loss, cumulative regret, recovery delay after regime shift, raw compute, hidden excursion duration, frame-switch churn, and failure rate under non-returning hidden classes. This benchmark isolates the contribution of observer-frame recursion and is reproducible without large training runs.
+
+
+## Additional required baselines surfaced in the latest review
+
+### Non-stationary bandit frame selection
+
+Garivier and Moulines analyze discounted UCB (D-UCB) and sliding-window UCB (SW-UCB) for piecewise-stationary reward distributions, establishing regret upper/lower bounds that match up to logarithmic factors under their assumptions. These are established baselines, not new RTL contributions. The lab's current pilot includes simplified UCB-style implementations for a small two-frame comparison; it should **not** be presented as a faithful reproduction of their theorem-backed algorithms until the exploration terms, window assumptions, and tuning are matched exactly. [Garivier & Moulines, arXiv:0805.3415](https://arxiv.org/abs/0805.3415).
+
+For contextual settings, non-stationary generalized linear bandits with sliding-window or discounted maximum-likelihood estimators provide another relevant baseline. These should be added when frame utility depends on task context, belief state, or observed environment features rather than a scalar arm mean.
+
+### Markov-chain state reduction with error bounds
+
+The 2025 paper *Formal error bounds for the state space reduction of Markov chains* derives bounds for approximation errors in transient distributions, for discrete- and continuous-time chains, and relates zero error to exact/weak lumpability and other aggregation properties. This is a mandatory baseline for any RTL extension that goes beyond exact subset tracing into approximate feature abstractions or coarse-graining. The exact finite-state first-return engine is not a substitute for approximate state-reduction bounds. [Performance Evaluation (2025)](https://doi.org/10.1016/j.peva.2024.102464).
+
+### Current active-inference tooling
+
+`pymdp` 1.0 is JAX-first: JIT, autodiff, accelerator-friendly CPU/GPU/TPU execution, batched rollouts, model fitting, and sparse dependency structure are part of its public workflow. RTL's Rust engine should not claim to beat it as a general active-inference/training stack. The fair comparison is whether an exact trace/Markov-renewal observer layer can add value to a capable active-inference baseline without degrading its planning, calibration, or throughput. [pymdp 1.0 release notes](https://pymdp-rtd.readthedocs.io/en/main/development/release-notes/).
+
+### Distributional planning and temporal risk
+
+ICLR 2026's *Value Flows* learns full future-return distributions with a flow-matching objective and reports experiments over 37 state-based and 25 image-based tasks. This is a useful comparator for risk-sensitive policy selection. RTL's first-return distribution describes observation-window return times and destination states; Value Flows describes future task returns. These are complementary distributions, not the same mathematical object. [ICLR 2026 Value Flows](https://proceedings.iclr.cc/paper_files/paper/2026/hash/d11731354c5e446df4e050a89df78522-Abstract-Conference.html).
+
+## Stronger differentiation after this review
+
+The potential novelty is narrower but sharper:
+
+1. Exact subset first-return trace with existence conditions.
+2. Joint visible-destination / raw-duration kernel, not only an average holding time.
+3. Explicit first-hit handoff with non-arrival mass between frames.
+4. Recursive selection of observer frames with a declared state/belief transport semantics.
+5. Cost-aware, stable, uncertainty-aware frame switching, evaluated against UCB variants, contextual bandits, QSO, STAC, rate-distortion abstraction, and active inference.
+
+The present research branch has only the mathematical reference and small synthetic pilots. It has not yet demonstrated a competitive adaptive agent, and no SOTA claim is warranted.
