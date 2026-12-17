@@ -1,33 +1,395 @@
 {
-  "$schema":"https://json-schema.org/draft/2020-12/schema",
-  "$id":"https://luminous-dynamics.org/schemas/trgg-model-v0.1.schema.json",
-  "title":"Typed Relational Generative Grammar Model",
-  "type":"object",
-  "additionalProperties":false,
-  "required":["schema_version","model_id","domain","phenomenology_status","nodes","relations","rewrites","invariants","observables","interventions","translations","evidence","non_claims"],
-  "properties":{
-    "schema_version":{"const":"0.1.0"},
-    "model_id":{"type":"string","minLength":1},
-    "domain":{"enum":["spacetime","quantum_physics","cognitive"]},
-    "phenomenology_status":{"enum":["not_claimed","theory_test_only","empirical_claim"]},
-    "nodes":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/node"}},
-    "relations":{"type":"array","items":{"$ref":"#/$defs/relation"}},
-    "rewrites":{"type":"array","items":{"$ref":"#/$defs/rewrite"}},
-    "invariants":{"type":"array","items":{"$ref":"#/$defs/invariant"}},
-    "observables":{"type":"array","items":{"$ref":"#/$defs/observable"}},
-    "interventions":{"type":"array","items":{"$ref":"#/$defs/intervention"}},
-    "translations":{"type":"array","items":{"$ref":"#/$defs/translation"}},
-    "evidence":{"type":"array","items":{"$ref":"#/$defs/evidence"}},
-    "non_claims":{"type":"array","minItems":1,"items":{"type":"string","minLength":1}}
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.org/schemas/trgg-model-v0.1.schema.json",
+  "title": "Typed Relational Generative Grammar Model",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "model_id",
+    "domain",
+    "phenomenology_status",
+    "nodes",
+    "relations",
+    "rewrites",
+    "invariants",
+    "observables",
+    "interventions",
+    "translations",
+    "evidence",
+    "non_claims"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "0.1.0"
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "domain": {
+      "enum": [
+        "spacetime",
+        "quantum_physics",
+        "cognitive",
+        "formal_system"
+      ]
+    },
+    "phenomenology_status": {
+      "enum": [
+        "not_claimed",
+        "theory_test_only",
+        "empirical_claim"
+      ]
+    },
+    "nodes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/node"
+      }
+    },
+    "relations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/relation"
+      }
+    },
+    "rewrites": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/rewrite"
+      }
+    },
+    "invariants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/invariant"
+      }
+    },
+    "observables": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/observable"
+      }
+    },
+    "interventions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/intervention"
+      }
+    },
+    "translations": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/translation"
+      }
+    },
+    "evidence": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/evidence"
+      }
+    },
+    "non_claims": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
   },
-  "$defs":{
-    "node":{"type":"object","additionalProperties":false,"required":["id","description"],"properties":{"id":{"type":"string"},"description":{"type":"string"}}},
-    "relation":{"type":"object","additionalProperties":false,"required":["id","from","to","semantics","ordering","properties"],"properties":{"id":{"type":"string"},"from":{"type":"string"},"to":{"type":"string"},"semantics":{"enum":["causal_precedence","tensor_composition","memory_dependency","observation","intervention"]},"ordering":{"enum":["ordered","unordered","partially_ordered"]},"properties":{"type":"array","items":{"type":"string"}}}},
-    "rewrite":{"type":"object","additionalProperties":false,"required":["id","preconditions","effects","preserves","commutation","evidence_refs"],"properties":{"id":{"type":"string"},"preconditions":{"type":"array","items":{"type":"string"}},"effects":{"type":"array","items":{"type":"string"}},"preserves":{"type":"array","items":{"type":"string"}},"commutation":{"enum":["commutes","does_not_commute","unknown","not_applicable"]},"evidence_refs":{"type":"array","items":{"type":"string"}}}},
-    "invariant":{"type":"object","additionalProperties":false,"required":["id","claim","status","evidence_refs"],"properties":{"id":{"type":"string"},"claim":{"type":"string"},"status":{"enum":["theorem","conditional_theorem","finite_check","simulation","measurement","assumed","unknown"]},"evidence_refs":{"type":"array","items":{"type":"string"}}}},
-    "observable":{"type":"object","additionalProperties":false,"required":["id","channel","definition"],"properties":{"id":{"type":"string"},"channel":{"enum":["formal","simulation","physical_measurement","behavioral_measurement","subjective_report","neural_measurement"]},"definition":{"type":"string"}}},
-    "intervention":{"type":"object","additionalProperties":false,"required":["id","target","operation","outcomes"],"properties":{"id":{"type":"string"},"target":{"type":"string"},"operation":{"type":"string"},"outcomes":{"type":"array","minItems":1,"items":{"type":"string"}}}},
-    "translation":{"type":"object","additionalProperties":false,"required":["id","target_model","scope","preserves","does_not_preserve","evidence_refs"],"properties":{"id":{"type":"string"},"target_model":{"type":"string"},"scope":{"enum":["structural","operational","predictive","semantic"]},"preserves":{"type":"array","items":{"type":"string"}},"does_not_preserve":{"type":"array","items":{"type":"string"}},"evidence_refs":{"type":"array","items":{"type":"string"}}}},
-    "evidence":{"type":"object","additionalProperties":false,"required":["id","class","claim","status"],"properties":{"id":{"type":"string"},"class":{"enum":["definition","theorem","conditional_theorem","finite_check","simulation","measurement","conjecture","interpretation"]},"claim":{"type":"string"},"status":{"enum":["verified","local_only","pending","blocked","falsified"]},"preregistered":{"type":"boolean"}}}
+  "$defs": {
+    "node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "description"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        }
+      }
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "from",
+        "to",
+        "semantics",
+        "ordering",
+        "properties"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "to": {
+          "type": "string"
+        },
+        "semantics": {
+          "enum": [
+            "causal_precedence",
+            "tensor_composition",
+            "memory_dependency",
+            "observation",
+            "intervention",
+            "grammar_derivation",
+            "world_instantiation"
+          ]
+        },
+        "ordering": {
+          "enum": [
+            "ordered",
+            "unordered",
+            "partially_ordered"
+          ]
+        },
+        "properties": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "rewrite": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "preconditions",
+        "effects",
+        "preserves",
+        "commutation",
+        "evidence_refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "preconditions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "effects": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "preserves": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "commutation": {
+          "enum": [
+            "commutes",
+            "does_not_commute",
+            "unknown",
+            "not_applicable"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "invariant": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "claim",
+        "status",
+        "evidence_refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "claim": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "theorem",
+            "conditional_theorem",
+            "finite_check",
+            "simulation",
+            "measurement",
+            "assumed",
+            "unknown"
+          ]
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "observable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "channel",
+        "definition"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "channel": {
+          "enum": [
+            "formal",
+            "simulation",
+            "physical_measurement",
+            "behavioral_measurement",
+            "subjective_report",
+            "neural_measurement"
+          ]
+        },
+        "definition": {
+          "type": "string"
+        }
+      }
+    },
+    "intervention": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "target",
+        "operation",
+        "outcomes"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target": {
+          "type": "string"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "outcomes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "translation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "target_model",
+        "scope",
+        "preserves",
+        "does_not_preserve",
+        "evidence_refs"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "target_model": {
+          "type": "string"
+        },
+        "scope": {
+          "enum": [
+            "structural",
+            "operational",
+            "predictive",
+            "semantic"
+          ]
+        },
+        "preserves": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "does_not_preserve": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "class",
+        "claim",
+        "status"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "class": {
+          "enum": [
+            "definition",
+            "theorem",
+            "conditional_theorem",
+            "finite_check",
+            "simulation",
+            "measurement",
+            "conjecture",
+            "interpretation"
+          ]
+        },
+        "claim": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "verified",
+            "local_only",
+            "pending",
+            "blocked",
+            "falsified"
+          ]
+        },
+        "preregistered": {
+          "type": "boolean"
+        }
+      }
+    }
   }
 }
