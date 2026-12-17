@@ -34,6 +34,7 @@ pub enum TraceError {
         maximum_entry: f64,
     },
     NumericalInstability { residual: f64 },
+    InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
 }
 
 impl Display for TraceError {
@@ -82,6 +83,10 @@ impl Display for TraceError {
             Self::NumericalInstability { residual } => {
                 write!(f, "linear solve residual {residual:e} exceeds tolerance")
             }
+            Self::InvalidFirstHitDistribution { row, hit_probability, minimum_entry, maximum_entry } => write!(
+                f,
+                "first-hit row {row} is invalid (hit probability={hit_probability:e}, min={minimum_entry:e}, max={maximum_entry:e})"
+            ),
         }
     }
 }
@@ -288,6 +293,182 @@ where
             },
         })
     }
+
+    /// Compute the first-hit distribution into an ordered target window from
+    /// every state of the shared base process.
+    ///
+    /// Rows are indexed by every base-process starting state; columns follow
+    /// the caller's target order. Rows are substochastic when the target is
+    /// not reached almost surely. The missing mass is exposed as
+    /// non_arrival_probability rather than silently renormalized.
+    ///
+    /// A start already in the target hits immediately (zero raw transitions).
+    /// For all other starts, states that cannot reach the target are removed
+    /// from the linear system, allowing unreachable closed classes to coexist
+    /// with a well-defined handoff. Transitions into such non-reaching classes
+    /// remain explicit non-arrival mass.
+    pub fn first_hit(
+        &self,
+        target: &[usize],
+    ) -> Result<FirstHitResult<S>, TraceError>
+    where
+        S: Clone,
+    {
+        let n = self.states.len();
+        if target.is_empty() {
+            return Err(TraceError::EmptyWindow);
+        }
+
+        let mut target_set = HashSet::with_capacity(target.len());
+        for &index in target {
+            if index >= n {
+                return Err(TraceError::WindowIndexOutOfBounds {
+                    index,
+                    state_count: n,
+                });
+            }
+            if !target_set.insert(index) {
+                return Err(TraceError::DuplicateWindowIndex { index });
+            }
+        }
+
+        // Reverse reachability identifies precisely the non-target states
+        // from which some target state is reachable along positive-probability
+        // edges. Closed classes that cannot reach the target are excluded.
+        let mut can_reach_target = vec![false; n];
+        for &index in target {
+            can_reach_target[index] = true;
+        }
+        loop {
+            let mut changed = false;
+            for state in 0..n {
+                if !can_reach_target[state]
+                    && (0..n).any(|next| {
+                        self.transitions[state][next] > 0.0
+                            && can_reach_target[next]
+                    })
+                {
+                    can_reach_target[state] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+
+        let eligible: Vec<usize> = (0..n)
+            .filter(|index| !target_set.contains(index) && can_reach_target[*index])
+            .collect();
+        let m = target.len();
+        let r = eligible.len();
+
+        let mut probabilities = vec![vec![0.0; m]; n];
+        let mut hit_probability = vec![0.0; n];
+        let mut expected_steps_given_hit = vec![None; n];
+
+        // First hit from a state already in the target is immediate.
+        for (column, &state) in target.iter().enumerate() {
+            probabilities[state][column] = 1.0;
+            hit_probability[state] = 1.0;
+            expected_steps_given_hit[state] = Some(0.0);
+        }
+
+        let mut max_linear_residual = 0.0_f64;
+        let mut min_abs_pivot = f64::INFINITY;
+
+        if r > 0 {
+            let mut system = vec![vec![0.0; r]; r];
+            let mut rhs = vec![vec![0.0; m]; r];
+
+            for i in 0..r {
+                for j in 0..r {
+                    system[i][j] = if i == j { 1.0 } else { 0.0 }
+                        - self.transitions[eligible[i]][eligible[j]];
+                }
+                for j in 0..m {
+                    rhs[i][j] = self.transitions[eligible[i]][target[j]];
+                }
+            }
+
+            // H[i,j] = Pr_i(first target hit is target[j]).
+            let (h, pivot_h, residual_h) = solve_linear_system(system.clone(), rhs)?;
+            min_abs_pivot = min_abs_pivot.min(pivot_h);
+            max_linear_residual = max_linear_residual.max(residual_h);
+
+            let mut h_total = vec![vec![0.0; 1]; r];
+            for i in 0..r {
+                for j in 0..m {
+                    probabilities[eligible[i]][j] = h[i][j];
+                    h_total[i][0] += h[i][j];
+                }
+                hit_probability[eligible[i]] = h_total[i][0];
+            }
+
+            // G_i = E_i[T * 1{target is eventually hit}]. First-step
+            // decomposition gives (I - Q) G = H * 1. Thus G/H is the
+            // expected handoff duration conditional on eventual arrival.
+            let (g, pivot_g, residual_g) = solve_linear_system(system, h_total)?;
+            min_abs_pivot = min_abs_pivot.min(pivot_g);
+            max_linear_residual = max_linear_residual.max(residual_g);
+
+            for i in 0..r {
+                let state = eligible[i];
+                let probability = hit_probability[state];
+                let minimum_entry = probabilities[state]
+                    .iter()
+                    .copied()
+                    .fold(f64::INFINITY, f64::min);
+                let maximum_entry = probabilities[state]
+                    .iter()
+                    .copied()
+                    .fold(f64::NEG_INFINITY, f64::max);
+
+                if !probability.is_finite()
+                    || probability < -TRACE_TOLERANCE
+                    || probability > 1.0 + TRACE_TOLERANCE
+                    || minimum_entry < -TRACE_TOLERANCE
+                    || maximum_entry > 1.0 + TRACE_TOLERANCE
+                {
+                    return Err(TraceError::InvalidFirstHitDistribution {
+                        row: state,
+                        hit_probability: probability,
+                        minimum_entry,
+                        maximum_entry,
+                    });
+                }
+
+                if probability > TRACE_TOLERANCE {
+                    let conditional_steps = g[i][0] / probability;
+                    if !conditional_steps.is_finite() || conditional_steps < 0.0 {
+                        return Err(TraceError::NumericalInstability {
+                            residual: conditional_steps,
+                        });
+                    }
+                    expected_steps_given_hit[state] = Some(conditional_steps);
+                }
+            }
+        }
+
+        let non_arrival_probability = hit_probability
+            .iter()
+            .map(|probability| 1.0 - probability)
+            .collect();
+
+        Ok(FirstHitResult {
+            target_states: target.iter().map(|&index| self.states[index].clone()).collect(),
+            target_indices: target.to_vec(),
+            probabilities,
+            hit_probability,
+            non_arrival_probability,
+            expected_steps_given_hit,
+            diagnostics: TraceDiagnostics {
+                max_row_sum_error: 0.0,
+                max_linear_residual,
+                min_abs_pivot,
+            },
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -392,6 +573,22 @@ fn solve_linear_system(
     Ok((x, min_abs_pivot, max_residual))
 }
 
+/// First-hit handoff probabilities from every base-process state into a target window.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitResult<S> {
+    pub target_states: Vec<S>,
+    pub target_indices: Vec<usize>,
+    /// Substochastic rows: entry (i,j) is the probability that the first hit
+    /// of the target window from base state i occurs at target state j.
+    pub probabilities: Vec<Vec<f64>>,
+    pub hit_probability: Vec<f64>,
+    pub non_arrival_probability: Vec<f64>,
+    /// Conditional expected raw transition count given that the target is hit.
+    /// None means the target is not hit with positive probability.
+    pub expected_steps_given_hit: Vec<Option<f64>>,
+    pub diagnostics: TraceDiagnostics,
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -474,6 +671,66 @@ mod tests {
     fn rejects_non_stochastic_input() {
         let result = MarkovKernel::new(vec![0, 1], vec![vec![0.2, 0.2], vec![0.5, 0.5]]);
         assert!(matches!(result, Err(TraceError::RowNotStochastic { .. })));
+    }
+
+    #[test]
+    fn first_hit_handoff_records_conditional_duration() {
+        let chain = MarkovKernel::new(
+            vec!["a", "b", "c", "d"],
+            vec![
+                vec![0.0, 0.5, 0.5, 0.0],
+                vec![0.0, 0.5, 0.5, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[3]).unwrap();
+        assert!((result.hit_probability[0] - 1.0).abs() < 1e-12);
+        assert!((result.hit_probability[1] - 1.0).abs() < 1e-12);
+        assert!((result.expected_steps_given_hit[0].unwrap() - 3.0).abs() < 1e-12);
+        assert!((result.expected_steps_given_hit[1].unwrap() - 3.0).abs() < 1e-12);
+        assert_eq!(result.expected_steps_given_hit[3], Some(0.0));
+    }
+
+    #[test]
+    fn first_hit_preserves_non_arrival_mass_from_closed_hidden_class() {
+        let chain = MarkovKernel::new(
+            vec!["start", "trap", "target"],
+            vec![
+                vec![0.0, 0.5, 0.5],
+                vec![0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[2]).unwrap();
+        assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
+        assert_eq!(result.hit_probability[1], 0.0);
+        assert_eq!(result.expected_steps_given_hit[1], None);
+        assert_eq!(result.expected_steps_given_hit[2], Some(0.0));
+        assert!((result.probabilities[0][0] - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn first_hit_handles_target_order_and_unreachable_traps() {
+        let chain = MarkovKernel::new(
+            vec!["s", "x", "y", "trap"],
+            vec![
+                vec![0.0, 0.25, 0.25, 0.5],
+                vec![0.0, 1.0, 0.0, 0.0],
+                vec![0.0, 0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[2, 1]).unwrap();
+        assert!((result.probabilities[0][0] - 0.25).abs() < 1e-12);
+        assert!((result.probabilities[0][1] - 0.25).abs() < 1e-12);
+        assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
+        assert_eq!(result.target_states, vec!["y", "x"]);
     }
 
     #[test]
