@@ -92,6 +92,33 @@ def first_hit(p, target):
     return probs, hit, [1 - x for x in hit], duration
 
 
+def quotient(p, blocks):
+    """Exact rational strong-lumpability quotient; reject non-lumpable blocks."""
+    n = len(p)
+    owner = {}
+    for block_index, block in enumerate(blocks):
+        if not block:
+            raise ValueError("empty partition block")
+        for state in block:
+            if state < 0 or state >= n or state in owner:
+                raise ValueError("invalid or overlapping partition")
+            owner[state] = block_index
+    if set(owner) != set(range(n)):
+        raise ValueError("incomplete partition")
+
+    out = [[Fraction(0) for _ in blocks] for _ in blocks]
+    for source_block, states in enumerate(blocks):
+        representative = states[0]
+        for destination_block, destinations in enumerate(blocks):
+            reference = sum(p[representative][j] for j in destinations)
+            out[source_block][destination_block] = reference
+            for state in states[1:]:
+                value = sum(p[state][j] for j in destinations)
+                if value != reference:
+                    raise ValueError("partition is not strongly lumpable")
+    return out
+
+
 def return_time_kernel(p, visible, horizon):
     """Exact joint first-return probabilities by elapsed steps and destination."""
     visible = list(visible)
@@ -201,6 +228,31 @@ def main():
         assert all(value == 0 for value in nonarrival)
         assert all(value is not None and value >= 0 for value in duration)
 
+    # Exact strong-lumpability quotient and a negative control.
+    lumpable = [
+        [Fraction(3, 10), Fraction(3, 10), Fraction(2, 10), Fraction(2, 10)],
+        [Fraction(1, 10), Fraction(5, 10), Fraction(3, 10), Fraction(1, 10)],
+        [Fraction(1, 10), Fraction(1, 10), Fraction(4, 10), Fraction(4, 10)],
+        [Fraction(2, 10), Fraction(0), Fraction(2, 10), Fraction(6, 10)],
+    ]
+    assert quotient(lumpable, [[0, 1], [2, 3]]) == [
+        [Fraction(3, 5), Fraction(2, 5)],
+        [Fraction(1, 5), Fraction(4, 5)],
+    ]
+    non_lumpable = [
+        [Fraction(3, 10), Fraction(3, 10), Fraction(2, 10), Fraction(2, 10)],
+        [Fraction(1, 10), Fraction(4, 10), Fraction(3, 10), Fraction(2, 10)],
+        [Fraction(1, 10), Fraction(1, 10), Fraction(4, 10), Fraction(4, 10)],
+        [Fraction(2, 10), Fraction(0), Fraction(2, 10), Fraction(6, 10)],
+    ]
+    try:
+        quotient(non_lumpable, [[0, 1], [2, 3]])
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("non-lumpable partition was accepted")
+    assert quotient(q, [[0], [1], [2]]) == q
+
     # Hand-checkable joint-duration examples.
     q = [
         [Fraction(1, 2), Fraction(1, 4), Fraction(1, 4)],
@@ -251,6 +303,7 @@ def main():
     print("PASS: direct trace equals nested trace in every generated case")
     print("PASS: restricted stationary distribution is stationary for every trace")
     print("PASS: joint destination-duration kernel and tail-mass conservation")
+    print("PASS: exact strong-lumpability quotient and non-lumpable negative control")
     print("PASS: exact geometric return-time tail fixture")
     print("PASS: stochasticity and first-hit mass conservation in every case")
     print("PASS: explicit non-arrival probability for a reachable closed class")
