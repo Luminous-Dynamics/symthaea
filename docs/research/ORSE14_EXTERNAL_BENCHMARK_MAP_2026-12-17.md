@@ -83,3 +83,19 @@ Keep the host benchmark's task success and score unchanged. Add an orthogonal *e
 | Useful coverage | maximize subject to the above hard gates | Prevent always-abstain from appearing optimal. |
 
 These targets are proposed qualification gates, not externally established standards. Freeze task generators, evaluation code, model/harness versions and splits before confirmatory runs. Report confidence intervals and all failures. Do not claim SOTA until an independent matched-budget tournament demonstrates statistically credible improvement on held-out task families and the result is reproduced.
+
+
+## First local dependence-sensitivity result (synthetic)
+
+The new `shared_noise_sensitivity.py` keeps both channels' marginal likelihoods fixed while varying only the conditional dependence parameter. For the event that both channels report positive:
+
+| Dependence parameter \(\rho\) | Correct \(P(A\mid +,+)\) | Naïve marginal-independence result | Overconfidence |
+|---:|---:|---:|---:|
+| 0.00 | 0.88136 | 0.88136 | 0.00000 |
+| 0.25 | 0.83582 | 0.88136 | 0.04554 |
+| 0.50 | 0.80000 | 0.88136 | 0.08136 |
+| 0.70 | 0.77641 | 0.88136 | 0.10494 |
+
+At \(\rho=0.5\), after the first positive observation, the second channel is equally likely under A and B (0.75/0.75), so it contributes no incremental discrimination. Naïve multiplication nevertheless raises confidence. At \(\rho=0.7\), the second channel conditionally leans the other way, but the marginal-independence calculation still reports 0.88136.
+
+This is an exact finite probability construction with deliberately specified conditional laws. It demonstrates a failure mode and checks the arithmetic; it is not empirical evidence about any particular sensor, model, or industry system.
