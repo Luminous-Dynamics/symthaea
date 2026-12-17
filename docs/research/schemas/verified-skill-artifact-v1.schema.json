@@ -96,8 +96,16 @@
         "event_chain_root_sha256",
         "forecast_count",
         "resolved_count",
+        "qualification_samples",
         "held_out_count",
-        "transfer_count"
+        "transfer_count",
+        "minimum_resolved",
+        "minimum_held_out",
+        "maximum_brier_score",
+        "maximum_expected_calibration_error",
+        "brier_score",
+        "expected_calibration_error",
+        "empirical_success_rate"
       ],
       "properties": {
         "claim_id": { "type": "string", "minLength": 1 },
@@ -110,8 +118,17 @@
         "event_chain_root_sha256": { "$ref": "#/$defs/sha256" },
         "forecast_count": { "type": "integer", "minimum": 0 },
         "resolved_count": { "type": "integer", "minimum": 0 },
+        "qualification_samples": { "type": "integer", "minimum": 0 },
         "held_out_count": { "type": "integer", "minimum": 0 },
-        "transfer_count": { "type": "integer", "minimum": 0 }
+        "transfer_count": { "type": "integer", "minimum": 0 },
+        "minimum_resolved": { "type": "integer", "minimum": 1 },
+        "minimum_held_out": { "type": "integer", "minimum": 1 },
+        "maximum_brier_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "maximum_expected_calibration_error": { "type": "number", "minimum": 0, "maximum": 1 },
+        "brier_score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "expected_calibration_error": { "type": "number", "minimum": 0, "maximum": 1 },
+        "empirical_success_rate": { "type": "number", "minimum": 0, "maximum": 1 },
+        "mean_absolute_compute_error": { "type": "number", "minimum": 0 }
       }
     },
     "tool_dependencies": {
