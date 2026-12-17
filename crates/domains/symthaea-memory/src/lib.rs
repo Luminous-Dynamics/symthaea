@@ -8,6 +8,8 @@
 //! - Phase B: hippocampus (episodic memory), conversation memory (SQLite)
 //! - Phase C: episodic replay (Phi-prioritized consolidation), memory coordinator
 
+pub mod cognitive_record;
+pub mod cognitive_store;
 pub mod coherence;
 pub mod conversation;
 pub mod coordinator;
@@ -15,6 +17,14 @@ pub mod episodic_replay;
 pub mod hippocampus;
 pub mod semantic;
 
+pub use cognitive_store::{CognitiveMemoryStore, CognitiveMemoryStoreError, TemporalMemoryView};
+pub use cognitive_record::{
+    replay_lifecycle, replay_lifecycle_as_of, EvidenceLinkedMemoryRecord, InitialMemoryState,
+    MemoryContractError,
+    MemoryLifecycleEvent,
+    MemoryLifecycleState, MemoryLifecycleTransition, MemoryRecordPayload, ValidTimeInterval,
+    MEMORY_LIFECYCLE_SCHEMA_VERSION, MEMORY_RECORD_SCHEMA_VERSION,
+};
 pub use coherence::{CoherenceTrajectoryStats, ConversationCoherenceTracker};
 pub use conversation::{
     CausalLearning, ConversationMemory, ConversationMemoryStats, ConversationSummary,

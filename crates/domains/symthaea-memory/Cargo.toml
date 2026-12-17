@@ -12,9 +12,11 @@ chrono = { workspace = true }
 ndarray = { workspace = true }
 rusqlite = { workspace = true }
 serde = { workspace = true }
+symthaea-communication = { workspace = true }
 symthaea-core = { path = "../../core/symthaea-core" }
 tokio = { workspace = true, features = ["sync"] }
 tracing = { workspace = true }
+thiserror = { workspace = true }
 uuid = { workspace = true }
 
 [dev-dependencies]

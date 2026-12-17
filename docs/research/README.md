@@ -10,6 +10,21 @@ Symthaea is not just software - it's a research platform exploring fundamental q
 
 ---
 
+## Cognitive Substrate Research Programme (2026-12)
+
+A repository-grounded programme for evaluating Symthaea as a persistent, evidence-carrying, multi-timescale cognitive system. This programme is a research proposal; it does not claim that the proposed architecture is implemented or that consciousness has been established.
+
+- [Research programme](SYTHAEA_COGNITIVE_SUBSTRATE_RESEARCH_PROGRAM_V0_1_2026-12-16.md)
+- [Architecture extensions](SYTHAEA_COGNITIVE_SUBSTRATE_ARCHITECTURE_EXTENSIONS_V0_1_2026-12-16.md) — two world models, relational temporal dynamics, continual memory policy, adaptive computation, and cognitive transactions. — architecture thesis, existing-component map, hypotheses, and roadmap.
+- [Interface audit](SYTHAEA_COGNITIVE_SUBSTRATE_INTERFACE_AUDIT_V0_1_2026-12-16.md) — existing communication/evidence types and their integration gaps.
+- [Cognitive contracts](SYTHAEA_COGNITIVE_CONTRACTS_V0_1_2026-12-16.md) — proposed semantic and memory-lifecycle invariants.
+- [Benchmark protocol](SYTHAEA_COGNITIVE_SUBSTRATE_BENCHMARK_PROTOCOL_V0_1_2026-12-16.md) — external comparisons, metrics, and qualification targets.
+- [Experiment programme](SYTHAEA_COGNITIVE_SUBSTRATE_EXPERIMENTS_V0_1_2026-12-16.md) — runner-independent work and staged empirical tests.
+- [Temporal Evidence Memory benchmark v0.1](SYTHAEA_TEMPORAL_EVIDENCE_BENCHMARK_V0_1_2026-12-17.md) — frozen synthetic fixtures for valid-time, knowledge-time, conflict, supersession, source independence, provenance and abstention.
+- [Epistemic versus consolidation utility](https://github.com/Luminous-Dynamics/symthaea/issues/14480) — research task separating evidence confidence from memory-retention utility.
+- [E13 — learned memory-policy routing](SYTHAEA_COGNITIVE_SUBSTRATE_EXPERIMENTS_V0_1_2026-12-16.md#19-e13--learned-memory-policy-routing) — compares fixed, rule-based, contextual-bandit and agent-deliberated memory policies.
+- [Hybrid HDC retrieval index](https://github.com/Luminous-Dynamics/symthaea/issues/14481) — scale semantic candidate search with typed filters, lexical retrieval, compact ANN/LSH, and independent evidence verification.
+
 ## Quick Navigation
 
 | Topic | Description |
