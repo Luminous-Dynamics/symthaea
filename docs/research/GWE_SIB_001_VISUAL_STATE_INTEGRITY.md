@@ -34,6 +34,8 @@ Do not create another generic world-model or renderer crate merely to host this 
 
 ## 2. System contract under test
 
+The companion structural schemas are [SceneRevision](gwe-sib-001/scene-revision.schema.json), [SceneTransaction](gwe-sib-001/scene-transaction.schema.json), and [pilot case](gwe-sib-001/pilot-case.schema.json). JSON Schema validates the envelope and tagged evidence requirements; it cannot by itself verify content hashes, unique IDs across fields, parent compare-and-swap, graph references, transaction outcomes, or actual preservation. Those require an independent semantic verifier.
+
 ### 2.1 Persistent scene revision
 
 A revision should have:
@@ -109,7 +111,7 @@ A baseline is not a hidden fifth proposal. Duplicate candidates count as invalid
 
 ## 3. Six scenario families
 
-The included pilot corpus has 24 JSONL cases: four per family. It is a smoke-test corpus, not a publishable leaderboard.
+The included [pilot corpus](gwe-sib-001/pilot_cases.jsonl) has 24 JSONL cases: four per family. Each row is defined by [pilot-case.schema.json](gwe-sib-001/pilot-case.schema.json). It is a smoke-test corpus, not a publishable leaderboard.
 
 | Family | Required capability | Core failure |
 |---|---|---|
