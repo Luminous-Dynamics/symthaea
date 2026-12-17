@@ -172,7 +172,31 @@ These are programme targets, not measured results. The hidden set must not leak 
 - Track cost and wall-clock time per independently validated finding, not only tokens or code volume.
 - Report performance per attack family; do not combine unlike cryptanalysis tasks into one headline number.
 
-## 8. Initial implementation plan
+## 8. External benchmark baselines and competitive positioning
+
+### CryptanalysisBench
+
+The 2026 CryptanalysisBench paper is the most directly relevant external baseline currently identified. It contains 191 tasks across six cryptographic primitive families and three tiers: known-practical-break primitives, full-strength and scaled-down schemes without known practical breaks, and frontier production primitives. Its reported frontier-model evaluation shows:
+
+- 65–86% of Tier-1 schemes broken;
+- 6–12 Tier-2 schemes attacked at full strength;
+- 24–61 Tier-2 schemes attacked across scaled-down variants.
+
+These numbers are benchmark-specific and should not be casually transferred to our arena. Our first competitive goal is to reproduce its published evaluation methodology on the public suite (where licensing and task interfaces permit), then add a separately scored **assurance track** covering protocol state machines, signature-provider boundaries, cross-implementation interoperability, and proof witness/public-input binding. That track should be reported separately from primitive cryptanalysis.
+
+### BONC
+
+BONC is an implementation-to-bit-expression system using an LLVM/KLEE path and SAT/MILP-backed differential, linear and division-property analyses. This provides a strong comparator for implementation-derived cryptanalysis. Our proposal should not claim equivalence unless we match its target coverage, solve quality, independent verification and runtime.
+
+### Proposed competitive claim
+
+The defensible differentiator is not “Symthaea breaks more ciphers.” It is:
+
+> Symthaea orchestrates an evidence pipeline that starts from a concrete implementation or protocol, generates a scoped counterexample, checks it with an independent method, and binds the result to exact code, algorithm, policy, and environment provenance.
+
+To support that claim we need external reproduction, public task definitions, matched compute budgets, hidden evaluation cases, negative controls, and published cost-per-independently-confirmed-finding. Until those exist, this is a research hypothesis, not a competitive result.
+
+## 9. Initial implementation plan
 
 ### P0 — make the boundary executable
 
