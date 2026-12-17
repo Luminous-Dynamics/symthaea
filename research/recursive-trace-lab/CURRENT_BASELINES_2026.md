@@ -437,3 +437,43 @@ The ledger's terms can only be combined when they are valid bounds on the
 same typed output-law metric and the same selected state/controller domain.
 The contribution must be tested against ERQDP, decision-aware robust MDPs,
 distributionally robust RL and the existing ExAbs/Te-LAWM baselines.
+
+## Compositional contracts and multiscale SMDP abstractions (2026-12-18)
+
+### AGC-MAS: assume/guarantee contracts for heterogeneous MARL
+
+Klukas and Neary's *Assume/Guarantee Contracts for the Compositional Multi-Agent Reinforcement Learning of Heterogeneous Teams* (submitted 14 November 2026) models task contracts with a subtask, automaton, timeout and success-probability requirements, and dispatch behavior. It supports agent substitution and reuse of satisfied contracts. The reported pilot covers three benchmarks with five seeds and reports 100% final evaluation success, with CPU timing pilots showing comparable baselines took approximately 7–11x more training-loop time.
+
+This is direct prior art for compositional subtask contracts, synchronization, timeouts, probability requirements and heterogeneous executor substitution. RTL must not claim those ideas generically. A possible distinction is an operator-level typed stochastic law contract that binds schema/clock/controller/version and a chain of TV proof receipts over full destination-duration-NEVER outcomes. AGC-MAS itself should be compared where the task abstraction fits; do not overgeneralize the small reported seed count or CPU pilot.
+
+Source: https://arxiv.org/abs/2611.19078 (14 Nov 2026).
+
+### ExAbs-JEPA: controller-conditioned waypoint achievability
+
+ExAbs-JEPA (submitted 4 December 2026) trains its Achievability Model from deployed-controller closed-loop outcomes and uses it to select segment boundaries and score candidate waypoints. PETAL represents source-relative effects for local planning. It reports seven simulated tasks, four world-model backbones, and three physical-robot tasks; hard Maze success increases from 77.5% to 90.0%, with a separate sequential Button-Window improvement from 0% to 21.7%.
+
+It is a direct baseline for controller-conditioned first-hit success-within-budget, not merely a related paper. RTL must match the controller, waypoint set, timeout, observations and training interactions. A TV lower bound is not useful unless it improves calibration, coverage, decision quality or safe compute allocation over AM/PETAL.
+
+Source: https://arxiv.org/abs/2612.07358 (4 Dec 2026).
+
+### Te-LAWM: temporally extended latent actions and stitching
+
+Haramati, Jonnalagadda, Bagaria and Konidaris submitted Te-LAWM on 12 December 2026. It learns multi-step latent action abstractions, an action-conditioned temporal dynamics model and a prior policy, then generates subgoals through latent model rollouts. Its motivation and experiments target long-horizon navigation/manipulation and stitching across trajectories.
+
+This is direct prior art for temporally extended latent action planning and subgoal stitching. It does not remove the need to measure destination/time calibration or verify behavior on held-out contexts; the proposed RTL benchmark should use the same OGBench tasks and matched telemetry/model interaction budget.
+
+Source: https://arxiv.org/abs/2612.20272 (12 Dec 2026).
+
+### Multi-timescale SMDP-aware world models
+
+Wang, Wang and Pajarinen's ICML 2026 paper *Learning Multi-Timescale Abstractions for Hierarchical Combinatorial Planning* combines a latent-space tree-search planner, an SMDP-aware variable-duration world model, a multi-timescale objective and a subgoal-conditioned budget policy for sequential stochastic combinatorial optimization.
+
+This is a direct baseline for adaptive temporal abstraction and budget-aware hierarchical planning. RTL should test whether a typed certificate controller contributes measurable safety/compute improvement beyond learned multi-timescale duration models and subgoal budget policies.
+
+Source: https://proceedings.mlr.press/v306/wang26if.html (ICML 2026).
+
+### New RTL implementation artifact: executable certificate compatibility
+
+The new `TYPED_CERTIFICATE_COMPOSITION.md` and `scripts/verify_typed_certificate_composition.py` make a narrower research hypothesis executable: each edge's TV terms must form an ordered, receipt-bound law chain; paired models must match state/clock/controller/target/censor semantics; adjacent edges must compose; simultaneous confidence families must cover selection; and the event probability must be tied to the final predicted-law digest and raw-time deadline.
+
+This is not a new theorem, a generic contract framework, or a replacement for learned achievability. It is an assurance/verification layer candidate. The self-test is 19 negative controls plus a synthetic positive fixture; it does not prove supplied radii. The next contribution requires a receipt verifier and matched experiments showing fewer false-safe decisions or better success-per-compute than AM/PETAL, Te-LAWM, AGC-MAS where applicable, ERQDP, and robust-MDP baselines.
