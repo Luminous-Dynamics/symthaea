@@ -367,6 +367,7 @@ pub enum StrengthUnknownReason {
     IncompatibleUnit,
     IncompatibleNormalization,
     IncompatibleMethod,
+    IncompatibleInteractionType,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -375,7 +376,10 @@ pub enum StrengthComparison {
         edge_count: usize,
         mean_signed_delta: f64,
         mean_absolute_delta: f64,
+        interaction_type: String,
         unit: String,
+        normalization: StrengthNormalization,
+        method: String,
     },
     Unknown {
         reason: StrengthUnknownReason,
@@ -866,11 +870,28 @@ fn summarize_strength(
 
     let mut signed_sum = 0.0;
     let mut absolute_sum = 0.0;
+    let mut interaction_type: Option<&str> = None;
     let mut unit: Option<&str> = None;
     let mut normalization: Option<StrengthNormalization> = None;
     let mut method: Option<&str> = None;
 
     for (_, before_edge, after_edge) in persistent {
+        if before_edge.interaction_type != after_edge.interaction_type {
+            return StrengthComparison::Unknown {
+                reason: StrengthUnknownReason::IncompatibleInteractionType,
+                persistent_edge_count: persistent.len(),
+            };
+        }
+        if let Some(expected) = interaction_type {
+            if expected != before_edge.interaction_type.as_str() {
+                return StrengthComparison::Unknown {
+                    reason: StrengthUnknownReason::IncompatibleInteractionType,
+                    persistent_edge_count: persistent.len(),
+                };
+            }
+        } else {
+            interaction_type = Some(before_edge.interaction_type.as_str());
+        }
         let (Some(before), Some(after)) = (&before_edge.strength, &after_edge.strength) else {
             return StrengthComparison::Unknown {
                 reason: StrengthUnknownReason::MissingMeasurement,
@@ -936,7 +957,10 @@ fn summarize_strength(
         edge_count: persistent.len(),
         mean_signed_delta: signed_sum / n,
         mean_absolute_delta: absolute_sum / n,
+        interaction_type: interaction_type.unwrap_or_default().to_owned(),
         unit: unit.unwrap_or_default().to_owned(),
+        normalization: normalization.unwrap_or(StrengthNormalization::Raw),
+        method: method.unwrap_or_default().to_owned(),
     }
 }
 
@@ -1216,6 +1240,34 @@ mod tests {
             StrengthComparison::Unknown {
                 reason: StrengthUnknownReason::MissingMeasurement,
                 persistent_edge_count: 1
+            }
+        );
+    }
+
+    #[test]
+    fn strength_is_not_averaged_across_interaction_types() {
+        let mut before = snapshot();
+        before.edge_assessments[1].status = EdgeAssessmentStatus::ObservedPresent;
+        before.edge_assessments[1].interaction_type = "predation".to_owned();
+        before.edge_assessments[1].strength = Some(InteractionStrength {
+            value: 0.2,
+            unit: "events_per_hour".to_owned(),
+            normalization: StrengthNormalization::PerUnitEffort,
+            method: "observation-v1".to_owned(),
+        });
+
+        let mut after = before.clone();
+        after.snapshot_id = "snapshot-t1".to_owned();
+        after.edge_assessments[0].strength.as_mut().unwrap().value = 1.0;
+        after.edge_assessments[1].strength.as_mut().unwrap().value = 0.3;
+
+        let delta = compare_snapshots(&before, &after).unwrap();
+        assert_eq!(delta.topology.jaccard_similarity, Some(1.0));
+        assert_eq!(
+            delta.strength,
+            StrengthComparison::Unknown {
+                reason: StrengthUnknownReason::IncompatibleUnit,
+                persistent_edge_count: 2
             }
         );
     }
