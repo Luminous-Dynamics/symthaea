@@ -17,7 +17,7 @@
   "observed_link_weighted_mean_hat_tau": 0.8316740064949587,
   "observed_link_weighted_mean_hat_tau_cluster_bootstrap_95pct": [
     0.8141947412203941,
-    0.849933275883104
+    0.8499332758832715
   ],
   "observed_root_link_mean": 12.982,
   "observed_root_link_mean_cluster_bootstrap_95pct": [
