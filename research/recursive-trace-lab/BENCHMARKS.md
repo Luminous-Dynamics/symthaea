@@ -13,6 +13,9 @@ The objective is not to manufacture an impressive score. It is to find the task 
 | Non-returning hidden class | Closed hidden communicating class | Explicit error; never silently normalize |
 | Near-singular transient block | Sweep spectral radius toward 1 | Residual/conditioning surfaced; no false certainty |
 | Monte Carlo agreement | Sample first returns vs exact trace | Exact estimate inside pre-registered confidence interval |
+| First-hit handoff | Exact target-state hitting probabilities and durations | Fraction oracle agreement |
+| Non-arrival handling | Closed non-target recurrent class reachable with positive probability | Missing mass reported, never silently renormalized |
+| Belief handoff | Mix first-hit rows using a declared base-state belief | Matches direct mixture within numerical tolerance |
 | Stationarity | Compare stationary distribution and trace restriction where theorem assumptions hold | Verify theorem-specific mapping; do not assume for reducible/non-unique cases |
 
 ## B. Numerical and systems performance
@@ -44,6 +47,7 @@ The first release should prioritize correctness and a transparent reference solv
 ### Task suites
 
 - **Switching-frame POMDP:** hidden regime changes; each frame exposes different predictive features; reward for accurate control and cost for switching/compute.
+- **Cross-frame handoff:** disjoint and overlapping target frames over a shared base process; compare exact first-hit handoffs, shared-belief projection, and explicit couplings. Score target hit probability, conditional duration, tail risk, and failure mass.
 - **Multi-sensor navigation:** agents select local/global spatial and sensor windows as visibility and noise change.
 - **Long-horizon sparse reward:** MiniGrid or a controlled custom environment with changing observation scope.
 - **Multiscale dynamical systems:** compare low-resolution and high-resolution state descriptions under changing system regimes.
