@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import sys
 ROOT = Path(__file__).resolve().parent
+SOURCE_ROOT = ROOT if (ROOT / "profiles").is_dir() else (ROOT.parent / "docs" / "research" / "pdom" / "interop")
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT.parent / "tools"))
 from pdom_build_interop_demo_bundle_v0_1 import _add_artifact
@@ -25,8 +26,8 @@ def build_interop_fixture(bundle: Path) -> Path:
         trace_rel = f"interop_v0_2/traces/{trace_name}"
         profile_rel = f"interop_v0_2/profiles/{profile_name}"
         receipt_rel = f"interop_v0_2/receipts/synthetic_{suffix}_normalized.json"
-        trace_bytes = (ROOT / "traces" / trace_name).read_bytes()
-        profile_document = json.loads((ROOT / "profiles" / profile_name).read_text(encoding="utf-8"))
+        trace_bytes = (SOURCE_ROOT / "traces" / trace_name).read_bytes()
+        profile_document = json.loads((SOURCE_ROOT / "profiles" / profile_name).read_text(encoding="utf-8"))
         profile_document["source_trace_ref"] = trace_rel
         profile_bytes = (json.dumps(profile_document, indent=2) + "\n").encode("utf-8")
         (bundle / trace_rel).write_bytes(trace_bytes)
