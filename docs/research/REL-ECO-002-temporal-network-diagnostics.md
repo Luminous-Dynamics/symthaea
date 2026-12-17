@@ -36,7 +36,7 @@ Normative shape: `crates/domains/symthaea-ecology/schemas/temporal-network-snaps
 
 The schema binds identity/time, site/context, taxonomic rank/authority/version, network type/directionality/vocabulary, evidence class, protocol/version/method/effort, coverage, pair scope, node statuses, explicit edge assessments, strength semantics and source provenance. Timestamps are canonical fixed-width UTC `YYYY-MM-DDTHH:MM:SSZ` values at whole-second precision; the typed validator parses calendar validity and rejects reversed or non-UTC windows.
 
-The JSON Schema checks structure and evidence/status combinations. Semantic validation additionally checks unique taxon IDs and edge keys; no self-edges in v1.0; endpoint references; count/fraction consistency; pair identity; valid canonical UTC calendar timestamps and time-window ordering; and cross-snapshot comparability.
+The JSON Schema checks structure and evidence/status combinations. Semantic validation additionally checks unique taxon IDs and edge keys; no self-edges in v1.0; endpoint references; sampled participants for observed non-detections; detected participants for observed positive links; observed detection-process metadata; count/fraction consistency; pair identity; valid canonical UTC calendar timestamps and time-window ordering; and cross-snapshot comparability.
 
 ## Comparison contract
 
