@@ -47,8 +47,14 @@ jobs:
       - name: Verify exact-rational properties
         run: python research/recursive-trace-lab/scripts/property_oracle.py
 
+      - name: Verify approximate quotient path-law bounds
+        run: python research/recursive-trace-lab/scripts/verify_approximate_quotient.py
+
       - name: Run coupled switching-frame pilot
         run: python research/recursive-trace-lab/scripts/synthetic_switching_frames.py
 
       - name: Run piecewise-stationary bandit pilot
         run: python research/recursive-trace-lab/scripts/piecewise_stationary_frame_bandits.py
+
+      - name: Run compositional handoff transfer pilot
+        run: python research/recursive-trace-lab/scripts/compositional_handoff_transfer.py --seeds 300
