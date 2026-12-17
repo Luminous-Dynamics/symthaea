@@ -4,7 +4,7 @@
 //! optimization objectives, and visualizations are deliberately separate so
 //! that mathematical trace semantics cannot be changed by a UI or agent layer.
 
-use std::collections::HashSet;
+use std::collections::{HashSet, VecDeque};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
 use std::hash::Hash;
@@ -331,25 +331,17 @@ where
         // are irrelevant to this observer window and must not make (I-Q)
         // appear singular.
         let mut reachable = vec![false; n];
+        let mut frontier = VecDeque::with_capacity(n);
         for &index in visible {
             reachable[index] = true;
+            frontier.push_back(index);
         }
-        loop {
-            let mut changed = false;
-            for state in 0..n {
-                if reachable[state] {
-                    for next_state in 0..n {
-                        if self.transitions[state][next_state] > 0.0
-                            && !reachable[next_state]
-                        {
-                            reachable[next_state] = true;
-                            changed = true;
-                        }
-                    }
+        while let Some(state) = frontier.pop_front() {
+            for next_state in 0..n {
+                if self.transitions[state][next_state] > 0.0 && !reachable[next_state] {
+                    reachable[next_state] = true;
+                    frontier.push_back(next_state);
                 }
-            }
-            if !changed {
-                break;
             }
         }
 
@@ -593,24 +585,25 @@ where
         // from which some target state is reachable along positive-probability
         // edges. Closed classes that cannot reach the target are excluded.
         let mut can_reach_target = vec![false; n];
-        for &index in target {
-            can_reach_target[index] = true;
-        }
-        loop {
-            let mut changed = false;
-            for state in 0..n {
-                if !can_reach_target[state]
-                    && (0..n).any(|next| {
-                        self.transitions[state][next] > 0.0
-                            && can_reach_target[next]
-                    })
-                {
-                    can_reach_target[state] = true;
-                    changed = true;
+        let mut predecessors = vec![Vec::new(); n];
+        for state in 0..n {
+            for next_state in 0..n {
+                if self.transitions[state][next_state] > 0.0 {
+                    predecessors[next_state].push(state);
                 }
             }
-            if !changed {
-                break;
+        }
+        let mut frontier = VecDeque::with_capacity(n);
+        for &index in target {
+            can_reach_target[index] = true;
+            frontier.push_back(index);
+        }
+        while let Some(state) = frontier.pop_front() {
+            for &predecessor in &predecessors[state] {
+                if !can_reach_target[predecessor] {
+                    can_reach_target[predecessor] = true;
+                    frontier.push_back(predecessor);
+                }
             }
         }
 
