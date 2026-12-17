@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Validate the frozen Symthaea Temporal Evidence Memory fixtures.
 
-This checks dataset structure and reference chronology only. It does not run
-the Rust memory store, lifecycle replay, a retriever, or an answer model.
+This validates fixture structure, record references, source lineage, and
+lifecycle transitions at each query's knowledge-time. Its lifecycle replay is
+a fixture-side contract check, not the Rust implementation. It does not run
+the Rust store, a retriever, or an answer model.
 """
 
 from __future__ import annotations
