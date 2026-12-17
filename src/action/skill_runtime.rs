@@ -169,6 +169,9 @@ pub struct SkillQualificationReferenceV1 {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct VerifiedSkillClaimsV1 {
     pub artifact_sha256: String,
+    /// BLAKE3 digest of the exact typed runtime recipe mapped from the
+    /// canonical artifact's declared procedure.
+    pub recipe_digest_blake3: String,
     pub test_harness_sha256: String,
     pub verifier_id: String,
     pub verification_receipt_sha256: String,
@@ -397,6 +400,8 @@ pub enum SkillAdmissionError {
     InvalidQualification(String),
     #[error("qualification artifact digest mismatch: expected {expected}, verifier returned {actual}")]
     DigestMismatch { expected: String, actual: String },
+    #[error("canonical artifact recipe binding mismatch: expected {expected}, verifier returned {actual}")]
+    RecipeBindingMismatch { expected: String, actual: String },
     #[error("qualification authority rejected skill: {0}")]
     AuthorityRejected(String),
     #[error("serialization failed: {0}")]
@@ -435,7 +440,7 @@ impl ReadOnlySkillRuntime {
             .qualification_authority
             .verify(&recipe, &qualification_reference, now_unix_ms)
             .map_err(SkillAdmissionError::AuthorityRejected)?;
-        validate_verified_claims(&qualification_reference, &verified_claims)?;
+        validate_verified_claims(&recipe, &qualification_reference, &verified_claims)?;
 
         Ok(QualifiedSkill {
             recipe,
@@ -834,6 +839,7 @@ fn validate_qualification_reference(
 }
 
 fn validate_verified_claims(
+    recipe: &SkillRecipeV1,
     reference: &SkillQualificationReferenceV1,
     claims: &VerifiedSkillClaimsV1,
 ) -> Result<(), SkillAdmissionError> {
@@ -841,6 +847,13 @@ fn validate_verified_claims(
         return Err(SkillAdmissionError::DigestMismatch {
             expected: reference.artifact_sha256.clone(),
             actual: claims.artifact_sha256.clone(),
+        });
+    }
+    let expected_recipe_digest = recipe.recipe_digest()?;
+    if claims.recipe_digest_blake3 != expected_recipe_digest {
+        return Err(SkillAdmissionError::RecipeBindingMismatch {
+            expected: expected_recipe_digest,
+            actual: claims.recipe_digest_blake3.clone(),
         });
     }
     if !is_digest(&claims.test_harness_sha256)
@@ -946,15 +959,20 @@ mod tests {
     struct TestQualificationAuthority {
         accept: bool,
         artifact_sha256_override: Option<String>,
+        recipe_digest_override: Option<String>,
     }
 
     fn claims(
+        recipe: &SkillRecipeV1,
         reference: &SkillQualificationReferenceV1,
         artifact_sha256: Option<String>,
+        recipe_digest: Option<String>,
     ) -> VerifiedSkillClaimsV1 {
         VerifiedSkillClaimsV1 {
             artifact_sha256: artifact_sha256
                 .unwrap_or_else(|| reference.artifact_sha256.clone()),
+            recipe_digest_blake3: recipe_digest
+                .unwrap_or_else(|| recipe.recipe_digest().unwrap()),
             test_harness_sha256: "b".repeat(64),
             verifier_id: "independent-fixture-verifier".into(),
             verification_receipt_sha256: "c".repeat(64),
@@ -966,7 +984,7 @@ mod tests {
     impl QualificationAuthority for TestQualificationAuthority {
         fn verify(
             &self,
-            _recipe: &SkillRecipeV1,
+            recipe: &SkillRecipeV1,
             reference: &SkillQualificationReferenceV1,
             now_unix_ms: u64,
         ) -> Result<VerifiedSkillClaimsV1, String> {
@@ -976,7 +994,12 @@ mod tests {
             if now_unix_ms >= 5_000 {
                 return Err("canonical artifact is stale and requires revalidation".into());
             }
-            Ok(claims(reference, self.artifact_sha256_override.clone()))
+            Ok(claims(
+                recipe,
+                reference,
+                self.artifact_sha256_override.clone(),
+                self.recipe_digest_override.clone(),
+            ))
         }
 
         fn authorize_read_only_grant(
@@ -1006,12 +1029,12 @@ mod tests {
     impl QualificationAuthority for MutableTestQualificationAuthority {
         fn verify(
             &self,
-            _recipe: &SkillRecipeV1,
+            recipe: &SkillRecipeV1,
             reference: &SkillQualificationReferenceV1,
             now_unix_ms: u64,
         ) -> Result<VerifiedSkillClaimsV1, String> {
             if self.accept.load(std::sync::atomic::Ordering::SeqCst) && now_unix_ms < 5_000 {
-                Ok(claims(reference, None))
+                Ok(claims(recipe, reference, None, None))
             } else {
                 Err("test authority revoked or expired the qualification".into())
             }
@@ -1040,6 +1063,7 @@ mod tests {
         ReadOnlySkillRuntime::new(Arc::new(TestQualificationAuthority {
             accept,
             artifact_sha256_override: None,
+            recipe_digest_override: None,
         }))
     }
 
@@ -1115,11 +1139,28 @@ mod tests {
             TestQualificationAuthority {
                 accept: true,
                 artifact_sha256_override: Some("e".repeat(64)),
+                recipe_digest_override: None,
             },
         ));
         assert!(matches!(
             mismatched_authority.qualify(recipe, reference, 100),
             Err(SkillAdmissionError::DigestMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn canonical_artifact_verifier_must_bind_the_exact_typed_recipe() {
+        let recipe = recipe("inputs/data.csv");
+        let mismatched_authority = ReadOnlySkillRuntime::new(Arc::new(
+            TestQualificationAuthority {
+                accept: true,
+                artifact_sha256_override: None,
+                recipe_digest_override: Some("f".repeat(64)),
+            },
+        ));
+        assert!(matches!(
+            mismatched_authority.qualify(recipe, qualification_reference(), 100),
+            Err(SkillAdmissionError::RecipeBindingMismatch { .. })
         ));
     }
 
