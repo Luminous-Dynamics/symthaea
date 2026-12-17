@@ -40,6 +40,8 @@ cargo run --example color_chain
 # Independent exact-rational oracles (Python standard library only)
 python3 scripts/verify_handoff.py
 python3 scripts/property_oracle.py
+python3 scripts/synthetic_switching_frames.py
+python3 scripts/piecewise_stationary_frame_bandits.py
 ```
 
 No Rust build is claimed by this initial research commit unless those commands have actually been run in the target environment. The test suite is the first execution gate.
@@ -73,6 +75,8 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [SYMTHEA_FEP_INTEGRATION.md](SYMTHEA_FEP_INTEGRATION.md): adapter boundary against current Symthaea FEP APIs.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
+- [SYNTHETIC_RESULTS.md](SYNTHETIC_RESULTS.md): 40-seed coupled switching-frame pilot and dual-clock tradeoffs.
+- [SYNTHETIC_BANDIT_RESULTS.md](SYNTHETIC_BANDIT_RESULTS.md): 60-seed piecewise-stationary bandit comparison and its limitations.
 - [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
 - [CURRENT_BASELINES_2026.md](CURRENT_BASELINES_2026.md): contemporary competitors and suggested comparisons, dated 2026-12-17.
 
