@@ -308,10 +308,9 @@ where
     /// window. tail_probability[i] is Pr(T > horizon). The window must be
     /// a valid trace set (the hidden block must be transient).
     ///
-    /// This exposes duration tails that a single expected-return-time value
-    /// cannot represent. The returned trace kernel remains the transition
-    /// distribution over visible states; this object describes the separate
-    /// raw-time process.
+    /// This exposes duration tails and destination-duration dependence that
+    /// a single expected-return-time value cannot represent. The joint field
+    /// is a finite-horizon Markov-renewal kernel over the visible states.
     pub fn return_time_distribution(
         &self,
         visible: &[usize],
@@ -326,16 +325,17 @@ where
         let m = visible.len();
         let h = hidden.len();
         let mut probabilities = vec![vec![0.0; horizon]; m];
+        let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon]; m];
         let mut tail_probability = vec![0.0; m];
 
         for i in 0..m {
             let source = visible[i];
 
-            // T = 1: the first transition lands directly in the visible set.
-            probabilities[i][0] = visible
-                .iter()
-                .map(|&target| self.transitions[source][target])
-                .sum();
+            // T = 1: preserve the joint probability of return state and time.
+            for j in 0..m {
+                joint_probabilities[i][0][j] = self.transitions[source][visible[j]];
+            }
+            probabilities[i][0] = joint_probabilities[i][0].iter().sum();
 
             if h > 0 {
                 // After the first transition, this is the probability mass
@@ -346,21 +346,18 @@ where
                     .collect();
 
                 for step in 2..=horizon {
-                    // Return on the final transition from hidden to visible.
-                    let hidden_to_visible: Vec<f64> = hidden
-                        .iter()
-                        .map(|&state| {
-                            visible
-                                .iter()
-                                .map(|&target| self.transitions[state][target])
-                                .sum()
-                        })
-                        .collect();
-                    probabilities[i][step - 1] = hidden_mass
-                        .iter()
-                        .zip(&hidden_to_visible)
-                        .map(|(mass, probability)| mass * probability)
-                        .sum();
+                    // Jointly resolve the final hidden-to-visible transition.
+                    for j in 0..m {
+                        joint_probabilities[i][step - 1][j] = hidden_mass
+                            .iter()
+                            .enumerate()
+                            .map(|(k, mass)| {
+                                mass * self.transitions[hidden[k]][visible[j]]
+                            })
+                            .sum();
+                    }
+                    probabilities[i][step - 1] =
+                        joint_probabilities[i][step - 1].iter().sum();
 
                     // Otherwise take another hidden-to-hidden transition.
                     if step < horizon {
@@ -399,6 +396,7 @@ where
             visible_indices: visible.to_vec(),
             horizon,
             probabilities,
+            joint_probabilities,
             tail_probability,
         })
     }
@@ -705,6 +703,9 @@ pub struct ReturnTimeDistribution {
     pub horizon: usize,
     /// probabilities[i][t - 1] is Pr(T = t) from visible state i.
     pub probabilities: Vec<Vec<f64>>,
+    /// joint_probabilities[i][t - 1][j] is Pr(T = t, X_T = visible[j] | X_0 = visible[i]).
+    /// This is the finite-horizon Markov-renewal transition kernel.
+    pub joint_probabilities: Vec<Vec<Vec<f64>>>,
     /// Probability that the next visible return occurs after the requested horizon.
     pub tail_probability: Vec<f64>,
 }
@@ -815,6 +816,10 @@ mod tests {
         assert!((result.probabilities[0][0] - 0.75).abs() < 1e-12);
         assert!((result.probabilities[0][1] - 0.25).abs() < 1e-12);
         assert!(result.probabilities[0][2].abs() < 1e-12);
+        assert!((result.joint_probabilities[0][0][0] - 0.5).abs() < 1e-12);
+        assert!((result.joint_probabilities[0][0][1] - 0.25).abs() < 1e-12);
+        assert!((result.joint_probabilities[0][1][0] - 1.0 / 12.0).abs() < 1e-12);
+        assert!((result.joint_probabilities[0][1][1] - 1.0 / 6.0).abs() < 1e-12);
         assert!((result.probabilities[1][0] - 1.0).abs() < 1e-12);
         assert!(result.tail_probability[0].abs() < 1e-12);
         assert!(result.tail_probability[1].abs() < 1e-12);
