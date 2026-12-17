@@ -139,3 +139,58 @@ For every experiment publish:
 - negative controls and failures.
 
 No “beats SOTA” statement unless the competitor implementations are faithful, hyperparameter budgets are matched, and the official evaluation task/protocol is followed.
+
+
+## 8. New gates: certified approximate abstractions and compositional transfer
+
+### Approximate quotient correctness
+
+For a partition phi, compute the maximum pairwise within-block TV defect
+epsilon_TV between rows aggregated onto destination blocks. The barycentric
+quotient must satisfy the finite-horizon abstract-path bound
+
+  TV(Law(Y_0:H), Law(Ybar_0:H)) <= min(1, H * epsilon_TV).
+
+Required controls:
+- exact strong lumpability returns epsilon_TV = 0;
+- non-lumpable partitions are accepted only by the explicitly approximate API;
+- malformed partitions are always rejected;
+- compare enumerated abstract path laws with the certificate on at least
+  10,000 seeded small kernels and all initial states;
+- include partitions with singleton blocks, highly imbalanced blocks,
+  unreachable components, and near-deterministic transition rows.
+
+The certificate only covers abstract block trajectories. Reward/value,
+policy, continuous-state, and controller guarantees require separate
+assumptions and tests. A benchmark must never label the TV path certificate
+as an optimal-control guarantee.
+
+### Controller-conditioned compositional transfer
+
+Add a held-out-composition benchmark in which training practice reveals a
+subset of reusable low-level landing/skill transitions, but not every route
+combination. Compare event-level transition-model composition to:
+- full route-level UCB / Thompson sampling with terminal outcomes;
+- support-limited route-success estimates;
+- local one-step landing selection;
+- full-state model and oracle.
+
+Report practice interactions required to select the best held-out composition,
+expected goal success, regret, per-stage Brier/log score, calibration of
+composed goal probabilities, and compute. Publish two protocols: event-level
+landing telemetry and terminal-only feedback. They must not be presented as an
+information-matched comparison when their feedback differs.
+
+### Preliminary synthetic pilots (not confirmatory)
+
+The new closed-loop competence pilot demonstrates a route-ranking reversal
+between demonstrator and deployed low-level controller. It also shows that
+whole-route success feedback can match stagewise backward estimation in a
+simple two-route model; therefore end-to-end success must remain a baseline.
+
+The compositional handoff transfer pilot finds that a stagewise model can score
+unpracticed combinations and is more sample-efficient than terminal-only route
+UCB at small practice budgets in a deliberately factorized environment. UCB
+catches up as direct route observations accumulate. The next benchmark must
+violate the primitive independence assumption and equalize feedback where
+possible before any claim of algorithmic superiority.
