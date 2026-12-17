@@ -499,15 +499,6 @@ pub fn replay_action_bound_history(
             &request.problem.conditional_likelihood_model_sha256,
         )?;
 
-        for receipt in [
-            observation.action_execution_receipt_sha256.as_str(),
-            observation.observation_receipt_sha256.as_str(),
-            observation.authority_verification_receipt_sha256.as_str(),
-        ] {
-            if !all_receipts.insert(receipt) {
-                return Err(ActionBoundEvidenceError::DuplicateReceipt("receipt_digest"));
-            }
-        }
         if !execution_receipts.insert(observation.action_execution_receipt_sha256.as_str()) {
             return Err(ActionBoundEvidenceError::DuplicateReceipt(
                 "action_execution_receipt_sha256",
@@ -524,6 +515,15 @@ pub fn replay_action_bound_history(
             return Err(ActionBoundEvidenceError::DuplicateReceipt(
                 "authority_verification_receipt_sha256",
             ));
+        }
+        for receipt in [
+            observation.action_execution_receipt_sha256.as_str(),
+            observation.observation_receipt_sha256.as_str(),
+            observation.authority_verification_receipt_sha256.as_str(),
+        ] {
+            if !all_receipts.insert(receipt) {
+                return Err(ActionBoundEvidenceError::DuplicateReceipt("receipt_digest"));
+            }
         }
 
         signals.push(ObservedSignal {
@@ -797,6 +797,23 @@ mod tests {
         assert_eq!(
             replay_action_bound_history(&request).unwrap_err(),
             ActionBoundEvidenceError::DuplicateReceipt("observation_receipt_sha256")
+        );
+    }
+
+    #[test]
+    fn receipt_digest_cannot_be_reused_across_receipt_classes() {
+        let problem = problem();
+        let mut observed = observation(&problem.actions[0], "positive", 31);
+        observed.observation_receipt_sha256 = observed.action_execution_receipt_sha256.clone();
+        let request = ActionBoundReplayRequestV1 {
+            schema_version: ACTION_BOUND_REPLAY_SCHEMA_V1.into(),
+            replay_id: "cross-class-receipt".into(),
+            problem,
+            observations: vec![observed],
+        };
+        assert_eq!(
+            replay_action_bound_history(&request).unwrap_err(),
+            ActionBoundEvidenceError::DuplicateReceipt("receipt_digest")
         );
     }
 
