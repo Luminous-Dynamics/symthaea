@@ -101,7 +101,7 @@ The complementary schema `schemas/verified-skill-artifact-v1.schema.json` define
 - pinned test-harness digest, source `last_checked_at` timestamps, and mandatory per-step failure handling;
 - held-out transfer results, baseline and independent evaluator identity distinct from the issuer;
 - the exact subject identity (source commit/tree, configuration and evaluation profile);
-- a canonical subject-identity SHA-256 binding and ledger qualification counts/metrics (resolved, held-out, transfer, Brier and ECE) against the pinned policy thresholds;
+- a domain-separated canonical subject-identity digest (`SHA-256("luminous:subject-identity:v1\\0" || canonical_json)`, with UTF-8 sorted-key compact JSON), plus ledger qualification counts/metrics (resolved, held-out, transfer, Brier and ECE) against the pinned policy thresholds;
 - a claim digest and adapter binding to the capability ledger's monotonic event sequence, evaluator policy/identity/revision, and held-out/transfer counts;
 - independent verification receipt, issuer identity and signature declaration;
 - the existing capability lifecycle values (`Proposed`, `Discovered`, `Candidate`, `Qualified`, `Restricted`, `Suspended`, `Retired`), freshness state, revocation records and supersession links.
