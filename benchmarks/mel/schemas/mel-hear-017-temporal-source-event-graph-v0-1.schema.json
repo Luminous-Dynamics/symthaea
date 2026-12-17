@@ -1,0 +1,619 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel/mel-hear-017-temporal-source-event-graph-v0-1.schema.json",
+  "title": "MEL-HEAR-017 temporal source/event graph evaluation bundle",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case",
+    "prediction",
+    "reference"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-017-temporal-source-event-graph-v0.1"
+    },
+    "case": {
+      "$ref": "#/$defs/case"
+    },
+    "prediction": {
+      "$ref": "#/$defs/prediction"
+    },
+    "reference": {
+      "$ref": "#/$defs/reference"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "support_interval": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_sample",
+        "end_sample"
+      ],
+      "properties": {
+        "start_sample": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end_sample": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "low_frequency_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "high_frequency_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "low_frequency_hz"
+            ]
+          },
+          "then": {
+            "required": [
+              "high_frequency_hz"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "high_frequency_hz"
+            ]
+          },
+          "then": {
+            "required": [
+              "low_frequency_hz"
+            ]
+          }
+        }
+      ]
+    },
+    "support": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/support_interval"
+      }
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "benchmark_id",
+        "benchmark_version",
+        "case_id",
+        "split",
+        "source_audio_sha256",
+        "sample_rate_hz",
+        "channel_count",
+        "sample_count",
+        "rights_manifest_sha256",
+        "authorized_evidence_manifest_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-017-case-v0.1"
+        },
+        "benchmark_id": {
+          "const": "MEL-HEAR-017"
+        },
+        "benchmark_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split": {
+          "enum": [
+            "train",
+            "development",
+            "test"
+          ]
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "rights_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "authorized_evidence_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "source_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_id"
+      ],
+      "properties": {
+        "source_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "component_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "component_id",
+        "support",
+        "disposition"
+      ],
+      "properties": {
+        "component_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support": {
+          "$ref": "#/$defs/support"
+        },
+        "disposition": {
+          "enum": [
+            "asserted",
+            "ambiguous",
+            "not_estimable",
+            "unsupported"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
+        }
+      ]
+    },
+    "event_node": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "support",
+        "disposition"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "support": {
+          "$ref": "#/$defs/support"
+        },
+        "disposition": {
+          "enum": [
+            "asserted",
+            "ambiguous",
+            "not_estimable",
+            "unsupported"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
+        }
+      ]
+    },
+    "relation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "relation_id",
+        "kind",
+        "subject_id",
+        "object_id",
+        "disposition"
+      ],
+      "properties": {
+        "relation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "kind": {
+          "enum": [
+            "source_contributes_to_component",
+            "component_participates_in_event",
+            "source_contributes_to_event",
+            "event_continues_event",
+            "source_same_as_source"
+          ]
+        },
+        "subject_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "object_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "supporting_component_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "disposition": {
+          "enum": [
+            "asserted",
+            "ambiguous",
+            "not_estimable",
+            "unsupported"
+          ]
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "source_contributes_to_event"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "supporting_component_ids"
+            ],
+            "properties": {
+              "supporting_component_ids": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "source_contributes_to_component"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "supporting_component_ids"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "component_participates_in_event"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "supporting_component_ids"
+              ]
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "asserted"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "confidence"
+            ]
+          }
+        }
+      ]
+    },
+    "identifiability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "claim_id",
+        "target_kind",
+        "target_id",
+        "status",
+        "alternative_hypothesis_count"
+      ],
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_kind": {
+          "enum": [
+            "source",
+            "component",
+            "event",
+            "relation"
+          ]
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "unique",
+            "partially_identified",
+            "non_identifiable",
+            "not_estimable",
+            "out_of_domain"
+          ]
+        },
+        "alternative_hypothesis_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "evidence_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "unique"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alternative_hypothesis_count": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "enum": [
+                  "partially_identified",
+                  "non_identifiable"
+                ]
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "alternative_hypothesis_count": {
+                "minimum": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sources",
+        "components",
+        "events",
+        "relations",
+        "identifiability"
+      ],
+      "properties": {
+        "sources": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/source_node"
+          },
+          "maxItems": 10000
+        },
+        "components": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/component_node"
+          },
+          "maxItems": 10000
+        },
+        "events": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/event_node"
+          },
+          "maxItems": 10000
+        },
+        "relations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/relation"
+          },
+          "maxItems": 10000
+        },
+        "identifiability": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identifiability"
+          },
+          "maxItems": 10000
+        },
+        "intervention_receipt_sha256": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        }
+      }
+    },
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "case_id",
+        "source_audio_sha256",
+        "model_identity_sha256",
+        "analysis_manifest_sha256",
+        "graph",
+        "completion"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-017-prediction-v0.1"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model_identity_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "analysis_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "graph": {
+          "$ref": "#/$defs/graph"
+        },
+        "completion": {
+          "enum": [
+            "complete",
+            "partial",
+            "abstained"
+          ]
+        }
+      }
+    },
+    "reference": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "case_id",
+        "source_audio_sha256",
+        "annotation_manifest_sha256",
+        "graph"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-017-reference-v0.1"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "annotation_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "graph": {
+          "$ref": "#/$defs/graph"
+        }
+      }
+    }
+  }
+}

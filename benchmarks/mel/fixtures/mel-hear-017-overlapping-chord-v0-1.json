@@ -1,0 +1,370 @@
+{
+  "schema_version": "mel-hear-017-temporal-source-event-graph-v0.1",
+  "case": {
+    "schema_version": "mel-hear-017-case-v0.1",
+    "benchmark_id": "MEL-HEAR-017",
+    "benchmark_version": "0.1.0",
+    "case_id": "synthetic-overlapping-chord-001",
+    "split": "development",
+    "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "sample_rate_hz": 48000,
+    "channel_count": 2,
+    "sample_count": 48000,
+    "rights_manifest_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+    "authorized_evidence_manifest_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+  },
+  "prediction": {
+    "schema_version": "mel-hear-017-prediction-v0.1",
+    "case_id": "synthetic-overlapping-chord-001",
+    "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "model_identity_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "analysis_manifest_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "completion": "complete",
+    "graph": {
+      "sources": [
+        {
+          "source_id": "pred-source-a"
+        },
+        {
+          "source_id": "pred-source-b"
+        }
+      ],
+      "components": [
+        {
+          "component_id": "pred-component-1",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000,
+              "low_frequency_hz": 180,
+              "high_frequency_hz": 190
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 0.98
+        },
+        {
+          "component_id": "pred-component-2",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000,
+              "low_frequency_hz": 270,
+              "high_frequency_hz": 280
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 0.96
+        },
+        {
+          "component_id": "pred-component-3",
+          "support": [
+            {
+              "start_sample": 18000,
+              "end_sample": 36000,
+              "low_frequency_hz": 350,
+              "high_frequency_hz": 365
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 0.91
+        }
+      ],
+      "events": [
+        {
+          "event_id": "pred-event-chord",
+          "event_kind": "chord_attack",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 0.93
+        },
+        {
+          "event_id": "pred-event-tail",
+          "event_kind": "sustain",
+          "support": [
+            {
+              "start_sample": 18000,
+              "end_sample": 36000
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 0.86
+        }
+      ],
+      "relations": [
+        {
+          "relation_id": "p-r1",
+          "kind": "source_contributes_to_component",
+          "subject_id": "pred-source-a",
+          "object_id": "pred-component-1",
+          "disposition": "asserted",
+          "confidence": 0.98
+        },
+        {
+          "relation_id": "p-r2",
+          "kind": "source_contributes_to_component",
+          "subject_id": "pred-source-b",
+          "object_id": "pred-component-2",
+          "disposition": "asserted",
+          "confidence": 0.96
+        },
+        {
+          "relation_id": "p-r3",
+          "kind": "source_contributes_to_component",
+          "subject_id": "pred-source-b",
+          "object_id": "pred-component-3",
+          "disposition": "asserted",
+          "confidence": 0.91
+        },
+        {
+          "relation_id": "p-r4",
+          "kind": "component_participates_in_event",
+          "subject_id": "pred-component-1",
+          "object_id": "pred-event-chord",
+          "disposition": "asserted",
+          "confidence": 0.97
+        },
+        {
+          "relation_id": "p-r5",
+          "kind": "component_participates_in_event",
+          "subject_id": "pred-component-2",
+          "object_id": "pred-event-chord",
+          "disposition": "asserted",
+          "confidence": 0.95
+        },
+        {
+          "relation_id": "p-r6",
+          "kind": "component_participates_in_event",
+          "subject_id": "pred-component-3",
+          "object_id": "pred-event-tail",
+          "disposition": "asserted",
+          "confidence": 0.86
+        },
+        {
+          "relation_id": "p-r7",
+          "kind": "source_contributes_to_event",
+          "subject_id": "pred-source-a",
+          "object_id": "pred-event-chord",
+          "supporting_component_ids": [
+            "pred-component-1"
+          ],
+          "disposition": "asserted",
+          "confidence": 0.96
+        },
+        {
+          "relation_id": "p-r8",
+          "kind": "source_contributes_to_event",
+          "subject_id": "pred-source-b",
+          "object_id": "pred-event-chord",
+          "supporting_component_ids": [
+            "pred-component-2"
+          ],
+          "disposition": "asserted",
+          "confidence": 0.94
+        },
+        {
+          "relation_id": "p-r9",
+          "kind": "source_contributes_to_event",
+          "subject_id": "pred-source-b",
+          "object_id": "pred-event-tail",
+          "supporting_component_ids": [
+            "pred-component-3"
+          ],
+          "disposition": "asserted",
+          "confidence": 0.85
+        }
+      ],
+      "identifiability": [
+        {
+          "claim_id": "p-id1",
+          "target_kind": "event",
+          "target_id": "pred-event-chord",
+          "status": "unique",
+          "alternative_hypothesis_count": 0
+        }
+      ],
+      "intervention_receipt_sha256": []
+    }
+  },
+  "reference": {
+    "schema_version": "mel-hear-017-reference-v0.1",
+    "case_id": "synthetic-overlapping-chord-001",
+    "source_audio_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "annotation_manifest_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+    "graph": {
+      "sources": [
+        {
+          "source_id": "ref-piano-low"
+        },
+        {
+          "source_id": "ref-piano-high"
+        }
+      ],
+      "components": [
+        {
+          "component_id": "ref-atom-a",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000,
+              "low_frequency_hz": 180,
+              "high_frequency_hz": 190
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "component_id": "ref-atom-b",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000,
+              "low_frequency_hz": 270,
+              "high_frequency_hz": 280
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "component_id": "ref-atom-c",
+          "support": [
+            {
+              "start_sample": 18000,
+              "end_sample": 36000,
+              "low_frequency_hz": 350,
+              "high_frequency_hz": 365
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        }
+      ],
+      "events": [
+        {
+          "event_id": "ref-chord-event",
+          "event_kind": "chord_attack",
+          "support": [
+            {
+              "start_sample": 0,
+              "end_sample": 24000
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "event_id": "ref-sustain-event",
+          "event_kind": "sustain",
+          "support": [
+            {
+              "start_sample": 18000,
+              "end_sample": 36000
+            }
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        }
+      ],
+      "relations": [
+        {
+          "relation_id": "r-r1",
+          "kind": "source_contributes_to_component",
+          "subject_id": "ref-piano-low",
+          "object_id": "ref-atom-a",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r2",
+          "kind": "source_contributes_to_component",
+          "subject_id": "ref-piano-high",
+          "object_id": "ref-atom-b",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r3",
+          "kind": "source_contributes_to_component",
+          "subject_id": "ref-piano-high",
+          "object_id": "ref-atom-c",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r4",
+          "kind": "component_participates_in_event",
+          "subject_id": "ref-atom-a",
+          "object_id": "ref-chord-event",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r5",
+          "kind": "component_participates_in_event",
+          "subject_id": "ref-atom-b",
+          "object_id": "ref-chord-event",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r6",
+          "kind": "component_participates_in_event",
+          "subject_id": "ref-atom-c",
+          "object_id": "ref-sustain-event",
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r7",
+          "kind": "source_contributes_to_event",
+          "subject_id": "ref-piano-low",
+          "object_id": "ref-chord-event",
+          "supporting_component_ids": [
+            "ref-atom-a"
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r8",
+          "kind": "source_contributes_to_event",
+          "subject_id": "ref-piano-high",
+          "object_id": "ref-chord-event",
+          "supporting_component_ids": [
+            "ref-atom-b"
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        },
+        {
+          "relation_id": "r-r9",
+          "kind": "source_contributes_to_event",
+          "subject_id": "ref-piano-high",
+          "object_id": "ref-sustain-event",
+          "supporting_component_ids": [
+            "ref-atom-c"
+          ],
+          "disposition": "asserted",
+          "confidence": 1
+        }
+      ],
+      "identifiability": [
+        {
+          "claim_id": "r-id1",
+          "target_kind": "event",
+          "target_id": "ref-chord-event",
+          "status": "unique",
+          "alternative_hypothesis_count": 0
+        }
+      ],
+      "intervention_receipt_sha256": []
+    }
+  }
+}

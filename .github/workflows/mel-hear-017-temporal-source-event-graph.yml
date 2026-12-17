@@ -1,0 +1,42 @@
+name: MEL HEAR-017 temporal source-event graph evaluator
+
+on:
+  pull_request:
+    paths:
+      - "research/melothaea-temporal-source-event-graph-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-017-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-017-*.json"
+      - ".github/workflows/mel-hear-017-temporal-source-event-graph.yml"
+  push:
+    branches: [main]
+    paths:
+      - "research/melothaea-temporal-source-event-graph-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-017-*.schema.json"
+      - "benchmarks/mel/fixtures/mel-hear-017-*.json"
+      - ".github/workflows/mel-hear-017-temporal-source-event-graph.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evaluator-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: research/melothaea-temporal-source-event-graph-v0-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run evaluator tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
