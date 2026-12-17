@@ -57,3 +57,22 @@ For nested visible windows `A ⊆ B`, where the relevant first-return kernels ex
 ## 5. Time is not free
 
 The trace kernel describes the next visible state, compressing all hidden excursions. A system that only stores the reduced kernel can therefore lose the duration distribution and raw compute cost of those excursions. v0.1 records the expected raw return steps. Later work should add return-time distributions, tail bounds, and raw/visible memory and time accounting. Do not equate fewer visible transitions with lower total computational cost.
+
+
+## 6. Independent randomized exact-rational property run
+
+A separate standard-library Python oracle, `scripts/property_oracle.py`, generated 250 seeded row-stochastic rational kernels (3–8 states each). It checked direct-versus-nested trace composition, stochasticity, first-hit arrival probability, non-arrival mass, and conditional expected hitting durations. Run command:
+
+```bash
+python3 scripts/property_oracle.py
+```
+
+Observed output in the authoring environment:
+
+- PASS: 250 seeded exact-rational random kernels
+- PASS: direct trace equals nested trace in every generated case
+- PASS: stochasticity and first-hit mass conservation in every case
+- PASS: explicit non-arrival probability for a reachable closed class
+- seed = `0x52544C`
+
+These checks validate the independent mathematical oracle and fixtures. They do **not** substitute for compiling or running the Rust implementation.
