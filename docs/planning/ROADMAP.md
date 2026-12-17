@@ -198,8 +198,8 @@ Duration: 2-3 sessions
 
 #### 3.2 Skill Acquisition (Cerebellum)
 ```
-Location: src/brain/cerebellum.rs
-Duration: 2-3 sessions
+Status (2026-12-17): planned; implementation owner/path not yet established. The audited `src/brain/` module does not contain or export `cerebellum.rs`. See #14483 and `docs/research/SAS_TB_RUNTIME_OWNER_AUDIT_2026-12-17.md` for the current ownership map and integration plan.
+Duration: 2-3 sessions (estimate to be reassessed after the owner and safe execution boundary are selected)
 ```
 
 **Tasks:**
