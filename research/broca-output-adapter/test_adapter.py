@@ -117,13 +117,9 @@ class AdapterTests(unittest.TestCase):
             (root / "gold.jsonl").write_text(json.dumps(gold["case-1"]) + "\n", encoding="utf-8")
             (root / "propositions.jsonl").write_text(json.dumps(parsed["case-1"]) + "\n", encoding="utf-8")
             out = root / "adapted.json"
-            command = [
-                sys.executable, str(Path(__file__).with_name("adapt_broca_report.py")),
-                "--report", str(root / "report.json"),
-                "--gold", str(root / "gold.jsonl"),
-                "--propositions", str(root / "propositions.jsonl"),
-                "--decoder", "structured", "--out", str(out),
-            ]
+            command = [sys.executable, str(Path(__file__).with_name("adapt_broca_report.py")),
+                       "--report", str(root / "report.json"), "--gold", str(root / "gold.jsonl"),
+                       "--propositions", str(root / "propositions.jsonl"), "--decoder", "structured", "--out", str(out)]
             run = subprocess.run(command, capture_output=True, text=True, check=False)
             self.assertEqual(run.returncode, 0, run.stderr)
             result = json.loads(out.read_text(encoding="utf-8"))
