@@ -19,6 +19,8 @@ A single workspace with four synchronized views:
 - Show the raw process beside the traced first-return kernel.
 - Highlight each hidden excursion contribution to an effective edge.
 - Expose the matrix equation and solve diagnostics: residual, row-sum error, pivot/conditioning warning, and expected raw return steps.
+- Show the joint first-return kernel K(i,j,t): destination state conditioned on return duration.
+- Plot finite-horizon duration PMFs, survival/tail curves, and destination-conditioned waiting-time distributions; distinguish the exact computed horizon from the remaining tail mass.
 - Support exact rational display when fixtures are rational, plus floating-point precision controls.
 
 ### 3. Recursive hierarchy view
@@ -40,7 +42,7 @@ A single workspace with four synchronized views:
 
 ## Research panels
 
-- **Probability:** transition matrix, stationary distribution when well-defined, entropy/rates, return-time distribution.
+- **Probability:** transition matrix, stationary distribution when well-defined, entropy/rates, joint destination-duration kernel, return-time PMF, hazard/survival curves, and tail mass.
 - **Numerical health:** row sums, residual, pivot/condition estimate, floating-point precision, solver/backend.
 - **Policy rationale:** available alternatives, objective components, uncertainty decomposition, switching penalty, constraint rejections.
 - **Provenance:** model version, input digest, engine version, seed, fixture, and exact source/evidence links.
@@ -63,10 +65,12 @@ A trace result should be immutable and carry the input digest, selected indices/
 ## Acceptance gates for the first interactive prototype
 
 1. Selecting each of the three two-color windows reproduces the exact rational fixture.
-2. Hidden states and the hidden-excursion contribution are inspectable.
-3. The displayed matrix matches the engine output exactly to displayed precision.
-4. An invalid/non-transient hidden block produces a visible warning and no plausible-looking fabricated matrix.
-5. Raw-time and visible-time counters are both present.
-6. Replaying a fixed seed/model digest is deterministic.
-7. Keyboard navigation, labels, contrast, and non-color state cues are supported.
-8. Initial responsiveness target: p95 under 50 ms for local interaction at 500 visible graph nodes on a stated reference machine; publish actual measurements and do not treat this target as a result.
+2. Joint destination-duration probabilities sum to the marginal return-time PMF and preserve probability mass with an explicit tail.
+3. For irreducible fixtures, the stationary law of the trace equals the base stationary law restricted to the observer window and renormalized.
+4. Hidden states and the hidden-excursion contribution are inspectable.
+5. The displayed matrix matches the engine output exactly to displayed precision.
+6. An invalid/non-transient hidden block produces a visible warning and no plausible-looking fabricated matrix.
+7. Raw-time and visible-time counters are both present.
+8. Replaying a fixed seed/model digest is deterministic.
+9. Keyboard navigation, labels, contrast, and non-color state cues are supported.
+10. Initial responsiveness target: p95 under 50 ms for local interaction at 500 visible graph nodes on a stated reference machine; publish actual measurements and do not treat this target as a result.
