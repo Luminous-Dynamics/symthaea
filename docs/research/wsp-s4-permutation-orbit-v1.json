@@ -1,6 +1,6 @@
 {
   "schema_version": "wsp-s4-permutation-orbit-v1",
-  "status": "protocol_registered_exact_head_execution_pending",
+  "status": "protocol_contract_only",
   "owner_issue": 11392,
   "parent_pr": 10751,
   "test_path": "src/dynamics/cfc/weight_program_orbit_tests.rs",
