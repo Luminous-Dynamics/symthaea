@@ -135,6 +135,15 @@ class SkillLifecycleTests(unittest.TestCase):
         self.assertTrue(validate_skill_lifecycle(skill))
 
 
+
+    def test_qualified_skill_rejects_mismatched_ledger_subject_digest(self) -> None:
+        skill = valid_skill()
+        skill["capability_ledger_binding"]["subject_identity_sha256"] = "f" * 64
+        self.assertIn(
+            "capability ledger subject_identity_sha256 does not match the canonical subject identity",
+            validate_skill_lifecycle(skill),
+        )
+
     def test_qualified_skill_rejects_brier_above_ledger_policy(self) -> None:
         skill = valid_skill()
         skill["capability_ledger_binding"]["brier_score"] = 0.3
