@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "claim_digest": "sha256:claim-1",
+  "claim_profile_id": "urn:claim-profile:static-temperature",
+  "claim_class": "static_scalar_measurement",
+  "required_failure_modes": [
+    "measurement_value"
+  ],
+  "minimum_independent_origins": 2,
+  "supporting_origin_count": 2,
+  "independent_origin_count_lower_bound": 2,
+  "possible_independent_origin_count_upper_bound": 2,
+  "decision": "sufficient",
+  "independent_set": {
+    "selected_origin_ids": [
+      "origin-a",
+      "origin-b"
+    ],
+    "exact": true,
+    "explored_nodes": 7
+  },
+  "unresolved_origin_ids": [],
+  "per_mode_independent_origin_lower_bounds": {
+    "measurement_value": 2
+  },
+  "shared_dependencies": [],
+  "conflict_pairs": [],
+  "verified_edge_count": 2,
+  "unverified_edge_count": 0,
+  "out_of_scope_edge_count": 0,
+  "partially_resolved_edge_count": 0
+}
