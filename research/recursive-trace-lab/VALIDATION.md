@@ -100,3 +100,15 @@ Latest local execution output:
 - seed = `0x52544C`
 
 These are exact Python-oracle results; Rust compilation and Rust test execution remain unverified.
+
+
+## 8. Reachability-aware trace domain
+
+The Rust trace implementation now distinguishes all excluded states from the subset of hidden states that are reachable from at least one visible starting state.
+
+- An unreachable closed hidden class is pruned from the first-return linear solve because it cannot contribute to a visible excursion.
+- A reachable non-returning hidden class remains an error; the trace chain must not silently renormalize lost mass into a stochastic kernel.
+
+The exact-rational oracle includes a chain with two visible states and a third, unreachable absorbing hidden state. Tracing the visible pair leaves its transition matrix unchanged, with the unreachable hidden component excluded from the solve. The existing reachable absorbing-class negative control still fails closed.
+
+This is an important distinction between “some state outside the frame is non-transient” and “the selected observer process has a positive-probability non-return path.”
