@@ -256,6 +256,7 @@ pub enum SnapshotValidationError {
     UnsupportedSchemaVersion,
     EmptyField(&'static str),
     InvalidTimeInterval,
+    InvalidTimeWindow,
     InvalidEffort,
     InvalidDetectionProbability,
     DetectionProbabilityStatusMismatch,
@@ -440,6 +441,14 @@ pub fn validate_snapshot(
         || snapshot.time_window.interval_value <= 0.0
     {
         return Err(SnapshotValidationError::InvalidTimeInterval);
+    }
+    // v1 wire timestamps are canonical UTC RFC 3339 values ending in Z.
+    // Under that representation, lexical order is chronological order.
+    if !snapshot.time_window.start_utc.ends_with('Z')
+        || !snapshot.time_window.end_utc.ends_with('Z')
+        || snapshot.time_window.start_utc >= snapshot.time_window.end_utc
+    {
+        return Err(SnapshotValidationError::InvalidTimeWindow);
     }
 
     let effort = snapshot.survey.effort.value;
@@ -771,7 +780,7 @@ pub fn compare_snapshots(
             positive_after.insert(key.clone());
         }
         match (before_positive, after_positive) {
-            (true, true) => persistent.push((key, *before_edge, **after_edge)),
+            (true, true) => persistent.push((key, *before_edge, *after_edge)),
             (false, true) => gains += 1,
             (true, false) => losses += 1,
             (false, false) => both_not_detected += 1,
@@ -881,7 +890,7 @@ fn summarize_strength(
             };
         }
         if let Some(expected) = unit {
-            if expected != before.unit {
+            if expected != before.unit.as_str() {
                 return StrengthComparison::Unknown {
                     reason: StrengthUnknownReason::IncompatibleUnit,
                     persistent_edge_count: persistent.len(),
@@ -901,7 +910,7 @@ fn summarize_strength(
             normalization = Some(before.normalization);
         }
         if let Some(expected) = method {
-            if expected != before.method {
+            if expected != before.method.as_str() {
                 return StrengthComparison::Unknown {
                     reason: StrengthUnknownReason::IncompatibleMethod,
                     persistent_edge_count: persistent.len(),
@@ -1039,6 +1048,24 @@ mod tests {
                 protocol_version: "1".to_owned(),
             },
         }
+    }
+
+    #[test]
+    fn reversed_or_non_utc_time_window_is_rejected() {
+        let mut invalid = snapshot();
+        invalid.time_window.start_utc = "2026-11-01T00:00:00Z".to_owned();
+        invalid.time_window.end_utc = "2026-10-01T00:00:00Z".to_owned();
+        assert_eq!(
+            validate_snapshot(&invalid),
+            Err(SnapshotValidationError::InvalidTimeWindow)
+        );
+
+        invalid.time_window.start_utc = "2026-10-01T00:00:00+02:00".to_owned();
+        invalid.time_window.end_utc = "2026-10-02T00:00:00+02:00".to_owned();
+        assert_eq!(
+            validate_snapshot(&invalid),
+            Err(SnapshotValidationError::InvalidTimeWindow)
+        );
     }
 
     #[test]
