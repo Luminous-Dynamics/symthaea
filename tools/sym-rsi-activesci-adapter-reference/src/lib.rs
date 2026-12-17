@@ -12,9 +12,8 @@ pub use manifest::{
     CompatibilityManifestV0, ManifestValidationError, validate_compatibility_fixtures,
 };
 pub use query::{
-    AcquisitionMathEvidenceV1, AcquisitionSemantics, CandidateQueryV1,
-    IdentifiabilityDisposition, MechanismAdjudicationRefV1, MechanismForecast,
-    MechanismHypothesisRef, ObservationDisposition, ObservationReceiptV1,
-    ParameterConstraintV1, PermittedQueryOfferV1, PredictiveFitDisposition,
-    PredictedOutcomeV1, QueryKind, QueryParameterValueV1, QueryRegime, TaskDomain,
+    AcquisitionMathEvidenceV1, AcquisitionSemantics, CandidateQueryV1, IdentifiabilityDisposition,
+    MechanismAdjudicationRefV1, MechanismForecast, MechanismHypothesisRef, ObservationDisposition,
+    ObservationReceiptV1, ParameterConstraintV1, PermittedQueryOfferV1, PredictedOutcomeV1,
+    PredictiveFitDisposition, QueryKind, QueryParameterValueV1, QueryRegime, TaskDomain,
 };
