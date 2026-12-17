@@ -19,5 +19,6 @@ pub mod reflex;
 pub mod simulator;
 pub mod training;
 pub mod types;
+pub mod welfare_evidence;
 
 pub use types::*;
