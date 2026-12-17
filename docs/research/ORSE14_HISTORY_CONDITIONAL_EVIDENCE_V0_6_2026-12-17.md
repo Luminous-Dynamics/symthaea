@@ -59,3 +59,8 @@ The next implementation stages are:
 ## Claim ceiling
 
 This increment demonstrates a bounded conditional-evidence update and a synthetic anti-double-counting regression. It does **not** establish real-world likelihood calibration, causal identification, scientific discovery, production decision safety, consciousness, or superiority to state of the art. The eight Rust unit tests and Python reference are different checks; Python success does not substitute for Rust build/test/Clippy. A queued or skipped workflow is not a pass.
+
+
+## Versioned fixture corpus
+
+A language-neutral five-case JSONL corpus is now in `reference/history_dependence_v0_1/` with a versioned manifest and README. It covers deterministic duplicate evidence, shared-noise/common-mode dependence, conditionally independent complementary measurements, unmodeled history, and zero-likelihood observations. The independent Python test reads the corpus and checks both posterior known answers and the fail-closed cases. The corpus is a deterministic software benchmark fixture, not a real sensor dataset.
