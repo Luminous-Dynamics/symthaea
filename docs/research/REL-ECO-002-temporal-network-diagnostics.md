@@ -1,7 +1,7 @@
 # REL-ECO-002 — Temporal interaction-network snapshots and rewiring diagnostics
 
 **Version:** 1.0.0  
-**Status:** contract and synthetic fixtures proposed; comparator implementation not yet added  
+**Status:** v1.0 schema, synthetic oracle, and pure-std comparator implementation committed; compilation and full schema-engine validation outstanding  
 **Owner:** `symthaea-ecology`  
 **Parent:** #14502  
 **Depends on:** REL-ECO-001 interaction-observation schema v1.1 in the stacked base branch
@@ -36,11 +36,11 @@ Normative shape: `crates/domains/symthaea-ecology/schemas/temporal-network-snaps
 
 The schema binds identity/time, site/context, taxonomic rank/authority/version, network type/directionality/vocabulary, evidence class, protocol/version/method/effort, coverage, pair scope, node statuses, explicit edge assessments, strength semantics and source provenance. Timestamps are canonical fixed-width UTC `YYYY-MM-DDTHH:MM:SSZ` values at whole-second precision; the typed validator parses calendar validity and rejects reversed or non-UTC windows.
 
-The JSON Schema checks structure and evidence/status combinations. Semantic validation additionally checks unique taxon IDs and edge keys; no self-edges in v1.0; endpoint references; sampled participants for observed non-detections; detected participants for observed positive links; observed detection-process metadata; count/fraction consistency; pair identity; valid canonical UTC calendar timestamps and time-window ordering; and cross-snapshot comparability.
+The JSON Schema checks structure and evidence/status combinations. The implemented Rust semantic validator checks unique taxon IDs and edge keys; no self-edges in v1.0; endpoint references; sampled participants for observed non-detections; detected participants for observed positive links; observed detection-process metadata; count/fraction consistency; pair identity; valid canonical UTC calendar timestamps and time-window ordering. The comparator then applies cross-snapshot comparability gates.
 
 ## Comparison contract
 
-A future pure-std comparator returns a typed `Comparable(delta)` or `Incomparable(reason)`, not a score after a failed preflight.
+The pure-std implementation in `crates/domains/symthaea-ecology/src/temporal_network.rs` returns a typed `Result<TemporalNetworkDelta, ComparisonError>`; incompatible comparisons return `ComparisonError::Incomparable(reason)` rather than a score.
 
 ### Preflight
 
@@ -86,7 +86,7 @@ Recent literature distinguishes (a) topological from interaction-strength rewiri
 
 ## Non-goals
 
-No second ecology engine, extinction classifier, taxonomic authority, graph database, causal model, intervention recommender, field ingestion service or universal network-health score. This increment adds contracts and synthetic fixtures only; it establishes no biological or management efficacy.
+No second ecology engine, extinction classifier, taxonomic authority, graph database, causal model, intervention recommender, field ingestion service or universal network-health score. This increment includes a typed validation/comparison implementation and synthetic fixtures; it establishes no biological or management efficacy. The 21 Rust tests are authored but have not been compiled or run in the current environment.
 
 ## References
 
