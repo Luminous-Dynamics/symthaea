@@ -71,3 +71,8 @@ This reference proves only that the small, declared finite algorithm/oracle beha
 - Chain Theory's quantum ontology or its fine-structure-constant interpretation.
 
 Next gates: independently implement this exact reference in Rust; add at least six structurally distinct grammar families; add coefficient and parameter estimation only as a separately scored track; add heterogeneous and non-identifiable controls across all families; define matched baseline and compute budgets; then reproduce compatible external benchmarks under their original protocols. Keep public reference, sealed evaluator, and real-world scientific cases as separate tiers.
+
+
+## External baseline protocol
+
+See [SCI_GRAMMAR_001_EXTERNAL_BASELINES_V0_1.md](../../../docs/research/SCI_GRAMMAR_001_EXTERNAL_BASELINES_V0_1.md) for the comparison plan covering DiscoverPhysics, LLM-SRBench, Deliberate Evolution, EurekaBench, FrontierPhysics, PySR and independent/hierarchical baselines. No external runs or SOTA comparison have yet been performed.
