@@ -12,9 +12,52 @@ class MarsWorksiteAuditTests(unittest.TestCase):
     def setUp(self):
         self.manifest = json.loads(FIXTURE.read_text(encoding="utf-8"))
 
+    def accepted_survey_manifest(self):
+        manifest = copy.deepcopy(self.manifest)
+        manifest["platforms"][0]["capabilities"][0]["evidence_state"] = "qualified"
+        manifest["platforms"][0]["capabilities"][0]["evidence_ref"] = "capability-evidence-001"
+        manifest["tool_profiles"][0]["configuration_state"] = "qualified"
+        manifest["tool_profiles"][0]["calibration_state"] = "current"
+        task = manifest["tasks"][0]
+        task["execution_status"] = "independently_accepted"
+        task["accepted_output_ref"] = "accepted-output-001"
+        task["acceptance_evidence_ref"] = "acceptance-evidence-001"
+        manifest["events"].extend([
+            {"event_id":"event-005","sequence":5,"task_id":"survey-worksite","kind":"independent_observation","actor_id":"reference-instrument-01","subject_revision":"platform-r1","evidence_ref":"observation-evidence-001"},
+            {"event_id":"event-006","sequence":6,"task_id":"survey-worksite","kind":"inspection_result","actor_id":"inspection-station-a","subject_revision":"worksite-r1","evidence_ref":"inspection-evidence-001"},
+            {"event_id":"event-007","sequence":7,"task_id":"survey-worksite","kind":"independent_acceptance","actor_id":"independent-inspector","subject_revision":"worksite-r1","evidence_ref":"acceptance-evidence-001","verifier_org_id":"independent-lab","independence_attestation_ref":"attestation-001"}
+        ])
+        return manifest
+
     def assertFinding(self, manifest, expected):
         findings = audit_manifest(manifest)
         self.assertIn(expected, findings, findings)
+
+    def test_complete_independent_acceptance_chain_is_structurally_valid(self):
+        self.assertEqual(audit_manifest(self.accepted_survey_manifest()), [])
+
+    def test_acceptance_by_assigned_robot_is_rejected(self):
+        broken = self.accepted_survey_manifest()
+        event = next(e for e in broken["events"] if e["kind"] == "independent_acceptance")
+        event["actor_id"] = "scout-01"
+        self.assertFinding(broken, "acceptance_actor_is_assigned_platform:survey-worksite")
+
+    def test_acceptance_requires_verifier_and_independence_attestation(self):
+        broken = self.accepted_survey_manifest()
+        event = next(e for e in broken["events"] if e["kind"] == "independent_acceptance")
+        event["independence_attestation_ref"] = ""
+        self.assertFinding(broken, "acceptance_independence_attestation_missing:survey-worksite")
+
+    def test_acceptance_requires_ordered_observation_inspection_and_receipt(self):
+        broken = self.accepted_survey_manifest()
+        event = next(e for e in broken["events"] if e["kind"] == "independent_acceptance")
+        event["sequence"] = 2
+        self.assertFinding(broken, "accepted_task_event_order_invalid:survey-worksite")
+
+    def test_synthetic_task_cannot_claim_external_authority(self):
+        broken = copy.deepcopy(self.manifest)
+        broken["tasks"][0]["authority_state"] = "externally_pre_authorized"
+        self.assertFinding(broken, "synthetic_task_authority_state_invalid:survey-worksite")
 
     def test_frozen_synthetic_manifest_is_structurally_conformant(self):
         self.assertEqual(audit_manifest(self.manifest), [])
