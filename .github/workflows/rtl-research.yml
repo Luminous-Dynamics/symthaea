@@ -58,3 +58,6 @@ jobs:
 
       - name: Run compositional handoff transfer pilot
         run: python research/recursive-trace-lab/scripts/compositional_handoff_transfer.py --seeds 300
+
+      - name: Run closed-loop competence-gap pilot
+        run: python research/recursive-trace-lab/scripts/closed_loop_competence_gap.py --seeds 300 --out rtl-pilot-results
