@@ -1,0 +1,7 @@
+{
+  "device":{"controller_serial":"SYNTHETIC-A-CTRL-001","head_revision":"SYNTHETIC-HEAD-A-R3","firmware":"SYNTHETIC-FW-A-0.8","recipe_digest":"sha256:synthetic-a-recipe-digest-001"},
+  "event":{"event_id":"SYNTHETIC-A-EVENT-0001","timestamp":"2026-12-17T09:00:00.000Z"},
+  "telemetry":{"dc_bus_input_power_w":450.0,"dc_bus_input_power_uncertainty_w":2.0,"process_gas_flow_ml_min":2500.0,"process_gas_flow_uncertainty_ml_min":25.0,"status_code":"SYNTHETIC-OK","sample_counter":812},
+  "control":{"power_command_w":500.0,"operator_mode":"SYNTHETIC-AUTO"},
+  "vendor_extension":{"unmapped_flag":true,"opaque_token":"SYNTHETIC-DO-NOT-INTERPRET"}
+}
