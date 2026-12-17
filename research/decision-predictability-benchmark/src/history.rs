@@ -4,8 +4,8 @@
 //! It deliberately has no fallback to marginal likelihood multiplication.
 //! It does not change the existing CandidateEvaluator or grant action authority.
 
-use std::collections::{BTreeMap, BTreeSet};
 use crate::{ObservedSignal, StateModel};
+use std::collections::{BTreeMap, BTreeSet};
 
 const TOL: f64 = 1.0e-9;
 const MAX_STATES: usize = 256;
@@ -51,22 +51,59 @@ pub enum HistoryEvidenceError {
     TooManyOutcomeCells(usize),
     EmptyIdentifier(&'static str),
     DuplicateState(String),
-    DuplicateRow { channel_id: String, history_len: usize },
-    DuplicateOutcome { channel_id: String, outcome_id: String },
-    UnknownState { channel_id: String, outcome_id: String, state_id: String },
-    MissingStateProbability { channel_id: String, outcome_id: String, state_id: String },
-    InvalidProbability { field: String },
-    ProbabilityMassNotNormalized { channel_id: String, state_id: String },
-    TooManyOutcomes { channel_id: String, count: usize },
-    UnmodeledHistory { step: usize, channel_id: String, history_len: usize },
-    UnknownOutcome { step: usize, channel_id: String, outcome_id: String },
-    ZeroLikelihood { step: usize },
+    DuplicateRow {
+        channel_id: String,
+        history_len: usize,
+    },
+    DuplicateOutcome {
+        channel_id: String,
+        outcome_id: String,
+    },
+    UnknownState {
+        channel_id: String,
+        outcome_id: String,
+        state_id: String,
+    },
+    MissingStateProbability {
+        channel_id: String,
+        outcome_id: String,
+        state_id: String,
+    },
+    InvalidProbability {
+        field: String,
+    },
+    ProbabilityMassNotNormalized {
+        channel_id: String,
+        state_id: String,
+    },
+    TooManyOutcomes {
+        channel_id: String,
+        count: usize,
+    },
+    UnmodeledHistory {
+        step: usize,
+        channel_id: String,
+        history_len: usize,
+    },
+    UnknownOutcome {
+        step: usize,
+        channel_id: String,
+        outcome_id: String,
+    },
+    ZeroLikelihood {
+        step: usize,
+    },
     NumericalFailure(&'static str),
 }
 
 fn key(row: &HistoryConditionalRow) -> (String, Vec<(String, String)>) {
-    (row.channel_id.clone(), row.history_prefix.iter()
-        .map(|s| (s.channel_id.clone(), s.outcome_id.clone())).collect())
+    (
+        row.channel_id.clone(),
+        row.history_prefix
+            .iter()
+            .map(|s| (s.channel_id.clone(), s.outcome_id.clone()))
+            .collect(),
+    )
 }
 
 fn valid_probability(value: f64) -> bool {
@@ -83,9 +120,15 @@ impl std::error::Error for HistoryEvidenceError {}
 
 impl HistoryConditionalEvidenceModel {
     pub fn validate(&self, states: &[StateModel]) -> Result<(), HistoryEvidenceError> {
-        if states.is_empty() { return Err(HistoryEvidenceError::EmptyStates); }
-        if states.len() > MAX_STATES { return Err(HistoryEvidenceError::TooManyStates(states.len())); }
-        if self.rows.len() > MAX_ROWS { return Err(HistoryEvidenceError::TooManyRows(self.rows.len())); }
+        if states.is_empty() {
+            return Err(HistoryEvidenceError::EmptyStates);
+        }
+        if states.len() > MAX_STATES {
+            return Err(HistoryEvidenceError::TooManyStates(states.len()));
+        }
+        if self.rows.len() > MAX_ROWS {
+            return Err(HistoryEvidenceError::TooManyRows(self.rows.len()));
+        }
 
         let mut state_ids = BTreeSet::new();
         let mut prior_sum = 0.0;
@@ -104,7 +147,9 @@ impl HistoryConditionalEvidenceModel {
             prior_sum += state.prior_probability;
         }
         if !prior_sum.is_finite() || (prior_sum - 1.0).abs() > TOL {
-            return Err(HistoryEvidenceError::NumericalFailure("prior mass is not normalized"));
+            return Err(HistoryEvidenceError::NumericalFailure(
+                "prior mass is not normalized",
+            ));
         }
 
         let mut keys = BTreeSet::new();
@@ -115,7 +160,9 @@ impl HistoryConditionalEvidenceModel {
                 return Err(HistoryEvidenceError::EmptyIdentifier("channel"));
             }
             if row.history_prefix.len() > MAX_DEPTH {
-                return Err(HistoryEvidenceError::TooDeepHistory(row.history_prefix.len()));
+                return Err(HistoryEvidenceError::TooDeepHistory(
+                    row.history_prefix.len(),
+                ));
             }
             total_prefix_signals = total_prefix_signals
                 .checked_add(row.history_prefix.len())
@@ -173,15 +220,21 @@ impl HistoryConditionalEvidenceModel {
             for state in states {
                 let mut sum = 0.0;
                 for outcome in &row.outcomes {
-                    let p = outcome.probability_by_state.get(&state.state_id)
-                        .copied().ok_or_else(|| HistoryEvidenceError::MissingStateProbability {
+                    let p = outcome
+                        .probability_by_state
+                        .get(&state.state_id)
+                        .copied()
+                        .ok_or_else(|| HistoryEvidenceError::MissingStateProbability {
                             channel_id: row.channel_id.clone(),
                             outcome_id: outcome.outcome_id.clone(),
                             state_id: state.state_id.clone(),
                         })?;
                     if !valid_probability(p) {
                         return Err(HistoryEvidenceError::InvalidProbability {
-                            field: format!("{}.{}.{}", row.channel_id, outcome.outcome_id, state.state_id),
+                            field: format!(
+                                "{}.{}.{}",
+                                row.channel_id, outcome.outcome_id, state.state_id
+                            ),
                         });
                     }
                     sum += p;
@@ -221,14 +274,18 @@ pub fn posterior_after_history(
             return Err(HistoryEvidenceError::EmptyIdentifier("observed signal"));
         }
         let prefix = &observations[..step];
-        let row = model.rows.iter()
+        let row = model
+            .rows
+            .iter()
             .find(|r| r.channel_id == observed.channel_id && r.history_prefix.as_slice() == prefix)
             .ok_or_else(|| HistoryEvidenceError::UnmodeledHistory {
                 step,
                 channel_id: observed.channel_id.clone(),
                 history_len: prefix.len(),
             })?;
-        let outcome = row.outcomes.iter()
+        let outcome = row
+            .outcomes
+            .iter()
             .find(|o| o.outcome_id == observed.outcome_id)
             .ok_or_else(|| HistoryEvidenceError::UnknownOutcome {
                 step,
@@ -247,34 +304,58 @@ pub fn posterior_after_history(
         }
     }
 
-    let log_weights: BTreeMap<String, f64> = states.iter().map(|state| {
-        let prior_log = if state.prior_probability == 0.0 {
-            f64::NEG_INFINITY
-        } else {
-            state.prior_probability.ln()
-        };
-        (state.state_id.clone(), prior_log + log_likelihoods[&state.state_id])
-    }).collect();
+    let log_weights: BTreeMap<String, f64> = states
+        .iter()
+        .map(|state| {
+            let prior_log = if state.prior_probability == 0.0 {
+                f64::NEG_INFINITY
+            } else {
+                state.prior_probability.ln()
+            };
+            (
+                state.state_id.clone(),
+                prior_log + log_likelihoods[&state.state_id],
+            )
+        })
+        .collect();
 
-    let max_log_weight = log_weights.values().copied().filter(|v| v.is_finite())
+    let max_log_weight = log_weights
+        .values()
+        .copied()
+        .filter(|v| v.is_finite())
         .fold(f64::NEG_INFINITY, f64::max);
     if !max_log_weight.is_finite() {
         return Err(HistoryEvidenceError::ZeroLikelihood {
             step: observations.len().saturating_sub(1),
         });
     }
-    let scaled_sum: f64 = log_weights.values().filter(|v| v.is_finite())
-        .map(|v| (*v - max_log_weight).exp()).sum();
+    let scaled_sum: f64 = log_weights
+        .values()
+        .filter(|v| v.is_finite())
+        .map(|v| (*v - max_log_weight).exp())
+        .sum();
     if !scaled_sum.is_finite() || scaled_sum <= 0.0 {
-        return Err(HistoryEvidenceError::NumericalFailure("log-sum-exp normalization failed"));
+        return Err(HistoryEvidenceError::NumericalFailure(
+            "log-sum-exp normalization failed",
+        ));
     }
     let log_normalizer = max_log_weight + scaled_sum.ln();
-    let posterior_by_state = log_weights.iter().map(|(id, weight)| {
-        let p = if weight.is_finite() { (*weight - log_normalizer).exp() } else { 0.0 };
-        (id.clone(), p)
-    }).collect();
+    let posterior_by_state = log_weights
+        .iter()
+        .map(|(id, weight)| {
+            let p = if weight.is_finite() {
+                (*weight - log_normalizer).exp()
+            } else {
+                0.0
+            };
+            (id.clone(), p)
+        })
+        .collect();
 
-    Ok(HistoryPosterior { posterior_by_state, log_likelihood_by_state: log_likelihoods })
+    Ok(HistoryPosterior {
+        posterior_by_state,
+        log_likelihood_by_state: log_likelihoods,
+    })
 }
 
 #[cfg(test)]
@@ -283,12 +364,23 @@ mod tests {
 
     fn states() -> Vec<StateModel> {
         vec![
-            StateModel { state_id: "A".into(), prior_probability: 0.5, decision_loss: BTreeMap::new() },
-            StateModel { state_id: "B".into(), prior_probability: 0.5, decision_loss: BTreeMap::new() },
+            StateModel {
+                state_id: "A".into(),
+                prior_probability: 0.5,
+                decision_loss: BTreeMap::new(),
+            },
+            StateModel {
+                state_id: "B".into(),
+                prior_probability: 0.5,
+                decision_loss: BTreeMap::new(),
+            },
         ]
     }
     fn signal(channel: &str, outcome: &str) -> ObservedSignal {
-        ObservedSignal { channel_id: channel.into(), outcome_id: outcome.into() }
+        ObservedSignal {
+            channel_id: channel.into(),
+            outcome_id: outcome.into(),
+        }
     }
     fn outcome(id: &str, a: f64, b: f64) -> HistoryOutcomeLikelihood {
         HistoryOutcomeLikelihood {
@@ -300,17 +392,23 @@ mod tests {
     #[test]
     fn copied_report_does_not_double_count() {
         let first = signal("source", "positive");
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "source".into(), history_prefix: vec![],
-                outcomes: vec![outcome("positive", 0.9, 0.1), outcome("negative", 0.1, 0.9)],
-            },
-            HistoryConditionalRow {
-                channel_id: "mirror".into(), history_prefix: vec![first.clone()],
-                outcomes: vec![outcome("positive", 1.0, 1.0), outcome("negative", 0.0, 0.0)],
-            },
-        ]};
-        let posterior = posterior_after_history(&states(), &[first, signal("mirror", "positive")], &model).unwrap();
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![
+                HistoryConditionalRow {
+                    channel_id: "source".into(),
+                    history_prefix: vec![],
+                    outcomes: vec![outcome("positive", 0.9, 0.1), outcome("negative", 0.1, 0.9)],
+                },
+                HistoryConditionalRow {
+                    channel_id: "mirror".into(),
+                    history_prefix: vec![first.clone()],
+                    outcomes: vec![outcome("positive", 1.0, 1.0), outcome("negative", 0.0, 0.0)],
+                },
+            ],
+        };
+        let posterior =
+            posterior_after_history(&states(), &[first, signal("mirror", "positive")], &model)
+                .unwrap();
         assert!((posterior.posterior_by_state["A"] - 0.9).abs() < 1e-12);
         assert!((posterior.posterior_by_state["B"] - 0.1).abs() < 1e-12);
         let naive = 0.9_f64.powi(2) / (0.9_f64.powi(2) + 0.1_f64.powi(2));
@@ -320,61 +418,89 @@ mod tests {
     #[test]
     fn fresh_conditional_probe_updates_belief() {
         let first = signal("passive", "ambiguous");
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "passive".into(), history_prefix: vec![],
-                outcomes: vec![outcome("ambiguous", 1.0, 1.0)],
-            },
-            HistoryConditionalRow {
-                channel_id: "probe".into(), history_prefix: vec![first.clone()],
-                outcomes: vec![outcome("supports_A", 0.9, 0.1), outcome("supports_B", 0.1, 0.9)],
-            },
-        ]};
-        let posterior = posterior_after_history(&states(), &[first, signal("probe", "supports_A")], &model).unwrap();
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![
+                HistoryConditionalRow {
+                    channel_id: "passive".into(),
+                    history_prefix: vec![],
+                    outcomes: vec![outcome("ambiguous", 1.0, 1.0)],
+                },
+                HistoryConditionalRow {
+                    channel_id: "probe".into(),
+                    history_prefix: vec![first.clone()],
+                    outcomes: vec![
+                        outcome("supports_A", 0.9, 0.1),
+                        outcome("supports_B", 0.1, 0.9),
+                    ],
+                },
+            ],
+        };
+        let posterior =
+            posterior_after_history(&states(), &[first, signal("probe", "supports_A")], &model)
+                .unwrap();
         assert!((posterior.posterior_by_state["A"] - 0.9).abs() < 1e-12);
     }
 
     #[test]
     fn unmodeled_history_fails_closed() {
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "source".into(), history_prefix: vec![],
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![HistoryConditionalRow {
+                channel_id: "source".into(),
+                history_prefix: vec![],
                 outcomes: vec![outcome("positive", 0.9, 0.1), outcome("negative", 0.1, 0.9)],
-            },
-        ]};
-        let result = posterior_after_history(&states(), &[signal("source", "positive"), signal("mirror", "positive")], &model);
-        assert!(matches!(result, Err(HistoryEvidenceError::UnmodeledHistory { step: 1, .. })));
+            }],
+        };
+        let result = posterior_after_history(
+            &states(),
+            &[signal("source", "positive"), signal("mirror", "positive")],
+            &model,
+        );
+        assert!(matches!(
+            result,
+            Err(HistoryEvidenceError::UnmodeledHistory { step: 1, .. })
+        ));
     }
 
     #[test]
     fn duplicate_condition_is_rejected() {
         let row = HistoryConditionalRow {
-            channel_id: "source".into(), history_prefix: vec![],
+            channel_id: "source".into(),
+            history_prefix: vec![],
             outcomes: vec![outcome("positive", 0.9, 0.1), outcome("negative", 0.1, 0.9)],
         };
-        let model = HistoryConditionalEvidenceModel { rows: vec![row.clone(), row] };
-        assert!(matches!(model.validate(&states()), Err(HistoryEvidenceError::DuplicateRow { .. })));
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![row.clone(), row],
+        };
+        assert!(matches!(
+            model.validate(&states()),
+            Err(HistoryEvidenceError::DuplicateRow { .. })
+        ));
     }
 
     #[test]
     fn probability_mass_must_normalize() {
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "source".into(), history_prefix: vec![],
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![HistoryConditionalRow {
+                channel_id: "source".into(),
+                history_prefix: vec![],
                 outcomes: vec![outcome("positive", 0.9, 0.1), outcome("negative", 0.2, 0.8)],
-            },
-        ]};
-        assert!(matches!(model.validate(&states()), Err(HistoryEvidenceError::ProbabilityMassNotNormalized { .. })));
+            }],
+        };
+        assert!(matches!(
+            model.validate(&states()),
+            Err(HistoryEvidenceError::ProbabilityMassNotNormalized { .. })
+        ));
     }
 
     #[test]
     fn impossible_sequence_is_typed() {
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "source".into(), history_prefix: vec![],
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![HistoryConditionalRow {
+                channel_id: "source".into(),
+                history_prefix: vec![],
                 outcomes: vec![outcome("impossible", 0.0, 0.0), outcome("other", 1.0, 1.0)],
-            },
-        ]};
+            }],
+        };
         assert!(matches!(
             posterior_after_history(&states(), &[signal("source", "impossible")], &model),
             Err(HistoryEvidenceError::ZeroLikelihood { step: 0 })
@@ -385,16 +511,20 @@ mod tests {
     fn history_order_is_part_of_the_key() {
         let a = signal("a", "x");
         let b = signal("b", "y");
-        let model = HistoryConditionalEvidenceModel { rows: vec![
-            HistoryConditionalRow {
-                channel_id: "a".into(), history_prefix: vec![],
-                outcomes: vec![outcome("x", 1.0, 1.0)],
-            },
-            HistoryConditionalRow {
-                channel_id: "b".into(), history_prefix: vec![a.clone()],
-                outcomes: vec![outcome("y", 1.0, 1.0)],
-            },
-        ]};
+        let model = HistoryConditionalEvidenceModel {
+            rows: vec![
+                HistoryConditionalRow {
+                    channel_id: "a".into(),
+                    history_prefix: vec![],
+                    outcomes: vec![outcome("x", 1.0, 1.0)],
+                },
+                HistoryConditionalRow {
+                    channel_id: "b".into(),
+                    history_prefix: vec![a.clone()],
+                    outcomes: vec![outcome("y", 1.0, 1.0)],
+                },
+            ],
+        };
         assert!(posterior_after_history(&states(), &[a, b.clone()], &model).is_ok());
         assert!(matches!(
             posterior_after_history(&states(), &[b, signal("a", "x")], &model),
@@ -405,11 +535,13 @@ mod tests {
     #[test]
     fn long_histories_remain_stable_in_log_space() {
         let observations: Vec<_> = (0..700).map(|i| signal(&format!("s-{i}"), "yes")).collect();
-        let rows: Vec<_> = (0..700).map(|i| HistoryConditionalRow {
-            channel_id: format!("s-{i}"),
-            history_prefix: observations[..i].to_vec(),
-            outcomes: vec![outcome("yes", 0.01, 0.001), outcome("no", 0.99, 0.999)],
-        }).collect();
+        let rows: Vec<_> = (0..700)
+            .map(|i| HistoryConditionalRow {
+                channel_id: format!("s-{i}"),
+                history_prefix: observations[..i].to_vec(),
+                outcomes: vec![outcome("yes", 0.01, 0.001), outcome("no", 0.99, 0.999)],
+            })
+            .collect();
         let model = HistoryConditionalEvidenceModel { rows };
         let posterior = posterior_after_history(&states(), &observations, &model).unwrap();
         assert!(posterior.log_likelihood_by_state["A"].is_finite());
