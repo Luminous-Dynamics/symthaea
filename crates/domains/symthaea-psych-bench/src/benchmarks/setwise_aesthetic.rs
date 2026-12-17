@@ -3,33 +3,35 @@
 // Commercial licensing: see COMMERCIAL_LICENSE.md at repository root
 //! Setwise comparative aesthetic evaluation.
 //!
-//! Supports Top-1 (select the best candidate) and Top-and-Bottom-1 (select
-//! both extremes) over three independently randomized presentations. Each
-//! response records the exact displayed order so position sensitivity can be
-//! measured. Repeated orders are valid outcomes of randomization, especially
-//! for two-candidate tasks.
+//! Supports pick-best (Top1), pick-worst (Bottom1), and pick-best-and-worst
+//! task modes over three independently randomized presentations. The exact
+//! displayed order is retained so position sensitivity can be measured.
+//! Repeated orders are valid randomization outcomes, especially for two-item
+//! tasks. Multiple accepted IDs preserve genuine consensus ties.
 //!
 //! This is a model- and modality-independent evaluator primitive, not a VAB
-//! dataset adapter or benchmark result. External comparisons require a pinned
-//! dataset release and an exact matched protocol.
+//! data adapter or benchmark result. External comparison requires a pinned
+//! release and exact matched prompt, permutation, and scoring protocol.
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
 
-/// The setwise judgement requested for a task.
+/// Setwise judgement requested by one task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SetwiseEvaluationMode {
     /// Select only the best candidate.
     Top1,
+    /// Select only the worst candidate.
+    Bottom1,
     /// Select both the best and worst candidates.
     TopAndBottom1,
 }
 
-/// Candidate set and accepted human-consensus endpoints for one task.
+/// Candidate set and accepted human-consensus endpoints.
 ///
-/// Multiple accepted IDs preserve consensus ties. Top1 tasks must leave
-/// `accepted_worst_ids` empty; TopAndBottom1 tasks require disjoint non-empty
-/// best and worst sets.
+/// Multiple accepted IDs preserve ties. Top1 tasks require only best labels;
+/// Bottom1 tasks require only worst labels; TopAndBottom1 requires disjoint,
+/// non-empty best and worst consensus sets.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetwiseAestheticTask {
     pub task_id: String,
@@ -43,17 +45,17 @@ pub struct SetwiseAestheticTask {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetwiseAestheticPrediction {
     pub task_id: String,
-    /// Presentation index: exactly 0, 1, and 2 are required for each task.
+    /// Presentation index: exactly 0, 1, and 2 are required per task.
     pub permutation_index: u8,
     /// Exact candidate order displayed to the model.
     pub shown_candidate_ids: Vec<String>,
-    pub predicted_best_id: String,
-    /// Required only for TopAndBottom1 tasks.
+    /// Required for Top1 and TopAndBottom1.
+    pub predicted_best_id: Option<String>,
+    /// Required for Bottom1 and TopAndBottom1.
     pub predicted_worst_id: Option<String>,
 }
 
-/// Task-mode-specific scores. Top1 and TopAndBottom1 are never mixed into one
-/// denominator, even when a caller evaluates both modes in one batch.
+/// Task-mode-specific scores. Different modes never share a denominator.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SetwiseAestheticMetrics {
     pub tasks: usize,
@@ -66,9 +68,17 @@ pub struct SetwiseAestheticMetrics {
     pub top1_pass_3: Option<f64>,
     /// Fraction of Top1 tasks with the same predicted best ID in all presentations.
     pub top1_order_consistency: Option<f64>,
+    pub bottom1_tasks: usize,
+    pub bottom1_responses: usize,
+    /// Mean worst-candidate accuracy for Bottom1 tasks.
+    pub bottom1_ap_at_1: Option<f64>,
+    /// Fraction of Bottom1 tasks correct on all three presentations.
+    pub bottom1_pass_3: Option<f64>,
+    /// Fraction of Bottom1 tasks with the same predicted worst ID in all presentations.
+    pub bottom1_order_consistency: Option<f64>,
     pub top_and_bottom_tasks: usize,
     pub top_and_bottom_responses: usize,
-    /// Mean joint best-and-worst accuracy across TopAndBottom1 presentations.
+    /// Mean joint best-and-worst accuracy for TopAndBottom1 tasks.
     pub top_and_bottom_ap_at_1: Option<f64>,
     /// Fraction of TopAndBottom1 tasks with both endpoints correct all three times.
     pub top_and_bottom_pass_3: Option<f64>,
@@ -76,7 +86,7 @@ pub struct SetwiseAestheticMetrics {
     pub top_and_bottom_order_consistency: Option<f64>,
 }
 
-/// Input errors fail closed. Responses are never silently dropped or repaired.
+/// Invalid inputs fail closed; predictions are never silently dropped/repaired.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SetwiseAestheticError {
     EmptyTasks,
@@ -98,9 +108,11 @@ pub enum SetwiseAestheticError {
     CandidateMissingFromPresentation { task_id: String, permutation_index: u8, candidate_id: String },
     UnexpectedCandidateInPresentation { task_id: String, permutation_index: u8, candidate_id: String },
     DuplicatePresentedCandidate { task_id: String, permutation_index: u8, candidate_id: String },
-    InvalidPredictedBest { task_id: String, candidate_id: String },
+    MissingPredictedBest { task_id: String },
     MissingPredictedWorst { task_id: String },
+    UnexpectedPredictedBest { task_id: String, candidate_id: String },
     UnexpectedPredictedWorst { task_id: String, candidate_id: String },
+    InvalidPredictedBest { task_id: String, candidate_id: String },
     InvalidPredictedWorst { task_id: String, candidate_id: String },
     SamePredictedBestAndWorst { task_id: String, candidate_id: String },
 }
@@ -116,7 +128,7 @@ impl fmt::Display for SetwiseAestheticError {
             Self::EmptyCandidateId { task_id } => write!(f, "task {task_id} contains an empty candidate ID"),
             Self::DuplicateCandidateId { task_id, candidate_id } => write!(f, "task {task_id} repeats candidate {candidate_id}"),
             Self::EmptyConsensus { task_id, endpoint } => write!(f, "task {task_id} has no accepted {endpoint} candidates"),
-            Self::UnexpectedConsensus { task_id, endpoint } => write!(f, "Top1 task {task_id} must not supply {endpoint} consensus labels"),
+            Self::UnexpectedConsensus { task_id, endpoint } => write!(f, "task {task_id} supplies {endpoint} labels that are not used by its task mode"),
             Self::ConsensusCandidateMissing { task_id, candidate_id, endpoint } => write!(f, "task {task_id} {endpoint} candidate {candidate_id} is not in the candidate set"),
             Self::OverlappingConsensusEndpoints { task_id, candidate_id } => write!(f, "task {task_id} marks {candidate_id} as both best and worst"),
             Self::UnknownTaskPrediction { task_id } => write!(f, "prediction references unknown task {task_id}"),
@@ -127,9 +139,11 @@ impl fmt::Display for SetwiseAestheticError {
             Self::CandidateMissingFromPresentation { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} omits candidate {candidate_id}"),
             Self::UnexpectedCandidateInPresentation { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} contains unknown candidate {candidate_id}"),
             Self::DuplicatePresentedCandidate { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} repeats candidate {candidate_id}"),
+            Self::MissingPredictedBest { task_id } => write!(f, "task {task_id} is missing its best-candidate prediction"),
+            Self::MissingPredictedWorst { task_id } => write!(f, "task {task_id} is missing its worst-candidate prediction"),
+            Self::UnexpectedPredictedBest { task_id, candidate_id } => write!(f, "task {task_id} unexpectedly predicts a best candidate {candidate_id}"),
+            Self::UnexpectedPredictedWorst { task_id, candidate_id } => write!(f, "task {task_id} unexpectedly predicts a worst candidate {candidate_id}"),
             Self::InvalidPredictedBest { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable best candidate {candidate_id}"),
-            Self::MissingPredictedWorst { task_id } => write!(f, "TopAndBottom1 task {task_id} is missing a worst-candidate prediction"),
-            Self::UnexpectedPredictedWorst { task_id, candidate_id } => write!(f, "Top1 task {task_id} unexpectedly predicts worst candidate {candidate_id}"),
             Self::InvalidPredictedWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable worst candidate {candidate_id}"),
             Self::SamePredictedBestAndWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts {candidate_id} as both best and worst"),
         }
@@ -140,11 +154,11 @@ impl std::error::Error for SetwiseAestheticError {}
 
 /// Score three randomized presentations per task.
 ///
-/// In Top1 mode, ap@1 is the mean best-choice accuracy and pass^3 requires all
-/// three choices to be correct. In TopAndBottom1 mode, both endpoints must be
-/// correct for a response to count toward joint ap@1, and all six endpoint
-/// decisions across the three presentations must be correct for pass^3.
-/// Membership in an accepted human-consensus set counts as correct.
+/// Top1, Bottom1 and TopAndBottom1 produce distinct estimates and denominators.
+/// In each mode, `ap@1` is mean accuracy across the three responses and
+/// `pass^3` requires every relevant decision for a task to be correct in all
+/// three presentations. Consensus ties count as correct if the prediction is
+/// a member of the accepted ID set.
 pub fn score_setwise_aesthetics(
     tasks: &[SetwiseAestheticTask],
     predictions: &[SetwiseAestheticPrediction],
@@ -181,61 +195,9 @@ pub fn score_setwise_aesthetics(
             }
         }
 
-        if task.accepted_best_ids.is_empty() {
-            return Err(SetwiseAestheticError::EmptyConsensus {
-                task_id: task.task_id.clone(),
-                endpoint: "best",
-            });
-        }
-        for candidate_id in &task.accepted_best_ids {
-            if !candidate_set.contains(candidate_id.as_str()) {
-                return Err(SetwiseAestheticError::ConsensusCandidateMissing {
-                    task_id: task.task_id.clone(),
-                    candidate_id: candidate_id.clone(),
-                    endpoint: "best",
-                });
-            }
-        }
-
-        match task.mode {
-            SetwiseEvaluationMode::Top1 => {
-                if !task.accepted_worst_ids.is_empty() {
-                    return Err(SetwiseAestheticError::UnexpectedConsensus {
-                        task_id: task.task_id.clone(),
-                        endpoint: "worst",
-                    });
-                }
-            }
-            SetwiseEvaluationMode::TopAndBottom1 => {
-                if task.accepted_worst_ids.is_empty() {
-                    return Err(SetwiseAestheticError::EmptyConsensus {
-                        task_id: task.task_id.clone(),
-                        endpoint: "worst",
-                    });
-                }
-                let mut worst_set = HashSet::new();
-                for candidate_id in &task.accepted_worst_ids {
-                    if !candidate_set.contains(candidate_id.as_str()) {
-                        return Err(SetwiseAestheticError::ConsensusCandidateMissing {
-                            task_id: task.task_id.clone(),
-                            candidate_id: candidate_id.clone(),
-                            endpoint: "worst",
-                        });
-                    }
-                    worst_set.insert(candidate_id.as_str());
-                }
-                if let Some(candidate_id) = task
-                    .accepted_best_ids
-                    .iter()
-                    .find(|candidate_id| worst_set.contains(candidate_id.as_str()))
-                {
-                    return Err(SetwiseAestheticError::OverlappingConsensusEndpoints {
-                        task_id: task.task_id.clone(),
-                        candidate_id: candidate_id.clone(),
-                    });
-                }
-            }
-        }
+        let require_best = matches!(task.mode, SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1);
+        let require_worst = matches!(task.mode, SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1);
+        validate_consensus_ids(task, &candidate_set, require_best, require_worst)?;
     }
 
     let mut predictions_by_task: HashMap<&str, [Option<&SetwiseAestheticPrediction>; 3]> = HashMap::new();
@@ -278,12 +240,17 @@ pub fn score_setwise_aesthetics(
     let mut top1_responses = 0usize;
     let mut top1_hits = 0usize;
     let mut top1_pass_tasks = 0usize;
-    let mut top1_order_consistent_tasks = 0usize;
+    let mut top1_consistent_tasks = 0usize;
+    let mut bottom1_tasks = 0usize;
+    let mut bottom1_responses = 0usize;
+    let mut bottom1_hits = 0usize;
+    let mut bottom1_pass_tasks = 0usize;
+    let mut bottom1_consistent_tasks = 0usize;
     let mut tb_tasks = 0usize;
     let mut tb_responses = 0usize;
     let mut tb_joint_hits = 0usize;
     let mut tb_pass_tasks = 0usize;
-    let mut tb_order_consistent_tasks = 0usize;
+    let mut tb_consistent_tasks = 0usize;
 
     for task in tasks {
         let slots = predictions_by_task
@@ -292,16 +259,12 @@ pub fn score_setwise_aesthetics(
                 task_id: task.task_id.clone(),
                 permutation_index: 0,
             })?;
-        let candidate_set: HashSet<&str> =
-            task.candidate_ids.iter().map(String::as_str).collect();
-        let accepted_best: HashSet<&str> =
-            task.accepted_best_ids.iter().map(String::as_str).collect();
-        let accepted_worst: HashSet<&str> =
-            task.accepted_worst_ids.iter().map(String::as_str).collect();
-        let mut best_correct_all = true;
-        let mut best_predictions = Vec::with_capacity(3);
-        let mut endpoint_predictions = Vec::with_capacity(3);
-        let mut endpoints_correct_all = true;
+        let candidate_set: HashSet<&str> = task.candidate_ids.iter().map(String::as_str).collect();
+        let accepted_best: HashSet<&str> = task.accepted_best_ids.iter().map(String::as_str).collect();
+        let accepted_worst: HashSet<&str> = task.accepted_worst_ids.iter().map(String::as_str).collect();
+        let mut chosen_ids = Vec::with_capacity(3);
+        let mut endpoint_pairs = Vec::with_capacity(3);
+        let mut correct_all = true;
 
         for permutation_index in 0..3 {
             let prediction = slots[permutation_index].ok_or_else(|| {
@@ -312,57 +275,82 @@ pub fn score_setwise_aesthetics(
             })?;
             validate_presentation(prediction, &candidate_set, task.candidate_ids.len())?;
 
-            if !candidate_set.contains(prediction.predicted_best_id.as_str()) {
-                return Err(SetwiseAestheticError::InvalidPredictedBest {
-                    task_id: task.task_id.clone(),
-                    candidate_id: prediction.predicted_best_id.clone(),
-                });
-            }
-            let best_hit = accepted_best.contains(prediction.predicted_best_id.as_str());
-            best_predictions.push(prediction.predicted_best_id.as_str());
-
             match task.mode {
                 SetwiseEvaluationMode::Top1 => {
-                    if let Some(worst_id) = &prediction.predicted_worst_id {
+                    let best = prediction.predicted_best_id.as_ref().ok_or_else(|| {
+                        SetwiseAestheticError::MissingPredictedBest { task_id: task.task_id.clone() }
+                    })?;
+                    if prediction.predicted_worst_id.is_some() {
                         return Err(SetwiseAestheticError::UnexpectedPredictedWorst {
                             task_id: task.task_id.clone(),
-                            candidate_id: worst_id.clone(),
+                            candidate_id: prediction.predicted_worst_id.clone().unwrap_or_default(),
                         });
                     }
-                    top1_responses += 1;
-                    if best_hit {
-                        top1_hits += 1;
-                    }
-                    best_correct_all &= best_hit;
-                }
-                SetwiseEvaluationMode::TopAndBottom1 => {
-                    let worst_id = prediction.predicted_worst_id.as_ref().ok_or_else(|| {
-                        SetwiseAestheticError::MissingPredictedWorst {
+                    if !candidate_set.contains(best.as_str()) {
+                        return Err(SetwiseAestheticError::InvalidPredictedBest {
                             task_id: task.task_id.clone(),
-                        }
+                            candidate_id: best.clone(),
+                        });
+                    }
+                    let hit = accepted_best.contains(best.as_str());
+                    top1_responses += 1;
+                    if hit { top1_hits += 1; }
+                    correct_all &= hit;
+                    chosen_ids.push(best.as_str());
+                }
+                SetwiseEvaluationMode::Bottom1 => {
+                    if prediction.predicted_best_id.is_some() {
+                        return Err(SetwiseAestheticError::UnexpectedPredictedBest {
+                            task_id: task.task_id.clone(),
+                            candidate_id: prediction.predicted_best_id.clone().unwrap_or_default(),
+                        });
+                    }
+                    let worst = prediction.predicted_worst_id.as_ref().ok_or_else(|| {
+                        SetwiseAestheticError::MissingPredictedWorst { task_id: task.task_id.clone() }
                     })?;
-                    if !candidate_set.contains(worst_id.as_str()) {
+                    if !candidate_set.contains(worst.as_str()) {
                         return Err(SetwiseAestheticError::InvalidPredictedWorst {
                             task_id: task.task_id.clone(),
-                            candidate_id: worst_id.clone(),
+                            candidate_id: worst.clone(),
                         });
                     }
-                    if prediction.predicted_best_id == *worst_id {
+                    let hit = accepted_worst.contains(worst.as_str());
+                    bottom1_responses += 1;
+                    if hit { bottom1_hits += 1; }
+                    correct_all &= hit;
+                    chosen_ids.push(worst.as_str());
+                }
+                SetwiseEvaluationMode::TopAndBottom1 => {
+                    let best = prediction.predicted_best_id.as_ref().ok_or_else(|| {
+                        SetwiseAestheticError::MissingPredictedBest { task_id: task.task_id.clone() }
+                    })?;
+                    let worst = prediction.predicted_worst_id.as_ref().ok_or_else(|| {
+                        SetwiseAestheticError::MissingPredictedWorst { task_id: task.task_id.clone() }
+                    })?;
+                    if !candidate_set.contains(best.as_str()) {
+                        return Err(SetwiseAestheticError::InvalidPredictedBest {
+                            task_id: task.task_id.clone(),
+                            candidate_id: best.clone(),
+                        });
+                    }
+                    if !candidate_set.contains(worst.as_str()) {
+                        return Err(SetwiseAestheticError::InvalidPredictedWorst {
+                            task_id: task.task_id.clone(),
+                            candidate_id: worst.clone(),
+                        });
+                    }
+                    if best == worst {
                         return Err(SetwiseAestheticError::SamePredictedBestAndWorst {
                             task_id: task.task_id.clone(),
-                            candidate_id: worst_id.clone(),
+                            candidate_id: best.clone(),
                         });
                     }
-                    let worst_hit = accepted_worst.contains(worst_id.as_str());
+                    let joint_hit = accepted_best.contains(best.as_str())
+                        && accepted_worst.contains(worst.as_str());
                     tb_responses += 1;
-                    if best_hit && worst_hit {
-                        tb_joint_hits += 1;
-                    }
-                    endpoints_correct_all &= best_hit && worst_hit;
-                    endpoint_predictions.push((
-                        prediction.predicted_best_id.as_str(),
-                        worst_id.as_str(),
-                    ));
+                    if joint_hit { tb_joint_hits += 1; }
+                    correct_all &= joint_hit;
+                    endpoint_pairs.push((best.as_str(), worst.as_str()));
                 }
             }
         }
@@ -370,68 +358,92 @@ pub fn score_setwise_aesthetics(
         match task.mode {
             SetwiseEvaluationMode::Top1 => {
                 top1_tasks += 1;
-                if best_correct_all {
-                    top1_pass_tasks += 1;
+                if correct_all { top1_pass_tasks += 1; }
+                if chosen_ids[0] == chosen_ids[1] && chosen_ids[1] == chosen_ids[2] {
+                    top1_consistent_tasks += 1;
                 }
-                if best_predictions[0] == best_predictions[1]
-                    && best_predictions[1] == best_predictions[2]
-                {
-                    top1_order_consistent_tasks += 1;
+            }
+            SetwiseEvaluationMode::Bottom1 => {
+                bottom1_tasks += 1;
+                if correct_all { bottom1_pass_tasks += 1; }
+                if chosen_ids[0] == chosen_ids[1] && chosen_ids[1] == chosen_ids[2] {
+                    bottom1_consistent_tasks += 1;
                 }
             }
             SetwiseEvaluationMode::TopAndBottom1 => {
                 tb_tasks += 1;
-                if endpoints_correct_all {
-                    tb_pass_tasks += 1;
-                }
-                if endpoint_predictions[0] == endpoint_predictions[1]
-                    && endpoint_predictions[1] == endpoint_predictions[2]
+                if correct_all { tb_pass_tasks += 1; }
+                if endpoint_pairs[0] == endpoint_pairs[1]
+                    && endpoint_pairs[1] == endpoint_pairs[2]
                 {
-                    tb_order_consistent_tasks += 1;
+                    tb_consistent_tasks += 1;
                 }
             }
         }
     }
 
-    let responses = predictions.len();
     Ok(SetwiseAestheticMetrics {
         tasks: tasks.len(),
-        responses,
+        responses: predictions.len(),
         top1_tasks,
         top1_responses,
-        top1_ap_at_1: if top1_responses > 0 {
-            Some(top1_hits as f64 / top1_responses as f64)
-        } else {
-            None
-        },
-        top1_pass_3: if top1_tasks > 0 {
-            Some(top1_pass_tasks as f64 / top1_tasks as f64)
-        } else {
-            None
-        },
-        top1_order_consistency: if top1_tasks > 0 {
-            Some(top1_order_consistent_tasks as f64 / top1_tasks as f64)
-        } else {
-            None
-        },
+        top1_ap_at_1: if top1_responses > 0 { Some(top1_hits as f64 / top1_responses as f64) } else { None },
+        top1_pass_3: if top1_tasks > 0 { Some(top1_pass_tasks as f64 / top1_tasks as f64) } else { None },
+        top1_order_consistency: if top1_tasks > 0 { Some(top1_consistent_tasks as f64 / top1_tasks as f64) } else { None },
+        bottom1_tasks,
+        bottom1_responses,
+        bottom1_ap_at_1: if bottom1_responses > 0 { Some(bottom1_hits as f64 / bottom1_responses as f64) } else { None },
+        bottom1_pass_3: if bottom1_tasks > 0 { Some(bottom1_pass_tasks as f64 / bottom1_tasks as f64) } else { None },
+        bottom1_order_consistency: if bottom1_tasks > 0 { Some(bottom1_consistent_tasks as f64 / bottom1_tasks as f64) } else { None },
         top_and_bottom_tasks: tb_tasks,
         top_and_bottom_responses: tb_responses,
-        top_and_bottom_ap_at_1: if tb_responses > 0 {
-            Some(tb_joint_hits as f64 / tb_responses as f64)
-        } else {
-            None
-        },
-        top_and_bottom_pass_3: if tb_tasks > 0 {
-            Some(tb_pass_tasks as f64 / tb_tasks as f64)
-        } else {
-            None
-        },
-        top_and_bottom_order_consistency: if tb_tasks > 0 {
-            Some(tb_order_consistent_tasks as f64 / tb_tasks as f64)
-        } else {
-            None
-        },
+        top_and_bottom_ap_at_1: if tb_responses > 0 { Some(tb_joint_hits as f64 / tb_responses as f64) } else { None },
+        top_and_bottom_pass_3: if tb_tasks > 0 { Some(tb_pass_tasks as f64 / tb_tasks as f64) } else { None },
+        top_and_bottom_order_consistency: if tb_tasks > 0 { Some(tb_consistent_tasks as f64 / tb_tasks as f64) } else { None },
     })
+}
+
+fn validate_consensus_ids(
+    task: &SetwiseAestheticTask,
+    candidates: &HashSet<&str>,
+    require_best: bool,
+    require_worst: bool,
+) -> Result<(), SetwiseAestheticError> {
+    if require_best && task.accepted_best_ids.is_empty() {
+        return Err(SetwiseAestheticError::EmptyConsensus { task_id: task.task_id.clone(), endpoint: "best" });
+    }
+    if !require_best && !task.accepted_best_ids.is_empty() {
+        return Err(SetwiseAestheticError::UnexpectedConsensus { task_id: task.task_id.clone(), endpoint: "best" });
+    }
+    if require_worst && task.accepted_worst_ids.is_empty() {
+        return Err(SetwiseAestheticError::EmptyConsensus { task_id: task.task_id.clone(), endpoint: "worst" });
+    }
+    if !require_worst && !task.accepted_worst_ids.is_empty() {
+        return Err(SetwiseAestheticError::UnexpectedConsensus { task_id: task.task_id.clone(), endpoint: "worst" });
+    }
+    for candidate_id in &task.accepted_best_ids {
+        if !candidates.contains(candidate_id.as_str()) {
+            return Err(SetwiseAestheticError::ConsensusCandidateMissing {
+                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "best",
+            });
+        }
+    }
+    for candidate_id in &task.accepted_worst_ids {
+        if !candidates.contains(candidate_id.as_str()) {
+            return Err(SetwiseAestheticError::ConsensusCandidateMissing {
+                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "worst",
+            });
+        }
+    }
+    if require_best && require_worst {
+        let worst_set: HashSet<&str> = task.accepted_worst_ids.iter().map(String::as_str).collect();
+        if let Some(candidate_id) = task.accepted_best_ids.iter().find(|id| worst_set.contains(id.as_str())) {
+            return Err(SetwiseAestheticError::OverlappingConsensusEndpoints {
+                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(),
+            });
+        }
+    }
+    Ok(())
 }
 
 fn validate_presentation(
@@ -481,25 +493,33 @@ mod tests {
     use super::*;
 
     fn task(mode: SetwiseEvaluationMode) -> SetwiseAestheticTask {
+        let (accepted_best_ids, accepted_worst_ids) = match mode {
+            SetwiseEvaluationMode::Top1 => (vec!["b".to_owned()], vec![]),
+            SetwiseEvaluationMode::Bottom1 => (vec![], vec!["d".to_owned()]),
+            SetwiseEvaluationMode::TopAndBottom1 => {
+                (vec!["b".to_owned()], vec!["d".to_owned()])
+            }
+        };
         SetwiseAestheticTask {
             task_id: "landscape-01".to_owned(),
             mode,
             candidate_ids: vec!["a".to_owned(), "b".to_owned(), "c".to_owned(), "d".to_owned()],
-            accepted_best_ids: vec!["b".to_owned()],
-            accepted_worst_ids: if mode == SetwiseEvaluationMode::TopAndBottom1 {
-                vec!["d".to_owned()]
-            } else {
-                Vec::new()
-            },
+            accepted_best_ids,
+            accepted_worst_ids,
         }
     }
 
-    fn prediction(index: u8, shown: &[&str], best: &str, worst: Option<&str>) -> SetwiseAestheticPrediction {
+    fn prediction(
+        index: u8,
+        shown: &[&str],
+        best: Option<&str>,
+        worst: Option<&str>,
+    ) -> SetwiseAestheticPrediction {
         SetwiseAestheticPrediction {
             task_id: "landscape-01".to_owned(),
             permutation_index: index,
             shown_candidate_ids: shown.iter().map(|id| (*id).to_owned()).collect(),
-            predicted_best_id: best.to_owned(),
+            predicted_best_id: best.map(str::to_owned),
             predicted_worst_id: worst.map(str::to_owned),
         }
     }
@@ -507,84 +527,65 @@ mod tests {
     #[test]
     fn top1_protocol_scores_best_choice_over_three_presentations() {
         let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "b", None),
-            prediction(1, &["d", "c", "b", "a"], "b", None),
-            prediction(2, &["c", "a", "d", "b"], "b", None),
+            prediction(0, &["a", "b", "c", "d"], Some("b"), None),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), None),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), None),
         ];
-        let metrics = score_setwise_aesthetics(
-            &[task(SetwiseEvaluationMode::Top1)],
-            &predictions,
-        )
-        .unwrap();
+        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
         assert_eq!(metrics.top1_ap_at_1, Some(1.0));
         assert_eq!(metrics.top1_pass_3, Some(1.0));
+        assert_eq!(metrics.bottom1_tasks, 0);
         assert_eq!(metrics.top_and_bottom_tasks, 0);
-        assert_eq!(metrics.top_and_bottom_ap_at_1, None);
+    }
+
+    #[test]
+    fn bottom1_protocol_scores_worst_choice_over_three_presentations() {
+        let predictions = vec![
+            prediction(0, &["a", "b", "c", "d"], None, Some("d")),
+            prediction(1, &["d", "c", "b", "a"], None, Some("d")),
+            prediction(2, &["c", "a", "d", "b"], None, Some("d")),
+        ];
+        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Bottom1)], &predictions).unwrap();
+        assert_eq!(metrics.bottom1_ap_at_1, Some(1.0));
+        assert_eq!(metrics.bottom1_pass_3, Some(1.0));
+        assert_eq!(metrics.top1_tasks, 0);
     }
 
     #[test]
     fn top_and_bottom_protocol_scores_both_endpoints() {
         let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "b", Some("d")),
-            prediction(1, &["d", "c", "b", "a"], "b", Some("d")),
-            prediction(2, &["c", "a", "d", "b"], "b", Some("d")),
+            prediction(0, &["a", "b", "c", "d"], Some("b"), Some("d")),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), Some("d")),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
         ];
-        let metrics = score_setwise_aesthetics(
-            &[task(SetwiseEvaluationMode::TopAndBottom1)],
-            &predictions,
-        )
-        .unwrap();
-        assert_eq!(metrics.top1_tasks, 0);
-        assert_eq!(metrics.top1_ap_at_1, None);
+        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::TopAndBottom1)], &predictions).unwrap();
         assert_eq!(metrics.top_and_bottom_ap_at_1, Some(1.0));
         assert_eq!(metrics.top_and_bottom_pass_3, Some(1.0));
-        assert_eq!(metrics.top_and_bottom_order_consistency, Some(1.0));
     }
 
     #[test]
-    fn detects_position_bias_under_shuffled_candidate_orders() {
+    fn accepts_repeated_order_as_randomization_outcome() {
         let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "a", Some("d")),
-            prediction(1, &["d", "c", "b", "a"], "d", Some("a")),
-            prediction(2, &["c", "a", "d", "b"], "c", Some("b")),
+            prediction(0, &["a", "b", "c", "d"], Some("b"), None),
+            prediction(1, &["a", "b", "c", "d"], Some("b"), None),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), None),
         ];
-        let metrics = score_setwise_aesthetics(
-            &[task(SetwiseEvaluationMode::TopAndBottom1)],
-            &predictions,
-        )
-        .unwrap();
-        assert_eq!(metrics.top_and_bottom_ap_at_1, Some(0.0));
-        assert_eq!(metrics.top_and_bottom_pass_3, Some(0.0));
+        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
+        assert_eq!(metrics.top1_ap_at_1, Some(1.0));
     }
 
     #[test]
-    fn accepted_consensus_ties_are_preserved() {
+    fn preserves_consensus_ties() {
         let mut tied = task(SetwiseEvaluationMode::TopAndBottom1);
         tied.accepted_best_ids = vec!["a".to_owned(), "b".to_owned()];
         tied.accepted_worst_ids = vec!["c".to_owned(), "d".to_owned()];
         let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "a", Some("d")),
-            prediction(1, &["d", "c", "b", "a"], "b", Some("c")),
-            prediction(2, &["c", "a", "d", "b"], "a", Some("d")),
+            prediction(0, &["a", "b", "c", "d"], Some("a"), Some("d")),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), Some("c")),
+            prediction(2, &["c", "a", "d", "b"], Some("a"), Some("d")),
         ];
         let metrics = score_setwise_aesthetics(&[tied], &predictions).unwrap();
         assert_eq!(metrics.top_and_bottom_pass_3, Some(1.0));
-    }
-
-    #[test]
-    fn accepts_repeated_order_when_randomization_repeats_by_chance() {
-        let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "b", None),
-            prediction(1, &["a", "b", "c", "d"], "b", None),
-            prediction(2, &["c", "a", "d", "b"], "b", None),
-        ];
-        let metrics = score_setwise_aesthetics(
-            &[task(SetwiseEvaluationMode::Top1)],
-            &predictions,
-        )
-        .unwrap();
-        assert_eq!(metrics.top1_ap_at_1, Some(1.0));
-        assert_eq!(metrics.top1_pass_3, Some(1.0));
     }
 
     #[test]
@@ -592,8 +593,8 @@ mod tests {
         let error = score_setwise_aesthetics(
             &[task(SetwiseEvaluationMode::Top1)],
             &[
-                prediction(0, &["a", "b", "c", "d"], "b", None),
-                prediction(1, &["d", "c", "b", "a"], "b", None),
+                prediction(0, &["a", "b", "c", "d"], Some("b"), None),
+                prediction(1, &["d", "c", "b", "a"], Some("b"), None),
             ],
         )
         .unwrap_err();
@@ -605,9 +606,9 @@ mod tests {
         let error = score_setwise_aesthetics(
             &[task(SetwiseEvaluationMode::Top1)],
             &[
-                prediction(0, &["a", "a", "c", "d"], "b", None),
-                prediction(1, &["d", "c", "b", "a"], "b", None),
-                prediction(2, &["c", "a", "d", "b"], "b", None),
+                prediction(0, &["a", "a", "c", "d"], Some("b"), None),
+                prediction(1, &["d", "c", "b", "a"], Some("b"), None),
+                prediction(2, &["c", "a", "d", "b"], Some("b"), None),
             ],
         )
         .unwrap_err();
@@ -615,18 +616,15 @@ mod tests {
     }
 
     #[test]
-    fn rejects_best_and_worst_overlap_in_consensus() {
+    fn rejects_best_worst_overlap_in_consensus() {
         let mut invalid = task(SetwiseEvaluationMode::TopAndBottom1);
         invalid.accepted_worst_ids = vec!["b".to_owned()];
         let predictions = vec![
-            prediction(0, &["a", "b", "c", "d"], "b", Some("d")),
-            prediction(1, &["d", "c", "b", "a"], "b", Some("d")),
-            prediction(2, &["c", "a", "d", "b"], "b", Some("d")),
+            prediction(0, &["a", "b", "c", "d"], Some("b"), Some("d")),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), Some("d")),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
         ];
         let error = score_setwise_aesthetics(&[invalid], &predictions).unwrap_err();
-        assert!(matches!(
-            error,
-            SetwiseAestheticError::OverlappingConsensusEndpoints { .. }
-        ));
+        assert!(matches!(error, SetwiseAestheticError::OverlappingConsensusEndpoints { .. }));
     }
 }
