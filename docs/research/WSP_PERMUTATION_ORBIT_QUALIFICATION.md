@@ -29,6 +29,8 @@ The canonicalization path checks that the existing functional-signature alignmen
 - Exhaust all 24 elements of S4.
 - Six fixed input/elapsed-time probes and identical reset/forward semantics across arms.
 - Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest. Probe/evidence receipt IDs bind the source/candidate pair, probe corpus and permutation map; controls reuse the candidate receipt.
+- Pre-edit function-equivalence is explicitly checked for every permuted model against the source baseline before any WSP edit is materialized.
+- Pre-edit permutation output error < 5e-6 for all 24 transformations.
 - Transported edit output error < 5e-6 for all 24 transformations. Canonicalize-then-edit output error < 5e-6 for all 23 non-identity transformations; the identity element is already canonical and is tested by direct edit.
 - Raw-coordinate arm runs on all 18 transformations that move source coordinate 0; at least 12 must be non-equivalent.
 - Random matched-sparsity arm runs on all 24 transformations; at least 12 must be non-equivalent.
@@ -37,3 +39,6 @@ The canonicalization path checks that the existing functional-signature alignmen
 ## Claim ceiling and next work
 
 This is an exact small-orbit metamorphic test, not a performance or SOTA benchmark. It does not establish equivariance for residual, backbone, bidirectional, multi-layer or HDC-LTC topologies. The branch already has a separate two-layer canonicalization test. It does not establish causal repair, task-accuracy improvement, cross-checkpoint transfer, or deployment safety. Follow-up under #11392 should extend width 5/6 sampled orbits, tied/near-tied units, multi-group edits, multi-layer transport and independently authored held-out function probes.
+
+
+Machine-readable contract: `docs/research/wsp-s4-permutation-orbit-v1.json`. Its status is `protocol_registered_exact_head_execution_pending`; the JSON is a protocol contract, not an execution receipt.
