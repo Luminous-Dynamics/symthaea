@@ -5,9 +5,9 @@
 [![CI](https://github.com/Luminous-Dynamics/symthaea/actions/workflows/ci.yml/badge.svg)](https://github.com/Luminous-Dynamics/symthaea/actions)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/License-AGPL--3.0--or--later-blue.svg)](https://www.gnu.org/licenses/agpl-3.0)
 
-Symthaea combines hyperdimensional computing (HDC), closed-form liquid neural dynamics (CfC), consciousness-relevant measurement (IIT-inspired Φ, Butlin-indicator probes), and zero-knowledge proofs. **It does not claim to prove consciousness, and nothing below is a regulatory compliance certification.** What it does have: working ZK circuits over HDC's binary-field structure, measured against a prime-field baseline, and an internal research program that documents its own retractions — see the Evidence table below before trusting any specific number.
+Symthaea combines hyperdimensional computing (HDC), closed-form liquid neural dynamics (CfC), consciousness-relevant measurement (IIT-inspired Φ, Butlin-indicator probes), and zero-knowledge proofs. **It does not claim to prove consciousness, and nothing below is a regulatory compliance certification.** What it does have: working Binius proof circuits over HDC's binary-field structure, an internal proof-research programme, and an evidence ledger that distinguishes public reproduction from full-workspace/internal results — see the Evidence table below before trusting any specific number.
 
-[**Live Demo**](https://symthaea.luminousdynamics.io) | [**Paper**](papers/binius-hdc/) | [**Benchmarks**](papers/binius-hdc/reproduce.sh) | [**Honest Status**](docs/HONEST_STATUS.md)
+[**Live Demo**](https://symthaea.luminousdynamics.io) | [**Paper**](papers/theory-foundations/binius-hdc/) | [**Benchmarks**](papers/theory-foundations/binius-hdc/reproduce.sh) | [**Honest Status**](docs/HONEST_STATUS.md)
 
 ---
 
@@ -17,7 +17,7 @@ Symthaea combines hyperdimensional computing (HDC), closed-form liquid neural dy
 |-------|--------|----------|--------------|
 | HDC XOR binding (16,384 bits) | Binius proof measured internally; public Binius benchmark is reproducible | `crates/hdc-zkp-bench/` — real Binius proof; the same crate's Winterfell side is explicitly an analytic estimate | The public checkout does not include a Winterfell XOR AIR or a matched-scale Winterfell proof. Do not treat the estimate as measured SOTA comparison |
 | Health-value range proof (~34ms reported internally) | Internal full-workspace primitive; not reproducible from this public standalone checkout | Full `mycelix-zkp-core` proof backend is not included here; `stubs/mycelix-zkp-core` is a reduced standalone subset | **Not a HIPAA compliance certification.** A range proof is one building block; no accredited assessment of any system built on it has been performed |
-| Selective-disclosure age≥18 proof | Working cryptographic primitive | `papers/binius-hdc/` eIDAS-shaped demo | **Not an eIDAS 2.0-certified wallet or credential.** Demonstrates the primitive an eIDAS-compliant system would need, nothing more |
+| Selective-disclosure age≥18 proof | Working cryptographic primitive | `papers/theory-foundations/binius-hdc/` eIDAS-shaped demo | **Not an eIDAS 2.0-certified wallet or credential.** Demonstrates the primitive an eIDAS-compliant system would need, nothing more |
 | Butlin consciousness-indicator probes | Structural implementation, partially audited | Internal construct-validity re-check found only 4/12 probe rows survive; of those, one (`AE-2`) has real empirical support to date, and that result is explicitly scoped as "causally-supported internal wiring evidence," not functional capacity and not evidence of consciousness | **Not evidence the system is conscious.** Most of the original 12-row matrix did not hold up to its own re-audit |
 | Moral-reasoning benchmark (Hendrycks Ethics) | Internal benchmark, re-run and corrected | Canonical 2026-07-15 re-run on held-out test CSVs: 56.2% overall; only the `virtue` category (76.5%) is meaningfully above chance | An earlier 91.1%/94.5%/84.7% figure was **retracted as leakage-inflated** — if you see those numbers anywhere else in this repo's history, they are superseded |
 | Cognitive loop runs at ~31 Hz measured | Reproduced internally | Loop telemetry | Measured on one reference machine; not a real-time guarantee |
@@ -26,8 +26,8 @@ None of this is a claim of general intelligence, sentience, or legal/medical/fin
 
 ## What The ZKP Stack Demonstrates
 
-- **Healthcare attestation primitive** — Prove "patient vitals are in normal range" in ~34ms without revealing the actual values, via a ZK range proof. ([health-zkp](crates/mycelix-zkp-core/))
-- **Anonymous eligibility proof** — Prove "I'm eligible to vote" without revealing identity, with post-quantum Dilithium5 signatures. ([governance](crates/mycelix-zkp-core/src/consciousness.rs))
+- **Healthcare attestation (internal full-workspace prototype)** — A reported ~34ms ZK range-proof pipeline; its full proof backend is not included in this public standalone checkout. Not a HIPAA certification.
+- **Anonymous eligibility (internal prototype)** — Eligibility proof concepts with legacy Dilithium5 authentication; this is not a claim of FIPS 204 ML-DSA conformance or an independently reproducible public wallet.
 - **Selective credential disclosure** — Prove "age >= 18" via ZKP without revealing date of birth or nationality. ([eidas-shaped demo](papers/theory-foundations/binius-hdc/))
 - **Verified federated learning** — 16 participants submit encrypted gradients; aggregation proven correct in ~91ms. ([triple-stack](crates/hdc-zkp-bench/src/fl_triple_stack.rs))
 - **Verifiable search** — Prove search results were ranked per a stated formula, not manipulated. ([prism-zkp](papers/theory-foundations/binius-hdc/))
@@ -105,7 +105,7 @@ XOR binding — the core HDC operation — is native field addition in binary to
 |-------|------|-------|
 | `symthaea` | Main cognitive loop (4-phase: perceive → evolve → measure → act) | 7K+ |
 | `symthaea-core` | HDC vectors, CfC neurons, consciousness math | 3K+ |
-| `mycelix-zkp-core` | ZKP infrastructure: backends, circuits, Dilithium5, domain tags | 65+ |
+| `stubs/mycelix-zkp-core` | Standalone subset: DASTARK types, PoGQ simulation, legacy Dilithium5 module; full proof backends excluded | — |
 | `hdc-zkp-bench` | Binius benchmark circuits (XOR, bundling, CfC, FL, Hamming) | Benchmarks |
 | `symthaea-zkproof` | Consciousness attestation (RISC0) + cycle integrity | 23+ |
 | `symthaea-spore` | Browser WASM kernel (324 KB) | 183 |
@@ -131,8 +131,8 @@ XOR binding — the core HDC operation — is native field addition in binary to
 ### Reproducibility
 
 ```bash
-# Reproduce all ZKP benchmark results
-cd papers/binius-hdc && bash reproduce.sh
+# Reproduce the publicly available Binius benchmark subset
+bash papers/theory-foundations/binius-hdc/reproduce.sh --public
 
 # Run consciousness psych-bench
 cargo run --features psych_bench --example run_all_benchmarks
@@ -183,7 +183,7 @@ soft warning report.
 
 ### Key Research Claims
 
-- **256x constraint reduction** for HDC XOR binding in binary-field STARKs (measured, same scale)
+- **Zero non-linear constraints in the ideal HDC XOR relation** over binary fields; the public Binius circuit reports 256 structural equality constraints (measured)
 - **Zero encryption overhead** for federated learning (OTP + Binius share GF(2))
 - **694 KB Binius verifier** compiles to WASM (in-zome verification possible)
 - **4/12 Butlin indicator probes** survive an internal construct-validity re-check; only 1 has empirical support to date, explicitly scoped as internal causal-wiring evidence, not consciousness evidence
@@ -242,6 +242,6 @@ AGPL-3.0-or-later. Commercial licensing available — contact tristan.stoltz@evo
   title={Binary-Field STARKs for Hyperdimensional Computing},
   author={Stoltz, Tristan},
   year={2026},
-  note={Available at github.com/Luminous-Dynamics/symthaea/papers/binius-hdc}
+  note={Available at github.com/Luminous-Dynamics/symthaea/papers/theory-foundations/binius-hdc}
 }
 ```
