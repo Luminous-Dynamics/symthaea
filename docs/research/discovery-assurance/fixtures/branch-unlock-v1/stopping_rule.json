@@ -1,0 +1,15 @@
+{
+  "schema_version": "stopping-rule-v1",
+  "stop_when": [
+    "no feasible decision-improving action remains",
+    "decision is identified under the current hypothesis support",
+    "resource budget exhausted",
+    "deadline prevents another result"
+  ],
+  "abstain_when": [
+    "evidence is contradictory",
+    "hypotheses remain decision-relevant and unresolved",
+    "required evidence or authority is missing"
+  ],
+  "no_implicit_stop_success": true
+}
