@@ -61,6 +61,7 @@ def validate_pair(
         "wall_time_seconds": ("wall_seconds", "seconds"),
         "compute_seconds": ("compute_seconds", "seconds"),
         "tool_calls": ("tool_calls", "calls"),
+        "experiment_count": ("experiments", "experiments"),
         "tokens": ("model_tokens", "tokens"),
         "api_cost_usd": ("api_cost_usd", "USD"),
     }
