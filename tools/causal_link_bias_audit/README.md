@@ -73,3 +73,24 @@ For comparison, the paper's Eq. (24) product-window expression at mu=0.6, eta=0.
 - Both Table I discrepancies remain explicitly unresolved.
 
 Next gate: scale independent direct interval-emptiness Monte Carlo to the paper's density, separately increase run counts, compare the exact reported Table I statistic rather than assuming it is the raw root-link count, and reconcile the prose/table accounting against author code or data. Do not tune coefficients or silently relabel statistics to force a match.
+
+
+## High-density 1+1D direct interval-emptiness simulation
+
+A specialized null-coordinate detector makes the 1+1D root-link query scalable to the paper's density without evaluating all candidate/intermediate pairs. For null coordinates (u=t+x), (v=t-x), an event (p) is in the open interval ((0,q)) iff both (u_p<u_q) and (v_p<v_q). Sorting by (u) and maintaining the prefix minimum of (v) therefore gives a direct (O(N\log N)) interval-emptiness oracle. It does not use the analytic link probability as the link acceptance rule.
+
+Run command:
+
+```bash
+python direct_interval_mc_1d_fast.py --rho 128000 --T 1 --runs 500 --seed 20261220 --bootstrap-reps 3000 --out direct_interval_mc_1d_rho128000_runs500_seed20261220.json
+```
+
+Result: 500 independent sprinklings, 63,996,544 points in total (mean 127,993.088 per run), 6,491 root links. The observed mean is **12.982 links/run** (cluster-bootstrap 95% interval [12.704, 13.266]); the Eq. 9 independent integral is **13.03014**, a -0.369% difference. The link-weighted observed mean dimensionless proper time is **0.831674** (cluster-bootstrap 95% interval [0.814195, 0.849933]); the Eq. 17 value **0.844486** lies inside this interval.
+
+The local run completed in 9.8 seconds on the recorded development environment. This is a finite 1+1D simulation at the paper's density, not a d=2 or d=3 reproduction, not a multi-thousand-run reproduction, and not a continuum-limit result.
+
+The 1+1D raw root-link count is consistent with Eq. 9 and the paper's prose aggregate total/run count (65,953 / 5,000 = 13.1906) within the simulated interval. It is not consistent with the Table I mean-degree simulation value (10.191). This strengthens the need to reconcile what statistic Table I is reporting; it does not establish that the paper's underlying physical conclusion is false.
+
+Machine-readable compact summary: `direct_interval_mc_1d_rho128000_runs500_seed20261220_summary.json`. The unabridged per-run receipt can be regenerated with the command above; its SHA-256 is `3a5cee3e02bae25f61a6b348035ef775c2e3e9d5b4acdc15f58c41f9ee5efdc7`. Source SHA-256: `d7621f271b453f922a349a73f52dbd6b286ee4779875144f93f3623d6865e159`.
+
+Tests: `test_direct_interval_mc_1d_fast.py` checks parity with the Cartesian brute-force oracle over 100 seeded Poisson samples, Lorentz boost invariance, strict-u tie handling, empty/shape validation and deterministic receipts.
