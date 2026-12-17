@@ -2003,7 +2003,8 @@ mod policy_path_prefix_regression_tests {
 
     #[test]
     fn relative_pattern_does_not_match_sibling_with_same_textual_prefix() {
-        let sandbox = SandboxRoot::new(&format!("policy-prefix-{}", uuid::Uuid::new_v4())).unwrap();
+        let sandbox =
+            SandboxRoot::new(&format!("policy-prefix-{}", uuid::Uuid::new_v4())).unwrap();
         let allowed = sandbox.root().join("inputs").join("data.csv");
         let sibling = sandbox.root().join("inputs-private").join("secret.csv");
         let patterns = vec!["inputs".to_string()];
@@ -2017,7 +2018,8 @@ mod policy_path_prefix_regression_tests {
 
     #[test]
     fn absolute_double_star_pattern_keeps_subtree_semantics_without_sibling_match() {
-        let sandbox = SandboxRoot::new(&format!("policy-prefix-glob-{}", uuid::Uuid::new_v4())).unwrap();
+        let sandbox =
+            SandboxRoot::new(&format!("policy-prefix-glob-{}", uuid::Uuid::new_v4())).unwrap();
         let allowed = sandbox.root().join("inputs").join("data.csv");
         let sibling = sandbox.root().join("inputs-private").join("secret.csv");
         let patterns = vec![format!("{}/inputs/**", sandbox.root().display())];
