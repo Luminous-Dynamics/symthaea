@@ -117,3 +117,10 @@ Use the specifications in [`CLOSED_LOOP_FRAME_CONTROL.md`](CLOSED_LOOP_FRAME_CON
 3. **Controller-conditioned frame ablation:** fixed frame/fixed controller; adaptive frame; adaptive controller; adaptive frame plus controller-conditioned handoff; backward reachability; full attribution/update loop; oracle upper bounds.
 
 Required baselines now include H-JEPA's learned multiscale latent hierarchy, LAPA's closed-loop landing adaptation, FoBA's backward anchors, STAC, QSO, and online policy-wise free-energy abstraction.
+
+
+## J. Systems complexity and reachability
+
+Reachability preprocessing must not become the bottleneck before the trace solve. The Rust reference now uses queue-based forward traversal to find hidden states reachable from the selected window, and reverse traversal to find states that can reach a handoff target. On an adjacency-list implementation this is (O(|S|+|E|)); the current dense transition matrix still requires scanning each row, so its traversal is (O(|S|^2)) in the dense representation. The earlier repeated-convergence full-matrix scan could degrade to (O(|S|^3)) on long directed chains and has been removed.
+
+Benchmark both dense and sparse representations separately. Report preprocessing time as its own metric.
