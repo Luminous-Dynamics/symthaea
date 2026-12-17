@@ -161,6 +161,7 @@ def valid_receipt() -> dict:
         "cost_ledger": {
             "model_tokens": measured(8000, "tokens"),
             "tool_calls": measured(8, "calls"),
+            "experiments": measured(1, "experiments"),
             "compute_seconds": measured(45, "seconds"),
             "wall_seconds": measured(60, "seconds"),
             "energy_wh": unavailable("Wh"),
@@ -242,6 +243,7 @@ class DiscoveryContractSchemaTests(unittest.TestCase):
         instance["cost_ledger"] = {
             "model_tokens": {"status": "not_applicable", "unit": "tokens"},
             "tool_calls": {"status": "not_applicable", "unit": "calls"},
+            "experiments": {"status": "not_applicable", "unit": "experiments"},
             "compute_seconds": {"status": "not_applicable", "unit": "seconds"},
             "wall_seconds": {"status": "not_applicable", "unit": "seconds"},
             "energy_wh": {"status": "not_applicable", "unit": "Wh"},
