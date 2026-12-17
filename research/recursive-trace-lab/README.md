@@ -53,6 +53,7 @@ python3 scripts/verify_handoff_composition.py
 python3 scripts/compositional_handoff_transfer.py --seeds 500
 python3 scripts/closed_loop_competence_gap.py --seeds 500
 python3 scripts/competing_risks_handoff_benchmark.py --seed-start 20261218 --seeds 20 --attempts 800 --test-episodes 3000 --horizon 16 --out /tmp/rtl-competing-risks-results.json
+python3 scripts/risk_budgeted_frame_selection.py
 python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
 ```
@@ -90,6 +91,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [CLOSED_LOOP_COMPETENCE_PILOT.md](CLOSED_LOOP_COMPETENCE_PILOT.md): deployed-controller competence-gap pilot, flat-outcome baseline, and reproducible script at `scripts/closed_loop_competence_gap.py`.
 - [COMPOSITIONAL_HANDOFF_TRANSFER.md](COMPOSITIONAL_HANDOFF_TRANSFER.md): unpracticed route-composition transfer pilot and limitations.
 - [MULTI_DESTINATION_COMPETING_RISKS_PILOT.md](MULTI_DESTINATION_COMPETING_RISKS_PILOT.md): censored multi-target event-time, competing-risk, phase-type, and two-stage composition benchmark.
+- [RISK_BUDGETED_FRAME_PLANNING.md](RISK_BUDGETED_FRAME_PLANNING.md): chance-constrained frame/operator selection using composable TV-error and compute budgets.
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability, duration, and time-resolved censored distribution.
 - [HANDOFF_COMPOSITION.md](HANDOFF_COMPOSITION.md): sequential handoff composition theorem and error-budget contract.
