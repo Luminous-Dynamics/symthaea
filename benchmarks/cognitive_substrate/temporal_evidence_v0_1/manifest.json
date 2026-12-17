@@ -7,7 +7,7 @@
   "license": "See repository root license for source; fixture records are synthetic and contain no personal data.",
   "files": {
     "cases": "cases.jsonl",
-    "cases_sha256": "a460bb276d289c80a272ef95cc5d63bfc456129e80ecc535c87f22206fa3dd4c",
+    "cases_sha256": "064595d96476f585651da1d6137c3e5020dc817b06059235557a99bdb40d9b08",
     "hash_algorithm": "SHA-256 over exact UTF-8 bytes of cases.jsonl, including final newline."
   },
   "counts": {
