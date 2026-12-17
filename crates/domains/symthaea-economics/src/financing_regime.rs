@@ -68,7 +68,7 @@ pub enum FinancingRegimeDisposition {
     PonziFinanceCandidate,
     /// A known debt-service gap exists, but the required financing mechanism
     /// is not evidenced as a rollover/support dependence.
-    UnfundedDebtServiceShortfall,
+    CashFlowDebtServiceGap,
     NoDebtServiceExposure,
     Indeterminate,
     UnsupportedProfile,
@@ -249,10 +249,10 @@ fn support_amount_known(
 fn indeterminate_result(
     observation: &FinancingRegimeObservation,
     missing_coordinates: Vec<MissingFinancingCoordinate>,
-) -> FinancingRegimeResult {
+) -> Result<FinancingRegimeResult> {
     let (known_support, support_complete, _) =
-        support_amount_known(observation.interest_support).unwrap_or((0, false, false));
-    FinancingRegimeResult {
+        support_amount_known(observation.interest_support)?;
+    Ok(FinancingRegimeResult {
         classification_profile_id: observation.classification_profile_id.clone(),
         subject_ref: observation.subject_ref.clone(),
         subject_kind: observation.subject_kind,
@@ -273,7 +273,7 @@ fn indeterminate_result(
         interest_shortfall_minor: None,
         principal_shortfall_after_cash_flow_minor: None,
         missing_coordinates,
-    }
+    })
 }
 
 /// Classify one supported borrower under the explicitly named Minsky unit
@@ -301,14 +301,14 @@ pub fn classify_minsky_unit_cashflow(
     if observation.classification_profile_id != MINSKY_UNIT_CASHFLOW_PROFILE_V1
         || unsupported_pair(observation.subject_kind, observation.cash_flow_basis)
     {
-        let mut result = indeterminate_result(observation, Vec::new());
+        let mut result = indeterminate_result(observation, Vec::new())?;
         result.disposition = FinancingRegimeDisposition::UnsupportedProfile;
         return Ok(result);
     }
 
     let missing = missing_required(observation);
     if !missing.is_empty() {
-        return Ok(indeterminate_result(observation, missing));
+        return indeterminate_result(observation, missing);
     }
 
     let cash_flow = observation.available_cash_flow_minor.expect("checked above");
@@ -351,13 +351,13 @@ pub fn classify_minsky_unit_cashflow(
         (FinancingRegimeDisposition::NoDebtServiceExposure, Vec::new())
     } else if cash_after_total >= 0 {
         (FinancingRegimeDisposition::HedgeFinanceCandidate, Vec::new())
-    } else if cash_after_interest >= 0 {
+    } else if interest == 0 || cash_after_interest >= 0 {
         match observation.principal_refinanced_minor {
             Some(refinanced) if refinanced > 0 => {
                 (FinancingRegimeDisposition::SpeculativeFinanceCandidate, Vec::new())
             }
             Some(_) => (
-                FinancingRegimeDisposition::UnfundedDebtServiceShortfall,
+                FinancingRegimeDisposition::CashFlowDebtServiceGap,
                 Vec::new(),
             ),
             None => (
@@ -369,7 +369,7 @@ pub fn classify_minsky_unit_cashflow(
         (FinancingRegimeDisposition::PonziFinanceCandidate, Vec::new())
     } else if support_complete {
         (
-            FinancingRegimeDisposition::UnfundedDebtServiceShortfall,
+            FinancingRegimeDisposition::CashFlowDebtServiceGap,
             Vec::new(),
         )
     } else {
@@ -512,7 +512,7 @@ mod tests {
     fn interest_shortfall_without_non_operating_support_is_not_minsky_ponzi() {
         let observation = firm(40_000, 60_000, 10_000);
         let result = classify_minsky_unit_cashflow(&observation).unwrap();
-        assert_eq!(result.disposition, FinancingRegimeDisposition::UnfundedDebtServiceShortfall);
+        assert_eq!(result.disposition, FinancingRegimeDisposition::CashFlowDebtServiceGap);
     }
 
     #[test]
