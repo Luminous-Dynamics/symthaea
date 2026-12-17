@@ -1,0 +1,7 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-MULTI-SURFACE-PAW-001",
+  "changed_paths": [
+    "substrate.material_lot",
+    "seed.cultivar_lot"
+  ]
+}
