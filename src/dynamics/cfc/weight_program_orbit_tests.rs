@@ -10,6 +10,7 @@
 
 use super::*;
 use ndarray::Array1;
+use std::collections::HashSet;
 use symthaea_core::genesis::GenesisSeed;
 use symthaea_core::weight_space_program::{
     CfCWeightGroupId, WeightModelSnapshot, WeightProgram, WeightProgramOperation,
@@ -283,6 +284,7 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
     let mut raw_coordinate_mismatches = 0usize;
     let mut random_control_trials = 0usize;
     let mut random_control_mismatches = 0usize;
+    let mut candidate_evidence_receipts = HashSet::new();
 
     for (orbit_index, permutation) in permutations.iter().enumerate() {
         let permuted = make_permuted_network(&source, permutation);
@@ -307,6 +309,11 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             &candidate_signatures.probe_digest,
             permutation,
         );
+        assert!(candidate_evidence_receipts.insert(candidate_evidence_receipt.clone()),
+            "each orbit element must produce a distinct pair-and-permutation-bound evidence receipt");
+        if !identity {
+            assert_ne!(candidate_evidence_receipt, source_evidence_receipt);
+        }
         let transported_program = one_coordinate_edit(
             &permuted_snapshot, mapped_coordinate, delta, "fault:transported-source-unit-zero",
             &candidate_evidence_receipt);
@@ -394,10 +401,11 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
     assert!(raw_coordinate_mismatches >= 12,
         "raw coordinate reuse should fail on most nontrivial permutations");
     assert_eq!(random_control_trials, 24);
+    assert_eq!(candidate_evidence_receipts.len(), 24);
     assert!(random_control_mismatches >= 12,
         "matched-sparsity random edits should rarely reproduce the transported edit");
 
     println!(
-        "WSP-S4-ORBIT: permutations=24 transported={transported_successes} canonicalized={canonicalized_successes} raw_mismatches={raw_coordinate_mismatches}/{raw_coordinate_trials} random_mismatches={random_control_mismatches}/{random_control_trials} no_edit_distance={no_edit_distance:.8}"
+        "WSP-S4-ORBIT: permutations=24 transported={transported_successes} canonicalized={canonicalized_successes} receipts={} raw_mismatches={raw_coordinate_mismatches}/{raw_coordinate_trials} random_mismatches={random_control_mismatches}/{random_control_trials} no_edit_distance={no_edit_distance:.8}", candidate_evidence_receipts.len()
     );
 }
