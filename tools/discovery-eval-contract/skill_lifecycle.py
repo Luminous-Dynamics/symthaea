@@ -77,7 +77,7 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
         if held_out_count + transfer_count > resolved_count:
             errors.append("capability ledger held_out_count plus transfer_count exceeds resolved_count")
 
-    if lifecycle_state == "qualified":
+    if lifecycle_state == "Qualified":
         if verification_state != "verified":
             errors.append("qualified skill requires independent_verification.status=verified")
         verifier_id = verification.get("verifier_id")
@@ -109,10 +109,10 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
     if skill.get("lifecycle", {}).get("freshness_status") == "stale" and not stale_sources and not stale_dependencies:
         errors.append("stale skill requires at least one stale source or dependency marker")
 
-    if lifecycle_state == "suspended" and not skill.get("lifecycle", {}).get("revocation_records"):
+    if lifecycle_state == "Suspended" and not skill.get("lifecycle", {}).get("revocation_records"):
         errors.append("suspended skill requires at least one revocation record")
 
-    if verification_state == "revoked" and lifecycle_state not in ("suspended", "retired"):
+    if verification_state == "revoked" and lifecycle_state not in ("Suspended", "Retired"):
         errors.append("revoked verification requires suspended or retired lifecycle state")
 
     return sorted(set(errors))
