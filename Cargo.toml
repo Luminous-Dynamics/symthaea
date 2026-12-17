@@ -22,6 +22,10 @@ exclude = [
     "crates/core/nixward-web",
     # This directory only contains an empty historical examples placeholder, not a crate.
     "crates/core/symthaea",
+    # Placeholder directory with no Cargo manifest (tests only); not a workspace crate.
+    "crates/core/symthaea-iit",
+    # Source tree has not yet been given a Cargo manifest; keep it out of the crate glob.
+    "crates/core/symthaea-observation-attestation",
     "crates/core/symthaea-zkproof/methods",
     "crates/core/symthaea-zkproof/host",
     "crates/domains/symthaea-spore/fuzz",
