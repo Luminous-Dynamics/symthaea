@@ -24,6 +24,7 @@ pub enum TraceError {
     ProbabilityOutOfRange { row: usize, column: usize, value: f64 },
     RowNotStochastic { row: usize, sum: f64 },
     EmptyWindow,
+    EmptyHorizon,
     DuplicateWindowIndex { index: usize },
     WindowIndexOutOfBounds { index: usize, state_count: usize },
     NonTransientHiddenBlock { pivot: f64, threshold: f64 },
@@ -61,6 +62,7 @@ impl Display for TraceError {
                 write!(f, "transition row {row} sums to {sum}, not 1")
             }
             Self::EmptyWindow => write!(f, "observer window must contain at least one state"),
+            Self::EmptyHorizon => write!(f, "return-time horizon must be at least one transition"),
             Self::DuplicateWindowIndex { index } => {
                 write!(f, "observer window contains duplicate index {index}")
             }
@@ -296,6 +298,108 @@ where
                 max_linear_residual,
                 min_abs_pivot,
             },
+        })
+    }
+
+    /// Compute the first-return duration distribution for every state in a window.
+    ///
+    /// probabilities[i][t - 1] is Pr(T = t | X_0 = visible[i]), where T is
+    /// the number of raw transitions until the next return to the selected
+    /// window. tail_probability[i] is Pr(T > horizon). The window must be
+    /// a valid trace set (the hidden block must be transient).
+    ///
+    /// This exposes duration tails that a single expected-return-time value
+    /// cannot represent. The returned trace kernel remains the transition
+    /// distribution over visible states; this object describes the separate
+    /// raw-time process.
+    pub fn return_time_distribution(
+        &self,
+        visible: &[usize],
+        horizon: usize,
+    ) -> Result<ReturnTimeDistribution, TraceError> {
+        if horizon == 0 {
+            return Err(TraceError::EmptyHorizon);
+        }
+
+        let traced = self.trace(visible)?;
+        let hidden = traced.hidden_indices;
+        let m = visible.len();
+        let h = hidden.len();
+        let mut probabilities = vec![vec![0.0; horizon]; m];
+        let mut tail_probability = vec![0.0; m];
+
+        for i in 0..m {
+            let source = visible[i];
+
+            // T = 1: the first transition lands directly in the visible set.
+            probabilities[i][0] = visible
+                .iter()
+                .map(|&target| self.transitions[source][target])
+                .sum();
+
+            if h > 0 {
+                // After the first transition, this is the probability mass
+                // distributed over hidden states.
+                let mut hidden_mass: Vec<f64> = hidden
+                    .iter()
+                    .map(|&state| self.transitions[source][state])
+                    .collect();
+
+                for step in 2..=horizon {
+                    // Return on the final transition from hidden to visible.
+                    let hidden_to_visible: Vec<f64> = hidden
+                        .iter()
+                        .map(|&state| {
+                            visible
+                                .iter()
+                                .map(|&target| self.transitions[state][target])
+                                .sum()
+                        })
+                        .collect();
+                    probabilities[i][step - 1] = hidden_mass
+                        .iter()
+                        .zip(&hidden_to_visible)
+                        .map(|(mass, probability)| mass * probability)
+                        .sum();
+
+                    // Otherwise take another hidden-to-hidden transition.
+                    if step < horizon {
+                        let mut next_hidden_mass = vec![0.0; h];
+                        for from in 0..h {
+                            for to in 0..h {
+                                next_hidden_mass[to] += hidden_mass[from]
+                                    * self.transitions[hidden[from]][hidden[to]];
+                            }
+                        }
+                        hidden_mass = next_hidden_mass;
+                    }
+                }
+            }
+
+            let accumulated: f64 = probabilities[i].iter().sum();
+            let tail = 1.0 - accumulated;
+            if !tail.is_finite() || tail < -TRACE_TOLERANCE || tail > 1.0 + TRACE_TOLERANCE {
+                return Err(TraceError::InvalidComputedKernel {
+                    row: i,
+                    sum: accumulated,
+                    minimum_entry: probabilities[i]
+                        .iter()
+                        .copied()
+                        .fold(f64::INFINITY, f64::min),
+                    maximum_entry: probabilities[i]
+                        .iter()
+                        .copied()
+                        .fold(f64::NEG_INFINITY, f64::max),
+                });
+            }
+            tail_probability[i] = tail.max(0.0);
+        }
+
+        Ok(ReturnTimeDistribution {
+            visible_indices: visible.to_vec(),
+            horizon,
+            probabilities,
+            tail_probability,
         })
     }
 
@@ -593,6 +697,18 @@ pub struct FirstHitDiagnostics {
     pub min_abs_pivot: f64,
 }
 
+/// Finite-horizon distribution of raw transitions between visible returns.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ReturnTimeDistribution {
+    pub visible_indices: Vec<usize>,
+    /// Number of raw transitions represented by each row.
+    pub horizon: usize,
+    /// probabilities[i][t - 1] is Pr(T = t) from visible state i.
+    pub probabilities: Vec<Vec<f64>>,
+    /// Probability that the next visible return occurs after the requested horizon.
+    pub tail_probability: Vec<f64>,
+}
+
 /// First-hit handoff probabilities from every base-process state into a target window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirstHitResult<S> {
@@ -691,6 +807,38 @@ mod tests {
     fn rejects_non_stochastic_input() {
         let result = MarkovKernel::new(vec![0, 1], vec![vec![0.2, 0.2], vec![0.5, 0.5]]);
         assert!(matches!(result, Err(TraceError::RowNotStochastic { .. })));
+    }
+
+    #[test]
+    fn return_time_distribution_matches_color_chain_exact_fixture() {
+        let result = color_chain().return_time_distribution(&[0, 1], 4).unwrap();
+        assert!((result.probabilities[0][0] - 0.75).abs() < 1e-12);
+        assert!((result.probabilities[0][1] - 0.25).abs() < 1e-12);
+        assert!(result.probabilities[0][2].abs() < 1e-12);
+        assert!((result.probabilities[1][0] - 1.0).abs() < 1e-12);
+        assert!(result.tail_probability[0].abs() < 1e-12);
+        assert!(result.tail_probability[1].abs() < 1e-12);
+    }
+
+    #[test]
+    fn return_time_distribution_exposes_geometric_tail() {
+        let chain = MarkovKernel::new(
+            vec!["visible", "hidden"],
+            vec![vec![0.5, 0.5], vec![0.5, 0.5]],
+        ).unwrap();
+        let result = chain.return_time_distribution(&[0], 3).unwrap();
+        assert!((result.probabilities[0][0] - 0.5).abs() < 1e-12);
+        assert!((result.probabilities[0][1] - 0.25).abs() < 1e-12);
+        assert!((result.probabilities[0][2] - 0.125).abs() < 1e-12);
+        assert!((result.tail_probability[0] - 0.125).abs() < 1e-12);
+        let traced = chain.trace(&[0]).unwrap();
+        assert!((traced.expected_return_steps[0] - 2.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn return_time_distribution_rejects_zero_horizon() {
+        let result = color_chain().return_time_distribution(&[0, 1], 0);
+        assert!(matches!(result, Err(TraceError::EmptyHorizon)));
     }
 
     #[test]
