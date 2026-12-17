@@ -1,0 +1,43 @@
+name: Crypto Assurance Fixtures
+
+on:
+  push:
+    branches:
+      - research/ai-crypto-assurance-arena-2026-12-17
+  pull_request:
+    branches:
+      - main
+      - security/attestor-fail-closed-2026-12-17
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: crypto-assurance-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hdc-fixtures:
+    name: HDC attack-fixture integrity and reproductions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test assurance validator
+        run: python -m unittest discover -s tests -p 'test_crypto_assurance_validator.py' -v
+
+      - name: Validate manifest and quarantine receipt
+        run: python scripts/validate_crypto_assurance.py --preflight --json --receipt target/crypto-assurance-preflight.json
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Execute preserved attack demonstrations
+        run: bash scripts/run_hdc_crypto_attack_fixtures.sh
