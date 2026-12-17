@@ -10,6 +10,7 @@
 
 pub mod robust;
 pub mod sequential;
+pub mod bayesian_sequential;
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
