@@ -22,6 +22,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - validated finite row-stochastic kernels;
 - ordered observer-window selection;
 - first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
+- first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
 - expected raw return-step calculation using the same solve;
 - diagnostics for row-sum error, solve residual, and minimum pivot;
 - explicit failure on singular/non-transient hidden blocks;
@@ -60,9 +61,11 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
 - [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
+- [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability and duration equations.
 - [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
 - [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
+- [CURRENT_BASELINES_2026.md](CURRENT_BASELINES_2026.md): contemporary competitors and comparisons.
 - [CURRENT_BASELINES_2026.md](CURRENT_BASELINES_2026.md): contemporary competitors and suggested comparisons, dated 2026-12-17.
 
 ## Non-goals for v0.1
