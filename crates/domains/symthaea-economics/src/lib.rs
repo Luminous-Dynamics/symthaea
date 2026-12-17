@@ -11,11 +11,17 @@
 
 pub mod error;
 pub mod finance;
+pub mod financing_regime;
 pub mod game;
 pub mod inequality;
 pub mod market;
 
 pub use error::{EconomicsError, Result};
+pub use financing_regime::{
+    CashFlowBasis, FinancingRegimeDisposition, FinancingRegimeObservation, FinancingRegimeResult,
+    FinancingSubjectKind, InterestSupportEvidence, MissingFinancingCoordinate,
+    MINSKY_UNIT_CASHFLOW_PROFILE_V1, classify_minsky_unit_cashflow,
+};
 pub use finance::{
     AmortizationPeriod, IrrAnalysis, IrrOptions, IrrStatus, amortization_schedule, annuity_payment,
     compound_interest, effective_annual_rate, future_value, irr, irr_analysis, mirr,
