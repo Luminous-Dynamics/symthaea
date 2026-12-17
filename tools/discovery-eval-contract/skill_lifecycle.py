@@ -62,9 +62,24 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
         if item.get("status") in _STALE_DEPENDENCY_STATES
     ]
 
-    if lifecycle_state == "trusted":
+    ledger_binding = skill.get("capability_ledger_binding", {})
+    if ledger_binding:
+        first_sequence = ledger_binding.get("first_event_sequence", 0)
+        last_sequence = ledger_binding.get("last_event_sequence", 0)
+        forecast_count = ledger_binding.get("forecast_count", 0)
+        resolved_count = ledger_binding.get("resolved_count", 0)
+        held_out_count = ledger_binding.get("held_out_count", 0)
+        transfer_count = ledger_binding.get("transfer_count", 0)
+        if last_sequence < first_sequence:
+            errors.append("capability ledger last_event_sequence precedes first_event_sequence")
+        if resolved_count > forecast_count:
+            errors.append("capability ledger resolved_count exceeds forecast_count")
+        if held_out_count + transfer_count > resolved_count:
+            errors.append("capability ledger held_out_count plus transfer_count exceeds resolved_count")
+
+    if lifecycle_state == "qualified":
         if verification_state != "verified":
-            errors.append("trusted skill requires independent_verification.status=verified")
+            errors.append("qualified skill requires independent_verification.status=verified")
         verifier_id = verification.get("verifier_id")
         if verifier_id and issuer_id and verifier_id == issuer_id:
             errors.append("trusted skill verifier_id must differ from issuer.principal_id")
@@ -85,13 +100,13 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
         if verification_state != "verified":
             errors.append("trusted skill cannot use unverified, failed or revoked verification state")
 
-    if lifecycle_state == "stale" and not stale_sources and not stale_dependencies:
+    if skill.get("lifecycle", {}).get("freshness_status") == "stale" and not stale_sources and not stale_dependencies:
         errors.append("stale skill requires at least one stale source or dependency marker")
 
-    if lifecycle_state == "revoked" and not skill.get("lifecycle", {}).get("revocation_records"):
+    if lifecycle_state == "suspended" and not skill.get("lifecycle", {}).get("revocation_records"):
         errors.append("revoked skill requires at least one revocation record")
 
-    if verification_state == "revoked" and lifecycle_state not in ("revoked", "quarantined", "superseded"):
+    if verification_state == "revoked" and lifecycle_state not in ("suspended", "retired"):
         errors.append("revoked verification requires revoked, quarantined or superseded lifecycle state")
 
     return sorted(set(errors))
