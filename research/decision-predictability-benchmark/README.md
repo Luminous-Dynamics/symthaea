@@ -1,6 +1,6 @@
 # Decision-Relevant Predictability Benchmark
 
-**Status:** executable finite-world Bayesian and prior-free robust decision-value evaluator; broader chaotic-systems benchmark remains a protocol proposal.
+**Status:** executable finite-world one-step Bayesian and prior-free robust evaluators, plus an experimental finite-horizon prior-free and Bayesian sequential policy reference; broader chaotic-systems benchmark remains a protocol proposal.
 
 Parent research protocol: [issue #12546](https://github.com/Luminous-Dynamics/symthaea/issues/12546).
 
@@ -107,3 +107,37 @@ Before this becomes the complete #12546 benchmark:
 Resource dimensions are comparable only when units, measurement boundaries, hardware and workloads match. This crate does not measure physical energy or hardware performance. Expected information gain about hidden state is reported separately from EVSI; a probe can reduce entropy without changing the optimal decision. The prior-free robust module is a different estimand again: it reports a guaranteed worst-case loss reduction over declared outcome-support sets, not an expectation.
 
 No output from this crate establishes SOTA, physical reliability, causal reconstruction or consciousness.
+
+
+
+## Experimental Bayesian sequential policy oracle
+
+The new `src/bayesian_sequential.rs` module adds a separate finite-horizon Bayesian evaluator, tracked as a follow-up to [#13567](https://github.com/Luminous-Dynamics/symthaea/issues/13567) and stacked on the prior-free sequential implementation in [PR #13571](https://github.com/Luminous-Dynamics/symthaea/pull/13571).
+
+It provides:
+- A normalized caller-supplied prior over finite hidden states and per-action outcome likelihoods (P(o \\mid s,a)), with each action's outcome probabilities summing to one separately for every state.
+- A bounded backward recursion that compares stopping now against every legal, on-budget, on-time action and its branch-specific continuation.
+- Posterior updates after each public outcome and distinct protocol states for branch-specific legal follow-up actions.
+- Component-wise integer resource budgets, explicit result delays and a finite action horizon. Resource units are not scalarized into terminal task loss.
+- A complete evaluator-side contingent policy tree, terminal paths, path probabilities, terminal posterior/decision/loss and branch-specific resource usage.
+- Expected terminal Bayes risk, no-acquisition Bayes risk and gross EVSI as separate fields. Gross EVSI excludes experiment cost; the resource vector reports cost separately.
+- Deterministic lexicographic decision/action/outcome ordering and fail-closed validation for malformed priors, likelihood normalization, decision-loss maps, protocol references and resource dimensions.
+
+The Bayesian evaluator and `src/sequential.rs` prior-free minimax evaluator are intentionally separate:
+- Use the Bayesian module only when prior probabilities and outcome likelihoods are defensible for the declared scope.
+- Use the prior-free module when only set-valued state/outcome support is warranted.
+- Do not pool EVSI, mutual information, prior-free worst-case loss reduction, CVaR regret or utility into one score.
+
+### Known-answer controls
+
+The Bayesian module includes:
+- A noisy one-step diagnostic with prior Bayes risk 0.50, posterior expected terminal loss 0.15 and gross EVSI 0.35.
+- A two-stage branch-unlock case: action B reveals which of C0/C1 is legal; the selected follow-up identifies one of four equally likely states. Expected terminal loss is 0.0, gross EVSI is 0.75, expected experiment use is 2, and expected compute use is 0.5.
+- A high-entropy but decision-irrelevant action that must not be selected.
+- Invalid prior and likelihood-mass controls.
+- A budget/deadline control where an informative first observation remains useful even when its follow-up is too late.
+- A separately written exhaustive enumeration of every stop/one-step-action policy for a tiny one-step world, checked against the dynamic-programming result.
+
+The branch-unlock fixture is a hand-enumerated finite known answer. The Bayesian module does not yet include a separate exhaustive multi-step policy-tree enumerator or a broad generated-world DP cross-check; these remain follow-on qualification work.
+
+**Qualification status:** source and tests are committed to a stacked draft branch. Do not regard the Rust code as qualified until the exact branch-head Rust 1.96 formatting, locked tests and strict Clippy workflow pass. No empirical benchmark, scientific discovery, external SOTA result, calibrated real-world prior/likelihood or experiment execution is claimed.
