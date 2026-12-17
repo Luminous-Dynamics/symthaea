@@ -229,6 +229,9 @@ def audit_manifest(manifest: Mapping[str, Any]) -> list[str]:
     # Controller-visible observations and evaluator-only oracle are disjoint lists.
     observation_tasks = {obs.get("task_id") for obs in observations.values()}
     oracle_tasks = {truth.get("task_id") for truth in oracle.values()}
+    for observation_id, observation in observations.items():
+        if "evaluator_truth_ref" in observation:
+            findings.add(f"evaluator_truth_leaked_to_controller_observation:{observation_id}")
     if not observation_tasks.issubset(tasks):
         findings.add("observation_task_missing")
     if not oracle_tasks.issubset(tasks):
