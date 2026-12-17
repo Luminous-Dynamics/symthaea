@@ -240,10 +240,22 @@ impl TypedDependencyAssessment {
             }
         }
 
+        if self.per_mode_independent_origin_lower_bounds.len()
+            != self.required_failure_modes.len()
+        {
+            return Err(TypedDependencyProfileError::InvalidPerModeLowerBound);
+        }
         for (mode, lower) in &self.per_mode_independent_origin_lower_bounds {
             if !self.required_failure_modes.contains(mode) || *lower > self.supporting_origin_count {
                 return Err(TypedDependencyProfileError::InvalidPerModeLowerBound);
             }
+        }
+        if self
+            .unresolved_origin_ids
+            .iter()
+            .any(|origin| selected.contains(origin.as_str()))
+        {
+            return Err(TypedDependencyProfileError::UnknownOriginIdentifier);
         }
 
         if self
@@ -430,6 +442,35 @@ mod tests {
         item.decision = TypedDependencyDecision::Indeterminate;
         item.possible_independent_origin_count_upper_bound = Some(3);
         assert!(item.validate_against(&profile()).is_ok());
+    }
+
+    #[test]
+    fn per_mode_lower_bounds_must_cover_every_required_dimension() {
+        let mut item = assessment();
+        item.required_failure_modes.insert(FailureMode::Availability);
+        assert_eq!(
+            item.validate_against(&profile()),
+            Err(TypedDependencyProfileError::InvalidPerModeLowerBound)
+        );
+    }
+
+    #[test]
+    fn selected_and_unresolved_origins_must_be_disjoint() {
+        let mut item = assessment();
+        item.unresolved_origin_ids.push("origin-a".into());
+        assert_eq!(
+            item.validate_against(&profile()),
+            Err(TypedDependencyProfileError::UnknownOriginIdentifier)
+        );
+    }
+
+    #[test]
+    fn json_wire_names_match_mycelix() {
+        let value = serde_json::to_value(assessment()).unwrap();
+        assert_eq!(value["decision"], "sufficient");
+        assert_eq!(value["required_failure_modes"][0], "measurement_value");
+        let decoded: TypedDependencyAssessment = serde_json::from_value(value).unwrap();
+        assert!(decoded.validate_against(&profile()).is_ok());
     }
 
     #[test]
