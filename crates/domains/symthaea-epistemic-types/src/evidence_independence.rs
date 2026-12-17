@@ -31,16 +31,6 @@ pub enum EvidenceRelation {
     Unclear,
 }
 
-/// Relation of a verified evidence item to the exact assessed proposition.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum EvidenceRelation {
-    Supports,
-    Refutes,
-    Mixed,
-    Contextual,
-    Unclear,
-}
-
 /// Verification state of one claim-bound evidence assertion.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AssertionVerificationStatus {
