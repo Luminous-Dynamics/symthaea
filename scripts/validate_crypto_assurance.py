@@ -82,8 +82,9 @@ def find_dependency_references(value: Any, package_name: str, path: str = "") ->
     return found
 
 
-def scan_for_consumers(root: Path, quarantine_dir: Path) -> list[str]:
+def scan_for_consumers(root: Path, quarantine_dir: Path) -> tuple[list[str], dict[str, str]]:
     offenders: list[str] = []
+    cargo_hashes: dict[str, str] = {}
     for current, dirs, files in os.walk(root):
         dirs[:] = [name for name in dirs if name not in SKIP_DIRS]
         current_path = Path(current).resolve()
@@ -93,14 +94,16 @@ def scan_for_consumers(root: Path, quarantine_dir: Path) -> list[str]:
             continue
         cargo_path = current_path / "Cargo.toml"
         try:
-            parsed = tomllib.loads(cargo_path.read_text(encoding="utf-8"))
-        except (OSError, tomllib.TOMLDecodeError) as exc:
+            cargo_bytes = cargo_path.read_bytes()
+            parsed = tomllib.loads(cargo_bytes.decode("utf-8"))
+        except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
             relative = cargo_path.relative_to(root).as_posix()
             raise AssuranceValidationError(f"cannot parse {relative}: {exc}") from exc
+        relative = cargo_path.relative_to(root).as_posix()
+        cargo_hashes[relative] = sha256(cargo_bytes)
         for reference in find_dependency_references(parsed, PACKAGE_NAME):
-            relative = cargo_path.relative_to(root).as_posix()
             offenders.append(f"{relative}:{reference}")
-    return sorted(set(offenders))
+    return sorted(set(offenders)), dict(sorted(cargo_hashes.items()))
 
 
 def git_head(root: Path) -> str | None:
@@ -224,7 +227,14 @@ def validate_manifest(root: Path, manifest_relative: str = DEFAULT_MANIFEST) -> 
                 "test": test_name,
             })
 
-    consumers = scan_for_consumers(root, crate_dir)
+    target_revision = manifest.get("target_revision")
+    if (
+        not isinstance(target_revision, str)
+        or not re.fullmatch(r"[^:]+:[0-9a-f]{40}", target_revision)
+    ):
+        raise AssuranceValidationError("target_revision must be branch-or-ref plus a full 40-hex commit")
+
+    consumers, cargo_hashes = scan_for_consumers(root, crate_dir)
     if consumers:
         raise AssuranceValidationError(
             "quarantined crypto crate is referenced by other Cargo packages: " + ", ".join(consumers)
@@ -253,7 +263,12 @@ def validate_manifest(root: Path, manifest_relative: str = DEFAULT_MANIFEST) -> 
         "validated_tests": sorted(
             validated_tests, key=lambda item: (item["fixture_id"], item["source"], item["test"])
         ),
-        "consumer_scan": "no external Cargo package references found",
+        "cargo_workspace_scan": {
+            "status": "passed",
+            "external_reference_count": 0,
+            "cargo_manifest_count": len(cargo_hashes),
+            "cargo_manifest_sha256": cargo_hashes,
+        },
         "evidence_boundary": boundary,
     }
     receipt["receipt_sha256"] = sha256(canonical_json(receipt))
