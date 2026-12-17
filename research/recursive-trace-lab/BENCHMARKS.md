@@ -10,7 +10,8 @@ The objective is not to manufacture an impressive score. It is to find the task 
 | Stochasticity | Check non-negativity and row sums | 100% valid successful outputs |
 | Trace-tower composition | Direct trace vs nested trace | Max absolute difference `≤ 1e-10` on well-conditioned fixtures |
 | Identity window | Trace to all states | Identity operation within `1e-12` |
-| Non-returning hidden class | Closed hidden communicating class | Explicit error; never silently normalize |
+| Non-returning hidden class | Reachable closed hidden communicating class | Explicit error; never silently normalize |
+| Unreachable hidden component | Closed class with no positive-probability path from any visible start | Pruned; trace result unchanged |
 | Near-singular transient block | Sweep spectral radius toward 1 | Residual/conditioning surfaced; no false certainty |
 | Monte Carlo agreement | Sample first returns vs exact trace | Exact estimate inside pre-registered confidence interval |
 | Joint first-return kernel | Compare destination-duration PMF with exact rational oracle | Exact agreement on rational fixtures |
