@@ -1,0 +1,7 @@
+{
+  "change_id":"SYNTHETIC-GOVERNED-CHANGE-SUBSTRATE-LOT-001",
+  "observed_at":"2026-12-17T11:00:00Z",
+  "changed_paths":["substrate.material_lot"],
+  "source_event_ref":"SYNTHETIC-SOURCE-CHANGE-EVENT-001",
+  "source_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}
