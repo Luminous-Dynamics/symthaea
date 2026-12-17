@@ -237,7 +237,7 @@ mod tests {
         p.validate().unwrap();
         assert_eq!(p.decision, IndependenceDecision::Sufficient);
         assert_eq!(p.supporting_origin_ids.len(), 2);
-        assert_eq!(p.refuting_origin_ids, vec!["counter-origin"]);
+        assert_eq!(p.refuting_origin_ids, vec!["counter-origin".to_string()]);
     }
 
     #[test]
