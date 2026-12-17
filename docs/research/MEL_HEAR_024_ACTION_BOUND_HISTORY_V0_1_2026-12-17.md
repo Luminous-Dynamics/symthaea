@@ -58,7 +58,7 @@ The current v0.1 contract allows one use of each action ID per replay. A materia
 New module: research/decision-predictability-benchmark/src/action_bound_history.rs.
 
 It adds:
-- bounded action catalog (64 actions) and replay (64 observations);
+- bounded action catalog (64 actions), replay (64 observations), conditional table (4,096 rows), and exact-history depth (64);
 - typed measurement-action and observation records;
 - strict lowercase SHA-256 string and identifier validation;
 - exact source, input, support, implementation, configuration, schema, measurement-model, calibration, lineage, and conditional-model identity checks;
@@ -66,7 +66,7 @@ It adds:
 - conditional-history references checked against registered actions and prior modeled outcomes;
 - typed failure on missing history via the existing evaluator;
 - action/receipt trace returned alongside the generic posterior;
-- 11 authored Rust tests, including configuration/calibration/lineage/source substitution, duplicate receipt/action, unregistered action, unmodeled history, strict digest format, and a shared-history positive replay.
+- 14 authored Rust tests, including configuration/calibration/lineage/source substitution, duplicate receipt/action, unregistered action, unmodeled history, strict digest format, and a shared-history positive replay.
 
 src/lib.rs exports this module. No existing evaluator API is changed.
 
