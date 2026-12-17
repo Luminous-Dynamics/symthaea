@@ -59,6 +59,8 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 ## Research plan
 
 - [RESEARCH_PLAN.md](RESEARCH_PLAN.md): proposed conceptual advances and formalization agenda.
+- [RECURSION_SCHEMA.md](RECURSION_SCHEMA.md): typed policy/meta-policy structure and the cross-frame handoff problem.
+- [VISUALIZER_SPEC.md](VISUALIZER_SPEC.md): synchronized graph, frame, hierarchy, and temporal views.
 - [BENCHMARKS.md](BENCHMARKS.md): correctness, performance, and application benchmark suite.
 - [RELATED_WORK.md](RELATED_WORK.md): competing methods, libraries, and positioning.
 
