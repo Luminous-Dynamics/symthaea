@@ -1,0 +1,141 @@
+# RTL benchmark targets and competitive evaluation ladder
+
+**Status: target proposal dated 2026-12-17.** The thresholds below are proposed gates, not achieved results. Baseline variance must be measured before confirmatory thresholds are locked.
+
+## 1. What “better than state of the art” should mean
+
+Do not optimize one headline success number. The target is a better Pareto frontier across:
+
+- task success / return;
+- sample efficiency and adaptation delay;
+- predictive log score and calibration;
+- raw wall time, FLOPs, memory and energy;
+- frame-switch churn and handoff failure risk;
+- interpretability / provenance / reproducibility.
+
+A method only dominates when it improves at least one pre-registered primary metric by a practically meaningful amount without unacceptable regression in the others.
+
+## 2. Mathematical correctness gates
+
+| Gate | Confirmatory target | Failure condition |
+|---|---|---|
+| Stochastic-kernel validation | Every accepted row sums to 1 within declared tolerance; all entries finite and in [0,1] | Any malformed input accepted |
+| First-return trace | 100% agreement with exact-rational fixtures and independent rational oracle | Any wrong matrix or silent row renormalization |
+| Trace tower | Direct trace equals nested trace within (10^{-10}) on well-conditioned fixtures | A reproducible mismatch |
+| Return-time kernel | Joint destination-duration mass plus tail equals 1 within (10^{-10}); summing over time converges to trace | Lost/created probability mass |
+| First-hit handoff | Target arrival and non-arrival mass match the oracle; target ordering preserved | Missing mass or false arrival |
+| Strong lumpability | Exact quotient accepted only where each source-block row agrees for every destination block | Any non-lumpable partition accepted |
+| Controller-induced kernel | Policy-weighted action kernels match explicit matrix mixture and rollout estimates | Action probabilities or state conditioning misapplied |
+| Reachability | Reachable non-returning classes fail closed; unreachable components are pruned | False stochastic trace or false rejection |
+
+Scale the exact-rational property tests from 250 to 10,000 seeded small kernels over time, with archived seeds and fixtures. Keep negative controls deliberately adversarial.
+
+## 3. Numerical stability and engine performance
+
+### Numerical targets
+
+- Track backward residual normalized by (|A||x|+|b|), not only absolute residual.
+- Estimate conditioning (or a conservative proxy) and distinguish singularity from poor conditioning.
+- For well-conditioned double-precision cases, target backward error (\le 10^{-12}); for near-singular cases, report error bounds / precision loss and fail closed when results cannot be trusted.
+- Differential-test dense reference, optimized dense (e.g. faer/nalgebra), sparse and iterative solvers against exact rational fixtures and each other.
+- Never call a pivot magnitude a condition number.
+
+### Performance suite
+
+Run dense and sparse matrices separately at 8, 32, 128, 512, 2,048 and larger where memory permits. Include path graphs, block chains, nearly decomposable chains, heavy-tailed degree graphs, absorbing traps, and sparse random graphs.
+
+Measure:
+- reachability preprocessing;
+- factorization / solve time;
+- repeated right-hand-side solve time;
+- memory / allocations;
+- residual and conditioning;
+- return PMF horizon cost;
+- tail truncation error.
+
+The simple dense reference solver is cubic in hidden-state count. It is a correctness reference, not the desired large-scale backend. The queue-based traversal should be measured separately from the dense/sparse matrix work.
+
+## 4. Adaptive-observer benchmark: FrameSwitch
+
+Create a public benchmark with known ground truth, fixed train/validation/test seeds, and several families of observer transformations:
+
+1. return windows / first-return traces;
+2. exact strongly lumpable quotients;
+3. approximate partitions with declared TV / bisimulation / value-error certificates;
+4. observation-feature or sensor masks;
+5. policy-conditioned views.
+
+Scenarios:
+- abrupt and gradual regime shifts;
+- changing observation noise and missing modalities;
+- overlapping and disjoint frames;
+- rare long return-time tails;
+- unreachable and partially reachable frames;
+- controller competence changes;
+- obstacles and blocked forward paths requiring backward reachability;
+- noisy / heavy-tailed handoff outcomes.
+
+### Required baselines
+
+- full-state fixed frame;
+- best fixed frame chosen on validation;
+- Markov aggregation / strong lumpability;
+- approximate state-abstraction bounds;
+- online policy-wise free-energy abstraction;
+- discounted and sliding-window UCB, plus theorem-faithful change-point bandits;
+- Q-Shaped Options;
+- STAC-style stable temporal boundaries;
+- H-JEPA / HWM planners where the benchmark uses compatible visual world models;
+- LAPA-style controller-conditioned landing adaptation;
+- FoBA-style bidirectional planning;
+- Symthaea FEP / pymdp active-inference baseline;
+- random and oracle selectors as negative / upper-bound controls.
+
+The oracle may know the latent regime or true model only as an explicitly labelled upper bound.
+
+## 5. Confirmatory application targets
+
+After screening on synthetic environments, choose a preregistered set of OGBench tasks (e.g. PointMaze/AntMaze and Cube/Scene) plus a controlled POMDP navigation suite. OGBench has 8 environment types, 85 datasets, and official reference implementations; use its official task/dataset protocols. Do not compare to an original leaderboard if RTL changes the observation protocol.
+
+### Proposed practical-effect gates
+
+The following are proposed *minimum effect sizes* for confirmatory work, subject to pilot variance:
+
+- **Task success:** at least +5 absolute percentage points over the strongest fair baseline, with paired 95% CI excluding zero.
+- **Compute efficiency:** at least 10% less inference/planner compute at matched success (or success non-inferior within a pre-registered 2-point margin).
+- **Adaptation:** at least 20% lower median recovery delay after a held-out regime shift without worse cumulative regret.
+- **Calibration:** nominal 90% landing/reachability intervals should achieve 88–92% empirical coverage on held-out tasks; report Brier/log score and ECE as well.
+- **Switch stability:** improve the success/compute Pareto frontier over STAC-style boundaries; report premature switch and stale-frame rates separately.
+- **Handoff reliability:** 100% of failed/undefined/non-arrival cases are surfaced; no silent redistribution or fabricated target probability.
+- **Reproducibility:** independent replay from source digest, model digest, seed, policy version and engine version.
+
+Do not select a threshold after seeing the final test results. If baseline variance makes a threshold too small or too large, revise it on validation and freeze it before test.
+
+## 6. Controller competence-gap benchmark
+
+Train the high-level model on demonstrations, then evaluate the deployed low-level controller where it may land somewhere different. Compare demonstration-only predictions, controller-conditioned landing models trained on deployed-controller practice, LAPA-style attribution, and oracle landing models.
+
+Primary measures:
+- landing-distribution log score / Brier;
+- calibrated prediction-set coverage;
+- goal/subgoal miss distance;
+- success per planner FLOP;
+- correct attribution to world model vs controller vs abstraction vs handoff;
+- improvement after 100, 200, 500 practice episodes.
+
+This separates representation quality from controller competence and prevents a high-level model from claiming that a goal was reached merely because it intended to reach it.
+
+## 7. Reporting discipline
+
+For every experiment publish:
+- source commit and repository state;
+- model, controller and data digests;
+- exact observation/action budget;
+- hardware, compiler, accelerator and thread settings;
+- environment and policy seeds;
+- training, validation and test splits;
+- per-seed raw result files;
+- paired effects, confidence intervals and correction for multiple testing;
+- negative controls and failures.
+
+No “beats SOTA” statement unless the competitor implementations are faithful, hyperparameter budgets are matched, and the official evaluation task/protocol is followed.
