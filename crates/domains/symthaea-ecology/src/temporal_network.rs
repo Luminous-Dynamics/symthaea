@@ -425,7 +425,7 @@ fn parse_utc_timestamp(value: &str) -> Option<i64> {
             if !byte.is_ascii_digit() {
                 return None;
             }
-            result = result * 10 + i64::from(byte - b'0');
+            result = result * 10 + i64::from(*byte - b'0');
         }
         Some(result)
     };
@@ -436,7 +436,8 @@ fn parse_utc_timestamp(value: &str) -> Option<i64> {
     let minute = parse(14..16)?;
     let second = parse(17..19)?;
 
-    if !(1..=12).contains(&month)
+    if year < 1
+        || !(1..=12).contains(&month)
         || !(0..=23).contains(&hour)
         || !(0..=59).contains(&minute)
         || !(0..=59).contains(&second)
@@ -1173,6 +1174,12 @@ mod tests {
         assert!(validate_snapshot(&valid).is_ok());
 
         valid.time_window.start_utc = "2026-02-29T00:00:00Z".to_owned();
+        assert_eq!(
+            validate_snapshot(&valid),
+            Err(SnapshotValidationError::InvalidTimeWindow)
+        );
+
+        valid.time_window.start_utc = "0000-01-01T00:00:00Z".to_owned();
         assert_eq!(
             validate_snapshot(&valid),
             Err(SnapshotValidationError::InvalidTimeWindow)
