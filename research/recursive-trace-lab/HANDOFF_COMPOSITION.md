@@ -96,9 +96,12 @@ For a source s outside V, the destination/time mass is:
 - at t=1: D_s;
 - at t>=2: A_s Q^(t-2) B.
 
-The eventual non-arrival probability is the mass entering U. Since Q is
-transient on R, this is a finite phase-type representation of the complete
-first-hit time/destination law. Source states already in V have an immediate
+Let c be the vector with c[r] = sum over u in U of P(r,u). The eventual
+non-arrival probability from source s is
+u_s + A_s (I-Q)^(-1) c, where u_s is the one-step mass from s into U.
+This includes paths that enter R first and later fall into U; it is not just
+the immediate mass u_s. Since Q is transient on R, this is a finite
+phase-type representation of the complete first-hit time/destination law. Source states already in V have an immediate
 t=0 point mass. This representation avoids materializing an infinite PMF and
 supports matrix-power evaluation, tail bounds, and exact duration composition.
 
