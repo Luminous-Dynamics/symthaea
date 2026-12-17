@@ -35,6 +35,7 @@ pub enum TraceError {
     },
     NumericalInstability { residual: f64 },
     InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
+    InvalidExpectedDuration { state: usize, value: f64 },
 }
 
 impl Display for TraceError {
@@ -86,6 +87,10 @@ impl Display for TraceError {
             Self::InvalidFirstHitDistribution { row, hit_probability, minimum_entry, maximum_entry } => write!(
                 f,
                 "first-hit row {row} is invalid (hit probability={hit_probability:e}, min={minimum_entry:e}, max={maximum_entry:e})"
+            ),
+            Self::InvalidExpectedDuration { state, value } => write!(
+                f,
+                "conditional expected handoff duration for state {state} is invalid: {value:e}"
             ),
         }
     }
@@ -441,8 +446,9 @@ where
                 if probability > TRACE_TOLERANCE {
                     let conditional_steps = g[i][0] / probability;
                     if !conditional_steps.is_finite() || conditional_steps < 0.0 {
-                        return Err(TraceError::NumericalInstability {
-                            residual: conditional_steps,
+                        return Err(TraceError::InvalidExpectedDuration {
+                            state,
+                            value: conditional_steps,
                         });
                     }
                     expected_steps_given_hit[state] = Some(conditional_steps);
@@ -450,10 +456,15 @@ where
             }
         }
 
-        let non_arrival_probability = hit_probability
+        let non_arrival_probability: Vec<f64> = hit_probability
             .iter()
-            .map(|probability| 1.0 - probability)
+            .map(|probability| 1.0 - *probability)
             .collect();
+        let max_mass_balance_error = hit_probability
+            .iter()
+            .zip(&non_arrival_probability)
+            .map(|(hit, miss)| (hit + miss - 1.0).abs())
+            .fold(0.0_f64, f64::max);
 
         Ok(FirstHitResult {
             target_states: target.iter().map(|&index| self.states[index].clone()).collect(),
@@ -462,8 +473,8 @@ where
             hit_probability,
             non_arrival_probability,
             expected_steps_given_hit,
-            diagnostics: TraceDiagnostics {
-                max_row_sum_error: 0.0,
+            diagnostics: FirstHitDiagnostics {
+                max_mass_balance_error,
                 max_linear_residual,
                 min_abs_pivot,
             },
@@ -573,6 +584,14 @@ fn solve_linear_system(
     Ok((x, min_abs_pivot, max_residual))
 }
 
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitDiagnostics {
+    pub max_mass_balance_error: f64,
+    pub max_linear_residual: f64,
+    /// Minimum absolute elimination pivot; diagnostic only, not a condition number.
+    pub min_abs_pivot: f64,
+}
+
 /// First-hit handoff probabilities from every base-process state into a target window.
 #[derive(Debug, Clone, PartialEq)]
 pub struct FirstHitResult<S> {
@@ -586,7 +605,7 @@ pub struct FirstHitResult<S> {
     /// Conditional expected raw transition count given that the target is hit.
     /// None means the target is not hit with positive probability.
     pub expected_steps_given_hit: Vec<Option<f64>>,
-    pub diagnostics: TraceDiagnostics,
+    pub diagnostics: FirstHitDiagnostics,
 }
 
 #[cfg(test)]
