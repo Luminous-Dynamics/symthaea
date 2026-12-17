@@ -178,6 +178,39 @@ class SkillLifecycleTests(unittest.TestCase):
             validate_skill_lifecycle(skill),
         )
 
+
+    def test_qualified_skill_rejects_transfer_evaluator_collision(self) -> None:
+        skill = valid_skill()
+        skill["transfer"]["independent_evaluator_id"] = skill["issuer"]["principal_id"]
+        self.assertIn(
+            "qualified skill transfer evaluator must be present and distinct from issuer",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_requires_pinned_test_harness(self) -> None:
+        skill = valid_skill()
+        skill["test_suite"]["test_harness_sha256"] = None
+        self.assertIn(
+            "qualified skill requires a pinned test_harness_sha256",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_requires_failure_handling(self) -> None:
+        skill = valid_skill()
+        skill["procedure"][0]["failure_handling"] = ""
+        self.assertIn(
+            "qualified skill requires failure_handling on every procedure step",
+            validate_skill_lifecycle(skill),
+        )
+
+    def test_qualified_skill_requires_source_review_timestamp(self) -> None:
+        skill = valid_skill()
+        del skill["source_lineage"][0]["last_checked_at"]
+        self.assertIn(
+            "qualified skill requires last_checked_at for every source",
+            validate_skill_lifecycle(skill),
+        )
+
     def test_qualified_skill_rejects_no_held_out_ledger_evidence(self) -> None:
         skill = valid_skill()
         skill["capability_ledger_binding"]["held_out_count"] = 0
