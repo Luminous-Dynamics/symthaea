@@ -1,0 +1,266 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/crates/domains/symthaea-psych-bench/FCEP-001.schema.json",
+  "title": "FCEP-001 preregistration record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "protocol_id",
+    "protocol_digest",
+    "systems",
+    "task_distribution",
+    "independent_unit",
+    "interventions",
+    "arms",
+    "primary_outcomes",
+    "equivalence_policy",
+    "split_policy",
+    "provenance",
+    "claim_ceiling"
+  ],
+  "properties": {
+    "protocol_id": {
+      "const": "FCEP-001"
+    },
+    "protocol_digest": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "systems": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "system_id",
+          "source_commit",
+          "model_config_digest",
+          "implementation_family"
+        ],
+        "properties": {
+          "system_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source_commit": {
+            "type": "string",
+            "minLength": 7
+          },
+          "model_config_digest": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "implementation_family": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "task_distribution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_families",
+        "support_digest",
+        "generator_digest"
+      ],
+      "properties": {
+        "task_families": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "support_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "generator_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "independent_unit": {
+      "enum": [
+        "participant",
+        "environment",
+        "episode_cluster",
+        "animal",
+        "other_preregistered_cluster"
+      ]
+    },
+    "interventions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "intervention_id",
+          "target",
+          "dose",
+          "timing",
+          "scope",
+          "validation_status"
+        ],
+        "properties": {
+          "intervention_id": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "dose": {
+            "type": "string"
+          },
+          "timing": {
+            "type": "string"
+          },
+          "scope": {
+            "enum": [
+              "model_internal",
+              "neural_intervention",
+              "task_condition",
+              "synthetic_counterfactual"
+            ]
+          },
+          "validation_status": {
+            "enum": [
+              "validated_in_support",
+              "exploratory_out_of_support",
+              "invalid"
+            ]
+          }
+        }
+      }
+    },
+    "arms": {
+      "type": "array",
+      "minItems": 4,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "baseline",
+          "target",
+          "matched_sham",
+          "positive_control",
+          "rescue",
+          "dose_series",
+          "off_target",
+          "held_out_mechanism"
+        ]
+      }
+    },
+    "primary_outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "equivalence_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method",
+        "sesoi",
+        "confidence_level",
+        "multiplicity_policy"
+      ],
+      "properties": {
+        "method": {
+          "enum": [
+            "TOST",
+            "preregistered_joint_multivariate"
+          ]
+        },
+        "sesoi": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "confidence_level": {
+          "type": "number",
+          "exclusiveMinimum": 0.5,
+          "maximum": 0.999
+        },
+        "multiplicity_policy": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "split_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "grouping_keys",
+        "held_out_domains",
+        "pretraining_overlap"
+      ],
+      "properties": {
+        "grouping_keys": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "held_out_domains": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "pretraining_overlap": {
+          "enum": [
+            "verified_disjoint",
+            "known_overlap",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "analysis_digest",
+        "dataset_manifest_digest",
+        "seed_manifest_digest",
+        "resource_budget_digest"
+      ],
+      "properties": {
+        "analysis_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "dataset_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "seed_manifest_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "resource_budget_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "claim_ceiling": {
+      "const": "bounded_functional_or_causal_equivalence_only"
+    }
+  }
+}
