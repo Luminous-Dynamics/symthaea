@@ -288,7 +288,7 @@ Do not wait for a green CI runner to write the benchmark fixtures, evaluator, an
 
 ## 13. Required run manifest
 
-Every benchmark run must emit a machine-readable manifest with at least. The companion [JSON Schema](ART_EYE_BENCHMARK_001_RUN_MANIFEST.schema.json) defines the required envelope and field types; cross-field invariants (such as accepted candidates not exceeding generated candidates) remain verifier responsibilities:
+Every benchmark run must emit a machine-readable manifest with at least the following fields. The companion [JSON Schema](ART_EYE_BENCHMARK_001_RUN_MANIFEST.schema.json) defines the required envelope and field types; cross-field invariants (such as accepted candidates not exceeding generated candidates) remain verifier responsibilities:
 
 - schema and benchmark version;
 - campaign (calibration, pilot, confirmatory);
