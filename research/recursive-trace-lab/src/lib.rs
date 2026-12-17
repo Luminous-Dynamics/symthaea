@@ -37,6 +37,8 @@ pub enum TraceError {
     NumericalInstability { residual: f64 },
     InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
     InvalidExpectedDuration { state: usize, value: f64 },
+    EmptyActionSet,
+    PolicyRowDimensionMismatch { state: usize, expected: usize, actual: usize },
     EmptyPartition,
     EmptyPartitionBlock { block: usize },
     PartitionStateOutOfBounds { state: usize, state_count: usize },
@@ -106,6 +108,11 @@ impl Display for TraceError {
             Self::InvalidExpectedDuration { state, value } => write!(
                 f,
                 "conditional expected handoff duration for state {state} is invalid: {value:e}"
+            ),
+            Self::EmptyActionSet => write!(f, "a policy-induced kernel requires at least one action"),
+            Self::PolicyRowDimensionMismatch { state, expected, actual } => write!(
+                f,
+                "policy row {state} has {actual} action probabilities; expected {expected}"
             ),
             Self::EmptyPartition => write!(f, "state partition must contain at least one block"),
             Self::EmptyPartitionBlock { block } => write!(f, "partition block {block} is empty"),
@@ -215,6 +222,90 @@ where
 
     pub fn state_count(&self) -> usize {
         self.states.len()
+    }
+
+    /// Construct the closed-loop Markov kernel induced by a stationary policy.
+    ///
+    /// action_transitions[a][s][s_next] is the transition probability for
+    /// action a, and policy[s][a] is the probability of selecting action a
+    /// in state s. The induced dynamics are:
+    ///
+    ///   P_pi(s, s_next) = sum_a policy(s, a) * P_a(s, s_next)
+    ///
+    /// This lets trace and handoff operations run on the dynamics of the
+    /// controller that will actually execute the transition. History-dependent
+    /// policies must first be augmented with a sufficient controller state;
+    /// this constructor represents a memoryless state-conditioned policy.
+    pub fn under_policy(
+        states: Vec<S>,
+        action_transitions: Vec<Vec<Vec<f64>>>,
+        policy: Vec<Vec<f64>>,
+    ) -> Result<Self, TraceError>
+    where
+        S: Clone,
+    {
+        if action_transitions.is_empty() {
+            return Err(TraceError::EmptyActionSet);
+        }
+        if states.is_empty() {
+            return Err(TraceError::EmptyStateSpace);
+        }
+        if policy.len() != states.len() {
+            return Err(TraceError::DimensionMismatch {
+                states: states.len(),
+                rows: policy.len(),
+            });
+        }
+
+        let action_count = action_transitions.len();
+        for (state, row) in policy.iter().enumerate() {
+            if row.len() != action_count {
+                return Err(TraceError::PolicyRowDimensionMismatch {
+                    state,
+                    expected: action_count,
+                    actual: row.len(),
+                });
+            }
+            let mut sum = 0.0;
+            for (action, probability) in row.iter().copied().enumerate() {
+                if !probability.is_finite() {
+                    return Err(TraceError::NonFiniteProbability {
+                        row: state,
+                        column: action,
+                    });
+                }
+                if !(0.0..=1.0).contains(&probability) {
+                    return Err(TraceError::ProbabilityOutOfRange {
+                        row: state,
+                        column: action,
+                        value: probability,
+                    });
+                }
+                sum += probability;
+            }
+            if (sum - 1.0).abs() > STOCHASTIC_TOLERANCE {
+                return Err(TraceError::RowNotStochastic { row: state, sum });
+            }
+        }
+
+        let mut validated_actions = Vec::with_capacity(action_count);
+        for matrix in action_transitions {
+            let action_kernel = MarkovKernel::new(states.clone(), matrix)?;
+            validated_actions.push(action_kernel.transitions);
+        }
+
+        let n = states.len();
+        let mut induced = vec![vec![0.0; n]; n];
+        for state in 0..n {
+            for action in 0..action_count {
+                for next_state in 0..n {
+                    induced[state][next_state] += policy[state][action]
+                        * validated_actions[action][state][next_state];
+                }
+            }
+        }
+
+        Self::new(states, induced)
     }
 
     /// Construct the exact quotient chain for a strongly lumpable partition.
@@ -939,6 +1030,57 @@ mod tests {
         let result = chain.trace(&[0, 1, 2]).unwrap();
         assert_matrix_close(result.kernel.transitions(), chain.transitions(), 1.0e-12);
         assert!(result.expected_return_steps.iter().all(|steps| (*steps - 1.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn policy_induced_kernel_mixes_action_conditioned_dynamics() {
+        let action_0 = vec![
+            vec![1.0, 0.0],
+            vec![0.0, 1.0],
+        ];
+        let action_1 = vec![
+            vec![0.0, 1.0],
+            vec![1.0, 0.0],
+        ];
+        let induced = MarkovKernel::under_policy(
+            vec!["left", "right"],
+            vec![action_0, action_1],
+            vec![vec![0.25, 0.75], vec![0.5, 0.5]],
+        ).unwrap();
+
+        assert_matrix_close(
+            induced.transitions(),
+            &[vec![0.25, 0.75], vec![0.5, 0.5]],
+            1.0e-12,
+        );
+
+        let traced = induced.trace(&[0]).unwrap();
+        assert!((traced.kernel.transitions()[0][0] - 1.0).abs() < 1.0e-12);
+        assert!((traced.expected_return_steps[0] - 2.5).abs() < 1.0e-12);
+    }
+
+    #[test]
+    fn policy_induced_kernel_rejects_invalid_policy_rows() {
+        let actions = vec![
+            vec![vec![1.0, 0.0], vec![0.0, 1.0]],
+            vec![vec![0.0, 1.0], vec![1.0, 0.0]],
+        ];
+        let invalid = MarkovKernel::under_policy(
+            vec![0, 1],
+            actions.clone(),
+            vec![vec![0.2, 0.2], vec![0.5, 0.5]],
+        );
+        assert!(matches!(invalid, Err(TraceError::RowNotStochastic { row: 0, .. })));
+
+        let wrong_width = MarkovKernel::under_policy(
+            vec![0, 1],
+            actions,
+            vec![vec![1.0], vec![0.5, 0.5]],
+        );
+        assert!(matches!(
+            wrong_width,
+            Err(TraceError::PolicyRowDimensionMismatch { state: 0, .. })
+        ));
     }
 
     #[test]
