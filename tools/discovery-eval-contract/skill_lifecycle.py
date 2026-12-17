@@ -73,7 +73,7 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
             separators=(",", ":"),
             ensure_ascii=False,
         ).encode("utf-8")
-        subject_digest = sha256(canonical_subject).hexdigest()
+        subject_digest = sha256(b"luminous:subject-identity:v1\0" + canonical_subject).hexdigest()
         if ledger_binding.get("subject_identity_sha256") != subject_digest:
             errors.append("capability ledger subject_identity_sha256 does not match the canonical subject identity")
     if ledger_binding:
