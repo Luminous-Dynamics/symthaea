@@ -95,6 +95,22 @@ For multiple systems, report paired system_b-minus-system_a difference in pairwi
 
 The current implementation bootstraps question families. A confirmatory study should additionally analyze source-family clustering and intersections between question-family and source-family clusters; do not assume question-family clustering alone removes source leakage.
 
+## Score semantics and calibration correction
+
+The v0 evaluator distinguishes an **ordinal sufficiency score** from a **calibrated probability**. RINSE's pairwise-accuracy result evaluates ranking; it does not establish that its raw score is a probability of sufficiency. An ordinal score remains valid for pairwise accuracy and AUROC, but its Brier score and ECE are reported as null.
+
+A candidate may declare `calibrated_probability` only with a SHA-256 digest of a calibration protocol. That protocol must bind the separate calibration split, calibration method, model/system revision, decision threshold/policy, and frozen calibration report. This evaluator validates digest presence and within-system consistency; it does not authenticate the underlying report or independently prove calibration quality. Calibration and qualification data must remain disjoint, and the probability mapping and decision threshold must be frozen before qualification.
+
+This keeps three questions separate: discrimination (ranking), calibration (probability/frequency agreement), and decision utility (the allow/retrieve/abstain trade-off).
+
+## Related post-generation comparators
+
+SURE-RAG (arXiv:2605.03534, revised July 2026) treats sufficiency as a **set-level, answer-conditional** property and distinguishes supported, refuted and insufficient evidence. Its HotpotQA-RAG results are not directly comparable to RINSE's pre-answer pairwise task. Use it as a post-generation claim/evidence verifier comparator, not as a preflight score.
+
+Evidence-Based Generation (Findings EMNLP 2026) requires line-level citations and jointly evaluates answer correctness and grounding. It finds that retrieving at least one relevant chunk is easier than retrieving all required chunks for multi-fact questions, and that chunking can discard document identity context. Use its line-level attribution and answer-plus-evidence metrics downstream, preserving Mycelix source-root identity.
+
+Pre-answer evidence sufficiency, post-answer claim support, and source-grounded answer quality are separate constructs. They must have separate denominators and scorecards.
+
 ## Baselines and ablations
 
 Run candidate gates over identical evidence bundles and budgets:
