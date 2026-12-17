@@ -76,3 +76,6 @@ jobs:
 
       - name: Run multi-destination competing-risks handoff benchmark
         run: python research/recursive-trace-lab/scripts/competing_risks_handoff_benchmark.py --seeds 5 --attempts 400 --test-episodes 1000 --horizon 16 --out /tmp/rtl-competing-risks-results.json
+
+      - name: Validate risk-budgeted frame selection
+        run: python research/recursive-trace-lab/scripts/risk_budgeted_frame_selection.py
