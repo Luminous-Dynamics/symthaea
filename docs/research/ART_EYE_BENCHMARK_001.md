@@ -8,6 +8,8 @@
 
 This document defines what must be measured before claiming that Art Eye, Atelier, or a Symthaea-powered visual system is more reliable, controllable, efficient, or preferred than an industry baseline. It deliberately keeps those claims separate.
 
+The companion [GWE-SIB-001 Visual State Integrity protocol](gwe-sib-001/GWE_SIB_001_VISUAL_STATE_INTEGRITY.md) and its [24-case pilot corpus](gwe-sib-001/pilot_cases.jsonl) extend this suite upstream from pixels to persistent scene state, events, epistemic lineage, transaction scope, counterfactual branches and commit authority. The pilot corpus is for smoke-test coverage only; it contains no gold output media or confirmatory labels. The live repository also has adjacent action-conditioned world-model research in CMAQ-011/020; GWE reuses those external comparators rather than duplicating their robotic/action benchmark scope.
+
 ## 1. Thesis and claim boundary
 
 A visual artifact should be treated as the output of a versioned computation, not as an opaque image. The computation has declared inputs, a renderer profile, an output, and an evidence chain. An integrity receipt can make substitutions and replay differences detectable; it does **not** by itself establish that the declared inputs are complete or truthful, that execution was sandboxed, that the output is aesthetically good, or that a generated edit followed the user's intent.
