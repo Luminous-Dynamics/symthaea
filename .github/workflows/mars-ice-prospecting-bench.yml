@@ -1,0 +1,52 @@
+name: Mars Ice Prospecting Benchmark
+
+on:
+  pull_request:
+    paths:
+      - 'research/mars-ice-prospecting/**'
+      - '.github/workflows/mars-ice-prospecting-bench.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'research/mars-ice-prospecting/**'
+      - '.github/workflows/mars-ice-prospecting-bench.yml'
+
+jobs:
+  synthetic-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Run dependency-free adversarial tests
+        working-directory: research/mars-ice-prospecting
+        run: python -m unittest -v
+      - name: Install pinned schema validator
+        run: python -m pip install jsonschema==4.26.0
+      - name: Validate frozen manifest against Draft 2020-12 schema
+        working-directory: research/mars-ice-prospecting
+        run: |
+          python - <<'PYCODE'
+          import json
+          import jsonschema
+          with open('fixtures/mars_ice_prospecting_synthetic_v0_1.json', encoding='utf-8') as f:
+              packet = json.load(f)
+          with open('schema.json', encoding='utf-8') as f:
+              schema = json.load(f)
+          jsonschema.Draft202012Validator.check_schema(schema)
+          jsonschema.validate(packet, schema)
+          PYCODE
+      - name: Audit frozen synthetic manifest
+        working-directory: research/mars-ice-prospecting
+        run: |
+          python - <<'PY'
+          import json
+          from audit import audit_campaign
+          with open('fixtures/mars_ice_prospecting_synthetic_v0_1.json', encoding='utf-8') as stream:
+              packet = json.load(stream)
+          issues = audit_campaign(packet)
+          if issues:
+              raise SystemExit('\n'.join(issues))
+          print('PASS: synthetic campaign contract only')
+          PY
