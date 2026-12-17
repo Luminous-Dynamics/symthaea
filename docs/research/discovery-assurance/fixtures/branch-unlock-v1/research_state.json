@@ -1,0 +1,11 @@
+{
+  "schema_version": "symthaea-public-research-state-v0.1",
+  "status": "SYNTHETIC_CONFORMANCE_EXAMPLE_NOT_PRODUCTION_STATE",
+  "research_episode_id": "synthetic-branch-unlock-001",
+  "decision_context_ref": "candidate_bundle.json",
+  "claim_state": "UNADJUDICATED",
+  "evidence_ids": [
+    "synthetic-evidence:branch-unlock-protocol"
+  ],
+  "provenance_state": "synthetic_fixture_only"
+}
