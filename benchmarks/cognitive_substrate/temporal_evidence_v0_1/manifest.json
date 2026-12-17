@@ -7,14 +7,14 @@
   "license": "See repository root license for source; fixture records are synthetic and contain no personal data.",
   "files": {
     "cases": "cases.jsonl",
-    "cases_sha256": "489df9d6b834dfbed08b60909eae206c33d15fb81a05c2d6b0aab8621909b576",
+    "cases_sha256": "407a695c5ef607e508e6c1bacb24af605f6ca0e2ba39bbb4959fe0af6e369ca9",
     "hash_algorithm": "SHA-256 over exact UTF-8 bytes of cases.jsonl, including final newline."
   },
   "counts": {
-    "scenarios": 7,
-    "queries": 10,
-    "records": 24,
-    "lifecycle_events": 6
+    "scenarios": 8,
+    "queries": 11,
+    "records": 29,
+    "lifecycle_events": 7
   },
   "time_semantics": {
     "valid_time": "Half-open interval [valid_from, valid_until); null bound means unbounded.",
@@ -28,6 +28,7 @@
   },
   "scoring": {
     "deterministic_contract": "Every expected output in this file is normative. All fixture assertions must pass; there is no partial pass for chronology leakage, invalid evidence links, contested-state answers, or unsupported assertions.",
-    "public_benchmark": "Use a pinned reader and identical prompt/model/token limits across memory arms. Report answer accuracy and memory-retrieval/evidence metrics separately."
+    "public_benchmark": "Use a pinned reader and identical prompt/model/token limits across memory arms. Report answer accuracy and memory-retrieval/evidence metrics separately.",
+    "source_independence": "Count independent upstream provenance families, not the number of relay copies or distinct gateways. Duplicate relays from one upstream source are not independent corroboration."
   }
 }
