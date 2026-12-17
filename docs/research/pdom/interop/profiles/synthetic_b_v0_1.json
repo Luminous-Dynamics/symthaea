@@ -1,0 +1,14 @@
+{
+  "profile_id":"SYNTHETIC-B","profile_version":"0.1.0",
+  "source_id":"synthetic-rf-controller-family-b","source_schema_version":"2.1-synthetic",
+  "source_trace_ref":"interop/traces/synthetic_b_telemetry.json",
+  "adapter_version":"pdom-trace-adapter/0.1.0",
+  "timestamp_path":"recorded_at","event_id_path":"record_id",
+  "identity_paths":{"controller_id":"equipment.controller_id","head_id":"equipment.source_head","controller_version":"equipment.software_build","recipe_digest":"line.batch_token"},
+  "clock_sync":{"receipt_ref":"SYNTHETIC-CLOCK-SYNC-B-001","utc_minus_source_clock_seconds":-0.25,"offset_uncertainty_seconds":0.01},
+  "mappings":[
+    {"native_path":"rf.forward_power_kw","quantity_id":"electrical.rf_forward_power_at_generator_output","reading_kind":"measured","native_unit":"kW","canonical_unit":"W","multiplier":1000.0,"offset":0.0,"conversion_ref":"SYNTHETIC-KW-TO-W-001","uncertainty_path":"rf.forward_power_uncertainty_kw","sensor_context_ref":"SYNTHETIC-SENSOR-B-RF","calibration_ref":null},
+    {"native_path":"gas.flow_actual_l_min","quantity_id":"fluid.actual_process_gas_volumetric_flow_at_meter","reading_kind":"measured","native_unit":"L/min","canonical_unit":"L/min","multiplier":1.0,"offset":0.0,"conversion_ref":"SYNTHETIC-IDENTITY-L-MIN-001","uncertainty_path":"gas.flow_uncertainty_l_min","volume_basis":{"basis":"actual_at_meter","meter_location_ref":"SYNTHETIC-METER-B-LOCATION"},"sensor_context_ref":"SYNTHETIC-SENSOR-B-FLOW","calibration_ref":null},
+    {"native_path":"rf.forward_power_setpoint_kw","quantity_id":"control.commanded_rf_forward_power_setpoint","reading_kind":"commanded","native_unit":"kW","canonical_unit":"W","multiplier":1000.0,"offset":0.0,"conversion_ref":"SYNTHETIC-KW-TO-W-001"}
+  ]
+}
