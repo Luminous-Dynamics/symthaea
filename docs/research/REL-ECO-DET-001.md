@@ -86,7 +86,7 @@ Presence/absence occupancy does not estimate interaction strength. Counts, polle
 
 ## 4. Existing ecology-owner audit and implementation boundary
 
-The existing `crates/domains/symthaea-ecology/MODEL_CARDS.md` explicitly records that its biodiversity summaries omit taxonomic identities, phylogeny, traits, detectability, sampling effort and causal interaction structure. Its Levins, directional two-patch and directed patch-network occupancy baselines describe deterministic ecological occupancy / colonization dynamics; they do not model the observation process. The SIR card similarly lists observation error among its absent dimensions.
+The existing `crates/domains/symthaea-ecology/MODEL_CARDS.md` at main snapshot `fc0030237ce7c3f817027511c441bbfdbe9d9606` explicitly records that its biodiversity summaries omit taxonomic identities, phylogeny, traits, detectability, sampling effort and causal interaction structure. Its Levins, directional two-patch and directed patch-network occupancy baselines describe deterministic ecological occupancy / colonization dynamics; they do not model the observation process. The SIR card similarly lists observation error among its absent dimensions.
 
 This is a documented owner gap, not a reason to create a parallel ecology engine. The appropriate implementation path is:
 
