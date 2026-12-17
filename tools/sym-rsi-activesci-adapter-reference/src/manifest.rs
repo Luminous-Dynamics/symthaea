@@ -86,9 +86,19 @@ pub enum ManifestValidationError {
     DuplicatePinnedPath(String),
     FixtureBlobMismatch(String),
     FixtureNotArray(String),
-    WrongFixtureCount { name: String, expected: usize, actual: usize },
-    MissingTaskId { name: String, index: usize },
-    DuplicateTaskId { name: String, id: String },
+    WrongFixtureCount {
+        name: String,
+        expected: usize,
+        actual: usize,
+    },
+    MissingTaskId {
+        name: String,
+        index: usize,
+    },
+    DuplicateTaskId {
+        name: String,
+        id: String,
+    },
 }
 
 impl std::fmt::Display for ManifestValidationError {
@@ -145,12 +155,17 @@ pub fn validate_compatibility_fixtures(
     }
     if manifest.locally_pinned_public_scope.chemistry_noise_records != CHEM_PUBLIC_RECORDS
         || manifest.locally_pinned_public_scope.grn_curated_examples != GRN_CURATED_PUBLIC_RECORDS
-        || manifest.locally_pinned_public_scope.grn_prompt_noise_records != GRN_NOISE_PUBLIC_RECORDS
+        || manifest
+            .locally_pinned_public_scope
+            .grn_prompt_noise_records
+            != GRN_NOISE_PUBLIC_RECORDS
     {
         return Err(ManifestValidationError::PublicScopeMismatch);
     }
     if manifest.status != "PUBLIC_FIXTURE_SUBSET_ONLY"
-        || !manifest.explicit_non_equivalence.contains("not evidence of a complete reproduction")
+        || !manifest
+            .explicit_non_equivalence
+            .contains("not evidence of a complete reproduction")
         || manifest.locally_pinned_public_scope.scope_status != "EXACT_PINNED_PUBLIC_MANIFESTS_ONLY"
         || manifest.task_level_data_rights != "NOT_ADMITTED_UNTIL_TASK_AND_DATA_LICENSE_REVIEW"
         || !manifest.hidden_truth_policy.contains("evaluator-only")
@@ -165,35 +180,76 @@ pub fn validate_compatibility_fixtures(
         let unsafe_path = item.path.trim().is_empty()
             || item.path.starts_with('/')
             || item.path.contains('\\')
-            || item.path.split('/').any(|segment| {
-                segment.is_empty() || segment == "." || segment == ".."
-            });
+            || item
+                .path
+                .split('/')
+                .any(|segment| segment.is_empty() || segment == "." || segment == "..");
         if unsafe_path || item.role.trim().is_empty() || !is_git_sha1(&item.git_blob_sha) {
-            return Err(ManifestValidationError::InvalidPinnedFile(item.path.clone()));
+            return Err(ManifestValidationError::InvalidPinnedFile(
+                item.path.clone(),
+            ));
         }
         if !pinned_paths.insert(item.path.as_str()) {
-            return Err(ManifestValidationError::DuplicatePinnedPath(item.path.clone()));
+            return Err(ManifestValidationError::DuplicatePinnedPath(
+                item.path.clone(),
+            ));
         }
     }
 
     let expected_pins = [
         ("README.md", "924630da2b870947e0ff1df752bd9c449bdbaaf9"),
         ("LICENSE", "98192d7b26e0a724fd2caef9e05916a6cdca7dad"),
-        ("autoscilab/oracle/chembench.py", "7177046d831e9be3621d6a88fe6f4bc37b91ad9d"),
-        ("autoscilab/oracle/grnbench.py", "698079d505d8b5c8bf380e8ecce0872d71eadec6"),
-        ("configs/noise_studies/chembench_llm_autoscilab_noise27.json", "aa5b8f74ce28dc82f100072925eec42f897a009f"),
-        ("configs/grnbench_llm_autoscilab_examples.json", "124580763bc635489ddd6cd8811cda25ba090e7c"),
-        ("configs/noise_studies/grnbench_prompt_noise18.json", "cec85d0c66aa6dd441bc8fa4c59287a6c4411dbc"),
-        ("THIRD_PARTY_LICENSES.md", "ac6a14b72378dea57ce4e3c10ff9761054db0e1a"),
-        ("requirements.txt", "67f576c5bef614762420dd128456034bb2e44785"),
-        ("scripts/run_all_benchmarks.py", "f7b2c397c34845c6293d1f1df1df3fbb2ebb5f99"),
-        ("scripts/run_chembench_llm_autoscilab_budget.py", "713c8d7d7c3addca4cdb47cda15b1ac637c29af6"),
-        ("scripts/run_grn_prompt_budget.py", "8d171b52d370b0e162fb990b30ae1b291ab64b0f"),
-        ("scripts/run_llm_autoscilab_grn_graph_examples.py", "50e602a7ffe01ee4a512e57b203c66f34031d84e"),
+        (
+            "autoscilab/oracle/chembench.py",
+            "7177046d831e9be3621d6a88fe6f4bc37b91ad9d",
+        ),
+        (
+            "autoscilab/oracle/grnbench.py",
+            "698079d505d8b5c8bf380e8ecce0872d71eadec6",
+        ),
+        (
+            "configs/noise_studies/chembench_llm_autoscilab_noise27.json",
+            "aa5b8f74ce28dc82f100072925eec42f897a009f",
+        ),
+        (
+            "configs/grnbench_llm_autoscilab_examples.json",
+            "124580763bc635489ddd6cd8811cda25ba090e7c",
+        ),
+        (
+            "configs/noise_studies/grnbench_prompt_noise18.json",
+            "cec85d0c66aa6dd441bc8fa4c59287a6c4411dbc",
+        ),
+        (
+            "THIRD_PARTY_LICENSES.md",
+            "ac6a14b72378dea57ce4e3c10ff9761054db0e1a",
+        ),
+        (
+            "requirements.txt",
+            "67f576c5bef614762420dd128456034bb2e44785",
+        ),
+        (
+            "scripts/run_all_benchmarks.py",
+            "f7b2c397c34845c6293d1f1df1df3fbb2ebb5f99",
+        ),
+        (
+            "scripts/run_chembench_llm_autoscilab_budget.py",
+            "713c8d7d7c3addca4cdb47cda15b1ac637c29af6",
+        ),
+        (
+            "scripts/run_grn_prompt_budget.py",
+            "8d171b52d370b0e162fb990b30ae1b291ab64b0f",
+        ),
+        (
+            "scripts/run_llm_autoscilab_grn_graph_examples.py",
+            "50e602a7ffe01ee4a512e57b203c66f34031d84e",
+        ),
     ];
 
     for (path, sha) in expected_pins {
-        let pin = manifest.files.iter().find(|item| item.path == path)
+        let pin = manifest
+            .files
+            .iter()
+            .find(|item| item.path == path)
             .ok_or_else(|| ManifestValidationError::MissingRequiredPin(path.to_owned()))?;
         if !is_git_sha1(&pin.git_blob_sha) || pin.git_blob_sha != sha {
             return Err(ManifestValidationError::InvalidGitBlobSha(path.to_owned()));
@@ -232,15 +288,20 @@ fn validate_fixture(
     upstream_path: &str,
     manifest: &CompatibilityManifestV0,
 ) -> Result<(), ManifestValidationError> {
-    let pin = manifest.files.iter().find(|item| item.path == upstream_path)
+    let pin = manifest
+        .files
+        .iter()
+        .find(|item| item.path == upstream_path)
         .ok_or_else(|| ManifestValidationError::MissingRequiredPin(upstream_path.to_owned()))?;
     let actual_sha = git_blob_sha1(bytes);
     if actual_sha != pin.git_blob_sha {
-        return Err(ManifestValidationError::FixtureBlobMismatch(name.to_owned()));
+        return Err(ManifestValidationError::FixtureBlobMismatch(
+            name.to_owned(),
+        ));
     }
 
-    let rows: Vec<Value> =
-        serde_json::from_slice(bytes).map_err(|_| ManifestValidationError::FixtureNotArray(name.to_owned()))?;
+    let rows: Vec<Value> = serde_json::from_slice(bytes)
+        .map_err(|_| ManifestValidationError::FixtureNotArray(name.to_owned()))?;
     if rows.len() != expected_count {
         return Err(ManifestValidationError::WrongFixtureCount {
             name: name.to_owned(),
@@ -251,9 +312,14 @@ fn validate_fixture(
 
     let mut ids = BTreeSet::new();
     for (index, row) in rows.iter().enumerate() {
-        let id = row.get("id").and_then(Value::as_str)
+        let id = row
+            .get("id")
+            .and_then(Value::as_str)
             .filter(|value| !value.trim().is_empty())
-            .ok_or_else(|| ManifestValidationError::MissingTaskId { name: name.to_owned(), index })?;
+            .ok_or_else(|| ManifestValidationError::MissingTaskId {
+                name: name.to_owned(),
+                index,
+            })?;
         if !ids.insert(id.to_owned()) {
             return Err(ManifestValidationError::DuplicateTaskId {
                 name: name.to_owned(),
@@ -266,7 +332,9 @@ fn validate_fixture(
 
 fn is_git_sha1(value: &str) -> bool {
     value.len() == 40
-        && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
 }
 
 fn encode_hex(bytes: &[u8]) -> String {
@@ -310,7 +378,12 @@ mod tests {
             GRN_EXAMPLES.as_bytes(),
             GRN_NOISE.as_bytes(),
         );
-        assert_eq!(result, Err(ManifestValidationError::FixtureBlobMismatch("chem_noise27".into())));
+        assert_eq!(
+            result,
+            Err(ManifestValidationError::FixtureBlobMismatch(
+                "chem_noise27".into()
+            ))
+        );
     }
 
     #[test]
@@ -322,7 +395,10 @@ mod tests {
             GRN_EXAMPLES.as_bytes(),
             GRN_NOISE.as_bytes(),
         );
-        assert_eq!(result, Err(ManifestValidationError::FullCoverageMisrepresented));
+        assert_eq!(
+            result,
+            Err(ManifestValidationError::FullCoverageMisrepresented)
+        );
     }
 
     #[test]
@@ -338,7 +414,9 @@ mod tests {
         );
         assert_eq!(
             result,
-            Err(ManifestValidationError::DuplicatePinnedPath("README.md".into()))
+            Err(ManifestValidationError::DuplicatePinnedPath(
+                "README.md".into()
+            ))
         );
     }
 
@@ -361,7 +439,9 @@ mod tests {
         );
         assert_eq!(
             result,
-            Err(ManifestValidationError::InvalidPinnedFile("../outside.txt".into()))
+            Err(ManifestValidationError::InvalidPinnedFile(
+                "../outside.txt".into()
+            ))
         );
     }
 
@@ -370,7 +450,9 @@ mod tests {
         let row = serde_json::json!({"id":"duplicate"});
         let data = serde_json::to_vec(&vec![row.clone(), row]).unwrap();
         let mut manifest: CompatibilityManifestV0 = serde_json::from_str(MANIFEST).unwrap();
-        let pin = manifest.files.iter_mut()
+        let pin = manifest
+            .files
+            .iter_mut()
             .find(|item| item.path == "configs/noise_studies/chembench_llm_autoscilab_noise27.json")
             .unwrap();
         pin.git_blob_sha = git_blob_sha1(&data);
