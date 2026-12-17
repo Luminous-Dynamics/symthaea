@@ -54,8 +54,8 @@ Eq. (24), evaluated at mu=0.6, eta=0.9 with a root at the origin, gives approxim
 - 17 local unit tests pass under unittest and pytest.
 - Python compileall passes.
 - A 300-run-per-dimension direct Monte Carlo receipt is committed alongside the code.
-- Direct-MC source SHA-256: 4f2f36b0a1b0fbb9478e966e5ad8c2c3195c5aeafa1a754cc8fbea153ffca4af.
-- Result JSON SHA-256: c499b3d5329039f787673f43d0d3469ececbfeb23db7da5fe4494de5fb0ea1e5.
+- Analytic dependency SHA-256: 19e38a6e48693bd504b333a48fb8a6408ed3b08b71c7fe39585c13753ce8f75a. Direct-MC source SHA-256: 5194d1bf433f7931ae1acbdc33e30b7dc1f2ea366ea78f8bdd410dbc4885d80f.
+- Result JSON SHA-256: c0e1b62b16192dface6268e8ca65e932b5846fd67f6f9a8d64abeef049959a07.
 - The direct MC script needs NumPy; the analytical quadrature script needs only the standard library.
 
 ## Claim ceiling and next gates
