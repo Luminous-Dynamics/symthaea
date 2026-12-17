@@ -358,3 +358,82 @@ destination/time/non-arrival handoff laws across distinct observer-frame
 operators, with state/clock/controller provenance and compatible error
 contracts. It must demonstrate a decision or safety advantage under a
 matched benchmark before being described as a new method.
+
+
+## Risk-budgeted planning: additional late-2026 comparators (2026-12-18)
+
+### ERQDP: exact risk-sensitive PMF planning with anytime certificates
+
+*Long term sequential decision making under risk* (UAI 2026, PMLR 337,
+4543–4560) proposes ERQDP for finite-horizon MDPs with root-based rank-
+dependent risk functionals. It uses an enumeration-free, sampling-free
+rank-quantile surrogate, exact dynamic programming over discretized return
+PMFs with explicit rounding bounds, and an anytime loop reporting an
+upper–lower gap for the target risk objective.
+
+This is a mandatory baseline for risk-budgeted frame selection. RTL must not
+claim novelty for risk-aware finite-horizon PMF planning, exact DP over
+distributions, or an anytime certificate by themselves. The possible
+distinction is that RTL spends compatible per-operator TV certificates across
+typed representation changes, while preserving destination, raw duration,
+non-arrival, controller and clock semantics. Compare both systems on the
+same deadline-risk objectives and compute budget, and measure whether the
+operator-level certificate ledger improves safe frame selection.
+
+Source: https://proceedings.mlr.press/v337/mirzanejad26a.html.
+
+### Decision-aware robust MDPs with distance-based ambiguity sets
+
+A November 2026 *Computers & Operations Research* paper, *Decision-aware
+robust Markov decision processes with distance-based uncertainty sets*
+(DOI 10.1016/j.cor.2026.107633), constructs a second ambiguity set around an
+alternative reference distribution derived from nominal-policy information,
+then intersects it with a conventional empirical ambiguity set. The stated
+goal is to reduce the excessive conservatism that can arise from a single
+distance-based ambiguity set while retaining robust out-of-sample performance.
+
+This is relevant because a simple TV-radius budget can be conservative.
+RTL should compare a uniform sum-of-epsilon budget against decision-aware
+ambiguity sets and evaluate whether task/deadline-aware error allocation
+gives tighter guarantees without losing coverage. Do not claim novelty for
+decision-aware robustness or ambiguity-set intersection.
+
+Source: https://doi.org/10.1016/j.cor.2026.107633.
+
+### Finite-sample robust RL and ambiguity-set geometry
+
+Other current direct references include:
+- *Distributionally Robust Average-Reward Reinforcement Learning: Finite-
+  Sample Guarantees under Weak Communication* (arXiv:2609.32727), which
+  studies TV/Wasserstein and divergence uncertainty sets with finite-sample
+  guarantees, including weakly communicating MDPs:
+  https://arxiv.org/abs/2609.32727.
+- *Distributionally robust optimization with generalized total variation
+  ambiguity sets* (European Journal of Operational Research, 1 February
+  2026, DOI 10.1016/j.ejor.2025.09.024), which adapts ambiguity-set geometry
+  to sample size, support, confidence, empirical distribution, and cost:
+  https://doi.org/10.1016/j.ejor.2025.09.024.
+- *The Curious Price of Distributional Robustness in Reinforcement Learning
+  with a Generative Model* (Operations Research, published online
+  12 June 2026), which analyzes sample-complexity effects of TV and chi-square
+  ambiguity sets:
+  https://doi.org/10.1287/opre.2025.2240.
+
+### Updated novelty boundary
+
+Risk-aware planning, PMF dynamic programming, robust MDPs, TV ambiguity sets,
+confidence-calibrated uncertainty radii, and budget allocation are all
+established or active research directions. RTL's proposal must not claim
+novelty for these generic ideas. Its narrow hypothesis is a typed observer-
+operator controller whose optimization ledger simultaneously tracks:
+- transformation approximation error;
+- statistical estimation uncertainty;
+- distribution/controller shift;
+- numerical forward-error bounds;
+- raw-time deadline outcome laws and absorbing non-arrival;
+- compute/latency cost.
+
+The ledger's terms can only be combined when they are valid bounds on the
+same typed output-law metric and the same selected state/controller domain.
+The contribution must be tested against ERQDP, decision-aware robust MDPs,
+distributionally robust RL and the existing ExAbs/Te-LAWM baselines.
