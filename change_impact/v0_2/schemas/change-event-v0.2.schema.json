@@ -1,0 +1,12 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/pdom-governed-change-event-v0.2.schema.json",
+  "title":"PDOM Governed Change Event v0.2",
+  "type":"object","additionalProperties":false,
+  "required":["change_id","observed_at","changed_paths","source_event_ref","source_digest"],
+  "properties":{
+    "change_id":{"type":"string","minLength":1},"observed_at":{"type":"string","format":"date-time"},
+    "changed_paths":{"type":"array","minItems":1,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+    "source_event_ref":{"type":"string","minLength":1},"source_digest":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"}
+  }
+}
