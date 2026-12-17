@@ -47,6 +47,7 @@ on:
       - "src/dynamics/cfc/weight_program_adapter.rs"
       - "src/dynamics/cfc/mod.rs"
       - "src/dynamics/cfc/weight_program_orbit_tests.rs"
+      - "docs/research/wsp-s4-permutation-orbit-v1.json"
       - "src/dynamics/cfc/network.rs"
   push:
     branches: [research/hlb-fep-wsp-factorial-v2, research/swi-permutation-orbit-qualification-v1]
@@ -141,6 +142,22 @@ jobs:
             (([.seeds.development[], .seeds.held_out[]] | unique | length) == 30) and
             (.hard_gates | length >= 12)
           ' docs/research/hlb-fep-wsp-factorial-v1.json >/dev/null
+
+          jq -e '
+            .schema_version == "wsp-s4-permutation-orbit-v1" and
+            .status == "protocol_registered_exact_head_execution_pending" and
+            .orbit.group == "S4" and
+            .orbit.expected_permutations == 24 and
+            .thresholds.pre_edit_function_max_abs_error == 0.000005 and
+            .thresholds.transported_edit_max_abs_error == 0.000005 and
+            .thresholds.canonicalize_then_edit_max_abs_error == 0.000005 and
+            .expected_coverage.pre_edit_permutation_checks == 24 and
+            .expected_coverage.transported_edit_checks == 24 and
+            .expected_coverage.canonicalization_checks_non_identity == 23 and
+            .execution.candidate_only == true and
+            .execution.live_model_mutation == false and
+            .execution.deployment_authorized == false
+          ' docs/research/wsp-s4-permutation-orbit-v1.json >/dev/null
 
       - name: Check validator formatting
         run: |
