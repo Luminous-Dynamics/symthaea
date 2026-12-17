@@ -16,7 +16,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--episode-manifest", required=True, type=Path)
     parser.add_argument("--run-receipt", required=True, type=Path)
-    parser.add_argument("--expected-head")
+    parser.add_argument("--expected-head", required=True)
     args = parser.parse_args(argv)
 
     try:
