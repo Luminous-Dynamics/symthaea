@@ -12,6 +12,8 @@ const MAX_STATES: usize = 256;
 const MAX_ROWS: usize = 10_000;
 const MAX_DEPTH: usize = 10_000;
 const MAX_OUTCOMES: usize = 10_000;
+const MAX_TOTAL_PREFIX_SIGNALS: usize = 500_000;
+const MAX_TOTAL_OUTCOME_CELLS: usize = 100_000;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HistoryConditionalRow {
@@ -45,6 +47,8 @@ pub enum HistoryEvidenceError {
     TooManyStates(usize),
     TooManyRows(usize),
     TooDeepHistory(usize),
+    TooManyPrefixSignals(usize),
+    TooManyOutcomeCells(usize),
     EmptyIdentifier(&'static str),
     DuplicateState(String),
     DuplicateRow { channel_id: String, history_len: usize },
@@ -68,6 +72,14 @@ fn key(row: &HistoryConditionalRow) -> (String, Vec<(String, String)>) {
 fn valid_probability(value: f64) -> bool {
     value.is_finite() && (0.0..=1.0).contains(&value)
 }
+
+impl std::fmt::Display for HistoryEvidenceError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for HistoryEvidenceError {}
 
 impl HistoryConditionalEvidenceModel {
     pub fn validate(&self, states: &[StateModel]) -> Result<(), HistoryEvidenceError> {
@@ -96,12 +108,20 @@ impl HistoryConditionalEvidenceModel {
         }
 
         let mut keys = BTreeSet::new();
+        let mut total_prefix_signals = 0usize;
+        let mut total_outcome_cells = 0usize;
         for row in &self.rows {
             if row.channel_id.trim().is_empty() {
                 return Err(HistoryEvidenceError::EmptyIdentifier("channel"));
             }
             if row.history_prefix.len() > MAX_DEPTH {
                 return Err(HistoryEvidenceError::TooDeepHistory(row.history_prefix.len()));
+            }
+            total_prefix_signals = total_prefix_signals
+                .checked_add(row.history_prefix.len())
+                .unwrap_or(usize::MAX);
+            if total_prefix_signals > MAX_TOTAL_PREFIX_SIGNALS {
+                return Err(HistoryEvidenceError::TooManyPrefixSignals(total_prefix_signals));
             }
             if !keys.insert(key(row)) {
                 return Err(HistoryEvidenceError::DuplicateRow {
@@ -119,6 +139,15 @@ impl HistoryConditionalEvidenceModel {
                     channel_id: row.channel_id.clone(),
                     count: row.outcomes.len(),
                 });
+            }
+            let row_outcome_cells = row.outcomes.len()
+                .checked_mul(states.len())
+                .unwrap_or(usize::MAX);
+            total_outcome_cells = total_outcome_cells
+                .checked_add(row_outcome_cells)
+                .unwrap_or(usize::MAX);
+            if total_outcome_cells > MAX_TOTAL_OUTCOME_CELLS {
+                return Err(HistoryEvidenceError::TooManyOutcomeCells(total_outcome_cells));
             }
             let mut outcome_ids = BTreeSet::new();
             for outcome in &row.outcomes {
@@ -193,7 +222,7 @@ pub fn posterior_after_history(
         }
         let prefix = &observations[..step];
         let row = model.rows.iter()
-            .find(|r| r.channel_id == observed.channel_id && r.history_prefix == prefix)
+            .find(|r| r.channel_id == observed.channel_id && r.history_prefix.as_slice() == prefix)
             .ok_or_else(|| HistoryEvidenceError::UnmodeledHistory {
                 step,
                 channel_id: observed.channel_id.clone(),
