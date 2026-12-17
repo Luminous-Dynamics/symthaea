@@ -508,3 +508,25 @@ not a learned policy or real runtime comparison.
 The pilot assumes exact declared per-edge certificates. It does not include
 statistical confidence radii. A confirmatory benchmark must use simultaneous
 post-selection coverage.
+
+
+### Risk-budgeted selector algorithmic targets
+
+Compare exhaustive enumeration, Pareto label-setting DP over cumulative-
+incidence PMFs, budget-indexed dynamic programming, and an exact oracle.
+Report:
+- expanded and retained labels per stage;
+- maximum PMF support and label memory;
+- time to build the full Pareto set and time to answer a new deadline query;
+- exact agreement with exhaustive search on small cases;
+- scaling to 5, 10, 20, and 50 frame transitions;
+- worst-case and average Pareto-frontier growth under correlated option
+  costs, errors, and duration distributions.
+
+A label may be pruned only with a valid dominance relation. For the current
+fixed-sequence problem, a partial label dominates another only when it has
+no greater compute/error use and no lower cumulative success probability
+at any raw-time horizon. This is a sufficient dominance rule for all future
+common stochastic continuations and all deadline queries. A weaker
+single-deadline pruning rule must be re-proved for the intended future
+operator family before use.
