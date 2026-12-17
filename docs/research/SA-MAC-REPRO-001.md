@@ -64,6 +64,24 @@ The 2023 article abstract reports, relative to pollinator exclusion, insect poll
 
 The 2024 dataset abstract reports insect-pollination increases of 280% in initial nut set and 525% in final nut set, and approximately 40% lower insect damage with bat/bird biocontrol. These are published abstract estimates, not independent reanalysis results. The study README describes pollinator exclusion, hand pollination, bat/bird exclusion cages, tree position, insect functional groups and bat-call observations.
 
+## Cross-dataset dependence and overlap risk
+
+The two Dryad records must be treated as **potentially overlapping evidence**, not two independent replications, until a record-level crosswalk proves otherwise.
+
+- The 2023 Dryad record describes ten South African macadamia orchards, collected in July 2019–2020 in Louis Trichardt, Limpopo. Its package includes 2,608 raceme-level nut-set records and 331 five-minute pollinator-observation records.
+- The 2024 Dryad record describes ten macadamia farms in Limpopo over July 2019–May 2020. Its package includes 2,142 nut-set records, 1,804 arthropod observations and 1,139 bat-call records.
+- The records share authors, geography, crop system, farm count and overlapping collection periods. Public landing-page metadata does not establish whether every farm, tree, treatment unit or raceme is identical across packages.
+
+Before pooling any rows, estimating combined effects or presenting one dataset as external validation of the other:
+
+1. Crosswalk farm/site IDs, tree IDs, raceme IDs, dates, treatment assignments and study-unit definitions.
+2. Determine whether the 2,142 nut-set records are a subset, cleaned release, different treatment cohort or distinct measurement table relative to the 2,608 raceme records.
+3. Identify duplicated, derived and repeated observations; preserve each record's source DOI, version and provenance.
+4. Report the number of unique farms and treatment-assignment units, not the sum of row counts.
+5. Until overlap is resolved, analyze each package separately and describe them as linked studies within one research programme. Any combined analysis must model shared farm/tree clusters and show a sensitivity analysis that treats the packages as dependent.
+
+The 2023 page states ten orchards and a July 2019–2020 collection period; the 2024 page describes ten Limpopo farms and a July 2019–May 2020 period. The 2024 record also exposes two file panels bearing the same publication date, so the exact data version must remain pinned before acquisition. See the linked Dryad records in References.
+
 ## Analysis units and statistical safeguards
 
 The principal sampling hierarchy is farm/site → tree → raceme / repeated observation. There are ten farms, paired according to altitude. Thousands of raceme or arthropod rows do **not** create thousands of independent orchard-level replicates.
