@@ -194,3 +194,65 @@ UCB at small practice budgets in a deliberately factorized environment. UCB
 catches up as direct route observations accumulate. The next benchmark must
 violate the primitive independence assumption and equalize feedback where
 possible before any claim of algorithmic superiority.
+
+
+## 9. Time-resolved first-hit / semi-Markov handoff correctness
+
+For each base start state and ordered target set, define J[i,t,j] as the
+probability that the first target visit is target j at raw time t. At a
+finite horizon H, distinguish:
+- observed arrival: sum over t=0..H and target j;
+- late arrival by destination: L[i,j](H), eventual hit at j strictly after H;
+- never arrival: N[i].
+
+The hard mass-balance invariant is:
+
+  sum(t=0..H,j) J[i,t,j] + sum(j) L[i,j](H) + N[i] = 1.
+
+Never-arrival must not be folded into late-arrival. Late-arrival must preserve
+the eventual destination. Target states already occupied at the start must
+appear at t=0. Target ordering must be preserved exactly.
+
+Required tests:
+- geometric arrival with both finite-horizon mass and a nonzero late tail;
+- reachable transient states that can instead enter a closed non-arrival class;
+- initial states already in the target;
+- multiple target states in non-default order;
+- zero horizon and horizons beyond the deterministic hitting time;
+- exact-rational random kernels, every start state, and several horizons.
+
+The current API returns a right-censored late-arrival bucket by destination.
+It does not claim exact tail durations beyond H. For duration quantiles,
+deadline probabilities far beyond H, or time-dependent downstream decisions,
+add a phase-type representation or a formally bounded tail model.
+
+### Time-law validation run
+
+The independent exact-rational oracle checks 2,000 seeded finite kernels,
+7,951 base-state instances, each target ordering, and horizons 0, 1, 2, 5,
+and 8. Seed: 0xF17A17. The CI script is
+scripts/verify_first_hit_time_distribution.py.
+
+## 10. Sequential handoff error-budget composition
+
+Given L typed handoff kernels K_i and approximations Khat_i with uniform
+per-input row TV bounds epsilon_i, the composed outcome-law TV must satisfy:
+
+  TV(mu K_1 ... K_L, mu Khat_1 ... Khat_L)
+  <= min(1, sum_i epsilon_i).
+
+For semi-Markov kernels, the common outcome space must retain destination,
+duration (or an explicitly censored duration token), and absorbing
+non-arrival. Composition should aggregate durations consistently. If later
+transforms depend on elapsed time, the clock belongs in the input state and
+the row-wise epsilon must be uniform over it.
+
+Independent exact-rational composition checks run 2,000 random sequence
+instances, including accumulated duration and absorbing non-arrival. Seed:
+0xC04B05E. Maximum observed final TV error divided by sum of the per-edge
+epsilon bounds was 0.992347. The oracle is
+scripts/verify_handoff_composition.py.
+
+Do not add error terms from different abstractions unless the typed mappings
+and metrics are compatible. A block-path approximation bound is not
+automatically a first-hit or control-value bound. See HANDOFF_COMPOSITION.md.
