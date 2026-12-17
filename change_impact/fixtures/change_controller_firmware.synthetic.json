@@ -1,0 +1,6 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-FIRMWARE-001",
+  "changed_paths": [
+    "equipment.firmware"
+  ]
+}
