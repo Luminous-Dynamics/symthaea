@@ -14,8 +14,8 @@ pub struct MarkovChain {
 
 impl MarkovChain {
     /// Construct from a transition matrix. Returns \`Err\` if it is not square,
-    /// contains a non-finite or out-of-range probability, or a row does not
-    /// sum to 1 (within 1e-9).
+    /// contains a non-finite probability or a value outside the existing
+    /// 1e-12 roundoff tolerance, or a row does not sum to 1 (within 1e-9).
     pub fn new(p: Vec<Vec<f64>>) -> Result<MarkovChain, String> {
         let n = p.len();
         if n == 0 {
@@ -28,8 +28,8 @@ impl MarkovChain {
             if row.iter().any(|x| !x.is_finite()) {
                 return Err(format!("row {i} contains a non-finite probability"));
             }
-            if row.iter().any(|&x| !(0.0..=1.0).contains(&x)) {
-                return Err(format!("row {i} contains a probability outside [0, 1]"));
+            if row.iter().any(|&x| x < -1e-12 || x > 1.0 + 1e-12) {
+                return Err(format!("row {i} contains a probability outside the tolerated range"));
             }
             let sum: f64 = row.iter().sum();
             if (sum - 1.0).abs() > 1e-9 {
@@ -106,6 +106,15 @@ mod tests {
         assert!(MarkovChain::new(vec![vec![f64::INFINITY]]).is_err());
         assert!(MarkovChain::new(vec![vec![-0.01, 1.01], vec![0.5, 0.5]]).is_err());
         assert!(MarkovChain::new(vec![vec![1.01]]).is_err());
+    }
+
+    #[test]
+    fn preserves_small_probability_roundoff_tolerance() {
+        let c = MarkovChain::new(vec![
+            vec![-5e-13, 1.0 + 5e-13],
+            vec![0.0, 1.0],
+        ]);
+        assert!(c.is_ok());
     }
 
     #[test]
