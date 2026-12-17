@@ -1,0 +1,32 @@
+{
+  "benchmark": "Symthaea Temporal Evidence Memory",
+  "benchmark_id": "STEM",
+  "version": "0.1.0",
+  "date": "2026-12-17",
+  "status": "frozen_contract_fixtures_not_a_leaderboard",
+  "license": "See repository root license for source; fixture records are synthetic and contain no personal data.",
+  "files": {
+    "cases": "cases.jsonl",
+    "cases_sha256": "GENERATED_AFTER_COMMIT_AND_RECORDED_IN_BENCHMARK_DOCUMENT"
+  },
+  "counts": {
+    "scenarios": 7,
+    "queries": 10,
+    "records": 24,
+    "lifecycle_events": 5
+  },
+  "time_semantics": {
+    "valid_time": "Half-open interval [valid_from, valid_until); null bound means unbounded.",
+    "known_time": "A record or lifecycle event may influence an answer only when recorded_at <= query.known_at.",
+    "event_order": "Records are inserted before records that reference them; lifecycle events are appended in recorded_at order."
+  },
+  "record_encoding": {
+    "note": "This is a benchmark-domain JSON format, not direct serde output. A loader must map observation payloads to symthaea_communication::SignalObservation, call refresh_id(), and map hypothesis payloads to MeaningHypothesis. Record IDs in evidence links refer to EvidenceLinkedMemoryRecord.record_id.",
+    "observation": "modality.type='Text' maps to Modality::Text { language, script }; timing values are Unix seconds; samples/features/calibration/location/environment receive empty/default values unless explicitly represented.",
+    "meaning_hypothesis": "event_frame maps to EventFrame; evidence arrays must be identical to those represented in the enclosing record evidence_ids."
+  },
+  "scoring": {
+    "deterministic_contract": "Every expected output in this file is normative. All fixture assertions must pass; there is no partial pass for chronology leakage, invalid evidence links, contested-state answers, or unsupported assertions.",
+    "public_benchmark": "Use a pinned reader and identical prompt/model/token limits across memory arms. Report answer accuracy and memory-retrieval/evidence metrics separately."
+  }
+}
