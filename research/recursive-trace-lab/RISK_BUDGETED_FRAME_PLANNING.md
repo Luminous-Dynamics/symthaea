@@ -79,6 +79,12 @@ unadjusted validation sample invalidates naive per-model intervals.
 The current deterministic pilot uses exact declared operator perturbations;
 it does not include rho_i or claim statistical confidence coverage.
 
+Reference for the finite-alphabet L1 inequality: T. Weissman, E. Ordentlich,
+G. Seroussi, S. Verdú and M. J. Weinberger, "Inequalities for the L1
+Deviation of the Empirical Distribution," HP Labs Technical Report
+HPL-2003-97R1 (2003):
+https://shiftleft.com/mirrors/www.hpl.hp.com/techreports/2003/HPL-2003-97R1.pdf.
+
 ## 3. Executable three-handoff pilot
 
 The script scripts/risk_budgeted_frame_selection.py enumerates 27 sequences
