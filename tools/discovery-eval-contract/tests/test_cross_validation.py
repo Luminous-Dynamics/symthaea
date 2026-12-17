@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import subprocess
+import tempfile
 from copy import deepcopy
 import sys
 from pathlib import Path
@@ -102,6 +104,56 @@ class DiscoveryPairInvariantTests(unittest.TestCase):
         receipt["execution"]["status"] = "timeout"
         receipt["terminal_disposition"] = "FAIL"
         self.assertTrue(validate_pair(episode, receipt, episode_bytes))
+
+    def test_pair_cli_accepts_a_bound_valid_pair(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            episode_path = root / "episode.json"
+            receipt_path = root / "receipt.json"
+            episode_path.write_bytes(episode_bytes)
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve().parents[1] / "validate_pair.py"),
+                    "--episode-manifest",
+                    str(episode_path),
+                    "--run-receipt",
+                    str(receipt_path),
+                    "--expected-head",
+                    receipt["exact_head"],
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("PASS", result.stdout)
+
+    def test_pair_cli_rejects_a_manifest_byte_change(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            episode_path = root / "episode.json"
+            receipt_path = root / "receipt.json"
+            episode_path.write_bytes(episode_bytes + b" ")
+            receipt_path.write_text(json.dumps(receipt), encoding="utf-8")
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(Path(__file__).resolve().parents[1] / "validate_pair.py"),
+                    "--episode-manifest",
+                    str(episode_path),
+                    "--run-receipt",
+                    str(receipt_path),
+                ],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        self.assertIn("does not match the exact episode manifest bytes", result.stdout)
 
 
 if __name__ == "__main__":
