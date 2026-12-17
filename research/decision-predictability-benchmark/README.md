@@ -25,6 +25,7 @@ The current Rust library provides:
 - Candidate expected loss, worst-case risk-gate result and decision regret.
 - Exact finite-outcome expected value of sample information (EVSI), acquisition cost, net EVSI and mutual information in bits.
 - Probe permission, componentwise budget admission and decision-deadline checks.
+- An experimental finite-horizon Bayesian sequential oracle in `src/bayesian_sequential.rs`: normalized priors and outcome likelihoods, branch-specific posterior updates, explicit stopping, finite action horizon, component-wise resource budgets, result deadlines and terminal-path receipts. It reports expected terminal loss and gross EVSI separately from resource use. It is a separate API from both the one-step Bayesian evaluator and the prior-free minimax oracle; exact-head Rust qualification is pending.
 - A separate prior-free robust mode in `src/robust.rs`: set-valued outcome supports, worst-case minimax decision loss before/after an observation, and guaranteed worst-case decision-loss reduction without priors or likelihood magnitudes.
 - Permission, declared cost-budget and decision-deadline checks for the robust mode; acquisition cost remains separate from task loss and is never silently scalarized.
 - A typed covariance-to-robust adapter, `evaluate_covariance_guided_robust_probe`, which retains the Stage-B experiment/method IDs, D² diagnostic and covariance-matrix digest alongside the Stage-A robust result. It never turns D² into a probability, likelihood, support set or decision value.
@@ -141,3 +142,10 @@ The Bayesian module includes:
 The branch-unlock fixture is a hand-enumerated finite known answer. The Bayesian module does not yet include a separate exhaustive multi-step policy-tree enumerator or a broad generated-world DP cross-check; these remain follow-on qualification work.
 
 **Qualification status:** source and tests are committed to a stacked draft branch. Do not regard the Rust code as qualified until the exact branch-head Rust 1.96 formatting, locked tests and strict Clippy workflow pass. No empirical benchmark, scientific discovery, external SOTA result, calibrated real-world prior/likelihood or experiment execution is claimed.
+
+
+## Bayesian sequential oracle follow-up
+
+The finite-horizon Bayesian reference is tracked in [#13567](https://github.com/Luminous-Dynamics/symthaea/issues/13567) and the stacked draft follow-up to [PR #13571](https://github.com/Luminous-Dynamics/symthaea/pull/13571). See [BAYESIAN_SEQUENTIAL_POLICY_ORACLE_V0_1.md](../../docs/research/BAYESIAN_SEQUENTIAL_POLICY_ORACLE_V0_1.md) for the mathematical contract, known-answer cases, SOTA comparisons and qualification gates.
+
+Its Rust tests are authored but must not be described as passing until the exact branch-head Rust 1.96 formatter, locked test and strict Clippy checks complete. The branch-unlock fixture is synthetic; no real-world likelihood calibration, scientific result or SOTA improvement is claimed.
