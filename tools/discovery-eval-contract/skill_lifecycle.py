@@ -70,12 +70,15 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
         resolved_count = ledger_binding.get("resolved_count", 0)
         held_out_count = ledger_binding.get("held_out_count", 0)
         transfer_count = ledger_binding.get("transfer_count", 0)
+        qualification_samples = ledger_binding.get("qualification_samples", 0)
         if last_sequence < first_sequence:
             errors.append("capability ledger last_event_sequence precedes first_event_sequence")
         if resolved_count > forecast_count:
             errors.append("capability ledger resolved_count exceeds forecast_count")
         if held_out_count + transfer_count > resolved_count:
             errors.append("capability ledger held_out_count plus transfer_count exceeds resolved_count")
+        if qualification_samples != held_out_count + transfer_count:
+            errors.append("capability ledger qualification_samples must equal held_out_count plus transfer_count")
 
     if lifecycle_state == "Qualified":
         if verification_state != "verified":
@@ -97,8 +100,18 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
             errors.append("qualified skill requires every negative control to pass")
         if skill.get("transfer", {}).get("status") != "qualified":
             errors.append("qualified skill requires held-out transfer.status=qualified")
-        if ledger_binding.get("held_out_count", 0) < 1:
-            errors.append("qualified skill requires at least one ledger-backed held-out outcome")
+        minimum_resolved = ledger_binding.get("minimum_resolved", 1)
+        minimum_held_out = ledger_binding.get("minimum_held_out", 1)
+        if ledger_binding.get("resolved_count", 0) < minimum_resolved:
+            errors.append("qualified skill does not meet capability ledger minimum_resolved")
+        if ledger_binding.get("qualification_samples", 0) < minimum_resolved:
+            errors.append("qualified skill does not meet capability ledger minimum qualification_samples")
+        if ledger_binding.get("held_out_count", 0) < minimum_held_out:
+            errors.append("qualified skill does not meet capability ledger minimum_held_out")
+        if ledger_binding.get("brier_score", 1.0) > ledger_binding.get("maximum_brier_score", 0.0):
+            errors.append("qualified skill exceeds capability ledger maximum_brier_score")
+        if ledger_binding.get("expected_calibration_error", 1.0) > ledger_binding.get("maximum_expected_calibration_error", 0.0):
+            errors.append("qualified skill exceeds capability ledger maximum_expected_calibration_error")
         if ledger_binding.get("evaluator_identity") == issuer_id:
             errors.append("qualified skill evaluator identity must differ from issuer principal_id")
         if skill.get("lifecycle", {}).get("freshness_status") != "current":
