@@ -1,0 +1,145 @@
+{
+  "benchmark_id": "REL-ECO-002-TEMPORAL-NETWORK-V1",
+  "version": "1.0.0",
+  "status": "synthetic_contract_oracle_not_empirical_validation",
+  "comparison_policy": {
+    "compare_only_same_site_boundary_context": true,
+    "require_same_network_type_and_directionality": true,
+    "require_same_evidence_class": true,
+    "require_same_taxonomic_resolution_or_reviewed_harmonization": true,
+    "require_same_protocol_version_method_effort": true,
+    "require_same_time_interval_unit_and_value": true,
+    "require_same_pair_scope_and_pair_assessment_coverage": true,
+    "omitted_edge_assessment_means": "unassessed",
+    "observed_not_detected_means": "not_detected_under_this_survey_only",
+    "edge_gain_or_loss_means": "observed_detection_status_change_not_colonization_extinction_or_permanent_link_loss",
+    "empty_union_jaccard": null,
+    "missing_or_incompatible_strength": "unknown_without_blocking_valid_topology_comparison"
+  },
+  "cases": [
+    {
+      "id": "stable-network",
+      "before": "baseline-t0.json",
+      "after": "stable-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 1,
+      "gains": 0,
+      "losses": 0,
+      "persistence": 2,
+      "strength": "unchanged"
+    },
+    {
+      "id": "strength-rewiring-only",
+      "before": "baseline-t0.json",
+      "after": "strength-rewire-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 1,
+      "gains": 0,
+      "losses": 0,
+      "persistence": 2,
+      "strength": "changed"
+    },
+    {
+      "id": "one-observed-link-gain",
+      "before": "baseline-t0.json",
+      "after": "edge-gain-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 0.6666666666666666,
+      "gains": 1,
+      "losses": 0,
+      "persistence": 2
+    },
+    {
+      "id": "one-observed-link-nondetection",
+      "before": "baseline-t0.json",
+      "after": "edge-loss-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 0.5,
+      "gains": 0,
+      "losses": 1,
+      "persistence": 1,
+      "caveat": "Not proof of permanent link loss."
+    },
+    {
+      "id": "lower-sampling-effort",
+      "before": "baseline-t0.json",
+      "after": "lower-effort-t1.json",
+      "expected": "incomparable",
+      "reason": "effort_or_detection_context_changed"
+    },
+    {
+      "id": "evidence-layer-mismatch",
+      "before": "baseline-t0.json",
+      "after": "evidence-mismatch-t1.json",
+      "expected": "incomparable",
+      "reason": "evidence_class_mismatch"
+    },
+    {
+      "id": "potential-versus-realized",
+      "before": "baseline-t0.json",
+      "after": "potential-network-t1.json",
+      "expected": "incomparable",
+      "reason": "network_type_mismatch"
+    },
+    {
+      "id": "species-versus-genus",
+      "before": "baseline-t0.json",
+      "after": "taxonomic-genus-t1.json",
+      "expected": "incomparable",
+      "reason": "taxonomic_resolution_mismatch"
+    },
+    {
+      "id": "isolated-sampled-taxon",
+      "before": "baseline-t0.json",
+      "after": "isolated-taxon-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 1,
+      "gains": 0,
+      "losses": 0,
+      "persistence": 2,
+      "taxon_detection_change": "newly_detected_not_taxon_gain",
+      "note": "Retain isolated node; fabricate no edge."
+    },
+    {
+      "id": "no-links-detected",
+      "before": "zero-detection-t0.json",
+      "after": "zero-detection-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": null,
+      "gains": 0,
+      "losses": 0,
+      "persistence": 0,
+      "note": "Empty union yields Unknown Jaccard; no extinction claim."
+    },
+    {
+      "id": "strength-missing",
+      "before": "baseline-t0.json",
+      "after": "missing-strength-t1.json",
+      "expected": "comparable",
+      "edge_jaccard": 1,
+      "strength": "unknown_due_to_missing_values"
+    },
+    {
+      "id": "pair-not-assessed",
+      "before": "baseline-t0.json",
+      "after": "unassessed-dyad-t1.json",
+      "expected": "incomparable",
+      "reason": "pair_assessment_coverage_changed",
+      "note": "Omitted dyad remains unassessed."
+    },
+    {
+      "id": "duplicate-edge-key",
+      "before": "baseline-t0.json",
+      "after": "duplicate-edge-invalid.json",
+      "expected": "invalid_snapshot",
+      "reason": "duplicate_edge_key"
+    },
+    {
+      "id": "self-edge",
+      "before": "baseline-t0.json",
+      "after": "self-edge-invalid.json",
+      "expected": "invalid_snapshot",
+      "reason": "self_edge_disallowed_by_v1_contract"
+    }
+  ]
+}

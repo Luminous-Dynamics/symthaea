@@ -1,0 +1,148 @@
+{
+  "schema_version": "1.0.0",
+  "snapshot_id": "taxonomic-genus-t1",
+  "time_window": {
+    "start_utc": "2026-11-01T00:00:00Z",
+    "end_utc": "2026-12-01T00:00:00Z",
+    "interval_value": 30,
+    "interval_unit": "day"
+  },
+  "site": {
+    "site_id": "site-synthetic-01",
+    "boundary_id": "orchard-block-synthetic-01",
+    "spatial_scale": "orchard_block"
+  },
+  "context": {
+    "context_id": "context-synthetic-pollination-01",
+    "habitat": "synthetic_subtropical_orchard",
+    "season": "spring"
+  },
+  "taxonomic_resolution": {
+    "rank": "genus",
+    "authority": "synthetic-taxonomy",
+    "version": "1.0"
+  },
+  "network": {
+    "network_type": "realized",
+    "directionality": "directed",
+    "interaction_vocabulary": "rel-eco-interaction-types",
+    "interaction_vocabulary_version": "1.0.0",
+    "comparison_scope_id": "pollination-network-panel-v1"
+  },
+  "evidence_class": "observed",
+  "survey": {
+    "protocol_id": "visual-observation-v1",
+    "protocol_version": "1.0.0",
+    "method": "standardized flower-observation transect",
+    "effort": {
+      "value": 10,
+      "unit": "observer_hour"
+    },
+    "coverage": {
+      "target_taxa_count": 5,
+      "sampled_taxa_count": 5,
+      "detected_taxa_count": 4,
+      "taxon_coverage_fraction": 1,
+      "target_pair_count": 4,
+      "assessed_pair_count": 4,
+      "pair_assessment_fraction": 1
+    },
+    "pair_scope_id": "pollination-dyads-panel-v1",
+    "detection": {
+      "method": "repeat-visit-observation",
+      "probability_status": "estimated",
+      "detection_probability": 0.75,
+      "non_detection_policy": "not_detected_is_not_absent"
+    }
+  },
+  "taxa": [
+    {
+      "taxon_id": "pollinator-genus-a",
+      "label": "Pollinator genus A (synthetic)",
+      "taxonomic_rank": "genus",
+      "observation_status": "detected",
+      "identification_status": "provisional"
+    },
+    {
+      "taxon_id": "pollinator-genus-b",
+      "label": "Pollinator genus B (synthetic)",
+      "taxonomic_rank": "genus",
+      "observation_status": "detected",
+      "identification_status": "provisional"
+    },
+    {
+      "taxon_id": "crop-genus-a",
+      "label": "Crop genus A (synthetic)",
+      "taxonomic_rank": "genus",
+      "observation_status": "detected",
+      "identification_status": "provisional"
+    },
+    {
+      "taxon_id": "shrub-genus-a",
+      "label": "Shrub genus A (synthetic)",
+      "taxonomic_rank": "genus",
+      "observation_status": "detected",
+      "identification_status": "provisional"
+    },
+    {
+      "taxon_id": "pollinator-genus-c",
+      "label": "Pollinator genus C (synthetic)",
+      "taxonomic_rank": "genus",
+      "observation_status": "not_detected",
+      "identification_status": "unresolved"
+    }
+  ],
+  "edge_assessments": [
+    {
+      "source_taxon_id": "pollinator-genus-a",
+      "target_taxon_id": "crop-genus-a",
+      "interaction_type": "pollination",
+      "status": "observed_present",
+      "strength": {
+        "value": 0.8,
+        "unit": "visits_per_flower_hour",
+        "normalization": "per_unit_effort",
+        "method": "standardized_visual_count"
+      }
+    },
+    {
+      "source_taxon_id": "pollinator-genus-b",
+      "target_taxon_id": "crop-genus-a",
+      "interaction_type": "pollination",
+      "status": "observed_not_detected"
+    },
+    {
+      "source_taxon_id": "pollinator-genus-a",
+      "target_taxon_id": "shrub-genus-a",
+      "interaction_type": "pollination",
+      "status": "observed_present",
+      "strength": {
+        "value": 0.4,
+        "unit": "visits_per_flower_hour",
+        "normalization": "per_unit_effort",
+        "method": "standardized_visual_count"
+      }
+    },
+    {
+      "source_taxon_id": "pollinator-genus-b",
+      "target_taxon_id": "shrub-genus-a",
+      "interaction_type": "pollination",
+      "status": "observed_not_detected"
+    }
+  ],
+  "uncertainty": {
+    "taxonomic": "Synthetic taxon concepts; no claim of biological identity.",
+    "sampling": "Illustrative detection probability; not empirically calibrated.",
+    "measurement": "Illustrative interaction-strength values only.",
+    "interaction": "Links refer only to this synthetic survey window."
+  },
+  "provenance": {
+    "source_kind": "synthetic_fixture",
+    "source_ref": "synthetic:REL-ECO-002/taxonomic-genus-t1",
+    "recorded_at": "2026-12-17T00:00:00Z",
+    "protocol_version": "1.0.0",
+    "license": "Synthetic test fixture; not external ecological data.",
+    "transformations": []
+  },
+  "notes": "Synthetic fixture. No inference about any real species, orchard, or ecological system."
+}

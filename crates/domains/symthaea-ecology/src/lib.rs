@@ -61,6 +61,7 @@ pub mod rosenzweig_macarthur;
 pub mod sir;
 pub mod source_sink;
 pub mod succession;
+pub mod temporal_network;
 pub mod trophic_transfer;
 pub mod two_patch;
 
