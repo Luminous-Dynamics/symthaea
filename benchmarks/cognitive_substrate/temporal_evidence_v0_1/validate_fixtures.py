@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Validate the frozen Symthaea Temporal Evidence Memory fixtures.
 
-This validates fixture structure, record references, source lineage, and
-lifecycle transitions at each query's knowledge-time. Its lifecycle replay is
-a fixture-side contract check, not the Rust implementation. It does not run
-the Rust store, a retriever, or an answer model.
+This validates fixture structure, record references, source lineage, the
+complete lifecycle log, and each query's knowledge-time view. Its lifecycle
+replay is a fixture-side contract check, not the Rust implementation. It does
+not run the Rust store, a retriever, or an answer model.
 """
 
 from __future__ import annotations
@@ -467,7 +467,10 @@ def main() -> int:
             if not isinstance(shared_source, str) or not shared_source:
                 fail(f"{case_id}: shared_upstream_source_id is required")
             if len(correlated_ids) < 2 or not independent_ids:
-                fail(f"{case_id}: source-independence fixture needs a duplicate group and an independent report")
+                fail(
+                    f"{case_id}: source-independence fixture needs a duplicate "
+                    "group and an independent report"
+                )
 
             for record_id in correlated_ids:
                 record = known_records.get(record_id)
@@ -484,7 +487,10 @@ def main() -> int:
                     fail(f"{case_id}: independent source {record_id} is not an observation")
                 upstream = record["payload"].get("environment", {}).get("upstream_source_id")
                 if not isinstance(upstream, str) or not upstream or upstream == shared_source:
-                    fail(f"{case_id}: independent source {record_id} does not have an independent upstream identity")
+                    fail(
+                        f"{case_id}: independent source {record_id} does not "
+                        "have an independent upstream identity"
+                    )
                 independent_upstreams.add(upstream)
 
             independent_count = 1 + len(independent_upstreams)
