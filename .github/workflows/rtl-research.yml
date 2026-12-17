@@ -1,0 +1,54 @@
+name: RTL Research Validation
+
+on:
+  pull_request:
+    paths:
+      - "research/recursive-trace-lab/**"
+      - ".github/workflows/rtl-research.yml"
+  push:
+    branches:
+      - "research/recursive-trace-lab-v0.1"
+    paths:
+      - "research/recursive-trace-lab/**"
+      - ".github/workflows/rtl-research.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Compile and test RTL math
+        run: cargo test --all-targets --manifest-path research/recursive-trace-lab/Cargo.toml
+
+      - name: Check Python syntax
+        run: python -m py_compile research/recursive-trace-lab/scripts/*.py
+
+      - name: Verify exact trace fixtures
+        run: python research/recursive-trace-lab/scripts/verify_fixtures.py
+
+      - name: Verify first-hit handoffs
+        run: python research/recursive-trace-lab/scripts/verify_handoff.py
+
+      - name: Verify exact-rational properties
+        run: python research/recursive-trace-lab/scripts/property_oracle.py
+
+      - name: Run coupled switching-frame pilot
+        run: python research/recursive-trace-lab/scripts/synthetic_switching_frames.py
+
+      - name: Run piecewise-stationary bandit pilot
+        run: python research/recursive-trace-lab/scripts/piecewise_stationary_frame_bandits.py
