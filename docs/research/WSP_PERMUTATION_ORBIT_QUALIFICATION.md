@@ -49,3 +49,30 @@ This is an exact small-orbit metamorphic test, not a performance or SOTA benchma
 Machine-readable contract: `docs/research/wsp-s4-permutation-orbit-v1.json`. Its status is `protocol_contract_only`; the JSON is a protocol contract, not an execution receipt. Actual exact-head execution state belongs to the GitHub workflow and its source-bound receipt.
 
 The machine-readable JSON contract now records the 24 inverse-recovery and 576 composition checks separately from the function/edit orbit checks.
+
+
+## Industry positioning and the next benchmark ladder
+
+This S4 test qualifies a symmetry contract; it is not an editor-performance leaderboard. Related work targets different problems and should be compared in separate, protocol-matched tracks:
+
+- **WeightCode (arXiv:2611.25476, 2026-11-19):** reusable programs install capabilities into ViT-Lites and reinstantiate on independently trained compatible networks. Its reported transfer results motivate a CfC target-family transfer benchmark, but its vision tasks and Symthaea's temporal CfC tasks do not share an accuracy scale.
+- **WeightLoop (arXiv:2611.07319, 2026-11-05):** a fixed reusable editor incorporates sequential experimental feedback. Compare it against per-batch re-prompting, fixed-program/no-feedback, shuffled/delayed feedback, and random matched edits under identical endpoint, observation, forward-pass and candidate budgets.
+- **WSP-Scope (arXiv:2611.09382, 2026-11-06):** reports heterogeneous transfer and retains original weights on six of sixteen trajectories when candidate gains cannot be qualified. Preserve no-op/abstention as a successful disposition, and report selective risk against coverage.
+- **Permutation-equivariant weight-space networks (Dayan, Eitan & Maron, ICML 2026):** provide the architecture-level symmetry baseline. Where the exact topology is supported, compare its learned equivariant representation with the existing activation-alignment/canonicalization route; do not implement a second canonicalizer in this issue.
+
+### Staged qualification
+
+1. **Exact finite orbit:** S4 all 24 elements, as registered here. Require zero pre-edit function violations, zero transported-edit violations, and exact group-action identity/inverse/composition.
+2. **Larger exact orbit:** S5 (120 elements), with the same frozen target/probe budgets and candidate-only materialization.
+3. **Sampled larger orbits:** S6/S8 and wider hidden layers with preregistered permutation sampling, independent seeds and held-out probes. Compare exact small-width enumeration with any approximate assignment/probe method.
+4. **Degenerate correspondence:** tied and near-tied units, repeated signatures, low assignment margins, probe-distribution shift and misleading but shape-compatible candidates. The correct result can be abstention, not forced alignment.
+5. **Topology strata:** two-/three-layer feed-forward CfC; then separately derive and qualify residual, backbone, bidirectional and HDC-LTC symmetry actions before admitting those topologies.
+6. **Repair transfer:** after symmetry qualification, add paired planted-fault and healthy-equivalent cohorts. Transfer one semantic program across independently initialized compatible models and permuted parameterizations; evaluate held-out function/task utility and protected capabilities.
+
+### Baseline tournament and metrics
+
+For matched topology/task/evidence, compare no-edit, raw-coordinate reuse, current alignment/canonicalize-then-edit, random matched-sparsity edits, analytic repair, gradient/Adam or LoRA where meaningful, black-box search under a matched candidate budget, Deep-Align when applicable, and a permutation-equivariant weight-space editor where an implementation supports the exact architecture.
+
+Report a vector, not one compensatory score: pre-edit function discrepancy, edit-equivariance error, canonicalization invariance/idempotence, alignment accuracy/margin, abstention precision/recall, candidate repair success, healthy-equivalent false-edit rate, protected-task regression, edit sparsity/norm, program length, probes/forward passes, candidate evaluations, editor calls/tokens, wall-clock, memory and energy. Preserve every no-op, rejected edit and rollback.
+
+The S4 threshold is a finite correctness gate only. Future generalization claims require independently initialized model seeds, held-out functions and permutations, preregistered paired inference, and the sequential/family guardrails in #11278/#11474. No WSP-SOTA or field-performance claim follows from passing this test.
