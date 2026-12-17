@@ -70,12 +70,15 @@ pub struct EvidenceIndependenceProfile {
     /// Digest of the exact proposition whose evidence is assessed.
     pub claim_digest: String,
     /// Policy threshold, in distinct canonical supporting origins.
-    pub required_supporting_origins: u32,
-    pub supporting_origin_ids: Vec<String>,
-    pub refuting_origin_ids: Vec<String>,
-    pub mixed_origin_ids: Vec<String>,
-    pub contextual_origin_ids: Vec<String>,
-    pub unclear_origin_ids: Vec<String>,
+    pub minimum_supporting_origins: u32,
+    /// Explicit lower-bound value from the Mycelix assessment; must equal the
+    /// number of unique canonical supporting-origin IDs.
+    pub verified_independent_origins_lower_bound: u32,
+    pub canonical_supporting_origin_ids: Vec<String>,
+    pub canonical_refuting_origin_ids: Vec<String>,
+    pub canonical_mixed_origin_ids: Vec<String>,
+    pub canonical_contextual_origin_ids: Vec<String>,
+    pub canonical_unclear_origin_ids: Vec<String>,
     pub lineage_coverage: LineageCoverage,
     /// Present only after the upper-bound proof has been authenticated.
     pub possible_supporting_origins_upper_bound: Option<u32>,
@@ -106,19 +109,26 @@ impl EvidenceIndependenceProfile {
         if self.claim_digest.trim().is_empty() {
             return Err(ProfileValidationError::EmptyClaimDigest);
         }
-        if self.required_supporting_origins == 0 {
+        if self.minimum_supporting_origins == 0 {
             return Err(ProfileValidationError::ZeroRequiredOrigins);
         }
 
-        validate_origin_ids("supporting", &self.supporting_origin_ids)?;
-        validate_origin_ids("refuting", &self.refuting_origin_ids)?;
-        validate_origin_ids("mixed", &self.mixed_origin_ids)?;
-        validate_origin_ids("contextual", &self.contextual_origin_ids)?;
-        validate_origin_ids("unclear", &self.unclear_origin_ids)?;
+        validate_origin_ids("supporting", &self.canonical_supporting_origin_ids)?;
+        let computed_lower = self.canonical_supporting_origin_ids.len() as u32;
+        if self.verified_independent_origins_lower_bound != computed_lower {
+            return Err(ProfileValidationError::LowerBoundCountMismatch {
+                declared: self.verified_independent_origins_lower_bound,
+                computed: computed_lower,
+            });
+        }
+        validate_origin_ids("refuting", &self.canonical_refuting_origin_ids)?;
+        validate_origin_ids("mixed", &self.canonical_mixed_origin_ids)?;
+        validate_origin_ids("contextual", &self.canonical_contextual_origin_ids)?;
+        validate_origin_ids("unclear", &self.canonical_unclear_origin_ids)?;
 
         match (self.upper_bound_status, self.possible_supporting_origins_upper_bound) {
             (UpperBoundStatus::Verified, Some(upper)) => {
-                let lower = self.supporting_origin_ids.len() as u32;
+                let lower = self.canonical_supporting_origin_ids.len() as u32;
                 if upper < lower {
                     return Err(ProfileValidationError::UpperBoundBelowLowerBound { lower, upper });
                 }
@@ -134,13 +144,13 @@ impl EvidenceIndependenceProfile {
             }
         }
 
-        let lower = self.supporting_origin_ids.len() as u32;
+        let lower = self.canonical_supporting_origin_ids.len() as u32;
         match self.decision {
             IndependenceDecision::Sufficient => {
-                if lower < self.required_supporting_origins {
+                if lower < self.minimum_supporting_origins {
                     return Err(ProfileValidationError::SufficientBelowThreshold {
                         lower,
-                        required: self.required_supporting_origins,
+                        required: self.minimum_supporting_origins,
                     });
                 }
             }
@@ -150,10 +160,10 @@ impl EvidenceIndependenceProfile {
                 if self.upper_bound_status != UpperBoundStatus::Verified {
                     return Err(ProfileValidationError::InsufficientWithoutVerifiedBound);
                 }
-                if upper >= self.required_supporting_origins {
+                if upper >= self.minimum_supporting_origins {
                     return Err(ProfileValidationError::UpperBoundDoesNotProveInsufficient {
                         upper,
-                        required: self.required_supporting_origins,
+                        required: self.minimum_supporting_origins,
                     });
                 }
             }
@@ -185,6 +195,7 @@ pub enum ProfileValidationError {
     UnsupportedSchemaVersion { got: u16, supported: u16 },
     EmptyClaimDigest,
     ZeroRequiredOrigins,
+    LowerBoundCountMismatch { declared: u32, computed: u32 },
     EmptyOriginId { relation: &'static str },
     DuplicateOriginId { relation: &'static str },
     VerifiedBoundMissing,
@@ -203,12 +214,13 @@ mod tests {
         EvidenceIndependenceProfile {
             schema_version: EVIDENCE_INDEPENDENCE_SCHEMA_VERSION,
             claim_digest: "sha256:claim-1".into(),
-            required_supporting_origins: 2,
-            supporting_origin_ids: vec!["origin-a".into(), "origin-b".into()],
-            refuting_origin_ids: vec!["counter-origin".into()],
-            mixed_origin_ids: vec![],
-            contextual_origin_ids: vec![],
-            unclear_origin_ids: vec![],
+            minimum_supporting_origins: 2,
+            verified_independent_origins_lower_bound: 2,
+            canonical_supporting_origin_ids: vec!["origin-a".into(), "origin-b".into()],
+            canonical_refuting_origin_ids: vec!["counter-origin".into()],
+            canonical_mixed_origin_ids: vec![],
+            canonical_contextual_origin_ids: vec![],
+            canonical_unclear_origin_ids: vec![],
             lineage_coverage: LineageCoverage::Partial,
             possible_supporting_origins_upper_bound: None,
             upper_bound_status: UpperBoundStatus::NotProvided,
@@ -236,15 +248,15 @@ mod tests {
         let p = profile();
         p.validate().unwrap();
         assert_eq!(p.decision, IndependenceDecision::Sufficient);
-        assert_eq!(p.supporting_origin_ids.len(), 2);
-        assert_eq!(p.refuting_origin_ids, vec!["counter-origin".to_string()]);
+        assert_eq!(p.canonical_supporting_origin_ids.len(), 2);
+        assert_eq!(p.canonical_refuting_origin_ids, vec!["counter-origin".to_string()]);
     }
 
     #[test]
     fn invalid_upper_bound_is_not_serialized_as_a_usable_cap() {
         let mut p = profile();
         p.decision = IndependenceDecision::Indeterminate;
-        p.supporting_origin_ids = vec!["origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into()];
         p.upper_bound_status = UpperBoundStatus::Invalid;
         p.possible_supporting_origins_upper_bound = None;
         p.validate().unwrap();
@@ -254,7 +266,7 @@ mod tests {
     fn unverified_upper_bound_is_not_serialized_as_a_usable_cap() {
         let mut p = profile();
         p.decision = IndependenceDecision::Indeterminate;
-        p.supporting_origin_ids = vec!["origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into()];
         p.upper_bound_status = UpperBoundStatus::Unverified;
         p.possible_supporting_origins_upper_bound = None;
         p.validate().unwrap();
@@ -264,7 +276,7 @@ mod tests {
     fn insufficient_requires_a_verified_upper_bound_below_threshold() {
         let mut p = profile();
         p.decision = IndependenceDecision::Insufficient;
-        p.supporting_origin_ids = vec!["origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into()];
         p.upper_bound_status = UpperBoundStatus::Verified;
         p.possible_supporting_origins_upper_bound = Some(1);
         p.validate().unwrap();
@@ -274,7 +286,7 @@ mod tests {
     fn unauthenticated_bound_cannot_force_insufficient() {
         let mut p = profile();
         p.decision = IndependenceDecision::Insufficient;
-        p.supporting_origin_ids = vec!["origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into()];
         p.upper_bound_status = UpperBoundStatus::Unverified;
         p.possible_supporting_origins_upper_bound = None;
         assert_eq!(
@@ -286,7 +298,7 @@ mod tests {
     #[test]
     fn sufficient_requires_support_threshold_not_raw_attestations() {
         let mut p = profile();
-        p.supporting_origin_ids = vec!["origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into()];
         assert_eq!(
             p.validate(),
             Err(ProfileValidationError::SufficientBelowThreshold {
@@ -297,9 +309,19 @@ mod tests {
     }
 
     #[test]
+    fn explicit_lower_bound_must_match_unique_origin_list() {
+        let mut p = profile();
+        p.verified_independent_origins_lower_bound = 3;
+        assert_eq!(
+            p.validate(),
+            Err(ProfileValidationError::LowerBoundCountMismatch { declared: 3, computed: 2 })
+        );
+    }
+
+    #[test]
     fn duplicate_canonical_support_origin_is_rejected() {
         let mut p = profile();
-        p.supporting_origin_ids = vec!["origin-a".into(), "origin-a".into()];
+        p.canonical_supporting_origin_ids = vec!["origin-a".into(), "origin-a".into()];
         assert_eq!(
             p.validate(),
             Err(ProfileValidationError::DuplicateOriginId {
