@@ -19,6 +19,17 @@ class MarsWorksiteAuditTests(unittest.TestCase):
     def test_frozen_synthetic_manifest_is_structurally_conformant(self):
         self.assertEqual(audit_manifest(self.manifest), [])
 
+    def test_held_out_scenario_cannot_be_used_for_tuning(self):
+        broken = copy.deepcopy(self.manifest)
+        broken["scenario"]["evaluation_split"] = "held_out_test"
+        broken["scenario"]["policy_tuned_on_scenario"] = True
+        self.assertFinding(broken, "held_out_scenario_used_for_tuning")
+
+    def test_independent_unit_lineage_is_required(self):
+        broken = copy.deepcopy(self.manifest)
+        broken["scenario"]["independent_unit_id"] = ""
+        self.assertFinding(broken, "independent_unit_id_missing")
+
     def test_physical_actuation_cannot_be_enabled_by_this_manifest(self):
         broken = copy.deepcopy(self.manifest)
         broken["execution_boundary"]["physical_actuation_enabled"] = True
