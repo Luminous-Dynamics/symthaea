@@ -95,5 +95,52 @@ This makes explicit an important requirement: if a policy's choice depends on hi
 - This construction assumes both frames refer to the same declared base process.
 - It does not invent mappings between unrelated models. Cross-model transitions require an explicit coupling/transport kernel.
 - Positive-edge reachability is exact at the supplied floating-point input level. Very small probabilities and ill-conditioned ((I-Q)) systems require better conditioning diagnostics and potentially interval/error bounds.
-- Expected duration does not describe the full duration distribution. Later work should compute generating functions or phase-type return-time summaries, quantiles, and tail bounds.
+- The full finite-horizon first-hit destination/time law is now available with late-arrival mass by destination and separate never-arrival mass; see Section 6. The late bucket is right-censored and does not encode the conditional distribution of times beyond the horizon.
 - If a frame switch is intended to be an instantaneous change of representation rather than physical evolution until first hit, use shared latent-state belief projection instead. Do not conflate those two semantics.
+
+
+## 6. Time-resolved handoff law
+
+The Rust reference now exposes
+`first_hit_time_distribution(target, horizon)`. It retains:
+- `joint_probabilities[i][t][j]`: first arrival at target state j at raw
+  transition count t, including t=0 when the start is already in the target;
+- `tail_target_probabilities[i][j]`: eventual arrival at j strictly after
+  the explicit horizon (right-censored duration, destination retained);
+- `non_arrival_probability[i]`: probability the target is never reached;
+- `tail_probability[i]`: total late-arrival mass;
+- conditional expected duration given eventual arrival;
+- maximum per-start mass-balance error.
+
+For each start state i, the identity is
+
+```text
+sum(t=0..H, j) J[i,t,j]
++ sum(j) L[i,j](H)
++ N[i]
+= 1
+```
+
+where J is the explicit destination/time law, L is late-arrival mass by
+destination, and N is never-arrival mass. The API derives L from the eventual
+first-hit destination law minus the observed finite-horizon mass; it does not
+renormalize missing probability.
+
+The late-arrival bucket retains which target is eventually reached but does
+not retain the full conditional duration distribution beyond H. A larger
+horizon, a phase-type representation, or a tail bound is required for
+quantiles and risk-sensitive duration decisions.
+
+Added Rust tests cover:
+- a geometric first-hit law with hit-at-times 1, 2, and 3, plus late arrival
+  and a never-arrival trap;
+- starts already in the target (t=0);
+- target-order preservation;
+- zero explicit horizon, where all eventual arrivals are in the
+  destination-resolved late bucket.
+
+An exact-rational Python oracle checks 2,000 seeded finite kernels, all start
+states and target ordering, and horizons 0, 1, 2, 5, and 8. The oracle
+separately solves eventual first-hit probabilities and enumerates the
+finite-horizon time law. Seed: 0xF17A17. This is mathematical-fixture
+validation, not Rust compilation; the new Rust tests remain subject to CI.
