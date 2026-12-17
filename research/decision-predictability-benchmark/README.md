@@ -460,4 +460,4 @@ The implementation also enforces aggregate input bounds in addition to per-field
 - [ORSE-14 / Observer Dynamics v0.6 — history-conditional evidence](../../docs/research/ORSE14_HISTORY_CONDITIONAL_EVIDENCE_V0_6_2026-12-17.md)
 - [ORSE-14 external benchmark and state-of-the-art map](../../docs/research/ORSE14_EXTERNAL_BENCHMARK_MAP_2026-12-17.md)
 
-The independent standard-library Python fixture is now covered by a no-dependency `unittest` suite in `reference/test_history_conditional_reference.py`. The focused workflow runs that suite in addition to Rust formatting, tests and strict Clippy.
+The independent standard-library Python fixture is now covered by a no-dependency `unittest` suite in `reference/test_history_conditional_reference.py`. The focused workflow runs the history, shared-noise and JSONL fixture suites in addition to Rust formatting, tests and strict Clippy. The versioned five-case fixture corpus is under `reference/history_dependence_v0_1/`.
