@@ -137,11 +137,12 @@ def validate_profile(p: Any) -> None:
         units = {m["native_unit"].lower(), m["canonical_unit"].lower()}
         if any("/min" in x for x in units) and any(x in " ".join(units) for x in ("l/min", "ml/min", "m3/min")):
             basis = m.get("volume_basis")
-            if not isinstance(basis, dict) or basis.get("basis") not in {"actual_at_meter", "standard_at_reference_conditions"}:
+            basis_kind = basis.get("basis") if isinstance(basis, dict) else None
+            if not isinstance(basis_kind, str) or basis_kind not in {"actual_at_meter", "standard_at_reference_conditions"}:
                 raise AdapterError(f"volumetric_flow_basis_required:{path}")
-            if basis["basis"] == "actual_at_meter" and not nonempty(basis.get("meter_location_ref")):
+            if basis_kind == "actual_at_meter" and not nonempty(basis.get("meter_location_ref")):
                 raise AdapterError(f"actual_flow_meter_location_required:{path}")
-            if basis["basis"] == "standard_at_reference_conditions":
+            if basis_kind == "standard_at_reference_conditions":
                 if not number(basis.get("reference_temperature_k")) or not number(basis.get("reference_pressure_pa")):
                     raise AdapterError(f"standard_flow_reference_conditions_required:{path}")
 
