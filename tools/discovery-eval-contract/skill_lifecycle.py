@@ -82,32 +82,38 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
             errors.append("qualified skill requires independent_verification.status=verified")
         verifier_id = verification.get("verifier_id")
         if verifier_id and issuer_id and verifier_id == issuer_id:
-            errors.append("trusted skill verifier_id must differ from issuer.principal_id")
+            errors.append("qualified skill verifier_id must differ from issuer.principal_id")
         if not verification.get("receipt_sha256"):
-            errors.append("trusted skill requires an independent verification receipt digest")
+            errors.append("qualified skill requires an independent verification receipt digest")
         if any(item.get("status") not in _REUSABLE_LICENSE_STATES for item in skill.get("source_lineage", [])):
-            errors.append("trusted skill requires source reuse permission to be permitted or attribution_required")
+            errors.append("qualified skill requires source reuse permission to be permitted or attribution_required")
         if stale_sources:
-            errors.append("trusted skill contains corrected, retracted, superseded or unknown source lineage")
+            errors.append("qualified skill contains corrected, retracted, superseded or unknown source lineage")
         if stale_dependencies:
-            errors.append("trusted skill contains changed, unsupported or unknown tool dependencies")
+            errors.append("qualified skill contains changed, unsupported or unknown tool dependencies")
         if any(case.get("result") != "passed" for case in skill.get("test_suite", {}).get("positive_controls", [])):
-            errors.append("trusted skill requires every positive control to pass")
+            errors.append("qualified skill requires every positive control to pass")
         if any(case.get("result") != "passed" for case in skill.get("test_suite", {}).get("negative_controls", [])):
-            errors.append("trusted skill requires every negative control to pass")
+            errors.append("qualified skill requires every negative control to pass")
         if skill.get("transfer", {}).get("status") != "qualified":
-            errors.append("trusted skill requires held-out transfer.status=qualified")
+            errors.append("qualified skill requires held-out transfer.status=qualified")
+        if ledger_binding.get("held_out_count", 0) < 1:
+            errors.append("qualified skill requires at least one ledger-backed held-out outcome")
+        if ledger_binding.get("evaluator_identity") == issuer_id:
+            errors.append("qualified skill evaluator identity must differ from issuer principal_id")
+        if skill.get("lifecycle", {}).get("freshness_status") != "current":
+            errors.append("qualified skill requires lifecycle freshness_status=current")
         if verification_state != "verified":
-            errors.append("trusted skill cannot use unverified, failed or revoked verification state")
+            errors.append("qualified skill cannot use unverified, failed or revoked verification state")
 
     if skill.get("lifecycle", {}).get("freshness_status") == "stale" and not stale_sources and not stale_dependencies:
         errors.append("stale skill requires at least one stale source or dependency marker")
 
     if lifecycle_state == "suspended" and not skill.get("lifecycle", {}).get("revocation_records"):
-        errors.append("revoked skill requires at least one revocation record")
+        errors.append("suspended skill requires at least one revocation record")
 
     if verification_state == "revoked" and lifecycle_state not in ("suspended", "retired"):
-        errors.append("revoked verification requires revoked, quarantined or superseded lifecycle state")
+        errors.append("revoked verification requires suspended or retired lifecycle state")
 
     return sorted(set(errors))
 
