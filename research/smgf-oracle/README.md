@@ -2,46 +2,46 @@
 
 **Status:** research-only deterministic reference harness; not production sensor fusion.
 
-This harness operationalizes the first narrow part of PR #14560: pairwise event association under acquisition lineage, clock transforms/uncertainty, and calibrated spatial support. It is standard-library-only and lives outside the Cargo workspace so it cannot silently become a runtime dependency.
+This harness operationalizes a narrow part of PR #14560: pairwise event association under clock uncertainty and calibrated spatial support, plus a separate assessment of acquisition-lineage dependence. It is standard-library-only and lives outside the Cargo workspace.
 
 ## Contract
 
-The oracle returns one of four states:
-- `supports_common_cause`: independent acquisition roots, mapped event intervals with guaranteed overlap, and overlapping calibrated spatial support;
-- `distinct_event`: valid temporal or spatial support is disjoint;
-- `dependent_evidence`: any acquisition root is shared, so the pair cannot count as independent corroboration;
-- `abstain`: clocks, calibration, coordinate frames, or uncertainty do not justify association.
+Two questions are evaluated independently:
+- Event association: whether supplied temporal and spatial supports are consistent with a common-source event hypothesis, are disjoint, or require abstention.
+- Evidence independence: whether acquisition-root sets are independent, dependent, or unknown.
 
-A positive state means **consistency with a common-cause hypothesis**, not proof of physical causation. Fixture truth is scenario-authored and is not passed to the inference function.
+A shared acquisition root does not mean two observations describe different events. It means they cannot be counted as independent corroboration. The fusion policy therefore distinguishes independent corroboration from same-event views that must not add independent confidence.
 
-Clock transforms use integer nanoseconds and parts-per-billion drift correction. Offset uncertainty and drift uncertainty are propagated to interval endpoints. Transforms are invalid outside their declared local-time validity interval. Different clock domains without a valid transform abstain.
+A positive association state is consistency with a common-cause hypothesis, not proof of physical causation. Ground truth is scenario-authored and is not supplied to the inference function.
+
+Clock transforms use integer nanoseconds and parts-per-billion drift correction. Offset uncertainty and drift uncertainty are propagated to each interval endpoint. Transforms are invalid outside their declared local-time validity interval. Different clock domains without a valid transform abstain.
 
 ## Run
 
-```bash
+~~~bash
 python3 research/smgf-oracle/reference_oracle.py --fixtures research/smgf-oracle/fixtures_v0_1.json --out /tmp/smgf-cef-report.json
 python3 -m unittest discover -s research/smgf-oracle -p 'test_*.py' -v
-```
+~~~
 
 ## Experimental arms
 
-- `B1_time_only`: naive temporal-overlap fusion; ignores space and lineage.
-- `A2_no_lineage`: applies temporal and spatial checks but ignores acquisition-root dependence.
-- `B5_full_gate`: applies the full v0.1 contract.
+- B1_time_only: possible temporal overlap only; ignores space and lineage and assumes independence.
+- A2_no_lineage: applies temporal and spatial checks but ignores acquisition-root dependence.
+- B5_full_gate: evaluates event association and source dependence separately.
 
-This is not the full B0–B7 benchmark from #14560. It is a deterministic contract slice designed to expose false fusion, duplicate-evidence inflation, and unjustified certainty before adding learned encoders or HDC/CfC.
+This is a contract slice, not the full B0–B7 benchmark from #14560.
 
 ## Local reference receipt
 
-- Suite: `SMGF-CEF-SYNTH-001`
+- Suite: SMGF-CEF-SYNTH-001
 - Cases: 12 synthetic cases
-- Fixture SHA-256: `e9f2f84e1910e4040c2d94f44a0081294c86919f65e45082465b4e48dc5c4959`
-- Unit tests: 9 passed locally
-- B1 time-only exact-label accuracy: 50%; false fusions: 6
-- A2 without lineage exact-label accuracy: 83.33%; false fusions: 2
-- B5 full gate exact-label accuracy: 100%; false fusions: 0
+- Fixture SHA-256: d972affb8755f4d0b1602d6935120d2f85ac4446196266c2a354cfb09ec22e75
+- Unit tests: 10 passed locally
+- B1 time-only: 66.67% association accuracy; 4 false associations; 2 false-independence decisions
+- A2 without lineage: 100% association accuracy; 83.33% dependence accuracy; 2 false-independence decisions
+- B5 full gate: 100% association accuracy; 100% dependence accuracy; 100% joint accuracy; zero false associations and zero false-independence decisions
 
-These figures are fixture-contract smoke results only. They are not real-world performance, probability calibration, or SOTA comparisons.
+These are small, scenario-authored contract smoke results only. They are not real-world performance, probability calibration, or SOTA comparisons. The full gate's 100% reflects that it implements the exact constraints encoded in these 12 fixtures; it does not establish generalization.
 
 ## Limits and next qualification steps
 
