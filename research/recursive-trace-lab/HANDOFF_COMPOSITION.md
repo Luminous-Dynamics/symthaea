@@ -105,9 +105,14 @@ phase-type representation of the complete first-hit time/destination law. Source
 t=0 point mass. This representation avoids materializing an infinite PMF and
 supports matrix-power evaluation, tail bounds, and exact duration composition.
 
-The next implementation step should expose this compact representation and
-validate it against the finite-horizon API and exact-rational enumeration.
-Only then should RTL claim a compositional time/error budget.
+The Rust reference now exposes a compact FirstHitPhaseType with Q, B, C, A,
+D, and u components, plus a one-pass finite-horizon evaluator. The exact
+Fraction oracle checks its A Q^(t-2) B factorization and eventual non-arrival
+mass on 2,500 random kernels. However, full semi-Markov composition with exact
+duration remains a separate next step: the current finite-horizon API still
+compresses arrivals after H into a destination-resolved right-censored bucket.
+Only complete (or rigorously bounded) duration outcomes may be used for exact
+cumulative-time composition.
 
 ## 5. Benchmark implications
 
