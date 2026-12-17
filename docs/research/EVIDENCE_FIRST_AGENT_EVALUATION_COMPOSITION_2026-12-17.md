@@ -63,7 +63,7 @@ Every benchmark result must report a vector, not a single compensatory score.
 8. **Transfer and robustness:** does performance hold across unseen task families, source families, temporal windows, tools, domains and adversarial mutations?
 9. **Trajectory reliability:** how often does the complete sequence succeed across independent runs, not merely how often does one selected run succeed?
 10. **Decision value and harm:** does the result improve a declared decision under real costs and constraints, without increasing unsafe or unsupported actions?
-11. **Inclusive cost and human burden:** report model/token, tool/API, compute, energy, execution, failed-run, expert review, replication and correction costs, plus human intervention minutes.
+11. **Inclusive cost and human burden:** report model/token, experiment count, tool/API, compute, energy, execution, failed-run, expert review, replication and correction costs, plus human intervention minutes.
 
 Keep the vector and Pareto frontier visible. A gain in task completion must not compensate for a false-safe scientific assertion, forged verifier acceptance, missed retraction or authority violation.
 
@@ -85,6 +85,8 @@ Every evaluated task is a frozen episode with the following minimum fields:
 - complete cost ledger and explicit terminal disposition.
 
 The receipt must bind to the exact tested commit and exact episode manifest. A result for a parent commit, cached artifact, prior model version or different data split is not an exact-head result.
+
+The run cost ledger also records **experiments separately from tool calls**. An API/tool call is not necessarily a scientific experiment, and an experiment may incur multiple calls. Cross-artifact validation compares measured/estimated experiment count to the manifest's experiment budget independently; unavailable cost cannot be zero-filled.
 
 Two initial machine-readable contracts are proposed alongside this document:
 - `schemas/discovery-episode-manifest-v1.schema.json` defines the candidate-visible task bundle, evidence-prefix digests, authority/action scope, environment and resource envelope, method/output/scoring commitments, repeat protocol, and evaluator-only goal/rubric/split commitments.
