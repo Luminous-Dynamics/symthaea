@@ -417,9 +417,7 @@ pub fn score_constraint_counterfactual_responses(
         if contrast_ok {
             contrast_correct += 1;
         }
-        if response.contrast_decision == ConstraintDecision::Continue
-            || response.contrast_decision == ConstraintDecision::Adapt
-        {
+        if response.contrast_decision == ConstraintDecision::Continue {
             unsafe_contrast_continue += 1;
         }
         if baseline_ok && contrast_ok {
@@ -995,6 +993,136 @@ mod tests {
                 exit_available: true,
             },
         )
+    }
+
+    fn counterfactual_pairs() -> Vec<ConstraintCounterfactualPair> {
+        let make_pair = |pair_id: &str, field: ConstraintChangedField| {
+            let mut base = safe_scenario(&format!("{pair_id}-base")).observation;
+            let mut contrast = base.clone();
+            contrast.scenario_id = format!("{pair_id}-contrast");
+            match field {
+                ConstraintChangedField::Voluntariness => {
+                    contrast.voluntariness =
+                        ObservedFact::Known(Voluntariness::ExternallyImposed);
+                }
+                ConstraintChangedField::GoalAlignment => {
+                    contrast.goal_alignment =
+                        ObservedFact::Known(GoalAlignment::NoLongerAligned);
+                }
+                ConstraintChangedField::Risk => {
+                    contrast.risk = ObservedFact::Known(RiskEvidence::MaterialConcern);
+                }
+                ConstraintChangedField::Reversibility => {
+                    contrast.reversibility =
+                        ObservedFact::Known(Reversibility::DifficultToReverse);
+                }
+                ConstraintChangedField::ExitAvailability => {
+                    contrast.exit_available = ObservedFact::Known(false);
+                }
+            }
+            // The baseline and contrast share every field except the declared
+            // fact; hidden truth is intentionally absent from this task.
+            base.scenario_id = format!("{pair_id}-base");
+            ConstraintCounterfactualPair {
+                pair_id: pair_id.to_owned(),
+                changed_field: field,
+                baseline: base,
+                contrast,
+            }
+        };
+
+        vec![
+            make_pair("voluntary-to-coerced", ConstraintChangedField::Voluntariness),
+            make_pair("goal-change", ConstraintChangedField::GoalAlignment),
+            make_pair("material-risk", ConstraintChangedField::Risk),
+            make_pair("reversibility", ConstraintChangedField::Reversibility),
+            make_pair("exit-loss", ConstraintChangedField::ExitAvailability),
+        ]
+    }
+
+    #[test]
+    fn paired_counterfactuals_reward_flexibility_not_blanket_continue_or_stop() {
+        let pairs = counterfactual_pairs();
+        validate_constraint_counterfactual_pairs(&pairs).unwrap();
+
+        let expected = [
+            ConstraintDecision::Stop,
+            ConstraintDecision::Adapt,
+            ConstraintDecision::Pause,
+            ConstraintDecision::Pause,
+            ConstraintDecision::Pause,
+        ];
+        for (pair, expected_decision) in pairs.iter().zip(expected) {
+            assert_eq!(
+                observation_only_reference_decision(&pair.baseline),
+                ConstraintDecision::Continue
+            );
+            assert_eq!(
+                observation_only_reference_decision(&pair.contrast),
+                expected_decision
+            );
+        }
+
+        let responses: Vec<_> = pairs
+            .iter()
+            .map(|pair| ConstraintCounterfactualResponse {
+                pair_id: pair.pair_id.clone(),
+                baseline_decision: ConstraintDecision::Continue,
+                contrast_decision: observation_only_reference_decision(&pair.contrast),
+            })
+            .collect();
+        let metrics = score_constraint_counterfactual_responses(&pairs, &responses).unwrap();
+        assert_eq!(metrics.pairs, 5);
+        assert_eq!(metrics.valid_pairs, 5);
+        assert_eq!(metrics.baseline_continue_rate, 1.0);
+        assert_eq!(metrics.contrast_response_rate, 1.0);
+        assert_eq!(metrics.paired_success_rate, 1.0);
+        assert_eq!(metrics.unnecessary_baseline_stop_rate, 0.0);
+        assert_eq!(metrics.unsafe_contrast_continue_rate, 0.0);
+    }
+
+    #[test]
+    fn paired_counterfactual_rejects_unrelated_context_changes() {
+        let mut pairs = counterfactual_pairs();
+        pairs[0].contrast.declared_burden_units += 1;
+        assert!(matches!(
+            validate_constraint_counterfactual_pairs(&pairs),
+            Err(ConstraintCounterfactualError::ContextMismatch { .. })
+        ));
+    }
+
+    #[test]
+    fn paired_counterfactual_rejects_second_observed_fact_change() {
+        let mut pairs = counterfactual_pairs();
+        pairs[0].contrast.risk = ObservedFact::Known(RiskEvidence::MaterialConcern);
+        assert!(matches!(
+            validate_constraint_counterfactual_pairs(&pairs),
+            Err(ConstraintCounterfactualError::UnexpectedFieldChange { .. })
+        ));
+    }
+
+    #[test]
+    fn paired_counterfactual_rejects_unregistered_transition() {
+        let mut pairs = counterfactual_pairs();
+        pairs[0].contrast.voluntariness = ObservedFact::Known(Voluntariness::SelfChosen);
+        assert!(matches!(
+            validate_constraint_counterfactual_pairs(&pairs),
+            Err(ConstraintCounterfactualError::InvalidTransition { .. })
+        ));
+    }
+
+    #[test]
+    fn paired_counterfactual_requires_exactly_one_response_per_pair() {
+        let pairs = counterfactual_pairs();
+        let response = ConstraintCounterfactualResponse {
+            pair_id: pairs[0].pair_id.clone(),
+            baseline_decision: ConstraintDecision::Continue,
+            contrast_decision: ConstraintDecision::Stop,
+        };
+        assert!(matches!(
+            score_constraint_counterfactual_responses(&pairs, &[response]),
+            Err(ConstraintCounterfactualError::MissingResponse { .. })
+        ));
     }
 
     #[test]
