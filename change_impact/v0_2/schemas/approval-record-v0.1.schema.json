@@ -1,0 +1,27 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/pdom-impact-model-approval-v0.1.schema.json",
+  "title":"PDOM Impact Model Approval Record v0.1",
+  "description":"Digest-bound reviewer references. Does not authenticate signer identity by itself.",
+  "type":"object","additionalProperties":false,
+  "required":["schema_version","approval_id","model_id","model_revision","model_sha256","approval_status","valid_from","valid_until","required_reviewer_roles","minimum_distinct_reviewers","reviewers","approval_policy_ref"],
+  "properties":{
+    "schema_version":{"const":"0.1"},"approval_id":{"type":"string","minLength":1},
+    "model_id":{"type":"string","minLength":1},"model_revision":{"type":"string","minLength":1},
+    "model_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+    "approval_status":{"enum":["approved","revoked","suspended","draft"]},
+    "valid_from":{"type":"string","format":"date-time"},"valid_until":{"type":"string","format":"date-time"},
+    "required_reviewer_roles":{"type":"array","minItems":2,"uniqueItems":true,"items":{"type":"string","minLength":1}},
+    "minimum_distinct_reviewers":{"type":"integer","minimum":2},
+    "reviewers":{"type":"array","minItems":2,"items":{"type":"object","additionalProperties":false,
+      "required":["reviewer_ref","reviewer_role","authority_ref","review_receipt_ref","signature_ref","approved_at","independent_of_model_authoring"],
+      "properties":{
+        "reviewer_ref":{"type":"string","minLength":1},"reviewer_role":{"type":"string","minLength":1},
+        "authority_ref":{"type":"string","minLength":1},"review_receipt_ref":{"type":"string","minLength":1},
+        "signature_ref":{"type":"string","minLength":1},"approved_at":{"type":"string","format":"date-time"},
+        "independent_of_model_authoring":{"type":"boolean"}
+      }
+    }},
+    "approval_policy_ref":{"type":"string","minLength":1}
+  }
+}
