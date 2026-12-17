@@ -429,6 +429,19 @@ pub fn see_with_receipt(
     Ok((perceptual_input(scene, &render), receipt))
 }
 
+/// Preferred local path when the existing Canvas SVG renderer is the source of the image.
+/// Art Eye renders this exact SceneNode, then hashes the scene and raster output in one call.
+/// The serialized receipt still does not attest the running process or environment.
+pub fn see_scene_with_receipt(
+    scene: &SceneNode,
+    consciousness_level: f64,
+    profile: receipt::RasterizationProfile,
+    context: receipt::RasterReceiptContext,
+) -> Result<(PerceptualInput, receipt::RasterReceiptV1), receipt::RasterReceiptError> {
+    let svg = symthaea_canvas::render_svg(scene, consciousness_level);
+    see_with_receipt(scene, &svg, profile, context)
+}
+
 /// Cosine similarity between two hue histograms; both all-zero (two
 /// achromatic pieces) counts as coherent (1.0), one-sided zero as 0.0.
 fn hue_cosine(a: &[f32; HUE_BINS], b: &[f32; HUE_BINS]) -> f32 {
@@ -581,6 +594,42 @@ mod tests {
             receipt.context.scene_sha256.as_deref(),
             Some(expected_scene_sha256.as_str())
         );
+        assert_eq!(input.visual_features.len(), 4 + HUE_BINS + 16);
+    }
+
+    #[test]
+    fn see_scene_with_receipt_renders_the_bound_scene() {
+        let config = AtelierConfig {
+            style: AtelierStyle::Composite,
+            iteration_budget: 1,
+            ..Default::default()
+        };
+        let snapshot = rich_snapshot();
+        let artwork = create_artwork(&config, &snapshot, 43);
+        let profile = receipt::RasterizationProfile::FitLongestSide { max_dim: 96 };
+        let context = receipt::RasterReceiptContext::default();
+
+        let expected_svg = symthaea_canvas::render_svg(
+            &artwork.scene,
+            snapshot.consciousness_level,
+        );
+        let (_, expected_receipt) = see_with_receipt(
+            &artwork.scene,
+            &expected_svg,
+            profile.clone(),
+            context.clone(),
+        )
+        .expect("explicit SVG receipt");
+
+        let (input, scene_receipt) = see_scene_with_receipt(
+            &artwork.scene,
+            snapshot.consciousness_level,
+            profile,
+            context,
+        )
+        .expect("scene-derived SVG receipt");
+
+        assert_eq!(scene_receipt, expected_receipt);
         assert_eq!(input.visual_features.len(), 4 + HUE_BINS + 16);
     }
 
