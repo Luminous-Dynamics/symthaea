@@ -8,7 +8,7 @@
   "canalization_derrida_pearson_r": -0.7559289460184544,
   "canalization_adjusted_standardized_beta": -0.5624825621948332,
   "adjusted_r_squared": 0.937007874015748,
-  "incremental_r_squared_from_canalization": 0.8200224971878516,
+  "partial_r_squared_from_canalization": 0.8200224971878516,
   "exact_matched_strata": {
     "mean_bias_and_rule_bias_variance": 34,
     "mean_bias_and_essential_inputs": 29,
