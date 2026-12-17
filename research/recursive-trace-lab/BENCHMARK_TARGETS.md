@@ -387,3 +387,69 @@ deadline risk, calibration, or compute at matched budgets; interpretability
 alone is a separate engineering contribution.
 
 No SOTA win is established by the present finite-state pilots.
+
+
+## 16. Multi-destination competing-risks evaluation
+
+A frame handoff with multiple mutually exclusive destinations is a competing-
+risks event process. The event model must not fit independent marginal
+survival probabilities and assume their outputs form a joint distribution.
+For every source and time horizon, require a coherent cumulative-incidence
+law over each destination, explicit never-arrival, and right-censoring.
+
+Mandatory comparators:
+- Aalen-Johansen non-parametric cumulative-incidence estimator;
+- discrete cause-specific multinomial hazards with never-arrival as an
+  absorbing cause and administrative censoring handled in the risk set;
+- one-vs-rest marginal survival as a diagnostic negative control only;
+- ExAbs-style controller-conditioned Achievability Model, with identical
+  waypoint predicate, controller version, attempt budget, and censoring;
+- learned finite-state phase-type transition model;
+- full latent world model / Te-LAWM on compatible OGBench tasks;
+- oracle phase-type upper bound, labelled as such.
+
+Required metrics:
+- proper joint destination-time negative log likelihood;
+- integrated/time-dependent Brier score and calibration by destination and
+  action budget;
+- cumulative incidence per destination and competing-event calibration;
+- probability-mass violation before any projection (hard failure);
+- right-censoring coverage and never-arrival confusion;
+- deadline success and elapsed-time quantile errors;
+- composed-route KL/Brier against exact or high-precision truth;
+- held-out layout/source/waypoint/controller generalization;
+- primitive interactions, trajectory telemetry volume, FLOPs, latency, memory.
+
+A post-hoc simplex projection can make independent outputs sum to one but
+cannot recover the correct competing-risk dependence. Report both the raw
+mass violation and any projected variant; never hide the former.
+
+### Synthetic screening result (20 seeds; not a SOTA claim)
+
+The phase-type model obtains mean KL 0.00442 and expected multiclass Brier
+0.001608 against the exact destination-time law, compared with 0.00964 and
+0.001629 for the stagewise discrete competing-risks estimator. Paired
+phase-type-minus-competing-risks KL was -0.00522 (95% CI [-0.00610,
+-0.00434]); expected Brier difference was -0.000021 (95% CI [-0.000097,
++0.000055]), not distinguishable from zero.
+
+This is an unequal-information pilot: the phase-type learner receives full
+state paths and a known successor-support graph, while survival estimators
+receive event/time/censor records. The deadline probabilities also remain
+under-calibrated (phase-type estimate 0.5116 vs true 0.5465). See
+MULTI_DESTINATION_COMPETING_RISKS_PILOT.md. The result motivates a matched
+confirmatory benchmark; it does not establish algorithmic superiority.
+
+### Confirmatory targets
+
+- 0 probability-mass violations across accepted models and composed routes.
+- Destination-time calibration error no worse than the best fair baseline
+  within pre-registered equivalence margins.
+- At least 5 absolute percentage points improvement in held-out deadline
+  success, or a statistically supported 10% compute reduction at matched
+  success, before claiming practical superiority.
+- 90% uncertainty-interval coverage within 88–92% on held-out transition
+  matrices and controller/layout variants.
+- Report 95% paired intervals over at least 30 seeds for screening and at
+  least 5 independent layouts/controllers; final confirmatory sample size
+  must be powered from pilot variance.
