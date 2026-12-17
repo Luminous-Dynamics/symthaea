@@ -299,15 +299,20 @@
     {
       "id": "short_visit_cadence",
       "expected": "measure cadence-dependent missed visits and duration bias against synchronized reference observation; do not infer absence from low-frequency capture"
+    },
+    {
+      "id": "artifact_substitution",
+      "expected": "legacy code-only archive cannot be treated as the current paper-cited image dataset without an explicit verified version/provenance relationship"
     }
   ],
   "data_sources": [
     {
       "id": "autopolls_2026",
-      "status": "public_artifact_reported_version_license_to_pin",
+      "status": "article_cited_public_availability_exact_record_not_resolved",
       "doi": "10.5281/zenodo.19360800",
       "code_url": "https://github.com/crall-lab/autopolls",
-      "role": "camera baseline and image-level/event detection reproducibility"
+      "role": "camera baseline and image-level/event detection reproducibility",
+      "record_resolution_issue": 14546
     },
     {
       "id": "seppi_2026",
@@ -418,7 +423,34 @@
       "zenodo_record_version_metadata_verified": false,
       "zenodo_license_verified": false,
       "repository_commit_pinned": true,
-      "source_files_hashed_by_this_project": false
+      "source_files_hashed_by_this_project": false,
+      "paper_cited_data_code_image_doi": "10.5281/zenodo.19360800",
+      "paper_cited_record_resolution": "direct Zenodo record and API lookup not completed in this research pass; publisher article confirms DOI and states Zenodo and AWS availability",
+      "article_data_source_statement": "Data, Code, and image dataset available via Zenodo and AWS",
+      "aws_bucket_or_object_path": "not surfaced in article data availability statement or searched GitHub source at pinned commit",
+      "older_code_only_records": [
+        {
+          "doi": "10.5281/zenodo.17759036",
+          "version": "v2",
+          "published": "2025-11-29",
+          "filename": "AutoPollS_code_V1.1.zip",
+          "size_bytes": 6300000000,
+          "content_description": "on-edge and offline-analysis software archive",
+          "dataset_identity": "not established",
+          "substitution_allowed": false
+        },
+        {
+          "doi": "10.5281/zenodo.18868097",
+          "created": "2026-03-04",
+          "filename": "AutoPollS_code_V1.7.zip",
+          "size_bytes": 1100000000,
+          "content_description": "on-edge and offline-analysis software archive",
+          "dataset_identity": "not established",
+          "substitution_allowed": false
+        }
+      ],
+      "no_data_or_code_archives_downloaded": true,
+      "record_resolution_tracking_issue": 14546
     }
   }
 }
