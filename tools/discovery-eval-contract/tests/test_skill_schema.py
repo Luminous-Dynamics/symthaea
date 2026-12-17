@@ -196,6 +196,32 @@ class SkillSchemaTests(unittest.TestCase):
         del skill["independent_verification"]["receipt_sha256"]
         self.assertTrue(validate_instance("skill", skill))
 
+
+    def test_passed_positive_control_requires_receipt_digest(self) -> None:
+        skill = valid_skill()
+        del skill["test_suite"]["positive_controls"][0]["receipt_sha256"]
+        self.assertTrue(validate_instance("skill", skill))
+
+    def test_passed_negative_control_requires_receipt_digest(self) -> None:
+        skill = valid_skill()
+        del skill["test_suite"]["negative_controls"][0]["receipt_sha256"]
+        self.assertTrue(validate_instance("skill", skill))
+
+    def test_skill_requires_pinned_test_harness(self) -> None:
+        skill = valid_skill()
+        del skill["test_suite"]["test_harness_sha256"]
+        self.assertTrue(validate_instance("skill", skill))
+
+    def test_skill_requires_source_last_checked_timestamp(self) -> None:
+        skill = valid_skill()
+        del skill["source_lineage"][0]["last_checked_at"]
+        self.assertTrue(validate_instance("skill", skill))
+
+    def test_skill_requires_procedure_failure_handling(self) -> None:
+        skill = valid_skill()
+        del skill["procedure"][0]["failure_handling"]
+        self.assertTrue(validate_instance("skill", skill))
+
     def test_skill_rejects_unknown_property(self) -> None:
         skill = valid_skill()
         skill["automatic_trust"] = True
