@@ -1,0 +1,103 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-SUBSTRATE-LOT-001",
+  "change_sha256": "5c6063f1f1a0d43f4bbaca7a14c283a823334f06486d3887eb434c59a473d42e",
+  "changed_domains": [
+    "surface_material_scope"
+  ],
+  "changed_paths": [
+    "substrate.material_lot"
+  ],
+  "claims": [
+    {
+      "claim_id": "paw_response_within_tested_envelope",
+      "reasons": [
+        "no_declared_dependency_on_changed_domains"
+      ],
+      "status": "UNCHANGED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "claim_id": "surface_bond_performance_within_tested_envelope",
+      "reasons": [
+        "changed_domain:surface_material_scope",
+        "required_evidence_invalidated:surface_analysis",
+        "required_evidence_invalidated:surface_endpoint",
+        "required_evidence_invalidated:surface_exposure",
+        "required_evidence_invalidated:surface_material_identity"
+      ],
+      "status": "INVALIDATED_REQUALIFICATION_REQUIRED"
+    }
+  ],
+  "directly_affected_evidence": [
+    "surface_endpoint",
+    "surface_exposure",
+    "surface_material_identity"
+  ],
+  "disposition": "IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED",
+  "evidence_status": [
+    {
+      "evidence_id": "native_process_trace",
+      "reasons": [],
+      "status": "UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "evidence_id": "paw_biological_response",
+      "reasons": [],
+      "status": "UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "evidence_id": "paw_liquid_chemistry",
+      "reasons": [],
+      "status": "UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "evidence_id": "paw_seed_identity",
+      "reasons": [],
+      "status": "UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "evidence_id": "process_passport",
+      "reasons": [],
+      "status": "UNTOUCHED_BY_DECLARED_CHANGE_NOT_REQUALIFIED"
+    },
+    {
+      "evidence_id": "surface_analysis",
+      "reasons": [
+        "upstream_evidence_invalidated"
+      ],
+      "status": "INVALIDATED_BY_CHANGE"
+    },
+    {
+      "evidence_id": "surface_endpoint",
+      "reasons": [
+        "direct_scope_dependency_changed"
+      ],
+      "status": "INVALIDATED_BY_CHANGE"
+    },
+    {
+      "evidence_id": "surface_exposure",
+      "reasons": [
+        "direct_scope_dependency_changed"
+      ],
+      "status": "INVALIDATED_BY_CHANGE"
+    },
+    {
+      "evidence_id": "surface_material_identity",
+      "reasons": [
+        "direct_scope_dependency_changed"
+      ],
+      "status": "INVALIDATED_BY_CHANGE"
+    }
+  ],
+  "index_sha256": "7df336ab25bc86d21b5770fe904f75c48d018d22a4f651307d4363329694df28",
+  "invalidated_evidence": [
+    "surface_analysis",
+    "surface_endpoint",
+    "surface_exposure",
+    "surface_material_identity"
+  ],
+  "model_id": "SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
+  "reasons": [
+    "dependency_scoped_invalidation_computed_only",
+    "unaffected_does_not_mean_requalified"
+  ]
+}
