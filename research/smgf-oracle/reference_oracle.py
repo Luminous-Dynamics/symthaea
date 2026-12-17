@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """SMGF-CEF synthetic reference oracle (research-only, stdlib-only).
 
-This is a deterministic contract oracle for pairwise synthetic fixtures, not a
-production sensor-fusion system and not a causal-discovery algorithm. A
-positive verdict means the supplied time/space/lineage constraints are
-consistent with a common-source event hypothesis; it does not prove causality.
+This deterministic contract oracle separates event association from evidence
+independence. A positive association verdict means supplied time/space evidence
+is consistent with a common-source event hypothesis; it does not prove
+physical causality. Shared acquisition lineage limits corroboration weight but
+does not, by itself, establish that two observations refer to different events.
 """
 from __future__ import annotations
 
@@ -14,7 +15,8 @@ import json
 from pathlib import Path
 from typing import Any
 
-LABELS = ("supports_common_cause", "distinct_event", "dependent_evidence", "abstain")
+ASSOCIATION_LABELS = ("supports_common_cause", "distinct_event", "abstain")
+DEPENDENCE_LABELS = ("independent", "dependent", "unknown")
 NANO = 1_000_000_000
 I64_MIN = -(1 << 63)
 I64_MAX = (1 << 63) - 1
@@ -138,68 +140,137 @@ def _space_relation(a: dict[str, Any], b: dict[str, Any]) -> str:
     return "overlap" if dx * dx + dy * dy <= radius * radius else "disjoint"
 
 
-def assess_pair(a: dict[str, Any], b: dict[str, Any], *, use_lineage: bool = True) -> dict[str, Any]:
+def _evidence_dependence(a: dict[str, Any], b: dict[str, Any]) -> str:
     roots_a = a.get("roots")
     roots_b = b.get("roots")
     if not isinstance(roots_a, list) or not isinstance(roots_b, list):
-        raise ValueError("roots must be arrays")
+        return "unknown"
     if not roots_a or not roots_b or any(not isinstance(x, str) or not x for x in roots_a + roots_b):
-        return {"verdict": "abstain", "reasons": ["missing_lineage"]}
+        return "unknown"
+    return "dependent" if set(roots_a).intersection(roots_b) else "independent"
 
-    if use_lineage and set(roots_a).intersection(roots_b):
-        return {"verdict": "dependent_evidence", "reasons": ["shared_acquisition_root"]}
 
+def _association(a: dict[str, Any], b: dict[str, Any], *, check_space: bool) -> tuple[str, list[str]]:
     time_result = _time_relation(a, b)
     if time_result == "unknown":
-        return {"verdict": "abstain", "reasons": ["clock_unmapped_or_invalid"]}
+        return "abstain", ["clock_unmapped_or_invalid"]
     if time_result == "disjoint":
-        return {"verdict": "distinct_event", "reasons": ["temporal_support_disjoint"]}
+        return "distinct_event", ["temporal_support_disjoint"]
 
-    space_result = _space_relation(a, b)
-    if space_result == "unknown":
-        return {"verdict": "abstain", "reasons": ["spatial_frame_or_calibration_unknown"]}
-    if space_result == "disjoint":
-        return {"verdict": "distinct_event", "reasons": ["spatial_support_disjoint"]}
+    if check_space:
+        space_result = _space_relation(a, b)
+        if space_result == "unknown":
+            return "abstain", ["spatial_frame_or_calibration_unknown"]
+        if space_result == "disjoint":
+            return "distinct_event", ["spatial_support_disjoint"]
+
     if time_result != "certain_overlap":
-        return {"verdict": "abstain", "reasons": ["only_uncertainty_envelopes_overlap"]}
+        return "abstain", ["only_uncertainty_envelopes_overlap"]
+    if check_space:
+        return "supports_common_cause", ["certain_temporal_overlap", "overlapping_spatial_support"]
+    return "supports_common_cause", ["certain_temporal_overlap", "space_not_checked"]
 
-    return {"verdict": "supports_common_cause", "reasons": ["independent_roots", "certain_temporal_overlap", "overlapping_spatial_support"]}
+
+def assess_pair(a: dict[str, Any], b: dict[str, Any], *, use_lineage: bool = True) -> dict[str, Any]:
+    """Assess event association and source dependence as orthogonal dimensions."""
+    association, reasons = _association(a, b, check_space=True)
+    actual_dependence = _evidence_dependence(a, b)
+    predicted_dependence = actual_dependence if use_lineage else "independent"
+
+    if association == "supports_common_cause" and predicted_dependence == "independent":
+        fusion_policy = "eligible_independent_corroboration"
+    elif association == "supports_common_cause" and predicted_dependence == "dependent":
+        fusion_policy = "same_event_views_no_independent_increment"
+        reasons.append("shared_acquisition_root")
+    elif association == "distinct_event":
+        fusion_policy = "keep_separate"
+    else:
+        fusion_policy = "abstain"
+
+    return {
+        "event_association": association,
+        "evidence_dependence": predicted_dependence,
+        "fusion_policy": fusion_policy,
+        "reasons": reasons,
+    }
 
 
-def assess_time_only(a: dict[str, Any], b: dict[str, Any]) -> str:
-    """Naive ablation: associate on possible temporal overlap only."""
+def assess_time_only(a: dict[str, Any], b: dict[str, Any]) -> dict[str, str]:
+    """Naive ablation: possible temporal overlap only; assumes independence."""
     relation = _time_relation(a, b)
-    if relation == "unknown":
-        return "abstain"
-    return "supports_common_cause" if relation != "disjoint" else "distinct_event"
+    association = "abstain" if relation == "unknown" else (
+        "distinct_event" if relation == "disjoint" else "supports_common_cause"
+    )
+    return {
+        "event_association": association,
+        "evidence_dependence": "independent",
+        "fusion_policy": "eligible_independent_corroboration" if association == "supports_common_cause" else (
+            "keep_separate" if association == "distinct_event" else "abstain"
+        ),
+        "reasons": ["time_only_ablation"],
+    }
 
 
 def evaluate(fixtures: dict[str, Any]) -> dict[str, Any]:
     cases = fixtures["cases"]
-    outputs: dict[str, list[dict[str, str]]] = {"B1_time_only": [], "A2_no_lineage": [], "B5_full_gate": []}
+    outputs: dict[str, list[dict[str, Any]]] = {
+        "B1_time_only": [], "A2_no_lineage": [], "B5_full_gate": []
+    }
     for case in cases:
         a, b = case["a"], case["b"]
-        outputs["B1_time_only"].append({"id": case["id"], "truth": case["truth"], "prediction": assess_time_only(a, b)})
-        outputs["A2_no_lineage"].append({"id": case["id"], "truth": case["truth"], "prediction": assess_pair(a, b, use_lineage=False)["verdict"]})
-        outputs["B5_full_gate"].append({"id": case["id"], "truth": case["truth"], "prediction": assess_pair(a, b)["verdict"]})
+        outputs["B1_time_only"].append({
+            "id": case["id"], "association_truth": case["truth"],
+            "dependence_truth": case["dependence_truth"], "prediction": assess_time_only(a, b),
+        })
+        outputs["A2_no_lineage"].append({
+            "id": case["id"], "association_truth": case["truth"],
+            "dependence_truth": case["dependence_truth"],
+            "prediction": assess_pair(a, b, use_lineage=False),
+        })
+        outputs["B5_full_gate"].append({
+            "id": case["id"], "association_truth": case["truth"],
+            "dependence_truth": case["dependence_truth"],
+            "prediction": assess_pair(a, b, use_lineage=True),
+        })
 
     metrics: dict[str, Any] = {}
     for model, rows in outputs.items():
-        confusion = {truth: {pred: 0 for pred in LABELS} for truth in LABELS}
-        false_fusions = missed_fusions = abstentions = correct = 0
+        association_confusion = {
+            truth: {pred: 0 for pred in ASSOCIATION_LABELS} for truth in ASSOCIATION_LABELS
+        }
+        dependence_confusion = {
+            truth: {pred: 0 for pred in DEPENDENCE_LABELS} for truth in DEPENDENCE_LABELS
+        }
+        association_correct = dependence_correct = joint_correct = 0
+        false_fusions = false_independence = missed_common_cause = abstentions = 0
         for row in rows:
-            truth, pred = row["truth"], row["prediction"]
-            confusion[truth][pred] += 1
-            correct += truth == pred
-            false_fusions += pred == "supports_common_cause" and truth != "supports_common_cause"
-            missed_fusions += truth == "supports_common_cause" and pred != "supports_common_cause"
-            abstentions += pred == "abstain"
+            association_truth = row["association_truth"]
+            dependence_truth = row["dependence_truth"]
+            prediction = row["prediction"]
+            association_pred = prediction["event_association"]
+            dependence_pred = prediction["evidence_dependence"]
+            association_confusion[association_truth][association_pred] += 1
+            dependence_confusion[dependence_truth][dependence_pred] += 1
+            association_ok = association_truth == association_pred
+            dependence_ok = dependence_truth == dependence_pred
+            association_correct += association_ok
+            dependence_correct += dependence_ok
+            joint_correct += association_ok and dependence_ok
+            false_fusions += association_pred == "supports_common_cause" and association_truth != "supports_common_cause"
+            false_independence += dependence_pred == "independent" and dependence_truth == "dependent"
+            missed_common_cause += association_truth == "supports_common_cause" and association_pred != "supports_common_cause"
+            abstentions += association_pred == "abstain"
+        n = len(rows)
         metrics[model] = {
-            "exact_label_accuracy": correct / len(rows) if rows else 0.0,
+            "association_accuracy": association_correct / n if n else 0.0,
+            "dependence_accuracy": dependence_correct / n if n else 0.0,
+            "joint_accuracy": joint_correct / n if n else 0.0,
             "false_fusion_count": false_fusions,
-            "missed_common_cause_count": missed_fusions,
+            "false_independence_count": false_independence,
+            "missed_common_cause_count": missed_common_cause,
             "abstention_count": abstentions,
-            "confusion_matrix": confusion,
+            "association_confusion_matrix": association_confusion,
+            "dependence_confusion_matrix": dependence_confusion,
         }
 
     return {"suite_id": fixtures["suite_id"], "case_count": len(cases), "models": metrics, "predictions": outputs}
@@ -211,11 +282,13 @@ def load_fixtures(path: Path) -> dict[str, Any]:
         raise ValueError("unsupported fixture schema")
     seen: set[str] = set()
     for case in data["cases"]:
-        if not isinstance(case.get("id"), str) or case["id"] in seen:
+        if not isinstance(case.get("id"), str) or not case["id"] or case["id"] in seen:
             raise ValueError("case ids must be unique non-empty strings")
         seen.add(case["id"])
-        if case.get("truth") not in LABELS:
-            raise ValueError(f"invalid truth label in {case['id']}")
+        if case.get("truth") not in ASSOCIATION_LABELS:
+            raise ValueError(f"invalid association truth label in {case['id']}")
+        if case.get("dependence_truth") not in DEPENDENCE_LABELS:
+            raise ValueError(f"invalid dependence truth label in {case['id']}")
     return data
 
 
@@ -226,8 +299,7 @@ def main() -> int:
     args = parser.parse_args()
     fixtures = load_fixtures(args.fixtures)
     report = evaluate(fixtures)
-    fixture_sha256 = hashlib.sha256(args.fixtures.read_bytes()).hexdigest()
-    report["fixture_sha256"] = fixture_sha256
+    report["fixture_sha256"] = hashlib.sha256(args.fixtures.read_bytes()).hexdigest()
     encoded = json.dumps(report, indent=2, sort_keys=True) + "\n"
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
