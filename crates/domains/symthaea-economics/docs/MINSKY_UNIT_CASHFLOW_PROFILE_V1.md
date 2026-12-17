@@ -24,7 +24,9 @@ Each observation binds:
 
 - named profile ID: `MINSKY_UNIT_CASHFLOW_V1`;
 - subject reference and subject kind;
-- explicit cash-flow basis and versioned cash-flow measurement-profile ID;
+- explicit cash-flow basis and versioned cash-flow measurement-profile ID. V1 only accepts:
+  - `FIRM_CFADS_AFTER_OPEX_TAX_WC_MAINTENANCE_V1` for non-financial firms using operating cash flow after cash operating costs, taxes, working-capital investment and maintenance capex, before interest/principal;
+  - `HOUSEHOLD_DISPOSABLE_AFTER_ESSENTIAL_NONDEBT_V1` for households using recurring after-tax resources less essential non-debt expenditure, before evaluated debt service.
 - three-letter currency code token and minor-unit exponent;
 - period identity;
 - available cash flow before interest/principal;
@@ -106,7 +108,7 @@ The unit test corpus includes:
 - sovereign and financial institution: unsupported under v1;
 - currency/unit scaling and exact period/currency identity;
 - partial principal refinancing and partial interest support preserve their residual uncovered gaps;
-- invalid negative obligations, malformed currency token, missing measurement-profile identity and arithmetic overflow.
+- invalid negative obligations, malformed currency token, missing or subject-mismatched measurement-profile identity and arithmetic overflow.
 
 The hidden-oracle separation and source-independence corpus in #5607 remain a separate qualification layer. This module's unit tests are not that complete oracle tournament.
 
