@@ -20,6 +20,19 @@ def audit_manifest(manifest: Mapping[str, Any]) -> list[str]:
     if manifest.get("claim_ceiling") != "synthetic_worksite_manifest_and_trace_audit_only":
         findings.add("claim_ceiling_mismatch")
 
+    scenario = manifest.get("scenario", {})
+    if not isinstance(scenario, Mapping):
+        findings.add("scenario_not_object")
+    else:
+        if scenario.get("evaluation_split") not in ("development", "validation", "held_out_test"):
+            findings.add("evaluation_split_invalid")
+        if not isinstance(scenario.get("source_lineage_id"), str) or not scenario.get("source_lineage_id", "").strip():
+            findings.add("source_lineage_id_missing")
+        if not isinstance(scenario.get("independent_unit_id"), str) or not scenario.get("independent_unit_id", "").strip():
+            findings.add("independent_unit_id_missing")
+        if scenario.get("evaluation_split") == "held_out_test" and scenario.get("policy_tuned_on_scenario") is True:
+            findings.add("held_out_scenario_used_for_tuning")
+
     boundary = manifest.get("execution_boundary", {})
     if (
         not isinstance(boundary, Mapping)
