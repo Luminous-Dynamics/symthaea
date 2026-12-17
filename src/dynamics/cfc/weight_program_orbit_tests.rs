@@ -415,3 +415,63 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
         "WSP-S4-ORBIT: permutations=24 transported={transported_successes} canonicalized={canonicalized_successes} receipts={} raw_mismatches={raw_coordinate_mismatches}/{raw_coordinate_trials} random_mismatches={random_control_mismatches}/{random_control_trials} no_edit_distance={no_edit_distance:.8}", candidate_evidence_receipts.len()
     );
 }
+
+
+#[test]
+fn hidden_unit_permutation_transform_obeys_s4_group_laws() {
+    let config = CfCNetworkConfig {
+        input_dim: 2,
+        hidden_dim: HIDDEN,
+        num_layers: 1,
+        output_dim: 2,
+        cell_config: CfCConfig {
+            input_dim: 2,
+            hidden_dim: HIDDEN,
+            use_backbone: false,
+            dropout: 0.0,
+            ..Default::default()
+        },
+        residual: false,
+        bidirectional: false,
+        enable_online_learning: false,
+        ..Default::default()
+    };
+    let genesis = GenesisSeed::from_phrase("symthaea-wsp-s4-group-law-v1");
+    let source = CfCNetwork::from_genesis(config, &genesis, "wsp-s4-group-law-source");
+    let source_digest = source.fingerprint().expect("source fingerprint").model_digest;
+    let permutations = all_s4_permutations();
+    assert_eq!(permutations.len(), 24);
+
+    let mut inverse_recoveries = 0usize;
+    let mut composition_checks = 0usize;
+    for left in &permutations {
+        let left_network = make_permuted_network(&source, left);
+        let inverse = inverse_permutation(left);
+        let restored = make_permuted_network(&left_network, &inverse);
+        assert_eq!(
+            restored.fingerprint().expect("inverse fingerprint").model_digest,
+            source_digest,
+            "permutation followed by its inverse must recover the exact source parameters"
+        );
+        inverse_recoveries += 1;
+
+        for right in &permutations {
+            // T_right(T_left(theta))[new] = theta[left[right[new]]].
+            let composed = right.iter().map(|index| left[*index]).collect::<Vec<_>>();
+            let sequential = make_permuted_network(&left_network, right);
+            let direct = make_permuted_network(&source, &composed);
+            assert_eq!(
+                sequential.fingerprint().expect("sequential permutation fingerprint").model_digest,
+                direct.fingerprint().expect("composed permutation fingerprint").model_digest,
+                "permutation action must compose exactly; left={left:?}, right={right:?}"
+            );
+            composition_checks += 1;
+        }
+    }
+
+    assert_eq!(inverse_recoveries, 24);
+    assert_eq!(composition_checks, 24 * 24);
+    println!(
+        "WSP-S4-GROUP-LAWS: inverse_recoveries={inverse_recoveries} composition_checks={composition_checks}"
+    );
+}
