@@ -102,7 +102,7 @@ All learned baselines must receive matched train/validation/test data, comparabl
 
 ## 7. External reference points (not directly comparable without protocol alignment)
 
-1. DCASE 2026 Task 6, Audio Moment Retrieval: official primary metric Recall@1 at temporal IoU 0.7. Its reported top systems reached 48.59%; the development baseline was 13.59%. These are challenge results and must not be mixed with unrelated splits.
+1. DCASE 2026 Task 6, Audio Moment Retrieval: official primary metric Recall@1 at temporal IoU 0.7. Its reported top systems reached 48.59%; the development baseline was 13.56%. These are challenge results and must not be mixed with unrelated splits.
    - https://dcase.community/challenge2026/task-audio-moment-retrieval-from-long-audio
    - https://dcase.community/documents/workshop2026/proceedings/DCASE2026Workshop_Munakata_72.pdf
 2. RVG-Bench (2026): reasoning-driven audio-visual temporal grounding, 1,255 videos / 1,890 query-interval pairs / eight reasoning types; strongest reported model 49.6 mIoU in the paper's evaluation.
