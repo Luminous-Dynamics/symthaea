@@ -23,7 +23,7 @@ The v0.1 scorer supports one proposition per case. It reports exact semantic-fra
 
 - Suite: BROCA-GSEM-SYNTH-001
 - Cases: 12 controlled fixtures; not model outputs
-- Case-file SHA-256: 0a4565f289164194c1f4ea88aec8ac97d615f96fdfb3fb911723c271613fad42
+- Committed fixture Git blob SHA: `62a9e4cb6321f9cc153075cb922d0ef09a07b8a8` (Git object ID, not a SHA-256 digest)
 - Unit tests: 9 passed locally
 - Critical role-direction test: 0/1 by design (the fixture is a deliberate role reversal)
 - Fixture exact semantic match rate: 2/12 (the role-reversal and evidence-reference mismatch cases are semantically exact after provenance is scored separately)
