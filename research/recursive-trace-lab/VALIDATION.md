@@ -112,3 +112,15 @@ The Rust trace implementation now distinguishes all excluded states from the sub
 The exact-rational oracle includes a chain with two visible states and a third, unreachable absorbing hidden state. Tracing the visible pair leaves its transition matrix unchanged, with the unreachable hidden component excluded from the solve. The existing reachable absorbing-class negative control still fails closed.
 
 This is an important distinction between “some state outside the frame is non-transient” and “the selected observer process has a positive-probability non-return path.”
+
+
+## 9. Exact strong-lumpability quotient checks
+
+The Rust engine now has a `quotient` operation. It accepts only a complete, disjoint partition and verifies that all states in each source block assign the same probability mass to every destination block (within the declared floating-point tolerance). It returns the exact block-level Markov kernel when this condition holds and rejects a non-lumpable partition instead of choosing an arbitrary representative state.
+
+Added Rust tests:
+- a four-state partition with exact quotient `[[0.6, 0.4], [0.2, 0.8]]`;
+- a non-lumpable negative control;
+- incomplete, overlapping, and empty-block validation.
+
+The separate exact-rational Python oracle also checks the same quotient fixture, rejects a non-lumpable fixture, and verifies that the singleton partition reproduces the original kernel exactly. This oracle check is supplementary; Rust compilation remains unverified.
