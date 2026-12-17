@@ -1,0 +1,59 @@
+name: Symthaea economics financing-regime conformance
+
+on:
+  pull_request:
+    paths:
+      - "crates/domains/symthaea-economics/**"
+      - ".github/workflows/symthaea-economics-financing-regime.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+  push:
+    paths:
+      - "crates/domains/symthaea-economics/**"
+      - ".github/workflows/symthaea-economics-financing-regime.yml"
+      - "Cargo.toml"
+      - "Cargo.lock"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: symthaea-economics-financing-regime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  financing-regime:
+    name: Format, lint and test symthaea-economics
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install pinned Rust toolchain
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-symthaea-economics-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-symthaea-economics-
+
+      - name: Format the target package
+        run: cargo fmt --package symthaea-economics -- --check
+
+      - name: Strict Clippy on the target package
+        run: cargo clippy --locked --package symthaea-economics --all-targets -- -D warnings
+
+      - name: Test the target package
+        run: cargo test --locked --package symthaea-economics --all-targets
+
+      - name: Test package documentation examples
+        run: cargo test --locked --package symthaea-economics --doc
