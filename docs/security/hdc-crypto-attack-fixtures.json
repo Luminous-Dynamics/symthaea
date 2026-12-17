@@ -1,0 +1,93 @@
+{
+  "schema": "symthaea.hdc-crypto-attack-fixtures.v1",
+  "status": "research-only-known-broken-fixtures",
+  "target_revision": "main:aeca088ea69ec4daf3fe372ba275c09cbcc33d89",
+  "quarantine": {
+    "crate": "symthaea-hdc-crypto",
+    "lifecycle": "archived",
+    "default_features": [],
+    "production_allowed": false,
+    "explicit_feature": "insecure-experimental-crypto"
+  },
+  "fixtures": [
+    {
+      "id": "HDC-CI-001",
+      "claim": "HdcMac provides message authentication",
+      "actual_property": "A known message/tag pair reveals the linear mask and permits chosen-message forgery.",
+      "attack_tests": [
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/crypto.rs",
+          "test": "legacy_attack_cross_offset_forgery"
+        }
+      ],
+      "expected": "forged tags verify under the legacy construction; any result is confined to the quarantine target"
+    },
+    {
+      "id": "HDC-CI-002",
+      "claim": "HdcThresholdSharing provides k-of-n confidentiality",
+      "actual_property": "Each serialized share contains both secret XOR mask and mask, so one share recovers the secret.",
+      "attack_tests": [
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/crypto.rs",
+          "test": "legacy_attack_single_threshold_share_recovers_secret"
+        },
+        {
+          "source": "crates/core/symthaea-core/src/hdc/hdc_crypto.rs",
+          "test": "legacy_attack_single_share_recovers_despite_k_three"
+        }
+      ],
+      "expected": "a single share reconstructs the secret even when configured k is greater than one"
+    },
+    {
+      "id": "HDC-CI-003",
+      "claim": "HdcCommitment is hiding and binding",
+      "actual_property": "The commitment is a cyclic rotation and has multiple valid openings.",
+      "attack_tests": [
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/crypto.rs",
+          "test": "legacy_attack_commitment_has_multiple_valid_openings"
+        }
+      ],
+      "expected": "different messages with corresponding offsets open to the same public rotated value"
+    },
+    {
+      "id": "HDC-CI-004",
+      "claim": "CollectiveWisdomPool is privacy-preserving aggregation/FHE",
+      "actual_property": "Shared mask reuse reveals pairwise plaintext XOR and Hamming relationships; even contributor counts also have a tie-breaking mismatch.",
+      "attack_tests": [
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/fhe.rs",
+          "test": "legacy_attack_reused_mask_leaks_pairwise_relationships"
+        },
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/fhe.rs",
+          "test": "legacy_attack_even_count_bundle_disagrees_with_plaintext"
+        }
+      ],
+      "expected": "pairwise relationships are recoverable; even-count semantics differ on a constructed tie"
+    },
+    {
+      "id": "HDC-CI-005",
+      "claim": "HdcContextKey is a secret KDF",
+      "actual_property": "The sensor tuple is deterministic, enumerable, and linearly malleable before hashing.",
+      "attack_tests": [
+        {
+          "source": "crates/core/symthaea-hdc-crypto/src/crypto.rs",
+          "test": "legacy_attack_context_key_collision"
+        },
+        {
+          "source": "crates/domains/symthaea-soma/src/sensor_bridge.rs",
+          "test": "legacy_attack_enumerates_quantized_sensor_context"
+        }
+      ],
+      "expected": "distinct tuples collide under the linear pre-hash map and small quantized domains are enumerable"
+    }
+  ],
+  "acceptance_rules": [
+    "These fixtures are used only to test the attack harness and the quarantine documentation.",
+    "The fixtures must never be treated as secure constructions or production dependencies.",
+    "A future replacement must be tested with a standard audited primitive and an independent implementation.",
+    "Any AI-generated extension requires independent reproduction and human cryptographic review."
+  ],
+  "evidence_boundary": "Existing source tests demonstrate the listed counterexamples; this manifest does not claim a new independent reproduction or external validation."
+}
