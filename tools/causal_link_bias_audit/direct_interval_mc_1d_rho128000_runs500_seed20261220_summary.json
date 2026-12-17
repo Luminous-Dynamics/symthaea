@@ -1,0 +1,41 @@
+{
+  "T": 1.0,
+  "algorithm": "stable sort by u=t+x; prefix-min query on v=t-x; exact u-tie groups handled before prefix update",
+  "detector": "direct strict Alexandrov-interval emptiness via 1+1D null-coordinate dominance; no analytic acceptance rule",
+  "dimension": "1+1",
+  "eq17_finite_cone_mean_hat_tau": 0.8444863225626176,
+  "eq17_inside_cluster_bootstrap_95pct": true,
+  "eq9_expected_root_link_mean": 13.030140575772192,
+  "full_run_receipt_bytes": 73384,
+  "full_run_receipt_sha256": "3a5cee3e02bae25f61a6b348035ef775c2e3e9d5b4acdc15f58c41f9ee5efdc7",
+  "limitations": [
+    "1+1D only; not a d=2 or d=3 replication.",
+    "Finite Poisson sprinklings; no asymptotic limit established.",
+    "The analytic Eq. 9 and Eq. 17 checks are separate integrals.",
+    "This simulation does not resolve discrepancies in the source paper Table I."
+  ],
+  "observed_link_weighted_mean_hat_tau": 0.8316740064949587,
+  "observed_link_weighted_mean_hat_tau_cluster_bootstrap_95pct": [
+    0.8141947412203941,
+    0.8499332758832715
+  ],
+  "observed_root_link_mean": 12.982,
+  "observed_root_link_mean_cluster_bootstrap_95pct": [
+    12.704,
+    13.266
+  ],
+  "observed_root_link_mean_se": 0.14655479731907267,
+  "points_mean": 127993.088,
+  "points_total": 63996544,
+  "primary_label": "SIMULATION",
+  "result_sha256": "99ce6b780cbf7a711cde339c8cfc80d7d80c758e32a1101157827880602bd8bf",
+  "rho": 128000.0,
+  "root_link_relative_difference_percent": -0.36945553650974405,
+  "root_links_total": 6491,
+  "run_receipt_regeneration_command": "python direct_interval_mc_1d_fast.py --rho 128000 --T 1 --runs 500 --seed 20261220 --bootstrap-reps 3000 --out direct_interval_mc_1d_rho128000_runs500_seed20261220.json",
+  "runs": 500,
+  "seed_base": 20261220,
+  "source_sha256": "d7621f271b453f922a349a73f52dbd6b286ee4779875144f93f3623d6865e159",
+  "suite": "CAUSAL-LINK-1D-NULL-COORDINATE-MC-001",
+  "version": "0.1.0"
+}

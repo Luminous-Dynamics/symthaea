@@ -1,0 +1,87 @@
+{
+  "T": 1.0,
+  "limitations": [
+    "The run is at rho=1000, not the paper's rho=128000.",
+    "The finite-cone expected values use the separate analytic audit module.",
+    "The Cartesian interval detector uses a floating-point near-null margin.",
+    "No asymptotic or continuum limit is established."
+  ],
+  "numpy_version": "2.3.5",
+  "primary_label": "SIMULATION",
+  "result_sha256": "0c9a1d1df56a72488eb1cd5954b1fa6d743d7e0e3f4f77c4e5eb0cdefc5416f7",
+  "results": [
+    {
+      "d": 1,
+      "eq17_finite_cone_mean_hat_tau": 0.8196598494619578,
+      "eq17_inside_cluster_bootstrap_95pct": true,
+      "eq9_expected_root_link_mean": 8.177116619421854,
+      "mean_hat_tau_difference": 0.022489443346675242,
+      "mean_points_per_sprinkling": 999.9333333333333,
+      "method": "direct interval-emptiness; analytic link probability not used as acceptance rule",
+      "observed_link_weighted_mean_hat_tau": 0.842149292808633,
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_95pct": [
+        0.8088307063590721,
+        0.8747439031150368
+      ],
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_se": 0.01681163680610589,
+      "observed_root_link_mean": 8.143333333333333,
+      "observed_root_link_mean_se": 0.15296536235700803,
+      "root_link_relative_difference_percent": -0.4131442372765082,
+      "runs": 300,
+      "spacetime_dimension": "1+1",
+      "total_observed_links": 2443,
+      "total_observed_points": 299980
+    },
+    {
+      "d": 2,
+      "eq17_finite_cone_mean_hat_tau": 0.718326248074281,
+      "eq17_inside_cluster_bootstrap_95pct": true,
+      "eq9_expected_root_link_mean": 61.30044460571437,
+      "mean_hat_tau_difference": 0.0006024533320028169,
+      "mean_points_per_sprinkling": 1045.6566666666668,
+      "method": "direct interval-emptiness; analytic link probability not used as acceptance rule",
+      "observed_link_weighted_mean_hat_tau": 0.7189287014062838,
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_95pct": [
+        0.7105175415664392,
+        0.7278780873411884
+      ],
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_se": 0.004559302999678252,
+      "observed_root_link_mean": 60.71333333333333,
+      "observed_root_link_mean_se": 0.5775756299603049,
+      "root_link_relative_difference_percent": -0.9577602187999634,
+      "runs": 300,
+      "spacetime_dimension": "2+1",
+      "total_observed_links": 18214,
+      "total_observed_points": 313697
+    },
+    {
+      "d": 3,
+      "eq17_finite_cone_mean_hat_tau": 0.6650360207441295,
+      "eq17_inside_cluster_bootstrap_95pct": true,
+      "eq9_expected_root_link_mean": 212.79321688107675,
+      "mean_hat_tau_difference": -0.0021559860652855534,
+      "mean_points_per_sprinkling": 1047.1033333333332,
+      "method": "direct interval-emptiness; analytic link probability not used as acceptance rule",
+      "observed_link_weighted_mean_hat_tau": 0.6628800346788439,
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_95pct": [
+        0.6574835532841765,
+        0.6681771306067946
+      ],
+      "observed_link_weighted_mean_hat_tau_cluster_bootstrap_se": 0.0026834678297315787,
+      "observed_root_link_mean": 210.36666666666667,
+      "observed_root_link_mean_se": 1.611710443503271,
+      "root_link_relative_difference_percent": -1.1403325021239752,
+      "runs": 300,
+      "spacetime_dimension": "3+1",
+      "total_observed_links": 63110,
+      "total_observed_points": 314131
+    }
+  ],
+  "rho": 1000.0,
+  "runs_per_dimension": 300,
+  "seed_base": 20261217,
+  "source_sha256": "5194d1bf433f7931ae1acbdc33e30b7dc1f2ea366ea78f8bdd410dbc4885d80f",
+  "suite": "CAUSAL-LINK-DIRECT-INTERVAL-EMPTINESS-MC-001",
+  "theory_source_sha256": "19e38a6e48693bd504b333a48fb8a6408ed3b08b71c7fe39585c13753ce8f75a",
+  "version": "0.1.0"
+}
