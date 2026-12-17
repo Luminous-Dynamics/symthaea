@@ -55,13 +55,53 @@ class GPTFiniteReferenceTests(unittest.TestCase):
 
     def test_chsh_separates_classical_quantum_and_pr_box(self):
         self.assertEqual(gpt.local_deterministic_chsh_max(), 2)
-        self.assertEqual(gpt.quantum_tsirelson_chsh(), str(2 * (2**0.5)))
+        self.assertEqual(gpt.quantum_tsirelson_chsh(), "2*sqrt(2)")
         self.assertEqual(gpt.pr_box_chsh(), 4)
 
     def test_all_models_have_explicit_claim_ceiling(self):
         result = gpt.run_reference()
         self.assertIn("not a full GPT reconstruction", result["claim_ceiling"])
 
+
+    def test_bell_state_chsh_witness_saturates_exact_bound(self):
+        result = gpt.bell_chsh_witness()
+        self.assertEqual(result["chsh"], "2*sqrt(2)")
+        self.assertTrue(result["saturates_tsirelson_bound"])
+        self.assertEqual(
+            result["correlators"],
+            {"00": "1/2*sqrt(2)", "01": "1/2*sqrt(2)",
+             "10": "1/2*sqrt(2)", "11": "-1/2*sqrt(2)"},
+        )
+
+    def test_bell_probabilities_normalize_and_no_signal(self):
+        result = gpt.bell_chsh_witness()
+        self.assertTrue(result["normalized_for_every_setting_pair"])
+        self.assertTrue(result["no_signalling"])
+        for x in (0, 1):
+            for y in (0, 1):
+                self.assertEqual(
+                    sum((gpt.bell_probability(x, y, a, b)
+                         for a in (0, 1) for b in (0, 1)), gpt.Qsqrt2()),
+                    gpt.Qsqrt2(1),
+                )
+
+    def test_all_bell_observables_are_dichotomic(self):
+        result = gpt.bell_chsh_witness()
+        self.assertTrue(result["all_observables_square_to_identity"])
+
+    def test_tsirelson_operator_bound_has_explicit_assumptions(self):
+        bound = gpt.tsirelson_bound_contract()
+        self.assertIn("S^2 = 4 I", bound["operator_identity"])
+        self.assertEqual(len(bound["assumptions"]), 3)
+        self.assertIn("2*sqrt(2)", bound["conclusion"])
+        self.assertIn("Bell_phi_plus", bound["attained_by"])
+
+    def test_exact_chsh_does_not_depend_on_floating_point_sqrt(self):
+        self.assertEqual(gpt.quantum_tsirelson_chsh(), "2*sqrt(2)")
+        self.assertEqual(
+            gpt.bell_chsh_value(),
+            gpt.Qsqrt2(gpt.F(0), gpt.F(2)),
+        )
 
 if __name__ == "__main__":
     unittest.main()
