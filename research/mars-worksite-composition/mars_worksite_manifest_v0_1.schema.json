@@ -406,11 +406,7 @@
             ]
           },
           "authority_state": {
-            "enum": [
-              "not_applicable_synthetic",
-              "not_granted",
-              "externally_pre_authorized"
-            ]
+            "const": "not_applicable_synthetic"
           },
           "accepted_output_ref": {
             "type": [
@@ -478,6 +474,18 @@
             "minLength": 1
           },
           "evidence_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "verifier_org_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "independence_attestation_ref": {
             "type": [
               "string",
               "null"
