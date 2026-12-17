@@ -574,12 +574,14 @@ where
         }
 
         let traced = self.trace(visible)?;
+        let eventual_destinations = traced.kernel.transitions().to_vec();
         let hidden = traced.effective_hidden_indices;
         let m = visible.len();
         let h = hidden.len();
         let mut probabilities = vec![vec![0.0; horizon]; m];
         let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon]; m];
         let mut tail_probability = vec![0.0; m];
+        let mut tail_destination_probabilities = vec![vec![0.0; m]; m];
 
         for i in 0..m {
             let source = visible[i];
@@ -627,11 +629,36 @@ where
             }
 
             let accumulated: f64 = probabilities[i].iter().sum();
+            let mut destination_tail = 0.0_f64;
+            for j in 0..m {
+                let observed: f64 = joint_probabilities[i]
+                    .iter()
+                    .map(|at_time| at_time[j])
+                    .sum();
+                let late = eventual_destinations[i][j] - observed;
+                if !late.is_finite()
+                    || late < -TRACE_TOLERANCE
+                    || late > 1.0 + TRACE_TOLERANCE
+                {
+                    return Err(TraceError::InvalidComputedKernel {
+                        row: i,
+                        sum: accumulated,
+                        minimum_entry: late,
+                        maximum_entry: late,
+                    });
+                }
+                tail_destination_probabilities[i][j] = late.max(0.0);
+                destination_tail += late.max(0.0);
+            }
             let tail = 1.0 - accumulated;
-            if !tail.is_finite() || tail < -TRACE_TOLERANCE || tail > 1.0 + TRACE_TOLERANCE {
+            if !tail.is_finite()
+                || tail < -TRACE_TOLERANCE
+                || tail > 1.0 + TRACE_TOLERANCE
+                || (destination_tail - tail).abs() > TRACE_TOLERANCE
+            {
                 return Err(TraceError::InvalidComputedKernel {
                     row: i,
-                    sum: accumulated,
+                    sum: accumulated + destination_tail,
                     minimum_entry: probabilities[i]
                         .iter()
                         .copied()
@@ -642,7 +669,7 @@ where
                         .fold(f64::NEG_INFINITY, f64::max),
                 });
             }
-            tail_probability[i] = tail.max(0.0);
+            tail_probability[i] = destination_tail;
         }
 
         Ok(ReturnTimeDistribution {
@@ -651,6 +678,7 @@ where
             probabilities,
             joint_probabilities,
             tail_probability,
+            tail_destination_probabilities,
         })
     }
 
@@ -1120,6 +1148,8 @@ pub struct ReturnTimeDistribution {
     pub joint_probabilities: Vec<Vec<Vec<f64>>>,
     /// Probability that the next visible return occurs after the requested horizon.
     pub tail_probability: Vec<f64>,
+    /// tail_destination_probabilities[i][j] is Pr(T > horizon, X_T=visible[j] | X_0=visible[i]).
+    pub tail_destination_probabilities: Vec<Vec<f64>>,
 }
 
 /// First-hit handoff probabilities from every base-process state into a target window.
@@ -1503,6 +1533,28 @@ mod tests {
         assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
         assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
         assert_eq!(result.target_states, vec!["y", "x"]);
+    }
+
+    #[test]
+    fn return_time_distribution_preserves_destination_in_the_late_tail() {
+        let chain = MarkovKernel::new(
+            vec!["start", "target-a", "target-b", "hidden"],
+            vec![
+                vec![0.0, 0.25, 0.25, 0.5],
+                vec![0.0, 1.0, 0.0, 0.0],
+                vec![0.0, 0.0, 1.0, 0.0],
+                vec![0.0, 0.25, 0.25, 0.5],
+            ],
+        ).unwrap();
+
+        let result = chain.return_time_distribution(&[0, 1, 2], 3).unwrap();
+        assert!((result.joint_probabilities[0][0][1] - 0.25).abs() < 1.0e-12);
+        assert!((result.joint_probabilities[0][1][1] - 0.125).abs() < 1.0e-12);
+        assert!((result.joint_probabilities[0][2][1] - 0.0625).abs() < 1.0e-12);
+        assert!((result.tail_destination_probabilities[0][1] - 0.0625).abs() < 1.0e-12);
+        assert!((result.tail_destination_probabilities[0][2] - 0.0625).abs() < 1.0e-12);
+        assert!((result.tail_probability[0] - 0.125).abs() < 1.0e-12);
+        assert!((result.tail_destination_probabilities[0].iter().sum::<f64>() - result.tail_probability[0]).abs() < 1.0e-12);
     }
 
     #[test]
