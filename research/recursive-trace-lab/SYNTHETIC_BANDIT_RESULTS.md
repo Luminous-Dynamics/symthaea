@@ -50,7 +50,7 @@ The standard non-stationary bandit literature includes sliding-window and discou
 | Discounted UCB 0.95 | 0.41728 | 0.35766 | 181.02 | 24.730 |
 | Discounted UCB 0.98 | **0.38837** | **0.32801** | 171.60 | 22.857 |
 | Change-detect SW-UCB (0.02, 0.50) | 0.39409 | 0.33481 | 178.15 | 23.184 |
-| Change-detect SW-UCB (0.002, 0.025) | 0.37402 | 0.31516 | 161.22 | 21.947 |
+| Change-detect SW-UCB (0.002, 0.025) | 0.37442 | 0.31586 | 161.73 | 22.004 |
 
 ### Objective: log loss per raw transition
 
