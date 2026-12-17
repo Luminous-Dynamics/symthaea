@@ -79,3 +79,6 @@ jobs:
 
       - name: Validate risk-budgeted frame selection
         run: python research/recursive-trace-lab/scripts/risk_budgeted_frame_selection.py
+
+      - name: Verify risk-budgeted frame selection with exact rationals
+        run: python research/recursive-trace-lab/scripts/verify_risk_budgeted_frame_selection.py
