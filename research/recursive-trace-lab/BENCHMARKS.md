@@ -80,12 +80,3 @@ For an application, require a pre-registered, practically meaningful improvement
 For the numerical engine, compare speed and memory only after exact agreement and residual gates pass. A fast but biased trace is a failed implementation.
 
 No claim of beating the state of the art is justified until the full paired benchmark has been run and independently reproducible.
-
-
-## E. First synthetic switching-frame pilot
-
-The initial reproducible pilot is documented in [SYNTHETIC_RESULTS.md](SYNTHETIC_RESULTS.md) and implemented by `scripts/synthetic_switching_frames.py`.
-
-It uses a four-state, two-regime Markov process with two disjoint observer windows. Exact trace kernels create a predictable-versus-slow observation tradeoff. In a 40-seed run, a simple error-triggered visible-event selector reduced mean log loss from 0.6306 bits/event (the better fixed window) to 0.5432 bits/event, with paired-seed bootstrap difference (-0.0874) and 95% interval ([-0.0934,-0.0811]). However, its log loss per raw transition was worse than the fixed baseline. A raw-time-oriented heuristic improved raw-normalized log loss while sacrificing visible-event predictive quality.
-
-This pilot validates the need to define the optimization objective and preserve both time measures. It is a synthetic proof-of-work result, not a comparison to QSO, STAC, active inference, or any field SOTA.

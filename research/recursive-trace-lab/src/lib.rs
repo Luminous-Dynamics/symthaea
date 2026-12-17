@@ -1,0 +1,777 @@
+//! Finite-state first-return trace kernels.
+//!
+//! This crate implements the numerical core only. Policy hierarchies,
+//! optimization objectives, and visualizations are deliberately separate so
+//! that mathematical trace semantics cannot be changed by a UI or agent layer.
+
+use std::collections::HashSet;
+use std::error::Error;
+use std::fmt::{Display, Formatter};
+use std::hash::Hash;
+
+/// Tolerance for validating externally supplied stochastic rows.
+pub const STOCHASTIC_TOLERANCE: f64 = 1.0e-10;
+/// Tolerance for validating computed trace rows.
+pub const TRACE_TOLERANCE: f64 = 1.0e-10;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum TraceError {
+    EmptyStateSpace,
+    DimensionMismatch { states: usize, rows: usize },
+    NonSquareMatrix { row: usize, expected: usize, actual: usize },
+    DuplicateState,
+    NonFiniteProbability { row: usize, column: usize },
+    ProbabilityOutOfRange { row: usize, column: usize, value: f64 },
+    RowNotStochastic { row: usize, sum: f64 },
+    EmptyWindow,
+    DuplicateWindowIndex { index: usize },
+    WindowIndexOutOfBounds { index: usize, state_count: usize },
+    NonTransientHiddenBlock { pivot: f64, threshold: f64 },
+    InvalidComputedKernel {
+        row: usize,
+        sum: f64,
+        minimum_entry: f64,
+        maximum_entry: f64,
+    },
+    NumericalInstability { residual: f64 },
+    InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
+    InvalidExpectedDuration { state: usize, value: f64 },
+}
+
+impl Display for TraceError {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::EmptyStateSpace => write!(f, "state space must not be empty"),
+            Self::DimensionMismatch { states, rows } => {
+                write!(f, "state count ({states}) does not match matrix rows ({rows})")
+            }
+            Self::NonSquareMatrix { row, expected, actual } => write!(
+                f,
+                "transition matrix row {row} has {actual} columns; expected {expected}"
+            ),
+            Self::DuplicateState => write!(f, "state identifiers must be unique"),
+            Self::NonFiniteProbability { row, column } => {
+                write!(f, "transition [{row}, {column}] is not finite")
+            }
+            Self::ProbabilityOutOfRange { row, column, value } => write!(
+                f,
+                "transition [{row}, {column}]={value} is outside [0, 1]"
+            ),
+            Self::RowNotStochastic { row, sum } => {
+                write!(f, "transition row {row} sums to {sum}, not 1")
+            }
+            Self::EmptyWindow => write!(f, "observer window must contain at least one state"),
+            Self::DuplicateWindowIndex { index } => {
+                write!(f, "observer window contains duplicate index {index}")
+            }
+            Self::WindowIndexOutOfBounds { index, state_count } => write!(
+                f,
+                "observer index {index} is out of bounds for {state_count} states"
+            ),
+            Self::NonTransientHiddenBlock { pivot, threshold } => write!(
+                f,
+                "hidden block is non-transient or numerically singular (pivot={pivot:e}, threshold={threshold:e})"
+            ),
+            Self::InvalidComputedKernel {
+                row,
+                sum,
+                minimum_entry,
+                maximum_entry,
+            } => write!(
+                f,
+                "computed trace row {row} is invalid (sum={sum:e}, min={minimum_entry:e}, max={maximum_entry:e})"
+            ),
+            Self::NumericalInstability { residual } => {
+                write!(f, "linear solve residual {residual:e} exceeds tolerance")
+            }
+            Self::InvalidFirstHitDistribution { row, hit_probability, minimum_entry, maximum_entry } => write!(
+                f,
+                "first-hit row {row} is invalid (hit probability={hit_probability:e}, min={minimum_entry:e}, max={maximum_entry:e})"
+            ),
+            Self::InvalidExpectedDuration { state, value } => write!(
+                f,
+                "conditional expected handoff duration for state {state} is invalid: {value:e}"
+            ),
+        }
+    }
+}
+
+impl Error for TraceError {}
+
+/// A finite row-stochastic Markov kernel with stable, caller-defined state IDs.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MarkovKernel<S> {
+    states: Vec<S>,
+    transitions: Vec<Vec<f64>>,
+}
+
+impl<S> MarkovKernel<S>
+where
+    S: Eq + Hash,
+{
+    /// Construct a validated finite Markov kernel.
+    pub fn new(states: Vec<S>, transitions: Vec<Vec<f64>>) -> Result<Self, TraceError> {
+        if states.is_empty() {
+            return Err(TraceError::EmptyStateSpace);
+        }
+        if states.len() != transitions.len() {
+            return Err(TraceError::DimensionMismatch {
+                states: states.len(),
+                rows: transitions.len(),
+            });
+        }
+
+        let mut seen = HashSet::with_capacity(states.len());
+        for state in &states {
+            if !seen.insert(state) {
+                return Err(TraceError::DuplicateState);
+            }
+        }
+
+        let n = states.len();
+        for (row_index, row) in transitions.iter().enumerate() {
+            if row.len() != n {
+                return Err(TraceError::NonSquareMatrix {
+                    row: row_index,
+                    expected: n,
+                    actual: row.len(),
+                });
+            }
+            let mut sum = 0.0;
+            for (column_index, value) in row.iter().copied().enumerate() {
+                if !value.is_finite() {
+                    return Err(TraceError::NonFiniteProbability {
+                        row: row_index,
+                        column: column_index,
+                    });
+                }
+                if !(0.0..=1.0).contains(&value) {
+                    return Err(TraceError::ProbabilityOutOfRange {
+                        row: row_index,
+                        column: column_index,
+                        value,
+                    });
+                }
+                sum += value;
+            }
+            if (sum - 1.0).abs() > STOCHASTIC_TOLERANCE {
+                return Err(TraceError::RowNotStochastic {
+                    row: row_index,
+                    sum,
+                });
+            }
+        }
+
+        Ok(Self { states, transitions })
+    }
+
+    pub fn states(&self) -> &[S] {
+        &self.states
+    }
+
+    pub fn transitions(&self) -> &[Vec<f64>] {
+        &self.transitions
+    }
+
+    pub fn state_count(&self) -> usize {
+        self.states.len()
+    }
+
+    /// Trace this chain to the ordered subset of state indices in visible.
+    ///
+    /// The result is the first-return chain on the selected observer window:
+    /// P_WW + P_WH (I - P_HH)^(-1) P_HW.
+    ///
+    /// The hidden block must be transient (equivalently, the relevant
+    /// fundamental matrix must exist). We fail closed on singular or
+    /// numerically unstable systems; we never silently renormalize rows.
+    pub fn trace(&self, visible: &[usize]) -> Result<TraceResult<S>, TraceError>
+    where
+        S: Clone,
+    {
+        let n = self.states.len();
+        if visible.is_empty() {
+            return Err(TraceError::EmptyWindow);
+        }
+
+        let mut selected = HashSet::with_capacity(visible.len());
+        for &index in visible {
+            if index >= n {
+                return Err(TraceError::WindowIndexOutOfBounds {
+                    index,
+                    state_count: n,
+                });
+            }
+            if !selected.insert(index) {
+                return Err(TraceError::DuplicateWindowIndex { index });
+            }
+        }
+        let hidden: Vec<usize> = (0..n).filter(|index| !selected.contains(index)).collect();
+
+        let m = visible.len();
+        let h = hidden.len();
+        let mut a = vec![vec![0.0; m]; m];
+        let mut b = vec![vec![0.0; h]; m];
+        for i in 0..m {
+            for j in 0..m {
+                a[i][j] = self.transitions[visible[i]][visible[j]];
+            }
+            for j in 0..h {
+                b[i][j] = self.transitions[visible[i]][hidden[j]];
+            }
+        }
+
+        let mut expected_return_steps = vec![1.0; m];
+        let mut max_linear_residual = 0.0;
+        let mut min_abs_pivot = f64::INFINITY;
+
+        if h > 0 {
+            let mut system = vec![vec![0.0; h]; h];
+            // The augmented right-hand side contains P_HW and a final column
+            // of ones. The latter gives expected raw steps from hidden states
+            // to the next visible return.
+            let mut rhs = vec![vec![0.0; m + 1]; h];
+            for i in 0..h {
+                for j in 0..h {
+                    system[i][j] = if i == j { 1.0 } else { 0.0 }
+                        - self.transitions[hidden[i]][hidden[j]];
+                }
+                for j in 0..m {
+                    rhs[i][j] = self.transitions[hidden[i]][visible[j]];
+                }
+                rhs[i][m] = 1.0;
+            }
+
+            let (solution, pivot, residual) = solve_linear_system(system, rhs)?;
+            min_abs_pivot = pivot;
+            max_linear_residual = residual;
+
+            for i in 0..m {
+                let mut hidden_excursion = 0.0;
+                for k in 0..h {
+                    hidden_excursion += b[i][k] * solution[k][m];
+                    for j in 0..m {
+                        a[i][j] += b[i][k] * solution[k][j];
+                    }
+                }
+                expected_return_steps[i] = 1.0 + hidden_excursion;
+            }
+        }
+
+        let mut max_row_sum_error = 0.0_f64;
+        for (row_index, row) in a.iter().enumerate() {
+            let sum: f64 = row.iter().sum();
+            let minimum_entry = row.iter().copied().fold(f64::INFINITY, f64::min);
+            let maximum_entry = row.iter().copied().fold(f64::NEG_INFINITY, f64::max);
+            max_row_sum_error = max_row_sum_error.max((sum - 1.0).abs());
+            if !sum.is_finite()
+                || !minimum_entry.is_finite()
+                || !maximum_entry.is_finite()
+                || minimum_entry < 0.0
+                || maximum_entry > 1.0
+                || (sum - 1.0).abs() > TRACE_TOLERANCE
+            {
+                return Err(TraceError::InvalidComputedKernel {
+                    row: row_index,
+                    sum,
+                    minimum_entry,
+                    maximum_entry,
+                });
+            }
+        }
+
+        let result_states = visible.iter().map(|&i| self.states[i].clone()).collect();
+        let kernel = MarkovKernel {
+            states: result_states,
+            transitions: a,
+        };
+
+        Ok(TraceResult {
+            kernel,
+            visible_indices: visible.to_vec(),
+            hidden_indices: hidden,
+            expected_return_steps,
+            diagnostics: TraceDiagnostics {
+                max_row_sum_error,
+                max_linear_residual,
+                min_abs_pivot,
+            },
+        })
+    }
+
+    /// Compute the first-hit distribution into an ordered target window from
+    /// every state of the shared base process.
+    ///
+    /// Rows are indexed by every base-process starting state; columns follow
+    /// the caller's target order. Rows are substochastic when the target is
+    /// not reached almost surely. The missing mass is exposed as
+    /// non_arrival_probability rather than silently renormalized.
+    ///
+    /// A start already in the target hits immediately (zero raw transitions).
+    /// For all other starts, states that cannot reach the target are removed
+    /// from the linear system, allowing unreachable closed classes to coexist
+    /// with a well-defined handoff. Transitions into such non-reaching classes
+    /// remain explicit non-arrival mass.
+    pub fn first_hit(
+        &self,
+        target: &[usize],
+    ) -> Result<FirstHitResult<S>, TraceError>
+    where
+        S: Clone,
+    {
+        let n = self.states.len();
+        if target.is_empty() {
+            return Err(TraceError::EmptyWindow);
+        }
+
+        let mut target_set = HashSet::with_capacity(target.len());
+        for &index in target {
+            if index >= n {
+                return Err(TraceError::WindowIndexOutOfBounds {
+                    index,
+                    state_count: n,
+                });
+            }
+            if !target_set.insert(index) {
+                return Err(TraceError::DuplicateWindowIndex { index });
+            }
+        }
+
+        // Reverse reachability identifies precisely the non-target states
+        // from which some target state is reachable along positive-probability
+        // edges. Closed classes that cannot reach the target are excluded.
+        let mut can_reach_target = vec![false; n];
+        for &index in target {
+            can_reach_target[index] = true;
+        }
+        loop {
+            let mut changed = false;
+            for state in 0..n {
+                if !can_reach_target[state]
+                    && (0..n).any(|next| {
+                        self.transitions[state][next] > 0.0
+                            && can_reach_target[next]
+                    })
+                {
+                    can_reach_target[state] = true;
+                    changed = true;
+                }
+            }
+            if !changed {
+                break;
+            }
+        }
+
+        let eligible: Vec<usize> = (0..n)
+            .filter(|index| !target_set.contains(index) && can_reach_target[*index])
+            .collect();
+        let m = target.len();
+        let r = eligible.len();
+
+        let mut probabilities = vec![vec![0.0; m]; n];
+        let mut hit_probability = vec![0.0; n];
+        let mut expected_steps_given_hit = vec![None; n];
+
+        // First hit from a state already in the target is immediate.
+        for (column, &state) in target.iter().enumerate() {
+            probabilities[state][column] = 1.0;
+            hit_probability[state] = 1.0;
+            expected_steps_given_hit[state] = Some(0.0);
+        }
+
+        let mut max_linear_residual = 0.0_f64;
+        let mut min_abs_pivot = f64::INFINITY;
+
+        if r > 0 {
+            let mut system = vec![vec![0.0; r]; r];
+            let mut rhs = vec![vec![0.0; m]; r];
+
+            for i in 0..r {
+                for j in 0..r {
+                    system[i][j] = if i == j { 1.0 } else { 0.0 }
+                        - self.transitions[eligible[i]][eligible[j]];
+                }
+                for j in 0..m {
+                    rhs[i][j] = self.transitions[eligible[i]][target[j]];
+                }
+            }
+
+            // H[i,j] = Pr_i(first target hit is target[j]).
+            let (h, pivot_h, residual_h) = solve_linear_system(system.clone(), rhs)?;
+            min_abs_pivot = min_abs_pivot.min(pivot_h);
+            max_linear_residual = max_linear_residual.max(residual_h);
+
+            let mut h_total = vec![vec![0.0; 1]; r];
+            for i in 0..r {
+                for j in 0..m {
+                    probabilities[eligible[i]][j] = h[i][j];
+                    h_total[i][0] += h[i][j];
+                }
+                hit_probability[eligible[i]] = h_total[i][0];
+            }
+
+            // G_i = E_i[T * 1{target is eventually hit}]. First-step
+            // decomposition gives (I - Q) G = H * 1. Thus G/H is the
+            // expected handoff duration conditional on eventual arrival.
+            let (g, pivot_g, residual_g) = solve_linear_system(system, h_total)?;
+            min_abs_pivot = min_abs_pivot.min(pivot_g);
+            max_linear_residual = max_linear_residual.max(residual_g);
+
+            for i in 0..r {
+                let state = eligible[i];
+                let probability = hit_probability[state];
+                let minimum_entry = probabilities[state]
+                    .iter()
+                    .copied()
+                    .fold(f64::INFINITY, f64::min);
+                let maximum_entry = probabilities[state]
+                    .iter()
+                    .copied()
+                    .fold(f64::NEG_INFINITY, f64::max);
+
+                if !probability.is_finite()
+                    || probability < 0.0
+                    || probability > 1.0
+                    || minimum_entry < 0.0
+                    || maximum_entry > 1.0
+                {
+                    return Err(TraceError::InvalidFirstHitDistribution {
+                        row: state,
+                        hit_probability: probability,
+                        minimum_entry,
+                        maximum_entry,
+                    });
+                }
+
+                if probability > TRACE_TOLERANCE {
+                    let conditional_steps = g[i][0] / probability;
+                    if !conditional_steps.is_finite() || conditional_steps < 0.0 {
+                        return Err(TraceError::InvalidExpectedDuration {
+                            state,
+                            value: conditional_steps,
+                        });
+                    }
+                    expected_steps_given_hit[state] = Some(conditional_steps);
+                }
+            }
+        }
+
+        let non_arrival_probability: Vec<f64> = hit_probability
+            .iter()
+            .map(|probability| 1.0 - *probability)
+            .collect();
+        let max_mass_balance_error = hit_probability
+            .iter()
+            .zip(&non_arrival_probability)
+            .map(|(hit, miss)| (*hit + *miss - 1.0).abs())
+            .fold(0.0_f64, f64::max);
+
+        Ok(FirstHitResult {
+            target_states: target.iter().map(|&index| self.states[index].clone()).collect(),
+            target_indices: target.to_vec(),
+            probabilities,
+            hit_probability,
+            non_arrival_probability,
+            expected_steps_given_hit,
+            diagnostics: FirstHitDiagnostics {
+                max_mass_balance_error,
+                max_linear_residual,
+                min_abs_pivot,
+            },
+        })
+    }
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraceDiagnostics {
+    pub max_row_sum_error: f64,
+    pub max_linear_residual: f64,
+    /// INFINITY when no hidden states are present and no solve is required.
+    pub min_abs_pivot: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraceResult<S> {
+    pub kernel: MarkovKernel<S>,
+    pub visible_indices: Vec<usize>,
+    pub hidden_indices: Vec<usize>,
+    /// Expected number of raw transitions between consecutive visible returns.
+    pub expected_return_steps: Vec<f64>,
+    pub diagnostics: TraceDiagnostics,
+}
+
+/// Solve A X = B using Gaussian elimination with partial pivoting.
+///
+/// Returns (X, minimum absolute pivot, maximum absolute residual). The
+/// pivot diagnostic is not a condition-number estimate. The system and right-
+/// hand side are owned because the solver performs elimination.
+fn solve_linear_system(
+    mut a: Vec<Vec<f64>>,
+    mut b: Vec<Vec<f64>>,
+) -> Result<(Vec<Vec<f64>>, f64, f64), TraceError> {
+    let n = a.len();
+    if n == 0 {
+        return Ok((Vec::new(), f64::INFINITY, 0.0));
+    }
+    let rhs_columns = b.first().map_or(0, Vec::len);
+    let original_a = a.clone();
+    let original_b = b.clone();
+    let scale = a
+        .iter()
+        .flat_map(|row| row.iter())
+        .fold(0.0_f64, |acc, value| acc.max(value.abs()));
+    let threshold = 64.0 * f64::EPSILON * scale.max(1.0) * n as f64;
+    let mut min_abs_pivot = f64::INFINITY;
+
+    for column in 0..n {
+        let pivot_row = (column..n)
+            .max_by(|&left, &right| {
+                a[left][column]
+                    .abs()
+                    .partial_cmp(&a[right][column].abs())
+                    .unwrap_or(std::cmp::Ordering::Equal)
+            })
+            .expect("non-empty pivot range");
+        let pivot = a[pivot_row][column].abs();
+        min_abs_pivot = min_abs_pivot.min(pivot);
+        if !pivot.is_finite() || pivot <= threshold {
+            return Err(TraceError::NonTransientHiddenBlock {
+                pivot,
+                threshold,
+            });
+        }
+        if pivot_row != column {
+            a.swap(pivot_row, column);
+            b.swap(pivot_row, column);
+        }
+
+        let diagonal = a[column][column];
+        for row in (column + 1)..n {
+            let factor = a[row][column] / diagonal;
+            a[row][column] = 0.0;
+            for j in (column + 1)..n {
+                a[row][j] -= factor * a[column][j];
+            }
+            for j in 0..rhs_columns {
+                b[row][j] -= factor * b[column][j];
+            }
+        }
+    }
+
+    let mut x = vec![vec![0.0; rhs_columns]; n];
+    for row in (0..n).rev() {
+        for rhs_column in 0..rhs_columns {
+            let mut value = b[row][rhs_column];
+            for j in (row + 1)..n {
+                value -= a[row][j] * x[j][rhs_column];
+            }
+            x[row][rhs_column] = value / a[row][row];
+        }
+    }
+
+    let mut max_residual = 0.0_f64;
+    for i in 0..n {
+        for j in 0..rhs_columns {
+            let predicted: f64 = (0..n).map(|k| original_a[i][k] * x[k][j]).sum();
+            max_residual = max_residual.max((predicted - original_b[i][j]).abs());
+        }
+    }
+    if !max_residual.is_finite() || max_residual > 1.0e-8 {
+        return Err(TraceError::NumericalInstability {
+            residual: max_residual,
+        });
+    }
+
+    Ok((x, min_abs_pivot, max_residual))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitDiagnostics {
+    pub max_mass_balance_error: f64,
+    pub max_linear_residual: f64,
+    /// Minimum absolute elimination pivot; diagnostic only, not a condition number.
+    pub min_abs_pivot: f64,
+}
+
+/// First-hit handoff probabilities from every base-process state into a target window.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitResult<S> {
+    pub target_states: Vec<S>,
+    pub target_indices: Vec<usize>,
+    /// Substochastic rows: entry (i,j) is the probability that the first hit
+    /// of the target window from base state i occurs at target state j.
+    pub probabilities: Vec<Vec<f64>>,
+    pub hit_probability: Vec<f64>,
+    pub non_arrival_probability: Vec<f64>,
+    /// Conditional expected raw transition count given that the target is hit.
+    /// None means the target is not hit with positive probability.
+    pub expected_steps_given_hit: Vec<Option<f64>>,
+    pub diagnostics: FirstHitDiagnostics,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn color_chain() -> MarkovKernel<&'static str> {
+        MarkovKernel::new(
+            vec!["red", "green", "blue"],
+            vec![
+                vec![0.5, 0.25, 0.25],
+                vec![0.25, 0.75, 0.0],
+                vec![1.0 / 3.0, 2.0 / 3.0, 0.0],
+            ],
+        )
+        .expect("canonical rational color-chain fixture is valid")
+    }
+
+    fn assert_matrix_close(actual: &[Vec<f64>], expected: &[Vec<f64>], tol: f64) {
+        assert_eq!(actual.len(), expected.len());
+        for (actual_row, expected_row) in actual.iter().zip(expected) {
+            assert_eq!(actual_row.len(), expected_row.len());
+            for (actual_value, expected_value) in actual_row.iter().zip(expected_row) {
+                assert!((actual_value - expected_value).abs() <= tol,
+                    "{actual_value} != {expected_value}");
+            }
+        }
+    }
+
+    #[test]
+    fn reproduces_2026_working_paper_red_green_trace() {
+        let result = color_chain().trace(&[0, 1]).unwrap();
+        assert_matrix_close(
+            result.kernel.transitions(),
+            &[vec![7.0 / 12.0, 5.0 / 12.0], vec![0.25, 0.75]],
+            1.0e-12,
+        );
+    }
+
+    #[test]
+    fn reproduces_all_three_published_color_windows() {
+        let chain = color_chain();
+        let rg = chain.trace(&[0, 1]).unwrap();
+        let rb = chain.trace(&[0, 2]).unwrap();
+        let gb = chain.trace(&[1, 2]).unwrap();
+        assert_matrix_close(
+            rg.kernel.transitions(),
+            &[vec![7.0 / 12.0, 5.0 / 12.0], vec![1.0 / 4.0, 3.0 / 4.0]],
+            1.0e-12,
+        );
+        assert_matrix_close(
+            rb.kernel.transitions(),
+            &[vec![3.0 / 4.0, 1.0 / 4.0], vec![1.0, 0.0]],
+            1.0e-12,
+        );
+        assert_matrix_close(
+            gb.kernel.transitions(),
+            &[vec![7.0 / 8.0, 1.0 / 8.0], vec![5.0 / 6.0, 1.0 / 6.0]],
+            1.0e-12,
+        );
+    }
+
+    #[test]
+    fn tracing_every_state_is_identity() {
+        let chain = color_chain();
+        let result = chain.trace(&[0, 1, 2]).unwrap();
+        assert_matrix_close(result.kernel.transitions(), chain.transitions(), 1.0e-12);
+        assert!(result.expected_return_steps.iter().all(|steps| (*steps - 1.0).abs() < 1e-12));
+    }
+
+    #[test]
+    fn rejects_non_transient_hidden_class() {
+        let chain = MarkovKernel::new(
+            vec![0, 1],
+            vec![vec![0.5, 0.5], vec![0.0, 1.0]],
+        )
+        .unwrap();
+        assert!(matches!(chain.trace(&[0]), Err(TraceError::NonTransientHiddenBlock { .. })));
+    }
+
+    #[test]
+    fn rejects_non_stochastic_input() {
+        let result = MarkovKernel::new(vec![0, 1], vec![vec![0.2, 0.2], vec![0.5, 0.5]]);
+        assert!(matches!(result, Err(TraceError::RowNotStochastic { .. })));
+    }
+
+    #[test]
+    fn first_hit_handoff_records_conditional_duration() {
+        let chain = MarkovKernel::new(
+            vec!["a", "b", "c", "d"],
+            vec![
+                vec![0.0, 0.5, 0.5, 0.0],
+                vec![0.0, 0.5, 0.5, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[3]).unwrap();
+        assert!((result.hit_probability[0] - 1.0).abs() < 1e-12);
+        assert!((result.hit_probability[1] - 1.0).abs() < 1e-12);
+        assert!((result.expected_steps_given_hit[0].unwrap() - 3.0).abs() < 1e-12);
+        assert!((result.expected_steps_given_hit[1].unwrap() - 3.0).abs() < 1e-12);
+        assert_eq!(result.expected_steps_given_hit[3], Some(0.0));
+    }
+
+    #[test]
+    fn first_hit_preserves_non_arrival_mass_from_closed_hidden_class() {
+        let chain = MarkovKernel::new(
+            vec!["start", "trap", "target"],
+            vec![
+                vec![0.0, 0.5, 0.5],
+                vec![0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[2]).unwrap();
+        assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
+        assert_eq!(result.hit_probability[1], 0.0);
+        assert_eq!(result.expected_steps_given_hit[1], None);
+        assert_eq!(result.expected_steps_given_hit[2], Some(0.0));
+        assert!((result.probabilities[0][0] - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn first_hit_handles_target_order_and_unreachable_traps() {
+        let chain = MarkovKernel::new(
+            vec!["s", "x", "y", "trap"],
+            vec![
+                vec![0.0, 0.25, 0.25, 0.5],
+                vec![0.0, 1.0, 0.0, 0.0],
+                vec![0.0, 0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit(&[2, 1]).unwrap();
+        assert!((result.probabilities[0][0] - 0.25).abs() < 1e-12);
+        assert!((result.probabilities[0][1] - 0.25).abs() < 1e-12);
+        assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
+        assert_eq!(result.target_states, vec!["y", "x"]);
+    }
+
+    #[test]
+    fn preserves_trace_tower_for_nested_windows() {
+        let chain = MarkovKernel::new(
+            vec![0, 1, 2, 3],
+            vec![
+                vec![0.40, 0.20, 0.10, 0.30],
+                vec![0.10, 0.50, 0.20, 0.20],
+                vec![0.20, 0.10, 0.40, 0.30],
+                vec![0.25, 0.25, 0.25, 0.25],
+            ],
+        )
+        .unwrap();
+
+        let via_intermediate = chain.trace(&[0, 1, 2]).unwrap().kernel.trace(&[0, 1]).unwrap();
+        let direct = chain.trace(&[0, 1]).unwrap();
+        assert_matrix_close(
+            via_intermediate.kernel.transitions(),
+            direct.kernel.transitions(),
+            1.0e-11,
+        );
+    }
+}

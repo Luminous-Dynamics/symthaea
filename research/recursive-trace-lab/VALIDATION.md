@@ -1,0 +1,78 @@
+# Validation and source audit
+
+## 1. Canonical exact-rational fixture
+
+The 2026 Trace Institute working paper *Trace Logic and Theory of Computation* gives the following three-state kernel:
+
+\[
+Q = \begin{bmatrix}
+1/2 & 1/4 & 1/4 \\
+1/4 & 3/4 & 0 \\
+1/3 & 2/3 & 0
+\end{bmatrix}.
+\]
+
+The three two-state first-return traces are:
+
+\[
+Q_{\{r,g\}} = \begin{bmatrix}7/12&5/12\\1/4&3/4\end{bmatrix},\quad
+Q_{\{r,b\}} = \begin{bmatrix}3/4&1/4\\1&0\end{bmatrix},
+\]
+
+\[
+Q_{\{g,b\}} = \begin{bmatrix}7/8&1/8\\5/6&1/6\end{bmatrix}.
+\]
+
+These are the v0.1 regression fixtures. They are rational-valued, small enough to check by hand, and cover every two-state observer window of the three-state chain.
+
+## 2. Apparent discrepancy in the earlier 2025 printed example
+
+The 2025 *Traces of Consciousness* PDF prints a different red/green/blue transition matrix and, on the following page, a displayed red/green trace. Recomputing the displayed input matrix with the displayed first-return formula yields the red/green trace
+
+\[
+\begin{bmatrix}
+0.422222\ldots&0.577777\ldots\\
+0.677777\ldots&0.322222\ldots
+\end{bmatrix},
+\]
+
+whereas the printed output appears to give second row `0.7071, 0.2929`. These do not agree under the printed input and formula. This is recorded as an **apparent source arithmetic/typographical discrepancy**, not as a claim about author intent or an exhaustive erratum search. The v0.1 tests therefore use the later exact-rational working-paper fixture, and preserve the 2025 discrepancy as a documented source-audit item rather than silently treating either printed value as the canonical oracle.
+
+## 3. Mathematical invariants to enforce
+
+For every successful trace result:
+
+- all entries are finite;
+- entries are nonnegative;
+- every row sums to one within the documented tolerance;
+- visible state order is exactly the caller-supplied order;
+- no state outside the selected observer window appears in the result;
+- the linear-system residual is reported;
+- hidden non-return classes fail closed rather than being renormalized away.
+
+## 4. Trace-tower property
+
+For nested visible windows `A ⊆ B`, where the relevant first-return kernels exist, tracing first to `B` and then to `A` should agree with tracing directly to `A` (up to floating-point tolerance). This is a core property test, not merely a screenshot comparison.
+
+## 5. Time is not free
+
+The trace kernel describes the next visible state, compressing all hidden excursions. A system that only stores the reduced kernel can therefore lose the duration distribution and raw compute cost of those excursions. v0.1 records the expected raw return steps. Later work should add return-time distributions, tail bounds, and raw/visible memory and time accounting. Do not equate fewer visible transitions with lower total computational cost.
+
+
+## 6. Independent randomized exact-rational property run
+
+A separate standard-library Python oracle, `scripts/property_oracle.py`, generated 250 seeded row-stochastic rational kernels (3–8 states each). It checked direct-versus-nested trace composition, stochasticity, first-hit arrival probability, non-arrival mass, and conditional expected hitting durations. Run command:
+
+```bash
+python3 scripts/property_oracle.py
+```
+
+Observed output in the authoring environment:
+
+- PASS: 250 seeded exact-rational random kernels
+- PASS: direct trace equals nested trace in every generated case
+- PASS: stochasticity and first-hit mass conservation in every case
+- PASS: explicit non-arrival probability for a reachable closed class
+- seed = `0x52544C`
+
+These checks validate the independent mathematical oracle and fixtures. They do **not** substitute for compiling or running the Rust implementation.

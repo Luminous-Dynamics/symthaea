@@ -1,0 +1,13 @@
+[package]
+name = "rtl-math"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Finite-state first-return trace kernels and recursive observer research prototypes"
+
+[workspace]
+
+[lib]
+name = "rtl_math"
+path = "src/lib.rs"
