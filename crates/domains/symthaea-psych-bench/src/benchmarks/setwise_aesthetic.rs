@@ -15,6 +15,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fmt;
+use std::io::Read;
 
 /// Setwise judgement requested by one task.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +40,251 @@ pub struct SetwiseAestheticTask {
     pub candidate_ids: Vec<String>,
     pub accepted_best_ids: Vec<String>,
     pub accepted_worst_ids: Vec<String>,
+}
+
+/// Explicit column mapping for a normalized long-form setwise CSV file.
+///
+/// One row represents one candidate in one task. `candidate_order` is a
+/// zero-based canonical candidate index; `accepted_best` and
+/// `accepted_worst` are strict true/false consensus-membership fields.
+/// Domain-specific metadata can remain in a sidecar manifest keyed by task ID.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SetwiseCsvColumns {
+    pub task_id: String,
+    pub mode: String,
+    pub candidate_id: String,
+    pub candidate_order: String,
+    pub accepted_best: String,
+    pub accepted_worst: String,
+}
+
+#[derive(Debug, Clone)]
+struct SetwiseCsvCandidate {
+    order: usize,
+    candidate_id: String,
+    accepted_best: bool,
+    accepted_worst: bool,
+}
+
+#[derive(Debug, Clone)]
+struct SetwiseCsvTask {
+    mode: SetwiseEvaluationMode,
+    candidates: Vec<SetwiseCsvCandidate>,
+}
+
+/// Read a normalized long-form candidate table into setwise task records.
+///
+/// The VAB/benchmark-specific upstream adapter is responsible for converting
+/// a pinned source release into this stable interchange shape. This loader
+/// deliberately does not guess field names, mode labels, candidate order, or
+/// boolean encodings. It enforces the caller's candidate-count range (e.g.
+/// 2..=6 for VAB) and rejects inconsistent task metadata.
+pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
+    reader: R,
+    columns: &SetwiseCsvColumns,
+    min_candidates: usize,
+    max_candidates: usize,
+) -> Result<Vec<SetwiseAestheticTask>, SetwiseAestheticError> {
+    if min_candidates < 2 || max_candidates < min_candidates {
+        return Err(SetwiseAestheticError::InvalidCandidateCountRange {
+            min_candidates,
+            max_candidates,
+        });
+    }
+    let names = [
+        columns.task_id.as_str(),
+        columns.mode.as_str(),
+        columns.candidate_id.as_str(),
+        columns.candidate_order.as_str(),
+        columns.accepted_best.as_str(),
+        columns.accepted_worst.as_str(),
+    ];
+    let unique_names: HashSet<&str> = names.into_iter().collect();
+    if unique_names.len() != names.len() || names.iter().any(|name| name.trim().is_empty()) {
+        return Err(SetwiseAestheticError::DuplicateCsvColumnSelection);
+    }
+
+    let mut csv_reader = csv::ReaderBuilder::new()
+        .has_headers(true)
+        .flexible(false)
+        .from_reader(reader);
+    let headers = csv_reader
+        .headers()
+        .map_err(|error| SetwiseAestheticError::Csv(error.to_string()))?
+        .clone();
+    let find_column = |name: &str| {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .ok_or_else(|| SetwiseAestheticError::MissingCsvColumn {
+                column: name.to_owned(),
+            })
+    };
+    let task_index = find_column(&columns.task_id)?;
+    let mode_index = find_column(&columns.mode)?;
+    let candidate_index = find_column(&columns.candidate_id)?;
+    let order_index = find_column(&columns.candidate_order)?;
+    let best_index = find_column(&columns.accepted_best)?;
+    let worst_index = find_column(&columns.accepted_worst)?;
+
+    let mut task_order = Vec::<String>::new();
+    let mut grouped = HashMap::<String, SetwiseCsvTask>::new();
+    let required_field = |record: &csv::StringRecord, index: usize, name: &str, row: usize| {
+        record
+            .get(index)
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .ok_or_else(|| SetwiseAestheticError::EmptyCsvField {
+                row,
+                column: name.to_owned(),
+            })
+    };
+
+    for (record_index, record) in csv_reader.records().enumerate() {
+        let row = record_index + 2;
+        let record = record.map_err(|error| SetwiseAestheticError::Csv(error.to_string()))?;
+        let task_id = required_field(&record, task_index, &columns.task_id, row)?.to_owned();
+        let mode_raw = required_field(&record, mode_index, &columns.mode, row)?;
+        let mode = match mode_raw {
+            "top1" | "pick_best" => SetwiseEvaluationMode::Top1,
+            "bottom1" | "pick_worst" => SetwiseEvaluationMode::Bottom1,
+            "top_and_bottom1" | "pick_best_and_worst" => SetwiseEvaluationMode::TopAndBottom1,
+            value => {
+                return Err(SetwiseAestheticError::InvalidTaskMode {
+                    row,
+                    task_id,
+                    value: value.to_owned(),
+                });
+            }
+        };
+        let candidate_id = required_field(&record, candidate_index, &columns.candidate_id, row)?
+            .to_owned();
+        let order_raw = required_field(&record, order_index, &columns.candidate_order, row)?;
+        let order = order_raw.parse::<usize>().map_err(|_| {
+            SetwiseAestheticError::InvalidCandidateOrder {
+                row,
+                value: order_raw.to_owned(),
+            }
+        })?;
+        let parse_bool = |index: usize, name: &str| -> Result<bool, SetwiseAestheticError> {
+            match required_field(&record, index, name, row)? {
+                "true" | "1" => Ok(true),
+                "false" | "0" => Ok(false),
+                value => Err(SetwiseAestheticError::InvalidCsvBoolean {
+                    row,
+                    column: name.to_owned(),
+                    value: value.to_owned(),
+                }),
+            }
+        };
+        let accepted_best = parse_bool(best_index, &columns.accepted_best)?;
+        let accepted_worst = parse_bool(worst_index, &columns.accepted_worst)?;
+
+        if !grouped.contains_key(&task_id) {
+            task_order.push(task_id.clone());
+            grouped.insert(
+                task_id.clone(),
+                SetwiseCsvTask {
+                    mode,
+                    candidates: Vec::new(),
+                },
+            );
+        }
+        let task = grouped
+            .get_mut(&task_id)
+            .expect("task was inserted in the previous branch");
+        if task.mode != mode {
+            return Err(SetwiseAestheticError::InconsistentTaskMode { task_id });
+        }
+        if task.candidates.iter().any(|candidate| candidate.order == order) {
+            return Err(SetwiseAestheticError::DuplicateCandidateOrder {
+                task_id,
+                order,
+            });
+        }
+        if task
+            .candidates
+            .iter()
+            .any(|candidate| candidate.candidate_id == candidate_id)
+        {
+            return Err(SetwiseAestheticError::DuplicateCandidateId {
+                task_id,
+                candidate_id,
+            });
+        }
+        task.candidates.push(SetwiseCsvCandidate {
+            order,
+            candidate_id,
+            accepted_best,
+            accepted_worst,
+        });
+    }
+
+    if task_order.is_empty() {
+        return Err(SetwiseAestheticError::EmptyTasks);
+    }
+
+    let mut tasks = Vec::with_capacity(task_order.len());
+    for task_id in task_order {
+        let mut row = grouped
+            .remove(&task_id)
+            .expect("task order only contains initialized tasks");
+        let candidate_count = row.candidates.len();
+        if candidate_count < min_candidates || candidate_count > max_candidates {
+            return Err(SetwiseAestheticError::CandidateCountOutOfRange {
+                task_id,
+                candidate_count,
+                min_candidates,
+                max_candidates,
+            });
+        }
+        row.candidates.sort_by_key(|candidate| candidate.order);
+        for (expected_order, candidate) in row.candidates.iter().enumerate() {
+            if candidate.order != expected_order {
+                return Err(SetwiseAestheticError::NonContiguousCandidateOrder {
+                    task_id,
+                    expected_order,
+                    actual_order: candidate.order,
+                });
+            }
+        }
+        let candidate_ids: Vec<String> = row
+            .candidates
+            .iter()
+            .map(|candidate| candidate.candidate_id.clone())
+            .collect();
+        let accepted_best_ids: Vec<String> = row
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.accepted_best)
+            .map(|candidate| candidate.candidate_id.clone())
+            .collect();
+        let accepted_worst_ids: Vec<String> = row
+            .candidates
+            .iter()
+            .filter(|candidate| candidate.accepted_worst)
+            .map(|candidate| candidate.candidate_id.clone())
+            .collect();
+        let task = SetwiseAestheticTask {
+            task_id: task_id.clone(),
+            mode: row.mode,
+            candidate_ids,
+            accepted_best_ids,
+            accepted_worst_ids,
+        };
+        let candidate_set: HashSet<&str> = task.candidate_ids.iter().map(String::as_str).collect();
+        let require_best = matches!(
+            task.mode,
+            SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1
+        );
+        let require_worst = matches!(
+            task.mode,
+            SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1
+        );
+        validate_consensus_ids(&task, &candidate_set, require_best, require_worst)?;
+        tasks.push(task);
+    }
+    Ok(tasks)
 }
 
 /// One model response to one randomized presentation.
@@ -115,6 +361,30 @@ pub enum SetwiseAestheticError {
     InvalidPredictedBest { task_id: String, candidate_id: String },
     InvalidPredictedWorst { task_id: String, candidate_id: String },
     SamePredictedBestAndWorst { task_id: String, candidate_id: String },
+    Csv(String),
+    DuplicateCsvColumnSelection,
+    MissingCsvColumn { column: String },
+    EmptyCsvField { row: usize, column: String },
+    InvalidTaskMode { row: usize, task_id: String, value: String },
+    InvalidCsvBoolean { row: usize, column: String, value: String },
+    InvalidCandidateOrder { row: usize, value: String },
+    InconsistentTaskMode { task_id: String },
+    DuplicateCandidateOrder { task_id: String, order: usize },
+    CandidateCountOutOfRange {
+        task_id: String,
+        candidate_count: usize,
+        min_candidates: usize,
+        max_candidates: usize,
+    },
+    NonContiguousCandidateOrder {
+        task_id: String,
+        expected_order: usize,
+        actual_order: usize,
+    },
+    InvalidCandidateCountRange {
+        min_candidates: usize,
+        max_candidates: usize,
+    },
 }
 
 impl fmt::Display for SetwiseAestheticError {
@@ -146,6 +416,18 @@ impl fmt::Display for SetwiseAestheticError {
             Self::InvalidPredictedBest { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable best candidate {candidate_id}"),
             Self::InvalidPredictedWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable worst candidate {candidate_id}"),
             Self::SamePredictedBestAndWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts {candidate_id} as both best and worst"),
+            Self::Csv(message) => write!(f, "setwise CSV parsing failed: {message}"),
+            Self::DuplicateCsvColumnSelection => write!(f, "setwise CSV column names must be non-empty and distinct"),
+            Self::MissingCsvColumn { column } => write!(f, "setwise CSV is missing required column {column}"),
+            Self::EmptyCsvField { row, column } => write!(f, "setwise CSV row {row} has an empty required field {column}"),
+            Self::InvalidTaskMode { row, task_id, value } => write!(f, "setwise CSV row {row} has invalid mode {value} for task {task_id}"),
+            Self::InvalidCsvBoolean { row, column, value } => write!(f, "setwise CSV row {row} has invalid boolean {value} in {column}; expected true/false/1/0"),
+            Self::InvalidCandidateOrder { row, value } => write!(f, "setwise CSV row {row} has invalid candidate order {value}"),
+            Self::InconsistentTaskMode { task_id } => write!(f, "setwise CSV task {task_id} mixes task modes"),
+            Self::DuplicateCandidateOrder { task_id, order } => write!(f, "setwise CSV task {task_id} repeats candidate order {order}"),
+            Self::CandidateCountOutOfRange { task_id, candidate_count, min_candidates, max_candidates } => write!(f, "setwise CSV task {task_id} has {candidate_count} candidates; expected {min_candidates}..={max_candidates}"),
+            Self::NonContiguousCandidateOrder { task_id, expected_order, actual_order } => write!(f, "setwise CSV task {task_id} candidate order is non-contiguous: expected {expected_order}, got {actual_order}"),
+            Self::InvalidCandidateCountRange { min_candidates, max_candidates } => write!(f, "candidate count range must satisfy 2 <= min <= max, got {min_candidates}..={max_candidates}"),
         }
     }
 }
@@ -522,6 +804,75 @@ mod tests {
             predicted_best_id: best.map(str::to_owned),
             predicted_worst_id: worst.map(str::to_owned),
         }
+    }
+
+    fn csv_columns() -> SetwiseCsvColumns {
+        SetwiseCsvColumns {
+            task_id: "task_id".to_owned(),
+            mode: "mode".to_owned(),
+            candidate_id: "candidate_id".to_owned(),
+            candidate_order: "candidate_order".to_owned(),
+            accepted_best: "accepted_best".to_owned(),
+            accepted_worst: "accepted_worst".to_owned(),
+        }
+    }
+
+    #[test]
+    fn normalized_csv_loader_preserves_candidate_order_and_vab_modes() {
+        let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
+top-task,pick_best,img-b,1,true,false\n\
+top-task,pick_best,img-a,0,false,false\n\
+bottom-task,pick_worst,img-d,1,false,true\n\
+bottom-task,pick_worst,img-c,0,false,false\n\
+both-task,pick_best_and_worst,img-f,1,false,false\n\
+both-task,pick_best_and_worst,img-e,0,true,false\n\
+both-task,pick_best_and_worst,img-g,2,false,true\n";
+        let tasks = load_setwise_aesthetic_tasks_csv(
+            csv.as_slice(),
+            &csv_columns(),
+            2,
+            6,
+        )
+        .unwrap();
+        assert_eq!(tasks.len(), 3);
+        assert_eq!(tasks[0].candidate_ids, vec!["img-a", "img-b"]);
+        assert_eq!(tasks[0].accepted_best_ids, vec!["img-b"]);
+        assert_eq!(tasks[0].mode, SetwiseEvaluationMode::Top1);
+        assert_eq!(tasks[1].mode, SetwiseEvaluationMode::Bottom1);
+        assert_eq!(tasks[1].accepted_worst_ids, vec!["img-d"]);
+        assert_eq!(tasks[2].mode, SetwiseEvaluationMode::TopAndBottom1);
+        assert_eq!(tasks[2].accepted_best_ids, vec!["img-e"]);
+        assert_eq!(tasks[2].accepted_worst_ids, vec!["img-g"]);
+    }
+
+    #[test]
+    fn normalized_csv_loader_rejects_inconsistent_mode() {
+        let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
+t,pick_best,a,0,true,false\n\
+t,pick_worst,b,1,false,true\n";
+        let error = load_setwise_aesthetic_tasks_csv(
+            csv.as_slice(),
+            &csv_columns(),
+            2,
+            6,
+        )
+        .unwrap_err();
+        assert!(matches!(error, SetwiseAestheticError::InconsistentTaskMode { .. }));
+    }
+
+    #[test]
+    fn normalized_csv_loader_rejects_non_contiguous_candidate_order() {
+        let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
+t,pick_best,a,1,true,false\n\
+t,pick_best,b,2,false,false\n";
+        let error = load_setwise_aesthetic_tasks_csv(
+            csv.as_slice(),
+            &csv_columns(),
+            2,
+            6,
+        )
+        .unwrap_err();
+        assert!(matches!(error, SetwiseAestheticError::NonContiguousCandidateOrder { .. }));
     }
 
     #[test]
