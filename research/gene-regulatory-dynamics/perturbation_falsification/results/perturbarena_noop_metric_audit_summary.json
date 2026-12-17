@@ -1,0 +1,38 @@
+{
+  "audit_date": "2026-12-17",
+  "aggregation": "Arithmetic means over per-condition rows in public summary CSVs; not pooled cells or genes.",
+  "source_repository": "https://github.com/LuyiTian/PerturbArena",
+  "metric_source_revision": "TianGzlab/scPerturbBench@907664e6529d30f1c9db33fb28d64c67ff694a1f",
+  "metric_logic": "positive = delta > 0; exact zero maps with negative",
+  "tasks": {
+    "unseen_perturbations": {
+      "rows": 7236,
+      "rows_per_model": 804,
+      "no_op_direction": 0.6196330426647014,
+      "no_op_delta_pearson": 0,
+      "no_op_r2": 0.9496472016169664
+    },
+    "combinations": {
+      "rows": 1350,
+      "rows_per_model": 135,
+      "no_op_direction": 0.5320051642310936,
+      "no_op_delta_pearson": 0,
+      "no_op_r2": 0.9687089182868818
+    },
+    "cell_state_transfer": {
+      "rows": 980,
+      "rows_per_model": 140,
+      "no_op_direction": 0.6723409831311304,
+      "no_op_delta_pearson": 0,
+      "no_op_r2": 0.16377986953965415
+    }
+  },
+  "interpretation": "This identifies a limitation of one binary direction metric in isolation, not a universal method ranking or a verdict on the whole benchmark.",
+  "claims_not_made": [
+    "raw-data rerun",
+    "cell-level reanalysis",
+    "causal evidence",
+    "wet-lab validation",
+    "SOTA superiority"
+  ]
+}

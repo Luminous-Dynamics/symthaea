@@ -1,0 +1,46 @@
+name: Perturbation Falsification (Python)
+
+on:
+  pull_request:
+    paths:
+      - "research/gene-regulatory-dynamics/perturbation_falsification/**"
+      - "docs/research/PERTURBARENA_METRIC_AUDIT.md"
+      - "docs/research/PERTURBATION_FALSIFICATION_*.md"
+      - ".github/workflows/perturbation-falsification.yml"
+  push:
+    branches:
+      - "research/perturbation-falsification-*"
+    paths:
+      - "research/gene-regulatory-dynamics/perturbation_falsification/**"
+      - "docs/research/PERTURBARENA_METRIC_AUDIT.md"
+      - "docs/research/PERTURBATION_FALSIFICATION_*.md"
+      - ".github/workflows/perturbation-falsification.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: perturbation-falsification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-tests:
+    name: Neutral-aware metrics and split-audit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: research/gene-regulatory-dynamics/perturbation_falsification/requirements-test.txt
+      - name: Install pinned test dependencies
+        run: python -m pip install -r research/gene-regulatory-dynamics/perturbation_falsification/requirements-test.txt
+      - name: Compile package
+        run: python -m compileall -q research/gene-regulatory-dynamics/perturbation_falsification
+      - name: Run focused package tests
+        run: python -m pytest -q research/gene-regulatory-dynamics/perturbation_falsification/tests
