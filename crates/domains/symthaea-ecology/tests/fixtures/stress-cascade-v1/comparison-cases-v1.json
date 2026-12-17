@@ -1,0 +1,67 @@
+{
+  "suite_id": "STRESS-CASCADE-001-SYNTHETIC-ORACLE",
+  "status": "public_synthetic_sanity_cases_not_blinded_evaluation",
+  "cases": [
+    {
+      "id": "additive-null",
+      "stressor_types": [
+        "heat_stress",
+        "floral_resource_gap"
+      ],
+      "response_scale": "absolute_survival_probability",
+      "expected_interaction": "zero"
+    },
+    {
+      "id": "synergistic",
+      "stressor_types": [
+        "heat_stress",
+        "chemical_hazard"
+      ],
+      "response_scale": "absolute_reproduction_rate",
+      "expected_interaction": "positive_deviation_from_additivity"
+    },
+    {
+      "id": "antagonistic",
+      "stressor_types": [
+        "floral_resource_gap",
+        "chemical_hazard"
+      ],
+      "response_scale": "absolute_colony_strength",
+      "expected_interaction": "buffered_joint_effect"
+    },
+    {
+      "id": "sequential-lagged",
+      "stressor_types": [
+        "drought_stress",
+        "floral_resource_gap"
+      ],
+      "response_scale": "repeated_brood_area",
+      "expected_interaction": "order_sensitive_lag"
+    },
+    {
+      "id": "threshold",
+      "stressor_types": [
+        "heat_stress",
+        "parasite_burden"
+      ],
+      "response_scale": "colony_viability",
+      "expected_interaction": "threshold"
+    },
+    {
+      "id": "proxy-control",
+      "stressor_types": [
+        "chemical_hazard"
+      ],
+      "response_scale": "exposure_inference",
+      "expected_interaction": "proxy_not_direct_measure"
+    },
+    {
+      "id": "missingness-control",
+      "stressor_types": [
+        "nutritional_diversity"
+      ],
+      "response_scale": "exposure_inference",
+      "expected_interaction": "not_sampled_not_zero"
+    }
+  ]
+}
