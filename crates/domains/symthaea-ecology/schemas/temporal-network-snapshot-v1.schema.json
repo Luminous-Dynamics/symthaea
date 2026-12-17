@@ -39,11 +39,15 @@
       "properties": {
         "start_utc": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "Canonical UTC RFC 3339 timestamp ending in Z."
         },
         "end_utc": {
           "type": "string",
-          "format": "date-time"
+          "format": "date-time",
+          "pattern": "Z$",
+          "description": "Canonical UTC RFC 3339 timestamp ending in Z and later than start_utc."
         },
         "interval_value": {
           "type": "number",
