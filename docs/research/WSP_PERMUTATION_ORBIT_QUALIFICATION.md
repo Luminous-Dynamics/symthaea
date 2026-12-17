@@ -12,7 +12,7 @@ Let P be a hidden-unit permutation and T_P transport parameter coordinates throu
 
 `f(E(theta), x) ~= f(E_P(T_P(theta)), x)`
 
-The canonicalization path checks that the existing functional-signature alignment recovers the correspondence, canonicalizes the candidate, and then applies the exact original source-bound program.
+The canonicalization path checks that the existing functional-signature alignment recovers the correspondence, canonicalizes each non-identity candidate, and then applies the exact original source-bound program. The identity element is already canonical and is edited directly; the existing canonicalizer intentionally rejects a no-op canonicalization.
 
 ## Arms
 
@@ -29,7 +29,7 @@ The canonicalization path checks that the existing functional-signature alignmen
 - Exhaust all 24 elements of S4.
 - Six fixed input/elapsed-time probes and identical reset/forward semantics across arms.
 - Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest.
-- Transported and canonicalize-then-edit output error < 5e-6 for all 24 transformations.
+- Transported edit output error < 5e-6 for all 24 transformations. Canonicalize-then-edit output error < 5e-6 for all 23 non-identity transformations; the identity element is already canonical and is tested by direct edit.
 - Raw-coordinate arm runs on all 18 transformations that move source coordinate 0; at least 12 must be non-equivalent.
 - Random matched-sparsity arm runs on all 24 transformations; at least 12 must be non-equivalent.
 - All candidates are materialized on clones; no live model is mutated.
