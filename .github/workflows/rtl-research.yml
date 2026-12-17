@@ -73,3 +73,6 @@ jobs:
 
       - name: Run closed-loop competence-gap pilot
         run: python research/recursive-trace-lab/scripts/closed_loop_competence_gap.py --seeds 300 --out rtl-pilot-results
+
+      - name: Run multi-destination competing-risks handoff benchmark
+        run: python research/recursive-trace-lab/scripts/competing_risks_handoff_benchmark.py --seeds 5 --attempts 400 --test-episodes 1000 --horizon 16 --out /tmp/rtl-competing-risks-results.json
