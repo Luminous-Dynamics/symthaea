@@ -31,6 +31,21 @@ class DirectIntervalMonteCarloTests(unittest.TestCase):
             null = mc.root_link_mask_null_1d(t, x)
             np.testing.assert_array_equal(cart, null)
 
+    def test_root_link_mask_is_lorentz_boost_invariant(self):
+        # The finite set need not remain inside the original coordinate-time
+        # truncation after a boost; causal precedence and link membership must.
+        for d in (1, 2, 3):
+            rng = np.random.default_rng(17000 + d)
+            t, x, _ = mc.sample_cone(rng, d, 100.0, 1.0)
+            expected = mc.root_link_mask(t, x)
+            for rapidity in (0.5, 1.0, 2.0, 4.0):
+                c, s = np.cosh(rapidity), np.sinh(rapidity)
+                boosted_t = c * t - s * x[:, 0]
+                boosted_x = x.copy()
+                boosted_x[:, 0] = c * x[:, 0] - s * t
+                actual = mc.root_link_mask(boosted_t, boosted_x)
+                np.testing.assert_array_equal(actual, expected)
+
     def test_empty_sprinkling_has_no_links(self):
         mask = mc.root_link_mask(np.empty((0,)), np.empty((0, 2)))
         self.assertEqual(mask.size, 0)
