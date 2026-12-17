@@ -60,6 +60,7 @@ def valid_skill() -> dict:
         "capability_ledger_binding": {
             "claim_id": "skill/source-audit",
             "claim_sha256": DIGEST_D,
+            "subject_identity_sha256": DIGEST_A,
             "first_event_sequence": 1,
             "last_event_sequence": 10,
             "qualification_policy_sha256": DIGEST_A,
