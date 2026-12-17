@@ -412,6 +412,8 @@ Required metrics:
 - proper joint destination-time negative log likelihood;
 - integrated/time-dependent Brier score and calibration by destination and
   action budget;
+- integrated cumulative-incidence Brier across all raw-time budgets and
+  maximum per-destination cumulative-incidence absolute error;
 - cumulative incidence per destination and competing-event calibration;
 - probability-mass violation before any projection (hard failure);
 - right-censoring coverage and never-arrival confusion;
