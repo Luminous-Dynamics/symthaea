@@ -99,6 +99,23 @@ class DiscoveryPairInvariantTests(unittest.TestCase):
         receipt["terminal_disposition"] = "PASS"
         self.assertTrue(validate_pair(episode, receipt, episode_bytes))
 
+
+    def test_resource_budget_overrun_is_rejected(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        receipt["cost_ledger"]["wall_seconds"]["value"] = 601
+        self.assertIn(
+            "receipt.cost_ledger.wall_seconds exceeds the declared episode budget",
+            validate_pair(episode, receipt, episode_bytes),
+        )
+
+    def test_resource_budget_unit_mismatch_is_rejected(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        receipt["cost_ledger"]["tool_calls"]["unit"] = "seconds"
+        self.assertIn(
+            "receipt.cost_ledger.tool_calls.unit must be 'calls'",
+            validate_pair(episode, receipt, episode_bytes),
+        )
+
     def test_timeout_requires_timeout_disposition(self) -> None:
         episode, receipt, episode_bytes = bound_pair()
         receipt["execution"]["status"] = "timeout"
