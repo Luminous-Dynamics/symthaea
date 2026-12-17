@@ -144,7 +144,18 @@ Run:
     python3 scripts/risk_budgeted_frame_selection.py
 
 It prints the full result, the 27-case validation flags, the Pareto frontier,
-and a sensitivity grid, and writes risk-budgeted-frame-selection.json.
+the dynamic-programming layer profile, and a sensitivity grid, and writes
+risk-budgeted-frame-selection.json.
+
+The Pareto DP composes the full success-time PMF. It removes a partial label
+only when another label has no greater compute cost or TV budget and has a
+cumulative success probability at least as high at every raw-time horizon.
+This first-order cumulative-incidence dominance is preserved under the same
+future stochastic handoff operators, so the selected fixed sequence is
+unchanged. On this fixture, label counts are 3 -> 7 -> 14 after stages 1–3;
+the exact-rational checker confirms that it selects the same
+balanced/balanced/verified plan as exhaustive enumeration. The final
+lower-bound/compute/error Pareto frontier contains 7 non-dominated plans.
 
 The local run passed:
 - all 27 full-law TV bounds;
