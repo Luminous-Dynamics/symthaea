@@ -1,0 +1,431 @@
+{
+  "schema_version": "1.0.0",
+  "contract_id": "SA-ECO-OBS-001",
+  "status": "proposed",
+  "source_reference": {
+    "required": [
+      "source_id",
+      "source_owner",
+      "dataset_title",
+      "dataset_key_or_doi",
+      "source_version",
+      "access_tier",
+      "licence_status",
+      "retrieved_at_utc"
+    ],
+    "properties": {
+      "source_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "source_owner": {
+        "type": "string",
+        "minLength": 1
+      },
+      "dataset_title": {
+        "type": "string",
+        "minLength": 1
+      },
+      "dataset_key_or_doi": {
+        "type": "string",
+        "minLength": 1
+      },
+      "source_version": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "access_tier": {
+        "enum": [
+          "open_download",
+          "public_metadata_controlled_data",
+          "registered_user",
+          "authorized_partner_only",
+          "restricted_sensitive",
+          "unknown"
+        ]
+      },
+      "licence_status": {
+        "enum": [
+          "verified_licence",
+          "terms_of_use",
+          "licence_unverified",
+          "not_applicable",
+          "unknown"
+        ]
+      },
+      "licence_identifier": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "allowed_purposes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "retrieved_at_utc": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "source_record_count": {
+        "type": [
+          "integer",
+          "null"
+        ],
+        "minimum": 0
+      },
+      "count_semantics": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "citation": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "observation_reference": {
+    "required": [
+      "record_id",
+      "modality",
+      "basis_of_record",
+      "evidence_class",
+      "sampling_unit",
+      "independent_unit",
+      "temporal_support",
+      "spatial_support",
+      "missingness_status"
+    ],
+    "properties": {
+      "record_id": {
+        "type": "string",
+        "minLength": 1
+      },
+      "modality": {
+        "enum": [
+          "taxon_occurrence",
+          "survey_event",
+          "instrument_measurement",
+          "interaction_observation",
+          "functional_outcome",
+          "intervention_process",
+          "epidemiological_outcome",
+          "model_estimate",
+          "forecast",
+          "other"
+        ]
+      },
+      "basis_of_record": {
+        "type": "string",
+        "minLength": 1
+      },
+      "evidence_class": {
+        "enum": [
+          "observed",
+          "inferred",
+          "simulated",
+          "forecast",
+          "unknown"
+        ]
+      },
+      "sampling_unit": {
+        "type": "string",
+        "minLength": 1
+      },
+      "independent_unit": {
+        "type": "string",
+        "minLength": 1
+      },
+      "nested_unit_path": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "temporal_support": {
+        "type": "object",
+        "required": [
+          "start_utc",
+          "end_utc",
+          "timezone"
+        ],
+        "properties": {
+          "start_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end_utc": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "precision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interval_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "interval_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "spatial_support": {
+        "type": "object",
+        "required": [
+          "crs",
+          "coordinate_precision",
+          "sensitive_location"
+        ],
+        "properties": {
+          "crs": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "geometry_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "coordinate_precision": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uncertainty_m": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "sensitive_location": {
+            "type": "boolean"
+          },
+          "generalization_policy": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "taxon_reference": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "taxon_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scientific_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "authority": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "version": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identification_rank": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "identification_status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "protocol": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "protocol_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "method": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "effort_value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "effort_unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "instrument_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "calibration_ref": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "detection_probability": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      },
+      "missingness_status": {
+        "enum": [
+          "observed_value",
+          "sampled_not_detected",
+          "not_sampled",
+          "instrument_gap",
+          "not_reported",
+          "not_applicable",
+          "unknown"
+        ]
+      },
+      "uncertainty_ref": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "native_source_fields": {
+        "type": "object"
+      }
+    }
+  },
+  "extraction_receipt": {
+    "required": [
+      "query_or_filter",
+      "row_count",
+      "transform_commit",
+      "file_manifest",
+      "join_policy"
+    ],
+    "properties": {
+      "query_or_filter": {
+        "type": "string"
+      },
+      "row_count": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "transform_commit": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "file_manifest": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "required": [
+            "path",
+            "bytes",
+            "sha256"
+          ],
+          "properties": {
+            "path": {
+              "type": "string"
+            },
+            "bytes": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{64}$"
+            }
+          }
+        }
+      },
+      "join_policy": {
+        "type": "string"
+      },
+      "unmatched_count": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "ambiguous_match_count": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "retrieval_notes": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  },
+  "invariants": [
+    "source_id and dataset_key_or_doi identify the source object; do not infer version from a display title",
+    "unknown or absent sampling effort is not zero effort",
+    "not_sampled and instrument_gap are not observed biological absences",
+    "co-location is not identity and nearest-neighbour matches must be labelled as uncertain joins",
+    "occurrence records are not automatically interaction records or functional outcomes",
+    "dataset counts must preserve source count semantics and retrieval date",
+    "sensitive locations and health records retain custodian access restrictions"
+  ]
+}
