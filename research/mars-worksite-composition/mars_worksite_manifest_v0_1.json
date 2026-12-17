@@ -6,7 +6,11 @@
     "version": "0.1.0",
     "seed": 41,
     "world_manifest_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-    "fidelity_profile": "synthetic_contract_only"
+    "fidelity_profile": "synthetic_contract_only",
+    "evaluation_split": "development",
+    "source_lineage_id": "synthetic-worldgen-v0.1",
+    "independent_unit_id": "worksite-seed-41",
+    "policy_tuned_on_scenario": false
   },
   "scope": {
     "worksite_id": "abstract-worksite-a",
