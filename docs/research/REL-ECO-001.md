@@ -201,3 +201,23 @@ No scalar metric may trade away threatened-species persistence, non-target safet
 - 2026 ecological network resilience / rewiring limitations: https://doi.org/10.1016/j.ecocom.2026.101176
 
 The sources motivate focused questions and comparators; they do not qualify the proposed models or interventions.
+
+
+## 10. Benchmark and evidence update — 17 December 2026
+
+The first RFC established the work packages and safety boundaries. The following additions sharpen the comparison methodology:
+
+- Ecological network rewiring must be decomposed into **topological change** and **interaction-strength change**. These are distinct mechanisms and require separate outcomes and validation.
+- Use a task-specific network representation: potential vs realized interactions, and species-level vs functional-group networks. These answer different scientific questions.
+- Report **relative, absolute and potential forecast limits** separately. The relative limit is when a forecast no longer beats its reference; the absolute limit depends on a preregistered decision tolerance; the potential limit is conditional on a perfect-model oracle and must not be passed off as field predictability.
+- Compare models using a task-specific reference ladder and use temporal / spatial / taxonomic holdouts. Random row splits are not acceptable for repeated observations from the same site, colony or time series.
+- Causal design choice should be proportional to the consequence and field constraints. A 2026 synthesis of more than 8,500 conservation studies found robust designs remain geographically uneven, particularly across Africa. Our programme should develop local capacity alongside sound design.
+- For repeated interaction-data acquisition, use stable versioned GloBI data products or original contributor datasets, not repeated exploratory API harvesting. Keep source citations and licenses at the record level.
+
+The open South African macadamia datasets are now listed in the dataset intake ledger. The 2023 and 2024 Dryad records specify CC0 licensing and contain pollinator, nut-set, environmental, bat-call and insect-observation materials. They are promising reanalysis inputs, but no raw-data reproduction is claimed in this update.
+
+The 2025 African Apis DBR-variant study found seven of eight previously reported variants in sampled populations from Benin, Ethiopia and Uganda. This supports further genotype–phenotype study; it does not establish marker causality or colony-level resistance prediction.
+
+The 2026 Southern California hybrid-bee study followed 236 colonies over four years and reported lower mite infestation compared with commercial stock, but colonies were treated when thresholds were exceeded and underlying data are available on reasonable request. It is a useful comparator, not evidence of untreated colony survival or an open benchmark dataset.
+
+References and dataset access conditions are recorded in `BENCHMARK-PREREGISTRATION.md` and `rel-eco-data-intake-v1.csv`.
