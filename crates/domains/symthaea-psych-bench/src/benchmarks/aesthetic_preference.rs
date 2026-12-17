@@ -1429,6 +1429,12 @@ pub struct PairwiseMetrics {
     pub brier_score: f64,
     pub log_loss: f64,
     pub accuracy: f64,
+    /// Mean of A and B recall. None when one class is absent from the sample.
+    pub class_balanced_accuracy: Option<f64>,
+    /// Counts in [A, B] order.
+    pub choice_counts: [usize; 2],
+    /// Rows are observed [A, B], columns are predicted [A, B].
+    pub confusion_matrix: [[usize; 2]; 2],
     pub query_macro_brier_score: f64,
     pub query_macro_log_loss: f64,
     pub query_macro_accuracy: f64,
@@ -1530,6 +1536,8 @@ pub fn score_pairwise_population(
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
+    let mut choice_counts = [0usize; 2];
+    let mut confusion_matrix = [[0usize; 2]; 2];
 
     for (index, rating) in ratings.iter().enumerate() {
         validate_rating_identifiers(rating, index)?;
@@ -1549,6 +1557,10 @@ pub fn score_pairwise_population(
         rater_ids.insert(rating.rater_id.clone());
         let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
+        let actual_index = if rating.choice == PairwiseChoice::A { 0 } else { 1 };
+        let predicted_index = if probability_a >= 0.5 { 0 } else { 1 };
+        choice_counts[actual_index] += 1;
+        confusion_matrix[actual_index][predicted_index] += 1;
         brier_sum += brier;
         log_loss_sum += log_loss;
         correct += if is_correct { 1 } else { 0 };
@@ -1576,6 +1588,8 @@ pub fn score_pairwise_population(
         brier_sum,
         log_loss_sum,
         correct,
+        choice_counts,
+        confusion_matrix,
         &query_sums,
     ))
 }
@@ -1616,6 +1630,8 @@ pub fn score_pairwise_personalized(
     let mut brier_sum = 0.0;
     let mut log_loss_sum = 0.0;
     let mut correct = 0usize;
+    let mut choice_counts = [0usize; 2];
+    let mut confusion_matrix = [[0usize; 2]; 2];
 
     for (index, rating) in ratings.iter().enumerate() {
         validate_rating_identifiers(rating, index)?;
@@ -1636,6 +1652,10 @@ pub fn score_pairwise_personalized(
         rater_ids.insert(rating.rater_id.clone());
         let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
+        let actual_index = if rating.choice == PairwiseChoice::A { 0 } else { 1 };
+        let predicted_index = if probability_a >= 0.5 { 0 } else { 1 };
+        choice_counts[actual_index] += 1;
+        confusion_matrix[actual_index][predicted_index] += 1;
         brier_sum += brier;
         log_loss_sum += log_loss;
         correct += if is_correct { 1 } else { 0 };
@@ -1664,6 +1684,8 @@ pub fn score_pairwise_personalized(
         brier_sum,
         log_loss_sum,
         correct,
+        choice_counts,
+        confusion_matrix,
         &query_sums,
     ))
 }
@@ -2180,6 +2202,8 @@ fn aggregate_pairwise_metrics(
     brier_sum: f64,
     log_loss_sum: f64,
     correct: usize,
+    choice_counts: [usize; 2],
+    confusion_matrix: [[usize; 2]; 2],
     query_sums: &HashMap<String, (f64, f64, usize, usize)>,
 ) -> PairwiseMetrics {
     let query_count = query_sums.len() as f64;
@@ -2193,6 +2217,14 @@ fn aggregate_pairwise_metrics(
         macro_accuracy += (*query_correct as f64 / query_ratings) / query_count;
     }
 
+    let class_balanced_accuracy = if choice_counts.iter().all(|count| *count > 0) {
+        let recall_a = confusion_matrix[0][0] as f64 / choice_counts[0] as f64;
+        let recall_b = confusion_matrix[1][1] as f64 / choice_counts[1] as f64;
+        Some((recall_a + recall_b) / 2.0)
+    } else {
+        None
+    };
+
     PairwiseMetrics {
         queries,
         raters,
@@ -2200,6 +2232,9 @@ fn aggregate_pairwise_metrics(
         brier_score: brier_sum / ratings as f64,
         log_loss: log_loss_sum / ratings as f64,
         accuracy: correct as f64 / ratings as f64,
+        class_balanced_accuracy,
+        choice_counts,
+        confusion_matrix,
         query_macro_brier_score: macro_brier,
         query_macro_log_loss: macro_log_loss,
         query_macro_accuracy: macro_accuracy,
@@ -4372,6 +4407,26 @@ mod tests {
         assert_eq!(metrics.ratings, 4);
         assert!((metrics.brier_score - 0.25).abs() < 1e-12);
         assert!((metrics.accuracy - 0.5).abs() < 1e-12);
+    }
+
+    #[test]
+    fn pairwise_balanced_accuracy_exposes_choice_prevalence_baseline() {
+        let mut ratings = Vec::new();
+        for index in 0..60 {
+            ratings.push(rating("imbalanced", &format!("rater-a-{index}"), PairwiseChoice::A));
+        }
+        for index in 0..40 {
+            ratings.push(rating("imbalanced", &format!("rater-b-{index}"), PairwiseChoice::B));
+        }
+        let predictions = vec![PopulationPairwisePrediction {
+            query_id: "imbalanced".to_owned(),
+            probability_a: 0.9,
+        }];
+        let metrics = score_pairwise_population(&ratings, &predictions).unwrap();
+        assert_eq!(metrics.accuracy, 0.6);
+        assert_eq!(metrics.class_balanced_accuracy, Some(0.5));
+        assert_eq!(metrics.choice_counts, [60, 40]);
+        assert_eq!(metrics.confusion_matrix, [[60, 0], [40, 0]]);
     }
 
     #[test]
