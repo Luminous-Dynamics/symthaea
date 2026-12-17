@@ -69,6 +69,7 @@ symthaea-fep|three_ball_partial_observation::tests|1
 symthaea-fep|three_ball_sequential_discovery::tests|1
 symthaea-core|hdc::weight_program_adapter::tests|1
 symthaea|dynamics::cfc::weight_program_adapter::tests|1
+symthaea|dynamics::cfc::weight_program_orbit_tests|1
 symthaea-core|hdc::structured_mixer::tests|1
 FILTERS
 
