@@ -1,0 +1,101 @@
+{
+  "schema_version": "lci.hct001.plan.v1",
+  "experiment_id": "HCT-001",
+  "title": "Human Creative Transfer and Agency Study",
+  "status": "protocol_draft_not_preregistered",
+  "execution_authorized": false,
+  "confirmatory_execution_authorized": false,
+  "claim_authorized": false,
+  "independent_ethics_review": {
+    "status": "not_started",
+    "approval_reference": null
+  },
+  "repository_sources": {
+    "symthaea": {
+      "repository": "Luminous-Dynamics/symthaea",
+      "head": "b07c67d1a72e4d74865b976e884cd264ae4afe52"
+    },
+    "mycelix": {
+      "repository": "Luminous-Dynamics/mycelix",
+      "head": null
+    },
+    "symtropy": {
+      "repository": "Luminous-Dynamics/symtropy",
+      "head": null
+    },
+    "sol_atlas": {
+      "repository": "Luminous-Dynamics/sol-atlas-leptos",
+      "head": null
+    }
+  },
+  "conditions": [
+    "HUMAN_ONLY",
+    "OPEN_AI",
+    "THINK_FIRST_AI",
+    "LCI"
+  ],
+  "primary_efficacy_outcome": "delayed_unaided_transfer",
+  "primary_population_guardrail": "between_participant_idea_diversity_noninferiority",
+  "candidate_smallest_effect_size_of_interest_sd": 0.2,
+  "candidate_diversity_noninferiority_margin_sd": 0.1,
+  "candidate_thresholds_status": "provisional_review_required_before_preregistration",
+  "timepoints": [
+    "T0_baseline",
+    "intervention",
+    "T1_immediate",
+    "T2_delayed_unaided",
+    "T3_optional_retention"
+  ],
+  "intervention_duration_sessions": {
+    "minimum": 4,
+    "maximum": 6
+  },
+  "delayed_transfer_window_days": {
+    "minimum": 14,
+    "maximum": 28
+  },
+  "pilot": {
+    "provisional_participant_range": [24, 48],
+    "efficacy_claim_permitted": false,
+    "may_be_used_for": [
+      "usability",
+      "procedural_variance",
+      "attrition_estimation",
+      "task_difficulty"
+    ],
+    "confirmatory_cohort_must_be_fresh_after_outcome_informed_redesign": true
+  },
+  "randomization": {
+    "design": "parallel_arms",
+    "stratify_by_prior_domain_experience": true,
+    "team_level_randomization_when_group_tasks_are_used": true
+  },
+  "resource_matching": {
+    "model_and_version_frozen": false,
+    "time_budget_frozen": false,
+    "compute_budget_frozen": false,
+    "retrieval_sources_frozen": false,
+    "tool_permissions_frozen": false
+  },
+  "prohibited_reuse": [
+    "VART_confirmatory_fixtures",
+    "VART_spent_seeds",
+    "VART_outcomes",
+    "VART_hidden_material",
+    "ART_EYE_or_GWE_outcomes_as_human_learning_evidence"
+  ],
+  "data_governance": {
+    "default_private": true,
+    "publication_opt_in": true,
+    "training_use_separate_opt_in": true,
+    "psychological_profiling_permitted": false,
+    "minors_in_initial_cohort": false
+  },
+  "claim_ceiling": "No human capability claim until an independently reviewed, preregistered confirmatory study passes its frozen analysis and evidence gates.",
+  "notes": [
+    "This is a protocol template, not a preregistration or an execution authorization.",
+    "Null, adverse and failed outcomes must be retained.",
+    "The study must report divergent quality, convergent quality, taste, agency, diversity, transfer and resource use separately.",
+    "Final sample size must be justified by blinded pilot variance and prospective power simulation."
+  ]
+}
