@@ -22,6 +22,7 @@ A repository-grounded programme for evaluating Symthaea as a persistent, evidenc
 - [Experiment programme](SYTHAEA_COGNITIVE_SUBSTRATE_EXPERIMENTS_V0_1_2026-12-16.md) — runner-independent work and staged empirical tests.
 - [Temporal Evidence Memory benchmark v0.1](SYTHAEA_TEMPORAL_EVIDENCE_BENCHMARK_V0_1_2026-12-17.md) — frozen synthetic fixtures for valid-time, knowledge-time, conflict, supersession, source independence, provenance and abstention.
 - [Epistemic versus consolidation utility](https://github.com/Luminous-Dynamics/symthaea/issues/14480) — research task separating evidence confidence from memory-retention utility.
+- [Hybrid HDC retrieval index](https://github.com/Luminous-Dynamics/symthaea/issues/14481) — scale semantic candidate search with typed filters, lexical retrieval, compact ANN/LSH, and independent evidence verification.
 
 ## Quick Navigation
 
