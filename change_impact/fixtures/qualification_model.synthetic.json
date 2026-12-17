@@ -1,38 +1,199 @@
 {
-  "schema_version":"0.1",
-  "model_id":"SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
-  "scope_registry":{
-    "equipment.firmware":["equipment_identity","controller_implementation","process_delivery"],
-    "equipment.head_revision":["equipment_identity","process_delivery","material_surface_interaction","biological_delivery"],
-    "process.recipe_sha256":["process_delivery","delivered_exposure"],
-    "substrate.material_lot":["surface_material_scope"],
-    "seed.cultivar_lot":["paw_biological_scope"],
-    "method.surface_endpoint_revision":["surface_endpoint_method"],
-    "method.paw_assay_revision":["paw_endpoint_method"],
-    "measurement.calibration_ref":["measurement_traceability"],
-    "adapter.profile_sha256":["telemetry_normalization"],
-    "clock_sync.receipt_id":["time_alignment"],
-    "site.environment_class":["site_context"],
-    "paw.storage_protocol":["paw_liquid_chemistry"],
-    "analysis.surface_stats_revision":["statistical_analysis"]
+  "schema_version": "0.1",
+  "model_id": "SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
+  "scope_registry": {
+    "equipment.firmware": [
+      "equipment_identity",
+      "controller_implementation",
+      "process_delivery"
+    ],
+    "equipment.head_revision": [
+      "equipment_identity",
+      "process_delivery",
+      "material_surface_interaction",
+      "biological_delivery"
+    ],
+    "process.recipe_sha256": [
+      "process_delivery",
+      "delivered_exposure"
+    ],
+    "substrate.material_lot": [
+      "surface_material_scope"
+    ],
+    "seed.cultivar_lot": [
+      "paw_biological_scope"
+    ],
+    "method.surface_endpoint_revision": [
+      "surface_endpoint_method"
+    ],
+    "method.paw_assay_revision": [
+      "paw_endpoint_method"
+    ],
+    "measurement.calibration_ref": [
+      "measurement_traceability"
+    ],
+    "adapter.profile_sha256": [
+      "telemetry_normalization"
+    ],
+    "clock_sync.receipt_id": [
+      "time_alignment"
+    ],
+    "site.environment_class": [
+      "site_context"
+    ],
+    "paw.storage_protocol": [
+      "paw_liquid_chemistry"
+    ],
+    "analysis.surface_stats_revision": [
+      "statistical_analysis"
+    ]
   },
-  "evidence":[
-    {"evidence_id":"process_passport","impact_domains":["equipment_identity","process_delivery","site_context"],"depends_on":[]},
-    {"evidence_id":"surface_material_identity","impact_domains":["surface_material_scope"],"depends_on":[]},
-    {"evidence_id":"paw_seed_identity","impact_domains":["paw_biological_scope"],"depends_on":[]},
-    {"evidence_id":"native_process_trace","impact_domains":["equipment_identity","controller_implementation","process_delivery","delivered_exposure","telemetry_normalization","time_alignment"],"depends_on":["process_passport"]},
-    {"evidence_id":"surface_exposure","impact_domains":["process_delivery","delivered_exposure","material_surface_interaction","surface_material_scope"],"depends_on":["native_process_trace","surface_material_identity"]},
-    {"evidence_id":"surface_endpoint","impact_domains":["surface_endpoint_method","measurement_traceability","surface_material_scope"],"depends_on":["surface_exposure"]},
-    {"evidence_id":"surface_analysis","impact_domains":["statistical_analysis"],"depends_on":["surface_endpoint"]},
-    {"evidence_id":"paw_liquid_chemistry","impact_domains":["process_delivery","delivered_exposure","telemetry_normalization","time_alignment","paw_liquid_chemistry"],"depends_on":["native_process_trace"]},
-    {"evidence_id":"paw_biological_response","impact_domains":["paw_biological_scope","paw_endpoint_method","measurement_traceability"],"depends_on":["paw_liquid_chemistry","paw_seed_identity"]}
+  "evidence": [
+    {
+      "evidence_id": "process_passport",
+      "impact_domains": [
+        "equipment_identity",
+        "process_delivery",
+        "site_context"
+      ],
+      "depends_on": []
+    },
+    {
+      "evidence_id": "surface_material_identity",
+      "impact_domains": [
+        "surface_material_scope"
+      ],
+      "depends_on": []
+    },
+    {
+      "evidence_id": "paw_seed_identity",
+      "impact_domains": [
+        "paw_biological_scope"
+      ],
+      "depends_on": []
+    },
+    {
+      "evidence_id": "native_process_trace",
+      "impact_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment"
+      ],
+      "depends_on": [
+        "process_passport"
+      ]
+    },
+    {
+      "evidence_id": "surface_exposure",
+      "impact_domains": [
+        "process_delivery",
+        "delivered_exposure",
+        "material_surface_interaction",
+        "surface_material_scope"
+      ],
+      "depends_on": [
+        "native_process_trace",
+        "surface_material_identity"
+      ]
+    },
+    {
+      "evidence_id": "surface_endpoint",
+      "impact_domains": [
+        "surface_endpoint_method",
+        "measurement_traceability",
+        "surface_material_scope"
+      ],
+      "depends_on": [
+        "surface_exposure"
+      ]
+    },
+    {
+      "evidence_id": "surface_analysis",
+      "impact_domains": [
+        "statistical_analysis"
+      ],
+      "depends_on": [
+        "surface_endpoint"
+      ]
+    },
+    {
+      "evidence_id": "paw_liquid_chemistry",
+      "impact_domains": [
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "paw_liquid_chemistry"
+      ],
+      "depends_on": [
+        "native_process_trace"
+      ]
+    },
+    {
+      "evidence_id": "paw_biological_response",
+      "impact_domains": [
+        "paw_biological_scope",
+        "paw_endpoint_method",
+        "measurement_traceability"
+      ],
+      "depends_on": [
+        "paw_liquid_chemistry",
+        "paw_seed_identity"
+      ]
+    }
   ],
-  "claims":[
-    {"claim_id":"surface_bond_performance_within_tested_envelope",
-     "requires_evidence":["process_passport","native_process_trace","surface_exposure","surface_endpoint","surface_analysis","surface_material_identity"],
-     "sensitive_domains":["equipment_identity","controller_implementation","process_delivery","delivered_exposure","telemetry_normalization","time_alignment","material_surface_interaction","surface_material_scope","surface_endpoint_method","measurement_traceability","site_context","statistical_analysis"]},
-    {"claim_id":"paw_response_within_tested_envelope",
-     "requires_evidence":["process_passport","native_process_trace","paw_liquid_chemistry","paw_biological_response","paw_seed_identity"],
-     "sensitive_domains":["equipment_identity","controller_implementation","process_delivery","delivered_exposure","telemetry_normalization","time_alignment","biological_delivery","paw_biological_scope","paw_endpoint_method","measurement_traceability","site_context","paw_liquid_chemistry"]}
+  "claims": [
+    {
+      "claim_id": "surface_bond_performance_within_tested_envelope",
+      "requires_evidence": [
+        "process_passport",
+        "native_process_trace",
+        "surface_exposure",
+        "surface_endpoint",
+        "surface_analysis",
+        "surface_material_identity"
+      ],
+      "sensitive_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "material_surface_interaction",
+        "surface_material_scope",
+        "surface_endpoint_method",
+        "measurement_traceability",
+        "site_context",
+        "statistical_analysis"
+      ]
+    },
+    {
+      "claim_id": "paw_response_within_tested_envelope",
+      "requires_evidence": [
+        "process_passport",
+        "native_process_trace",
+        "paw_liquid_chemistry",
+        "paw_biological_response",
+        "paw_seed_identity"
+      ],
+      "sensitive_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "biological_delivery",
+        "paw_biological_scope",
+        "paw_endpoint_method",
+        "measurement_traceability",
+        "site_context",
+        "paw_liquid_chemistry"
+      ]
+    }
   ]
 }
