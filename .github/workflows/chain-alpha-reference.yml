@@ -1,0 +1,36 @@
+name: Chain Alpha independent reference
+
+on:
+  pull_request:
+    paths:
+      - "tools/chain_alpha_reference/**"
+      - ".github/workflows/chain-alpha-reference.yml"
+  push:
+    branches:
+      - "research/phys-chain-001-independent-audit"
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run standard-library reference tests
+        working-directory: tools/chain_alpha_reference
+        run: python -m unittest -v test_chain_alpha_independent.py
+      - name: Compile reference package
+        working-directory: tools/chain_alpha_reference
+        run: python -m compileall -q .
+      - name: Emit machine-readable result
+        working-directory: tools/chain_alpha_reference
+        run: python chain_alpha_independent.py --out independent-result.json
+      - name: Upload exact result
+        uses: actions/upload-artifact@v4
+        with:
+          name: chain-alpha-independent-result
+          path: tools/chain_alpha_reference/independent-result.json
