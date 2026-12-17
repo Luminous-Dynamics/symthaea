@@ -124,3 +124,14 @@ Required baselines now include H-JEPA's learned multiscale latent hierarchy, LAP
 Reachability preprocessing must not become the bottleneck before the trace solve. The Rust reference now uses queue-based forward traversal to find hidden states reachable from the selected window, and reverse traversal to find states that can reach a handoff target. On an adjacency-list implementation this is (O(|S|+|E|)); the current dense transition matrix still requires scanning each row, so its traversal is (O(|S|^2)) in the dense representation. The earlier repeated-convergence full-matrix scan could degrade to (O(|S|^3)) on long directed chains and has been removed.
 
 Benchmark both dense and sparse representations separately. Report preprocessing time as its own metric.
+
+
+## K. Policy-conditioned trace benchmark
+
+Build action-conditioned transition kernels (P_a) and policy tables (pi(a\mid s)). Compare:
+- the trace of each fixed action kernel;
+- the trace of the induced closed-loop kernel (P^\pi);
+- a controller-conditioned first-hit handoff;
+- an incorrect action-averaged or controller-agnostic frame model as a negative control.
+
+Validate action-policy row normalization, induced-kernel stochasticity, action-dependent return-time distributions, and calibration against rollouts from the actual controller. For history-dependent policies, augment the state or reject the Markov assumption.
