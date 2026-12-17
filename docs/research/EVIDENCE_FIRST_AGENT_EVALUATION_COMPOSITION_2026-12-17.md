@@ -86,7 +86,7 @@ Every evaluated task is a frozen episode with the following minimum fields:
 
 The receipt must bind to the exact tested commit and exact episode manifest. A result for a parent commit, cached artifact, prior model version or different data split is not an exact-head result.
 
-The run cost ledger also records **experiments separately from tool calls**. An API/tool call is not necessarily a scientific experiment, and an experiment may incur multiple calls. Cross-artifact validation compares measured/estimated experiment count to the manifest's experiment budget independently; unavailable cost cannot be zero-filled.
+The run cost ledger records **experiments separately from tool calls**. An API/tool call is not necessarily a scientific experiment, and an experiment may incur multiple calls. Cross-artifact validation compares measured/estimated experiment count to the manifest's experiment budget independently; unavailable cost cannot be zero-filled. Repeat aggregation reports each cost field with measured and estimated totals/means kept separate, plus unavailable and not-applicable counts. It does not combine units or convert API and compute costs into an undocumented scalar.
 
 Two initial machine-readable contracts are proposed alongside this document:
 - `schemas/discovery-episode-manifest-v1.schema.json` defines the candidate-visible task bundle, evidence-prefix digests, authority/action scope, environment and resource envelope, method/output/scoring commitments, repeat protocol, and evaluator-only goal/rubric/split commitments.
