@@ -23,7 +23,7 @@ def fixtures():
             required = ['entity', 'relation', 'time']
             supported = required if good else ['entity', 'relation']
             cases.append({'schema_version': mod.CASE_SCHEMA, 'case_id': cid, 'pair_id': pair, 'family_id': family, 'split': 'development', 'construction': 'deletion', 'query_language': lang, 'evidence_languages': [lang], 'source_root_digests': [root], 'gold_sufficient': good, 'required_facets': required, 'supported_facets': supported, 'scope_aligned': True, 'source_integrity_valid': True, 'gold_reason': 'complete_support' if good else 'missing_required_facet'})
-            preds.append({'schema_version': mod.PRED_SCHEMA, 'case_id': cid, 'system_id': 'gate', 'system_revision': 'v1', 'sufficiency_score': 0.9 if good else 0.1, 'decision': 'allow_generation' if good else 'retrieve_more', 'gate_latency_ms': 2.0, 'tokens': 0, 'retrieval_calls': 0, 'generator_calls': 1 if good else 0})
+            preds.append({'schema_version': mod.PRED_SCHEMA, 'case_id': cid, 'system_id': 'gate', 'system_revision': 'v1', 'sufficiency_score': 0.9 if good else 0.1, 'score_semantics': 'ordinal_score', 'calibration_protocol_sha256': None, 'decision': 'allow_generation' if good else 'retrieve_more', 'gate_latency_ms': 2.0, 'tokens': 0, 'retrieval_calls': 0, 'generator_calls': 1 if good else 0})
     return (cases, preds)
 
 class PreflightTests(unittest.TestCase):
@@ -95,8 +95,42 @@ class PreflightTests(unittest.TestCase):
         c, p = fixtures()
         base = []
         for row in p:
-            base.append({**row, 'system_id': 'baseline', 'system_revision': 'b1', 'sufficiency_score': 0.5, 'decision': 'retrieve_more', 'generator_calls': 0})
+            base.append({**row, 'system_id': 'baseline', 'system_revision': 'b1', 'sufficiency_score': 0.5, 'score_semantics': 'ordinal_score', 'calibration_protocol_sha256': None, 'decision': 'retrieve_more', 'generator_calls': 0})
         r = mod.evaluate(c, p + base, 'development', 50)
         self.assertGreater(r['paired_system_comparisons'][0]['delta_pairwise_accuracy_b_minus_a'], 0)
+
+    def test_ordinal_scores_are_not_treated_as_probabilities(self):
+        c, p = fixtures()
+        r = mod.evaluate(c, p, 'development', 30)
+        system = r['systems'][0]
+        self.assertEqual(system['score_semantics'], 'ordinal_score')
+        self.assertIsNone(system['brier'])
+        self.assertIsNone(system['ece_10_bins'])
+
+    def test_calibrated_probability_requires_protocol_digest(self):
+        c, p = fixtures()
+        for row in p:
+            row['score_semantics'] = 'calibrated_probability'
+            row['calibration_protocol_sha256'] = 'a' * 64
+        r = mod.evaluate(c, p, 'development', 30)
+        self.assertIsNotNone(r['systems'][0]['brier'])
+        self.assertIsNotNone(r['systems'][0]['ece_10_bins'])
+
+    def test_calibrated_probability_without_digest_rejected(self):
+        c, p = fixtures()
+        p[0]['score_semantics'] = 'calibrated_probability'
+        self.assertRaises(mod.ContractError, mod.validate_predictions, p, c)
+
+    def test_ordinal_score_cannot_claim_calibration_digest(self):
+        c, p = fixtures()
+        p[0]['calibration_protocol_sha256'] = 'a' * 64
+        self.assertRaises(mod.ContractError, mod.validate_predictions, p, c)
+
+    def test_system_cannot_mix_score_semantics(self):
+        c, p = fixtures()
+        p[0]['score_semantics'] = 'calibrated_probability'
+        p[0]['calibration_protocol_sha256'] = 'a' * 64
+        self.assertRaises(mod.ContractError, mod.validate_predictions, p, c)
+
 if __name__ == '__main__':
     unittest.main()
