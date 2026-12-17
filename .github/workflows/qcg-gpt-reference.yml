@@ -1,0 +1,32 @@
+name: QCG GPT finite reference
+on:
+  pull_request:
+    paths:
+      - "research/gpt_reference/**"
+      - ".github/workflows/qcg-gpt-reference.yml"
+  push:
+    branches:
+      - "research/qcg-gpt-001-finite-reference-v0-1"
+permissions:
+  contents: read
+jobs:
+  finite-reference:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run exact finite GPT tests
+        working-directory: research/gpt_reference
+        run: python -m unittest discover -s tests -v
+      - name: Compile reference
+        working-directory: research/gpt_reference
+        run: python -m compileall -q .
+      - name: Emit machine-readable reference
+        working-directory: research/gpt_reference
+        run: python gpt_reference.py > gpt-reference-result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qcg-gpt-finite-reference
+          path: research/gpt_reference/gpt-reference-result.json
