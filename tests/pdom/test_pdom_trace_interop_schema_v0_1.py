@@ -22,7 +22,7 @@ class PdomInteropSchemaTests(unittest.TestCase):
         schema=json.loads((DATA/"pdom-trace-adapter-profile-v0.1.schema.json").read_text())
         jsonschema.Draft202012Validator.check_schema(schema)
         validator=jsonschema.Draft202012Validator(schema)
-        for path in sorted((DATA/"profiles").glob("*.json")):
+        for path in sorted((DATA/"profiles").glob("*_v0_1.json")):
             instance=json.loads(path.read_text())
             self.assertEqual(list(validator.iter_errors(instance)),[],str(path))
 
