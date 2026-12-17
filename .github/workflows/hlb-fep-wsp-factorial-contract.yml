@@ -2,7 +2,7 @@ name: HLB FEP-WSP Factorial Contract
 
 on:
   pull_request:
-    branches: [main, research/swi-001-weight-space-introspection]
+    branches: [main, research/swi-001-weight-space-introspection, research/hlb-fep-wsp-factorial-v2]
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - ".github/workflows/hlb-fep-wsp-factorial-contract.yml"
@@ -46,9 +46,10 @@ on:
       - "crates/core/symthaea-fep/src/open_world_weight_program_gate.rs"
       - "src/dynamics/cfc/weight_program_adapter.rs"
       - "src/dynamics/cfc/mod.rs"
+      - "src/dynamics/cfc/weight_program_orbit_tests.rs"
       - "src/dynamics/cfc/network.rs"
   push:
-    branches: [research/hlb-fep-wsp-factorial-v2]
+    branches: [research/hlb-fep-wsp-factorial-v2, research/swi-permutation-orbit-qualification-v1]
     paths:
       - ".github/workflows/hlb-fep-wsp-factorial-contract.yml"
       - ".github/scripts/assert-hlb-test-discovery.sh"
@@ -230,6 +231,7 @@ jobs:
           cargo test --locked --release -p symthaea-fep --lib three_ball_sequential_discovery::tests -- --nocapture
           cargo test --locked --release -p symthaea-core --lib hdc::weight_program_adapter::tests -- --nocapture
           cargo test --locked --release -p symthaea --lib dynamics::cfc::weight_program_adapter::tests -- --nocapture
+          cargo test --locked --release -p symthaea --lib dynamics::cfc::weight_program_orbit_tests -- --nocapture
           cargo test --locked --release -p symthaea-core --example hlb_fep_wsp_factorial_contract -- --nocapture
           cargo test --locked --release -p symthaea-core --example hlb_vsa_bundle_capacity -- --nocapture
           cargo test --locked --release -p symthaea-core --lib hdc::structured_mixer::tests -- --nocapture
