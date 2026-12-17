@@ -33,6 +33,7 @@ const MAX_ID_BYTES: usize = 128;
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MeasurementActionV1 {
     pub action_id: String,
+    pub source_artifact_sha256: String,
     pub implementation_sha256: String,
     pub configuration_sha256: String,
     pub input_artifact_sha256: String,
@@ -71,6 +72,7 @@ pub struct ActionBoundEvidenceProblemV1 {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ActionObservationV1 {
     pub action_id: String,
+    pub source_artifact_sha256: String,
     pub outcome_id: String,
     pub implementation_sha256: String,
     pub configuration_sha256: String,
@@ -102,6 +104,7 @@ pub struct ActionBoundReplayRequestV1 {
 pub struct ActionObservationTraceV1 {
     pub step_index: u8,
     pub action_id: String,
+    pub source_artifact_sha256: String,
     pub outcome_id: String,
     pub implementation_sha256: String,
     pub configuration_sha256: String,
@@ -208,9 +211,19 @@ fn find_history_row<'a>(
     })
 }
 
-fn validate_action(action: &MeasurementActionV1) -> Result<(), ActionBoundEvidenceError> {
+fn validate_action(
+    action: &MeasurementActionV1,
+    source_artifact_sha256: &str,
+) -> Result<(), ActionBoundEvidenceError> {
     check_identifier(&action.action_id, "action_id")?;
     check_identifier(&action.calibration_scope_id, "calibration_scope_id")?;
+    check_digest(&action.source_artifact_sha256, "source_artifact_sha256")?;
+    if action.source_artifact_sha256 != source_artifact_sha256 {
+        return Err(ActionBoundEvidenceError::ActionBindingMismatch {
+            action_id: action.action_id.clone(),
+            field: "source_artifact_sha256",
+        });
+    }
     check_digest(&action.implementation_sha256, "implementation_sha256")?;
     check_digest(&action.configuration_sha256, "configuration_sha256")?;
     check_digest(&action.input_artifact_sha256, "input_artifact_sha256")?;
@@ -225,6 +238,7 @@ fn validate_action(action: &MeasurementActionV1) -> Result<(), ActionBoundEviden
 fn validate_observation_against_action(
     observation: &ActionObservationV1,
     action: &MeasurementActionV1,
+    source_artifact_sha256: &str,
     conditional_likelihood_model_sha256: &str,
 ) -> Result<(), ActionBoundEvidenceError> {
     check_identifier(&observation.action_id, "observation.action_id")?;
@@ -235,6 +249,7 @@ fn validate_observation_against_action(
     )?;
 
     for (value, field) in [
+        (&observation.source_artifact_sha256, "source_artifact_sha256"),
         (&observation.implementation_sha256, "implementation_sha256"),
         (&observation.configuration_sha256, "configuration_sha256"),
         (&observation.input_artifact_sha256, "input_artifact_sha256"),
@@ -264,6 +279,14 @@ fn validate_observation_against_action(
         check_digest(value, field)?;
     }
 
+    if observation.source_artifact_sha256 != source_artifact_sha256
+        || observation.source_artifact_sha256 != action.source_artifact_sha256
+    {
+        return Err(ActionBoundEvidenceError::ActionBindingMismatch {
+            action_id: action.action_id.clone(),
+            field: "source_artifact_sha256",
+        });
+    }
     if observation.action_id != action.action_id
         || observation.implementation_sha256 != action.implementation_sha256
     {
@@ -345,7 +368,7 @@ pub fn validate_problem(
 
     let mut action_ids = BTreeSet::new();
     for action in &problem.actions {
-        validate_action(action)?;
+        validate_action(action, &problem.source_artifact_sha256)?;
         if !action_ids.insert(action.action_id.as_str()) {
             return Err(ActionBoundEvidenceError::DuplicateAction(
                 action.action_id.clone(),
@@ -442,6 +465,7 @@ pub fn replay_action_bound_history(
         validate_observation_against_action(
             observation,
             action,
+            &request.problem.source_artifact_sha256,
             &request.problem.conditional_likelihood_model_sha256,
         )?;
 
@@ -470,6 +494,7 @@ pub fn replay_action_bound_history(
         trace.push(ActionObservationTraceV1 {
             step_index: index as u8,
             action_id: observation.action_id.clone(),
+            source_artifact_sha256: observation.source_artifact_sha256.clone(),
             outcome_id: observation.outcome_id.clone(),
             implementation_sha256: observation.implementation_sha256.clone(),
             configuration_sha256: observation.configuration_sha256.clone(),
@@ -543,6 +568,7 @@ mod tests {
         let d = |n: u8| format!("{:064x}", n);
         MeasurementActionV1 {
             action_id: id.into(),
+            source_artifact_sha256: digest('a'),
             implementation_sha256: d(offset + 1),
             configuration_sha256: d(offset + 2),
             input_artifact_sha256: digest('a'),
@@ -597,6 +623,7 @@ mod tests {
         let d = |n: u8| format!("{:064x}", n);
         ActionObservationV1 {
             action_id: action.action_id.clone(),
+            source_artifact_sha256: action.source_artifact_sha256.clone(),
             outcome_id: outcome_id.into(),
             implementation_sha256: action.implementation_sha256.clone(),
             configuration_sha256: action.configuration_sha256.clone(),
