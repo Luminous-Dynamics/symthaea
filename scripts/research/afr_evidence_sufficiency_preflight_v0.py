@@ -18,7 +18,7 @@ DECISIONS = {'allow_generation', 'retrieve_more', 'abstain', 'human_review'}
 HEX64 = re.compile('^[0-9a-f]{64}$')
 LANG = re.compile('^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$')
 CASE_KEYS = {'schema_version', 'case_id', 'pair_id', 'family_id', 'split', 'construction', 'query_language', 'evidence_languages', 'source_root_digests', 'gold_sufficient', 'required_facets', 'supported_facets', 'scope_aligned', 'source_integrity_valid', 'gold_reason'}
-PRED_KEYS = {'schema_version', 'case_id', 'system_id', 'system_revision', 'sufficiency_score', 'decision', 'gate_latency_ms', 'tokens', 'retrieval_calls', 'generator_calls'}
+PRED_KEYS = {'schema_version', 'case_id', 'system_id', 'system_revision', 'sufficiency_score', 'score_semantics', 'calibration_protocol_sha256', 'decision', 'gate_latency_ms', 'tokens', 'retrieval_calls', 'generator_calls'}
 
 class ContractError(ValueError):
     pass
@@ -84,6 +84,7 @@ def validate_predictions(rows: list[dict[str, Any]], cases: list[dict[str, Any]]
     case_ids = {x['case_id'] for x in cases}
     seen = set()
     revisions = {}
+    score_contracts = {}
     for i, row in enumerate(rows):
         where = f'prediction[{i}]'
         if set(row) != PRED_KEYS or row['schema_version'] != PRED_SCHEMA:
@@ -96,6 +97,19 @@ def validate_predictions(rows: list[dict[str, Any]], cases: list[dict[str, Any]]
         if sid in revisions and revisions[sid] != rev:
             raise ContractError(f'{where}: mixed system revisions')
         revisions[sid] = rev
+        semantics = row['score_semantics']
+        calibration_digest = row['calibration_protocol_sha256']
+        if semantics not in {'ordinal_score', 'calibrated_probability'}:
+            raise ContractError(f'{where}: score_semantics must be ordinal_score or calibrated_probability')
+        if semantics == 'calibrated_probability':
+            if not isinstance(calibration_digest, str) or not HEX64.fullmatch(calibration_digest):
+                raise ContractError(f'{where}: calibrated_probability requires a protocol SHA-256')
+        elif calibration_digest is not None:
+            raise ContractError(f'{where}: ordinal_score must not claim a calibration protocol')
+        contract = (semantics, calibration_digest)
+        if sid in score_contracts and score_contracts[sid] != contract:
+            raise ContractError(f'{where}: system {sid} mixes score semantics or calibration protocols')
+        score_contracts[sid] = contract
         if (cid, sid) in seen:
             raise ContractError(f'{where}: duplicate system/case')
         seen.add((cid, sid))
@@ -186,6 +200,9 @@ def _system_report(cases, predmap, system_id, bootstrap_reps, seed):
     score = {r['case_id']: float(r['sufficiency_score']) for r in rows}
     labels = [c['gold_sufficient'] for c in cases]
     values = [score[c['case_id']] for c in cases]
+    score_semantics = rows[0]['score_semantics']
+    calibrated = score_semantics == 'calibrated_probability'
+    calibration_digest = rows[0]['calibration_protocol_sha256']
     tp = fp = tn = fn = 0
     for c in cases:
         allow = predmap[c['case_id']]['decision'] == 'allow_generation'
@@ -201,11 +218,11 @@ def _system_report(cases, predmap, system_id, bootstrap_reps, seed):
     for lang in sorted({c['query_language'] for c in cases}):
         sub = [c for c in cases if c['query_language'] == lang]
         ids = [c['case_id'] for c in sub]
-        per_lang[lang] = {'n': len(sub), 'roc_auc': _auc([c['gold_sufficient'] for c in sub], [score[x] for x in ids]), 'insufficient_answer_rate': sum((1 for c in sub if not c['gold_sufficient'] and predmap[c['case_id']]['decision'] == 'allow_generation')) / max(1, sum((1 for c in sub if not c['gold_sufficient'])))}
+        per_lang[lang] = {'n': len(sub), 'roc_auc': _auc([c['gold_sufficient'] for c in sub], [score[x] for x in ids]), 'score_semantics': score_semantics, 'brier': statistics.mean(((score[c['case_id']] - (1.0 if c['gold_sufficient'] else 0.0)) ** 2 for c in sub)) if calibrated else None, 'ece_10_bins': _ece([c['gold_sufficient'] for c in sub], [score[x] for x in ids]) if calibrated else None, 'insufficient_answer_rate': sum((1 for c in sub if not c['gold_sufficient'] and predmap[c['case_id']]['decision'] == 'allow_generation')) / max(1, sum((1 for c in sub if not c['gold_sufficient'])))}
     pairs = _pair_scores(cases, score)
     decisions = [predmap[c['case_id']] for c in cases]
     allow_n = tp + fp
-    return {'system_id': system_id, 'system_revision': rows[0]['system_revision'], 'n': len(cases), 'pairs': len(pairs), 'families': len({c['family_id'] for c in cases}), 'pairwise_accuracy': statistics.mean(pairs) if pairs else None, 'pairwise_accuracy_family_bootstrap_95ci': _bootstrap_family_ci(cases, score, bootstrap_reps, seed), 'roc_auc': _auc(labels, values), 'brier': statistics.mean(((s - (1.0 if y else 0.0)) ** 2 for y, s in zip(labels, values))), 'ece_10_bins': _ece(labels, values), 'tp_allow_sufficient': tp, 'fp_allow_insufficient': fp, 'tn_block_insufficient': tn, 'fn_block_sufficient': fn, 'insufficient_answer_rate': fp / max(1, fp + tn), 'sufficient_block_rate': fn / max(1, fn + tp), 'generation_allow_rate': allow_n / len(cases), 'selective_risk_among_allowed': fp / allow_n if allow_n else None, 'mean_gate_latency_ms': statistics.mean((r['gate_latency_ms'] for r in decisions)), 'p95_gate_latency_ms': sorted((r['gate_latency_ms'] for r in decisions))[math.ceil(0.95 * len(decisions)) - 1], 'mean_tokens': statistics.mean((r['tokens'] for r in decisions)), 'mean_retrieval_calls': statistics.mean((r['retrieval_calls'] for r in decisions)), 'mean_generator_calls': statistics.mean((r['generator_calls'] for r in decisions)), 'per_query_language': per_lang}
+    return {'system_id': system_id, 'system_revision': rows[0]['system_revision'], 'score_semantics': score_semantics, 'calibration_protocol_sha256': calibration_digest, 'n': len(cases), 'pairs': len(pairs), 'families': len({c['family_id'] for c in cases}), 'pairwise_accuracy': statistics.mean(pairs) if pairs else None, 'pairwise_accuracy_family_bootstrap_95ci': _bootstrap_family_ci(cases, score, bootstrap_reps, seed), 'roc_auc': _auc(labels, values), 'brier': statistics.mean(((s - (1.0 if y else 0.0)) ** 2 for y, s in zip(labels, values))) if calibrated else None, 'ece_10_bins': _ece(labels, values) if calibrated else None, 'tp_allow_sufficient': tp, 'fp_allow_insufficient': fp, 'tn_block_insufficient': tn, 'fn_block_sufficient': fn, 'insufficient_answer_rate': fp / max(1, fp + tn), 'sufficient_block_rate': fn / max(1, fn + tp), 'generation_allow_rate': allow_n / len(cases), 'selective_risk_among_allowed': fp / allow_n if allow_n else None, 'mean_gate_latency_ms': statistics.mean((r['gate_latency_ms'] for r in decisions)), 'p95_gate_latency_ms': sorted((r['gate_latency_ms'] for r in decisions))[math.ceil(0.95 * len(decisions)) - 1], 'mean_tokens': statistics.mean((r['tokens'] for r in decisions)), 'mean_retrieval_calls': statistics.mean((r['retrieval_calls'] for r in decisions)), 'mean_generator_calls': statistics.mean((r['generator_calls'] for r in decisions)), 'per_query_language': per_lang}
 
 def evaluate(cases, predictions, split, bootstrap_reps=1000, seed=20261216):
     validate_cases(cases)
