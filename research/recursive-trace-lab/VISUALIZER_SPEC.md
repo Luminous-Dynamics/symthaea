@@ -15,7 +15,10 @@ A single workspace with four synchronized views:
 
 ### 2. Observer-frame view
 
+- Display the currently selected frame and its semantic type: return window, exact/approximate partition, or observation model.
 - Display the currently selected window and candidate restrictions/expansions.
+- Keep subset trace and partition quotient in separate panels; never silently compare them as the same operation.
+- For partitions, expose block memberships, strong-lumpability residuals, and any approximate abstraction certificate.
 - Show the raw process beside the traced first-return kernel.
 - Highlight each hidden excursion contribution to an effective edge.
 - Expose the matrix equation and solve diagnostics: residual, row-sum error, pivot/conditioning warning, and expected raw return steps.
@@ -43,6 +46,7 @@ A single workspace with four synchronized views:
 ## Research panels
 
 - **Probability:** transition matrix, stationary distribution when well-defined, entropy/rates, joint destination-duration kernel, return-time PMF, hazard/survival curves, and tail mass.
+- **Abstraction:** partition membership, strong-lumpability checks, state-aggregation error certificates, and the distinction between a quotient and a return trace.
 - **Numerical health:** row sums, residual, pivot/condition estimate, floating-point precision, solver/backend.
 - **Policy rationale:** available alternatives, objective components, uncertainty decomposition, switching penalty, constraint rejections.
 - **Provenance:** model version, input digest, engine version, seed, fixture, and exact source/evidence links.
