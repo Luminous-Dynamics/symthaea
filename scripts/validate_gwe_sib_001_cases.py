@@ -53,6 +53,9 @@ def validate_rows(rows: list[dict], profile: str) -> list[str]:
     for index, row in enumerate(rows, start=1):
         case_id = row.get("case_id")
         family = row.get("family")
+        if not isinstance(family, str):
+            errors.append(f"row {index} ({case_id!r}): family must be a string")
+            continue
         match = CASE_ID.fullmatch(case_id) if isinstance(case_id, str) else None
         if match is None:
             errors.append(f"row {index}: invalid case_id {case_id!r}")
@@ -101,6 +104,15 @@ def validate_rows(rows: list[dict], profile: str) -> list[str]:
         for family in FAMILY_BY_PREFIX.values():
             if counts[family] != 4:
                 errors.append(f"pilot profile requires four {family} cases; found {counts[family]}")
+        expected_ids = {
+            f"GWE-001-{prefix}{ordinal:02d}"
+            for prefix in FAMILY_BY_PREFIX
+            for ordinal in range(1, 5)
+        }
+        if set(ids) != expected_ids:
+            missing = sorted(expected_ids - set(ids))
+            unexpected = sorted(set(ids) - expected_ids)
+            errors.append(f"pilot case IDs mismatch; missing={missing}, unexpected={unexpected}")
         if negative_ids != ["GWE-001-U04"]:
             errors.append(
                 "pilot negative-control set must be exactly ['GWE-001-U04']; "
