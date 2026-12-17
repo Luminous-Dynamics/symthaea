@@ -25,6 +25,7 @@ An `EvidenceIndependenceProfile` binds its assessment to an exact `claim_digest`
 - the decision (`Sufficient`, `Insufficient`, `Indeterminate`);
 - verifier and policy profile references;
 - diagnostic counts for unverified, invalid, unclear and duplicate assertions.
+- one metadata-only `evidence_assertions` receipt per unique assertion: assertion ID, asserted origin, opaque evidence reference, optional lineage-proof reference, verification status, canonical origin and polarity.
 
 Only origins classified as `Supports` contribute to the supporting-origin lower bound. Refuting evidence is retained as counterevidence. Mixed, contextual and unclear material is retained without being silently promoted to support.
 
@@ -53,7 +54,7 @@ Mycelix's `dkg::independence` module is the authority for producing this profile
 - evidence polarity;
 - any upper-bound proof.
 
-Symthaea should not trust a profile merely because it deserializes or passes `validate()`. The receiving adapter must authenticate the profile receipt, verifier identity/version, policy identity/version, revocation state and exact claim binding. The converter is a format adapter, not a signature or authenticity layer. Structural validation only checks internal consistency.
+Symthaea should not trust a profile merely because it deserializes or passes `validate()`. The receiving adapter must authenticate the profile receipt, verifier identity/version, policy identity/version, revocation state and exact claim binding. The converter is a format adapter, not a signature or authenticity layer. Structural validation checks the receipt-to-origin-set relationship and reconciles unverified/invalid/unclear assertion counts. It still does not authenticate the references or verifier cryptographically.
 
 ## Cognitive memory integration
 
