@@ -141,13 +141,14 @@ All thresholds are prospective; the first known-answer synthetic episode qualifi
 
 ## 7. Exact status of the current composition PR
 
-PR #14525 (head 219a5f3d37d985d765ab6ab74401f64eeb73f0e1) is open and not merged. At the last status read:
-- Discovery Evaluation Contract run #91 queued;
-- full CI run #70544 queued;
-- Workflow Syntax, Showroom Integrity and PR Governance pending;
-- Symthaea Benchmark Suite skipped.
+PR #14525 (head be9886ec7f4976fcda678849419d5383ddb72a0f) is open, ready for review and not merged. At the latest exact-head read:
+- Discovery Evaluation Contract run #92 (50145318512) queued;
+- full CI run #70551 (50145318250) queued;
+- Workflow Syntax run #31796 (50145318385) queued.
+- The preceding exact head's PR Governance / Showroom records were pending; these were not reported as passes for the current head.
+- Symthaea Benchmark Suite remains skipped.
 
-The new #14525 skill/receipt test additions were counted as 85 authored test functions, but that does not establish that they all pass. The earlier 31/31 local test result applies only to an earlier schema/paired-validator snapshot.
+The branch contains 85 authored test functions at the prior count, but that does not establish that they all pass. The earlier 31/31 local test result applies only to an earlier schema/paired-validator snapshot. The latest contract and full-CI workflows must finish against this exact head before qualification.
 
 ## 8. What is still missing before claiming end-to-end discovery
 
