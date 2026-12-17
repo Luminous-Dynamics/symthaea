@@ -271,5 +271,24 @@ class ReceiptAuditTests(unittest.TestCase):
         self.assertIn("measurement_context_requires_raw_data_role:analysis", result["reasons"])
 
 
+    def test_unhashable_role_rejected_without_crash(self):
+        self.artifact("raw")["role"] = ["raw_data"]
+        self.assertEqual(self.run_audit()["disposition"], "REJECTED")
+
+    def test_unhashable_claim_ceiling_rejected_without_crash(self):
+        self.index["claim_ceiling"] = {"claim": "guaranteed"}
+        self.assertEqual(self.run_audit()["disposition"], "REJECTED")
+
+    def test_unhashable_sha256_rejected_without_crash(self):
+        self.artifact("raw")["sha256"] = ["a" * 64]
+        self.assertEqual(self.run_audit()["disposition"], "REJECTED")
+
+    def test_duplicate_parent_reference_rejected(self):
+        self.artifact("analysis")["parent_artifact_ids"] = ["raw", "raw"]
+        result = self.run_audit()
+        self.assertEqual(result["disposition"], "REJECTED")
+        self.assertIn("artifact_analysis_parents_duplicated", result["reasons"])
+
+
 if __name__ == "__main__":
     unittest.main()
