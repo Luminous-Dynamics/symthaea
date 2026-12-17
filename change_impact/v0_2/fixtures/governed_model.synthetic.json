@@ -1,0 +1,318 @@
+{
+  "claims": [
+    {
+      "claim_authority_ref": "SYNTHETIC-CLAIM-AUTHORITY-surface_bond_performance_within_tested_envelope",
+      "claim_id": "surface_bond_performance_within_tested_envelope",
+      "requalification_gate_ref": "SYNTHETIC-REQUAL-GATE-surface_bond_performance_within_tested_envelope",
+      "requires_evidence": [
+        "process_passport",
+        "native_process_trace",
+        "surface_exposure",
+        "surface_endpoint",
+        "surface_analysis",
+        "surface_material_identity"
+      ],
+      "sensitive_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "material_surface_interaction",
+        "surface_material_scope",
+        "surface_endpoint_method",
+        "measurement_traceability",
+        "site_context",
+        "statistical_analysis"
+      ]
+    },
+    {
+      "claim_authority_ref": "SYNTHETIC-CLAIM-AUTHORITY-paw_response_within_tested_envelope",
+      "claim_id": "paw_response_within_tested_envelope",
+      "requalification_gate_ref": "SYNTHETIC-REQUAL-GATE-paw_response_within_tested_envelope",
+      "requires_evidence": [
+        "process_passport",
+        "native_process_trace",
+        "paw_liquid_chemistry",
+        "paw_biological_response",
+        "paw_seed_identity"
+      ],
+      "sensitive_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "biological_delivery",
+        "paw_biological_scope",
+        "paw_endpoint_method",
+        "measurement_traceability",
+        "site_context",
+        "paw_liquid_chemistry"
+      ]
+    }
+  ],
+  "coverage_declaration": {
+    "change_inventory_ref": "SYNTHETIC-CONTROLLED-CHANGE-INVENTORY-001",
+    "owner_attestation_ref": "SYNTHETIC-OWNER-COVERAGE-ATTESTATION-001",
+    "review_due_at": "2027-06-01T00:00:00Z",
+    "review_scope_ref": "SYNTHETIC-REVIEW-SCOPE-001",
+    "reviewed_at": "2026-12-01T00:00:00Z",
+    "unknown_change_policy": "block_all_claims"
+  },
+  "effective_from": "2026-12-01T00:00:00Z",
+  "evidence": [
+    {
+      "depends_on": [],
+      "evidence_id": "process_passport",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-process_passport",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "equipment_identity",
+        "process_delivery",
+        "site_context"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:process_passport"
+    },
+    {
+      "depends_on": [],
+      "evidence_id": "surface_material_identity",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-surface_material_identity",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "surface_material_scope"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:surface_material_identity"
+    },
+    {
+      "depends_on": [],
+      "evidence_id": "paw_seed_identity",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-paw_seed_identity",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "paw_biological_scope"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:paw_seed_identity"
+    },
+    {
+      "depends_on": [
+        "process_passport"
+      ],
+      "evidence_id": "native_process_trace",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-native_process_trace",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "equipment_identity",
+        "controller_implementation",
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:native_process_trace"
+    },
+    {
+      "depends_on": [
+        "native_process_trace",
+        "surface_material_identity"
+      ],
+      "evidence_id": "surface_exposure",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-surface_exposure",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "process_delivery",
+        "delivered_exposure",
+        "material_surface_interaction",
+        "surface_material_scope"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:surface_exposure"
+    },
+    {
+      "depends_on": [
+        "surface_exposure"
+      ],
+      "evidence_id": "surface_endpoint",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-surface_endpoint",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "surface_endpoint_method",
+        "measurement_traceability",
+        "surface_material_scope"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:surface_endpoint"
+    },
+    {
+      "depends_on": [
+        "surface_endpoint"
+      ],
+      "evidence_id": "surface_analysis",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-surface_analysis",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "statistical_analysis"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:surface_analysis"
+    },
+    {
+      "depends_on": [
+        "native_process_trace"
+      ],
+      "evidence_id": "paw_liquid_chemistry",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-paw_liquid_chemistry",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "process_delivery",
+        "delivered_exposure",
+        "telemetry_normalization",
+        "time_alignment",
+        "paw_liquid_chemistry"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:paw_liquid_chemistry"
+    },
+    {
+      "depends_on": [
+        "paw_liquid_chemistry",
+        "paw_seed_identity"
+      ],
+      "evidence_id": "paw_biological_response",
+      "evidence_owner_ref": "SYNTHETIC-EVIDENCE-OWNER-paw_biological_response",
+      "evidence_type": "synthetic-evidence-object",
+      "impact_domains": [
+        "paw_biological_scope",
+        "paw_endpoint_method",
+        "measurement_traceability"
+      ],
+      "source_ref": "urn:synthetic:pdom:evidence:paw_biological_response"
+    }
+  ],
+  "expires_at": "2027-12-01T00:00:00Z",
+  "model_id": "SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
+  "model_owner": {
+    "accountability_role": "qualification-impact-model-owner",
+    "change_control_ref": "SYNTHETIC-CHANGE-CONTROL-POLICY",
+    "owner_ref": "SYNTHETIC-PDOM-GOVERNANCE-BOARD"
+  },
+  "model_revision": "0.2.0",
+  "schema_version": "0.2",
+  "scope_registry": {
+    "adapter.profile_sha256": {
+      "impact_domains": ["telemetry_normalization"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-f6cb02b0834f",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-f6cb02b0834f",
+      "severity": "moderate"
+    },
+    "analysis.surface_stats_revision": {
+      "impact_domains": ["statistical_analysis"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-2b84681d5009",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-2b84681d5009",
+      "severity": "moderate"
+    },
+    "clock_sync.receipt_id": {
+      "impact_domains": ["time_alignment"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-94d32baee2fd",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-94d32baee2fd",
+      "severity": "moderate"
+    },
+    "equipment.firmware": {
+      "impact_domains": ["equipment_identity", "controller_implementation", "process_delivery"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-f08f51e75d39",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-f08f51e75d39",
+      "severity": "high"
+    },
+    "equipment.head_revision": {
+      "impact_domains": ["equipment_identity", "process_delivery", "material_surface_interaction", "biological_delivery"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-67afda9e9131",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-67afda9e9131",
+      "severity": "moderate"
+    },
+    "measurement.calibration_ref": {
+      "impact_domains": ["measurement_traceability"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-bb6b42aa032a",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-bb6b42aa032a",
+      "severity": "high"
+    },
+    "method.paw_assay_revision": {
+      "impact_domains": ["paw_endpoint_method"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-d600eb6abf4b",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-d600eb6abf4b",
+      "severity": "moderate"
+    },
+    "method.surface_endpoint_revision": {
+      "impact_domains": ["surface_endpoint_method"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-4ec76d62de64",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-4ec76d62de64",
+      "severity": "moderate"
+    },
+    "paw.storage_protocol": {
+      "impact_domains": ["paw_liquid_chemistry"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-36e1f70a3542",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-36e1f70a3542",
+      "severity": "moderate"
+    },
+    "process.recipe_sha256": {
+      "impact_domains": ["process_delivery", "delivered_exposure"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-3ed4ea13af08",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-3ed4ea13af08",
+      "severity": "high"
+    },
+    "seed.cultivar_lot": {
+      "impact_domains": ["paw_biological_scope"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-36c086186040",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-36c086186040",
+      "severity": "moderate"
+    },
+    "site.environment_class": {
+      "impact_domains": ["site_context"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-eafa41f9ff0c",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-eafa41f9ff0c",
+      "severity": "moderate"
+    },
+    "substrate.material_lot": {
+      "impact_domains": ["surface_material_scope"],
+      "last_reviewed_at": "2026-12-01T00:00:00Z",
+      "mapping_owner_ref": "SYNTHETIC-OWNER-CHANGE-CONTROL",
+      "rationale_ref": "SYNTHETIC-RATIONALE-566716433377",
+      "review_due_at": "2027-06-01T00:00:00Z",
+      "review_receipt_ref": "SYNTHETIC-SCOPE-REVIEW-566716433377",
+      "severity": "moderate"
+    }
+  }
+}
