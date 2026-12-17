@@ -98,6 +98,77 @@ def evaluate(modes):
     }
 
 
+
+def extend_label(label, mode, stage_ix):
+    """Compose one option into a label carrying its full success-time PMF."""
+    option=OPTIONS[mode]
+    p1,p2=option["stages"][stage_ix]
+    pmf={}
+    for elapsed,mass in label["pmf"].items():
+        pmf[elapsed+1]=pmf.get(elapsed+1,0.0)+mass*p1
+        pmf[elapsed+2]=pmf.get(elapsed+2,0.0)+mass*p2
+    return {
+        "modes":label["modes"]+(mode,),
+        "cost":label["cost"]+option["cost"],
+        "epsilon":label["epsilon"]+option["epsilon"],
+        "pmf":pmf,
+    }
+
+
+def cdf_vector(label, max_time):
+    running=0.0
+    out=[]
+    for time in range(max_time+1):
+        running+=label["pmf"].get(time,0.0)
+        out.append(running)
+    return out
+
+
+def pareto_prune(labels, max_time, tol=1e-12):
+    """Prune labels dominated in cost, error and every horizon CDF."""
+    cdfs=[cdf_vector(item,max_time) for item in labels]
+    keep=[]
+    for i,item in enumerate(labels):
+        dominated=False
+        for j,other in enumerate(labels):
+            if i==j:
+                continue
+            if (other["cost"]<=item["cost"]
+                and other["epsilon"]<=item["epsilon"]+tol
+                and all(a>=b-tol for a,b in zip(cdfs[j],cdfs[i]))
+                and (other["cost"]<item["cost"]
+                     or other["epsilon"]<item["epsilon"]-tol
+                     or any(a>b+tol for a,b in zip(cdfs[j],cdfs[i])))):
+                dominated=True
+                break
+        if not dominated:
+            keep.append(item)
+    return keep
+
+
+def pareto_dynamic_program(stage_count=3):
+    """Exact label-setting DP for all deadline CDFs in this finite option set."""
+    labels=[{"modes":tuple(),"cost":0,"epsilon":0.0,"pmf":{0:1.0}}]
+    layer_sizes=[]
+    for stage_ix in range(stage_count):
+        expanded=[extend_label(label,mode,stage_ix) for label in labels
+                  for mode in OPTIONS]
+        labels=pareto_prune(expanded,2*(stage_ix+1))
+        layer_sizes.append({"stage":stage_ix+1,
+                            "expanded":len(expanded),
+                            "retained":len(labels)})
+    finalists=[]
+    for label in labels:
+        predicted=sum(p for t,p in label["pmf"].items() if t<=DEADLINE)
+        finalists.append({**label,
+            "predicted_success_by_deadline":predicted,
+            "certified_lower_bound":max(0.0,predicted-label["epsilon"])})
+    feasible=[x for x in finalists if x["cost"]<=COMPUTE_BUDGET
+              and x["epsilon"]<=ERROR_BUDGET+1e-12]
+    selected=max(feasible,key=lambda x:(x["certified_lower_bound"],-x["cost"]))
+    return selected,layer_sizes,len(labels)
+
+
 def run():
     candidates=[evaluate(combo) for combo in itertools.product(OPTIONS,repeat=3)]
     risk_neutral=max(candidates,key=lambda x:
@@ -110,6 +181,9 @@ def run():
         (x["certified_lower_bound"],-x["compute_cost"]))
     coarse=evaluate(("coarse","coarse","coarse"))
     verified=evaluate(("verified","verified","verified"))
+    dp_selected,dp_layers,dp_final_labels=pareto_dynamic_program()
+    if tuple(dp_selected["modes"]) != tuple(risk_budgeted["modes"]):
+        raise AssertionError("Pareto DP did not match exhaustive risk-budgeted selector")
     for item in candidates:
         if not item["union_bound_holds"] or not item["deadline_lower_bound_holds"]:
             raise AssertionError(item)
@@ -154,6 +228,15 @@ def run():
         "risk_budgeted":risk_budgeted,
         "coarse_only":coarse,
         "verified_all_stages":verified,
+        "pareto_dynamic_program":{
+            "selected_modes":list(dp_selected["modes"]),
+            "certified_lower_bound":dp_selected["certified_lower_bound"],
+            "compute_cost":dp_selected["cost"],
+            "error_budget":dp_selected["epsilon"],
+            "layer_sizes":dp_layers,
+            "final_pareto_labels":dp_final_labels,
+            "matches_exhaustive_selector":True,
+        },
         "pareto_frontier":frontier,
         "budget_sensitivity":sensitivity,
         "all_27_full_law_tv_bounds_hold":all(x["union_bound_holds"] for x in candidates),
