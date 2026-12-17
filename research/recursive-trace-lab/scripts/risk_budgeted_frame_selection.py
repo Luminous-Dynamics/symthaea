@@ -133,10 +133,10 @@ def run():
         dominated=any(
             other["certified_lower_bound"]>=item["certified_lower_bound"]-1e-12
             and other["compute_cost"]<=item["compute_cost"]
-            and other["sum_tv_error_budget"]<=item["sum_tv_error_budget"]
+            and other["sum_tv_error_budget"]<=item["sum_tv_error_budget"]+1e-12
             and (other["certified_lower_bound"]>item["certified_lower_bound"]+1e-12
                  or other["compute_cost"]<item["compute_cost"]
-                 or other["sum_tv_error_budget"]<item["sum_tv_error_budget"])
+                 or other["sum_tv_error_budget"]<item["sum_tv_error_budget"]-1e-12)
             for other in candidates
         )
         if not dominated:
