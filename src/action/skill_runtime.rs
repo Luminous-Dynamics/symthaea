@@ -13,10 +13,11 @@
 //! ActionIR and executed through SimpleExecutor so existing policy, sandbox
 //! and budget checks remain authoritative.
 //!
-//! Important boundary: this adapter checks the binding and scope of the
-//! qualification envelope, but cryptographic authenticity and revocation are
-//! delegated to the host's QualificationAuthority. Do not implement that
-//! authority using data supplied by the skill candidate itself.
+//! Important boundary: this adapter accepts only a reference to the canonical
+//! Verified Skill Artifact v1. Artifact signature/lifecycle verification and
+//! capability-grant authorization are delegated to the host's
+//! QualificationAuthority. Do not implement that authority using data supplied
+//! by the skill candidate itself.
 
 use super::{
     ActionIR, ActionOutcome, ExecutionError, PolicyBundle, SandboxRoot, SimpleExecutor,
@@ -392,7 +393,7 @@ pub struct SkillExecutionResultV1 {
 pub enum SkillAdmissionError {
     #[error("invalid skill recipe: {0}")]
     InvalidRecipe(String),
-    #[error("invalid qualification envelope: {0}")]
+    #[error("invalid canonical skill artifact reference or verified claims: {0}")]
     InvalidQualification(String),
     #[error("qualification artifact digest mismatch: expected {expected}, verifier returned {actual}")]
     DigestMismatch { expected: String, actual: String },
@@ -1126,12 +1127,12 @@ mod tests {
     fn recipe_rejects_parent_traversal_and_absolute_paths() {
         let authority = runtime(true);
         let traversing = recipe("../secret.txt");
-        let envelope = qualification_reference();
-        assert!(authority.qualify(traversing, envelope, 100).is_err());
+        let reference = qualification_reference();
+        assert!(authority.qualify(traversing, reference, 100).is_err());
 
         let mut absolute = recipe("/etc/passwd");
         let envelope = qualification_reference();
-        assert!(authority.qualify(absolute.clone(), envelope, 100).is_err());
+        assert!(authority.qualify(absolute.clone(), reference, 100).is_err());
         absolute.steps.clear();
     }
 
