@@ -54,6 +54,7 @@ python3 scripts/compositional_handoff_transfer.py --seeds 500
 python3 scripts/closed_loop_competence_gap.py --seeds 500
 python3 scripts/competing_risks_handoff_benchmark.py --seed-start 20261218 --seeds 20 --attempts 800 --test-episodes 3000 --horizon 16 --out /tmp/rtl-competing-risks-results.json
 python3 scripts/risk_budgeted_frame_selection.py
+python3 scripts/verify_risk_budgeted_frame_selection.py
 python3 scripts/risk_budgeted_frame_selection.py
 python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
