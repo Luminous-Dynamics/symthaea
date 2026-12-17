@@ -116,6 +116,10 @@
     {
       "id": "duplicate_parent_reference",
       "expected": "REJECTED"
+    },
+    {
+      "id": "long_provenance_chain_over_recursion_limit",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"
     }
   ]
 }
