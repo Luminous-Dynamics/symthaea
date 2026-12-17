@@ -1,0 +1,140 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.example/schemas/pdom-study-record-v0.4.schema.json",
+  "title": "PDOM Study Record v0.4",
+  "description": "Study metadata and evidence references. Structural validation only; not scientific validation or qualification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["study_id", "schema_version", "track", "status", "protocol", "process_passport_ref", "design", "primary_endpoint", "dataset", "claim_scope"],
+  "properties": {
+    "study_id": {"type": "string", "minLength": 1},
+    "schema_version": {"const": "0.4"},
+    "track": {"enum": ["SURF", "AG", "WW-PFAS", "FOOD", "AIR", "ML", "OTHER"]},
+    "status": {"enum": ["planning", "feasibility", "preregistered", "confirmatory_in_progress", "analysis_locked", "externally_replicated", "closed_inconclusive", "closed_no_go"]},
+    "protocol": {
+      "type": "object", "additionalProperties": false,
+      "required": ["version", "uri", "sha256", "preregistration_timestamp"],
+      "properties": {
+        "version": {"type": "string"},
+        "uri": {"type": "string", "format": "uri"},
+        "sha256": {"$ref": "#/$defs/sha256"},
+        "preregistration_timestamp": {"type": ["string", "null"], "format": "date-time"},
+        "deviation_log_uri": {"type": ["string", "null"], "format": "uri"}
+      }
+    },
+    "process_passport_ref": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "version", "sha256"],
+      "properties": {
+        "id": {"type": "string"},
+        "version": {"type": "string"},
+        "sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "entities": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["role", "entity_type", "entity_id"],
+        "properties": {
+          "role": {"type": "string"}, "entity_type": {"type": "string"}, "entity_id": {"type": "string"},
+          "lot_or_batch": {"type": ["string", "null"]}, "supplier_or_site": {"type": ["string", "null"]},
+          "revision": {"type": ["string", "null"]}
+        }
+      }
+    },
+    "design": {
+      "type": "object", "additionalProperties": false,
+      "required": ["arms", "independent_unit", "clusters", "randomization", "blinding", "sample_size_basis"],
+      "properties": {
+        "arms": {
+          "type": "array", "minItems": 2,
+          "items": {
+            "type": "object", "additionalProperties": false,
+            "required": ["arm_id", "description", "role"],
+            "properties": {
+              "arm_id": {"type": "string"}, "description": {"type": "string"},
+              "role": {"enum": ["control", "incumbent", "candidate", "mechanistic", "other"]}
+            }
+          }
+        },
+        "independent_unit": {"type": "string", "minLength": 1},
+        "clusters": {"type": "array", "items": {"type": "string"}},
+        "randomization": {"type": "string"}, "blinding": {"type": "string"},
+        "sample_size_basis": {"type": "string"}, "planned_n": {"type": ["integer", "null"], "minimum": 1},
+        "power_or_precision_target": {"type": ["string", "null"]}
+      }
+    },
+    "primary_endpoint": {
+      "type": "object", "additionalProperties": false,
+      "required": ["name", "measurement_method", "unit", "estimand", "practical_margin"],
+      "properties": {
+        "name": {"type": "string"}, "measurement_method": {"type": "string"},
+        "method_revision": {"type": ["string", "null"]}, "unit": {"type": "string"},
+        "estimand": {"type": "string"}, "practical_margin": {"type": ["string", "number", "null"]},
+        "hard_gates": {"type": "array", "items": {"type": "string"}}
+      }
+    },
+    "measurement_system": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["measurand", "method", "calibration_ref", "uncertainty"],
+        "properties": {
+          "measurand": {"type": "string"}, "method": {"type": "string"},
+          "calibration_ref": {"type": "string"}, "uncertainty": {"type": "string"},
+          "lod": {"type": ["string", "number", "null"]}, "loq": {"type": ["string", "number", "null"]},
+          "recovery": {"type": ["string", "number", "null"]}
+        }
+      }
+    },
+    "dataset": {
+      "type": "object", "additionalProperties": false,
+      "required": ["snapshot_uri", "snapshot_sha256", "raw_data_index_uri", "analysis_ref"],
+      "properties": {
+        "snapshot_uri": {"type": "string", "format": "uri"},
+        "snapshot_sha256": {"$ref": "#/$defs/sha256"},
+        "raw_data_index_uri": {"type": "string", "format": "uri"},
+        "analysis_ref": {"type": "string"},
+        "missingness_and_exclusions_uri": {"type": ["string", "null"], "format": "uri"},
+        "independent_replay_ref": {"type": ["string", "null"]}
+      }
+    },
+    "transfer_tests": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["held_out_dimension", "held_out_value", "result_status"],
+        "properties": {
+          "held_out_dimension": {"enum": ["site", "laboratory", "reactor", "head_or_electrode", "supplier", "material_family", "material_lot", "cultivar", "seed_lot", "time_period", "operator", "other"]},
+          "held_out_value": {"type": "string"},
+          "result_status": {"enum": ["not_run", "pass_within_scope", "fail_out_of_scope", "inconclusive"]},
+          "report_uri": {"type": ["string", "null"], "format": "uri"}
+        }
+      }
+    },
+    "claim_scope": {
+      "type": "object", "additionalProperties": false,
+      "required": ["claim_class", "applicability", "exclusions"],
+      "properties": {
+        "claim_class": {"enum": ["structural_only", "feasibility", "descriptive", "comparative", "externally_replicated", "qualified_within_envelope", "rejected", "inconclusive"]},
+        "applicability": {"type": "array", "items": {"type": "string"}},
+        "exclusions": {"type": "array", "items": {"type": "string"}},
+        "external_authority_ref": {"type": ["string", "null"]},
+        "qualification_decision_ref": {"type": ["string", "null"]}
+      }
+    },
+    "safety_and_lifecycle": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "risk_review_ref": {"type": ["string", "null"]}, "waste_route_ref": {"type": ["string", "null"]},
+        "energy_boundary": {"type": ["string", "null"]}, "lifecycle_cost_ref": {"type": ["string", "null"]},
+        "byproduct_report_ref": {"type": ["string", "null"]}
+      }
+    },
+    "notes": {"type": "string"}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-fA-F0-9]{64}$"}
+  }
+}
