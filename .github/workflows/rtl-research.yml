@@ -41,6 +41,9 @@ jobs:
       - name: Verify exact trace fixtures
         run: python research/recursive-trace-lab/scripts/verify_fixtures.py
 
+      - name: Verify destination-resolved return-time tails
+        run: python research/recursive-trace-lab/scripts/verify_return_time_tail.py
+
       - name: Verify first-hit handoffs
         run: python research/recursive-trace-lab/scripts/verify_handoff.py
 
