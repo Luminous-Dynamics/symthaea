@@ -181,6 +181,7 @@ pub mod stewardship_governance;
 pub mod stewardship_release;
 pub mod stream;
 pub mod streaming;
+// Studio-only parser; its dependencies are enabled by the `studio` feature.
 #[cfg(feature = "studio")]
 pub mod symbolic_import;
 #[cfg(feature = "theory")]
@@ -203,6 +204,7 @@ pub mod study_release;
 #[cfg(feature = "theory")]
 pub mod study_runner;
 pub mod synth;
+// Studio-only lesson registry; normal library builds need no teaching assets.
 #[cfg(feature = "studio")]
 pub mod teaching_corpus;
 #[cfg(feature = "theory")]
