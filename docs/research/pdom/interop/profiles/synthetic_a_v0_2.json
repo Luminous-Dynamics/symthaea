@@ -1,0 +1,72 @@
+{
+  "profile_id": "SYNTHETIC-A-QUALITY",
+  "profile_version": "0.2.0",
+  "source_id": "synthetic-controller-family-a",
+  "source_schema_version": "0.8-synthetic",
+  "source_trace_ref": "interop/traces/synthetic_a_telemetry.json",
+  "adapter_version": "pdom-trace-adapter/0.1.0",
+  "timestamp_path": "event.timestamp",
+  "event_id_path": "event.event_id",
+  "identity_paths": {
+    "controller_id": "device.controller_serial",
+    "head_id": "device.head_revision",
+    "controller_version": "device.firmware",
+    "recipe_digest": "device.recipe_digest"
+  },
+  "clock_sync": {
+    "receipt_ref": "SYNTHETIC-CLOCK-SYNC-A-001",
+    "utc_minus_source_clock_seconds": 0.125,
+    "offset_uncertainty_seconds": 0.005
+  },
+  "mappings": [
+    {
+      "native_path": "telemetry.dc_bus_input_power_w",
+      "quantity_id": "electrical.dc_bus_input_power",
+      "reading_kind": "measured",
+      "native_unit": "W",
+      "canonical_unit": "W",
+      "multiplier": 1,
+      "offset": 0,
+      "conversion_ref": "SYNTHETIC-IDENTITY-W-001",
+      "uncertainty_path": "telemetry.dc_bus_input_power_uncertainty_w",
+      "sensor_context_ref": "SYNTHETIC-SENSOR-A-POWER",
+      "calibration_ref": null
+    },
+    {
+      "native_path": "telemetry.process_gas_flow_ml_min",
+      "quantity_id": "fluid.actual_process_gas_volumetric_flow_at_meter",
+      "reading_kind": "measured",
+      "native_unit": "mL/min",
+      "canonical_unit": "L/min",
+      "multiplier": 0.001,
+      "offset": 0,
+      "conversion_ref": "SYNTHETIC-ML-MIN-TO-L-MIN-001",
+      "uncertainty_path": "telemetry.process_gas_flow_uncertainty_ml_min",
+      "volume_basis": {
+        "basis": "actual_at_meter",
+        "meter_location_ref": "SYNTHETIC-METER-A-LOCATION"
+      },
+      "sensor_context_ref": "SYNTHETIC-SENSOR-A-FLOW",
+      "calibration_ref": null
+    },
+    {
+      "native_path": "control.power_command_w",
+      "quantity_id": "control.commanded_power_setpoint",
+      "reading_kind": "commanded",
+      "native_unit": "W",
+      "canonical_unit": "W",
+      "multiplier": 1,
+      "offset": 0,
+      "conversion_ref": "SYNTHETIC-IDENTITY-W-001"
+    }
+  ],
+  "quality_context": {
+    "native_path": "telemetry.status_code",
+    "mapping_ref": "SYNTHETIC-A-QUALITY-MAP-001",
+    "code_map": {
+      "SYNTHETIC-OK": "good",
+      "SYNTHETIC-STALE": "stale",
+      "SYNTHETIC-INVALID": "invalid"
+    }
+  }
+}
