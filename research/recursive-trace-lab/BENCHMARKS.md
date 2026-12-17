@@ -104,3 +104,16 @@ The independent exact-rational property oracle now checks stationary restriction
 ## H. Exact state-aggregation baseline
 
 The Rust `quotient` operator is an exact strong-lumpability baseline. Compare observer-frame selection based on first-return trace against this quotient operation and against approximate partitions with formal error bounds. A return window changes the time index; a quotient changes state identity at each original time step. These are distinct tasks and their costs must not be conflated.
+
+
+## I. Closed-loop handoff and backward-reachability suite
+
+New direct competitors require testing where a high-level frame/controller predicts an intended target but the deployed low-level controller lands elsewhere.
+
+Use the specifications in [`CLOSED_LOOP_FRAME_CONTROL.md`](CLOSED_LOOP_FRAME_CONTROL.md) to add:
+
+1. **Competence-gap calibration:** compare demonstration-trained transition models with landing distributions learned from the deployed controller's own practice. Score predictive log loss/Brier, calibration, target-miss distance, success per unit compute, and attribution accuracy.
+2. **Backward reachability:** create obstacles, closed doors, stochastic passages, and hard frame targets. Compare forward-only planning, FoBA-style bidirectional planning, and frame-aware bidirectional selection. Score false reachability, stalls, success, FLOPs and calibration.
+3. **Controller-conditioned frame ablation:** fixed frame/fixed controller; adaptive frame; adaptive controller; adaptive frame plus controller-conditioned handoff; backward reachability; full attribution/update loop; oracle upper bounds.
+
+Required baselines now include H-JEPA's learned multiscale latent hierarchy, LAPA's closed-loop landing adaptation, FoBA's backward anchors, STAC, QSO, and online policy-wise free-energy abstraction.
