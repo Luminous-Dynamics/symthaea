@@ -1,0 +1,343 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/pollination-function-measurement-v1.schema.json",
+  "title": "Pollination and Plant Function Measurement v1",
+  "description": "A separately measured pollen or plant reproductive outcome. This record does not itself attribute the outcome to a particular visitor or claim a causal effect.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "measurement_id",
+    "outcome",
+    "experimental_unit",
+    "method",
+    "measurement",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "measurement_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "outcome": {
+      "enum": [
+        "stigma_pollen_count",
+        "conspecific_pollen_fraction",
+        "pollen_viability_fraction",
+        "pollen_tube_count",
+        "fertilization_fraction",
+        "fruit_set_fraction",
+        "nut_set_fraction",
+        "seed_set_fraction",
+        "crop_quality_measure",
+        "other"
+      ]
+    },
+    "experimental_unit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "unit_id",
+        "unit_level",
+        "site_id",
+        "farm_cluster_id"
+      ],
+      "properties": {
+        "unit_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit_level": {
+          "enum": [
+            "flower",
+            "stigma",
+            "raceme",
+            "tree",
+            "plot",
+            "orchard",
+            "farm",
+            "apiary",
+            "other"
+          ]
+        },
+        "site_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "farm_cluster_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tree_id": {
+          "type": "string"
+        },
+        "raceme_id": {
+          "type": "string"
+        },
+        "flower_id": {
+          "type": "string"
+        },
+        "treatment_assignment_ref": {
+          "type": "string"
+        },
+        "treatment_label": {
+          "type": "string"
+        }
+      }
+    },
+    "method": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "method_id",
+        "method_version",
+        "method_type",
+        "measurement_basis"
+      ],
+      "properties": {
+        "method_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_type": {
+          "enum": [
+            "stigma_microscopy",
+            "pollen_molecular_assay",
+            "pollen_germination_assay",
+            "pollen_tube_assay",
+            "field_pollination_treatment",
+            "harvest_measurement",
+            "laboratory_assay",
+            "other"
+          ]
+        },
+        "measurement_basis": {
+          "enum": [
+            "direct_count",
+            "direct_fraction",
+            "direct_mass_or_length",
+            "derived_from_recorded_counts",
+            "model_estimate"
+          ]
+        },
+        "model_ref": {
+          "type": "string"
+        },
+        "observer_or_lab_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "unit",
+        "sample_count"
+      ],
+      "properties": {
+        "value": {
+          "type": "number"
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "numerator": {
+          "type": "number",
+          "minimum": 0
+        },
+        "denominator": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "uncertainty_standard_error": {
+          "type": "number",
+          "minimum": 0
+        },
+        "uncertainty_lower": {
+          "type": "number"
+        },
+        "uncertainty_upper": {
+          "type": "number"
+        },
+        "detection_limit": {
+          "type": "number",
+          "minimum": 0
+        },
+        "missing_reason": {
+          "enum": [
+            "not_sampled",
+            "sample_lost",
+            "assay_failed",
+            "below_detection_limit",
+            "not_applicable"
+          ]
+        }
+      }
+    },
+    "linked_event_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "design": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "design_ref": {
+          "type": "string"
+        },
+        "assignment_unit": {
+          "enum": [
+            "flower",
+            "stigma",
+            "raceme",
+            "tree",
+            "plot",
+            "farm",
+            "other"
+          ]
+        },
+        "randomized": {
+          "type": "boolean"
+        },
+        "control_group_ref": {
+          "type": "string"
+        },
+        "blocking_factors": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "interference_or_spillover_notes": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_ref",
+        "recorded_at_utc",
+        "license_or_access"
+      ],
+      "properties": {
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recorded_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "license_or_access": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "data_owner_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "outcome": {
+            "enum": [
+              "conspecific_pollen_fraction",
+              "pollen_viability_fraction",
+              "fertilization_fraction",
+              "fruit_set_fraction",
+              "nut_set_fraction",
+              "seed_set_fraction"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ]
+      },
+      "then": {
+        "properties": {
+          "measurement": {
+            "properties": {
+              "value": {
+                "minimum": 0,
+                "maximum": 1
+              },
+              "numerator": {
+                "minimum": 0
+              },
+              "denominator": {
+                "exclusiveMinimum": 0
+              }
+            },
+            "required": [
+              "numerator",
+              "denominator"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "method": {
+            "properties": {
+              "measurement_basis": {
+                "const": "model_estimate"
+              }
+            },
+            "required": [
+              "measurement_basis"
+            ]
+          }
+        },
+        "required": [
+          "method"
+        ]
+      },
+      "then": {
+        "properties": {
+          "method": {
+            "required": [
+              "model_ref"
+            ]
+          }
+        }
+      }
+    }
+  ]
+}
