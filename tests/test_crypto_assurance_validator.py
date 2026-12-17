@@ -81,6 +81,12 @@ class CryptoAssuranceValidatorTests(unittest.TestCase):
         self.assertGreater(first["cargo_workspace_scan"]["cargo_manifest_count"], 0)
         self.assertEqual(first["cargo_workspace_scan"]["external_reference_count"], 0)
         self.assertEqual(len(first["receipt_sha256"]), 64)
+        receipt_schema = json.loads(
+            (Path(__file__).resolve().parents[1] / "docs/security/schemas/crypto-assurance-preflight-receipt.schema.json")
+            .read_text(encoding="utf-8")
+        )
+        self.assertEqual(receipt_schema["properties"]["schema"]["const"], first["schema"])
+        self.assertTrue(set(receipt_schema["required"]).issubset(first.keys()))
 
     def test_missing_test_reference_fails(self) -> None:
         manifest_file = self.root / self.manifest_path
