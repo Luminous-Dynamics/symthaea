@@ -1,0 +1,81 @@
+{
+  "schema_version": "1.0.0",
+  "panel_id": "synergistic",
+  "time_window": {
+    "start_utc": "2026-10-01T00:00:00Z",
+    "end_utc": "2026-11-01T00:00:00Z",
+    "window_unit": "month",
+    "window_value": 1
+  },
+  "site": {
+    "site_id": "site-synthetic-01",
+    "boundary_id": "orchard-block-01",
+    "habitat": "synthetic_orchard",
+    "farm_cluster_id": "farm-01"
+  },
+  "experimental_unit": {
+    "unit_id": "panel-synergistic",
+    "unit_level": "apiary",
+    "parent_unit_id": "farm-01",
+    "assignment_unit": "apiary"
+  },
+  "exposures": [
+    {
+      "stressor_id": "heat_stress",
+      "stressor_type": "heat_stress",
+      "status": "measured",
+      "measurement_basis": "direct_measurement",
+      "value": 34,
+      "unit": "degrees_C",
+      "method_ref": "synthetic-method-v1"
+    },
+    {
+      "stressor_id": "chemical_hazard",
+      "stressor_type": "chemical_hazard",
+      "status": "measured",
+      "measurement_basis": "direct_measurement",
+      "value": 0.3,
+      "unit": "synthetic_exposure_index",
+      "method_ref": "synthetic-method-v1"
+    }
+  ],
+  "outcomes": [
+    {
+      "outcome_id": "reproduction",
+      "outcome_type": "reproduction",
+      "status": "measured",
+      "measurement_basis": "direct_measurement",
+      "value": 0.4,
+      "unit": "normalized_rate",
+      "method_ref": "synthetic-outcome-v1"
+    },
+    {
+      "outcome_id": "individual_survival",
+      "outcome_type": "individual_survival",
+      "status": "measured",
+      "measurement_basis": "direct_measurement",
+      "value": 0.6,
+      "unit": "probability",
+      "method_ref": "synthetic-outcome-v1"
+    }
+  ],
+  "design": {
+    "study_type": "observational",
+    "protocol_id": "stress-panel-v1",
+    "protocol_version": "1.0.0",
+    "assignment_unit": "apiary",
+    "blocking_factors": [
+      "farm",
+      "season"
+    ],
+    "co_interventions_recorded": true,
+    "spillover_assessment": "not_assessed"
+  },
+  "provenance": {
+    "source_ref": "synthetic:STRESS-CASCADE-001/synergistic",
+    "recorded_at_utc": "2026-12-17T00:00:00Z",
+    "license_or_access": "Synthetic fixture only.",
+    "transformations": []
+  },
+  "notes": "Synthetic illustration only; not field data."
+}
