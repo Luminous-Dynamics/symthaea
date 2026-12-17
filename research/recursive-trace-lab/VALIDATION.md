@@ -451,3 +451,19 @@ simultaneous confidence ledger.
 
 The exact reproduction script writes risk-budgeted-frame-selection.json.
 No Rust compiler or GitHub Actions result is claimed for this Python pilot.
+
+
+The selector's Pareto dynamic program also matches exhaustive enumeration.
+It composes the full success-time PMF and removes a partial sequence only
+when another has no greater compute/error use and at least as high a
+cumulative success probability at every raw-time horizon. Exact-rational
+layer counts are:
+- stage 1: 3 expanded, 3 retained;
+- stage 2: 9 expanded, 7 retained;
+- stage 3: 21 expanded, 14 retained.
+
+The DP selects the same balanced/balanced/verified sequence as exhaustive
+enumeration. The final lower-bound/compute/error frontier has 7 alternatives.
+This gives a checked small-case DP implementation, not yet a scalability
+claim; Pareto-label growth must be measured on 5–20-stage and larger option
+families.
