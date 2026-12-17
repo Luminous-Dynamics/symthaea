@@ -38,6 +38,12 @@ pub enum TraceError {
     },
     NumericalInstability { residual: f64 },
     InvalidFirstHitDistribution { row: usize, hit_probability: f64, minimum_entry: f64, maximum_entry: f64 },
+    InvalidFirstHitTimeMass {
+        row: usize,
+        observed_mass: f64,
+        tail_probability: f64,
+        non_arrival_probability: f64,
+    },
     InvalidExpectedDuration { state: usize, value: f64 },
     EmptyActionSet,
     PolicyRowDimensionMismatch { state: usize, expected: usize, actual: usize },
@@ -106,6 +112,15 @@ impl Display for TraceError {
             Self::InvalidFirstHitDistribution { row, hit_probability, minimum_entry, maximum_entry } => write!(
                 f,
                 "first-hit row {row} is invalid (hit probability={hit_probability:e}, min={minimum_entry:e}, max={maximum_entry:e})"
+            ),
+            Self::InvalidFirstHitTimeMass {
+                row,
+                observed_mass,
+                tail_probability,
+                non_arrival_probability,
+            } => write!(
+                f,
+                "first-hit time mass for start state {row} is invalid (observed={observed_mass:e}, tail={tail_probability:e}, non-arrival={non_arrival_probability:e})"
             ),
             Self::InvalidExpectedDuration { state, value } => write!(
                 f,
@@ -818,6 +833,128 @@ where
             },
         })
     }
+
+    /// Return the destination/time law for first arrival in an ordered target
+    /// window, from every state of the base process.
+    ///
+    /// joint_probabilities[start][t][target] is the probability that the
+    /// first target visit occurs at raw transition count t and lands at the
+    /// corresponding target state. t=0 records starts already in the target.
+    ///
+    /// tail_target_probabilities retains eventual destination mass whose
+    /// first hit occurs strictly after the requested horizon. This is distinct
+    /// from non_arrival_probability, which is the probability the target is
+    /// never hit. The three regions (observed times, late arrivals, never
+    /// arrives) sum to one for every start; no mass is silently renormalized.
+    pub fn first_hit_time_distribution(
+        &self,
+        target: &[usize],
+        horizon: usize,
+    ) -> Result<FirstHitTimeDistribution<S>, TraceError>
+    where
+        S: Clone,
+    {
+        // Reuse the exact eventual first-hit solver for the destination law,
+        // non-arrival probability, and conditional mean duration.
+        let eventual = self.first_hit(target)?;
+        let n = self.state_count();
+        let m = target.len();
+        let mut target_column = vec![None; n];
+        for (column, &state) in target.iter().enumerate() {
+            target_column[state] = Some(column);
+        }
+
+        let mut joint_probabilities = vec![vec![vec![0.0; m]; horizon + 1]; n];
+        let mut tail_target_probabilities = vec![vec![0.0; m]; n];
+        let mut tail_probability = vec![0.0; n];
+        let mut max_mass_balance_error = 0.0_f64;
+
+        for start in 0..n {
+            if let Some(column) = target_column[start] {
+                joint_probabilities[start][0][column] = 1.0;
+            } else {
+                // Propagate only paths that have not yet entered the target.
+                // Probability is absorbed into the first-hit time/destination
+                // table and is never propagated beyond the first target visit.
+                let mut current = vec![0.0; n];
+                current[start] = 1.0;
+
+                for time in 1..=horizon {
+                    let mut next = vec![0.0; n];
+                    for from in 0..n {
+                        let mass = current[from];
+                        if mass == 0.0 {
+                            continue;
+                        }
+                        for to in 0..n {
+                            let probability = mass * self.transitions[from][to];
+                            if probability == 0.0 {
+                                continue;
+                            }
+                            if let Some(column) = target_column[to] {
+                                joint_probabilities[start][time][column] += probability;
+                            } else {
+                                next[to] += probability;
+                            }
+                        }
+                    }
+                    current = next;
+                }
+            }
+
+            for column in 0..m {
+                let observed: f64 = (0..=horizon)
+                    .map(|time| joint_probabilities[start][time][column])
+                    .sum();
+                let late = eventual.probabilities[start][column] - observed;
+                if !late.is_finite() || late < -TRACE_TOLERANCE || late > 1.0 + TRACE_TOLERANCE {
+                    return Err(TraceError::InvalidFirstHitTimeMass {
+                        row: start,
+                        observed_mass: observed,
+                        tail_probability: late,
+                        non_arrival_probability: eventual.non_arrival_probability[start],
+                    });
+                }
+                tail_target_probabilities[start][column] = late.max(0.0);
+                tail_probability[start] += late.max(0.0);
+            }
+
+            let observed_mass: f64 = joint_probabilities[start]
+                .iter()
+                .flat_map(|at_time| at_time.iter())
+                .sum();
+            let late_mass: f64 = tail_target_probabilities[start].iter().sum();
+            let non_arrival = eventual.non_arrival_probability[start];
+            let mass_error = (observed_mass + late_mass + non_arrival - 1.0).abs();
+            max_mass_balance_error = max_mass_balance_error.max(mass_error);
+
+            if !mass_error.is_finite()
+                || mass_error > TRACE_TOLERANCE
+                || !non_arrival.is_finite()
+                || non_arrival < -TRACE_TOLERANCE
+                || non_arrival > 1.0 + TRACE_TOLERANCE
+            {
+                return Err(TraceError::InvalidFirstHitTimeMass {
+                    row: start,
+                    observed_mass,
+                    tail_probability: late_mass,
+                    non_arrival_probability: non_arrival,
+                });
+            }
+        }
+
+        Ok(FirstHitTimeDistribution {
+            target_states: eventual.target_states,
+            target_indices: eventual.target_indices,
+            horizon,
+            joint_probabilities,
+            tail_target_probabilities,
+            tail_probability,
+            non_arrival_probability: eventual.non_arrival_probability,
+            expected_steps_given_hit: eventual.expected_steps_given_hit,
+            max_mass_balance_error,
+        })
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -964,6 +1101,29 @@ pub struct FirstHitResult<S> {
     /// None means the target is not hit with positive probability.
     pub expected_steps_given_hit: Vec<Option<f64>>,
     pub diagnostics: FirstHitDiagnostics,
+}
+
+/// Time-resolved first-hit handoff law with explicit late-arrival and
+/// never-arrival mass.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FirstHitTimeDistribution<S> {
+    pub target_states: Vec<S>,
+    pub target_indices: Vec<usize>,
+    /// Maximum elapsed raw transitions represented explicitly.
+    pub horizon: usize,
+    /// joint_probabilities[start][t][target], with t=0..=horizon.
+    /// The t=0 slice captures starts already in the target set.
+    pub joint_probabilities: Vec<Vec<Vec<f64>>>,
+    /// Eventual first-hit destination probabilities occurring after horizon.
+    pub tail_target_probabilities: Vec<Vec<f64>>,
+    /// Sum over target destinations of the late-arrival mass.
+    pub tail_probability: Vec<f64>,
+    /// Probability of never reaching any target state.
+    pub non_arrival_probability: Vec<f64>,
+    /// Conditional expected raw transitions given eventual arrival.
+    pub expected_steps_given_hit: Vec<Option<f64>>,
+    /// Maximum error in observed + late + never-arrival mass conservation.
+    pub max_mass_balance_error: f64,
 }
 
 #[cfg(test)]
@@ -1295,6 +1455,60 @@ mod tests {
         assert!((result.hit_probability[0] - 0.5).abs() < 1e-12);
         assert!((result.non_arrival_probability[0] - 0.5).abs() < 1e-12);
         assert_eq!(result.target_states, vec!["y", "x"]);
+    }
+
+    #[test]
+    fn first_hit_time_distribution_separates_observed_tail_and_never_arrival() {
+        let chain = MarkovKernel::new(
+            vec!["start", "target", "trap"],
+            vec![
+                vec![0.5, 0.25, 0.25],
+                vec![0.0, 1.0, 0.0],
+                vec![0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit_time_distribution(&[1], 3).unwrap();
+        assert_eq!(result.horizon, 3);
+        assert!((result.joint_probabilities[0][0][0]).abs() < 1.0e-12);
+        assert!((result.joint_probabilities[0][1][0] - 0.25).abs() < 1.0e-12);
+        assert!((result.joint_probabilities[0][2][0] - 0.125).abs() < 1.0e-12);
+        assert!((result.joint_probabilities[0][3][0] - 0.0625).abs() < 1.0e-12);
+        assert!((result.tail_target_probabilities[0][0] - 0.0625).abs() < 1.0e-12);
+        assert!((result.tail_probability[0] - 0.0625).abs() < 1.0e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1.0e-12);
+        assert!(result.max_mass_balance_error < 1.0e-12);
+
+        // A target start is an immediate hit at t=0.
+        assert!((result.joint_probabilities[1][0][0] - 1.0).abs() < 1.0e-12);
+        assert_eq!(result.tail_probability[1], 0.0);
+        assert_eq!(result.non_arrival_probability[1], 0.0);
+
+        // A closed class that cannot reach the target is never-arrival mass.
+        assert!(result.joint_probabilities[2].iter().flatten().all(|p| *p == 0.0));
+        assert_eq!(result.tail_probability[2], 0.0);
+        assert_eq!(result.non_arrival_probability[2], 1.0);
+    }
+
+    #[test]
+    fn first_hit_time_distribution_preserves_target_order_and_zero_horizon_tail() {
+        let chain = MarkovKernel::new(
+            vec!["start", "x", "y", "trap"],
+            vec![
+                vec![0.0, 0.25, 0.25, 0.5],
+                vec![0.5, 0.5, 0.0, 0.0],
+                vec![0.5, 0.0, 0.5, 0.0],
+                vec![0.0, 0.0, 0.0, 1.0],
+            ],
+        ).unwrap();
+
+        let result = chain.first_hit_time_distribution(&[2, 1], 0).unwrap();
+        assert_eq!(result.target_states, vec!["y", "x"]);
+        assert_eq!(result.joint_probabilities[0][0], vec![0.0, 0.0]);
+        assert!((result.tail_target_probabilities[0][0] - 0.25).abs() < 1.0e-12);
+        assert!((result.tail_target_probabilities[0][1] - 0.25).abs() < 1.0e-12);
+        assert!((result.tail_probability[0] - 0.5).abs() < 1.0e-12);
+        assert!((result.non_arrival_probability[0] - 0.5).abs() < 1.0e-12);
     }
 
     #[test]
