@@ -449,6 +449,50 @@ def main() -> int:
             validate_record(record, known_records, f"{case_id}.records[{index}]")
             record_count += 1
 
+        # Explicitly declared source-independence fixtures distinguish unique
+        # upstream evidence from multiple relay copies of the same report.
+        independence = case.get("source_independence")
+        if independence is not None:
+            correlated_ids = require_string_list(
+                independence.get("correlated_report_record_ids"),
+                f"{case_id}.source_independence.correlated_report_record_ids",
+            )
+            independent_ids = require_string_list(
+                independence.get("independent_report_record_ids"),
+                f"{case_id}.source_independence.independent_report_record_ids",
+            )
+            shared_source = independence.get("shared_upstream_source_id")
+            if not isinstance(shared_source, str) or not shared_source:
+                fail(f"{case_id}: shared_upstream_source_id is required")
+            if len(correlated_ids) < 2 or not independent_ids:
+                fail(f"{case_id}: source-independence fixture needs a duplicate group and an independent report")
+
+            for record_id in correlated_ids:
+                record = known_records.get(record_id)
+                if record is None or record["payload"].get("kind") != "observation":
+                    fail(f"{case_id}: correlated source {record_id} is not an observation")
+                upstream = record["payload"].get("environment", {}).get("upstream_source_id")
+                if upstream != shared_source:
+                    fail(f"{case_id}: correlated source {record_id} has a different upstream identity")
+
+            independent_upstreams: set[str] = set()
+            for record_id in independent_ids:
+                record = known_records.get(record_id)
+                if record is None or record["payload"].get("kind") != "observation":
+                    fail(f"{case_id}: independent source {record_id} is not an observation")
+                upstream = record["payload"].get("environment", {}).get("upstream_source_id")
+                if not isinstance(upstream, str) or not upstream or upstream == shared_source:
+                    fail(f"{case_id}: independent source {record_id} does not have an independent upstream identity")
+                independent_upstreams.add(upstream)
+
+            independent_count = 1 + len(independent_upstreams)
+            expected_count = independence.get("expected_independent_source_count")
+            if independent_count != expected_count:
+                fail(
+                    f"{case_id}: expected {expected_count} independent upstream sources, "
+                    f"derived {independent_count}"
+                )
+
         previous_event_time: datetime | None = None
         for index, event in enumerate(case.get("lifecycle_events", [])):
             context = f"{case_id}.lifecycle_events[{index}]"
@@ -483,7 +527,10 @@ def main() -> int:
         f"{record_count} records, {event_count} lifecycle events; "
         f"SHA-256 {digest}"
     )
-    print("Scope: fixture structure, chronology, references, intervals and hash only.")
+    print(
+        "Scope: fixture structure, chronology, lifecycle replay at query "
+        "knowledge-time, source-lineage assertions, references, intervals and hash only."
+    )
     return 0
 
 
