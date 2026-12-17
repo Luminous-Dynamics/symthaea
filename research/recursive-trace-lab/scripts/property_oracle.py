@@ -82,6 +82,51 @@ def first_hit(p, target):
     return probs, hit, [1 - x for x in hit], duration
 
 
+def return_time_kernel(p, visible, horizon):
+    """Exact joint first-return probabilities by elapsed steps and destination."""
+    visible = list(visible)
+    visible_set = set(visible)
+    hidden = [i for i in range(len(p)) if i not in visible_set]
+    joint = [
+        [[Fraction(0) for _ in visible] for _ in range(horizon)]
+        for _ in visible
+    ]
+    tail = [Fraction(0) for _ in visible]
+
+    for i, source in enumerate(visible):
+        for j, target in enumerate(visible):
+            joint[i][0][j] = p[source][target]
+        mass = [p[source][state] for state in hidden]
+        for t in range(2, horizon + 1):
+            for j, target in enumerate(visible):
+                joint[i][t - 1][j] = sum(
+                    mass[k] * p[hidden[k]][target] for k in range(len(hidden))
+                )
+            mass = [
+                sum(mass[k] * p[hidden[k]][hidden[j]] for k in range(len(hidden)))
+                for j in range(len(hidden))
+            ]
+        arrived = sum(sum(step) for step in joint[i])
+        tail[i] = 1 - arrived
+        assert 0 <= tail[i] <= 1
+
+    return joint, tail
+
+
+def stationary_distribution(p):
+    """Exact stationary row vector for a strictly positive finite kernel."""
+    n = len(p)
+    system = []
+    for target in range(n - 1):
+        system.append([
+            p[source][target] - Fraction(source == target)
+            for source in range(n)
+        ])
+    system.append([Fraction(1) for _ in range(n)])
+    rhs = [[Fraction(0)] for _ in range(n - 1)] + [[Fraction(1)]]
+    return [row[0] for row in solve(system, rhs)]
+
+
 def assert_stochastic(p):
     assert all(sum(row) == 1 for row in p)
     assert all(0 <= x <= 1 for row in p for x in row)
@@ -111,11 +156,53 @@ def main():
         assert direct == nested, (case, n, a, b, direct, nested)
         assert_stochastic(direct)
 
+        # The trace stationary law is the base stationary law restricted to W.
+        pi = stationary_distribution(p)
+        visible_mass = sum(pi[i] for i in a)
+        pi_visible = [pi[i] / visible_mass for i in a]
+        traced_stationary = [
+            sum(pi_visible[i] * direct[i][j] for i in range(len(a)))
+            for j in range(len(a))
+        ]
+        assert traced_stationary == pi_visible, (case, pi_visible, traced_stationary)
+
+        # Finite-horizon joint destination-duration mass must agree with the
+        # exact trace kernel up to the remaining return-time tail.
+        joint, return_tail = return_time_kernel(p, a, 40)
+        for source in range(len(a)):
+            assert sum(sum(step) for step in joint[source]) + return_tail[source] == 1
+            for target in range(len(a)):
+                captured = sum(joint[source][t][target] for t in range(40))
+                assert 0 <= captured <= direct[source][target]
+                assert direct[source][target] - captured <= return_tail[source]
+
         _, hit, nonarrival, duration = first_hit(p, a)
         assert all(value == 1 for value in hit)
         assert all(value == 0 for value in nonarrival)
         assert all(value is not None and value >= 0 for value in duration)
 
+    # Hand-checkable joint-duration examples.
+    q = [
+        [Fraction(1, 2), Fraction(1, 4), Fraction(1, 4)],
+        [Fraction(1, 4), Fraction(3, 4), Fraction(0)],
+        [Fraction(1, 3), Fraction(2, 3), Fraction(0)],
+    ]
+    color_joint, color_tail = return_time_kernel(q, [0, 1], 4)
+    assert color_joint[0][0] == [Fraction(1, 2), Fraction(1, 4)]
+    assert color_joint[0][1] == [Fraction(1, 12), Fraction(1, 6)]
+    assert color_tail == [0, 0]
+
+    geometric = [
+        [Fraction(1, 2), Fraction(1, 2)],
+        [Fraction(1, 2), Fraction(1, 2)],
+    ]
+    geometric_joint, geometric_tail = return_time_kernel(geometric, [0], 3)
+    assert [geometric_joint[0][t][0] for t in range(3)] == [
+        Fraction(1, 2), Fraction(1, 4), Fraction(1, 8)
+    ]
+    assert geometric_tail == [Fraction(1, 8)]
+
+    # A reachable closed class outside the target is a non-arrival event.
     trap = [
         [Fraction(0), Fraction(1, 2), Fraction(1, 2)],
         [Fraction(0), Fraction(1), Fraction(0)],
@@ -128,6 +215,9 @@ def main():
 
     print(f"PASS: {cases} seeded exact-rational random kernels")
     print("PASS: direct trace equals nested trace in every generated case")
+    print("PASS: restricted stationary distribution is stationary for every trace")
+    print("PASS: joint destination-duration kernel and tail-mass conservation")
+    print("PASS: exact geometric return-time tail fixture")
     print("PASS: stochasticity and first-hit mass conservation in every case")
     print("PASS: explicit non-arrival probability for a reachable closed class")
     print("seed=0x52544C")
