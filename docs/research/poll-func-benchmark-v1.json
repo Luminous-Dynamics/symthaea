@@ -1,0 +1,157 @@
+{
+  "benchmark_id": "POLL-FUNC-001",
+  "version": "1.0.0",
+  "status": "synthetic_protocol_and_target_manifest_not_measured",
+  "baseline_reference": {
+    "name": "AutoPollS",
+    "doi": "10.1111/2041-210X.70304",
+    "reported_field_f1": [
+      0.62,
+      0.67
+    ],
+    "reported_field_offline_detection_precision": [
+      0.61,
+      0.82
+    ],
+    "reported_field_overall_classification_accuracy": [
+      0.76,
+      0.89
+    ],
+    "edge_storage_reduction_fraction": 0.95,
+    "edge_filter_recall_range": [
+      0.77,
+      0.83
+    ],
+    "notes": "Published cross-system field metrics; not a head-to-head result for POLL-FUNC-001."
+  },
+  "tasks": [
+    {
+      "task": "organism_detection",
+      "primary_metrics": [
+        "precision",
+        "recall",
+        "macro_f1",
+        "PR_AUC",
+        "missed_event_rate"
+      ],
+      "holdouts": [
+        "site",
+        "season",
+        "camera_day"
+      ],
+      "target": "macro_f1_at_least_0.80_on_adequately_sampled_strata"
+    },
+    {
+      "task": "taxonomic_identification",
+      "primary_metrics": [
+        "per_taxon_precision",
+        "per_taxon_recall",
+        "hierarchical_taxonomic_distance",
+        "Brier_score",
+        "ECE",
+        "open_set_AUROC"
+      ],
+      "holdouts": [
+        "site",
+        "season",
+        "taxon_group"
+      ],
+      "target": "ECE_at_most_0.05_with_abstention_for_unknown_taxa"
+    },
+    {
+      "task": "rare_taxon_screening",
+      "primary_metrics": [
+        "recall",
+        "abstention_coverage_risk",
+        "expert_review_minutes"
+      ],
+      "holdouts": [
+        "site",
+        "season"
+      ],
+      "target": "recall_at_least_0.90_in_permissive_mode"
+    },
+    {
+      "task": "interaction_event_inference",
+      "primary_metrics": [
+        "landing_event_precision",
+        "landing_event_recall",
+        "contact_event_precision",
+        "contact_event_recall",
+        "duration_bias"
+      ],
+      "holdouts": [
+        "farm",
+        "season",
+        "camera_id"
+      ],
+      "target": "requires_expert_video_ground_truth"
+    },
+    {
+      "task": "pollen_delivery",
+      "primary_metrics": [
+        "pollen_count_MAE",
+        "conspecific_fraction_error",
+        "calibration"
+      ],
+      "holdouts": [
+        "farm",
+        "flower_batch"
+      ],
+      "target": "requires_direct_stigma_or_validated_pollen_assay"
+    },
+    {
+      "task": "plant_function",
+      "primary_metrics": [
+        "effect_estimate_error",
+        "interval_coverage",
+        "cluster_aware_outcome_calibration"
+      ],
+      "holdouts": [
+        "farm",
+        "season"
+      ],
+      "target": "requires_raceme_tree_farm_design_and_plant_outcomes"
+    },
+    {
+      "task": "operations",
+      "primary_metrics": [
+        "storage_reduction",
+        "energy_per_sensor_day",
+        "uptime",
+        "maintenance_hours",
+        "sensor_day_cost",
+        "human_review_minutes_per_1000_events"
+      ],
+      "holdouts": [
+        "deployment_site",
+        "season"
+      ],
+      "target": "storage_reduction_at_least_0.95_and_uptime_at_least_0.95_without_rare_taxon_recall_collapse"
+    }
+  ],
+  "negative_controls": [
+    "visitor_landing_does_not_assert_pollen_delivery",
+    "stigma_contact_does_not_assert_compatible_pollen",
+    "pollen_detection_does_not_assert_fertilization",
+    "missing_capture_does_not_assert_absence",
+    "machine_label_is_not_expert_verified",
+    "unseen_taxon_forces_abstention_or_unresolved",
+    "random_frame_split_is_rejected_for_burst_correlated_data",
+    "farm_level_effects_use_farm_as_cluster"
+  ],
+  "split_policy": {
+    "primary": [
+      "leave_one_farm_out",
+      "leave_one_season_out"
+    ],
+    "forbid": [
+      "random_frame_split_across_same_video_burst",
+      "random_raceme_split_across_same_farm_for_farm_level_claims"
+    ],
+    "calibration_set_separate": true,
+    "final_confirmatory_holdout_frozen_before_threshold_tuning": true
+  },
+  "targets_are_aspirational": true,
+  "field_results_available": false
+}
