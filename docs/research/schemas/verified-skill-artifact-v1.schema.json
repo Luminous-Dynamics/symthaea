@@ -180,7 +180,7 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "status": { "const": "qualified" } }, "required": ["status"] },
+          "if": { "properties": { "status": { "const": "Qualified" } }, "required": ["status"] },
           "then": { "properties": { "episode_count": { "minimum": 1 }, "held_out_task_families": { "minItems": 1 } }, "required": ["report_sha256", "independent_evaluator_id", "baseline_id"] }
         }
       ]
@@ -208,7 +208,7 @@
       "additionalProperties": false,
       "required": ["state", "freshness_status", "checked_at", "revocation_records"],
       "properties": {
-        "state": { "type": "string", "enum": ["proposed", "discovered", "candidate", "qualified", "restricted", "suspended", "retired"] },
+        "state": { "type": "string", "enum": ["Proposed", "Discovered", "Candidate", "Qualified", "Restricted", "Suspended", "Retired"] },
         "freshness_status": { "type": "string", "enum": ["current", "stale", "unknown"] },
         "checked_at": { "type": "string", "format": "date-time" },
         "revocation_records": {
@@ -230,7 +230,7 @@
       },
       "allOf": [
         {
-          "if": { "properties": { "state": { "const": "suspended" } }, "required": ["state"] },
+          "if": { "properties": { "state": { "const": "Suspended" } }, "required": ["state"] },
           "then": { "properties": { "revocation_records": { "minItems": 1 } } }
         },
         {
