@@ -1,38 +1,725 @@
 [
   {
-    "schema_version":"0.1.0","model_id":"causal-set-finite-cone-v0.1","domain":"spacetime","phenomenology_status":"not_claimed",
-    "nodes":[{"id":"event","description":"An element in a finite causal set."}],
-    "relations":[{"id":"precedes","from":"event","to":"event","semantics":"causal_precedence","ordering":"partially_ordered","properties":["irreflexive","transitive","acyclic"]}],
-    "rewrites":[{"id":"append-event","preconditions":["new event sampled inside the declared finite cone"],"effects":["append event and precedence relations"],"preserves":["causal-partial-order"],"commutation":"unknown","evidence_refs":[]}],
-    "invariants":[{"id":"causal-partial-order","claim":"Precedence is irreflexive, transitive and acyclic.","status":"finite_check","evidence_refs":["order-fixture-check"]}],
-    "observables":[{"id":"root-link-count","channel":"simulation","definition":"Count events whose open Alexandrov interval from the root is empty."}],
-    "interventions":[{"id":"density-change","target":"sprinkling-density","operation":"change Poisson intensity","outcomes":["root-link count changes","finite-size distribution changes"]}],
-    "translations":[],
-    "evidence":[{"id":"order-fixture-check","class":"finite_check","claim":"Frozen finite fixtures satisfy partial-order predicates.","status":"local_only"}],
-    "non_claims":["Coordinate time is not identical to causal order.","The finite sprinkling does not prove a continuum limit."]
+    "schema_version": "0.1.0",
+    "model_id": "causal-set-finite-cone-v0.1",
+    "domain": "spacetime",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "event",
+        "description": "An element in a finite causal set."
+      }
+    ],
+    "relations": [
+      {
+        "id": "precedes",
+        "from": "event",
+        "to": "event",
+        "semantics": "causal_precedence",
+        "ordering": "partially_ordered",
+        "properties": [
+          "irreflexive",
+          "transitive",
+          "acyclic"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "append-event",
+        "preconditions": [
+          "new event sampled inside the declared finite cone"
+        ],
+        "effects": [
+          "append event and precedence relations"
+        ],
+        "preserves": [
+          "causal-partial-order"
+        ],
+        "commutation": "unknown",
+        "evidence_refs": []
+      }
+    ],
+    "invariants": [
+      {
+        "id": "causal-partial-order",
+        "claim": "Precedence is irreflexive, transitive and acyclic.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "order-fixture-check"
+        ]
+      }
+    ],
+    "observables": [
+      {
+        "id": "root-link-count",
+        "channel": "simulation",
+        "definition": "Count events whose open Alexandrov interval from the root is empty."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "density-change",
+        "target": "sprinkling-density",
+        "operation": "change Poisson intensity",
+        "outcomes": [
+          "root-link count changes",
+          "finite-size distribution changes"
+        ]
+      }
+    ],
+    "translations": [],
+    "evidence": [
+      {
+        "id": "order-fixture-check",
+        "class": "finite_check",
+        "claim": "Frozen finite fixtures satisfy partial-order predicates.",
+        "status": "local_only"
+      }
+    ],
+    "non_claims": [
+      "Coordinate time is not identical to causal order.",
+      "The finite sprinkling does not prove a continuum limit."
+    ]
   },
   {
-    "schema_version":"0.1.0","model_id":"quantum-instrument-composition-v0.1","domain":"quantum_physics","phenomenology_status":"not_claimed",
-    "nodes":[{"id":"instrument","description":"An outcome-indexed completely positive map family."}],
-    "relations":[{"id":"sequential-composition","from":"instrument","to":"instrument","semantics":"tensor_composition","ordering":"ordered","properties":["completely_positive","trace_preserving_when_summed"]}],
-    "rewrites":[{"id":"compose-instruments","preconditions":["input/output spaces are compatible"],"effects":["compose outcome-indexed maps in explicit order"],"preserves":["complete-positivity","trace-preservation-when-summed"],"commutation":"unknown","evidence_refs":[]}],
-    "invariants":[{"id":"complete-positivity","claim":"Each operation is represented by a completely positive map.","status":"assumed","evidence_refs":[]},{"id":"trace-preservation-when-summed","claim":"The instrument is trace preserving when outcomes are summed.","status":"assumed","evidence_refs":[]},{"id":"no-signalling","claim":"Local outcome statistics satisfy the declared no-signalling condition under model assumptions.","status":"unknown","evidence_refs":[]}],
-    "observables":[{"id":"joint-outcome-probability","channel":"formal","definition":"Probability of a declared outcome sequence from a composed instrument."}],
-    "interventions":[{"id":"input-state-change","target":"preparation","operation":"replace input density operator","outcomes":["joint outcome distribution changes","joint outcome distribution remains invariant"]}],
-    "translations":[],
-    "evidence":[{"id":"process-vocabulary","class":"definition","claim":"This is process-level vocabulary only; no quantum reconstruction is claimed.","status":"verified"}],
-    "non_claims":["This schema does not derive Hilbert space, Born's rule or the Standard Model.","Entanglement does not by itself establish spacetime emergence."]
+    "schema_version": "0.1.0",
+    "model_id": "quantum-instrument-composition-v0.1",
+    "domain": "quantum_physics",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "instrument",
+        "description": "An outcome-indexed completely positive map family."
+      }
+    ],
+    "relations": [
+      {
+        "id": "sequential-composition",
+        "from": "instrument",
+        "to": "instrument",
+        "semantics": "tensor_composition",
+        "ordering": "ordered",
+        "properties": [
+          "completely_positive",
+          "trace_preserving_when_summed"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "compose-instruments",
+        "preconditions": [
+          "input/output spaces are compatible"
+        ],
+        "effects": [
+          "compose outcome-indexed maps in explicit order"
+        ],
+        "preserves": [
+          "complete-positivity",
+          "trace-preservation-when-summed"
+        ],
+        "commutation": "unknown",
+        "evidence_refs": []
+      }
+    ],
+    "invariants": [
+      {
+        "id": "complete-positivity",
+        "claim": "Each operation is represented by a completely positive map.",
+        "status": "assumed",
+        "evidence_refs": []
+      },
+      {
+        "id": "trace-preservation-when-summed",
+        "claim": "The instrument is trace preserving when outcomes are summed.",
+        "status": "assumed",
+        "evidence_refs": []
+      },
+      {
+        "id": "no-signalling",
+        "claim": "Local outcome statistics satisfy the declared no-signalling condition under model assumptions.",
+        "status": "unknown",
+        "evidence_refs": []
+      }
+    ],
+    "observables": [
+      {
+        "id": "joint-outcome-probability",
+        "channel": "formal",
+        "definition": "Probability of a declared outcome sequence from a composed instrument."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "input-state-change",
+        "target": "preparation",
+        "operation": "replace input density operator",
+        "outcomes": [
+          "joint outcome distribution changes",
+          "joint outcome distribution remains invariant"
+        ]
+      }
+    ],
+    "translations": [],
+    "evidence": [
+      {
+        "id": "process-vocabulary",
+        "class": "definition",
+        "claim": "This is process-level vocabulary only; no quantum reconstruction is claimed.",
+        "status": "verified"
+      }
+    ],
+    "non_claims": [
+      "This schema does not derive Hilbert space, Born's rule or the Standard Model.",
+      "Entanglement does not by itself establish spacetime emergence."
+    ]
   },
   {
-    "schema_version":"0.1.0","model_id":"bounded-observer-state-v0.1","domain":"cognitive","phenomenology_status":"not_claimed",
-    "nodes":[{"id":"observer-state","description":"Task-conditioned predictive state."},{"id":"memory-record","description":"Versioned memory record with provenance."}],
-    "relations":[{"id":"memory-dependency","from":"observer-state","to":"memory-record","semantics":"memory_dependency","ordering":"ordered","properties":["source-linked"]}],
-    "rewrites":[{"id":"update-state","preconditions":["admitted observation has a valid source"],"effects":["produce updated predictive state"],"preserves":["evidence-separation"],"commutation":"unknown","evidence_refs":[]}],
-    "invariants":[{"id":"evidence-separation","claim":"Inferred belief is not relabelled as verified observation.","status":"assumed","evidence_refs":[]}],
-    "observables":[{"id":"heldout-score","channel":"behavioral_measurement","definition":"Proper score on held-out task outcomes."}],
-    "interventions":[{"id":"memory-ablation","target":"memory-record","operation":"remove or delay selected memory","outcomes":["prediction degrades","no measurable change","abstention"]}],
-    "translations":[{"id":"order-to-memory-skeleton","target_model":"causal-set-finite-cone-v0.1","scope":"structural","preserves":["typed-graph","rewrite-adjacency"],"does_not_preserve":["physical-causal-meaning","spacetime-metric","subjective-experience"],"evidence_refs":[]}],
-    "evidence":[{"id":"observer-contract","class":"definition","claim":"The model separates task-conditioned predictive state from source-admitted observations.","status":"verified"}],
-    "non_claims":["Predictive sufficiency is not consciousness.","The structural mapping does not preserve physical or phenomenal semantics."]
+    "schema_version": "0.1.0",
+    "model_id": "bounded-observer-state-v0.1",
+    "domain": "cognitive",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "observer-state",
+        "description": "Task-conditioned predictive state."
+      },
+      {
+        "id": "memory-record",
+        "description": "Versioned memory record with provenance."
+      }
+    ],
+    "relations": [
+      {
+        "id": "memory-dependency",
+        "from": "observer-state",
+        "to": "memory-record",
+        "semantics": "memory_dependency",
+        "ordering": "ordered",
+        "properties": [
+          "source-linked"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "update-state",
+        "preconditions": [
+          "admitted observation has a valid source"
+        ],
+        "effects": [
+          "produce updated predictive state"
+        ],
+        "preserves": [
+          "evidence-separation"
+        ],
+        "commutation": "unknown",
+        "evidence_refs": []
+      }
+    ],
+    "invariants": [
+      {
+        "id": "evidence-separation",
+        "claim": "Inferred belief is not relabelled as verified observation.",
+        "status": "assumed",
+        "evidence_refs": []
+      }
+    ],
+    "observables": [
+      {
+        "id": "heldout-score",
+        "channel": "behavioral_measurement",
+        "definition": "Proper score on held-out task outcomes."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "memory-ablation",
+        "target": "memory-record",
+        "operation": "remove or delay selected memory",
+        "outcomes": [
+          "prediction degrades",
+          "no measurable change",
+          "abstention"
+        ]
+      }
+    ],
+    "translations": [
+      {
+        "id": "order-to-memory-skeleton",
+        "target_model": "causal-set-finite-cone-v0.1",
+        "scope": "structural",
+        "preserves": [
+          "typed-graph",
+          "rewrite-adjacency"
+        ],
+        "does_not_preserve": [
+          "physical-causal-meaning",
+          "spacetime-metric",
+          "subjective-experience"
+        ],
+        "evidence_refs": []
+      }
+    ],
+    "evidence": [
+      {
+        "id": "observer-contract",
+        "class": "definition",
+        "claim": "The model separates task-conditioned predictive state from source-admitted observations.",
+        "status": "verified"
+      }
+    ],
+    "non_claims": [
+      "Predictive sufficiency is not consciousness.",
+      "The structural mapping does not preserve physical or phenomenal semantics."
+    ]
+  },
+  {
+    "schema_version": "0.1.0",
+    "model_id": "shared-grammar-reference-v0.1",
+    "domain": "formal_system",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "grammar",
+        "description": "A finite candidate operator grammar with declared production vocabulary and code length."
+      },
+      {
+        "id": "production",
+        "description": "A typed production rule admitted by the declared grammar."
+      },
+      {
+        "id": "world",
+        "description": "A synthetic world with observed input/output behavior."
+      },
+      {
+        "id": "observation",
+        "description": "A finite observation tuple supplied to the inference interface."
+      }
+    ],
+    "relations": [
+      {
+        "id": "grammar-produces",
+        "from": "grammar",
+        "to": "production",
+        "semantics": "grammar_derivation",
+        "ordering": "partially_ordered",
+        "properties": [
+          "production-membership",
+          "declared-code-cost"
+        ]
+      },
+      {
+        "id": "world-instantiates",
+        "from": "world",
+        "to": "grammar",
+        "semantics": "world_instantiation",
+        "ordering": "unordered",
+        "properties": [
+          "candidate-support",
+          "shared-or-heterogeneous"
+        ]
+      },
+      {
+        "id": "world-observed-as",
+        "from": "world",
+        "to": "observation",
+        "semantics": "observation",
+        "ordering": "ordered",
+        "properties": [
+          "inputs",
+          "outputs",
+          "split-label"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "apply-shared-production",
+        "preconditions": [
+          "production is in the selected grammar",
+          "input types satisfy the production"
+        ],
+        "effects": [
+          "derive a world-level expression from the shared production"
+        ],
+        "preserves": [
+          "declared-production-support"
+        ],
+        "commutation": "unknown",
+        "evidence_refs": [
+          "shared-grammar-reference-controls"
+        ]
+      },
+      {
+        "id": "abstain-on-nonidentifiability",
+        "preconditions": [
+          "multiple behaviorally distinct candidates remain on the declared audit domain"
+        ],
+        "effects": [
+          "return non-identifiable status"
+        ],
+        "preserves": [
+          "candidate-set-completeness"
+        ],
+        "commutation": "not_applicable",
+        "evidence_refs": [
+          "shared-grammar-reference-controls"
+        ]
+      }
+    ],
+    "invariants": [
+      {
+        "id": "declared-production-support",
+        "claim": "Every returned world expression uses only productions in the declared candidate grammar.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "shared-grammar-reference-controls"
+        ]
+      },
+      {
+        "id": "candidate-set-completeness",
+        "claim": "The finite reference does not select an arbitrary singleton when distinct behaviors remain observationally equivalent on its declared audit domain.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "shared-grammar-reference-controls"
+        ]
+      }
+    ],
+    "observables": [
+      {
+        "id": "heldout-composition",
+        "channel": "simulation",
+        "definition": "Exact prediction agreement on held-out input points after training only on observation tasks."
+      },
+      {
+        "id": "grammar-compression",
+        "channel": "formal",
+        "definition": "Declared synthetic description-length difference between one common grammar and independent per-world descriptions."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "variable-relabel",
+        "target": "input-variable-names",
+        "operation": "apply a bijection to variable labels and transform observations consistently",
+        "outcomes": [
+          "grammar selection remains invariant",
+          "grammar selection changes and the invariance test fails"
+        ]
+      },
+      {
+        "id": "world-order-permutation",
+        "target": "training-world-order",
+        "operation": "permute the order of training observation tasks",
+        "outcomes": [
+          "grammar selection remains invariant",
+          "grammar selection changes and the invariance test fails"
+        ]
+      }
+    ],
+    "translations": [],
+    "evidence": [
+      {
+        "id": "shared-grammar-reference-controls",
+        "class": "finite_check",
+        "claim": "The public exact-rational reference covers shared, heterogeneous, non-identifiable, candidate-support and held-out-composition controls; it is not a sealed benchmark.",
+        "status": "local_only",
+        "preregistered": false
+      }
+    ],
+    "non_claims": [
+      "The finite operator grammar is not evidence that physical reality is literally a grammar.",
+      "Public source-visible fixtures do not provide a sealed or contamination-resistant evaluation.",
+      "A grammar compression advantage is not an empirical physical law or a continuum-limit result."
+    ]
+  },
+  {
+    "schema_version": "0.1.0",
+    "model_id": "chain-theory-qutrit-qubit-finite-reference-v0.1",
+    "domain": "quantum_physics",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "qutrit-factor",
+        "description": "A three-dimensional factor in the finite matrix construction."
+      },
+      {
+        "id": "qubit-factor",
+        "description": "A two-dimensional factor in the finite matrix construction."
+      },
+      {
+        "id": "link-record",
+        "description": "An author-defined finite qutrit-qubit product/sector record."
+      },
+      {
+        "id": "readout",
+        "description": "A finite algebraic weighted readout computed from the declared records."
+      }
+    ],
+    "relations": [
+      {
+        "id": "qutrit-qubit-composite",
+        "from": "qutrit-factor",
+        "to": "qubit-factor",
+        "semantics": "tensor_composition",
+        "ordering": "ordered",
+        "properties": [
+          "finite-dimensional",
+          "factor-order-declared"
+        ]
+      },
+      {
+        "id": "record-contributes-to-readout",
+        "from": "link-record",
+        "to": "readout",
+        "semantics": "observation",
+        "ordering": "ordered",
+        "properties": [
+          "finite-record-weight",
+          "algebraic-sum"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "enumerate-finite-link-records",
+        "preconditions": [
+          "the stated finite qutrit/qubit bases and record-selection rules are frozen"
+        ],
+        "effects": [
+          "enumerate product and exchange-sector records",
+          "compute exact integer/rational weights"
+        ],
+        "preserves": [
+          "finite-record-count-and-weight-ledger"
+        ],
+        "commutation": "unknown",
+        "evidence_refs": [
+          "chain-alpha-independent-reconstruction"
+        ]
+      },
+      {
+        "id": "evaluate-algebraic-readout",
+        "preconditions": [
+          "all admitted record weights and algebraic definitions are fixed"
+        ],
+        "effects": [
+          "evaluate the exact finite algebraic candidate"
+        ],
+        "preserves": [
+          "exact-arithmetic-result"
+        ],
+        "commutation": "not_applicable",
+        "evidence_refs": [
+          "chain-alpha-independent-reconstruction"
+        ]
+      }
+    ],
+    "invariants": [
+      {
+        "id": "finite-record-count-and-weight-ledger",
+        "claim": "The independently implemented finite construction reproduces the declared record counts and weights under the audited definitions.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "chain-alpha-independent-reconstruction"
+        ]
+      },
+      {
+        "id": "exact-arithmetic-result",
+        "claim": "The finite algebraic expression is evaluated exactly from the stated definitions; its physical identification remains separate.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "chain-alpha-independent-reconstruction"
+        ]
+      }
+    ],
+    "observables": [
+      {
+        "id": "finite-readout-candidate",
+        "channel": "formal",
+        "definition": "The exact algebraic readout computed from the declared finite record/weight construction."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "sector-choice-sensitivity",
+        "target": "finite-record-selection",
+        "operation": "substitute the explicitly declared alternative sector/readout conventions from the S9 sensitivity set",
+        "outcomes": [
+          "candidate readout is invariant",
+          "candidate readout changes under the admitted alternative"
+        ]
+      }
+    ],
+    "translations": [],
+    "evidence": [
+      {
+        "id": "chain-alpha-independent-reconstruction",
+        "class": "finite_check",
+        "claim": "Independent finite matrix reconstruction and S9 sensitivity audit; does not establish the photon identification or fine-structure physical interpretation.",
+        "status": "local_only",
+        "preregistered": false
+      }
+    ],
+    "non_claims": [
+      "The identification of this qutrit-qubit link with the photon is conjectural, not a consequence of this finite record computation.",
+      "The equality of the algebraic candidate with the Thomson-limit fine-structure constant is not established by the finite calculation.",
+      "The construction does not provide a momentum-transfer propagator or an independently validated scattering prediction.",
+      "A finite record-count or algebraic identity is not a continuum spacetime or gravity derivation."
+    ]
+  },
+  {
+    "schema_version": "0.1.0",
+    "model_id": "quantum-bell-state-exact-witness-v0.1",
+    "domain": "quantum_physics",
+    "phenomenology_status": "not_claimed",
+    "nodes": [
+      {
+        "id": "bell-state",
+        "description": "The two-qubit Bell state (|00>+|11>)/sqrt(2)."
+      },
+      {
+        "id": "alice-observable",
+        "description": "Alice's declared Hermitian dichotomic observables Z and X."
+      },
+      {
+        "id": "bob-observable",
+        "description": "Bob's declared Hermitian dichotomic observables (Z+X)/sqrt(2) and (Z-X)/sqrt(2)."
+      },
+      {
+        "id": "joint-outcome",
+        "description": "A finite joint outcome probability for a declared setting pair."
+      }
+    ],
+    "relations": [
+      {
+        "id": "bell-measurement-composition",
+        "from": "bell-state",
+        "to": "alice-observable",
+        "semantics": "tensor_composition",
+        "ordering": "ordered",
+        "properties": [
+          "finite-two-qubit-state",
+          "declared-local-measurement"
+        ]
+      },
+      {
+        "id": "joint-outcome-generated",
+        "from": "alice-observable",
+        "to": "joint-outcome",
+        "semantics": "observation",
+        "ordering": "ordered",
+        "properties": [
+          "exact-q-sqrt-2-probability",
+          "normalization",
+          "no-signalling"
+        ]
+      }
+    ],
+    "rewrites": [
+      {
+        "id": "evaluate-bell-joint-probability",
+        "preconditions": [
+          "the Bell state and local observables are fixed"
+        ],
+        "effects": [
+          "compute the full exact joint outcome table in Q(sqrt(2))"
+        ],
+        "preserves": [
+          "joint-probability-normalization",
+          "local-no-signalling",
+          "dichotomic-observable-algebra"
+        ],
+        "commutation": "not_applicable",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      },
+      {
+        "id": "compute-chsh-witness",
+        "preconditions": [
+          "the four setting-pair correlators are computed from the joint table"
+        ],
+        "effects": [
+          "compute CHSH=2*sqrt(2) exactly"
+        ],
+        "preserves": [
+          "tsirelson-bound-attainment-under-declared-assumptions"
+        ],
+        "commutation": "not_applicable",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      }
+    ],
+    "invariants": [
+      {
+        "id": "joint-probability-normalization",
+        "claim": "The four joint outcome probabilities sum to one for every input-setting pair.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      },
+      {
+        "id": "local-no-signalling",
+        "claim": "Alice's and Bob's marginals are independent of the remote setting in the declared Bell-state experiment.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      },
+      {
+        "id": "dichotomic-observable-algebra",
+        "claim": "Each declared local observable is Hermitian and squares to identity.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      },
+      {
+        "id": "tsirelson-bound-attainment-under-declared-assumptions",
+        "claim": "The finite Bell-state witness attains 2*sqrt(2); the operator-norm upper bound holds under Hermitian dichotomic observables on separate tensor factors.",
+        "status": "finite_check",
+        "evidence_refs": [
+          "bell-q-sqrt-2-witness"
+        ]
+      }
+    ],
+    "observables": [
+      {
+        "id": "chsh-value",
+        "channel": "formal",
+        "definition": "The exact CHSH value computed from the full Q(sqrt(2)) outcome table."
+      }
+    ],
+    "interventions": [
+      {
+        "id": "local-setting-change",
+        "target": "alice-or-bob-input-setting",
+        "operation": "change one local measurement setting while holding the remote setting fixed",
+        "outcomes": [
+          "local marginal remains invariant",
+          "no-signalling control fails"
+        ]
+      }
+    ],
+    "translations": [],
+    "evidence": [
+      {
+        "id": "bell-q-sqrt-2-witness",
+        "class": "finite_check",
+        "claim": "Exact finite-dimensional Bell-state construction, normalized outcome table, no-signalling and CHSH=2*sqrt(2); not a full GPT reconstruction.",
+        "status": "local_only",
+        "preregistered": false
+      }
+    ],
+    "non_claims": [
+      "The Bell-state witness does not uniquely reconstruct complex quantum theory.",
+      "A finite CHSH calculation does not establish quantum gravity or a spacetime ontology.",
+      "This witness is mathematical and finite; experimental apparatus and physical measurements are outside this fixture."
+    ]
   }
 ]
