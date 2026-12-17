@@ -116,6 +116,23 @@ class DiscoveryPairInvariantTests(unittest.TestCase):
             validate_pair(episode, receipt, episode_bytes),
         )
 
+
+    def test_pass_requires_independent_replay_or_explicit_ineligibility(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        receipt["independent_replay"]["status"] = "pending"
+        self.assertIn(
+            "PASS requires independent replay to be passed or explicitly not_eligible",
+            validate_pair(episode, receipt, episode_bytes),
+        )
+
+    def test_pass_requires_accepted_or_not_applicable_adjudication(self) -> None:
+        episode, receipt, episode_bytes = bound_pair()
+        receipt["scientific_adjudication"]["status"] = "inconclusive"
+        self.assertIn(
+            "PASS requires scientific adjudication accepted or explicitly not_applicable",
+            validate_pair(episode, receipt, episode_bytes),
+        )
+
     def test_timeout_requires_timeout_disposition(self) -> None:
         episode, receipt, episode_bytes = bound_pair()
         receipt["execution"]["status"] = "timeout"
