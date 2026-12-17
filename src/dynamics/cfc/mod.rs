@@ -31,6 +31,10 @@ pub mod weight_program_adapter;
 #[path = "tests.rs"]
 mod tests;
 
+#[cfg(test)]
+#[path = "weight_program_orbit_tests.rs"]
+mod weight_program_orbit_tests;
+
 // Re-export all public API from submodules
 
 // Types, config, and utilities
