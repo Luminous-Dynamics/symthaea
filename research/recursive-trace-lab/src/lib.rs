@@ -4,6 +4,8 @@
 //! optimization objectives, and visualizations are deliberately separate so
 //! that mathematical trace semantics cannot be changed by a UI or agent layer.
 
+pub mod approximate;
+
 use std::collections::{HashSet, VecDeque};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
