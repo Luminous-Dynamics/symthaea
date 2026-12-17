@@ -288,3 +288,26 @@ This checks a finite randomized set of examples of the composition contract.
 It does not prove that unrelated RTL abstraction certificates may be added.
 The composed kernels must share compatible typed state maps and outcome
 metrics; see HANDOFF_COMPOSITION.md.
+
+
+## 19. Destination-resolved first-return tail oracle
+
+The return-time API now reports tail_destination_probabilities in addition
+to its scalar survival tail. For each visible start and destination, the
+late mass is the exact trace transition probability minus the explicit
+finite-horizon joint destination/time mass.
+
+The independent Fraction oracle
+scripts/verify_return_time_tail.py checks 2,000 seeded transient-hidden
+kernels, all visible starts and return destinations, and horizons 1, 2, 4,
+and 7.
+
+Observed output:
+- PASS: 2,000 exact-rational transient-hidden kernels
+- PASS: all visible starts/destinations; horizons 1, 2, 4, 7
+- PASS: destination-resolved late-return mass equals exact trace residual
+- checked base-state instances: 7,878
+- seed = 0x7A11D357
+
+This test is an exact mathematical oracle for the return PMF/tail identity;
+it does not compile or execute the Rust implementation.
