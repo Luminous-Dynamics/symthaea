@@ -1,0 +1,6 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-PAW-STORAGE-001",
+  "changed_paths": [
+    "paw.storage_protocol"
+  ]
+}
