@@ -23,6 +23,10 @@ The canonicalization path checks that the existing functional-signature alignmen
 5. Raw-coordinate reuse: apply offset 0 without transport; correct only when the permutation fixes unit 0.
 6. Seeded random matched-sparsity control: one tau coordinate and the same absolute delta, chosen by a deterministic hash-derived random stream.
 
+## Group-action integrity
+
+A second test checks the transformation itself, independently of the WSP edit: all 24 permutations followed by their inverses must recover the exact source parameter fingerprint, and all 24×24 ordered permutation pairs must compose to the same fingerprint as their explicitly composed permutation. This validates identity/inverse/composition behavior for the implemented S4 action across the complete typed CfC parameter groups.
+
 ## Frozen fixture and criteria
 
 - Genesis-seeded CfC; input/output width 2; hidden width 4; one layer; no backbone, residual or bidirectionality; online learning disabled.
@@ -30,6 +34,7 @@ The canonicalization path checks that the existing functional-signature alignmen
 - Six fixed input/elapsed-time probes and identical reset/forward semantics across arms.
 - Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest. Probe/evidence receipt IDs bind the source/candidate pair, probe corpus and permutation map; controls reuse the candidate receipt.
 - Pre-edit function-equivalence is explicitly checked for every permuted model against the source baseline before any WSP edit is materialized.
+- Group action: 24/24 inverse recoveries and 576/576 composition checks must match exact parameter fingerprints.
 - Pre-edit permutation output error < 5e-6 for all 24 transformations.
 - Transported edit output error < 5e-6 for all 24 transformations. Canonicalize-then-edit output error < 5e-6 for all 23 non-identity transformations; the identity element is already canonical and is tested by direct edit.
 - Raw-coordinate arm runs on all 18 transformations that move source coordinate 0; at least 12 must be non-equivalent.
@@ -42,3 +47,5 @@ This is an exact small-orbit metamorphic test, not a performance or SOTA benchma
 
 
 Machine-readable contract: `docs/research/wsp-s4-permutation-orbit-v1.json`. Its status is `protocol_registered_exact_head_execution_pending`; the JSON is a protocol contract, not an execution receipt.
+
+The machine-readable JSON contract now records the 24 inverse-recovery and 576 composition checks separately from the function/edit orbit checks.
