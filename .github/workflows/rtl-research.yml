@@ -85,3 +85,9 @@ jobs:
 
       - name: Verify typed certificate composition contracts
         run: python research/recursive-trace-lab/scripts/verify_typed_certificate_composition.py
+
+      - name: Verify exact row-wise TV receipts
+        run: python research/recursive-trace-lab/scripts/verify_exact_tv_receipts.py
+
+      - name: Verify simultaneous Weissman TV receipts
+        run: python research/recursive-trace-lab/scripts/verify_weissman_tv_receipt.py
