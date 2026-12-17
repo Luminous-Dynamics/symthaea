@@ -592,8 +592,10 @@ mod tests {
             ..Default::default()
         };
         let artwork = create_artwork(&config, &rich_snapshot(), 7);
-        let mut context = receipt::RasterReceiptContext::default();
-        context.scene_sha256 = Some("f".repeat(64));
+        let context = receipt::RasterReceiptContext {
+            scene_sha256: Some("f".repeat(64)),
+            ..Default::default()
+        };
 
         let result = see_with_receipt(
             &artwork.scene,
