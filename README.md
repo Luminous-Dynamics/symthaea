@@ -121,7 +121,7 @@ XOR binding — the core HDC operation — is native field addition in binary to
 
 | Paper | Venue | Status |
 |-------|-------|--------|
-| [**Binary-Field STARKs for HDC**](papers/binius-hdc/) | IEEE S&P 2027 | Submission-ready (v5) |
+| [**Binary-Field STARKs for HDC**](papers/theory-foundations/binius-hdc/) | IEEE S&P 2027 | Submission-ready (v5) |
 | [CfC Temporal Proofs](papers/cfc-zkp/) | NeurIPS workshop | 3-page draft |
 | [Triple-Stack FL](papers/triple-stack-fl/) | PoPETs | 3-page draft |
 | HAI: Hyperdimensional Active Inference | PLoS Comp Bio | Manuscript complete |
