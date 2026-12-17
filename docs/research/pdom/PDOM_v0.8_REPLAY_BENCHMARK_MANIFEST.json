@@ -1,0 +1,76 @@
+{
+  "manifest_id": "org.luminousdynamics.pdom.event-quality-and-replay",
+  "version": "0.8.1",
+  "status": "frozen_synthetic_quality_and_receipt_replay_cases",
+  "claim_ceiling": "Deterministic consistency with the local adapter and declared source quality only; no source authenticity, sensor health, independent conversion validation, metrological traceability, physical process or qualification claim.",
+  "cases": [
+    {
+      "id": "good_source_state_explicit_for_both_profiles",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"
+    },
+    {
+      "id": "degraded_state_preserved_and_blocked",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "stale_state_preserved_and_blocked",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "invalid_state_preserved_and_blocked",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "alarm_state_preserved_and_blocked",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "unknown_native_status_code_not_promoted_to_good",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "missing_quality_context_fails_normalization",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "malformed_quality_code_map_rejected",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "receipt_source_quality_state_promotion_rejected",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "per_reading_quality_state_promotion_rejected",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "v01_receipt_quality_explicitly_not_assessed",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED_WITH_WARNING"
+    },
+    {
+      "id": "profile_and_receipt_schemas_valid",
+      "expected": "PASS"
+    },
+    {
+      "id": "converted_numeric_value_tamper_detected_after_receipt_rehash",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "controller_identity_tamper_detected_after_receipt_rehash",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "source_trace_mutation_detected",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "adapter_profile_mutation_detected",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "projection_replay_deterministic",
+      "expected": "PASS"
+    }
+  ]
+}
