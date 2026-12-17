@@ -8,15 +8,9 @@
 
 Pinned author source: [Chain Theory commit a28db8998bce5bd5ef11195c05f13c86cd9dac5c](https://github.com/physical-superintelligence/chain-theory/tree/a28db8998bce5bd5ef11195c05f13c86cd9dac5c), Supplement S9 in papers/alpha/supplement.tex.
 
-Each S9 formula is represented as an exact four-coefficient radical tuple:
-a + b√2 + c√3 + d√6, with its printed denominator. The inverse is evaluated using Python Decimal at 90-digit precision. Every published S9 row is retained; the two author-marked “not evaluated” alternatives remain null and are not imputed.
+Each S9 formula is represented as an exact four-coefficient radical tuple a + b√2 + c√3 + d√6, with its printed denominator. The inverse is evaluated using Python Decimal at 90-digit precision. Every published S9 row is retained; the two author-marked “not evaluated” alternatives remain null and are not imputed.
 
-For each evaluated alternative, the report computes:
-1. its inverse-alpha candidate;
-2. percentage change relative to the selected convention;
-3. signed residual and standardized residual against the central value and quoted uncertainty of each paper-cited measurement.
-
-The residuals are descriptive one-input-at-a-time comparisons. They are not combined into a likelihood, posterior probability or model score.
+For each evaluated alternative, the report computes its inverse-alpha candidate, percentage change relative to the selected convention, and signed/standardized residual against each paper-cited measurement. Residuals are descriptive one-input-at-a-time comparisons; they are not combined into a likelihood, posterior probability or model score.
 
 ## Results
 
@@ -41,16 +35,15 @@ The residuals are descriptive one-input-at-a-time comparisons. They are not comb
 | Two (2,3) reads at shared qubit with unread (2,3) link | Not evaluated by author | — |
 | Other configurations in the configuration table | Not evaluated by author | — |
 
-The paper notes that two variants are within 1% of the selected *model output*: ends swapped (−0.833184%) and commutator records survive X only (+0.957332%). This says only that those convention changes move the computed number modestly relative to the selected formula.
+The paper notes two variants within 1% of the selected *model output*: ends swapped (−0.833184%) and commutator records survive X only (+0.957332%). This says only that those convention changes move the computed number modestly relative to the selected formula.
 
-It does **not** mean they also match experiment. Their inverse values are about 135.8942 and 138.3479, respectively. Against the paper-cited direct measurements, their residuals range from tens to over one hundred million quoted standard uncertainties. The nearest selected candidate has the paper's quoted residuals: +1.571σ (electron g−2), −1.494σ (Rb recoil), +5.317σ (Cs recoil). CODATA 2022 is +0.598σ, but it is an adjusted recommended value, not an independent experiment alongside the inputs.
+It does **not** mean they also match experiment. Their inverse values are about 135.8942 and 138.3479. Against the paper-cited direct measurements, their residuals range from tens to over one hundred million quoted standard uncertainties. The selected candidate has the paper's quoted residuals: +1.571σ (electron g−2), −1.494σ (Rb recoil), +5.317σ (Cs recoil). CODATA 2022 is +0.598σ, but it is an adjusted recommended value, not an independent experiment alongside the inputs.
 
 ## Interpretation
 
-The S9 table itself supplies the author's reasons for excluding each alternative (end rule, shared-qudit rule, record-sign condition, two-point/readout definition, or charge normalization). This audit preserves those reasons but does not independently prove every axiom-to-rule bridge.
+The S9 table supplies the author's reasons for excluding each alternative (end rule, shared-qudit rule, record-sign condition, two-point/readout definition, or charge normalization). This audit preserves those reasons but does not independently prove every axiom-to-rule bridge.
 
 Two distinct questions must not be conflated:
-
 - **Internal convention sensitivity:** how much does the finite model's output move when one of the listed rules is changed?
 - **Empirical adequacy:** how does that changed output compare with measured alpha values and their uncertainties?
 
@@ -69,9 +62,8 @@ Local standard-library validation:
 Local working-copy SHA-256:
 - s9_sensitivity.py: 6a6299299315276c0bc572b5fcbafdebe97c4256dae9dc18c6923dcdfc17cf23
 - test_s9_sensitivity.py: 90f5ab0dca2d3694424a4064370da4ebe39d4565cf568f7e1208a3f6e8980359
-- s9-sensitivity-result.json: 0d6a8b936028e8daf38a6ab80c51681ce1126cfa2bcf1430d9dfcf59ae11c0d8
 
-These checks were run on the local working-copy files. Exact branch CI is still a separate qualification gate.
+Exact branch CI remains a separate qualification gate.
 
 ## Next gates
 

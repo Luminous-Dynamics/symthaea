@@ -20,17 +20,22 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run standard-library reference tests
+      - name: Run independent matrix and S9 sensitivity tests
         working-directory: tools/chain_alpha_reference
-        run: python -m unittest -v test_chain_alpha_independent.py
+        run: python -m unittest -v test_chain_alpha_independent.py test_s9_sensitivity.py
       - name: Compile reference package
         working-directory: tools/chain_alpha_reference
         run: python -m compileall -q .
-      - name: Emit machine-readable result
+      - name: Emit independent matrix reconstruction
         working-directory: tools/chain_alpha_reference
         run: python chain_alpha_independent.py --out independent-result.json
-      - name: Upload exact result
+      - name: Emit Supplement S9 sensitivity receipt
+        working-directory: tools/chain_alpha_reference
+        run: python s9_sensitivity.py --out s9-sensitivity-result.json
+      - name: Upload exact reference results
         uses: actions/upload-artifact@v4
         with:
-          name: chain-alpha-independent-result
-          path: tools/chain_alpha_reference/independent-result.json
+          name: chain-alpha-independent-results
+          path: |
+            tools/chain_alpha_reference/independent-result.json
+            tools/chain_alpha_reference/s9-sensitivity-result.json
