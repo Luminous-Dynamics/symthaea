@@ -77,7 +77,7 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         index_bytes = index_path.read_bytes()
         index_digest = hashlib.sha256(index_bytes).hexdigest()
         if expected_index_sha256 is not None:
-            if not SHA256_RE.fullmatch(expected_index_sha256):
+            if not isinstance(expected_index_sha256, str) or not SHA256_RE.fullmatch(expected_index_sha256):
                 return {"disposition": "REJECTED", "reasons": ["expected_index_sha256_invalid"], "files_verified": 0}
             if index_digest.lower() != expected_index_sha256.lower():
                 return {"disposition": "REJECTED", "reasons": ["index_digest_pin_mismatch"], "files_verified": 0, "index_sha256": index_digest}
@@ -100,7 +100,8 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         rejected.append("unsupported_bundle_schema_version")
     if not _nonempty(index.get("bundle_id")):
         rejected.append("bundle_id_must_be_nonempty")
-    if index.get("claim_ceiling") not in {"structural_only", "feasibility", "descriptive", "comparative", "external_replication"}:
+    valid_claim_ceilings = {"structural_only", "feasibility", "descriptive", "comparative", "external_replication"}
+    if not isinstance(index.get("claim_ceiling"), str) or index.get("claim_ceiling") not in valid_claim_ceilings:
         rejected.append("claim_ceiling_invalid")
     artifacts = index.get("artifacts")
     required_ids = index.get("required_artifact_ids")
@@ -111,9 +112,13 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
     if not isinstance(required_ids, list) or any(not _nonempty(x) for x in required_ids):
         rejected.append("required_artifact_ids_must_be_nonempty_string_array")
         required_ids = []
-    if not isinstance(required_roles, list) or any(x not in VALID_ROLES for x in required_roles):
+    if not isinstance(required_roles, list) or any(not isinstance(x, str) or x not in VALID_ROLES for x in required_roles):
         rejected.append("required_roles_invalid")
         required_roles = []
+    if len(required_ids) != len(set(required_ids)):
+        rejected.append("required_artifact_ids_duplicated")
+    if len(required_roles) != len(set(required_roles)):
+        rejected.append("required_roles_duplicated")
 
     by_id: dict[str, dict[str, Any]] = {}
     seen_paths: dict[str, str] = {}
@@ -132,7 +137,7 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         role = artifact.get("role")
         if not _nonempty(artifact.get("media_type")):
             rejected.append(f"artifact_{aid}_media_type_missing")
-        if role not in VALID_ROLES:
+        if not isinstance(role, str) or role not in VALID_ROLES:
             rejected.append(f"artifact_{aid}_role_invalid")
         path = artifact.get("path")
         if _nonempty(path):
@@ -140,7 +145,8 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
                 rejected.append(f"duplicate_artifact_path:{path}")
             else:
                 seen_paths[path] = aid
-        if not SHA256_RE.fullmatch(artifact.get("sha256", "")):
+        artifact_digest = artifact.get("sha256", "")
+        if not isinstance(artifact_digest, str) or not SHA256_RE.fullmatch(artifact_digest):
             rejected.append(f"artifact_{aid}_sha256_invalid")
         try:
             _parse_aware_datetime(artifact.get("created_at"), f"artifact_{aid}_created_at")
@@ -149,6 +155,8 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
         parents = artifact.get("parent_artifact_ids", [])
         if not isinstance(parents, list) or any(not _nonempty(p) for p in parents):
             rejected.append(f"artifact_{aid}_parents_invalid")
+        elif len(parents) != len(set(parents)):
+            rejected.append(f"artifact_{aid}_parents_duplicated")
 
     if rejected:
         return {"disposition": "REJECTED", "reasons": sorted(set(rejected)), "files_verified": 0}
@@ -171,27 +179,23 @@ def audit_bundle(index_path: Path, bundle_root: Path, expected_index_sha256: str
             if parent not in by_id:
                 blocked.append(f"artifact_parent_reference_missing:{aid}:{parent}")
 
-    visiting: set[str] = set()
-    visited: set[str] = set()
-    cycle_found = False
-
-    def visit(node: str) -> None:
-        nonlocal cycle_found
-        if node in visiting:
-            cycle_found = True
-            return
-        if node in visited:
-            return
-        visiting.add(node)
-        for parent in graph.get(node, []):
+    # Iterative Kahn traversal avoids recursion-depth failures on long chains.
+    indegree = {node: 0 for node in graph}
+    for child, parents in graph.items():
+        for parent in parents:
             if parent in graph:
-                visit(parent)
-        visiting.remove(node)
-        visited.add(node)
-
-    for aid in graph:
-        visit(aid)
-    if cycle_found:
+                indegree[parent] += 1
+    ready = [node for node, degree in indegree.items() if degree == 0]
+    processed = 0
+    while ready:
+        node = ready.pop()
+        processed += 1
+        for parent in graph.get(node, []):
+            if parent in indegree:
+                indegree[parent] -= 1
+                if indegree[parent] == 0:
+                    ready.append(parent)
+    if processed != len(graph):
         rejected.append("artifact_provenance_cycle")
 
     # Check bundle-local paths and content digests.
