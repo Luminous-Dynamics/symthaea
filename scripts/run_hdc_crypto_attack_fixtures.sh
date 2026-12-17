@@ -1,21 +1,29 @@
 #!/usr/bin/env bash
-# Execute the preserved attack demonstrations for the explicitly quarantined
-# Symthaea HDC crypto research code. This does NOT test or certify any
-# production cryptographic construction.
+# Execute preserved attacks against explicitly quarantined HDC research code.
+# This does not test or certify any production cryptographic construction.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-if ! command -v cargo >/dev/null 2>&1; then
-  echo "ERROR: cargo is required." >&2
+command -v python3 >/dev/null 2>&1 || {
+  echo "ERROR: python3 is required for the assurance preflight." >&2
   exit 127
+}
+python3 scripts/validate_crypto_assurance.py --preflight --json
+
+if [[ "${1:-}" == "--preflight" ]]; then
+  echo "HDC_ATTACK_FIXTURE_PREFLIGHT_COMPLETE"
+  exit 0
 fi
 
-echo "WARNING: this runner executes tests that demonstrate intentionally broken"
-echo "research constructions. The crate is quarantined and must not be used"
-echo "by production packages. No production attack or algorithm break is tested."
-echo
+command -v cargo >/dev/null 2>&1 || {
+  echo "ERROR: cargo is required to execute the Rust demonstrations." >&2
+  exit 127
+}
+
+echo "WARNING: these tests demonstrate intentionally broken, quarantined"
+echo "research constructions. No production attack or algorithm break is tested."
 
 run_test() {
   local package="$1"
@@ -24,12 +32,7 @@ run_test() {
   cargo test --locked -p "$package" "$filter" -- --nocapture
 }
 
-# HDC crypto crate: linear tag, one-share recovery, rotation commitment,
-# shared-mask relation leakage/even-count mismatch, and context-key collision.
 run_test symthaea-hdc-crypto legacy_attack_
-
-# Cross-crate historical regressions documenting the same failures in
-# consuming modules.
 run_test symthaea-core legacy_attack_single_share_recovers_despite_k_three
 run_test symthaea-soma legacy_attack_enumerates_quantized_sensor_context
 
