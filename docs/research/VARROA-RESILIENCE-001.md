@@ -178,3 +178,13 @@ No marker alone is a selection rule. No claim of causality without functional ev
 - Reinhold & Traynor (2026), *Comparison of nonchemical, organic and synthetic Varroa destructor control strategies in honey bee colonies*. https://doi.org/10.1002/ps.71364
 - Bryant & Mikheyev (2026), *Why rotation and mixture fail: treatment history and the declining acaricide efficacy in Varroa destructor*. https://doi.org/10.1002/ps.71341
 - Mazur et al. (2026), *Varroa control strategies of different beekeeper groups and corresponding honey bee colony mortality in Central Europe*. https://doi.org/10.1016/j.jare.2026.06.003
+
+
+## Evidence update — 17 December 2026
+
+Two additional genomic results sharpen the protocol:
+
+1. A multi-ancestry whole-genome association study involving more than 1,500 colonies found Varroa-resistance traits to be substantially heritable but polygenic. It identified many significant associations, with no single locus explaining a large share of trait variance. This supports evaluating genome-wide prediction and polygenic background rather than building a marker-only selection rule. DOI: https://doi.org/10.1111/mec.70038 (2025; online record indexed 2025).
+2. Davoodi et al. (first published 23 July 2026) applied mixed linear models with a leave-one-chromosome-out (MLM-LOCO) relationship matrix to uncapping behaviour. The study used 22,000 tagged workers from ten queen families, but genotyped 91 and 128 workers in the two years. It reported three overlapping SNPs and nine overlapping genes across linear and logistic analyses. The small genotyped sample and controlled observation-hive design limit cross-population prediction; the result is a candidate-mechanism comparator, not a locally validated selection test. DOI: https://doi.org/10.1002/vms3.71101.
+
+The phenotype ontology now explicitly separates **uncapping**, **removal of infested brood / VSH**, and **recapping**. Uncapping is an initial behaviour, not sufficient evidence that infested brood was removed. Recapping is a distinct behaviour and may not map consistently to colony-level mite reduction. The analysis plan adds genomic relationship matrices / relatedness control, leave-one-chromosome-out sensitivity when genome-wide data support it, and an explicit comparison of single-marker vs polygenic prediction. Independent apiary and later-season holdouts remain mandatory.
