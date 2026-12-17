@@ -195,3 +195,30 @@ The exact-rational in-session check passed all three properties. The Rust unit t
 - both synthetic pilots.
 
 The latest GitHub Actions run observed for the updated PR head was queued. No CI result is reported as a pass until it completes.
+
+
+## 15. Approximate quotient path-law bound
+
+The approximate quotient operation is separate from exact strong lumpability.
+For each source block it constructs the uniform barycentre of the concrete
+states' transition mass over destination blocks and reports the maximum
+within-block pairwise total-variation defect epsilon.
+
+A coupling argument gives the finite-horizon bound
+TV(Law(Y_0:H), Law(Ybar_0:H)) <= min(1, H * epsilon)
+for abstract block trajectories, from any concrete initial state in the same
+initial block. This is not a reward, value, optimal-policy, or hidden-state
+trajectory guarantee. See APPROXIMATE_ABSTRACTION.md for the proof sketch and
+assumptions.
+
+An independent exhaustive path enumerator was run on 10,000 seeded random
+row-stochastic kernels, all initial states, and horizons 1 through 4.
+Observed output:
+- PASS: 10,000 kernels; every start state; horizons 1..4
+- largest sampled one-step TV defect: 0.747539126726
+- every enumerated abstract path-law TV distance was <= min(1, H*epsilon)
+- PRNG seed = 0xA770A7E
+
+The executable oracle is scripts/verify_approximate_quotient.py. This is an
+independent Python check of the theorem's finite examples, not Rust
+compilation or a formal proof assistant result.
