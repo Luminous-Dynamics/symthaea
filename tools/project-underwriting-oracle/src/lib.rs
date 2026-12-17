@@ -3,6 +3,7 @@
 //! This evaluator qualifies input readiness and risk-calculation readiness only.
 //! It does not issue investment recommendations or establish real-project bankability.
 
+use core::cmp::Ordering;
 use std::collections::HashSet;
 
 use serde_json::{Value, json};
@@ -42,10 +43,143 @@ fn array<'a>(value: &'a Value, key: &str) -> &'a [Value] {
         .unwrap_or(&[])
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct UtcTimestamp {
+    year: u16,
+    month: u8,
+    day: u8,
+    hour: u8,
+    minute: u8,
+    second: u8,
+    fractional_seconds: String,
+}
+
+impl UtcTimestamp {
+    fn compare(&self, other: &Self) -> Ordering {
+        let whole_seconds = (
+            self.year,
+            self.month,
+            self.day,
+            self.hour,
+            self.minute,
+            self.second,
+        )
+            .cmp(&(
+                other.year,
+                other.month,
+                other.day,
+                other.hour,
+                other.minute,
+                other.second,
+            ));
+        if whole_seconds != Ordering::Equal {
+            return whole_seconds;
+        }
+
+        // Compare decimal fractions numerically. Right-pad the shorter fraction
+        // with zeroes so .1Z and .100Z denote the same instant.
+        let left = self.fractional_seconds.as_bytes();
+        let right = other.fractional_seconds.as_bytes();
+        for index in 0..left.len().max(right.len()) {
+            let left_digit = left.get(index).copied().unwrap_or(b'0');
+            let right_digit = right.get(index).copied().unwrap_or(b'0');
+            match left_digit.cmp(&right_digit) {
+                Ordering::Equal => {}
+                ordering => return ordering,
+            }
+        }
+        Ordering::Equal
+    }
+}
+
+fn parse_decimal_component(value: &[u8]) -> Option<u16> {
+    if value.is_empty() || !value.iter().all(|byte| byte.is_ascii_digit()) {
+        return None;
+    }
+    value.iter().try_fold(0u16, |number, digit| {
+        number
+            .checked_mul(10)?
+            .checked_add(u16::from(*digit - b'0'))
+    })
+}
+
+/// Parse the underwriting profile's strict UTC RFC 3339 form:
+/// YYYY-MM-DDTHH:MM:SS[.fraction]Z. Offset timezones and leap seconds are
+/// deliberately unsupported; accepting them would require normalization and
+/// an authoritative leap-second table before any ordering decision.
+fn parse_utc_timestamp(value: &str) -> Option<UtcTimestamp> {
+    let bytes = value.as_bytes();
+    if bytes.len() < 20
+        || bytes[4] != b'-'
+        || bytes[7] != b'-'
+        || bytes[10] != b'T'
+        || bytes[13] != b':'
+        || bytes[16] != b':'
+    {
+        return None;
+    }
+
+    let fractional_seconds = if bytes.len() == 20 && bytes[19] == b'Z' {
+        String::new()
+    } else if bytes.len() >= 22
+        && bytes[19] == b'.'
+        && bytes.last() == Some(&b'Z')
+    {
+        let digits = &bytes[20..bytes.len() - 1];
+        if digits.is_empty() || !digits.iter().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        std::str::from_utf8(digits).ok()?.to_owned()
+    } else {
+        return None;
+    };
+
+    let year = parse_decimal_component(&bytes[0..4])?;
+    let month = u8::try_from(parse_decimal_component(&bytes[5..7])?).ok()?;
+    let day = u8::try_from(parse_decimal_component(&bytes[8..10])?).ok()?;
+    let hour = u8::try_from(parse_decimal_component(&bytes[11..13])?).ok()?;
+    let minute = u8::try_from(parse_decimal_component(&bytes[14..16])?).ok()?;
+    let second = u8::try_from(parse_decimal_component(&bytes[17..19])?).ok()?;
+
+    let leap_year = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let maximum_day = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap_year => 29,
+        2 => 28,
+        _ => return None,
+    };
+    if day == 0
+        || day > maximum_day
+        || hour > 23
+        || minute > 59
+        || second > 59
+    {
+        return None;
+    }
+
+    Some(UtcTimestamp {
+        year,
+        month,
+        day,
+        hour,
+        minute,
+        second,
+        fractional_seconds,
+    })
+}
+
+fn compare_utc_timestamps(left: &str, right: &str) -> Option<Ordering> {
+    Some(parse_utc_timestamp(left)?.compare(&parse_utc_timestamp(right)?))
+}
+
 fn timestamp_le(left: &str, right: &str) -> bool {
-    // The v1 corpus canonicalizes timestamps to UTC RFC 3339 with a trailing Z.
-    // Lexical ordering is therefore chronological ordering for this frozen profile.
-    left.ends_with('Z') && right.ends_with('Z') && left <= right
+    compare_utc_timestamps(left, right)
+        .is_some_and(|ordering| ordering != Ordering::Greater)
+}
+
+fn timestamp_lt(left: &str, right: &str) -> bool {
+    compare_utc_timestamps(left, right) == Some(Ordering::Less)
 }
 
 fn covers_decision_time(evidence: &Value, decision_time: &str) -> bool {
@@ -412,12 +546,18 @@ fn valid_cash_flow_schedule(case: &Value) -> bool {
     if flows.is_empty() {
         return false;
     }
-    let mut previous_date: Option<&str> = None;
+    let mut previous_date: Option<UtcTimestamp> = None;
     for flow in flows {
         let Some(date) = string(flow, "date") else {
             return false;
         };
-        if !date.ends_with('Z') || previous_date.is_some_and(|previous| previous > date) {
+        let Some(parsed_date) = parse_utc_timestamp(date) else {
+            return false;
+        };
+        if previous_date
+            .as_ref()
+            .is_some_and(|previous| previous.compare(&parsed_date) == Ordering::Greater)
+        {
             return false;
         }
         if string(flow, "currency") != Some(currency) {
@@ -431,7 +571,7 @@ fn valid_cash_flow_schedule(case: &Value) -> bool {
         if array(flow, "evidence_refs").is_empty() {
             return false;
         }
-        previous_date = Some(date);
+        previous_date = Some(parsed_date);
     }
     true
 }
@@ -577,7 +717,7 @@ pub fn evaluate_case(case: &Value) -> Disposition {
         let future_known_tariff = array(case, "evidence").iter().any(|evidence| {
             string(evidence, "claim_id") == Some("revenue_tariff")
                 && string(evidence, "known_at")
-                    .is_some_and(|known_at| known_at.ends_with('Z') && decision_time < known_at)
+                    .is_some_and(|known_at| timestamp_lt(decision_time, known_at))
         });
         if future_known_tariff {
             warnings.push(
@@ -683,6 +823,95 @@ mod tests {
             "../../../docs/research/project-underwriting/v1/reference-expected.json"
         ))
         .expect("reference outcomes must be valid JSON")
+    }
+
+    #[test]
+    fn strict_utc_timestamp_parser_rejects_malformed_calendar_and_clock_values() {
+        for invalid in [
+            "not-a-timestampZ",
+            "2026-13-01T00:00:00Z",
+            "2026-02-29T00:00:00Z",
+            "2024-02-30T00:00:00Z",
+            "2026-08-01T24:00:00Z",
+            "2026-08-01T23:60:00Z",
+            "2026-08-01T23:59:60Z",
+            "2026-08-01T23:59:59+00:00",
+            "2026-08-01T23:59:59z",
+            "2026-08-01T23:59:59.Z",
+            "2026-08-01T23:59:59.abZ",
+        ] {
+            assert!(
+                parse_utc_timestamp(invalid).is_none(),
+                "invalid timestamp unexpectedly parsed: {invalid}"
+            );
+            assert!(!timestamp_le(invalid, "2026-08-02T00:00:00Z"));
+        }
+
+        assert!(parse_utc_timestamp("2024-02-29T23:59:59Z").is_some());
+        assert!(parse_utc_timestamp("2026-08-01T23:59:59.123456789012Z").is_some());
+    }
+
+    #[test]
+    fn fractional_seconds_are_compared_numerically_not_lexically() {
+        let earlier = "2026-08-01T00:00:00.1Z";
+        let later = "2026-08-01T00:00:00.1001Z";
+        assert!(timestamp_le(earlier, later));
+        assert!(!timestamp_le(later, earlier));
+        assert!(timestamp_le(
+            "2026-08-01T00:00:00.1Z",
+            "2026-08-01T00:00:00.1000Z"
+        ));
+    }
+
+    #[test]
+    fn fractional_future_known_tariff_cannot_cross_decision_frontier() {
+        let mut corpus = public_corpus();
+        let case = corpus["cases"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["case_id"] == "solar-storage-base-001")
+            .unwrap();
+        case["decision_time"] = json!("2026-08-01T00:00:00.1Z");
+        let tariff = case["evidence"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["evidence_id"] == "ev_tariff")
+            .unwrap();
+        tariff["known_at"] = json!("2026-08-01T00:00:00.1001Z");
+
+        let result = evaluate_case(case);
+        assert!(result
+            .blockers
+            .iter()
+            .any(|value| value == "NO_DECISION_TIME_VALID_TARIFF_EVIDENCE"));
+        assert!(result.warnings.iter().any(|value| {
+            value.contains("known_at after decision_time")
+        }));
+    }
+
+    #[test]
+    fn cash_flow_schedule_rejects_fractional_timestamp_lookahead_order() {
+        let mut corpus = public_corpus();
+        let case = corpus["cases"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["case_id"] == "solar-storage-base-001")
+            .unwrap();
+
+        {
+            let flows = case["financial_case"]["cash_flows"]
+                .as_array_mut()
+                .unwrap();
+            flows[0]["date"] = json!("2026-12-01T00:00:00.1001Z");
+            flows[1]["date"] = json!("2026-12-01T00:00:00.1Z");
+        }
+        assert!(!valid_cash_flow_schedule(case));
+
+        case["financial_case"]["cash_flows"][0]["date"] = json!("not-a-dateZ");
+        assert!(!valid_cash_flow_schedule(case));
     }
 
     #[test]
