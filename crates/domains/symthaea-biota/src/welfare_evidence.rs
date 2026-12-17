@@ -227,7 +227,7 @@ impl ChoiceAssay {
                 return ChoiceAssayDecision::Hold(ChoiceHoldReason::InvalidObservation);
             }
 
-            match session.observation {
+            match &session.observation {
                 ChoiceObservation::NotCaptured { .. } => {
                     not_captured += 1;
                     continue;
@@ -329,14 +329,14 @@ impl WelfareOutcomeReview {
         }
         let mut required = BTreeSet::new();
         for domain in &self.required_domains {
-            if !required.insert(domain) {
+            if !required.insert(domain.clone()) {
                 return WelfareOutcomeDecision::Hold(OutcomeHoldReason::DuplicateRequiredDomain);
             }
         }
 
         let mut seen = BTreeSet::new();
         for outcome in &self.outcomes {
-            if !seen.insert(&outcome.domain) {
+            if !seen.insert(outcome.domain.clone()) {
                 return WelfareOutcomeDecision::Hold(OutcomeHoldReason::DuplicateOutcomeDomain);
             }
         }
