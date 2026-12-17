@@ -701,6 +701,88 @@
           }
         }
       }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "observed"
+          },
+          "survey": {
+            "properties": {
+              "detection": {
+                "properties": {
+                  "probability_status": {
+                    "const": "estimated"
+                  }
+                },
+                "required": [
+                  "probability_status"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "evidence_class",
+          "survey"
+        ]
+      },
+      "then": {
+        "properties": {
+          "survey": {
+            "properties": {
+              "detection": {
+                "required": [
+                  "detection_probability"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "observed"
+          },
+          "survey": {
+            "properties": {
+              "detection": {
+                "properties": {
+                  "probability_status": {
+                    "const": "unknown"
+                  }
+                },
+                "required": [
+                  "probability_status"
+                ]
+              }
+            }
+          }
+        },
+        "required": [
+          "evidence_class",
+          "survey"
+        ]
+      },
+      "then": {
+        "properties": {
+          "survey": {
+            "properties": {
+              "detection": {
+                "not": {
+                  "required": [
+                    "detection_probability"
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }
