@@ -21,9 +21,9 @@ Machine-readable fixtures:
 
 - [Manifest](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/manifest.json)
 - [Cases](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/cases.jsonl)
-- [Fixture validator](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py) — standard-library-only structural, chronology, reference, count, and digest checks; it does not execute the Rust store or answer model.
+- [Fixture validator](../../benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py) — standard-library-only structural checks, lifecycle replay at each query's knowledge-time, source-lineage assertions, reference chronology, manifest counts, and digest checks; it does not execute the Rust store or answer model.
 
-v0.1 contains **7 synthetic scenarios, 10 queries, 24 memory records, and 6 lifecycle events**. It is deliberately small: these fixtures are contract tests, not statistically meaningful performance data. The cases cover direct recall, half-open valid-time boundaries, delayed/backdated correction, unresolved contradiction, evidence-backed supersession, unknown-answer abstention, and source attribution.
+v0.1 contains **8 synthetic scenarios, 11 queries, 29 memory records, and 7 lifecycle events**. It is deliberately small: these fixtures are contract tests, not statistically meaningful performance data. The cases cover direct recall, half-open valid-time boundaries, delayed/backdated correction, unresolved contradiction, evidence-backed supersession, unknown-answer abstention, source attribution, and correlated-source independence.
 
 The fixture JSON is a benchmark-domain format rather than direct serde output. The loader contract is documented in the manifest. For observations, construct the canonical communication object and compute its content-addressed ID via `refresh_id()`; do not hand-author IDs. Hypotheses must preserve their evidence IDs in both the hypothesis and enclosing memory record.
 
@@ -51,6 +51,7 @@ Do not change the reader model, prompt, answer budget, or evaluation rules betwe
 - **Temporal accuracy:** correct answer at the requested valid time.
 - **Knowledge-time leakage:** fraction of answers that use records/events unavailable at query known-time.
 - **Conflict detection:** fraction of incompatible claims surfaced as contested.
+- **Source-independence accuracy:** count distinct upstream source families rather than relay copies; measure false corroboration caused by correlated or duplicated reports.
 - **Unsupported assertion rate:** answer asserted without a valid support path.
 - **Abstention precision/recall and selective risk:** correct abstentions on unknown/contested queries without excessive rejection of supported queries.
 - **Calibration:** Brier score and ECE for confidence when the reader exposes calibrated probabilities.
@@ -109,6 +110,7 @@ For Beyond Recall, report both evidence access and answer correctness. Its Decem
 4. **Abstention is a capability:** unknown and contested cases are first-class tasks, not benchmark leftovers.
 5. **Reader-independent measurement:** fixed-reader comparisons isolate the contribution of memory from the capability of a changing LLM.
 6. **Consolidation is a hypothesis:** staged summaries or learned memory policies qualify only when they improve held-out future behaviour without increasing stale answers, leakage, or attribution errors.
+7. **Corroboration is lineage-sensitive:** several gateways relaying one upstream source are one evidence family, not independent votes. Repetition may increase salience, but it must not inflate epistemic confidence.
 
 ## What this does not prove
 
@@ -116,7 +118,7 @@ This fixture set does not show that Symthaea beats commercial memory products, t
 
 ## Validation commands
 
-The fixture validator is standard-library Python and does not require Rust or CI runners. It validates the fixture file, manifest digest, references, chronology, and expected-answer metadata; it does not execute the Rust store.
+The fixture validator is standard-library Python and does not require Rust or CI runners. It validates the fixture digest, record references, chronology, lifecycle replay as of each query's known-time, source-family assertions, intervals, and counts; it does not execute the Rust store or answer model.
 
 ```bash
 python3 benchmarks/cognitive_substrate/temporal_evidence_v0_1/validate_fixtures.py
