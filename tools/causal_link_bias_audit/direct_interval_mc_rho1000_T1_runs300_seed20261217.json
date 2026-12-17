@@ -6,8 +6,9 @@
     "The Cartesian interval detector uses a floating-point near-null margin.",
     "No asymptotic or continuum limit is established."
   ],
+  "numpy_version": "2.3.5",
   "primary_label": "SIMULATION",
-  "result_sha256": "b0c64b55c49f93ca1d37dc9804d1e92e43a30bc239744e0f6ff35869cd6132d2",
+  "result_sha256": "0c9a1d1df56a72488eb1cd5954b1fa6d743d7e0e3f4f77c4e5eb0cdefc5416f7",
   "results": [
     {
       "d": 1,
@@ -79,7 +80,8 @@
   "rho": 1000.0,
   "runs_per_dimension": 300,
   "seed_base": 20261217,
-  "source_sha256": "4f2f36b0a1b0fbb9478e966e5ad8c2c3195c5aeafa1a754cc8fbea153ffca4af",
+  "source_sha256": "5194d1bf433f7931ae1acbdc33e30b7dc1f2ea366ea78f8bdd410dbc4885d80f",
   "suite": "CAUSAL-LINK-DIRECT-INTERVAL-EMPTINESS-MC-001",
+  "theory_source_sha256": "19e38a6e48693bd504b333a48fb8a6408ed3b08b71c7fe39585c13753ce8f75a",
   "version": "0.1.0"
 }
