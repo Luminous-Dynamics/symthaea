@@ -20,7 +20,8 @@ A repository-grounded programme for evaluating Symthaea as a persistent, evidenc
 - [Cognitive contracts](SYTHAEA_COGNITIVE_CONTRACTS_V0_1_2026-12-16.md) — proposed semantic and memory-lifecycle invariants.
 - [Benchmark protocol](SYTHAEA_COGNITIVE_SUBSTRATE_BENCHMARK_PROTOCOL_V0_1_2026-12-16.md) — external comparisons, metrics, and qualification targets.
 - [Experiment programme](SYTHAEA_COGNITIVE_SUBSTRATE_EXPERIMENTS_V0_1_2026-12-16.md) — runner-independent work and staged empirical tests.
-- [Temporal Evidence Memory benchmark v0.1](SYTHAEA_TEMPORAL_EVIDENCE_BENCHMARK_V0_1_2026-12-17.md) — frozen synthetic fixtures for valid-time, knowledge-time, conflict, supersession, provenance and abstention.
+- [Temporal Evidence Memory benchmark v0.1](SYTHAEA_TEMPORAL_EVIDENCE_BENCHMARK_V0_1_2026-12-17.md) — frozen synthetic fixtures for valid-time, knowledge-time, conflict, supersession, source independence, provenance and abstention.
+- [Epistemic versus consolidation utility](https://github.com/Luminous-Dynamics/symthaea/issues/14480) — research task separating evidence confidence from memory-retention utility.
 
 ## Quick Navigation
 
