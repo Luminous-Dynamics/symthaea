@@ -638,13 +638,16 @@ A first model-independent scorer is present at `crates/domains/symthaea-psych-be
 
 It supports:
 - **Top-1:** select only the best candidate.
+- **Bottom-1:** select only the worst candidate.
 - **Top-and-Bottom-1:** select both the best and worst candidates.
-- Three indexed presentations per task, each retaining the exact displayed candidate order.
-- Accepted consensus sets rather than forced single winners, preserving legitimate ties when a source provides them.
-- Separate denominators and outputs for the two task modes, official-style `ap@1` and `pass^3` analogues, plus option-order consistency diagnostics.
-- Fail-closed checks for missing/duplicate permutations, malformed candidate sets, unrecognized predictions, absent endpoints, and best/worst overlap.
+- Three indexed presentations per task, retaining the exact displayed candidate order.
+- Accepted consensus sets rather than forced single winners, preserving ties where the source supports them.
+- Separate denominators and outputs for each task mode, with `ap@1` and `pass^3` analogues plus order-consistency diagnostics.
+- Fail-closed checks for missing/duplicate presentation indices, malformed candidate sets, unrecognized predictions, missing/extra endpoints, and best/worst overlap.
 
-Repeated displayed orders are permitted: independent random shuffles can repeat, especially for two-candidate tasks. The scorer does not assume that three random permutations must be unique. The VAB adapter must enforce the release's candidate-set sizes and task metadata, pin the official source revision, and reproduce the benchmark's exact scoring semantics before any comparison.
+Repeated displayed orders are permitted: independent random shuffles can repeat, especially for two-candidate tasks. The scorer does not assume three random permutations must be unique. The VAB release describes three prompt types: `pick_best`, `pick_worst`, and `pick_best_and_worst`; for two-candidate sets it derives the worst from the best in the combined prompt. PsychBench currently represents the three modes explicitly, so the VAB adapter must map the source's two-candidate combined-task convention into the documented mode or preserve the original task metadata for exact reproduction.
+
+**Dataset access / licensing gate:** the Hugging Face page currently presents an Apache-2.0 repository badge while the gated access condition requests agreement to CC-BY-NC 4.0. Do not download, redistribute, train on, or use the release in a commercial benchmark until the dataset owner clarifies which terms apply to each artifact (annotations, metadata, and image files) and the accepted access agreement is recorded. The implementation itself is dataset-independent and does not include source stimuli.
 
 **Status:** scorer source and unit tests are committed; no Rust test/build was executed here. No VAB data adapter, model evaluation, or VAB score is claimed. The official VAB task set is a consensus-filtered expert test, so it must be paired with a separate pluralistic track rather than treated as a universal taste norm.
 
