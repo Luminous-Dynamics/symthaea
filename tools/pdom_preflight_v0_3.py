@@ -83,6 +83,14 @@ def _chain(chain: dict) -> tuple[list[str],list[str]]:
     known=set(ids); byid={s["stage_id"]:s for s in stages}
     for s in stages:
         sid=s["stage_id"]; deps=s.get("depends_on",[]); inputs=s.get("input_state_refs",[])
+        if not isinstance(deps,list):
+            continue
+        if any(not _text(dep) for dep in deps):
+            rejected.append(f"stage_{sid}_dependency_ref_must_be_nonempty_string")
+            continue
+        if not isinstance(inputs,list):
+            blocked.append(f"stage_{sid}_input_state_refs_must_be_array")
+            continue
         if sid in deps: rejected.append(f"stage_{sid}_self_dependency")
         if len(deps)!=len(set(deps)): rejected.append(f"stage_{sid}_duplicate_dependency")
         for dep in deps:
