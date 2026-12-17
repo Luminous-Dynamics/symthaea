@@ -176,6 +176,7 @@ jobs:
           rustfmt --edition 2024 --check src/dynamics/cfc/weight_program_adapter.rs
           rustfmt --edition 2024 --check src/dynamics/cfc/network.rs
           rustfmt --edition 2024 --check src/dynamics/cfc/mod.rs
+          rustfmt --edition 2024 --check src/dynamics/cfc/weight_program_orbit_tests.rs
 
       - name: Reconcile and capture workspace lockfile
         run: |
