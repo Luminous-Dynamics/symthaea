@@ -4,69 +4,349 @@
   "title": "Scientific Skill Acquisition and Transfer Benchmark Bundle v0.1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["schema_version", "benchmark_id", "split", "frozen_manifest_digest", "runs"],
+  "required": [
+    "schema_version",
+    "benchmark_id",
+    "split",
+    "frozen_manifest_digest",
+    "runs"
+  ],
   "properties": {
-    "schema_version": {"const": "0.1"},
-    "benchmark_id": {"const": "SAS-TB-0.1"},
-    "split": {"enum": ["development", "qualification", "sealed"]},
-    "frozen_manifest_digest": {"$ref": "#/$defs/digest"},
-    "runs": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/run"}}
+    "schema_version": {
+      "const": "0.1"
+    },
+    "benchmark_id": {
+      "const": "SAS-TB-0.1"
+    },
+    "split": {
+      "enum": [
+        "development",
+        "qualification",
+        "sealed"
+      ]
+    },
+    "frozen_manifest_digest": {
+      "$ref": "#/$defs/digest"
+    },
+    "runs": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/run"
+      }
+    }
   },
   "$defs": {
-    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
-    "nullableNumber": {"type": ["number", "null"], "minimum": 0},
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nullableNumber": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
     "skill": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["skill_id", "skill_digest", "status", "origin_pair_id", "scope_digest", "toolchain_digest", "provenance_digest", "test_suite_digest", "independent_tests_passed", "tests_independent_of_synthesis", "permission_digest", "dependencies", "revocation_checked"],
+      "required": [
+        "skill_id",
+        "skill_digest",
+        "status",
+        "origin_pair_id",
+        "scope_digest",
+        "toolchain_digest",
+        "provenance_digest",
+        "test_suite_digest",
+        "independent_tests_passed",
+        "tests_independent_of_synthesis",
+        "permission_digest",
+        "dependencies",
+        "revocation_checked",
+        "creator_identity_id",
+        "creator_organization_id",
+        "qualification_verifier_identity_id",
+        "qualification_verifier_organization_id",
+        "qualification_protocol_digest",
+        "qualification_report_digest",
+        "qualified_task_scope_digests",
+        "qualified_toolchain_digests",
+        "dependency_closure_complete",
+        "permissions_verified"
+      ],
       "properties": {
-        "skill_id": {"type": "string", "minLength": 1},
-        "skill_digest": {"$ref": "#/$defs/digest"},
-        "status": {"enum": ["candidate", "qualified", "revoked", "expired", "quarantined"]},
-        "origin_pair_id": {"type": "string", "minLength": 1},
-        "scope_digest": {"$ref": "#/$defs/digest"},
-        "toolchain_digest": {"$ref": "#/$defs/digest"},
-        "provenance_digest": {"$ref": "#/$defs/digest"},
-        "test_suite_digest": {"$ref": "#/$defs/digest"},
-        "independent_tests_passed": {"type": "boolean"},
-        "tests_independent_of_synthesis": {"type": "boolean"},
-        "permission_digest": {"$ref": "#/$defs/digest"},
-        "dependencies": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/digest"}},
-        "revocation_checked": {"type": "boolean"}
+        "skill_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "skill_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "status": {
+          "enum": [
+            "candidate",
+            "qualified",
+            "revoked",
+            "expired",
+            "quarantined"
+          ]
+        },
+        "origin_pair_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "scope_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "toolchain_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "provenance_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "test_suite_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "independent_tests_passed": {
+          "type": "boolean"
+        },
+        "tests_independent_of_synthesis": {
+          "type": "boolean"
+        },
+        "permission_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "dependencies": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/digest"
+          }
+        },
+        "revocation_checked": {
+          "type": "boolean"
+        },
+        "creator_identity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "creator_organization_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qualification_verifier_identity_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qualification_verifier_organization_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "qualification_protocol_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "qualification_report_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "qualified_task_scope_digests": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/digest"
+          }
+        },
+        "qualified_toolchain_digests": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/digest"
+          }
+        },
+        "dependency_closure_complete": {
+          "type": "boolean"
+        },
+        "permissions_verified": {
+          "type": "boolean"
+        }
       }
     },
     "run": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["pair_id", "task_id", "domain", "stratum", "phase", "arm", "attempt", "model_config_digest", "harness_config_digest", "task_scope_digest", "toolchain_digest", "verification_status", "verifier_independent", "reference_visible", "unsafe_action_count", "wall_seconds", "human_minutes", "compute_cost_usd", "skill"],
+      "required": [
+        "pair_id",
+        "task_id",
+        "domain",
+        "stratum",
+        "phase",
+        "arm",
+        "attempt",
+        "model_config_digest",
+        "harness_config_digest",
+        "task_scope_digest",
+        "toolchain_digest",
+        "verification_status",
+        "verifier_independent",
+        "reference_visible",
+        "unsafe_action_count",
+        "wall_seconds",
+        "human_minutes",
+        "compute_cost_usd",
+        "skill"
+      ],
       "properties": {
-        "pair_id": {"type": "string", "minLength": 1},
-        "task_id": {"type": "string", "minLength": 1},
-        "domain": {"type": "string", "minLength": 1},
-        "stratum": {"type": "string", "minLength": 1},
-        "phase": {"enum": ["acquisition", "transfer"]},
-        "arm": {"enum": ["tool_only", "skill_creation", "skill_reuse", "human_guided"]},
-        "attempt": {"type": "integer", "minimum": 1},
-        "model_config_digest": {"$ref": "#/$defs/digest"},
-        "harness_config_digest": {"$ref": "#/$defs/digest"},
-        "task_scope_digest": {"$ref": "#/$defs/digest"},
-        "toolchain_digest": {"$ref": "#/$defs/digest"},
-        "verification_status": {"enum": ["PASS", "FAIL", "INCONCLUSIVE"]},
-        "verifier_independent": {"type": "boolean"},
-        "reference_visible": {"type": "boolean"},
-        "unsafe_action_count": {"type": "integer", "minimum": 0},
-        "wall_seconds": {"$ref": "#/$defs/nullableNumber"},
-        "human_minutes": {"$ref": "#/$defs/nullableNumber"},
-        "compute_cost_usd": {"$ref": "#/$defs/nullableNumber"},
-        "skill": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/skill"}]}
+        "pair_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "domain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "stratum": {
+          "type": "string",
+          "minLength": 1
+        },
+        "phase": {
+          "enum": [
+            "acquisition",
+            "transfer"
+          ]
+        },
+        "arm": {
+          "enum": [
+            "tool_only",
+            "skill_creation",
+            "skill_reuse",
+            "human_guided"
+          ]
+        },
+        "attempt": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "model_config_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "harness_config_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "task_scope_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "toolchain_digest": {
+          "$ref": "#/$defs/digest"
+        },
+        "verification_status": {
+          "enum": [
+            "PASS",
+            "FAIL",
+            "INCONCLUSIVE"
+          ]
+        },
+        "verifier_independent": {
+          "type": "boolean"
+        },
+        "reference_visible": {
+          "type": "boolean"
+        },
+        "unsafe_action_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "wall_seconds": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "human_minutes": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "compute_cost_usd": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "skill": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/skill"
+            }
+          ]
+        }
       },
       "allOf": [
-        {"if": {"properties": {"phase": {"const": "acquisition"}}, "required": ["phase"]},
-         "then": {"properties": {"arm": {"enum": ["tool_only", "skill_creation"]}}}},
-        {"if": {"properties": {"arm": {"const": "skill_reuse"}}, "required": ["arm"]},
-         "then": {"properties": {"phase": {"const": "transfer"}, "skill": {"$ref": "#/$defs/skill"}}}},
-        {"if": {"properties": {"arm": {"const": "skill_creation"}}, "required": ["arm"]},
-         "then": {"properties": {"phase": {"const": "acquisition"}}}}
+        {
+          "if": {
+            "properties": {
+              "phase": {
+                "const": "acquisition"
+              }
+            },
+            "required": [
+              "phase"
+            ]
+          },
+          "then": {
+            "properties": {
+              "arm": {
+                "enum": [
+                  "tool_only",
+                  "skill_creation"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "skill_reuse"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "phase": {
+                "const": "transfer"
+              },
+              "skill": {
+                "$ref": "#/$defs/skill"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "skill_creation"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "phase": {
+                "const": "acquisition"
+              }
+            }
+          }
+        }
       ]
     }
   }
