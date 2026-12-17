@@ -47,7 +47,7 @@ This test is intentionally retained. It demonstrates that owner fields, approval
 
 ## Graph stress and metamorphic tests
 
-The local v0.9 suite has 34 passing tests. It includes:
+The local v0.9 suite has 35 passing tests. It includes:
 - Exact transitive closure in chains of 5,000 and 10,000 evidence nodes.
 - Monotonicity: adding another changed property cannot remove prior invalidations.
 - Unrelated-branch preservation where dependency structure says the branch is not affected.
