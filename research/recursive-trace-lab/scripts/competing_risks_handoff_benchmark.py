@@ -261,9 +261,27 @@ def evaluate(prediction, true_law, test_outcomes, targets, horizon):
         ((1.0 if ix != no_hit_index else 0.0) - predicted_deadline) ** 2
         for ix in indices
     ])
+
+    # Time-dependent competing-risk Brier: destination cumulative incidences
+    # plus the mutually exclusive "no target by t" category at every budget.
+    integrated_brier_terms, cif_abs_errors = [], []
+    for t in range(1, horizon + 1):
+        pred_cif = [sum(prediction["pmf"][target][1:t+1]) for target in targets]
+        true_cif = [sum(true_law["pmf"][target][1:t+1]) for target in targets]
+        pred_cif.append(1.0 - sum(pred_cif))
+        true_cif.append(1.0 - sum(true_cif))
+        integrated_brier_terms.append(sum((a-b)**2 for a,b in zip(pred_cif,true_cif)))
+        cif_abs_errors.extend(abs(a-b) for a,b in zip(pred_cif[:-1],true_cif[:-1]))
+    integrated_brier = mean(integrated_brier_terms)
+    mean_cif_abs_error = mean(cif_abs_errors)
+    max_cif_abs_error = max(cif_abs_errors)
+
     return {
         "oracle_kl": kl,
         "expected_multiclass_brier": brier_expected,
+        "integrated_brier_cif": integrated_brier,
+        "mean_cif_abs_error": mean_cif_abs_error,
+        "max_cif_abs_error": max_cif_abs_error,
         "sample_nll": sample_nll,
         "sample_multiclass_brier": sample_brier,
         "deadline_probability": predicted_deadline,
@@ -368,7 +386,8 @@ def run(seed=20261218, attempts=1200, test_episodes=5000, horizon=H_EVAL):
 
 
 def aggregate(results):
-    fields = ("oracle_kl", "expected_multiclass_brier", "sample_nll",
+    fields = ("oracle_kl", "expected_multiclass_brier", "integrated_brier_cif",
+              "mean_cif_abs_error", "max_cif_abs_error", "sample_nll",
               "sample_multiclass_brier", "deadline_probability",
               "sample_deadline_brier", "mass_violation")
     summary = {"replicates": len(results), "methods": {}}
@@ -401,7 +420,8 @@ def aggregate(results):
     summary["paired_differences_phase_type_minus_baseline"] = {}
     for baseline in ("competing_risks", "flat_route_competing_risks"):
         summary["paired_differences_phase_type_minus_baseline"][baseline] = {}
-        for field in ("oracle_kl", "expected_multiclass_brier", "sample_nll",
+        for field in ("oracle_kl", "expected_multiclass_brier", "integrated_brier_cif",
+                      "mean_cif_abs_error", "max_cif_abs_error", "sample_nll",
                       "sample_multiclass_brier", "sample_deadline_brier"):
             diffs = [r["metrics"]["learned_phase_type"][field]
                      - r["metrics"][baseline][field] for r in results]
