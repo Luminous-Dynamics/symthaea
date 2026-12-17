@@ -192,7 +192,7 @@ def main() -> None:
                 **{k: float(beta[i + 1]) for i, k in enumerate(feature_keys)},
             },
             "r_squared": 1 - ss_res / ss_tot if ss_tot else 1.0,
-            "incremental_r_squared_from_canalization": (
+            "partial_r_squared_from_canalization": (
                 (ss_res_reduced - ss_res) / ss_res_reduced if ss_res_reduced else 0.0
             ),
         }
