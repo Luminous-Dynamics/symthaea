@@ -1249,6 +1249,10 @@ mod tests {
         let mut before = snapshot();
         before.edge_assessments[1].status = EdgeAssessmentStatus::ObservedPresent;
         before.edge_assessments[1].interaction_type = "predation".to_owned();
+        before.edge_assessments[0].strength.as_mut().unwrap().unit =
+            "events_per_hour".to_owned();
+        before.edge_assessments[0].strength.as_mut().unwrap().method =
+            "observation-v1".to_owned();
         before.edge_assessments[1].strength = Some(InteractionStrength {
             value: 0.2,
             unit: "events_per_hour".to_owned(),
@@ -1266,7 +1270,7 @@ mod tests {
         assert_eq!(
             delta.strength,
             StrengthComparison::Unknown {
-                reason: StrengthUnknownReason::IncompatibleUnit,
+                reason: StrengthUnknownReason::IncompatibleInteractionType,
                 persistent_edge_count: 2
             }
         );
