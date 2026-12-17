@@ -1,0 +1,194 @@
+{
+  "programme_id": "VARROA-RESILIENCE-001",
+  "schema_version": "1.0.0",
+  "status": "proposed_protocol_no_local_data_or_field_results",
+  "estimands": {
+    "resistance": [
+      "repeated_adult_bee_mite_infestation_trajectory",
+      "brood_cell_infestation_fraction",
+      "suppressed_mite_reproduction",
+      "drone_brood_resistance",
+      "varroa_sensitive_hygiene",
+      "recapping_rate",
+      "grooming_or_mite_removal"
+    ],
+    "tolerance": [
+      "colony_strength_conditional_on_mite_burden",
+      "brood_area_conditional_on_mite_burden",
+      "queen_performance_conditional_on_mite_burden",
+      "colony_viability_conditional_on_mite_burden",
+      "virus_burden_conditional_on_mite_burden",
+      "productivity_conditional_on_mite_burden"
+    ],
+    "prohibited_composite": "single_resistance_or_colony_health_score"
+  },
+  "sampling": {
+    "observational_longitudinal": true,
+    "repeated_seasonal_measurements": true,
+    "colony_nested_within_apiary": true,
+    "queen_lineage_and_relatedness_recorded": true,
+    "treatment_history_is_time_varying": true,
+    "treatment_withholding": false,
+    "target_sample_size": "determine_after_pilot_variance_repeatability_and_power_analysis",
+    "holdout_units": [
+      "entire_apiary",
+      "later_season",
+      "independent_population_context"
+    ]
+  },
+  "candidate_genetics": {
+    "report_allele_frequency_by_population": true,
+    "account_for_population_structure": true,
+    "account_for_relatedness": true,
+    "multiple_testing_correction": true,
+    "claim_causality_without_functional_evidence": false,
+    "DBR_candidate_markers_status": "candidate_variants_not_validated_local_predictors",
+    "multi_locus_architecture": {
+      "status": "polygenic_evidence_supported_in_multiple_studies",
+      "protocol": "compare_candidate_marker_models_with_genome_wide_polygenic_models",
+      "population_structure_and_relatedness": "required",
+      "loco_sensitivity": "use_leave_one_chromosome_out_relationship_matrix_when_genome_wide_markers_and_sample_size_support_it",
+      "single_marker_selection_rule": false
+    }
+  },
+  "model_comparisons": [
+    "management_apiary_season_baseline",
+    "candidate_marker_only",
+    "repeated_phenotype_only",
+    "genotype_phenotype_environment_treatment_history"
+  ],
+  "evaluation": {
+    "continuous_outcomes": [
+      "MAE",
+      "RMSE",
+      "predictive_interval_calibration"
+    ],
+    "binary_or_time_to_event": [
+      "Brier",
+      "log_loss",
+      "calibration_slope",
+      "calibration_intercept",
+      "PR_AUC_when_imbalanced"
+    ],
+    "threshold_decisions": [
+      "sensitivity_at_preregistered_operational_threshold",
+      "false_negative_cost",
+      "false_positive_cost",
+      "decision_utility_if_costs_defined"
+    ],
+    "leakage_controls": [
+      "no_random_row_split_of_repeated_colony_records",
+      "hold_out_entire_apiaries",
+      "hold_out_later_seasons"
+    ]
+  },
+  "measurement_controls": [
+    "protocol_version_and_sampling_effort",
+    "colony_and_apiary_identifiers",
+    "raw_numerator_and_denominator",
+    "sampled_not_detected_vs_measured_zero_vs_not_sampled",
+    "inter_rater_reliability",
+    "blinded_genotype_assay_controls",
+    "treatment_date_and_response",
+    "provenance_license_and_checksum",
+    "separate uncapping from brood removal and recapping",
+    "genomic relationship matrix / relatedness control",
+    "sample-size adequacy and cross-validation feasibility for GWAS"
+  ],
+  "safety": {
+    "standard_of_care_treatment_continues": true,
+    "deliberate_colony_collapse": false,
+    "deliberate_mite_or_virus_challenge": false,
+    "cross_region_queen_or_colony_release": false,
+    "environmental_gene_edited_bee_release": false,
+    "gene_drive_release": false,
+    "preserve_local_genetic_diversity": true,
+    "separate_review_for_any_future_breeding_trial": true
+  },
+  "acceptance_targets": "targets_are_preregistered_after_pilot_and_not_reported_as_achieved",
+  "phenotype_definition_refinements": {
+    "uncapping": "initial inspection/opening step; not equivalent to brood removal",
+    "vsh": "specific removal behaviour associated with infested reproducing mite brood",
+    "recapping": "separate cell-resealing behaviour; do not treat as equivalent to uncapping or VSH"
+  },
+  "eusocial_gwas_design": {
+    "status": "methodological_reference_not_varroa_specific_effect_evidence",
+    "reference": {
+      "title": "Establishing standards for genome wide association studies in eusocial insects through a case study in honey bees",
+      "doi": "10.1038/s41598-026-51476-0",
+      "publication_date": "2026-05-01",
+      "data_accession": "PRJEB112074",
+      "analysis_accession": "ERZ29311177",
+      "dryad_doi": "10.5061/dryad.j3tx95xpg",
+      "code_repository": "https://github.com/DrMulusewFikere/BeeGWAS",
+      "phenotype_domain": "simulated colony-level honey yield, not Varroa resistance"
+    },
+    "design_grid_reported": [
+      {
+        "dimension": "sampled_colonies",
+        "levels": [
+          100,
+          500,
+          1000,
+          1600
+        ]
+      },
+      {
+        "dimension": "qtl_per_chromosome",
+        "levels": [
+          1,
+          10,
+          100
+        ]
+      },
+      {
+        "dimension": "snp_markers_per_chromosome",
+        "levels": [
+          100,
+          1000,
+          10000
+        ]
+      },
+      {
+        "dimension": "heritability",
+        "levels": "low_intermediate_high"
+      },
+      {
+        "dimension": "genotyped_components",
+        "levels": [
+          "queens",
+          "workers",
+          "queens_and_workers"
+        ]
+      }
+    ],
+    "reported_findings": {
+      "simulation_scenarios": 432,
+      "queen_and_worker_model_power_improvement_percent": "over_40_in_reported_simulations",
+      "p_value_threshold": "1e-6_under_reported_simulation_settings",
+      "sample_size": "over_1000_for_many_low_heritability_scenarios",
+      "caution": "These are simulation results for honey-yield phenotype and must not be copied as universal Varroa-specific sample-size or threshold rules."
+    },
+    "required_local_extensions": [
+      "simulate power and false-discovery rate for each planned Varroa phenotype using pilot heritability and repeatability",
+      "model worker direct effects and queen indirect effects separately where genotypes permit",
+      "include queen-worker covariance and colony mating / patriline structure",
+      "compare queen-only, worker-only and joint queen-worker association models",
+      "compare single-marker discovery with multi-locus and genome-wide prediction",
+      "include genomic relationship matrices and MLM-LOCO sensitivity where marker count supports it",
+      "report discovery and out-of-sample prediction as separate estimands",
+      "hold out entire apiaries, seasons and genetic backgrounds"
+    ],
+    "data_intake": {
+      "varroa_multi_ancestry_gwas_bioproject": "PRJNA1083455",
+      "public_archive_description": "NCBI reports 1,623 SRA experiments, 1,514 BioSamples and approximately 5.96 TB; pooled DNA from 500 workers per colony across >1,500 colonies and three genetic backgrounds.",
+      "limitations": [
+        "raw read volume is large and requires compute/storage planning",
+        "pooled worker reads do not directly provide individual queen genotypes",
+        "phenotype tables and mapping to SRA accessions must be verified",
+        "reference genome build, allele coding and population metadata must be harmonized",
+        "no local sequence data has been downloaded or processed"
+      ]
+    }
+  }
+}
