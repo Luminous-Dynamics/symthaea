@@ -1,0 +1,47 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://github.com/Luminous-Dynamics/symthaea/blob/research/pdom-001-dose-qualified-plasma-2026-12-17/docs/research/pdom/interop/pdom-trace-adapter-profile-v0.1.schema.json",
+  "title":"PDOM Trace Adapter Profile v0.1",
+  "description":"Explicit source-to-normalized mapping. Schema validity is not source or semantic authenticity.",
+  "type":"object","additionalProperties":false,
+  "required":["profile_id","profile_version","source_id","source_schema_version","source_trace_ref","adapter_version","timestamp_path","event_id_path","identity_paths","clock_sync","mappings"],
+  "properties":{
+    "profile_id":{"type":"string","minLength":1},
+    "profile_version":{"type":"string","minLength":1},
+    "source_id":{"type":"string","minLength":1},
+    "source_schema_version":{"type":"string","minLength":1},
+    "source_trace_ref":{"type":"string","minLength":1},
+    "adapter_version":{"type":"string","minLength":1},
+    "timestamp_path":{"type":"string","minLength":1},
+    "event_id_path":{"type":"string","minLength":1},
+    "identity_paths":{"type":"object","minProperties":1,"additionalProperties":{"type":"string","minLength":1}},
+    "clock_sync":{"type":"object","additionalProperties":false,"required":["receipt_ref","utc_minus_source_clock_seconds","offset_uncertainty_seconds"],"properties":{
+      "receipt_ref":{"type":"string","minLength":1},
+      "utc_minus_source_clock_seconds":{"type":"number"},
+      "offset_uncertainty_seconds":{"type":"number","minimum":0}
+    }},
+    "mappings":{"type":"array","minItems":1,"items":{"type":"object","additionalProperties":false,
+      "required":["native_path","quantity_id","reading_kind","native_unit","canonical_unit","multiplier","offset","conversion_ref"],
+      "properties":{
+        "native_path":{"type":"string","minLength":1},
+        "quantity_id":{"type":"string","minLength":1},
+        "reading_kind":{"enum":["measured","commanded","calculated","estimated","unknown"]},
+        "native_unit":{"type":"string","minLength":1},
+        "canonical_unit":{"type":"string","minLength":1},
+        "multiplier":{"type":"number","not":{"const":0}},
+        "offset":{"type":"number"},
+        "conversion_ref":{"type":"string","minLength":1},
+        "uncertainty_path":{"type":"string","minLength":1},
+        "conversion_uncertainty":{"type":"number","minimum":0},
+        "sensor_context_ref":{"type":["string","null"]},
+        "calibration_ref":{"type":["string","null"]},
+        "volume_basis":{"type":"object","additionalProperties":false,"required":["basis"],"properties":{
+          "basis":{"enum":["actual_at_meter","standard_at_reference_conditions"]},
+          "meter_location_ref":{"type":"string"},
+          "reference_temperature_k":{"type":"number","exclusiveMinimum":0},
+          "reference_pressure_pa":{"type":"number","exclusiveMinimum":0}
+        }}
+      }
+    }}
+  }
+}
