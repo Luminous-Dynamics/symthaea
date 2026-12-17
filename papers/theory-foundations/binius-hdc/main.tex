@@ -28,7 +28,7 @@ Luminous Dynamics\\
 \maketitle
 
 \begin{abstract}
-Hyperdimensional Computing (HDC) represents information using high-dimensional binary vectors and manipulates them via bitwise operations---predominantly XOR binding, majority bundling, and cyclic permutation. We observe that these operations share the same algebraic substrate as binary tower field arithmetic in \emph{Binius}, a recently proposed STARK proof system over $\mathrm{GF}(2^k)$. This alignment means that HDC's core XOR binding operation translates to \emph{native field addition} in Binius, requiring \textbf{zero non-linear constraints}---compared to $O(N)$ constraints in prime-field STARKs, where $N$ is the vector dimensionality. We implement and benchmark real proofs on \emph{both} backends: a Binius proof of 16,384-bit XOR binding (256 AND constraints, 430~ms, 75~KB) and a Winterfell STARK proof of 256-bit XOR binding (1,020 constraints, 369~ms, 19~KB). Extrapolating to equal scale yields a \textbf{255$\times$ constraint reduction} --- measured, not estimated. We further benchmark majority-vote bundling (768 AND for 3 vectors) and demonstrate a complete health attestation pipeline (Winterfell STARK + Dilithium5 PQ signatures) with \textbf{34.1~ms end-to-end latency}. We further show that Closed-form Continuous-time (CfC) neural networks, which underpin temporal HDC processing, require only \textbf{1~AND constraint per neuron per timestep} in Binius, with all additive state updates being free. These results establish binary-field STARKs as the natural proof system for privacy-preserving HDC applications, including federated learning, anonymous governance, and decentralized identity.
+Hyperdimensional Computing (HDC) represents information using high-dimensional binary vectors and manipulates them via bitwise operations---predominantly XOR binding, majority bundling, and cyclic permutation. We observe that these operations share the same algebraic substrate as binary tower field arithmetic in \emph{Binius}, a STARK proof system over $\mathrm{GF}(2^k)$. In these fields, XOR binding is native addition and has zero non-linear cost in the ideal relation. We implement and measure a real Binius proof for 16,384-bit XOR binding: 256 structural AND constraints, 430~ms proving time, 10.4~ms verification time, and a 75~KB proof. The 256 AND constraints arise from circuit equality bookkeeping; XOR itself is linear. We also present a prime-field constraint model and a separately measured 32-bit Winterfell health-range microbenchmark, but we do not claim a matched-scale Winterfell XOR proof or empirical speedup: the public benchmark crate does not contain a Winterfell XOR AIR, and its Winterfell figures are explicitly analytic estimates. We further benchmark Binius majority-vote bundling and CfC temporal relations, and report an internal health-attestation prototype whose full proof backend is not included in this public standalone artifact. These results support binary-field STARKs as a promising substrate for XOR-dominant HDC proofs, while identifying the remaining cross-backend reproducibility work.
 \end{abstract}
 
 \noindent\textbf{Keywords:} zero-knowledge proofs, hyperdimensional computing, binary fields, STARKs, Binius, privacy-preserving machine learning, CfC networks
@@ -49,7 +49,7 @@ A growing need exists for \emph{privacy-preserving HDC}: proving that an HDC com
 \textbf{Contributions.}
 \begin{enumerate}
     \item We identify the algebraic alignment between HDC operations and binary tower fields (Section~\ref{sec:alignment}).
-    \item We implement and benchmark a Binius proof of 16,384-bit HDC XOR binding, showing 192$\times$ fewer constraints than prime-field STARKs (Section~\ref{sec:evaluation}).
+    \item We implement and benchmark a real Binius proof of 16,384-bit HDC XOR binding. A prime-field comparison is provided as an analytic constraint model, not as a matched-scale Winterfell measurement (Section~\ref{sec:evaluation}).
     \item We demonstrate that CfC neural networks require only 1~AND constraint per neuron per timestep in Binius, enabling efficient temporal proofs (Section~\ref{sec:cfc}).
     \item We describe the integration into Mycelix, a production Holochain-based decentralized system with 11 privacy-sensitive clusters (Section~\ref{sec:system}).
 \end{enumerate}
@@ -206,7 +206,7 @@ We distinguish four levels of evidence strength:
 \begin{enumerate}
     \item \textbf{Provable algebraic result}: XOR binding is linear in binary-field STARK AIR and incurs zero non-linear constraints. This follows from the definition of $\mathrm{GF}(2^k)$ addition.
     \item \textbf{Measured implementation result}: Binius benchmark on 16,384-bit binding produces 256 AND constraints (structural only) with real cryptographic proof generation and verification.
-    \item \textbf{Same-scale measured comparison}: Winterfell proves 16,384-bit XOR in 23.8~s with 65,532 constraints (real proof). Binius proves the same operation in 430~ms with 256 constraints. Both measured on identical hardware at identical scale.
+    \item \textbf{Cross-backend comparison status}: the public Binius benchmark includes an analytic prime-field/Winterfell model but no Winterfell XOR AIR or prover run. No same-scale Winterfell performance claim is made in this public artifact. Earlier same-scale figures require the separate full-workspace source and raw evidence before they can be treated as independently reproducible.
     \item \textbf{Forward-looking implication}: Binary-field STARKs are the natural proof system for XOR-dominant HDC workloads. The triple-stack (HDC+FHE+ZKP) remains speculative.
 \end{enumerate}
 
@@ -219,7 +219,7 @@ All benchmarks run on a single machine (AMD Ryzen, 32GB RAM, NixOS) with \texttt
 
 \textbf{Binius proofs are real}: generated by Binius64~\cite{binius64} with Blake3 Merkle commitments and FRI verification. Every proof is cryptographically generated and verified---not mocked or estimated.
 
-\textbf{Winterfell baseline is measured}: We implement a real Winterfell STARK circuit (HealthRangeAir) that performs 32-bit decomposition with binary checks and range verification. Proving takes 27.19~ms averaged over 10 iterations. The extrapolation to 16,384-bit XOR uses the measured per-constraint cost.
+\textbf{Prime-field comparison is not a matched Winterfell XOR measurement}: the public `hdc-zkp-bench` crate does not depend on Winterfell and does not implement a Winterfell AIR. Its Winterfell row is an analytic model (49,152 constraint estimate and model-derived timing/size), explicitly marked `real\_proof: false` in its JSON output. A separate 32-bit HealthRangeAir microbenchmark is reported for range proofs; it is a different computation and is not evidence of 16,384-bit XOR performance.
 
 \subsection{HDC XOR Binding (16,384 bits)}
 
@@ -227,21 +227,23 @@ Table~\ref{tab:xor_results} shows the benchmark results for proving XOR binding 
 
 \begin{table}[t]
 \centering
-\caption{HDC XOR Binding Proof: Binius vs.\ Prime-Field STARK}
+\caption{Measured Binius HDC XOR Binding Proof (16,384 bits)}
 \label{tab:xor_results}
-\begin{tabular}{@{}lrrr@{}}
+\begin{tabular}{@{}lr@{}}
 \toprule
-\textbf{Metric} & \textbf{Binius (16Kbit)} & \textbf{Winterfell (16Kbit)} & \textbf{Ratio} \\
+\textbf{Metric} & \textbf{Binius (16Kbit)} \\
 \midrule
-Non-linear constr. & \textbf{256} & 65,532 & \textbf{256$\times$} \\
-Prover time & \textbf{430 ms} & 23,762 ms & \textbf{55$\times$} \\
-Verifier time & \textbf{10.4 ms} & 23.7 ms & \textbf{2.3$\times$} \\
-Proof size & 75 KB & \textbf{47.6 KB} & 0.63$\times$ \\
+Structural AND constraints & \textbf{256} \\
+Prover time & \textbf{430 ms} \\
+Verifier time & \textbf{10.4 ms} \\
+Proof size & \textbf{75 KB} \\
 \bottomrule
-\multicolumn{4}{l}{\footnotesize Both: real cryptographic proofs at identical scale (16,384-bit XOR binding).} \\
-\multicolumn{4}{l}{\footnotesize Same hardware (AMD Ryzen, NixOS). No extrapolation.}
+\multicolumn{2}{l}{\footnotesize Real Binius proof generation and verification; AMD Ryzen, NixOS, release mode.} \\
+\multicolumn{2}{l}{\footnotesize The XOR relation itself is linear; reported ANDs arise from structural equality bookkeeping.}
 \end{tabular}
 \end{table}
+
+The public benchmark also prints a prime-field constraint/time/size model. Those figures are estimates, not Winterfell proof measurements, and are not used to claim an empirical speedup.
 
 The 256 AND constraints in Binius are from structural \texttt{assert\_eq} bookkeeping---the XOR operations themselves produced \textbf{zero} AND/MUL constraints. This is a \textbf{192$\times$ reduction} in non-linear constraints.
 
@@ -365,8 +367,13 @@ OTP encryption (XOR with mask) is free in Binius. We prove encrypted gradient ag
 \section{Reproducibility}
 % ============================================================================
 
-All benchmarks are reproducible via a single script:
-\texttt{cd papers/binius-hdc \&\& bash reproduce.sh}. The script runs all Binius and Winterfell benchmarks, outputs paper-ready tables, and validates all unit tests. Source code, benchmark binaries, and the Binius64 dependency are included in the repository. Expected runtime: 3--5 minutes on a modern x86\_64 system with 32~GB RAM.
+The public artifact reproduces the Binius benchmark subset with:
+\texttt{bash papers/theory-foundations/binius-hdc/reproduce.sh --public}.
+This builds and runs `crates/hdc-zkp-bench`, which generates and verifies Binius proofs and emits JSON identifying the Winterfell values as analytic estimates.
+
+The full-paper command is:
+\texttt{bash papers/theory-foundations/binius-hdc/reproduce.sh --full}.
+In the public standalone checkout this command intentionally exits with status 2 because the full `crates/mycelix-zkp-core` Winterfell backend and `mycelix-health/crates/health-zkp` integration are not present; `stubs/mycelix-zkp-core` is not a substitute. Therefore, the full paper is not yet independently reproducible from this public repository. We do not claim otherwise.
 
 % ============================================================================
 \section{Future Work}
@@ -378,7 +385,7 @@ All benchmarks are reproducible via a single script:
 \section{Conclusion}
 % ============================================================================
 
-We have shown that binary-field STARKs (Binius) are the natural algebraic substrate for zero-knowledge proofs in Hyperdimensional Computing. At identical scale (16,384-bit vectors), Binius requires \textbf{256$\times$ fewer non-linear constraints} and proves \textbf{55$\times$ faster} than a Winterfell prime-field STARK---both measured with real cryptographic proofs, no extrapolation. Majority-vote bundling, Hamming similarity, and CfC temporal evolution (with in-circuit sigmoid) are all benchmarked with real proofs. A complete health attestation pipeline (STARK + Dilithium5) achieves 34.1~ms end-to-end latency. These results establish binary-field STARKs as the natural proof system for privacy-preserving HDC at scale.
+We have shown that binary-field STARKs (Binius) are an algebraically natural substrate for XOR-dominant Hyperdimensional Computing: XOR is field addition in characteristic two and the ideal relation has zero non-linear cost. The public 16,384-bit Binius implementation generates and verifies a real proof, reporting 256 structural equality constraints, 430~ms proving, 10.4~ms verification, and a 75~KB proof. The public comparison crate's prime-field/Winterfell row is an analytic estimate, not a measured Winterfell proof; this public artifact therefore makes no empirical same-scale speedup claim. Bundling, Hamming similarity, and CfC temporal relations are also benchmarked in the public Binius crate, with each workload's witness and approximation assumptions requiring separate scrutiny. The 34.1~ms health-attestation pipeline is an internal full-workspace result whose full proof backend is not included in this public standalone artifact. The key next step is a publicly reproducible, semantically matched Winterfell XOR AIR and a complete disclosure of raw inputs, outputs, parameters, hardware, and independent verification.
 
 % ============================================================================
 \section*{Acknowledgments}

@@ -1,0 +1,85 @@
+{
+  "schema": "luminous.symthaea.research-evidence.v1",
+  "revision": "2026-12-17",
+  "repository": "Luminous-Dynamics/symthaea",
+  "evidence_principles": [
+    "A public benchmark is reproducible only if all source, dependencies, inputs and commands are public.",
+    "An algebraic theorem is not an implementation benchmark.",
+    "An analytic estimate is never labeled as a measured prover result.",
+    "A full-workspace internal result is not described as reproducible from the standalone public repository."
+  ],
+  "claims": [
+    {
+      "id": "HDC-XOR-BINIUS-16384",
+      "operation": "16,384-bit HDC XOR binding",
+      "status": "measured_public",
+      "backend": "Binius",
+      "source": "crates/hdc-zkp-bench/src/main.rs",
+      "command": "bash papers/theory-foundations/binius-hdc/reproduce.sh --public",
+      "reported_metrics": {
+        "structural_and_constraints": 256,
+        "prover_ms": 430,
+        "verifier_ms": 10.4,
+        "proof_size_kb": 75
+      },
+      "caveat": "The XOR relation is linear. The 256 reported AND constraints are structural equality bookkeeping."
+    },
+    {
+      "id": "HDC-XOR-PRIME-FIELD-MODEL",
+      "operation": "Prime-field model for 16,384-bit XOR",
+      "status": "analytic_estimate_only",
+      "backend": "Winterfell model in hdc-zkp-bench",
+      "source": "crates/hdc-zkp-bench/src/main.rs::bench_winterfell_hdc_xor",
+      "measured_proof": false,
+      "caveat": "This crate has no Winterfell dependency or AIR. Do not present its model outputs as a measured proof or empirical speedup."
+    },
+    {
+      "id": "HDC-XOR-WINTERFELL-16384",
+      "operation": "16,384-bit Winterfell XOR proof",
+      "status": "not_reproducible_from_public_checkout",
+      "source_expected": "crates/mycelix-zkp-core/src/circuits/winterfell_xor.rs",
+      "public_source_present": false,
+      "caveat": "A full-workspace claim requires the exact AIR, lockfile, raw proof artifacts, matching inputs, benchmark environment and independent verification."
+    },
+    {
+      "id": "HEALTH-RANGE-ZKP",
+      "operation": "Health-value range attestation",
+      "status": "internal_full_workspace_only",
+      "public_source_present": false,
+      "source_expected": "mycelix-health/crates/health-zkp",
+      "reported_latency_ms": 34.1,
+      "caveat": "Reported internal result; full proof backend is not in this public standalone checkout. Not a HIPAA certification."
+    },
+    {
+      "id": "HDC-CFC-TEMPORAL",
+      "operation": "CfC temporal relation proofs",
+      "status": "measured_public_subset_with_semantic_scope",
+      "source": "crates/hdc-zkp-bench/src/cfc_temporal.rs",
+      "caveat": "Each result must be reported with witness assumptions; supplied sigmoid/gating witnesses do not prove the full neural activation computation end-to-end."
+    },
+    {
+      "id": "HDC-BUNDLING",
+      "operation": "Majority-vote bundling",
+      "status": "measured_public_subset",
+      "source": "crates/hdc-zkp-bench/src/bundling.rs",
+      "caveat": "Report input-vector count, tie-breaking semantics, bit packing and exact public/private witness assignment."
+    }
+  ],
+  "full_paper_reproduction": {
+    "command": "bash papers/theory-foundations/binius-hdc/reproduce.sh --full",
+    "expected_public_checkout_status": "unavailable",
+    "exit_code_when_required_private_paths_are_absent": 2,
+    "missing_paths": [
+      "crates/mycelix-zkp-core/Cargo.toml",
+      "mycelix-health/crates/health-zkp/Cargo.toml"
+    ]
+  },
+  "next_gate": [
+    "Publish the complete Winterfell XOR AIR and dependencies in a public, pinned repository.",
+    "Prove exactly the same 16,384-bit relation and witness/public-input contract as Binius.",
+    "Publish raw proof artifacts, public-input fixtures and digest receipts.",
+    "Measure 30+ runs and report median, p95, variance, peak RSS, CPU and energy.",
+    "Run negative controls with one-bit witness/output mutations and require rejection.",
+    "Have a second implementation independently verify the proof and reproduce the circuit statistics."
+  ]
+}
