@@ -72,6 +72,22 @@ struct SetwiseCsvTask {
     candidates: Vec<SetwiseCsvCandidate>,
 }
 
+fn required_csv_field<'a>(
+    record: &'a csv::StringRecord,
+    index: usize,
+    name: &str,
+    row: usize,
+) -> Result<&'a str, SetwiseAestheticError> {
+    record
+        .get(index)
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| SetwiseAestheticError::EmptyCsvField {
+            row,
+            column: name.to_owned(),
+        })
+}
+
 /// Read a normalized long-form candidate table into setwise task records.
 ///
 /// The VAB/benchmark-specific upstream adapter is responsible for converting
@@ -129,22 +145,11 @@ pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
 
     let mut task_order = Vec::<String>::new();
     let mut grouped = HashMap::<String, SetwiseCsvTask>::new();
-    let required_field = |record: &csv::StringRecord, index: usize, name: &str, row: usize| {
-        record
-            .get(index)
-            .map(str::trim)
-            .filter(|value| !value.is_empty())
-            .ok_or_else(|| SetwiseAestheticError::EmptyCsvField {
-                row,
-                column: name.to_owned(),
-            })
-    };
-
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
         let record = record.map_err(|error| SetwiseAestheticError::Csv(error.to_string()))?;
-        let task_id = required_field(&record, task_index, &columns.task_id, row)?.to_owned();
-        let mode_raw = required_field(&record, mode_index, &columns.mode, row)?;
+        let task_id = required_csv_field(&record, task_index, &columns.task_id, row)?.to_owned();
+        let mode_raw = required_csv_field(&record, mode_index, &columns.mode, row)?;
         let mode = match mode_raw {
             "top1" | "pick_best" => SetwiseEvaluationMode::Top1,
             "bottom1" | "pick_worst" => SetwiseEvaluationMode::Bottom1,
@@ -157,9 +162,9 @@ pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
                 });
             }
         };
-        let candidate_id = required_field(&record, candidate_index, &columns.candidate_id, row)?
+        let candidate_id = required_csv_field(&record, candidate_index, &columns.candidate_id, row)?
             .to_owned();
-        let order_raw = required_field(&record, order_index, &columns.candidate_order, row)?;
+        let order_raw = required_csv_field(&record, order_index, &columns.candidate_order, row)?;
         let order = order_raw.parse::<usize>().map_err(|_| {
             SetwiseAestheticError::InvalidCandidateOrder {
                 row,
@@ -167,7 +172,7 @@ pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
             }
         })?;
         let parse_bool = |index: usize, name: &str| -> Result<bool, SetwiseAestheticError> {
-            match required_field(&record, index, name, row)? {
+            match required_csv_field(&record, index, name, row)? {
                 "true" | "1" => Ok(true),
                 "false" | "0" => Ok(false),
                 value => Err(SetwiseAestheticError::InvalidCsvBoolean {
