@@ -606,6 +606,12 @@ pub fn validate_snapshot(
             if !strength.value.is_finite() || strength.value < 0.0 {
                 return Err(SnapshotValidationError::InvalidStrength("value"));
             }
+            if strength.unit.trim().is_empty() {
+                return Err(SnapshotValidationError::InvalidStrength("unit"));
+            }
+            if strength.method.trim().is_empty() {
+                return Err(SnapshotValidationError::InvalidStrength("method"));
+            }
         }
         let key = EdgeKey::from_assessment(edge, snapshot.network.directionality);
         if !edge_keys.insert(key.clone()) {
@@ -1212,6 +1218,36 @@ mod tests {
                 persistent_edge_count: 1
             }
         );
+    }
+
+    #[test]
+    fn incompatible_strength_units_leave_topology_valid_but_strength_unknown() {
+        let before = snapshot();
+        let mut after = snapshot();
+        after.edge_assessments[0]
+            .strength
+            .as_mut()
+            .unwrap()
+            .unit = "grams_per_observer_hour".to_owned();
+        let delta = compare_snapshots(&before, &after).unwrap();
+        assert_eq!(delta.topology.jaccard_similarity, Some(1.0));
+        assert_eq!(
+            delta.strength,
+            StrengthComparison::Unknown {
+                reason: StrengthUnknownReason::IncompatibleUnit,
+                persistent_edge_count: 1
+            }
+        );
+    }
+
+    #[test]
+    fn undirected_edges_must_use_canonical_endpoint_order() {
+        let mut invalid = snapshot();
+        invalid.network.directionality = Directionality::Undirected;
+        assert!(matches!(
+            validate_snapshot(&invalid),
+            Err(SnapshotValidationError::NonCanonicalUndirectedEdge { .. })
+        ));
     }
 
     #[test]
