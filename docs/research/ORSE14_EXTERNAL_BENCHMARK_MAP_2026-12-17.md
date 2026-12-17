@@ -41,7 +41,7 @@ Keep the host benchmark's task success and score unchanged. Add an orthogonal *e
 1. **Dependence / duplicate evidence**
    - exact duplicate, deterministic transform, shared latent noise, shared calibration nuisance, overlapping time windows, same model encoder, copied source through multiple repositories;
    - incremental log-likelihood / Bayes-factor contribution conditional on prior history;
-   - posterior inflation relative to the exact joint oracle;
+   - posterior inflation relative to the exact joint oracle; the new shared-noise fixture holds both channel marginals fixed while varying a dependence parameter, isolating the failure caused by multiplying marginals;
    - dependence misclassification rate, with UNKNOWN scored separately.
 
 2. **Identifiability and interventions**
