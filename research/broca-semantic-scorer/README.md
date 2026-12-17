@@ -1,0 +1,43 @@
+# Broca grounded semantic scorer v0.1
+
+**Status:** deterministic reference scorer and synthetic contract fixtures; not a model evaluation result.
+
+## Purpose
+
+This package makes the first layer of PR #14568 executable. It scores a normalized single-proposition frame against an independently authored gold frame. It is deliberately separate from Broca's generation and structured-validity metrics.
+
+## Run
+
+```bash
+python3 research/broca-semantic-scorer/score_semantics.py
+python3 -m unittest discover -s research/broca-semantic-scorer -p 'test_*.py' -v
+```
+
+## Contract
+
+Required fields are predicate, role-to-entity arguments, polarity, modality, epistemic status, temporal relation/interval, causal relation, and evidence references. Semantic exact match ignores the evidence-reference list; provenance matching is reported separately.
+
+The v0.1 scorer supports one proposition per case. It reports exact semantic-frame rate, micro slot precision/recall/F1, per-field metrics, critical role-direction accuracy, and evidence-reference precision/recall/F1. It does not parse natural language, perform entity resolution, adjudicate evidence entailment, score multi-event graph matching, or calibrate probabilities.
+
+## Synthetic suite receipt
+
+- Suite: BROCA-GSEM-SYNTH-001
+- Cases: 12 controlled fixtures; not model outputs
+- Case-file SHA-256: 0a4565f289164194c1f4ea88aec8ac97d615f96fdfb3fb911723c271613fad42
+- Unit tests: 9 passed locally
+- Critical role-direction test: 0/1 by design (the fixture is a deliberate role reversal)
+- Fixture exact semantic match rate: 2/12 (the role-reversal and evidence-reference mismatch cases are semantically exact after provenance is scored separately)
+- Semantic slot micro-F1: 0.8795 on these deliberately corrupted synthetic predictions
+- Evidence-reference F1: 0.9091
+
+These values measure whether the scorer catches the hand-authored mutations. They are not Broca accuracy, real-world semantic performance, calibration, or SOTA results.
+
+## Next
+
+1. Add source-group-disjoint train/dev/test manifests before model evaluation.
+2. Build an adapter from Broca's canonical generation output to this normalized frame.
+3. Add multi-event assignment and entity/coreference resolution with independent adjudication.
+4. Add blind human adjudication for ambiguous natural-language generations.
+5. Score confidence calibration and risk/coverage only when Broca emits calibrated probabilities.
+
+This package adds no runtime or Cargo dependency.
