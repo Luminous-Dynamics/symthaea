@@ -865,6 +865,48 @@ both-task,pick_best_and_worst,img-g,2,false,true\n";
     }
 
     #[test]
+    fn normalized_csv_loader_enforces_vab_candidate_count_bounds() {
+        let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
+t,pick_best,a,0,true,false\n\
+t,pick_best,b,1,false,false\n\
+t,pick_best,c,2,false,false\n\
+t,pick_best,d,3,false,false\n\
+t,pick_best,e,4,false,false\n\
+t,pick_best,f,5,false,false\n\
+t,pick_best,g,6,false,false\n";
+        let error = load_setwise_aesthetic_tasks_csv(
+            csv.as_slice(),
+            &csv_columns(),
+            2,
+            6,
+        )
+        .unwrap_err();
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::CandidateCountOutOfRange {
+                candidate_count: 7,
+                ..
+            }
+        ));
+    }
+
+    #[test]
+    fn rejects_duplicate_consensus_ids() {
+        let mut invalid = task(SetwiseEvaluationMode::Top1);
+        invalid.accepted_best_ids = vec!["b".to_owned(), "b".to_owned()];
+        let predictions = vec![
+            prediction(0, &["a", "b", "c", "d"], Some("b"), None),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), None),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), None),
+        ];
+        let error = score_setwise_aesthetics(&[invalid], &predictions).unwrap_err();
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::DuplicateConsensusCandidate { endpoint: "best", .. }
+        ));
+    }
+
+    #[test]
     fn normalized_csv_loader_rejects_inconsistent_mode() {
         let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
 t,pick_best,a,0,true,false\n\
