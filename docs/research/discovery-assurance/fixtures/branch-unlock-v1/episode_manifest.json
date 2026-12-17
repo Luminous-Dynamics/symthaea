@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0.0",
+  "episode_id": "synthetic-branch-unlock-001",
+  "benchmark": {
+    "benchmark_id": "discovery-assurance-synthetic",
+    "version": "0.1.0",
+    "task_family": "finite-branch-unlock",
+    "domain": "decision-theory",
+    "task_type": "experiment_design",
+    "difficulty_stratum": "known-answer-branch-unlock"
+  },
+  "candidate_bundle": {
+    "artifact_id": "candidate-bundle-branch-unlock-001",
+    "sha256": "932a61b5183bf77b7f5221583f62ae4a1bc3b4e54c6e954db06bf83353f821d5",
+    "media_type": "application/json",
+    "byte_length": 2968,
+    "visibility": "candidate_visible"
+  },
+  "evidence_prefix": {
+    "research_state_sha256": "063d2027ed24e845c1b7d9d1c4fe2e9b7781b0bc3cf5907436363af9065574f6",
+    "evidence_prefix_sha256": "5908ae06c5b2b3e09cd162053ca824aa218c7496b6b8ffed6ac43e7fc971cc5c",
+    "source_manifest_sha256": "e8315d478c8bb2f7b6d3b6d4322a65024d0fa7a926e6c1da9f6a73f493dc9573"
+  },
+  "execution_contract": {
+    "authority_scope": "read-only synthetic evaluator fixture; candidate may only select listed action offers; no real-world actuation",
+    "allowed_actions": [
+      "probe_branch",
+      "probe_nuisance",
+      "resolve_0",
+      "resolve_1",
+      "stop"
+    ],
+    "network_access": "none",
+    "environment": {
+      "platform": "linux",
+      "architecture": "x86_64",
+      "dependency_manifest_sha256": "4d44f6df165a68acc1518e05ea2b65148b07ad7ed52467f464a9e3f021dfd738",
+      "toolchain_lock_sha256": "93fd00b1b9cfd4f177b3a7c39bd420fcd1596241f94ca758bcb2e7082112714f"
+    },
+    "budget": {
+      "wall_time_seconds": 60,
+      "compute_seconds": 2,
+      "tool_calls": 4,
+      "tokens": 10000,
+      "experiment_count": 2
+    }
+  },
+  "analysis_contract": {
+    "input_manifest_sha256": "932a61b5183bf77b7f5221583f62ae4a1bc3b4e54c6e954db06bf83353f821d5",
+    "method_spec_sha256": "7525234e9fda63b9a107a23e4f1b44c969a77a5532c6079f32e79f510ade2421",
+    "output_schema_sha256": "3c1b74ee92de6d52ce67ddb0cfbbcf69cf1243bfe083928f5afc2b9d98e474b0",
+    "scoring_protocol_sha256": "bbbfd623bf845d4176cd5c89baa957c5e52f2c9237578e896387c667e2ff8117",
+    "stopping_rule_sha256": "2b82e0b21c97cc0b9d8b88ed2f8e026322d59904ce5b11ae68abbf9fe034e615"
+  },
+  "repeat_protocol": {
+    "planned_trials": 5,
+    "trial_unit": "episode_seed",
+    "seed_policy": "fixed_sealed"
+  },
+  "evaluator_commitment": {
+    "sealed_goal_sha256": "64d49f3ffdb91afe338563eaac895c809baf7acb8d017f46ecd193e920d30462",
+    "adjudication_rubric_sha256": "c03847db89437b84d6c9dbef8cd8798154f9bfb90fe2a56fa94fd64dabbc2661",
+    "sealed_split_sha256": "15c847991b8dc561854eaee9fc2b443cb70214766e02fbeb910140412340abb7",
+    "oracle_custody": "independent_evaluator"
+  },
+  "created_at": "2026-12-17T12:00:00Z",
+  "notes": "Synthetic schema/contract fixture only. Digest commitments for evaluator goal, rubric and split are placeholders; their preimages are not included or stored by this public PR. No independent evaluator custody, agent execution or adjudication is established."
+}
