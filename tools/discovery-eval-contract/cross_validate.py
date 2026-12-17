@@ -55,6 +55,25 @@ def validate_pair(
         if key in declared_environment and declared_environment.get(key) != observed_environment.get(key):
             errors.append(f"receipt.environment.{key} differs from the episode contract")
 
+    declared_budget = episode.get("execution_contract", {}).get("budget", {})
+    observed_costs = receipt.get("cost_ledger", {})
+    budget_cost_pairs = {
+        "wall_time_seconds": ("wall_seconds", "seconds"),
+        "compute_seconds": ("compute_seconds", "seconds"),
+        "tool_calls": ("tool_calls", "calls"),
+        "tokens": ("model_tokens", "tokens"),
+        "api_cost_usd": ("api_cost_usd", "USD"),
+    }
+    for budget_key, (cost_key, expected_unit) in budget_cost_pairs.items():
+        if budget_key not in declared_budget:
+            continue
+        metric = observed_costs.get(cost_key, {})
+        if metric.get("status") in ("measured", "estimated"):
+            if metric.get("unit") != expected_unit:
+                errors.append(f"receipt.cost_ledger.{cost_key}.unit must be {expected_unit!r}")
+            if metric.get("value", 0) > declared_budget[budget_key]:
+                errors.append(f"receipt.cost_ledger.{cost_key} exceeds the declared episode budget")
+
     execution_status = receipt.get("execution", {}).get("status")
     disposition = receipt.get("terminal_disposition")
     required_dispositions = {
