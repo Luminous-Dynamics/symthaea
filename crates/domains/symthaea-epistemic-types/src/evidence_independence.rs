@@ -441,7 +441,8 @@ mod tests {
         p.validate().unwrap();
         assert_eq!(p.evidence_assertions.len(), 3);
         assert_eq!(p.evidence_assertions[0].evidence_ref, "sha256:evidence-a");
-        assert_eq!(p.evidence_assertions[2].relation, Some(EvidenceRelation::Refutes));
+        let counter = p.evidence_assertions.iter().find(|r| r.assertion_id == "assert-counter").unwrap();
+        assert_eq!(counter.relation, Some(EvidenceRelation::Refutes));
     }
 
     #[test]
@@ -460,6 +461,7 @@ mod tests {
         p.unverified_assertion_count = 1;
         p.canonical_supporting_origin_ids = vec!["origin-b".into()];
         p.verified_independent_origins_lower_bound = 1;
+        p.canonical_refuting_origin_ids.clear();
         p.evidence_assertions.remove(1);
         p.validate().unwrap();
     }
