@@ -63,3 +63,15 @@ The 2025 paper *Formal error bounds for the state space reduction of Markov chai
 - **Value Flows (ICLR 2026):** flow-based modeling of the full future-return distribution, with reported evaluation on 37 state-based and 25 image-based tasks. [ICLR paper](https://proceedings.iclr.cc/paper_files/paper/2026/hash/d11731354c5e446df4e050a89df78522-Abstract-Conference.html).
 
 Value distributions and first-return duration distributions are complementary. RTL should retain the latter and integrate with, not replace, strong value/risk estimators.
+
+
+## Late-2026 hierarchical world-model competitors
+
+- **Q-Shaped Options (2026-10-08):** different state abstractions across hierarchy levels, trained through low/high-level Q functions. [arXiv:2610.12135](https://arxiv.org/abs/2610.12135).
+- **STAC (2026-10-04):** constrained optimization of temporal abstraction boundaries to avoid premature replanning and stale persistence. [arXiv:2610.05473](https://arxiv.org/abs/2610.05473).
+- **H-JEPA (2026-10-05):** end-to-end hierarchical action-conditioned JEPA models with different latent spaces and temporal strides. Its reported Visual AntMaze result rises from 18% to 73% for a three-level hierarchy. [arXiv:2610.06805](https://arxiv.org/abs/2610.06805).
+- **LAPA (2026-12-02):** learns where the actual low-level agent lands, correcting the competence gap between offline high-level subgoal predictions and deployed controller outcomes. [arXiv:2612.04158](https://arxiv.org/abs/2612.04158).
+- **FoBA (2026-12-11):** adds backward goal-conditioned anchors and calibrated reachability to hierarchical world-model planning, with reported large gains on hard tasks. [arXiv:2612.19224](https://arxiv.org/abs/2612.19224).
+- **Online Policy-Wise State Abstraction with Free Energy (2026-09-30):** parallel full-state and binary-masked learners share replay; free-energy-based selection chooses which abstraction learner acts. DOI: [10.1109/TNNLS.2026.3735939](https://doi.org/10.1109/TNNLS.2026.3735939).
+
+The novelty bar is therefore high. Hierarchical latent spaces, value/free-energy-based abstraction selection, and stable boundaries already exist. RTL's potential contribution must lie in typed distinctions among trace/quotient/observation transforms, joint destination-duration kernels, controller-conditioned handoffs with non-arrival mass, and a verified adaptive controller that improves on these baselines.
