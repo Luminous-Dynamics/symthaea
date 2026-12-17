@@ -20,3 +20,8 @@ The JSON Schema is Draft 2020-12. CI validates the fixture and runs the dependen
 Important invariant: `robot_claim_complete` is not accepted output. An `independently_accepted` task requires qualified platform capability, current tool configuration/calibration, observed postconditions, inspection evidence, and a distinct independent acceptance event bound to the evidence reference.
 
 Controller-visible observations and evaluator-only truth remain separate. This is structural contract evidence only.
+
+
+## Benchmark-validity layer
+
+Every scenario manifest now binds its evaluation split, source-lineage group, independent experimental-unit ID and whether the policy was tuned on that exact scenario. Held-out test scenarios used for tuning are rejected. Apply the wider [ROB-BENCHMARK-VALIDITY-001 #11775](https://github.com/Luminous-Dynamics/symthaea/issues/11775) requirements for probe baselines, paired/cluster-aware analysis, hidden challenge sets and full failed/unknown/censored denominators before any superiority claim.
