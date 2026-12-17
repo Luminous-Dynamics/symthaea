@@ -394,3 +394,60 @@ The phase-type model's integrated Brier was marginally worse than the
 stagewise competing-risks model, despite lower KL and NLL. This reinforces the
 need to evaluate full calibration curves and multiple proper scores rather
 than report a single metric.
+
+
+## 22. Risk-budgeted frame/operator selection pilot
+
+The standalone deterministic pilot is scripts/risk_budgeted_frame_selection.py.
+It enumerates 27 three-stage frame/operator sequences with a declared
+per-edge TV certificate and compute cost. The true per-edge kernel shifts
+exactly epsilon probability mass from a slow success to absorbing failure,
+so each edge's prediction-vs-truth TV is exactly the declared epsilon.
+
+The full final law is over (success/failure, cumulative raw duration). The
+oracle checks both:
+- full composed outcome-law TV <= min(1, sum_i epsilon_i);
+- true deadline-success probability >= max(0, predicted deadline success -
+  sum_i epsilon_i).
+
+Observed output:
+- 27 candidate sequences;
+- 4 feasible at total TV budget 0.08 and compute budget 8;
+- all 27 full-law TV bounds passed;
+- all 27 deadline lower-bound checks passed;
+- 9 non-dominated Pareto alternatives.
+
+At those budgets, the risk-budgeted selector chooses balanced/balanced/
+verified:
+- predicted deadline success 0.738680;
+- true fixture deadline success 0.698562;
+- per-edge TV radii [0.025, 0.025, 0.005], sum 0.055;
+- certified lower bound 0.683680;
+- compute cost 8;
+- full outcome-law TV 0.047365.
+
+The risk-neutral predicted-success-minus-compute selector chooses
+coarse/coarse/balanced:
+- predicted deadline success 0.814320;
+- true fixture deadline success 0.671164;
+- summed TV defect 0.185 (violates 0.08 budget);
+- lower bound 0.629320;
+- compute cost 4.
+
+All-verified costs 12 and is infeasible. The risk-budgeted selector's
+heterogeneous allocation yields a slightly higher lower bound than the
+all-verified sequence under the chosen compute budget.
+
+This is a deterministic synthetic proof-of-mechanics fixture. The costs and
+certificates are declared exact; no model is trained and no statistical
+confidence coverage is claimed. In a data-driven implementation, add a
+separate simultaneous statistical TV radius for every candidate row/operator.
+A conservative Weissman bound illustration for 3 outcomes, 9 candidate
+operator-stage rows, and family-wise 95% coverage gives per-row TV radii:
+0.09344 at 400 samples, 0.02955 at 4,000, 0.02089 at 8,000, and 0.01671
+at 12,500. The sum over three selected edges is 0.28032, 0.08864, 0.06268,
+and 0.05014 respectively. This highlights the sample cost of a conservative
+simultaneous confidence ledger.
+
+The exact reproduction script writes risk-budgeted-frame-selection.json.
+No Rust compiler or GitHub Actions result is claimed for this Python pilot.
