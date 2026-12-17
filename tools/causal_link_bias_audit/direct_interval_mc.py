@@ -175,6 +175,8 @@ def run(rho: float, T: float, runs: int, seed: int) -> dict:
         "seed_base": seed,
         "results": rows,
         "source_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "theory_source_sha256": hashlib.sha256(Path(theory.__file__).read_bytes()).hexdigest(),
+        "numpy_version": np.__version__,
         "primary_label": "SIMULATION",
         "limitations": [
             "The run is at rho=1000, not the paper's rho=128000.",
