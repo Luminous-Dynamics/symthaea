@@ -61,12 +61,12 @@ class SkillLifecycleTests(unittest.TestCase):
 
     def test_stale_skill_requires_stale_source_or_dependency_marker(self) -> None:
         skill = valid_skill()
-        skill["lifecycle"]["state"] = "stale"
+        skill["lifecycle"]["freshness_status"] = "stale"
         self.assertTrue(validate_skill_lifecycle(skill))
 
     def test_suspended_skill_requires_revocation_record(self) -> None:
         skill = valid_skill()
-        skill["lifecycle"]["state"] = "revoked"
+        skill["lifecycle"]["state"] = "suspended"
         self.assertTrue(validate_skill_lifecycle(skill))
 
     def test_duplicate_source_ids_fail(self) -> None:
@@ -75,7 +75,7 @@ class SkillLifecycleTests(unittest.TestCase):
         self.assertTrue(validate_skill_lifecycle(skill))
 
 
-    def test_skill_cli_accepts_trusted_fixture(self) -> None:
+    def test_skill_cli_accepts_qualified_fixture(self) -> None:
         skill = valid_skill()
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "skill.json"
@@ -94,7 +94,7 @@ class SkillLifecycleTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("PASS", result.stdout)
 
-    def test_skill_cli_rejects_trusted_artifact_with_retracted_source(self) -> None:
+    def test_skill_cli_rejects_qualified_artifact_with_retracted_source(self) -> None:
         skill = valid_skill()
         skill["source_lineage"][0]["status"] = "retracted"
         with tempfile.TemporaryDirectory() as directory:
@@ -112,7 +112,7 @@ class SkillLifecycleTests(unittest.TestCase):
                 check=False,
             )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
-        self.assertIn("trusted skill contains", result.stdout)
+        self.assertIn("qualified skill contains", result.stdout)
 
     def test_revoked_verification_requires_suspended_or_retired_state(self) -> None:
         skill = valid_skill()
