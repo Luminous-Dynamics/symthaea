@@ -51,7 +51,7 @@ python3 tools/pdom_build_interop_demo_bundle_v0_1.py fixtures/interop_bundle
 python3 tools/pdom_receipt_audit_v0_1.py --index fixtures/interop_bundle/index.json --root fixtures/interop_bundle
 \`\`\`
 
-Expected local suite: 29 audit tests + 27 adapter/schema/integration tests. The combined synthetic bundle has 17 artifacts and should return \`PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED\`.
+Expected local suite: 29 audit tests + 28 adapter/schema/integration tests. The combined synthetic bundle has 17 artifacts and should return \`PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED\`.
 
 ## Not solved
 
