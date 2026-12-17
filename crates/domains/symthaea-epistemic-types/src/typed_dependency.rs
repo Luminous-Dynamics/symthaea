@@ -89,43 +89,34 @@ pub struct TypedDependencyAssessment {
     pub partially_resolved_edge_count: u64,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TypedDependencyProfileError {
-    #[error("unsupported typed dependency assessment schema version")]
     UnsupportedSchemaVersion,
-    #[error("base OIRB profile is invalid")]
     InvalidBaseProfile,
-    #[error("typed dependency assessment is not bound to the exact OIRB claim")]
     ClaimDigestMismatch,
-    #[error("claim-profile identifier or class is empty")]
     EmptyClaimProfile,
-    #[error("required failure-mode set is empty")]
     EmptyRequiredFailureModes,
-    #[error("typed dependency threshold is weaker than the OIRB minimum")]
     ThresholdBelowOirbMinimum,
-    #[error("supporting-origin count does not match the OIRB profile")]
     SupportingOriginCountMismatch,
-    #[error("independent-origin lower bound exceeds supporting-origin count")]
     LowerBoundExceedsSupportingCount,
-    #[error("independent-set selection does not match the declared lower bound")]
     IndependentSetCountMismatch,
-    #[error("origin identifier is empty or duplicated")]
     InvalidOriginIdentifier,
-    #[error("selected or unresolved origin is absent from the OIRB supporting set")]
     UnknownOriginIdentifier,
-    #[error("independent-set selection contains a declared conflict pair")]
     SelectedConflictingOrigins,
-    #[error("conflict pair is malformed or outside the claim's required modes")]
     InvalidConflictPair,
-    #[error("shared dependency is malformed or outside the claim's required modes")]
     InvalidSharedDependency,
-    #[error("per-mode lower bound is malformed")]
     InvalidPerModeLowerBound,
-    #[error("possible independent-origin upper bound is below its lower bound")]
     UpperBoundBelowLowerBound,
-    #[error("decision is inconsistent with lower bound, upper bound and threshold")]
     InconsistentDecision,
 }
+
+impl std::fmt::Display for TypedDependencyProfileError {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for TypedDependencyProfileError {}
 
 impl TypedDependencyAssessment {
     /// Validate structure and exact claim binding against OIRB v1.
