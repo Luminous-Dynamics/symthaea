@@ -231,8 +231,8 @@ impl BayesianSequentialProblem {
             return Err(BayesianOracleError::InvalidDeadline);
         }
 
-        let states = unique_ids("state", self.state_ids.iter())?;
-        let decisions = unique_ids("decision", self.decision_ids.iter())?;
+        unique_ids("state", self.state_ids.iter())?;
+        unique_ids("decision", self.decision_ids.iter())?;
         let protocols = unique_ids(
             "protocol state",
             self.protocol_states.iter().map(|item| &item.protocol_state_id),
@@ -317,11 +317,10 @@ impl BayesianSequentialProblem {
             }
         }
 
-        for (dimension, budget) in &self.resource_budget {
+        for dimension in self.resource_budget.keys() {
             if dimension.trim().is_empty() {
                 return Err(BayesianOracleError::EmptyIdentifier("resource dimension"));
             }
-            let _ = budget;
         }
 
         for protocol in &self.protocol_states {
@@ -355,8 +354,7 @@ impl BayesianSequentialProblem {
                     action.outcomes.len(),
                 ));
             }
-            let outcome_ids =
-                unique_ids("outcome", action.outcomes.iter().map(|outcome| &outcome.outcome_id))?;
+            unique_ids("outcome", action.outcomes.iter().map(|outcome| &outcome.outcome_id))?;
             for outcome in &action.outcomes {
                 if !protocols.contains(outcome.next_protocol_state_id.as_str()) {
                     return Err(BayesianOracleError::UnknownIdentifier(
@@ -403,10 +401,7 @@ impl BayesianSequentialProblem {
                     ));
                 }
             }
-            let _ = outcome_ids;
         }
-        let _ = states;
-        let _ = decisions;
         Ok(())
     }
 }
@@ -765,10 +760,16 @@ mod tests {
             ]),
             prior_by_state: map(&[("h0", 0.5), ("h1", 0.5)]),
             initial_protocol_state_id: "root".to_owned(),
-            protocol_states: vec![BayesianProtocolState {
-                protocol_state_id: "root".to_owned(),
-                legal_action_ids: vec!["test".to_owned()],
-            }],
+            protocol_states: vec![
+                BayesianProtocolState {
+                    protocol_state_id: "root".to_owned(),
+                    legal_action_ids: vec!["test".to_owned()],
+                },
+                BayesianProtocolState {
+                    protocol_state_id: "done".to_owned(),
+                    legal_action_ids: Vec::new(),
+                },
+            ],
             actions: vec![BayesianAction {
                 action_id: "test".to_owned(),
                 resource_costs: resource(&[("experiments", 1), ("compute", 2)]),
@@ -932,4 +933,160 @@ mod tests {
         }
         assert!((dynamic.expected_terminal_loss - exhaustive_best).abs() < 1.0e-10);
     }
+
+    fn branch_unlock_problem() -> BayesianSequentialProblem {
+        let states = vec![
+            "s00".to_owned(),
+            "s01".to_owned(),
+            "s10".to_owned(),
+            "s11".to_owned(),
+        ];
+        let decisions = states.clone();
+        let mut decision_loss = BTreeMap::new();
+        for decision in &decisions {
+            let mut row = BTreeMap::new();
+            for state in &states {
+                row.insert(state.clone(), if decision == state { 0.0 } else { 1.0 });
+            }
+            decision_loss.insert(decision.clone(), row);
+        }
+        let likelihood = |values: &[(&str, f64)]| map(values);
+        BayesianSequentialProblem {
+            state_ids: states,
+            decision_ids: decisions,
+            decision_loss,
+            prior_by_state: likelihood(&[
+                ("s00", 0.25),
+                ("s01", 0.25),
+                ("s10", 0.25),
+                ("s11", 0.25),
+            ]),
+            initial_protocol_state_id: "root".to_owned(),
+            protocol_states: vec![
+                BayesianProtocolState {
+                    protocol_state_id: "root".to_owned(),
+                    legal_action_ids: vec!["B".to_owned()],
+                },
+                BayesianProtocolState {
+                    protocol_state_id: "after0".to_owned(),
+                    legal_action_ids: vec!["C0".to_owned()],
+                },
+                BayesianProtocolState {
+                    protocol_state_id: "after1".to_owned(),
+                    legal_action_ids: vec!["C1".to_owned()],
+                },
+                BayesianProtocolState {
+                    protocol_state_id: "done".to_owned(),
+                    legal_action_ids: Vec::new(),
+                },
+            ],
+            actions: vec![
+                BayesianAction {
+                    action_id: "B".to_owned(),
+                    resource_costs: resource(&[("experiments", 1), ("compute", 0)]),
+                    result_delay_steps: 1,
+                    outcomes: vec![
+                        BayesianOutcome {
+                            outcome_id: "b0".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 1.0), ("s01", 1.0), ("s10", 0.0), ("s11", 0.0),
+                            ]),
+                            next_protocol_state_id: "after0".to_owned(),
+                        },
+                        BayesianOutcome {
+                            outcome_id: "b1".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 0.0), ("s01", 0.0), ("s10", 1.0), ("s11", 1.0),
+                            ]),
+                            next_protocol_state_id: "after1".to_owned(),
+                        },
+                    ],
+                },
+                BayesianAction {
+                    action_id: "C0".to_owned(),
+                    resource_costs: resource(&[("experiments", 1), ("compute", 0)]),
+                    result_delay_steps: 1,
+                    outcomes: vec![
+                        BayesianOutcome {
+                            outcome_id: "c00".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 1.0), ("s01", 0.0), ("s10", 1.0), ("s11", 0.0),
+                            ]),
+                            next_protocol_state_id: "done".to_owned(),
+                        },
+                        BayesianOutcome {
+                            outcome_id: "c01".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 0.0), ("s01", 1.0), ("s10", 0.0), ("s11", 1.0),
+                            ]),
+                            next_protocol_state_id: "done".to_owned(),
+                        },
+                    ],
+                },
+                BayesianAction {
+                    action_id: "C1".to_owned(),
+                    resource_costs: resource(&[("experiments", 1), ("compute", 1)]),
+                    result_delay_steps: 1,
+                    outcomes: vec![
+                        BayesianOutcome {
+                            outcome_id: "c10".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 1.0), ("s01", 0.0), ("s10", 1.0), ("s11", 0.0),
+                            ]),
+                            next_protocol_state_id: "done".to_owned(),
+                        },
+                        BayesianOutcome {
+                            outcome_id: "c11".to_owned(),
+                            likelihood_by_state: likelihood(&[
+                                ("s00", 0.0), ("s01", 1.0), ("s10", 0.0), ("s11", 1.0),
+                            ]),
+                            next_protocol_state_id: "done".to_owned(),
+                        },
+                    ],
+                },
+            ],
+            resource_budget: resource(&[("experiments", 2), ("compute", 1)]),
+            current_step: 0,
+            decision_deadline_step: 2,
+            maximum_actions: 2,
+        }
+    }
+
+    #[test]
+    fn two_stage_branch_unlock_policy_matches_exact_known_answer() {
+        let problem = branch_unlock_problem();
+        let result = evaluate_bayesian_sequential(&problem).unwrap();
+        // Independent hand enumeration: B reveals the high bit; exactly one of
+        // C0/C1 is then legal and reveals the low bit. The four terminal states
+        // each have probability 1/4 and are identified without error.
+        assert!((result.no_acquisition_bayes_risk - 0.75).abs() < 1.0e-10);
+        assert!(result.expected_terminal_loss.abs() < 1.0e-10);
+        assert!((result.gross_evsi - 0.75).abs() < 1.0e-10);
+        assert_eq!(result.terminal_paths.len(), 4);
+        assert!((result.expected_resource_usage["experiments"] - 2.0).abs() < 1.0e-10);
+        assert!((result.expected_resource_usage["compute"] - 0.5).abs() < 1.0e-10);
+        let BayesianPolicyNode::Probe { action_id, branches, .. } = &result.policy else {
+            panic!("expected branch-unlock root probe");
+        };
+        assert_eq!(action_id, "B");
+        assert_eq!(branches.len(), 2);
+        assert!(branches.iter().any(|branch| {
+            branch.outcome_id == "b0"
+                && matches!(*branch.continuation, BayesianPolicyNode::Probe { ref action_id, .. } if action_id == "C0")
+        }));
+        assert!(branches.iter().any(|branch| {
+            branch.outcome_id == "b1"
+                && matches!(*branch.continuation, BayesianPolicyNode::Probe { ref action_id, .. } if action_id == "C1")
+        }));
+    }
+
+    #[test]
+    fn delayed_follow_up_that_misses_deadline_is_not_selected() {
+        let mut problem = branch_unlock_problem();
+        problem.decision_deadline_step = 1;
+        let result = evaluate_bayesian_sequential(&problem).unwrap();
+        assert!((result.expected_terminal_loss - 0.5).abs() < 1.0e-10);
+        assert!(matches!(result.policy, BayesianPolicyNode::Stop { .. }));
+    }
+
 }
