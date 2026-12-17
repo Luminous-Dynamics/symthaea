@@ -101,7 +101,7 @@ def validate_skill_lifecycle(skill: dict[str, Any]) -> list[str]:
             errors.append("qualified skill verifier_id must differ from issuer.principal_id")
         if not verification.get("receipt_sha256"):
             errors.append("qualified skill requires an independent verification receipt digest")
-        if any(item.get("status") not in _REUSABLE_LICENSE_STATES for item in skill.get("source_lineage", [])):
+        if any(item.get("license", {}).get("reuse_permission") not in _REUSABLE_LICENSE_STATES for item in skill.get("source_lineage", [])):
             errors.append("qualified skill requires source reuse permission to be permitted or attribution_required")
         if stale_sources:
             errors.append("qualified skill contains corrected, retracted, superseded or unknown source lineage")
