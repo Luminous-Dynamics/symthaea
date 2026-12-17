@@ -83,6 +83,41 @@ class RepeatSummaryTests(unittest.TestCase):
         self.assertTrue(errors)
         self.assertEqual(report["strata"][0]["non_comparable_episode_groups"], 1)
 
+
+    def test_distinct_systems_on_same_manifest_have_separate_strata(self):
+        digest, episode, raw, system_a = build_group([True, False, False], episode_id="same-episode")
+        _, _, _, system_b = build_group([False, False, False], episode_id="same-episode")
+        for receipt in system_b:
+            receipt["trial"]["trial_group_id"] = "group-system-b"
+            receipt["system"]["model_id"] = "different-model"
+            receipt["system"]["harness_config_sha256"] = "e" * 64
+        all_receipts = system_a + system_b
+        report, errors = aggregate({digest: (episode, raw)}, all_receipts, HEAD)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(report["strata"]), 2)
+        by_model = {
+            row["system_identity"]["system"]["model_id"]: row
+            for row in report["strata"]
+        }
+        incumbent = by_model["fixture-model"]
+        challenger = by_model["different-model"]
+        self.assertEqual(incumbent["complete_episode_groups"], 1)
+        self.assertEqual(challenger["complete_episode_groups"], 1)
+        self.assertEqual(incumbent["pass_at_k"]["rate"], 1.0)
+        self.assertEqual(challenger["pass_at_k"]["rate"], 0.0)
+        self.assertEqual(incumbent["pass_all_k"]["rate"], 0.0)
+        self.assertEqual(challenger["pass_all_k"]["rate"], 0.0)
+
+    def test_same_system_multiple_trial_groups_share_one_stratum(self):
+        digest, episode, raw, system_a = build_group([True, True, True], episode_id="same-episode")
+        _, _, _, system_b = build_group([True, True, True], episode_id="same-episode")
+        for receipt in system_b:
+            receipt["trial"]["trial_group_id"] = "group-system-a-repeat-2"
+        report, errors = aggregate({digest: (episode, raw)}, system_a + system_b, HEAD)
+        self.assertEqual(errors, [])
+        self.assertEqual(len(report["strata"]), 1)
+        self.assertEqual(report["strata"][0]["complete_episode_groups"], 2)
+
     def test_unknown_manifest_digest_is_reported(self):
         digest, episode, raw, receipts = build_group([True, True])
         receipts[0]["episode_manifest_sha256"] = "f" * 64
