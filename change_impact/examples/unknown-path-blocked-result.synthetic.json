@@ -1,0 +1,29 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-UNKNOWN-001",
+  "change_sha256": "6b3fa167c45c483719c1cd9ed3262b6d682534e6ab8fded11c9267bd5ca77192",
+  "changed_domains": [],
+  "claims": [
+    {
+      "claim_id": "paw_response_within_tested_envelope",
+      "reasons": [
+        "change_scope_unknown"
+      ],
+      "status": "BLOCKED_UNCLASSIFIED_CHANGE"
+    },
+    {
+      "claim_id": "surface_bond_performance_within_tested_envelope",
+      "reasons": [
+        "change_scope_unknown"
+      ],
+      "status": "BLOCKED_UNCLASSIFIED_CHANGE"
+    }
+  ],
+  "disposition": "BLOCKED",
+  "evidence_status": [],
+  "index_sha256": "7df336ab25bc86d21b5770fe904f75c48d018d22a4f651307d4363329694df28",
+  "invalidated_evidence": [],
+  "model_id": "SYNTHETIC-PDOM-QUALIFICATION-MODEL-001",
+  "reasons": [
+    "unclassified_change_path:equipment.unregistered_vendor_extension"
+  ]
+}
