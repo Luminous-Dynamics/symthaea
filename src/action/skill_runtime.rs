@@ -146,34 +146,51 @@ impl SkillRecipeV1 {
     }
 }
 
-/// Qualification evidence bound to one exact recipe digest.
+/// Reference to the canonical Verified Skill Artifact v1 in the host registry.
 ///
-/// The verifier identifier and evidence receipt digests are references, not
-/// proof by themselves. The host qualification authority must authenticate
-/// them and check current revocation state.
+/// The complete signed artifact remains owned by the existing discovery/skill
+/// contract (#14525). This adapter deliberately stores only a registry key
+/// and the artifact's SHA-256; it does not define a competing qualification
+/// envelope or duplicate the canonical lifecycle schema.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct SkillQualificationEnvelopeV1 {
-    pub recipe_digest: String,
-    pub harness_digest: String,
-    pub verifier_id: String,
-    pub evidence_receipt_digests: Vec<String>,
-    pub qualified_at_unix_ms: u64,
-    pub expires_at_unix_ms: u64,
+pub struct SkillQualificationReferenceV1 {
+    pub artifact_id: String,
+    pub artifact_sha256: String,
 }
 
-/// Host-owned authority for qualification authenticity and revocation.
+/// Verified claims projected by the host's canonical artifact verifier.
 ///
-/// Implementations should verify signatures/identities, receipt provenance,
-/// harness identity, and the current revocation/supersession registry. The
-/// skill recipe itself must never supply this implementation.
+/// This is an adapter result, not a second persisted skill schema. The host
+/// derives it from the canonical artifact after validating its JSON Schema,
+/// issuer signature/key status, independent verification receipt, lifecycle,
+/// source/dependency freshness, controls and held-out transfer evidence.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct VerifiedSkillClaimsV1 {
+    pub artifact_sha256: String,
+    pub test_harness_sha256: String,
+    pub verifier_id: String,
+    pub verification_receipt_sha256: String,
+    pub qualification_policy_sha256: String,
+    pub evaluator_identity: String,
+}
+
+/// Host-owned authority for the canonical Verified Skill Artifact v1.
+///
+/// Implementations should resolve artifact_id from an allowlisted registry,
+/// verify artifact_sha256 against its exact bytes, run the existing schema and
+/// lifecycle validators, authenticate the issuer signature, ensure issuer /
+— evaluator / verifier separation, and enforce current freshness and revocation.
+/// They must also bind the artifact's declared procedure to the exact typed
+/// SkillRecipeV1 supplied here. The skill recipe itself must never supply this
+/// implementation.
 pub trait QualificationAuthority: Send + Sync {
     fn verify(
         &self,
         recipe: &SkillRecipeV1,
-        qualification: &SkillQualificationEnvelopeV1,
+        reference: &SkillQualificationReferenceV1,
         now_unix_ms: u64,
-    ) -> Result<(), String>;
+    ) -> Result<VerifiedSkillClaimsV1, String>;
 }
 
 /// An admitted skill. Fields are private so callers cannot construct one by
@@ -181,7 +198,8 @@ pub trait QualificationAuthority: Send + Sync {
 #[derive(Debug, Clone)]
 pub struct QualifiedSkill {
     recipe: SkillRecipeV1,
-    qualification: SkillQualificationEnvelopeV1,
+    qualification_reference: SkillQualificationReferenceV1,
+    verified_claims: VerifiedSkillClaimsV1,
 }
 
 impl QualifiedSkill {
@@ -193,8 +211,12 @@ impl QualifiedSkill {
         &self.recipe
     }
 
-    pub fn qualification(&self) -> &SkillQualificationEnvelopeV1 {
-        &self.qualification
+    pub fn qualification_reference(&self) -> &SkillQualificationReferenceV1 {
+        &self.qualification_reference
+    }
+
+    pub fn verified_claims(&self) -> &VerifiedSkillClaimsV1 {
+        &self.verified_claims
     }
 }
 
@@ -296,9 +318,12 @@ pub struct SkillRunReceiptV1 {
     pub run_id: String,
     pub skill_id: String,
     pub recipe_digest: String,
-    pub qualification_digest: String,
+    pub qualification_artifact_sha256: String,
     pub harness_digest: String,
     pub verifier_id: String,
+    pub verification_receipt_sha256: String,
+    pub qualification_policy_sha256: String,
+    pub evaluator_identity: String,
     pub scope_id: String,
     pub invoked_at_unix_ms: u64,
     pub dependency_digest: String,
@@ -363,32 +388,30 @@ impl ReadOnlySkillRuntime {
         }
     }
 
-    /// Admit a recipe only when its digest binding, qualification envelope and
-    /// host-owned qualification authority all agree.
+    /// Admit a recipe against the existing canonical Verified Skill Artifact v1.
+    ///
+    /// The host authority verifies the complete artifact and binds its declared
+    /// procedure to the exact recipe digest; this adapter does not reinterpret
+    /// or duplicate the canonical artifact schema.
     pub fn qualify(
         &self,
         recipe: SkillRecipeV1,
-        qualification: SkillQualificationEnvelopeV1,
+        qualification_reference: SkillQualificationReferenceV1,
         now_unix_ms: u64,
     ) -> Result<QualifiedSkill, SkillAdmissionError> {
         recipe.validate()?;
-        validate_qualification_envelope(&qualification, now_unix_ms)?;
+        validate_qualification_reference(&qualification_reference)?;
 
-        let expected_digest = recipe.recipe_digest()?;
-        if qualification.recipe_digest != expected_digest {
-            return Err(SkillAdmissionError::DigestMismatch {
-                expected: expected_digest,
-                actual: qualification.recipe_digest.clone(),
-            });
-        }
-
-        self.qualification_authority
-            .verify(&recipe, &qualification, now_unix_ms)
+        let verified_claims = self
+            .qualification_authority
+            .verify(&recipe, &qualification_reference, now_unix_ms)
             .map_err(SkillAdmissionError::AuthorityRejected)?;
+        validate_verified_claims(&qualification_reference, &verified_claims)?;
 
         Ok(QualifiedSkill {
             recipe,
-            qualification,
+            qualification_reference,
+            verified_claims,
         })
     }
 
@@ -407,7 +430,6 @@ impl ReadOnlySkillRuntime {
             .recipe
             .recipe_digest()
             .unwrap_or_else(|_| String::new());
-        let qualification_digest = digest_json(&skill.qualification).unwrap_or_default();
         let dependency_digest =
             digest_json(&invocation.current_dependencies).unwrap_or_default();
 
@@ -417,9 +439,12 @@ impl ReadOnlySkillRuntime {
                 run_id: Uuid::new_v4().to_string(),
                 skill_id: skill.recipe.skill_id.clone(),
                 recipe_digest: recipe_digest.clone(),
-                qualification_digest,
-                harness_digest: skill.qualification.harness_digest.clone(),
-                verifier_id: skill.qualification.verifier_id.clone(),
+                qualification_artifact_sha256: skill.qualification_reference.artifact_sha256.clone(),
+                harness_digest: skill.verified_claims.test_harness_sha256.clone(),
+                verifier_id: skill.verified_claims.verifier_id.clone(),
+                verification_receipt_sha256: skill.verified_claims.verification_receipt_sha256.clone(),
+                qualification_policy_sha256: skill.verified_claims.qualification_policy_sha256.clone(),
+                evaluator_identity: skill.verified_claims.evaluator_identity.clone(),
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
@@ -477,30 +502,26 @@ impl ReadOnlySkillRuntime {
             reject(&mut result, "current Phi is invalid or below the host grant".into());
             return result;
         }
-        if let Err(error) =
-            validate_qualification_envelope(&skill.qualification, invocation.now_unix_ms)
-        {
-            reject(&mut result, error.to_string());
-            return result;
-        }
-        match skill.recipe.recipe_digest() {
-            Ok(actual) if actual == skill.qualification.recipe_digest => {}
+        match self.qualification_authority.verify(
+            &skill.recipe,
+            &skill.qualification_reference,
+            invocation.now_unix_ms,
+        ) {
+            Ok(current_claims) if current_claims == skill.verified_claims => {}
             Ok(_) => {
-                reject(&mut result, "recipe changed after qualification".into());
+                reject(
+                    &mut result,
+                    "canonical skill artifact claims changed after admission".into(),
+                );
                 return result;
             }
             Err(error) => {
-                reject(&mut result, error.to_string());
+                reject(
+                    &mut result,
+                    format!("canonical skill artifact is stale, revoked or invalid: {error}"),
+                );
                 return result;
             }
-        }
-        if let Err(error) = self.qualification_authority.verify(
-            &skill.recipe,
-            &skill.qualification,
-            invocation.now_unix_ms,
-        ) {
-            reject(&mut result, format!("qualification revoked or invalid: {error}"));
-            return result;
         }
         for step in &skill.recipe.steps {
             match step {
@@ -742,41 +763,42 @@ impl ReadOnlySkillRuntime {
     }
 }
 
-fn validate_qualification_envelope(
-    qualification: &SkillQualificationEnvelopeV1,
-    now_unix_ms: u64,
+fn validate_qualification_reference(
+    reference: &SkillQualificationReferenceV1,
 ) -> Result<(), SkillAdmissionError> {
-    if !is_digest(&qualification.recipe_digest)
-        || !is_digest(&qualification.harness_digest)
-        || qualification.verifier_id.trim().is_empty()
-        || qualification.verifier_id.len() > 256
-        || qualification.evidence_receipt_digests.is_empty()
-        || qualification.evidence_receipt_digests.len() > 256
+    if reference.artifact_id.trim().is_empty()
+        || reference.artifact_id.len() > 256
+        || !is_digest(&reference.artifact_sha256)
     {
         return Err(SkillAdmissionError::InvalidQualification(
-            "missing verifier identity, harness digest, recipe digest, or evidence receipts"
-                .into(),
-        ));
-    }
-    let mut unique_receipts = std::collections::BTreeSet::new();
-    for digest in &qualification.evidence_receipt_digests {
-        if !is_digest(digest) || !unique_receipts.insert(digest.as_str()) {
-            return Err(SkillAdmissionError::InvalidQualification(
-                "evidence receipts must be valid digests and unique".into(),
-            ));
-        }
-    }
-    if qualification.expires_at_unix_ms <= qualification.qualified_at_unix_ms
-        || now_unix_ms < qualification.qualified_at_unix_ms
-        || now_unix_ms >= qualification.expires_at_unix_ms
-    {
-        return Err(SkillAdmissionError::InvalidQualification(
-            "qualification is not yet valid or has expired".into(),
+            "artifact registry id or SHA-256 digest is missing or invalid".into(),
         ));
     }
     Ok(())
 }
 
+fn validate_verified_claims(
+    reference: &SkillQualificationReferenceV1,
+    claims: &VerifiedSkillClaimsV1,
+) -> Result<(), SkillAdmissionError> {
+    if claims.artifact_sha256 != reference.artifact_sha256 {
+        return Err(SkillAdmissionError::DigestMismatch {
+            expected: reference.artifact_sha256.clone(),
+            actual: claims.artifact_sha256.clone(),
+        });
+    }
+    if !is_digest(&claims.test_harness_sha256)
+        || !is_digest(&claims.verification_receipt_sha256)
+        || !is_digest(&claims.qualification_policy_sha256)
+        || claims.verifier_id.trim().is_empty()
+        || claims.evaluator_identity.trim().is_empty()
+    {
+        return Err(SkillAdmissionError::InvalidQualification(
+            "canonical artifact verifier returned incomplete or invalid verified claims".into(),
+        ));
+    }
+    Ok(())
+}
 fn is_digest(value: &str) -> bool {
     value.len() == 64 && value.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
