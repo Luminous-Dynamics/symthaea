@@ -92,6 +92,28 @@ def first_hit(p, target):
     return probs, hit, [1 - x for x in hit], duration
 
 
+def under_policy(action_kernels, policy):
+    """Exact state-conditioned mixture of action-specific Markov kernels."""
+    if not action_kernels:
+        raise ValueError("empty action set")
+    n = len(action_kernels[0])
+    action_count = len(action_kernels)
+    if len(policy) != n:
+        raise ValueError("policy row count mismatch")
+    for action in action_kernels:
+        assert len(action) == n and all(len(row) == n for row in action)
+        assert all(sum(row) == 1 for row in action)
+    out = [[Fraction(0) for _ in range(n)] for _ in range(n)]
+    for state, row in enumerate(policy):
+        if len(row) != action_count or sum(row) != 1 or any(x < 0 or x > 1 for x in row):
+            raise ValueError("invalid policy row")
+        for action, weight in enumerate(row):
+            for target in range(n):
+                out[state][target] += weight * action_kernels[action][state][target]
+    assert all(sum(row) == 1 for row in out)
+    return out
+
+
 def quotient(p, blocks):
     """Exact rational strong-lumpability quotient; reject non-lumpable blocks."""
     n = len(p)
@@ -227,6 +249,28 @@ def main():
         assert all(value == 1 for value in hit)
         assert all(value == 0 for value in nonarrival)
         assert all(value is not None and value >= 0 for value in duration)
+
+    # Action-conditioned controller mixture and closed-loop trace.
+    action0 = [
+        [Fraction(1), Fraction(0)],
+        [Fraction(0), Fraction(1)],
+    ]
+    action1 = [
+        [Fraction(0), Fraction(1)],
+        [Fraction(1), Fraction(0)],
+    ]
+    policy = [
+        [Fraction(1, 4), Fraction(3, 4)],
+        [Fraction(1, 2), Fraction(1, 2)],
+    ]
+    closed_loop = under_policy([action0, action1], policy)
+    assert closed_loop == [
+        [Fraction(1, 4), Fraction(3, 4)],
+        [Fraction(1, 2), Fraction(1, 2)],
+    ]
+    assert trace(closed_loop, [0]) == [[Fraction(1)]]
+    expected_return = 1 + closed_loop[0][1] / (1 - closed_loop[1][1])
+    assert expected_return == Fraction(5, 2)
 
     # Exact strong-lumpability quotient and a negative control.
     lumpable = [
