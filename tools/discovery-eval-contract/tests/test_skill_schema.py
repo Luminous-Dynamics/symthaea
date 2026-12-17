@@ -68,8 +68,17 @@ def valid_skill() -> dict:
             "event_chain_root_sha256": DIGEST_B,
             "forecast_count": 5,
             "resolved_count": 5,
+            "qualification_samples": 5,
             "held_out_count": 3,
             "transfer_count": 2,
+            "minimum_resolved": 3,
+            "minimum_held_out": 2,
+            "maximum_brier_score": 0.25,
+            "maximum_expected_calibration_error": 0.25,
+            "brier_score": 0.1,
+            "expected_calibration_error": 0.1,
+            "empirical_success_rate": 0.8,
+            "mean_absolute_compute_error": 0.05,
         },
         "tool_dependencies": [
             {
