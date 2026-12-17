@@ -1,0 +1,87 @@
+{
+  "programme_id": "VECTOR-STEWARD-001",
+  "version": "1.0.0",
+  "status": "proposed_evidence_framework_no_local_field_evaluation",
+  "objective": "reduce_locally_attributable_disease_transmission_with_least_harmful_effective_portfolio",
+  "outcome_layers": [
+    "species_specific_vector_ecology",
+    "pathogen_infection_and_competence",
+    "human_epidemiology",
+    "non_target_ecology_and_operations"
+  ],
+  "required_denominators": [
+    "trap_nights_or_trap_hours",
+    "population_or_catchment_for_clinical_incidence",
+    "deployment_coverage",
+    "assay_sample_count"
+  ],
+  "baseline_ladder": [
+    "seasonal_naive",
+    "persistence",
+    "current_public_health_forecast",
+    "species_occupancy_or_abundance_model",
+    "pathogen_infection_model",
+    "integrated_health_ecology_portfolio_model"
+  ],
+  "study_designs": [
+    "cluster_randomized_where_ethical",
+    "controlled_interrupted_time_series",
+    "matched_area",
+    "BACI_with_spatial_interference_analysis"
+  ],
+  "validation_splits": [
+    "held_out_region",
+    "held_out_season",
+    "held_out_year"
+  ],
+  "core_metrics": {
+    "epidemiology": [
+      "absolute_risk_difference",
+      "incidence_rate_ratio",
+      "Brier",
+      "log_score",
+      "calibration",
+      "interval_coverage"
+    ],
+    "entomology": [
+      "species_specific_abundance_per_effort",
+      "infection_prevalence_with_assay_uncertainty",
+      "resistance_frequency"
+    ],
+    "ecology": [
+      "non_target_effect_by_sentinel_taxon",
+      "ecosystem_function_endpoint",
+      "recovery_or_rebound"
+    ],
+    "operations": [
+      "coverage",
+      "fidelity",
+      "cost_per_protected_person",
+      "durability",
+      "community_acceptability"
+    ]
+  },
+  "portfolio_dimensions": [
+    "health_benefit",
+    "non_target_harm",
+    "cost",
+    "reversibility",
+    "durability",
+    "resistance_risk",
+    "uncertainty"
+  ],
+  "safety": {
+    "blanket_mosquito_eradication_objective": false,
+    "environmental_gene_drive_release_in_scope": false,
+    "field_release_authorized": false,
+    "public_health_authority_oversight_required": true,
+    "community_engagement_required": true,
+    "local_regulatory_authorization_required": true
+  },
+  "claim_limits": [
+    "trap_count_reduction_is_not_clinical_disease_reduction",
+    "species_detection_is_not_vector_competence",
+    "genomic_data_alone_do_not_predict_field_efficacy",
+    "model_output_is_not_release_authorization"
+  ]
+}
