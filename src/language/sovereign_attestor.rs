@@ -13,8 +13,7 @@
 
 use once_cell::sync::Lazy;
 use parking_lot::Mutex;
-use pqcrypto_dilithium::dilithium5;
-use pqcrypto_traits::sign::{PublicKey as PQPublicKey, SignedMessage};
+use mycelix_zkp_core::dilithium::{DilithiumKeypair, verify_signature};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
