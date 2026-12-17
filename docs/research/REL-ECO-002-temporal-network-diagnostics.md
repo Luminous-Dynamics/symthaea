@@ -27,7 +27,7 @@ This follows recent ecological-network work distinguishing topology rewiring fro
 4. Taxon `not_detected` is not local extinction; `not_sampled` carries no detection evidence.
 5. Potential-interaction and realized-interaction networks are not interchangeable. An inferred interaction is not an observed interaction.
 6. Comparisons across evidence classes are refused; do not pool observed, inferred, simulated and forecast layers.
-7. Strength is compared only when value, unit, normalization and method are compatible. Missing strength leaves topology usable but strength **Unknown**.
+7. Strength is compared only when value, interaction type, unit, normalization and method are compatible. Different interaction types are never averaged together, even when their numeric units happen to match. Missing or incompatible strength leaves topology usable but strength **Unknown**. A valid strength summary retains its interaction type, unit, normalization and measurement method.
 8. No scalar network-health, symbiosis or resilience score is defined.
 
 ## Snapshot schema
