@@ -173,7 +173,8 @@ This protocol is ready for implementation only after:
 2. benchmark schemas and fixtures have deterministic validators;
 3. at least B0–B5 execute on the same frozen fixtures;
 4. source lineage and clock perturbation negative controls pass;
-5. an independent reviewer confirms split hygiene and metric correctness;
-6. Rust tests and exact-head CI pass.
+5. background/none rejection, target–rival role swaps, and candidate-pool stress controls pass;
+6. an independent reviewer confirms split hygiene and metric correctness;
+7. Rust tests and exact-head CI pass.
 
 **Non-claims:** This protocol does not prove consciousness, general world understanding, physical causality from correlation alone, safety of arbitrary sensor actions, or superiority over commercial multimodal foundation models.
