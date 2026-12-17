@@ -6,6 +6,7 @@
 pub mod affect;
 pub mod aesthetic;
 pub mod aesthetic_preference;
+pub mod setwise_aesthetic;
 pub mod architecture;
 pub mod attention;
 pub mod binding;
