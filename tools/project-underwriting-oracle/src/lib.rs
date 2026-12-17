@@ -892,6 +892,29 @@ mod tests {
     }
 
     #[test]
+    fn cash_flow_schedule_rejects_fractional_timestamp_lookahead_order() {
+        let mut corpus = public_corpus();
+        let case = corpus["cases"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["case_id"] == "solar-storage-base-001")
+            .unwrap();
+
+        {
+            let flows = case["financial_case"]["cash_flows"]
+                .as_array_mut()
+                .unwrap();
+            flows[0]["date"] = json!("2026-12-01T00:00:00.1001Z");
+            flows[1]["date"] = json!("2026-12-01T00:00:00.1Z");
+        }
+        assert!(!valid_cash_flow_schedule(case));
+
+        case["financial_case"]["cash_flows"][0]["date"] = json!("not-a-dateZ");
+        assert!(!valid_cash_flow_schedule(case));
+    }
+
+    #[test]
     fn public_cases_match_transparent_reference_dispositions() {
         let results = evaluate_corpus(&public_corpus());
         let reference_data = reference();
