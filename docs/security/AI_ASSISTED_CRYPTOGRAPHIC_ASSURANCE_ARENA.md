@@ -201,10 +201,12 @@ To support that claim we need external reproduction, public task definitions, ma
 ### P0 — make the boundary executable
 
 - Add a machine-readable fixture manifest for the five known HDC failures.
-- Add a small runner that invokes each attack demonstration and checks its expected outcome.
+- Run the preserved demonstrations with `bash scripts/run_hdc_crypto_attack_fixtures.sh`; the runner invokes exact Rust test filters in the quarantined crate, core HDC module, and sensor bridge.
 - Add a negative-control fixture using a standard MAC or signature provider, verifying that the seeded forgery does not transfer.
-- Add a CI quarantine rule: no non-test package may depend on the archived HDC crypto crate or enable insecure-experimental-crypto.
+- Add a CI quarantine rule: no non-test package may depend on the archived HDC crypto crate or enable `insecure-experimental-crypto`.
 - Preserve the existing archive and evidence report; do not revive legacy types.
+
+The runner's successful exit means only that the known-broken test demonstrations still execute. It is not a cryptographic break, a new independent discovery, or evidence about a production primitive.
 
 ### P1 — standards-vector adapter
 
