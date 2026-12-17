@@ -66,7 +66,7 @@ class SkillLifecycleTests(unittest.TestCase):
 
     def test_suspended_skill_requires_revocation_record(self) -> None:
         skill = valid_skill()
-        skill["lifecycle"]["state"] = "suspended"
+        skill["lifecycle"]["state"] = "Suspended"
         self.assertTrue(validate_skill_lifecycle(skill))
 
     def test_duplicate_source_ids_fail(self) -> None:
