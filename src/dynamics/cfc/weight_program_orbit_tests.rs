@@ -260,35 +260,49 @@ fn one_coordinate_wsp_edit_is_equivariant_over_the_complete_s4_hidden_unit_orbit
             "transported edit must commute with hidden-unit permutation; permutation={permutation:?}, error={transported_error}");
         transported_successes += 1;
 
-        // The existing activation-signature/canonicalization route must give the
-        // same edit result, but only after proving the correspondence on this pair.
-        let source_signatures = cfc_hidden_unit_activation_signatures(&source, 0, &probes)
-            .expect("source functional signatures");
-        let candidate_signatures = cfc_hidden_unit_activation_signatures(&permuted, 0, &probes)
-            .expect("candidate functional signatures");
-        let alignment = align_cfc_hidden_unit_signatures(&source_signatures, &candidate_signatures)
-            .expect("functional hidden-unit correspondence");
-        assert_eq!(alignment.source_to_candidate, inverse,
-            "functional assignment must recover the known permutation");
-        let canonicalization = build_cfc_hidden_unit_canonicalization_program(
-            &source,
-            &permuted,
-            task_digest.clone(),
-            &alignment,
-            CfCAlignmentAcceptancePolicy {
-                max_mean_squared_activation_error: 1e-10,
-                min_assignment_margin: 0.0,
-            },
-        ).expect("candidate-specific canonicalization program");
-        let canonicalized = materialize_cfc_weight_program(&permuted, task_digest.clone(), &canonicalization)
-            .expect("canonicalized candidate");
-        assert_eq!(canonicalized.candidate_native_model_digest, source_snapshot.model_digest);
-        let canonical_edit = materialize_cfc_weight_program(
-            &canonicalized.network, task_digest.clone(), &source_program,
-        ).expect("source program after canonicalization");
-        let canonical_error = max_output_error(&expected, &outputs(&canonical_edit.network, &inputs, &dts));
-        assert!(canonical_error < 5e-6,
-            "canonicalize-then-edit must match transported edit; permutation={permutation:?}, error={canonical_error}");
+        // Canonicalize then edit for every non-identity orbit element. The
+        // identity element is already canonical, and the canonicalizer correctly
+        // rejects a zero-change/no-op canonicalization program.
+        let identity = permutation.iter().enumerate().all(|(index, mapped)| index == *mapped);
+        if identity {
+            assert_eq!(permuted_snapshot.model_digest, source_snapshot.model_digest);
+            let identity_edit = materialize_cfc_weight_program(
+                &permuted, task_digest.clone(), &source_program,
+            ).expect("source program on the already-canonical identity element");
+            let identity_error = max_output_error(
+                &expected, &outputs(&identity_edit.network, &inputs, &dts));
+            assert!(identity_error < 5e-6, "identity-orbit edit mismatch: {identity_error}");
+        } else {
+            // The existing activation-signature/canonicalization route must give
+            // the same edit result, but only after proving correspondence.
+            let source_signatures = cfc_hidden_unit_activation_signatures(&source, 0, &probes)
+                .expect("source functional signatures");
+            let candidate_signatures = cfc_hidden_unit_activation_signatures(&permuted, 0, &probes)
+                .expect("candidate functional signatures");
+            let alignment = align_cfc_hidden_unit_signatures(&source_signatures, &candidate_signatures)
+                .expect("functional hidden-unit correspondence");
+            assert_eq!(alignment.source_to_candidate, inverse,
+                "functional assignment must recover the known permutation");
+            let canonicalization = build_cfc_hidden_unit_canonicalization_program(
+                &source,
+                &permuted,
+                task_digest.clone(),
+                &alignment,
+                CfCAlignmentAcceptancePolicy {
+                    max_mean_squared_activation_error: 1e-10,
+                    min_assignment_margin: 0.0,
+                },
+            ).expect("candidate-specific canonicalization program");
+            let canonicalized = materialize_cfc_weight_program(&permuted, task_digest.clone(), &canonicalization)
+                .expect("canonicalized candidate");
+            assert_eq!(canonicalized.candidate_native_model_digest, source_snapshot.model_digest);
+            let canonical_edit = materialize_cfc_weight_program(
+                &canonicalized.network, task_digest.clone(), &source_program,
+            ).expect("source program after canonicalization");
+            let canonical_error = max_output_error(&expected, &outputs(&canonical_edit.network, &inputs, &dts));
+            assert!(canonical_error < 5e-6,
+                "canonicalize-then-edit must match transported edit; permutation={permutation:?}, error={canonical_error}");
+        }
         canonicalized_successes += 1;
 
         // Negative control: reuse the raw source coordinate without transporting
