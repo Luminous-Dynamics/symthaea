@@ -751,15 +751,20 @@ fn validate_qualification_envelope(
         || qualification.verifier_id.trim().is_empty()
         || qualification.verifier_id.len() > 256
         || qualification.evidence_receipt_digests.is_empty()
-        || qualification
-            .evidence_receipt_digests
-            .iter()
-            .any(|digest| !is_digest(digest))
+        || qualification.evidence_receipt_digests.len() > 256
     {
         return Err(SkillAdmissionError::InvalidQualification(
             "missing verifier identity, harness digest, recipe digest, or evidence receipts"
                 .into(),
         ));
+    }
+    let mut unique_receipts = std::collections::BTreeSet::new();
+    for digest in &qualification.evidence_receipt_digests {
+        if !is_digest(digest) || !unique_receipts.insert(digest.as_str()) {
+            return Err(SkillAdmissionError::InvalidQualification(
+                "evidence receipts must be valid digests and unique".into(),
+            ));
+        }
     }
     if qualification.expires_at_unix_ms <= qualification.qualified_at_unix_ms
         || now_unix_ms < qualification.qualified_at_unix_ms
@@ -869,6 +874,25 @@ mod tests {
             _now_unix_ms: u64,
         ) -> Result<(), String> {
             if self.accept {
+                Ok(())
+            } else {
+                Err("test authority rejected the qualification".into())
+            }
+        }
+    }
+
+    struct MutableTestQualificationAuthority {
+        accept: Arc<std::sync::atomic::AtomicBool>,
+    }
+
+    impl QualificationAuthority for MutableTestQualificationAuthority {
+        fn verify(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _qualification: &SkillQualificationEnvelopeV1,
+            _now_unix_ms: u64,
+        ) -> Result<(), String> {
+            if self.accept.load(std::sync::atomic::Ordering::SeqCst) {
                 Ok(())
             } else {
                 Err("test authority revoked the qualification".into())
@@ -1056,6 +1080,27 @@ mod tests {
     }
 
     #[test]
+    fn host_path_prefix_grant_blocks_out_of_scope_file() {
+        let sandbox = SandboxRoot::new("skill_runtime_path_grant").unwrap();
+        let recipe = recipe("inputs/data.csv");
+        let skill = runtime(true)
+            .qualify(recipe.clone(), qualification(&recipe), 100)
+            .unwrap();
+        let mut restricted_grant = grant();
+        restricted_grant.allowed_read_prefixes = vec!["metadata".into()];
+        let result = runtime(true).invoke(
+            &skill,
+            &invocation(),
+            &restricted_grant,
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert!(result.receipt.error.as_deref().unwrap().contains("path"));
+        assert!(result.outputs.is_empty());
+    }
+
+    #[test]
     fn policy_denial_is_recorded_as_rejection_not_success() {
         let sandbox = SandboxRoot::new("skill_runtime_policy_deny").unwrap();
         let input_dir = sandbox.root().join("inputs");
@@ -1085,14 +1130,19 @@ mod tests {
     fn revoked_qualification_is_rechecked_at_invocation() {
         let sandbox = SandboxRoot::new("skill_runtime_revoked").unwrap();
         let recipe = recipe("inputs/data.csv");
-        let skill = runtime(true)
+        let accept = Arc::new(std::sync::atomic::AtomicBool::new(true));
+        let authority = Arc::new(MutableTestQualificationAuthority {
+            accept: accept.clone(),
+        });
+        let runtime = ReadOnlySkillRuntime::new(authority);
+        let skill = runtime
             .qualify(recipe.clone(), qualification(&recipe), 100)
             .unwrap();
 
-        // A production authority can reflect revocation between admission
-        // and invocation from its current registry state.
-        let revoked_runtime = runtime(false);
-        let result = revoked_runtime.invoke(
+        // The same authority instance changes state after admission. The
+        // invocation must re-check its current revocation state.
+        accept.store(false, std::sync::atomic::Ordering::SeqCst);
+        let result = runtime.invoke(
             &skill,
             &invocation(),
             &grant(),
