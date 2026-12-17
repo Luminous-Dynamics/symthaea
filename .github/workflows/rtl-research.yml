@@ -82,3 +82,6 @@ jobs:
 
       - name: Verify risk-budgeted frame selection with exact rationals
         run: python research/recursive-trace-lab/scripts/verify_risk_budgeted_frame_selection.py
+
+      - name: Verify typed certificate composition contracts
+        run: python research/recursive-trace-lab/scripts/verify_typed_certificate_composition.py
