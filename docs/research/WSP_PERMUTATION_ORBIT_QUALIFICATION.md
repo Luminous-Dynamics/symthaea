@@ -12,7 +12,7 @@ Let P be a hidden-unit permutation and T_P transport parameter coordinates throu
 
 `f(E(theta), x) ~= f(E_P(T_P(theta)), x)`
 
-The canonicalization path checks that the existing functional-signature alignment recovers the correspondence, canonicalizes each non-identity candidate, and then applies the exact original source-bound program. The identity element is already canonical and is edited directly; the existing canonicalizer intentionally rejects a no-op canonicalization.
+The canonicalization path checks that the existing functional-signature alignment recovers the correspondence, canonicalizes each non-identity candidate, and then applies the exact original source-bound program. The identity element is already canonical and is edited directly; the existing canonicalizer intentionally rejects a no-op canonicalization. Each edit receipt is deterministically bound to the source and candidate model digests, architecture/manifest digests, ordered functional-probe digest, and permutation map. Raw and random controls reuse the same candidate-bound receipt, isolating only the coordinate choice.
 
 ## Arms
 
@@ -28,7 +28,7 @@ The canonicalization path checks that the existing functional-signature alignmen
 - Genesis-seeded CfC; input/output width 2; hidden width 4; one layer; no backbone, residual or bidirectionality; online learning disabled.
 - Exhaust all 24 elements of S4.
 - Six fixed input/elapsed-time probes and identical reset/forward semantics across arms.
-- Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest.
+- Exact architecture and manifest identity; each candidate program binds its own model digest and the same frozen target-specification digest. Probe/evidence receipt IDs bind the source/candidate pair, probe corpus and permutation map; controls reuse the candidate receipt.
 - Transported edit output error < 5e-6 for all 24 transformations. Canonicalize-then-edit output error < 5e-6 for all 23 non-identity transformations; the identity element is already canonical and is tested by direct edit.
 - Raw-coordinate arm runs on all 18 transformations that move source coordinate 0; at least 12 must be non-equivalent.
 - Random matched-sparsity arm runs on all 24 transformations; at least 12 must be non-equivalent.
