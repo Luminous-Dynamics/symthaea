@@ -91,7 +91,7 @@ impl BooleanRule {
     }
 }
 
-/// A persistent node clamp applied during a transition.
+/// A node clamp applied for one transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct NodeClamp {
     pub node: usize,
@@ -259,7 +259,7 @@ impl BooleanNetwork {
         self.step_synchronous_with_clamps(state, &[])
     }
 
-    /// Synchronous transition with persistent clamps. Clamped values are
+    /// Synchronous transition with per-transition clamps. Clamped values are
     /// applied to the state read by every rule and to the returned next state.
     pub fn step_synchronous_with_clamps(
         &self,
@@ -295,7 +295,7 @@ impl BooleanNetwork {
         self.step_sequential_with_clamps(state, order, &[])
     }
 
-    /// Sequential transition with persistent clamps. Clamps are applied
+    /// Sequential transition with per-transition clamps. Clamps are applied
     /// before the sweep and cannot be overwritten by a node's own rule.
     pub fn step_sequential_with_clamps(
         &self,
@@ -526,6 +526,7 @@ mod tests {
             census.attractors.iter().map(|attractor| attractor.basin_size).collect();
         basin_sizes.sort_unstable();
         assert_eq!(basin_sizes, vec![1, 1, 2]);
+        assert_eq!(basin_sizes.iter().sum::<usize>(), census.total_states);
         assert!(census.attractors.iter().any(|attractor| attractor.states.len() == 2));
     }
 
