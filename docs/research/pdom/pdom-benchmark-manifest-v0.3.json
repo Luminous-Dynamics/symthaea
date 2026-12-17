@@ -1,0 +1,60 @@
+{
+  "manifest_id": "org.luminousdynamics.pdom.adversarial-corpus",
+  "version": "0.3.0",
+  "status": "frozen_synthetic_contract_cases",
+  "claim_ceiling": "Synthetic disposition tests only; no physical qualification.",
+  "cases": [
+    {
+      "id": "surface_structural",
+      "expected": "STRUCTURALLY_COMPLETE_NOT_QUALIFIED"
+    },
+    {
+      "id": "paw_brd_context",
+      "expected": "STRUCTURALLY_COMPLETE_NOT_QUALIFIED"
+    },
+    {
+      "id": "paw_missing_dose",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "paw_partial_brd",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "potable_claim",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "pfas_two_stage",
+      "expected": "STRUCTURALLY_COMPLETE_NOT_QUALIFIED"
+    },
+    {
+      "id": "pfas_missing_fluorine_inventory",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "duplicate_stage_ids",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "stage_state_mismatch",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "dependency_cycle",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "unvalidated_dose_proxy",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "production_maturity",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "superiority_without_CEB_STAT",
+      "expected": "BLOCKED"
+    }
+  ]
+}
