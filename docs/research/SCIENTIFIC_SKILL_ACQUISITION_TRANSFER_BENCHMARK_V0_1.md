@@ -41,7 +41,7 @@ The skill-creation arm must produce a candidate artifact. A skill counts as acqu
 
 Each held-out task is run under tool-only, skill-reuse and optionally human-guided arms. The reused skill must originate from a qualified acquisition pair earlier in the same frozen run bundle; its exact digest, task scope and toolchain must match. The human-guided arm is reported separately and never folded into autonomous capability.
 
-The reference scorer supports these two phases. Run rows are supplied in execution order so acquisition must precede reuse. Retention, API drift, cross-model transfer, cross-domain transfer, multi-agent transfer and adversarial skill-poisoning are reserved for subsequent task families; v0.1 does not claim to test them comprehensively.
+The reference scorer supports these two phases. Run rows are supplied in execution order so acquisition must precede reuse. The development fixture includes distinct qualified task-scope and toolchain revisions, but does not establish cross-model or cross-domain generalization. Retention over time, API drift, cross-model transfer, cross-domain transfer, multi-agent transfer and adversarial skill-poisoning require separately sampled task families and remain unqualified.
 
 ### Challenge strata for the full benchmark
 
@@ -69,7 +69,7 @@ Each task must specify its scientific deliverable and independent acceptance tes
 - Efficiency: wall time, compute cost, tool/API calls, verifier queries, energy and human labor. Missing measurements remain null; never convert them silently to zero.
 - Reliability: task-level confidence intervals, per-domain and worst-stratum performance, pass@k versus pass^k, and variance across repeated runs.
 
-The v0.1 scorer reports task-level paired deltas and descriptive counts. It does not make inferential claims from tiny samples. Benchmark-level claims require a preregistered power analysis, cluster-aware uncertainty, multiple-comparison handling, independently held-out task authorship and independent verifier review.
+The v0.1 scorer reports task-level paired deltas, domain/stratum breakdowns, paired wall-time/human-time/compute-cost differences and explicit completeness coverage. It never turns missing cost into zero. It reports creator/qualifier organization overlap separately; a distinct actor identifier alone does not establish independence. The v0.1 scorer reports task-level paired deltas and descriptive counts. It does not make inferential claims from tiny samples. Benchmark-level claims require a preregistered power analysis, cluster-aware uncertainty, multiple-comparison handling, independently held-out task authorship and independent verifier review.
 
 ## Hard qualification gates
 
@@ -116,3 +116,28 @@ The fixture only demonstrates scorer behavior. Its positive skill-reuse delta is
 - Symthaea evidence-continuity protocol: docs/research/CEB_EVIDENCE_CONTINUITY_PROTOCOL_V0_2026-11-05.md.
 - Symthaea benchmark strategy: docs/planning/BENCHMARKING_STRATEGY.md.
 - Mycelix DeSci canonical event kernel: mycelix-desci/src/core/src/scientific_events.rs.
+
+
+## Validity-first edge over existing benchmarks
+
+SAS-TB complements rather than replaces SciSkillBench, DeltaScience or Playground. CASCADE/SciSkillBench tests tool learning and skill accumulation across 116 materials-science and chemistry tasks. DeltaScience contributes scientific acceptance criteria, repeated isolated trials, versioned model+harness comparisons, pass@k versus pass^k and task-difficulty analysis. Playground adds clean-room versus open-wild behavior, human-agent effects, verifier-budget effects and shortcut forensics. Scores across these suites are not directly comparable: task sets, acceptance rules, budgets, environments and statistical units differ.
+
+A 2026 systematic survey of agent evaluation reviewed 259 primary studies and a hand-verified matrix of 17 prominent benchmarks. It argues that contamination, nondeterminism and cost remain under-controlled together, and that the sampled prominent benchmarks did not report complete standardized run-cost records. The sample is not a census of all benchmarks, but it identifies a concrete evaluation gap. SAS-TB should make the following first-class:
+
+- frozen task exposure and split custody;
+- exact model and harness identity;
+- repeated-run reliability (pass@k and pass^k);
+- all-resource cost coverage (wall time, human labor, compute and verifier queries);
+- independent skill qualification and explicit scope/toolchain compatibility;
+- human delta and open-wild shortcut monitoring;
+- sealed holdouts, mutation campaigns and independent score verification.
+
+The goal is not a higher score produced by a larger retry budget. It is a lower-cost, independently verified increase in the set of tasks that can be solved reliably and safely.
+
+## Skill portfolio complementarity — next benchmark track
+
+The next extension should evaluate portfolios of qualified skills, not only individual skills. DeltaScience reports correlated agent outcomes and a gap between its best individual configuration and a hindsight best-of-many oracle. This motivates testing whether a skill portfolio is genuinely complementary rather than merely larger. A separate research protocol is proposed in `SCIENTIFIC_SKILL_PORTFOLIO_COMPLEMENTARITY_V0_1.md`. It measures marginal skill contribution, error correlation, retrieval mistakes, portfolio regret, cost/latency and graceful degradation when a skill is revoked. Oracle union coverage is a diagnostic upper bound only; it is never reported as a deployable agent result.
+
+## Reference implementation validation boundary
+
+The companion local reference implementation currently includes 33 passing tests and a frozen 500-mutation qualification-boundary campaign across 10 threat classes. It has a synthetic 62-row development fixture and accepts cross-scope/cross-toolchain reuse only when the exact target digests occur in the skill's declared qualification compatibility sets. These are scorer-contract checks only. They do not authenticate signatures, identities, permission authority, byte-level evidence, scientific correctness or executed skills.
