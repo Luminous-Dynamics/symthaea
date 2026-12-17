@@ -76,3 +76,27 @@ Observed output in the authoring environment:
 - seed = `0x52544C`
 
 These checks validate the independent mathematical oracle and fixtures. They do **not** substitute for compiling or running the Rust implementation.
+
+
+## 7. Stationary-trace and joint-duration property oracle
+
+The exact-rational property oracle was extended to check:
+
+- for each of the 250 seeded strictly positive Markov kernels, the base stationary distribution restricted to the selected window and renormalized is stationary for the trace kernel;
+- finite-horizon joint first-return probabilities over destination and elapsed transitions preserve total probability with the remaining tail mass;
+- the joint distribution accumulated through the finite horizon is bounded componentwise by the exact trace kernel, with the residual captured by the remaining tail;
+- the canonical color-chain fixture has red-to-red and red-to-green joint return probabilities at durations 1 and 2 of `1/2, 1/4, 1/12, 1/6`;
+- a two-state geometric-return fixture has duration PMF `1/2, 1/4, 1/8` through horizon 3 and tail mass `1/8`.
+
+Latest local execution output:
+
+- PASS: 250 seeded exact-rational random kernels
+- PASS: direct trace equals nested trace in every generated case
+- PASS: joint destination-duration kernel and tail-mass conservation
+- PASS: exact geometric return-time tail fixture
+- PASS: restricted stationary distribution is stationary for every trace
+- PASS: stochasticity and first-hit mass conservation in every case
+- PASS: explicit non-arrival probability for a reachable closed class
+- seed = `0x52544C`
+
+These are exact Python-oracle results; Rust compilation and Rust test execution remain unverified.
