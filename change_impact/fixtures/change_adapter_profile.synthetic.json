@@ -1,0 +1,6 @@
+{
+  "change_id": "SYNTHETIC-CHANGE-ADAPTER-PROFILE-001",
+  "changed_paths": [
+    "adapter.profile_sha256"
+  ]
+}
