@@ -351,6 +351,7 @@ pub enum SetwiseAestheticError {
     UnexpectedConsensus { task_id: String, endpoint: &'static str },
     ConsensusCandidateMissing { task_id: String, candidate_id: String, endpoint: &'static str },
     OverlappingConsensusEndpoints { task_id: String, candidate_id: String },
+    DuplicateConsensusCandidate { task_id: String, candidate_id: String, endpoint: &'static str },
     UnknownTaskPrediction { task_id: String },
     DuplicatePermutation { task_id: String, permutation_index: u8 },
     MissingPermutation { task_id: String, permutation_index: u8 },
@@ -406,6 +407,7 @@ impl fmt::Display for SetwiseAestheticError {
             Self::UnexpectedConsensus { task_id, endpoint } => write!(f, "task {task_id} supplies {endpoint} labels that are not used by its task mode"),
             Self::ConsensusCandidateMissing { task_id, candidate_id, endpoint } => write!(f, "task {task_id} {endpoint} candidate {candidate_id} is not in the candidate set"),
             Self::OverlappingConsensusEndpoints { task_id, candidate_id } => write!(f, "task {task_id} marks {candidate_id} as both best and worst"),
+            Self::DuplicateConsensusCandidate { task_id, candidate_id, endpoint } => write!(f, "task {task_id} repeats consensus candidate {candidate_id} in {endpoint} labels"),
             Self::UnknownTaskPrediction { task_id } => write!(f, "prediction references unknown task {task_id}"),
             Self::DuplicatePermutation { task_id, permutation_index } => write!(f, "task {task_id} repeats permutation {permutation_index}"),
             Self::MissingPermutation { task_id, permutation_index } => write!(f, "task {task_id} is missing permutation {permutation_index}"),
@@ -708,16 +710,28 @@ fn validate_consensus_ids(
     if !require_worst && !task.accepted_worst_ids.is_empty() {
         return Err(SetwiseAestheticError::UnexpectedConsensus { task_id: task.task_id.clone(), endpoint: "worst" });
     }
+    let mut seen_best = HashSet::new();
     for candidate_id in &task.accepted_best_ids {
         if !candidates.contains(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::ConsensusCandidateMissing {
                 task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "best",
             });
         }
+        if !seen_best.insert(candidate_id.as_str()) {
+            return Err(SetwiseAestheticError::DuplicateConsensusCandidate {
+                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "best",
+            });
+        }
     }
+    let mut seen_worst = HashSet::new();
     for candidate_id in &task.accepted_worst_ids {
         if !candidates.contains(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::ConsensusCandidateMissing {
+                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "worst",
+            });
+        }
+        if !seen_worst.insert(candidate_id.as_str()) {
+            return Err(SetwiseAestheticError::DuplicateConsensusCandidate {
                 task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "worst",
             });
         }
