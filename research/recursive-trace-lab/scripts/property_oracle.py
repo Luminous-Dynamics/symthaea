@@ -31,7 +31,17 @@ def solve(a, b):
 def trace(p, visible):
     visible = list(visible)
     visible_set = set(visible)
-    hidden = [i for i in range(len(p)) if i not in visible_set]
+    all_hidden = [i for i in range(len(p)) if i not in visible_set]
+    reachable = set(visible)
+    changed = True
+    while changed:
+        changed = False
+        for state in list(reachable):
+            for target in range(len(p)):
+                if p[state][target] > 0 and target not in reachable:
+                    reachable.add(target)
+                    changed = True
+    hidden = [i for i in all_hidden if i in reachable]
     if not hidden:
         return [[p[i][j] for j in visible] for i in visible]
     p_ww = [[p[i][j] for j in visible] for i in visible]
@@ -86,7 +96,17 @@ def return_time_kernel(p, visible, horizon):
     """Exact joint first-return probabilities by elapsed steps and destination."""
     visible = list(visible)
     visible_set = set(visible)
-    hidden = [i for i in range(len(p)) if i not in visible_set]
+    all_hidden = [i for i in range(len(p)) if i not in visible_set]
+    reachable = set(visible)
+    changed = True
+    while changed:
+        changed = False
+        for state in list(reachable):
+            for target in range(len(p)):
+                if p[state][target] > 0 and target not in reachable:
+                    reachable.add(target)
+                    changed = True
+    hidden = [i for i in all_hidden if i in reachable]
     joint = [
         [[Fraction(0) for _ in visible] for _ in range(horizon)]
         for _ in visible
@@ -201,6 +221,20 @@ def main():
         Fraction(1, 2), Fraction(1, 4), Fraction(1, 8)
     ]
     assert geometric_tail == [Fraction(1, 8)]
+
+    # An unreachable closed hidden component must not invalidate a trace.
+    unreachable_trap = [
+        [Fraction(7, 10), Fraction(3, 10), Fraction(0)],
+        [Fraction(2, 5), Fraction(3, 5), Fraction(0)],
+        [Fraction(0), Fraction(0), Fraction(1)],
+    ]
+    assert trace(unreachable_trap, [0, 1]) == [
+        [Fraction(7, 10), Fraction(3, 10)],
+        [Fraction(2, 5), Fraction(3, 5)],
+    ]
+    trap_joint, trap_tail = return_time_kernel(unreachable_trap, [0, 1], 3)
+    assert trap_joint[0][0] == [Fraction(7, 10), Fraction(3, 10)]
+    assert trap_tail == [0, 0]
 
     # A reachable closed class outside the target is a non-arrival event.
     trap = [
