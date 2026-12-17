@@ -9,6 +9,7 @@
 //! a separately permissioned evaluator process.
 
 pub mod coupling;
+pub mod history;
 pub mod robust;
 
 use std::collections::{BTreeMap, BTreeSet};
