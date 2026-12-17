@@ -111,7 +111,9 @@ All learned baselines must receive matched train/validation/test data, comparabl
    - https://arxiv.org/abs/2609.19991
 4. Bayesian causal audiovisual fusion (2026): argues and demonstrates that unconditional fusion can worsen localization when modalities do not share a common cause; supports testing a learned/estimated common-cause gate.
    - https://arxiv.org/abs/2609.36441
-5. Event-based sensor fusion review (2026): highlights asynchronous clocks, event-rate shifts, missing-modality robustness, communication/memory costs, and the risk of losing event-driven benefits by densifying streams.
+5. RIVEL (arXiv:2612.24100, 15 Dec 2026; accepted to AAAI 2027 per the listing): target-rival contrast for open-vocabulary audiovisual event localization. It reports 64.1% Avg and 59.5 Event-F1 on OV-AVEBench, versus 57.8 Avg / 49.5 Event-F1 for a fine-tuned ImageBind baseline. A role-group intervention flips the target-rival contrast sign on 76.7 ± 4.4% of foreground segments. Zero-shot omni-model results vary by slice: some models are stronger on longer unseen events, while RIVEL is stronger on short events and background-only discrimination. This suggests an SMGF extension: keep explicit competing event hypotheses and evaluate target-vs-rival discrimination, candidate-pool sensitivity, false foreground, event duration, and background/none rejection separately. RIVEL is a localization comparator; its Avg / Event-F1 are not common-cause calibration metrics.
+   - https://arxiv.org/abs/2612.24100
+6. Event-based sensor fusion review (2026): highlights asynchronous clocks, event-rate shifts, missing-modality robustness, communication/memory costs, and the risk of losing event-driven benefits by densifying streams.
    - https://iopscience.iop.org/article/10.1088/2634-4386/ae7f47
 
 Do not claim superiority from a cross-benchmark comparison. Reproduce an external protocol first, then add SMGF-specific stress tests.
