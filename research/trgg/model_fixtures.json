@@ -1,0 +1,38 @@
+[
+  {
+    "schema_version":"0.1.0","model_id":"causal-set-finite-cone-v0.1","domain":"spacetime","phenomenology_status":"not_claimed",
+    "nodes":[{"id":"event","description":"An element in a finite causal set."}],
+    "relations":[{"id":"precedes","from":"event","to":"event","semantics":"causal_precedence","ordering":"partially_ordered","properties":["irreflexive","transitive","acyclic"]}],
+    "rewrites":[{"id":"append-event","preconditions":["new event sampled inside the declared finite cone"],"effects":["append event and precedence relations"],"preserves":["causal-partial-order"],"commutation":"unknown","evidence_refs":[]}],
+    "invariants":[{"id":"causal-partial-order","claim":"Precedence is irreflexive, transitive and acyclic.","status":"finite_check","evidence_refs":["order-fixture-check"]}],
+    "observables":[{"id":"root-link-count","channel":"simulation","definition":"Count events whose open Alexandrov interval from the root is empty."}],
+    "interventions":[{"id":"density-change","target":"sprinkling-density","operation":"change Poisson intensity","outcomes":["root-link count changes","finite-size distribution changes"]}],
+    "translations":[],
+    "evidence":[{"id":"order-fixture-check","class":"finite_check","claim":"Frozen finite fixtures satisfy partial-order predicates.","status":"local_only"}],
+    "non_claims":["Coordinate time is not identical to causal order.","The finite sprinkling does not prove a continuum limit."]
+  },
+  {
+    "schema_version":"0.1.0","model_id":"quantum-instrument-composition-v0.1","domain":"quantum_physics","phenomenology_status":"not_claimed",
+    "nodes":[{"id":"instrument","description":"An outcome-indexed completely positive map family."}],
+    "relations":[{"id":"sequential-composition","from":"instrument","to":"instrument","semantics":"tensor_composition","ordering":"ordered","properties":["completely_positive","trace_preserving_when_summed"]}],
+    "rewrites":[{"id":"compose-instruments","preconditions":["input/output spaces are compatible"],"effects":["compose outcome-indexed maps in explicit order"],"preserves":["complete-positivity","trace-preservation-when-summed"],"commutation":"unknown","evidence_refs":[]}],
+    "invariants":[{"id":"complete-positivity","claim":"Each operation is represented by a completely positive map.","status":"assumed","evidence_refs":[]},{"id":"trace-preservation-when-summed","claim":"The instrument is trace preserving when outcomes are summed.","status":"assumed","evidence_refs":[]},{"id":"no-signalling","claim":"Local outcome statistics satisfy the declared no-signalling condition under model assumptions.","status":"unknown","evidence_refs":[]}],
+    "observables":[{"id":"joint-outcome-probability","channel":"formal","definition":"Probability of a declared outcome sequence from a composed instrument."}],
+    "interventions":[{"id":"input-state-change","target":"preparation","operation":"replace input density operator","outcomes":["joint outcome distribution changes","joint outcome distribution remains invariant"]}],
+    "translations":[],
+    "evidence":[{"id":"process-vocabulary","class":"definition","claim":"This is process-level vocabulary only; no quantum reconstruction is claimed.","status":"verified"}],
+    "non_claims":["This schema does not derive Hilbert space, Born's rule or the Standard Model.","Entanglement does not by itself establish spacetime emergence."]
+  },
+  {
+    "schema_version":"0.1.0","model_id":"bounded-observer-state-v0.1","domain":"cognitive","phenomenology_status":"not_claimed",
+    "nodes":[{"id":"observer-state","description":"Task-conditioned predictive state."},{"id":"memory-record","description":"Versioned memory record with provenance."}],
+    "relations":[{"id":"memory-dependency","from":"observer-state","to":"memory-record","semantics":"memory_dependency","ordering":"ordered","properties":["source-linked"]}],
+    "rewrites":[{"id":"update-state","preconditions":["admitted observation has a valid source"],"effects":["produce updated predictive state"],"preserves":["evidence-separation"],"commutation":"unknown","evidence_refs":[]}],
+    "invariants":[{"id":"evidence-separation","claim":"Inferred belief is not relabelled as verified observation.","status":"assumed","evidence_refs":[]}],
+    "observables":[{"id":"heldout-score","channel":"behavioral_measurement","definition":"Proper score on held-out task outcomes."}],
+    "interventions":[{"id":"memory-ablation","target":"memory-record","operation":"remove or delay selected memory","outcomes":["prediction degrades","no measurable change","abstention"]}],
+    "translations":[{"id":"order-to-memory-skeleton","target_model":"causal-set-finite-cone-v0.1","scope":"structural","preserves":["typed-graph","rewrite-adjacency"],"does_not_preserve":["physical-causal-meaning","spacetime-metric","subjective-experience"],"evidence_refs":[]}],
+    "evidence":[{"id":"observer-contract","class":"definition","claim":"The model separates task-conditioned predictive state from source-admitted observations.","status":"verified"}],
+    "non_claims":["Predictive sufficiency is not consciousness.","The structural mapping does not preserve physical or phenomenal semantics."]
+  }
+]
