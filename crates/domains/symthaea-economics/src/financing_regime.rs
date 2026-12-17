@@ -233,6 +233,24 @@ fn validate_metadata(observation: &FinancingRegimeObservation) -> Result<()> {
             });
         }
     }
+    if let (Some(principal_due), Some(principal_refinanced)) =
+        (observation.principal_due_minor, observation.principal_refinanced_minor)
+    {
+        if principal_refinanced > principal_due {
+            return Err(EconomicsError::InvalidParameter {
+                context: "principal refinanced cannot exceed principal due",
+            });
+        }
+    }
+    if let Some(interest_due) = observation.interest_due_minor {
+        let (known_interest_support, _, _) =
+            support_amount_known(observation.interest_support)?;
+        if known_interest_support > interest_due {
+            return Err(EconomicsError::InvalidParameter {
+                context: "interest support cannot exceed interest due",
+            });
+        }
+    }
     Ok(())
 }
 
@@ -714,6 +732,20 @@ mod tests {
     fn invalid_currency_code_rejects() {
         let mut observation = firm(100_000, 5_000, 20_000);
         observation.currency_code = "usd".into();
+        assert!(classify_minsky_unit_cashflow(&observation).is_err());
+    }
+
+    #[test]
+    fn principal_refinanced_cannot_exceed_principal_due() {
+        let mut observation = firm(50_000, 20_000, 60_000);
+        observation.principal_refinanced_minor = Some(60_001);
+        assert!(classify_minsky_unit_cashflow(&observation).is_err());
+    }
+
+    #[test]
+    fn interest_support_cannot_exceed_interest_due() {
+        let mut observation = firm(40_000, 60_000, 10_000);
+        observation.interest_support.new_borrowing_used_for_interest_minor = Some(60_001);
         assert!(classify_minsky_unit_cashflow(&observation).is_err());
     }
 
