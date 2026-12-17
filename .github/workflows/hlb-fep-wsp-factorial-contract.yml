@@ -93,6 +93,8 @@ on:
       - "crates/core/symthaea-fep/src/open_world_weight_program_gate.rs"
       - "src/dynamics/cfc/weight_program_adapter.rs"
       - "src/dynamics/cfc/mod.rs"
+      - "src/dynamics/cfc/weight_program_orbit_tests.rs"
+      - "docs/research/wsp-s4-permutation-orbit-v1.json"
       - "src/dynamics/cfc/network.rs"
   workflow_dispatch:
 
