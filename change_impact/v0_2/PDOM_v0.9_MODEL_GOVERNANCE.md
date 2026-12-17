@@ -31,7 +31,7 @@ It checks:
 5. Evidence and claim records carry owner/authority/gate references.
 6. Reviewer references are distinct, the declared role quorum is present, approval timestamps are not in the future, and at least one reviewer declares independence from model authoring.
 7. Unknown change paths remain fail-closed.
-8. The v0.1 graph engine computes transitive invalidation, but the result digest is replaced with the exact original v0.2 model digest.
+8. The governed evaluator binds the exact model bytes, approval bytes, source change-event bytes, normalized internal change projection digest, and originating source-event reference separately.
 
 The resulting status explicitly states:
 - DIGEST_PIN_MATCHED_REVIEW_REFERENCES_PRESENT_NOT_AUTHENTICATED
