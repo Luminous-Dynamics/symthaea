@@ -141,3 +141,59 @@ A defensible RTL contribution would need to demonstrate all of the following:
 5. A controller that improves the Pareto frontier of task performance, calibration, recovery, and raw compute over QSO/STAC/policy-wise abstraction/H-JEPA+FoBA+LAPA baselines.
 
 The current Rust prototype implements parts 1 and 2 for finite Markov kernels, plus exact strong-lumpability validation. Parts 3–5 are research targets, not accomplishments.
+
+
+## LAPA comparison sharpened from the full paper (2026-12-17)
+
+The December 2 LAPA paper deserves a direct, faithful reproduction target rather
+than a passing citation. It formalizes the deployed controller's landing law
+P_L(z' | z, c), identifies the non-identifiability of this law from
+demonstrations outside their state-action support, and learns a landing
+predictor Phi from the agent's own practice. Failure attribution compares the
+low-level planner's predicted terminal state with the actual landing and routes
+updates to the high or low level. Its reported results include 6–52 point gains
+in 17 hierarchy/task combinations, and an improvement from 9% to 61% on a
+held-out maze. It also reports that a few hundred controller-practice episodes
+can help where 100k demonstrator transitions do not.
+
+The paper's formulation distinguishes the conditional mean landing from
+conditional dispersion through a bias-variance decomposition. Its reported
+landing predictor is an ensemble of five three-layer MLP members. This means
+RTL must not claim that simply learning a full landing distribution, using
+ensembles, or consuming own-controller data is novel.
+
+The candidate RTL distinction is more constrained:
+- encode a discrete or discretized semi-Markov handoff as a normalized joint
+  law over destination frame/state, elapsed raw time, and non-arrival mass;
+- attach the controller version, source frame, transform semantics, and
+  validation receipt to that law;
+- compose handoff laws across a sequence of frame transformations while
+  preserving explicit error budgets;
+- support backward target reachability over those distributions, rather than
+  only forward mean-landing prediction.
+
+This is a research hypothesis. It must be evaluated against a faithful LAPA
+baseline with the same controller, practice interactions, task observations,
+and compute budget. Primary outputs must include task success, landing
+negative log-likelihood/Brier score, calibration, non-arrival detection,
+time-to-goal distribution, and success per planner FLOP. If a continuous latent
+model can outperform the discretized kernel at equal cost, RTL should adopt
+that result rather than insisting on a Markov representation.
+
+## New pilot evidence (screening only)
+
+The closed-loop competence pilot finds that the offline route ranking can
+reverse under a changed deployed controller; a first-transition-only score
+stays misled, while both flat route-success feedback and stagewise backward
+estimation recover the stronger route. The latter does not beat the flat
+baseline in the two-route toy environment.
+
+The compositional handoff pilot is a narrower sample-efficiency result:
+training on only two route combinations exposes six reusable primitive
+landings; a stagewise model composes those into an unpracticed route and
+selects it more often than terminal-only route UCB at small practice budgets.
+The UCB baseline catches up by 512 attempts. Crucially, the structured method
+receives event-level stage feedback and UCB receives terminal-only outcomes,
+so the result is not an information-matched SOTA comparison. The held-out
+compositions and feedback protocol must be preserved in a larger confirmatory
+benchmark.
