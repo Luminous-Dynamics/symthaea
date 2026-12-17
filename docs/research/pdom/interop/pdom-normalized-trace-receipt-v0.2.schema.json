@@ -1,0 +1,50 @@
+{
+  "$schema":"https://json-schema.org/draft/2020-12/schema",
+  "$id":"https://luminousdynamics.io/schemas/pdom-normalized-trace-receipt-v0.2.schema.json",
+  "title":"PDOM Normalized Trace Receipt v0.2",
+  "description":"Hash-bound normalized projection with explicit source event-quality mapping. Not dose or qualification evidence.",
+  "type":"object","additionalProperties":false,
+  "required":["receipt_version","profile_id","profile_version","source_id","source_schema_version","source_trace_ref","source_event_id","source_identity","adapter_version","source_native_trace_sha256","adapter_profile_sha256","source_native_trace_preserved_by_reference","conversion_validation_status","source_timestamp_utc","corrected_timestamp_utc","clock_sync_receipt_ref","utc_minus_source_clock_seconds","clock_offset_uncertainty_seconds","normalized_readings","unmapped_native_leaf_paths","claim_ceiling","source_quality"],
+  "properties":{
+    "receipt_version":{"const":"0.2"},
+    "profile_id":{"type":"string","minLength":1},"profile_version":{"type":"string","minLength":1},
+    "source_id":{"type":"string","minLength":1},"source_schema_version":{"type":"string","minLength":1},
+    "source_trace_ref":{"type":"string","minLength":1},"source_event_id":{"type":"string","minLength":1},
+    "source_identity":{"type":"object","minProperties":1,"additionalProperties":{"type":"object","required":["native_path","value"],"additionalProperties":false,"properties":{"native_path":{"type":"string"},"value":{"type":"string"}}}},
+    "adapter_version":{"type":"string","minLength":1},
+    "source_native_trace_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+    "adapter_profile_sha256":{"type":"string","pattern":"^[a-fA-F0-9]{64}$"},
+    "source_native_trace_preserved_by_reference":{"const":true},
+    "conversion_validation_status":{"const":"declared_mapping_not_independently_verified"},
+    "source_timestamp_utc":{"type":"string","format":"date-time"},
+    "corrected_timestamp_utc":{"type":"string","format":"date-time"},
+    "clock_sync_receipt_ref":{"type":"string","minLength":1},
+    "utc_minus_source_clock_seconds":{"type":"number"},
+    "clock_offset_uncertainty_seconds":{"type":"number","minimum":0},
+    "source_quality":{"type":"object","additionalProperties":false,"required":["native_path","native_code","mapped_state","mapping_ref","mapping_status"],"properties":{
+      "native_path":{"type":"string","minLength":1},
+      "native_code":{"type":"string","minLength":1},
+      "mapped_state":{"enum":["good","degraded","stale","invalid","alarm","unknown"]},
+      "mapping_ref":{"type":"string","minLength":1},
+      "mapping_status":{"const":"declared_exact_code_mapping_not_independently_verified"}
+    }},
+    "normalized_readings":{"type":"array","items":{"type":"object","additionalProperties":false,
+      "required":["native_path","quantity_id","reading_kind","is_measurement","native_value","native_unit","converted_value","canonical_unit","volume_basis","native_uncertainty","canonical_uncertainty","uncertainty_status","conversion_ref","sensor_context_ref","calibration_ref","event_quality_state"],
+      "properties":{
+        "native_path":{"type":"string"},"quantity_id":{"type":"string"},
+        "reading_kind":{"enum":["measured","commanded","calculated","estimated","unknown"]},
+        "is_measurement":{"type":"boolean"},"native_value":{"type":"number"},"native_unit":{"type":"string"},
+        "converted_value":{"type":"number"},"canonical_unit":{"type":"string"},
+        "volume_basis":{"type":["object","null"]},
+        "native_uncertainty":{"type":["number","null"],"minimum":0},
+        "canonical_uncertainty":{"type":["number","null"],"minimum":0},
+        "uncertainty_status":{"enum":["reported_and_converted","not_reported"]},
+        "conversion_ref":{"type":"string"},
+        "sensor_context_ref":{"type":["string","null"]},"calibration_ref":{"type":["string","null"]},
+        "event_quality_state":{"enum":["good","degraded","stale","invalid","alarm","unknown"]}
+      }
+    }},
+    "unmapped_native_leaf_paths":{"type":"array","items":{"type":"string"}},
+    "claim_ceiling":{"const":"telemetry_normalization_only_not_dose_or_qualification"}
+  }
+}
