@@ -227,8 +227,7 @@
           "type": "object",
           "additionalProperties": false,
           "required": [
-            "cpu",
-            "memory_bytes"
+            "execution_class"
           ],
           "properties": {
             "cpu": {
@@ -239,12 +238,27 @@
               "type": "string"
             },
             "memory_bytes": {
-              "type": "integer",
+              "type": [
+                "integer",
+                "null"
+              ],
               "minimum": 1
             },
             "gpu_memory_bytes": {
-              "type": "integer",
+              "type": [
+                "integer",
+                "null"
+              ],
               "minimum": 0
+            },
+            "execution_class": {
+              "enum": [
+                "local_cpu",
+                "local_gpu",
+                "hosted_api",
+                "remote_worker",
+                "simulation"
+              ]
             }
           }
         }
@@ -293,7 +307,10 @@
           "minLength": 1
         },
         "seed": {
-          "type": "integer",
+          "type": [
+            "integer",
+            "null"
+          ],
           "minimum": 0
         },
         "revision_index": {
@@ -339,7 +356,8 @@
       "type": "array",
       "items": {
         "$ref": "#/$defs/artifact"
-      }
+      },
+      "minItems": 1
     },
     "metrics": {
       "type": "object",
