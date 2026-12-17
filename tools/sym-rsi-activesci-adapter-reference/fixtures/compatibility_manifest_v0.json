@@ -1,0 +1,96 @@
+{
+  "schema_version": 1,
+  "adapter_id": "sym-rsi-activesci-adapter-v0",
+  "status": "PUBLIC_FIXTURE_SUBSET_ONLY",
+  "upstream": {
+    "repository": "scientific-discovery/LLM-AutoSciLab",
+    "commit": "467fa184ba537d26b2228ee3f3a8c052d9bfca58",
+    "license": "MIT",
+    "third_party_license_inventory": "REQUIRES_AUDIT_BEFORE_REUSE"
+  },
+  "paper_reported_scope": {
+    "chemistry_tasks": 57,
+    "grn_tasks": 45,
+    "newtonbench_domains": 12,
+    "scope_status": "PAPER_REPORTED_NOT_REPRODUCED"
+  },
+  "locally_pinned_public_scope": {
+    "chemistry_noise_records": 27,
+    "grn_curated_examples": 5,
+    "grn_prompt_noise_records": 18,
+    "scope_status": "EXACT_PINNED_PUBLIC_MANIFESTS_ONLY"
+  },
+  "explicit_non_equivalence": "The public starter/noise manifests are not evidence of a complete reproduction of the paper's 57 Chem and 45 GRN task suites.",
+  "task_level_data_rights": "NOT_ADMITTED_UNTIL_TASK_AND_DATA_LICENSE_REVIEW",
+  "hidden_truth_policy": "All mechanism/law/graph truth, nuisance variables, evaluator labels and non-public oracle data remain evaluator-only.",
+  "files": [
+    {
+      "path": "README.md",
+      "git_blob_sha": "924630da2b870947e0ff1df752bd9c449bdbaaf9",
+      "role": "overview_and_claimed_benchmark_scope"
+    },
+    {
+      "path": "LICENSE",
+      "git_blob_sha": "98192d7b26e0a724fd2caef9e05916a6cdca7dad",
+      "role": "upstream_root_license"
+    },
+    {
+      "path": "autoscilab/oracle/chembench.py",
+      "git_blob_sha": "7177046d831e9be3621d6a88fe6f4bc37b91ad9d",
+      "role": "chemistry_oracle_interface_reference"
+    },
+    {
+      "path": "autoscilab/oracle/grnbench.py",
+      "git_blob_sha": "698079d505d8b5c8bf380e8ecce0872d71eadec6",
+      "role": "grn_oracle_interface_reference"
+    },
+    {
+      "path": "configs/noise_studies/chembench_llm_autoscilab_noise27.json",
+      "git_blob_sha": "aa5b8f74ce28dc82f100072925eec42f897a009f",
+      "role": "chemistry_noise_study_manifest",
+      "public_records": 27
+    },
+    {
+      "path": "configs/grnbench_llm_autoscilab_examples.json",
+      "git_blob_sha": "124580763bc635489ddd6cd8811cda25ba090e7c",
+      "role": "grn_curated_examples_manifest",
+      "public_records": 5
+    },
+    {
+      "path": "configs/noise_studies/grnbench_prompt_noise18.json",
+      "git_blob_sha": "cec85d0c66aa6dd441bc8fa4c59287a6c4411dbc",
+      "role": "grn_prompt_noise_manifest",
+      "public_records": 18
+    },
+    {
+      "path": "THIRD_PARTY_LICENSES.md",
+      "git_blob_sha": "ac6a14b72378dea57ce4e3c10ff9761054db0e1a",
+      "role": "third_party_license_inventory_not_legal_clearance"
+    },
+    {
+      "path": "requirements.txt",
+      "git_blob_sha": "67f576c5bef614762420dd128456034bb2e44785",
+      "role": "upstream_python_dependency_version_constraints"
+    },
+    {
+      "path": "scripts/run_all_benchmarks.py",
+      "git_blob_sha": "f7b2c397c34845c6293d1f1df1df3fbb2ebb5f99",
+      "role": "paper_release_benchmark_dispatch"
+    },
+    {
+      "path": "scripts/run_chembench_llm_autoscilab_budget.py",
+      "git_blob_sha": "713c8d7d7c3addca4cdb47cda15b1ac637c29af6",
+      "role": "chem_public_noise_manifest_runner"
+    },
+    {
+      "path": "scripts/run_grn_prompt_budget.py",
+      "git_blob_sha": "8d171b52d370b0e162fb990b30ae1b291ab64b0f",
+      "role": "grn_public_prompt_noise_manifest_runner"
+    },
+    {
+      "path": "scripts/run_llm_autoscilab_grn_graph_examples.py",
+      "git_blob_sha": "50e602a7ffe01ee4a512e57b203c66f34031d84e",
+      "role": "grn_curated_examples_runner"
+    }
+  ]
+}

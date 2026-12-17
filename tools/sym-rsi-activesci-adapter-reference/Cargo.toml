@@ -1,0 +1,16 @@
+[package]
+name = "sym-rsi-activesci-adapter-reference"
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Offline compatibility and decision contracts for pinned ActiveSciBench manifests"
+
+# Standalone test target; do not join the repository root workspace.
+[workspace]
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha1 = "0.10"
+sha2 = "0.10"
