@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/plasma-process-passport-v0.2.schema.json",
+  "title": "Luminous Plasma Process Passport v0.2",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "passport_id",
+    "schema_version",
+    "maturity",
+    "application_profile",
+    "process_identity",
+    "equipment_and_calibration",
+    "matrix_or_substrate",
+    "process_trace",
+    "energy_measurement",
+    "exposure_and_dose",
+    "outcome_methods",
+    "study_design",
+    "safety_byproducts_and_waste",
+    "provenance",
+    "claim_ceiling"
+  ],
+  "properties": {
+    "passport_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "schema_version": {
+      "const": "0.2"
+    },
+    "maturity": {
+      "enum": [
+        "research_design",
+        "instrumented_observation",
+        "controlled_pilot",
+        "independently_replicated",
+        "production_qualified"
+      ]
+    },
+    "application_profile": {
+      "type": "string",
+      "minLength": 1
+    },
+    "process_identity": {
+      "type": "object",
+      "required": [
+        "process_family_ref",
+        "process_revision",
+        "mode"
+      ],
+      "properties": {
+        "process_family_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "process_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "mode": {
+          "enum": [
+            "direct_nonthermal_plasma",
+            "plasma_activated_liquid",
+            "hybrid_or_multistage"
+          ]
+        },
+        "recipe_digest": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "equipment_and_calibration": {
+      "type": "object",
+      "required": [
+        "equipment_id",
+        "equipment_revision",
+        "calibration_refs"
+      ],
+      "properties": {
+        "equipment_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "equipment_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "calibration_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "sensor_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "matrix_or_substrate": {
+      "type": "object",
+      "required": [
+        "identity_ref",
+        "lot_or_batch_id"
+      ],
+      "properties": {
+        "identity_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lot_or_batch_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "geometry_or_matrix_profile_ref": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "process_trace": {
+      "type": "object",
+      "required": [
+        "trace_artifact_ref"
+      ],
+      "properties": {
+        "trace_artifact_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "timebase_ref": {
+          "type": "string"
+        },
+        "deviation_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "energy_measurement": {
+      "type": "object",
+      "required": [
+        "measurement_status",
+        "method_ref",
+        "uncertainty_ref"
+      ],
+      "properties": {
+        "measurement_status": {
+          "enum": [
+            "measured_input_only",
+            "measured_coupled_energy",
+            "modelled_only",
+            "unavailable"
+          ]
+        },
+        "value_j": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "method_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uncertainty_ref": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "additionalProperties": true
+    },
+    "exposure_and_dose": {
+      "type": "object",
+      "required": [
+        "dose_model_ref",
+        "delivered_dose_status"
+      ],
+      "properties": {
+        "dose_model_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "delivered_dose_status": {
+          "enum": [
+            "measured_target_normalized_dose",
+            "process_proxy_only",
+            "modelled_only",
+            "not_applicable"
+          ]
+        },
+        "chemistry_at_application_ref": {
+          "type": "string"
+        },
+        "species_assay_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "storage_history_ref": {
+          "type": "string"
+        },
+        "delivery_geometry_ref": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": true
+    },
+    "outcome_methods": {
+      "type": "object",
+      "required": [
+        "primary_endpoint_id",
+        "method_qualified_receipt_ref",
+        "analysis_plan_ref"
+      ],
+      "properties": {
+        "primary_endpoint_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_qualified_receipt_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "analysis_plan_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "result_receipt_ref": {
+          "type": "string"
+        },
+        "parent_observation_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "study_design": {
+      "type": "object",
+      "required": [
+        "preregistration_ref",
+        "independent_cluster_id",
+        "control_arms"
+      ],
+      "properties": {
+        "preregistration_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independent_cluster_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "control_arms": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "safety_byproducts_and_waste": {
+      "type": "object",
+      "required": [
+        "risk_assessment_ref",
+        "byproduct_plan_ref",
+        "waste_route_ref"
+      ],
+      "properties": {
+        "risk_assessment_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "byproduct_plan_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "waste_route_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "occupied_space_claim": {
+          "const": false
+        },
+        "potable_water_claim": {
+          "const": false
+        },
+        "food_safety_claim": {
+          "const": false
+        }
+      },
+      "additionalProperties": true
+    },
+    "provenance": {
+      "type": "object",
+      "required": [
+        "source_head",
+        "fixture_digest",
+        "schema_digest"
+      ],
+      "properties": {
+        "source_head": {
+          "type": "string",
+          "minLength": 1
+        },
+        "fixture_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "schema_digest": {
+          "type": "string",
+          "minLength": 1
+        },
+        "checker_digest": {
+          "type": "string"
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "additionalProperties": true
+    },
+    "claim_ceiling": {
+      "type": "object",
+      "required": [
+        "claim_class",
+        "non_claims"
+      ],
+      "properties": {
+        "claim_class": {
+          "enum": [
+            "design_only",
+            "descriptive",
+            "matched_comparison",
+            "non_inferiority",
+            "superiority",
+            "pareto_dominance"
+          ]
+        },
+        "non_claims": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": true
+    }
+  }
+}

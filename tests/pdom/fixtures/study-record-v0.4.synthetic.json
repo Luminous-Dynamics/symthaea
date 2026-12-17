@@ -1,0 +1,64 @@
+{
+  "study_id": "SYNTHETIC-PDOM-SURF-001-001",
+  "schema_version": "0.4",
+  "track": "SURF",
+  "status": "planning",
+  "protocol": {
+    "version": "0.4-draft",
+    "uri": "https://example.invalid/protocol",
+    "sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "preregistration_timestamp": null,
+    "deviation_log_uri": null
+  },
+  "process_passport_ref": {
+    "id": "SYNTHETIC-PASSPORT-001",
+    "version": "0.3",
+    "sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+  },
+  "entities": [
+    {
+      "role": "substrate",
+      "entity_type": "polymer",
+      "entity_id": "SYNTHETIC-GRADE-A",
+      "lot_or_batch": "SYNTHETIC-LOT-1",
+      "supplier_or_site": "SYNTHETIC-SUPPLIER",
+      "revision": null
+    }
+  ],
+  "design": {
+    "arms": [
+      {"arm_id": "CTRL", "description": "Synthetic untreated control", "role": "control"},
+      {"arm_id": "PLASMA", "description": "Synthetic candidate arm", "role": "candidate"}
+    ],
+    "independent_unit": "independent treatment run",
+    "clusters": ["material lot", "treatment run"],
+    "randomization": "synthetic blocked randomization",
+    "blinding": "synthetic blinded endpoint labels",
+    "sample_size_basis": "schema fixture only; no sample size calculated",
+    "planned_n": null,
+    "power_or_precision_target": null
+  },
+  "primary_endpoint": {
+    "name": "synthetic downstream bond strength",
+    "measurement_method": "synthetic method",
+    "method_revision": null,
+    "unit": "MPa",
+    "estimand": "synthetic difference between arms",
+    "practical_margin": null,
+    "hard_gates": ["synthetic surface integrity gate"]
+  },
+  "measurement_system": [],
+  "dataset": {
+    "snapshot_uri": "https://example.invalid/dataset",
+    "snapshot_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+    "raw_data_index_uri": "https://example.invalid/raw-index",
+    "analysis_ref": "synthetic-only"
+  },
+  "transfer_tests": [],
+  "claim_scope": {
+    "claim_class": "structural_only",
+    "applicability": ["synthetic fixture only"],
+    "exclusions": ["no physical evidence", "no qualification"]
+  },
+  "notes": "Synthetic example only. Never treat as experimental evidence."
+}

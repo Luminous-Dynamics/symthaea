@@ -1,0 +1,125 @@
+{
+  "manifest_id": "org.luminousdynamics.pdom.evidence-bundle-integrity",
+  "version": "0.1.0",
+  "status": "frozen_synthetic_adversarial_contract_cases",
+  "claim_ceiling": "Synthetic file-integrity and metadata relationship tests only; no source authenticity, metrological traceability or process qualification.",
+  "expected_valid_disposition": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED",
+  "cases": [
+    {
+      "id": "valid_bundle",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"
+    },
+    {
+      "id": "tampered_raw_file",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "missing_required_file",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "path_traversal",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "absolute_path",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "symlink",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "duplicate_artifact_id",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "duplicate_artifact_path",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "missing_parent_reference",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "parent_cycle",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "expired_calibration",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_calibration_instrument",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_calibration_measurand",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_method_domain",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_method_endpoint",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "calibration_missing_from_lineage",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "method_missing_from_lineage",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "missing_required_role",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "timezone_naive_observation",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "reversed_calibration_validity",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "unsupported_claim_ceiling",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "valid_external_index_pin",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"
+    },
+    {
+      "id": "modified_index_against_pin",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "measurement_context_wrong_artifact_role",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "unhashable_role_without_crash",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "unhashable_claim_ceiling_without_crash",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "unhashable_digest_without_crash",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "duplicate_parent_reference",
+      "expected": "REJECTED"
+    },
+    {
+      "id": "long_provenance_chain_over_recursion_limit",
+      "expected": "PASS_BUNDLE_INTEGRITY_NOT_QUALIFIED"
+    }
+  ]
+}
