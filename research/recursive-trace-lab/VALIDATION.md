@@ -467,3 +467,19 @@ enumeration. The final lower-bound/compute/error frontier has 7 alternatives.
 This gives a checked small-case DP implementation, not yet a scalability
 claim; Pareto-label growth must be measured on 5–20-stage and larger option
 families.
+
+## 23. Typed stochastic certificate composition gate
+
+The standalone reference checker is `scripts/verify_typed_certificate_composition.py`; design and limitations are in `TYPED_CERTIFICATE_COMPOSITION.md`.
+
+It rejects composition unless paired operators have identical source/destination schemas, controller identity, target-set identity, law semantics, clock identity/unit/origin, reachable-source scope, and explicit `NEVER`. Adjacent handoffs must have matching state-schema and clock interfaces.
+
+Each edge's TV terms must form an ordered law-digest chain from the true law to the approximate law. This forces estimation, transformation, distribution-shift and numerical-forward-error radii to be linked by explicit intermediate laws before the triangle inequality can be used. Every term must be a uniform row-TV bound on the same joint destination / elapsed raw-time / never-arrival law. Average errors, KL/Wasserstein values, right-censored laws, and residual-only numerical diagnostics are rejected.
+
+Statistical terms require simultaneous, selection-aware coverage metadata, a candidate-set digest, a selected-pair digest, and a family-wise alpha. Distinct families are combined by a union bound and checked against a declared confidence budget. The predicted terminal event is tied to a named final state/target, raw-time deadline, clock, and composed predicted-law digest.
+
+Local self-test: positive three-edge fixture passes with exact TV total `9/200`, total confidence alpha `3/100`, and event lower bound `31/40`; 19 invalid negative controls fail closed. These are contract-gate tests, not empirical evidence that the supplied radii are sound. The checker validates metadata/receipt linkage only; it does not authenticate digests or prove the bound derivations.
+
+A one-run local Python 3.13.5 timing probe with two terms per edge measured approximately 0.75 / 6.26 / 71.2 / 323 ms for 10 / 100 / 1,000 / 5,000 edges. This is an uncontrolled screening probe, not a performance benchmark. Repeat on target hardware before making latency claims.
+
+Contemporary baselines and the novelty boundary are recorded in the design note: generic assume/guarantee contracts (AGC-MAS), ExAbs-JEPA controller-conditioned achievability, Te-LAWM temporal latent actions, ICML 2026 multi-timescale SMDP models, and ERQDP risk-sensitive PMF planning are prior work. The candidate RTL question is typed, provenance-bound composition of joint destination/time/non-arrival law certificates—not generic contracts, temporal abstraction, or TV composition itself.
