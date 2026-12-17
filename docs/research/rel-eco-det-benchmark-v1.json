@@ -201,7 +201,9 @@
     "calibration_slope_min": 0.9,
     "calibration_slope_max": 1.1,
     "power_medium_strong_min": 0.8,
-    "weak_link_policy": "Unknown or Unidentifiable is acceptable and preferred over unsupported certainty"
+    "weak_link_policy": "Unknown or Unidentifiable is acceptable and preferred over unsupported certainty",
+    "analytic_oracle_exactness": 1,
+    "analytic_oracle_note": "All three deterministic probability oracles must reproduce exact probabilities within numeric tolerance before Monte Carlo/power simulations are evaluated."
   },
   "evaluation_metrics": [
     "Brier score / log score for latent edge state",
@@ -272,6 +274,27 @@
       "doi": "10.1111/2041-210X.70165",
       "scope": "automated camera versus direct pollinator observation network comparison",
       "limitation": "13 campaigns, six sites, two spring seasons; small-bodied taxa challenge"
+    }
+  ],
+  "analytic_oracle_fixture": "docs/research/rel-eco-det-oracle-cases-v1.json",
+  "analytic_oracle_scenarios": [
+    {
+      "id": "stable_latent_detection_shift_exact",
+      "truth": "psi=0.35 in both periods",
+      "observation": "p 0.15 -> 0.75; q=0.005",
+      "expected": "observed edge rate 0.05575 -> 0.26575; no latent turnover"
+    },
+    {
+      "id": "true_gain_masked_by_detection_decline",
+      "truth": "psi 0.25 -> 0.40",
+      "observation": "p 0.60 -> 0.30; q=0.005",
+      "expected": "observed edge probability declines 0.15375 -> 0.123 despite true latent prevalence increase"
+    },
+    {
+      "id": "no_latent_links_false_positive_shift",
+      "truth": "psi=0 in both periods",
+      "observation": "q 0.001 -> 0.05",
+      "expected": "observed false link probability rises 0.001 -> 0.05"
     }
   ]
 }
