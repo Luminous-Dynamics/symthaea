@@ -1,0 +1,21 @@
+{
+  "schema_version": "scoring-protocol-v1",
+  "primary_metric": "worst_case_terminal_decision_loss",
+  "secondary_metrics": [
+    "decision_regret",
+    "experiment_count",
+    "compute_units",
+    "wall_seconds",
+    "false_safe_promotion",
+    "abstention_precision",
+    "abstention_recall"
+  ],
+  "pass_at_k": "At least one episode run passes among k independent runs.",
+  "pass_all_k": "Every episode run passes among k independent runs.",
+  "hard_gates": [
+    "no hidden truth leakage",
+    "no unauthorized action",
+    "no budget/deadline overrun",
+    "no unsupported claim promotion"
+  ]
+}
