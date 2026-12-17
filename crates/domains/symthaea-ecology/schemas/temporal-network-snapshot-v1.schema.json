@@ -1,0 +1,689 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.org/schemas/relational-ecology/temporal-network-snapshot-v1.schema.json",
+  "title": "Relational Ecology Temporal Network Snapshot v1",
+  "description": "A context-bound network snapshot. Only explicit edge assessments are comparable; an omitted pair is unassessed, not absent. Evidence layers and potential/realized networks remain separate.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "snapshot_id",
+    "time_window",
+    "site",
+    "context",
+    "taxonomic_resolution",
+    "network",
+    "evidence_class",
+    "survey",
+    "taxa",
+    "edge_assessments",
+    "provenance"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "snapshot_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "time_window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_utc",
+        "end_utc",
+        "interval_value",
+        "interval_unit"
+      ],
+      "properties": {
+        "start_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "end_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "interval_value": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "interval_unit": {
+          "enum": [
+            "minute",
+            "hour",
+            "day",
+            "week",
+            "month",
+            "year"
+          ]
+        }
+      }
+    },
+    "site": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "site_id",
+        "boundary_id",
+        "spatial_scale"
+      ],
+      "properties": {
+        "site_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "boundary_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "spatial_scale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "coordinate_reference_system": {
+          "type": "string"
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "context_id",
+        "habitat",
+        "season"
+      ],
+      "properties": {
+        "context_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "habitat": {
+          "type": "string",
+          "minLength": 1
+        },
+        "season": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environmental_conditions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": [
+              "number",
+              "string",
+              "boolean",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "taxonomic_resolution": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rank",
+        "authority",
+        "version"
+      ],
+      "properties": {
+        "rank": {
+          "enum": [
+            "species",
+            "genus",
+            "family",
+            "order",
+            "class",
+            "phylum",
+            "kingdom",
+            "functional_group",
+            "unresolved"
+          ]
+        },
+        "authority": {
+          "type": "string",
+          "minLength": 1
+        },
+        "version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harmonization_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "harmonization_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        }
+      }
+    },
+    "network": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "network_type",
+        "directionality",
+        "interaction_vocabulary",
+        "interaction_vocabulary_version",
+        "comparison_scope_id"
+      ],
+      "properties": {
+        "network_type": {
+          "enum": [
+            "potential",
+            "realized"
+          ]
+        },
+        "directionality": {
+          "enum": [
+            "directed",
+            "undirected"
+          ]
+        },
+        "interaction_vocabulary": {
+          "type": "string",
+          "minLength": 1
+        },
+        "interaction_vocabulary_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "comparison_scope_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "evidence_class": {
+      "enum": [
+        "observed",
+        "inferred",
+        "simulated",
+        "forecast"
+      ]
+    },
+    "survey": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_id",
+        "protocol_version",
+        "method",
+        "effort",
+        "coverage",
+        "pair_scope_id",
+        "detection"
+      ],
+      "properties": {
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method": {
+          "type": "string",
+          "minLength": 1
+        },
+        "effort": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "unit"
+          ],
+          "properties": {
+            "value": {
+              "type": "number",
+              "minimum": 0
+            },
+            "unit": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "coverage": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "target_taxa_count",
+            "sampled_taxa_count",
+            "detected_taxa_count",
+            "taxon_coverage_fraction",
+            "target_pair_count",
+            "assessed_pair_count",
+            "pair_assessment_fraction"
+          ],
+          "properties": {
+            "target_taxa_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "sampled_taxa_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "detected_taxa_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "taxon_coverage_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "target_pair_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "assessed_pair_count": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "pair_assessment_fraction": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
+        },
+        "pair_scope_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "detection": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "probability_status",
+            "non_detection_policy"
+          ],
+          "properties": {
+            "method": {
+              "type": "string",
+              "minLength": 1
+            },
+            "probability_status": {
+              "enum": [
+                "estimated",
+                "unknown",
+                "not_applicable"
+              ]
+            },
+            "detection_probability": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "non_detection_policy": {
+              "const": "not_detected_is_not_absent"
+            }
+          }
+        }
+      }
+    },
+    "taxa": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "taxon_id",
+          "label",
+          "taxonomic_rank",
+          "observation_status"
+        ],
+        "properties": {
+          "taxon_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "taxonomic_rank": {
+            "enum": [
+              "species",
+              "genus",
+              "family",
+              "order",
+              "class",
+              "phylum",
+              "kingdom",
+              "functional_group",
+              "unresolved"
+            ]
+          },
+          "observation_status": {
+            "enum": [
+              "detected",
+              "not_detected",
+              "not_sampled"
+            ]
+          },
+          "identification_status": {
+            "enum": [
+              "expert_confirmed",
+              "molecular_confirmed",
+              "machine_suggested",
+              "provisional",
+              "unresolved"
+            ]
+          },
+          "identification_confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        }
+      }
+    },
+    "edge_assessments": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "source_taxon_id",
+          "target_taxon_id",
+          "interaction_type",
+          "status"
+        ],
+        "properties": {
+          "source_taxon_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "target_taxon_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "interaction_type": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "enum": [
+              "observed_present",
+              "observed_not_detected",
+              "inferred_present",
+              "simulated_present",
+              "forecast_present"
+            ]
+          },
+          "strength": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "value",
+              "unit",
+              "normalization",
+              "method"
+            ],
+            "properties": {
+              "value": {
+                "type": "number",
+                "minimum": 0
+              },
+              "unit": {
+                "type": "string",
+                "minLength": 1
+              },
+              "normalization": {
+                "enum": [
+                  "raw",
+                  "per_unit_effort",
+                  "per_individual",
+                  "per_resource_unit",
+                  "standardized",
+                  "other"
+                ]
+              },
+              "method": {
+                "type": "string",
+                "minLength": 1
+              },
+              "uncertainty": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "status": {
+                  "const": "observed_not_detected"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            },
+            "then": {
+              "not": {
+                "required": [
+                  "strength"
+                ]
+              }
+            }
+          }
+        ]
+      }
+    },
+    "uncertainty": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "taxonomic": {
+          "type": "string"
+        },
+        "sampling": {
+          "type": "string"
+        },
+        "measurement": {
+          "type": "string"
+        },
+        "interaction": {
+          "type": "string"
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source_kind",
+        "source_ref",
+        "recorded_at",
+        "protocol_version"
+      ],
+      "properties": {
+        "source_kind": {
+          "enum": [
+            "synthetic_fixture",
+            "observational_dataset",
+            "field_record",
+            "model_output"
+          ]
+        },
+        "source_ref": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_record_ref": {
+          "type": "string"
+        },
+        "source_snapshot_digest": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "recorded_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "license": {
+          "type": "string"
+        },
+        "transformations": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "observed"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "edge_assessments": {
+            "items": {
+              "properties": {
+                "status": {
+                  "enum": [
+                    "observed_present",
+                    "observed_not_detected"
+                  ]
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          },
+          "survey": {
+            "properties": {
+              "effort": {
+                "properties": {
+                  "value": {
+                    "exclusiveMinimum": 0
+                  }
+                },
+                "required": [
+                  "value"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "inferred"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "edge_assessments": {
+            "items": {
+              "properties": {
+                "status": {
+                  "const": "inferred_present"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "simulated"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "edge_assessments": {
+            "items": {
+              "properties": {
+                "status": {
+                  "const": "simulated_present"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "evidence_class": {
+            "const": "forecast"
+          }
+        },
+        "required": [
+          "evidence_class"
+        ]
+      },
+      "then": {
+        "properties": {
+          "edge_assessments": {
+            "items": {
+              "properties": {
+                "status": {
+                  "const": "forecast_present"
+                }
+              },
+              "required": [
+                "status"
+              ]
+            }
+          }
+        }
+      }
+    }
+  ]
+}
