@@ -117,3 +117,5 @@ This change does not:
 4. Add Symthaea memory transaction tests for selective revalidation and collateral preservation.
 5. Add multi-agent sweettests where a common-origin cascade is corrected while independent support remains.
 6. Run the shared contract tests on the exact PR head in the pinned Nix environment and publish receipts.
+
+For the versioned Mycelix ORSE-18 typed dependency assessment consumer contract, see [ORSE18_TYPED_DEPENDENCY_CONSUMER.md](ORSE18_TYPED_DEPENDENCY_CONSUMER.md). The consumer DTO is separate from OIRB v1 and does not authenticate signatures or grant authority.

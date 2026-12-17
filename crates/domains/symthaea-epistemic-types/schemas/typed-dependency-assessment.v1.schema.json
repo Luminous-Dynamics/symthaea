@@ -1,0 +1,232 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/symthaea-epistemic/typed-dependency-assessment.v1.schema.json",
+  "title": "Symthaea Typed Dependency Assessment v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "claim_digest",
+    "claim_profile_id",
+    "claim_class",
+    "required_failure_modes",
+    "minimum_independent_origins",
+    "supporting_origin_count",
+    "independent_origin_count_lower_bound",
+    "possible_independent_origin_count_upper_bound",
+    "decision",
+    "independent_set",
+    "unresolved_origin_ids",
+    "per_mode_independent_origin_lower_bounds",
+    "shared_dependencies",
+    "conflict_pairs",
+    "verified_edge_count",
+    "unverified_edge_count",
+    "out_of_scope_edge_count",
+    "partially_resolved_edge_count"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "claim_digest": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claim_profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claim_class": {
+      "type": "string",
+      "minLength": 1
+    },
+    "required_failure_modes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/failure_mode"
+      }
+    },
+    "minimum_independent_origins": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "supporting_origin_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "independent_origin_count_lower_bound": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "possible_independent_origin_count_upper_bound": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "decision": {
+      "enum": [
+        "sufficient",
+        "insufficient",
+        "indeterminate"
+      ]
+    },
+    "independent_set": {
+      "$ref": "#/$defs/independent_set"
+    },
+    "unresolved_origin_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "per_mode_independent_origin_lower_bounds": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/failure_mode"
+      },
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "shared_dependencies": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/shared_dependency"
+      }
+    },
+    "conflict_pairs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/conflict_pair"
+      }
+    },
+    "verified_edge_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unverified_edge_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "out_of_scope_edge_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "partially_resolved_edge_count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "failure_mode": {
+      "enum": [
+        "measurement_value",
+        "calibration",
+        "transformation",
+        "common_cause",
+        "timebase",
+        "integrity",
+        "availability",
+        "custody"
+      ]
+    },
+    "independent_set": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected_origin_ids",
+        "exact",
+        "explored_nodes"
+      ],
+      "properties": {
+        "selected_origin_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "exact": {
+          "type": "boolean"
+        },
+        "explored_nodes": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "shared_dependency": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "failure_mode",
+        "dependency_node_id",
+        "canonical_origin_ids"
+      ],
+      "properties": {
+        "failure_mode": {
+          "$ref": "#/$defs/failure_mode"
+        },
+        "dependency_node_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "canonical_origin_ids": {
+          "type": "array",
+          "minItems": 2,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "conflict_pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "left_origin_id",
+        "right_origin_id",
+        "shared_failure_modes",
+        "shared_dependency_node_ids"
+      ],
+      "properties": {
+        "left_origin_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "right_origin_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "shared_failure_modes": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/failure_mode"
+          }
+        },
+        "shared_dependency_node_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  }
+}
