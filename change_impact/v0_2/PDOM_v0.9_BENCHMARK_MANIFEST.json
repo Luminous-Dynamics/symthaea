@@ -4,31 +4,113 @@
   "status": "frozen_synthetic_governance_stress_and_known_limitation_cases",
   "claim_ceiling": "Synthetic governance structure, hash pin, graph impact and scaling tests only; no authenticated authority, model completeness proof, requalification, real change history or production performance claim.",
   "cases": [
-    {"id": "model_and_approval_digest_pins_match", "expected": "IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
-    {"id": "missing_model_pin", "expected": "BLOCKED"},
-    {"id": "wrong_model_pin", "expected": "BLOCKED"},
-    {"id": "wrong_approval_pin", "expected": "BLOCKED"},
-    {"id": "approval_record_binds_model_digest", "expected": "BLOCKED_ON_MISMATCH"},
-    {"id": "model_effective_interval", "expected": "BLOCKED_OUTSIDE_INTERVAL"},
-    {"id": "approval_effective_interval", "expected": "BLOCKED_OUTSIDE_INTERVAL"},
-    {"id": "mapping_owner_and_rationale_required", "expected": "BLOCKED"},
-    {"id": "mapping_review_deadline", "expected": "BLOCKED_OVERDUE"},
-    {"id": "coverage_review_deadline", "expected": "BLOCKED_OVERDUE"},
-    {"id": "evidence_owner_required", "expected": "BLOCKED"},
-    {"id": "claim_authority_and_requalification_gate_required", "expected": "BLOCKED"},
-    {"id": "unknown_change_policy_must_block", "expected": "BLOCKED"},
-    {"id": "distinct_reviewer_quorum", "expected": "BLOCKED_IF_NOT_MET"},
-    {"id": "required_reviewer_roles", "expected": "BLOCKED_IF_NOT_MET"},
-    {"id": "independent_model_author_reviewer", "expected": "BLOCKED_IF_ABSENT"},
-    {"id": "duplicate_reviewer_identity", "expected": "BLOCKED"},
-    {"id": "reviewer_signature_references_present_but_not_authenticated", "expected": "DIGEST_PIN_MATCHED_REVIEW_REFERENCES_PRESENT_NOT_AUTHENTICATED"},
-    {"id": "unknown_changed_property", "expected": "BLOCKED"},
-    {"id": "change_event_future_or_predates_model", "expected": "BLOCKED"},
-    {"id": "substrate_lot_scopes_surface_only_under_correct_model", "expected": "IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"},
-    {"id": "omitted_or_misclassified_dependency_can_create_false_unaffected", "expected": "KNOWN_LIMITATION_DEMONSTRATED"},
-    {"id": "5000_node_transitive_graph", "expected": "PASS_SYNTHETIC_STRESS"},
-    {"id": "10000_node_transitive_graph", "expected": "PASS_SYNTHETIC_STRESS"},
-    {"id": "monotone_under_additional_change_path", "expected": "PASS_METAMORPHIC"},
-    {"id": "exact_dependency_closure_excludes_unrelated_sibling", "expected": "PASS_METAMORPHIC"}
+    {
+      "id": "model_and_approval_digest_pins_match",
+      "expected": "IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"
+    },
+    {
+      "id": "missing_model_pin",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_model_pin",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "wrong_approval_pin",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "approval_record_binds_model_digest",
+      "expected": "BLOCKED_ON_MISMATCH"
+    },
+    {
+      "id": "model_effective_interval",
+      "expected": "BLOCKED_OUTSIDE_INTERVAL"
+    },
+    {
+      "id": "approval_effective_interval",
+      "expected": "BLOCKED_OUTSIDE_INTERVAL"
+    },
+    {
+      "id": "mapping_owner_and_rationale_required",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "mapping_review_deadline",
+      "expected": "BLOCKED_OVERDUE"
+    },
+    {
+      "id": "coverage_review_deadline",
+      "expected": "BLOCKED_OVERDUE"
+    },
+    {
+      "id": "evidence_owner_required",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "claim_authority_and_requalification_gate_required",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "unknown_change_policy_must_block",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "distinct_reviewer_quorum",
+      "expected": "BLOCKED_IF_NOT_MET"
+    },
+    {
+      "id": "required_reviewer_roles",
+      "expected": "BLOCKED_IF_NOT_MET"
+    },
+    {
+      "id": "independent_model_author_reviewer",
+      "expected": "BLOCKED_IF_ABSENT"
+    },
+    {
+      "id": "duplicate_reviewer_identity",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "reviewer_signature_references_present_but_not_authenticated",
+      "expected": "DIGEST_PIN_MATCHED_REVIEW_REFERENCES_PRESENT_NOT_AUTHENTICATED"
+    },
+    {
+      "id": "unknown_changed_property",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "change_event_future_or_predates_model",
+      "expected": "BLOCKED"
+    },
+    {
+      "id": "substrate_lot_scopes_surface_only_under_correct_model",
+      "expected": "IMPACT_ANALYSIS_COMPLETE_NOT_REQUALIFIED"
+    },
+    {
+      "id": "omitted_or_misclassified_dependency_can_create_false_unaffected",
+      "expected": "KNOWN_LIMITATION_DEMONSTRATED"
+    },
+    {
+      "id": "5000_node_transitive_graph",
+      "expected": "PASS_SYNTHETIC_STRESS"
+    },
+    {
+      "id": "10000_node_transitive_graph",
+      "expected": "PASS_SYNTHETIC_STRESS"
+    },
+    {
+      "id": "monotone_under_additional_change_path",
+      "expected": "PASS_METAMORPHIC"
+    },
+    {
+      "id": "exact_dependency_closure_excludes_unrelated_sibling",
+      "expected": "PASS_METAMORPHIC"
+    },
+    {
+      "id": "source_change_event_bytes_and_normalized_projection_have_separate_digests",
+      "expected": "PASS_PROVENANCE_BOUND"
+    }
   ]
 }
