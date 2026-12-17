@@ -7,7 +7,8 @@
     "lifecycle": "archived",
     "default_features": [],
     "production_allowed": false,
-    "explicit_feature": "insecure-experimental-crypto"
+    "explicit_feature": "insecure-experimental-crypto",
+    "path": "crates/core/symthaea-hdc-crypto"
   },
   "fixtures": [
     {
