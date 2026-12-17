@@ -47,7 +47,7 @@ model until there is an experimentally supported coupling model.
 - Synchronous updates read the pre-step state only.
 - Sequential updates process a validated permutation and expose earlier updates
   to later rules in the same sweep.
-- Optional node clamps are applied consistently and cannot be overwritten by a
+- Optional per-transition node clamps are applied consistently and cannot be overwritten by a
   clamped node's local rule.
 - Exact synchronous attractor enumeration is capped at 20 nodes. This is a
   correctness oracle for small fixtures, not a scalable algorithm.
