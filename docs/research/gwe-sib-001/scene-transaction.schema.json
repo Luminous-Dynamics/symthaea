@@ -1,0 +1,214 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/docs/research/gwe-sib-001/scene-transaction.schema.json",
+  "title": "GWE-SIB-001 Scene Transaction",
+  "description": "Proposal envelope for a revision-bound scene edit. This schema does not grant authority to commit; a separate verifier and commit service must enforce compare-and-swap, invariants and policy.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "transaction_id",
+    "scene_id",
+    "parent_revision_id",
+    "intent_ref",
+    "actor",
+    "operations",
+    "preconditions",
+    "postconditions",
+    "preservation_invariants",
+    "impact_cone",
+    "proposal_id",
+    "proposal_set_id"
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "identifier": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "operation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "operation",
+        "target_entity_id"
+      ],
+      "properties": {
+        "operation": {
+          "enum": [
+            "add_entity",
+            "remove_entity",
+            "move",
+            "rotate",
+            "scale",
+            "set_attribute",
+            "set_material",
+            "attach",
+            "detach",
+            "set_event_state",
+            "set_camera",
+            "animate",
+            "fork_timeline"
+          ]
+        },
+        "target_entity_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "property_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_entity_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "value": {},
+        "expected_before_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "proposed_after_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_ref": {
+          "type": "string"
+        }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "condition_id",
+        "kind",
+        "target_entity_id",
+        "property_path"
+      ],
+      "properties": {
+        "condition_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "kind": {
+          "enum": [
+            "exists",
+            "equals",
+            "digest_matches",
+            "relation_holds",
+            "event_state",
+            "custom"
+          ]
+        },
+        "target_entity_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "property_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_value": {},
+        "expected_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verifier_id": {
+          "type": "string"
+        }
+      }
+    },
+    "cone": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_entity_id",
+        "property_path",
+        "reason"
+      ],
+      "properties": {
+        "target_entity_id": {
+          "$ref": "#/$defs/identifier"
+        },
+        "property_path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "symthaea.gwe-sib-001.scene-transaction.v1"
+    },
+    "transaction_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "scene_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "parent_revision_id": {
+      "$ref": "#/$defs/sha256"
+    },
+    "intent_ref": {
+      "type": "string",
+      "minLength": 1
+    },
+    "actor": {
+      "type": "string",
+      "minLength": 1
+    },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/operation"
+      }
+    },
+    "preconditions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/condition"
+      }
+    },
+    "postconditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/condition"
+      }
+    },
+    "preservation_invariants": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/condition"
+      }
+    },
+    "impact_cone": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/cone"
+      }
+    },
+    "proposal_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "proposal_set_id": {
+      "$ref": "#/$defs/identifier"
+    },
+    "proposed_revision_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "metadata": {
+      "type": "object"
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/docs/research/gwe-sib-001/pilot-case.schema.json",
+  "title": "GWE-SIB-001 Pilot Case",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "case_id",
+    "family",
+    "modality",
+    "prompt",
+    "initial_entities",
+    "actions",
+    "hard_invariants",
+    "epistemic_controls",
+    "negative_control"
+  ],
+  "properties": {
+    "case_id": {
+      "type": "string",
+      "pattern": "^GWE-001-(I|S|G|E|C|U)[0-9]{2}$"
+    },
+    "family": {
+      "enum": [
+        "identity_revisit",
+        "state_persistence",
+        "cross_view_geometry",
+        "surgical_edit",
+        "causal_counterfactual",
+        "epistemic_intent"
+      ]
+    },
+    "modality": {
+      "enum": [
+        "image_video",
+        "video",
+        "image_3d"
+      ]
+    },
+    "prompt": {
+      "type": "string",
+      "minLength": 12
+    },
+    "initial_entities": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "actions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "hard_invariants": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "epistemic_controls": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "negative_control": {
+      "type": "boolean"
+    }
+  }
+}

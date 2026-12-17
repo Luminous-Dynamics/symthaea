@@ -1,0 +1,509 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/docs/research/ART_EYE_BENCHMARK_001_RUN_MANIFEST.schema.json",
+  "title": "ART-EYE-BENCHMARK-001 Run Manifest",
+  "description": "Machine-readable run evidence envelope. A valid manifest is necessary but not sufficient for a scientific claim.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "benchmark_version",
+    "campaign",
+    "source",
+    "fixtures",
+    "analysis",
+    "runtime",
+    "run",
+    "artifacts",
+    "metrics",
+    "failures",
+    "missingness",
+    "claim_authorization",
+    "evidence_root"
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$",
+      "description": "Lowercase hexadecimal SHA-256 digest."
+    },
+    "artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "logical_name",
+        "relative_path",
+        "sha256",
+        "media_type"
+      ],
+      "properties": {
+        "logical_name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "relative_path": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?!/)(?!.*(?:^|/)\\.\\.(?:/|$)).+$"
+        },
+        "sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "media_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "properties": {
+    "schema": {
+      "const": "symthaea.art-eye.benchmark-run.v1"
+    },
+    "benchmark_version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
+    },
+    "campaign": {
+      "enum": [
+        "calibration",
+        "pilot",
+        "confirmatory"
+      ]
+    },
+    "preregistration_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "head_sha",
+        "tree_sha",
+        "working_tree_clean"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "minLength": 1
+        },
+        "head_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "tree_sha": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "working_tree_clean": {
+          "type": "boolean"
+        },
+        "dirty_diff_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "fixtures": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fixture_set_sha256",
+        "fixture_count",
+        "split"
+      ],
+      "properties": {
+        "fixture_set_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "fixture_count": {
+          "$ref": "#/$defs/count"
+        },
+        "split": {
+          "enum": [
+            "development",
+            "calibration",
+            "holdout",
+            "external",
+            "mixed"
+          ]
+        },
+        "fixture_license_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "analysis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "evaluator_sha256",
+        "analysis_contract_sha256",
+        "metric_definition_sha256"
+      ],
+      "properties": {
+        "evaluator_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "analysis_contract_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "metric_definition_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "human_protocol_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "runtime": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "renderer_id",
+        "renderer_version",
+        "package_version",
+        "os",
+        "architecture",
+        "toolchain",
+        "hardware"
+      ],
+      "properties": {
+        "renderer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "renderer_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "package_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "model_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "binary_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "dependency_closure_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "environment_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "os": {
+          "type": "string",
+          "minLength": 1
+        },
+        "architecture": {
+          "type": "string",
+          "minLength": 1
+        },
+        "toolchain": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runtime_flags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hardware": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "execution_class"
+          ],
+          "properties": {
+            "cpu": {
+              "type": "string",
+              "minLength": 1
+            },
+            "gpu": {
+              "type": "string"
+            },
+            "memory_bytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 1
+            },
+            "gpu_memory_bytes": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "execution_class": {
+              "enum": [
+                "local_cpu",
+                "local_gpu",
+                "hosted_api",
+                "remote_worker",
+                "simulation"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "run": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "run_id",
+        "task_id",
+        "task_family",
+        "split",
+        "policy",
+        "seed",
+        "generated_candidate_count",
+        "accepted_candidate_count",
+        "rasterization_count",
+        "critic_call_count",
+        "started_at",
+        "duration_ms"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "task_family": {
+          "type": "string",
+          "minLength": 1
+        },
+        "split": {
+          "enum": [
+            "development",
+            "calibration",
+            "holdout",
+            "external"
+          ]
+        },
+        "policy": {
+          "type": "string",
+          "minLength": 1
+        },
+        "seed": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "revision_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "generated_candidate_count": {
+          "$ref": "#/$defs/count"
+        },
+        "accepted_candidate_count": {
+          "$ref": "#/$defs/count"
+        },
+        "rasterization_count": {
+          "$ref": "#/$defs/count"
+        },
+        "critic_call_count": {
+          "$ref": "#/$defs/count"
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "duration_ms": {
+          "type": "number",
+          "minimum": 0
+        },
+        "peak_memory_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retry_count": {
+          "$ref": "#/$defs/count"
+        },
+        "exit_code": {
+          "type": "integer"
+        },
+        "paired_block_id": {
+          "type": "string"
+        }
+      }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/artifact"
+      },
+      "minItems": 1
+    },
+    "metrics": {
+      "type": "object",
+      "description": "Metric key maps to a value record; keep each metric dimension separate.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "unit"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "number",
+              "integer",
+              "null"
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1
+          },
+          "numerator": {
+            "type": "number"
+          },
+          "denominator": {
+            "type": "number"
+          },
+          "lower_95_ci": {
+            "type": "number"
+          },
+          "upper_95_ci": {
+            "type": "number"
+          },
+          "notes": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "category",
+          "message"
+        ],
+        "properties": {
+          "category": {
+            "enum": [
+              "generation",
+              "rasterization",
+              "verification",
+              "timeout",
+              "service",
+              "infrastructure",
+              "evaluation",
+              "other"
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "attempt_count": {
+            "$ref": "#/$defs/count"
+          }
+        }
+      }
+    },
+    "missingness": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "field",
+          "reason"
+        ],
+        "properties": {
+          "field": {
+            "type": "string",
+            "minLength": 1
+          },
+          "reason": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "exclusions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "cost": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cpu_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "gpu_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "api_cost_usd": {
+          "type": "number",
+          "minimum": 0
+        },
+        "energy_wh": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "claim_authorization": {
+      "type": "boolean",
+      "default": false,
+      "description": "Must remain false unless a separately qualified confirmatory process explicitly authorizes the claim."
+    },
+    "evidence_root": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "campaign": {
+            "const": "confirmatory"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "preregistration_sha256"
+        ]
+      }
+    }
+  ]
+}
