@@ -23,6 +23,7 @@ The nested `Cargo.toml` declares its own Cargo workspace. It is not added to the
 - ordered observer-window selection;
 - first-return trace via a linear solve for `(I - P_HH) X = P_HW`;
 - exact state quotient for strongly lumpable partitions, with non-lumpability rejection;
+- queue-based reachability passes for forward hidden-state discovery and reverse first-hit reachability;
 - first-hit cross-frame handoffs with explicit non-arrival mass and conditional expected duration;
 - seeded, exact-rational Python property oracle for nested trace composition and first-hit mass conservation;
 - expected raw return-step calculation using the same solve;
@@ -46,7 +47,7 @@ python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
 ```
 
-No Rust build is claimed by this initial research commit unless those commands have actually been run in the target environment. The test suite is the first execution gate.
+A path-scoped GitHub Actions workflow, `.github/workflows/rtl-research.yml`, runs the Rust test suite, Python exact-rational oracles, and both synthetic pilots on changes to this research directory. The workflow has been added but its result must be read from the PR checks; no CI pass is claimed here.
 
 ## Mathematical contract
 
