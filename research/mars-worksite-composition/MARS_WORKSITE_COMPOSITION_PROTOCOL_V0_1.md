@@ -81,3 +81,6 @@ Passing this contract validates only structure and evidence-stage semantics for 
 ## Benchmark-validity requirements
 
 Compose Symthaea #11775. Freeze development, validation and held-out test splits by independent worksite/mission seed and source lineage, not by frames or repeated events. Record repeated-selection/tuning exposure. Include a low-capacity probe baseline, privileged-input ablations, paired seeds/initial states and all failed/unknown/censored runs. Use mission/episode/worksite as the independent unit and a predeclared cluster-aware uncertainty method. A raw success score from a shortcut-solvable or contaminated benchmark is not eligible for a transfer/SOTA claim.
+
+
+External benchmark-validity anchor: the June 2026 CoRL audit "What Are We Actually Benchmarking in Robot Manipulation?" (arXiv:2606.04233) identifies shortcut solvability, statistical significance, creeping overfitting and data-source dependence as distinct failure modes: https://arxiv.org/abs/2606.04233.
