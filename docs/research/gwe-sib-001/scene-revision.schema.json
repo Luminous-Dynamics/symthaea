@@ -216,7 +216,8 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/evidence"
-          }
+          },
+          "minItems": 1
         }
       }
     },
