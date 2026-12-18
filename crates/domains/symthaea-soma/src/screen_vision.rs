@@ -37,7 +37,7 @@
 
 use serde::{Deserialize, Serialize};
 use symthaea_foveation::{
-    CaptureFrameIdentity, FoveationConfig, FoveationManager,
+    CaptureFrameIdentity, CaptureTimestampOrigin, FoveationConfig, FoveationManager,
     FoveationResult, FrameBuffer, RoutingStrategy,
 };
 use symthaea_vision_manifold::{VisionConfig, VisionManifold, VisionTelemetry};
@@ -340,7 +340,7 @@ impl ScreenVisionBridge {
                 timestamp_us: capture.captured_at_us,
             };
             self.foveation
-                .on_frame_with_source(frame_buffer, capture.source.clone());
+                .on_frame_with_capture(frame_buffer, capture.clone());
 
             // Convert our SalientRegions into the format on_saliency expects:
             // (row, col, surprise, velocity)
@@ -558,6 +558,7 @@ mod tests {
             symthaea_foveation::CaptureSourceIdentity::new("xenia-test-source", 2).unwrap(),
             77,
             88_000,
+            CaptureTimestampOrigin::AdapterIngressMonotonic,
         )
         .unwrap();
 
@@ -606,6 +607,7 @@ mod tests {
                 .unwrap(),
             987,
             123_456,
+            CaptureTimestampOrigin::BackendMonotonic,
         )
         .unwrap();
 
@@ -639,6 +641,7 @@ mod tests {
             },
             sequence: 1,
             captured_at_us: 1_000,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
         };
 
         assert!(bridge
