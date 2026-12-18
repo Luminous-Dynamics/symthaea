@@ -41,6 +41,44 @@ impl CaptureSourceIdentity {
     }
 }
 
+/// Identity and timing metadata for one captured frame.
+///
+/// `sequence` and `captured_at_us` must come from the capture source when
+/// available. The timestamp is monotonic within a source epoch, not wall-clock
+/// time; wall-clock correlation belongs in a separate metadata field.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureFrameIdentity {
+    /// Source ID and session epoch that own this frame.
+    pub source: CaptureSourceIdentity,
+    /// Monotonic frame sequence within the source epoch.
+    pub sequence: u64,
+    /// Monotonic capture timestamp in microseconds.
+    pub captured_at_us: u64,
+}
+
+impl CaptureFrameIdentity {
+    /// Construct frame metadata after validating its source identity.
+    pub fn new(
+        source: CaptureSourceIdentity,
+        sequence: u64,
+        captured_at_us: u64,
+    ) -> Result<Self, &'static str> {
+        if source.source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty");
+        }
+        Ok(Self { source, sequence, captured_at_us })
+    }
+
+    /// Construct clearly marked synthetic metadata for legacy screen-bridge calls.
+    pub fn legacy(sequence: u64, captured_at_us: u64) -> Self {
+        Self {
+            source: CaptureSourceIdentity::legacy_unspecified(),
+            sequence,
+            captured_at_us,
+        }
+    }
+}
+
 /// What the dorsal stream found interesting — a salient region to analyze.
 #[derive(Debug, Clone)]
 pub struct FoveationRequest {
