@@ -361,6 +361,7 @@ pub fn compare_run_manifests(
         left.permission_profile != right.permission_profile,
         ComparisonAxis::PermissionProfile,
     );
+    drop(record);
 
     Ok(ManifestComparisonReport {
         compatible: uncontrolled_differences.is_empty(),
