@@ -236,3 +236,64 @@ Phase E — decision and plant twin integration: evaluate value of information a
 ## Claim ceiling
 
 This document specifies a benchmark intended to make future claims more rigorous. It does not report a passed model, a production trial, a sensory improvement, an energy or water saving, or a superiority result. Current CI/test state must be inspected on the exact PR head; skipped, queued, cancelled or absent checks are not passes.
+
+
+## 13. Implemented intake and contract runners (v1.0.0)
+
+The isolated harness now has four focused Rust executables. They validate contracts and source-file structure only; none trains a model or establishes fermentation, sensory, food-safety, regulatory, or production performance.
+
+### Synthetic corpus receipt
+
+```bash
+EXPECTED_HEAD="$(git rev-parse HEAD)"
+cargo test --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin beverage_benchmark_receipt
+cargo run --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin beverage_benchmark_receipt -- \
+  --corpus docs/research/beverage-engineering-scenarios-v1.json \
+  --schema docs/research/beverage-engineering-scenarios-v1.schema.json \
+  --expected-head "$EXPECTED_HEAD" \
+  --out /tmp/beverage-benchmark-receipt.json
+```
+
+The receipt verifies strict typed fields, unique scenario IDs/names, product/task/target enums against the schema, prediction cutoffs, batch-group split isolation, rights dispositions, expected negative/indeterminate outcomes, corpus/schema SHA-256 and exact checked-out Git HEAD. A successful receipt qualifies the synthetic contract only.
+
+### Independent Draft 2020-12 schema validation
+
+```bash
+cargo test --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin schema_contract_audit
+cargo run --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin schema_contract_audit -- \
+  --schema docs/research/beverage-engineering-scenarios-v1.schema.json \
+  --instance docs/research/beverage-engineering-scenarios-v1.json \
+  --out /tmp/beverage-schema-receipt.json
+```
+
+The validator is pinned in the nested harness and runs without HTTP/file resolver features. The runner also refuses non-fragment external references before schema compilation. It validates this local schema/instance pair, not every possible JSON Schema conformance case.
+
+### UCI Wine Quality intake audit
+
+```bash
+cargo test --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin wine_quality_source_audit
+cargo run --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin wine_quality_source_audit -- \
+  --input /path/to/winequality-red.csv --color red \
+  --out /tmp/wine-quality-intake.json
+```
+
+The input must be acquired independently after reviewing UCI's CC BY 4.0 attribution requirements. The auditor checks the exact semicolon-delimited header, row shape, finite numeric values, broad plausibility bounds and integer quality labels, then records row counts, column ranges and the raw-file SHA-256. Source identity remains caller-declared; a digest proves byte identity, not that a file truly originated from UCI. The dataset has 4,898 samples and 11 physicochemical inputs plus an ordinal quality score, but no brand, vineyard, vintage or process-history identifiers. This is a static chemistry-to-recorded-score baseline only; it cannot establish vintage/site or industrial-process transfer.
+
+### Dryad fermentation time-series intake audit
+
+```bash
+cargo test --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin fermentation_time_series_audit
+cargo run --manifest-path tools/beverage-benchmark-harness/Cargo.toml --bin fermentation_time_series_audit -- \
+  --input /path/to/Onetto2026_Figure1_raw_data_final.txt --dataset figure1 \
+  --out /tmp/dryad-fermentation-intake.json
+```
+
+Accepted dataset selectors are figure1, figure2, and figure-s1. Exact required column sets are enforced; reordered columns are allowed but recorded. NA and ND remain distinct. Duplicate observation keys and invalid time, temperature, units, or numeric values are reported. The receipt explicitly reports technical replicate levels separately and warns that the source's rep field is not an independent batch identifier. It does not manufacture an independent experimental-unit count.
+
+### Source registry and rights boundary
+
+The file docs/research/beverage-data-sources-v1.json records candidate sources, rights status, intended use, unresolved acquisition gates, and claim limits. The UCI record declares CC BY 4.0; the Dryad record declares CC0; the Zenodo beer dataset remains file-level rights review required; BIER is a cited sector-level context, not an assumed row-level training set. No external dataset is bundled by this PR.
+
+### Evidence and validation ceiling
+
+All four executables have focused unit tests and the GitHub workflow compiles, tests, runs Clippy on, and invokes them against the exact PR head. A CI pass qualifies these source/contract tools only. It does not qualify any predictive model, physical process, sensory claim, food-safety limit, industrial deployment, causal effect, or SOTA improvement. Real data must be acquired under its rights terms, hashed, audited, grouped by the actual experimental unit, and evaluated with predeclared holdouts before model fitting claims are made.

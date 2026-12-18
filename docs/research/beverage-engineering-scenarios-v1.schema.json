@@ -1,0 +1,69 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.org/schemas/beverage-engineering-scenarios-v1.schema.json",
+  "title": "Symthaea Beverage Engineering Synthetic Scenario Corpus",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "corpus_id", "schema_version", "evidence_class", "status", "claim_limit", "product_families", "scenarios"],
+  "properties": {
+    "$schema": {"const": "https://json-schema.org/draft/2020-12/schema"},
+    "corpus_id": {"type": "string", "minLength": 1},
+    "schema_version": {"const": "1.0.0"},
+    "evidence_class": {"const": "synthetic_fixture"},
+    "status": {"const": "synthetic_only"},
+    "claim_limit": {"type": "string", "minLength": 40},
+    "product_families": {
+      "type": "array",
+      "minItems": 3,
+      "uniqueItems": true,
+      "items": {"enum": ["beer", "wine", "spirits"]}
+    },
+    "scenarios": {
+      "type": "array",
+      "minItems": 8,
+      "items": {"$ref": "#/$defs/scenario"}
+    }
+  },
+  "$defs": {
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["feature_id", "observed_at_hours", "value", "unit", "evidence_class"],
+      "properties": {
+        "feature_id": {"type": "string", "minLength": 1},
+        "observed_at_hours": {"type": "number", "minimum": 0},
+        "value": {"type": "number"},
+        "unit": {"type": "string", "minLength": 1},
+        "evidence_class": {"enum": ["measured", "modelled", "simulated", "synthetic_fixture", "unknown"]}
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["target_id", "unit", "evidence_kind"],
+      "properties": {
+        "target_id": {"type": "string", "minLength": 1},
+        "unit": {"type": "string", "minLength": 1},
+        "evidence_kind": {"enum": ["chemical_measurement", "blinded_expert_panel", "consumer_preference", "public_review_rating", "completion_time"]}
+      }
+    },
+    "scenario": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["scenario_id", "name", "product_family", "task", "split", "group_id", "prediction_cutoff_hours", "measurements", "target", "rights_status", "expected_disposition"],
+      "properties": {
+        "scenario_id": {"type": "string", "pattern": "^BEV-SYN-[0-9]{3}$"},
+        "name": {"type": "string", "minLength": 1},
+        "product_family": {"enum": ["beer", "wine", "spirits"]},
+        "task": {"enum": ["fermentation_trajectory_forecast", "completion_time_estimation", "chemistry_to_panel_prediction", "sensor_drift_detection", "experiment_selection"]},
+        "split": {"enum": ["train", "validation", "test"]},
+        "group_id": {"type": "string", "minLength": 1},
+        "prediction_cutoff_hours": {"type": "number", "minimum": 0},
+        "measurements": {"type": "array", "items": {"$ref": "#/$defs/measurement"}},
+        "target": {"$ref": "#/$defs/target"},
+        "rights_status": {"enum": ["synthetic_only", "public_open", "restricted", "unknown"]},
+        "expected_disposition": {"enum": ["pass", "fail", "indeterminate"]}
+      }
+    }
+  }
+}
