@@ -37,3 +37,25 @@ Lyria 4 (announced 2026-12-15) and Suno Studio 2.0 are product comparators, not 
 ## Claim ceiling
 
 The registry creates reproducible metadata and fail-closed validation controls. It does not prove model superiority, authenticate provider execution, establish annotation reliability or replace external benchmark-native scorers.
+
+ 
+## December 18, 2026 research refresh
+
+The comparison ledger now includes three new, distinct comparator classes:
+
+- **SAM Audio (ICML 2026):** general audio separation with text, visual and temporal-span prompts; it introduces a human-labeled real-world separation benchmark. Keep it separate from music-only instrument separation and downstream property-claim transfer. [PMLR paper](https://proceedings.mlr.press/v306/shi26u.html)
+- **DeFormer (arXiv:2612.27220, December 16):** a 12-target instrument-family separator reporting 6.59 dB mean cSDR and a 1.06 dB lead over the closest of four baselines retrained at the same target count. These are paper-reported separator metrics, not claim-transfer results. [Paper](https://arxiv.org/abs/2612.27220) · [Official implementation and checkpoints](https://github.com/facebookresearch/DeFormer)
+- **Audio-Compass (arXiv:2612.26688, December 15):** a reference-free 30B audio-text evaluator with separate sound-event, source, acoustic-attribute and temporal-relation judgments. It reports 81.25% acoustic-attribute and 79.93% temporal-relation pairwise accuracy, with an 87.27% macro-average on Compass-Hallucination. This is a judge benchmark, not direct music-model accuracy. Its synthetic-reference supervision makes independent judge-bias testing especially important. [Paper](https://arxiv.org/abs/2612.26688)
+
+Lyria 4 changes the product comparison. Google describes timestamped section plans with tempo, instrumentation, style and lyrics, audio-reference conditioning, humming-to-instrument workflows, targeted stem replacement, and section/lyric edits up to five minutes. This reinforces our product thesis: Melothaea should verify whether a chosen edit preserved the user's declared musical invariants, rather than trying to win only on generation features. [Lyria 4 launch](https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/)
+
+### What this means for our benchmark design
+
+The 2026 frontier now suggests four separate evaluation planes:
+
+1. **Separation quality:** source reconstruction, leakage, omission, adjacent-source bleed and multi-stem recombination.
+2. **Musical understanding:** property-relative identity, temporal grounding, event enumeration, query-specific claim correctness and calibrated abstention.
+3. **Evaluator quality:** whether an automated judge detects acoustic, source and temporal errors, including when its own supervision is synthetic or model-generated.
+4. **Creative control:** whether generated/edit outputs obey timestamped plans, stem-level intent and protected-property constraints.
+
+Do not combine these four planes into a single score. The new #14543 transfer benchmark bridges planes 1 and 2; the catalog keeps plane 3 and product capability references distinct.
