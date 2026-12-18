@@ -10,7 +10,7 @@ For known finite distributions, the script recomputes
 `TV(p,q) = 1/2 * sum_y |p(y)-q(y)|`
 using exact `Fraction` arithmetic. It checks nonnegative, exactly normalized rows; explicit `NEVER`; complete source-manifest coverage; canonical true/approximate joint-law digests recomputed from every source row and exact rational outcome mass; operator-pair digest; receipt SHA-256; and the maximum over all source rows. A claimed uniform radius is accepted only when every listed source row is covered and the recomputed maximum is no larger than the claim.
 
-Local fixture: three source rows, observed maximum exactly `1/20`, declared radius `1/20`. Eleven negative controls reject stale/mismatched receipts, incomplete/duplicated/malformed rows, invalid probability laws, missing NEVER, unsupported version and understated radius.
+Local fixture: three source rows, observed maximum exactly `1/20`, declared radius `1/20`. Twelve negative controls reject stale/mismatched receipts, incomplete/duplicated/malformed rows, invalid probability laws, missing NEVER, unsupported version and understated radius.
 
 Run the self-test with `python3 scripts/verify_exact_tv_receipts.py`. For a receipt file, provide `--receipt` plus expected SHA-256, pair digest, source-scope digest, source/destination law digests and maximum radius. Expected values must come from a trusted registry; using values read from the same untrusted receipt defeats the binding.
 
