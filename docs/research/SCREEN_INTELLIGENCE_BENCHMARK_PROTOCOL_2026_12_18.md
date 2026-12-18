@@ -127,7 +127,7 @@ E. Human-efficiency cohort:
 | B3 | Screenshot + OCR | Value of text extraction |
 | B4 | Accessibility + OCR + VLM, no persistent memory | Multi-source baseline |
 | B5 | B4 + event ledger / temporal world state | Value of persistence and lineage |
-| B6 | B5 + active perception | Value of adaptive sensing |
+| B6 | B5 + active perception | Value of adaptive sensing; report uncertainty reduction per second/MiB and model-call cost |
 | B7 | B6 + Symthaea HDC / CfC-LTC integration | Incremental value of cognitive representations/dynamics |
 | B8 | B7 + action pre/postcondition verifier | Value of closed-loop verification |
 | B9 | B8 + adaptive specialist/model router | Full system |
@@ -144,6 +144,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 - **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
 - **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
 - **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
+- **Active perception efficiency:** evaluator-derived net uncertainty reduction per second and per MiB inspected; report model-call count and preserve negative information gain when an observation worsens the decision-relevant posterior.
 - **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
 
 ### Prospective targets (not results)
