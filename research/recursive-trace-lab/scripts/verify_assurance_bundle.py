@@ -153,6 +153,10 @@ def self_test():
     need(out["status"]=="PASS" and "exact_tv" in out["receipt_checks"] and "weissman" in out["receipt_checks"],
       "integrated positive fixture failed")
     print("PASS integrated reachability + exact Fraction TV + Weissman receipt bundle")
+    permuted=dict(reversed(list(out["operator_pair_contract"].items())))
+    need(pair_digest(permuted)==out["operator_pair_digest"],
+         "operator-pair digest changed under canonical key-order permutation")
+    print("PASS canonical operator-pair digest is invariant to dictionary key order")
     cases=[
       ("bundle-hash",lambda x:None,"bundle SHA-256"),
       ("omitted-reachable",lambda x:(x["kernel"].update(declared_source_ids=["s0"]),x["kernel"].update(allow_conservative_superset=True)),"omits reachable"),
@@ -168,6 +172,8 @@ def self_test():
       ("no-provenance",lambda x:x["kernel"].pop("provenance"),"missing controller/kernel provenance"),
       ("operator-pair-digest",lambda x:x.update(operator_pair_digest="stale"),"operator-pair digest"),
       ("operator-pair-clock",lambda x:x["operator_pair_contract"].update(clock_id="wrong-clock"),"contract differs"),
+      ("stale-law-endpoint",lambda x:x["exact_tv"].update(expected_from_law_digest="forged-law"),"contract differs"),
+      ("wrong-edge-identity",lambda x:x.update(edge_id="other-edge"),"contract differs"),
       ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"exact-TV receipt block is required")]
     for name,mutate,fragment in cases:
         obj=json.loads(json.dumps(good)); mutate(obj)
