@@ -552,3 +552,7 @@ A seeded 10,000-call deterministic screen exercised the local reference implemen
 ### Source-manifest derivation targets
 
 For finite kernels, the manifest gate must derive every source row reachable from the complete initial-state set over positive-probability support; it must reject missing/unknown state rows and malformed kernels. For the true deployed model, bind the canonical kernel digest and initial-state declaration to signed build provenance. Test state counts from 10 to 1,000,000, high-outdegree kernels, cycles, zero-probability support entries, and conservative supersets. Report p50/p95 time and memory. A pass over a caller-supplied kernel alone is not deployment attestation.
+
+### End-to-end evidence-bundle gate
+
+Require one verifiable bundle in which kernel-derived scope, exact-law receipts, statistical confidence receipts, selected operator-pair digest and the terminal certificate all resolve to the same identities. The outer bundle digest must be externally signed or pinned. Report failure cause, stale-digest detection, and whether a candidate was correctly prevented from execution. Current work provides a finite-model prototype; automatic production receipt generation and trusted signing/attestation remain open.
