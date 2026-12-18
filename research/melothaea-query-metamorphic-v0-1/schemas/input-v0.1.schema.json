@@ -1,0 +1,468 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-028-query-metamorphic-input-v0.1.schema.json",
+  "title": "MEL-HEAR-028 query-relative metamorphic evaluation input v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "benchmark_id",
+    "cases",
+    "predictions"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-028-query-metamorphic-input-v0.1"
+    },
+    "benchmark_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    },
+    "predictions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/prediction"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sampleSupport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_sample",
+        "end_sample"
+      ],
+      "properties": {
+        "start_sample": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "end_sample": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "relation": {
+      "enum": [
+        "invariant",
+        "equivariant",
+        "non_invariant"
+      ]
+    },
+    "mapping": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "delta"
+          ],
+          "properties": {
+            "kind": {
+              "const": "add_integer"
+            },
+            "delta": {
+              "type": "integer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "numerator",
+            "denominator"
+          ],
+          "properties": {
+            "kind": {
+              "const": "multiply_integer_ratio"
+            },
+            "numerator": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "denominator": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "delta",
+            "modulus"
+          ],
+          "properties": {
+            "kind": {
+              "const": "modulo_add"
+            },
+            "delta": {
+              "type": "integer"
+            },
+            "modulus": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "entries"
+          ],
+          "properties": {
+            "kind": {
+              "const": "label_map"
+            },
+            "entries": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "scalar": {
+      "type": [
+        "boolean",
+        "string",
+        "integer",
+        "number"
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "query_id",
+        "query_property",
+        "transform_id",
+        "transform_kind",
+        "transform_parameters",
+        "status",
+        "source_audio_sha256",
+        "transformed_audio_sha256",
+        "transform_receipt_sha256",
+        "query_semantics_sha256",
+        "sample_support",
+        "original_value",
+        "transformed_value",
+        "expected_relation",
+        "expected_mapping"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query_property": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "transform_kind": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "scored",
+            "out_of_domain",
+            "not_estimable"
+          ]
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transformed_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transform_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "query_semantics_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "sample_support": {
+          "$ref": "#/$defs/sampleSupport"
+        },
+        "original_value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transformed_value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_relation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/relation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "expected_mapping": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/mapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transform_parameters": {
+          "type": "object",
+          "minProperties": 1,
+          "additionalProperties": true
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "scored"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "original_value": {
+                "$ref": "#/$defs/scalar"
+              },
+              "transformed_value": {
+                "$ref": "#/$defs/scalar"
+              },
+              "expected_relation": {
+                "$ref": "#/$defs/relation"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "original_value": {
+                "type": "null"
+              },
+              "transformed_value": {
+                "type": "null"
+              },
+              "expected_relation": {
+                "type": "null"
+              },
+              "expected_mapping": {
+                "type": "null"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "expected_relation": {
+                "const": "equivariant"
+              }
+            },
+            "required": [
+              "expected_relation"
+            ]
+          },
+          "then": {
+            "properties": {
+              "expected_mapping": {
+                "$ref": "#/$defs/mapping"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "expected_mapping": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "prediction": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "source_audio_sha256",
+        "transformed_audio_sha256",
+        "transform_receipt_sha256",
+        "query_semantics_sha256",
+        "sample_support",
+        "status",
+        "relation",
+        "mapping",
+        "original_value",
+        "transformed_value"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transformed_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "transform_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "query_semantics_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "sample_support": {
+          "$ref": "#/$defs/sampleSupport"
+        },
+        "status": {
+          "enum": [
+            "scored",
+            "out_of_domain",
+            "not_estimable",
+            "abstained"
+          ]
+        },
+        "relation": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/relation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "mapping": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/mapping"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "original_value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "transformed_value": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/scalar"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "status": {
+                "const": "scored"
+              }
+            },
+            "required": [
+              "status"
+            ]
+          },
+          "then": {
+            "properties": {
+              "relation": {
+                "$ref": "#/$defs/relation"
+              },
+              "original_value": {
+                "$ref": "#/$defs/scalar"
+              },
+              "transformed_value": {
+                "$ref": "#/$defs/scalar"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "relation": {
+                "type": "null"
+              },
+              "mapping": {
+                "type": "null"
+              },
+              "original_value": {
+                "type": "null"
+              },
+              "transformed_value": {
+                "type": "null"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
