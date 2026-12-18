@@ -255,3 +255,53 @@ Sources: Chen et al., https://arxiv.org/abs/2610.14381; Liu et al., https://arxi
 | AutoResearch Arena | trajectories and process integrity | expert-grounded truth from LLM judges alone |
 
 Never pool these native metrics. Compare only within the relevant benchmark protocol, and add an evidence-lifecycle overlay only as a separately reported measure.
+
+
+## 18 December 2026 — benchmark validity, saturation and factorial comparison
+
+### CORE-Bench: do not retire a benchmark when accuracy saturates
+
+Nadgir et al. (arXiv:2606.26158, 23 June 2026) report that their audit of CORE-Bench Hard found 15 task-level errors and 20 tasks with exploitable shortcuts. They corrected the suite into CORE-Bench v1.1 (39 tasks) and added a 19-task cross-field OOD set. Their 20-run analysis found meaningful differences in efficiency, reliability and model-versus-scaffold behavior even when accuracy was statistically indistinguishable. A small randomized study across 20 papers found agent collaboration more than halved completion time, although one-fifth of human-only sessions hit the time limit.
+
+**Design implication:** keep fixed anchor tasks as regression instruments; add refreshed, sealed and OOD tasks rather than treating every accuracy plateau as a reason to replace the suite. Measure shortcut resistance, efficiency, reliability, scaffold contribution and human uplift separately. Human-agent benefit must be evaluated with adjudicated quality and inclusive time, not completion alone.
+
+Source: *Life After Benchmark Saturation: A Case Study of CORE-Bench*, https://arxiv.org/abs/2606.26158.
+
+### AgentSuite / COBA: audit the benchmark as a system
+
+AgentSuite's COBA audit treats benchmark tasks as interacting User, Environment, Ground Truth and Evaluation components. On six agent benchmarks, the paper reports F1 of 0.791–0.874 against expert validity judgments.
+
+**Design implication:** add a four-part benchmark audit before confirmatory use:
+- User contract: ambiguity, hidden assumptions, solution cues and underspecification.
+- Environment: tool permissions, state transitions, reset fidelity, hidden channels and reproducibility.
+- Ground truth: oracle provenance, ambiguity, versioning, domain review and independence.
+- Evaluation: grader correctness, denominator accounting, metric incentives, shortcut resistance and confidence intervals.
+
+Benchmark defects should invalidate the affected task/run, not be averaged away as a small score penalty.
+
+Source: Suh et al., *AgentSuite: Toward More Reliable Agent Evaluation with a Component-Based Benchmark Auditing Pipeline*, ICML 2026, PMLR 306, https://proceedings.mlr.press/v306/suh26a.html.
+
+### General Agent Evaluation: isolate model, architecture and task effects
+
+The NeurIPS 2026 General Agent Evaluation work proposes a common harness across heterogeneous benchmarks with factorial comparisons among agent architectures, backbone models and tasks. The authors report up to 12 percentage points of variation from architecture choice, while backbone choice has a larger effect overall; some open-weight model/agent combinations show sharp generality failures.
+
+**Design implication:** publish two separate leaderboards:
+1. **Controller-only:** same backbone, context, tools, task and budget; compare orchestration/scaffold policies.
+2. **Full-system:** compare deployed model + controller + skills + tools, with all identities and inclusive costs reported.
+
+Do not attribute model gains to Symthaea's architecture, or scaffold gains to the model. Use a factorial design and report interaction effects where sample size allows.
+
+Source: Bandel et al., *General Agent Evaluation*, NeurIPS 2026, https://neurips.cc/ (paper listing and release entry linked from https://jalammar.github.io/neurips_2026/p/139415/).
+
+### Updated qualification rule for SOTA claims
+
+No single target score should be set before the matched baseline is run. The confirmatory claim should require:
+- the exact upstream benchmark version and native grader;
+- preregistered task split, model/controller/harness identities, tools and inclusive budget;
+- paired per-task results and cluster-aware uncertainty;
+- a positive paired improvement whose 95% interval excludes zero, at no higher inclusive cost for an efficiency claim;
+- no degradation on critical integrity, abstention, correction propagation, OOD or reliability gates; and
+- independent reproduction on a sealed task refresh or a distinct held-out task family.
+
+For a scientific agent, beating the published leaderboard on one static task split is not enough. Demonstrating better correctness-cost-reliability under a matched protocol, while preserving transfer and auditability, is the stronger claim.
+
