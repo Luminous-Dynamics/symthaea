@@ -123,5 +123,5 @@ jobs:
       - name: Verify integrated assurance bundles
         run: python research/recursive-trace-lab/scripts/verify_assurance_bundle.py
 
-      - name: Verify Rust export conversion self-test
+      - name: Verify provenance-bound Rust export conversion self-test
         run: python research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py
