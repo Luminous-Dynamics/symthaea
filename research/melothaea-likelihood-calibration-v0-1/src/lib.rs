@@ -216,7 +216,7 @@ fn validate_request(request: &CalibrationRequestV1) -> Result<(), CalibrationErr
         return Err(CalibrationError::InvalidRequest("calibration source-master manifest must be non-empty"));
     }
 
-    let mut sample_ids = BTreeSet::new();
+    let mut forecast_keys_seen: BTreeSet<(&str, &str, &str)> = BTreeSet::new();
     let mut action_supports: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     for action in &request.action_outcome_spaces {
         if !valid_id(&action.action_id) || action.outcome_ids.is_empty()
@@ -246,8 +246,13 @@ fn validate_request(request: &CalibrationRequestV1) -> Result<(), CalibrationErr
         {
             return Err(CalibrationError::InvalidRequest("forecast identifiers must be non-empty"));
         }
-        if !sample_ids.insert(forecast.sample_id.as_str()) {
-            return Err(CalibrationError::DuplicateIdentifier("evaluation sample"));
+        let forecast_key = (
+            forecast.sample_id.as_str(),
+            forecast.action_id.as_str(),
+            forecast.hypothesis_id.as_str(),
+        );
+        if !forecast_keys_seen.insert(forecast_key) {
+            return Err(CalibrationError::DuplicateIdentifier("sample/action/hypothesis forecast"));
         }
         if calibration_masters.contains(forecast.source_master_id.as_str()) {
             return Err(CalibrationError::SourceMasterLeakage(forecast.source_master_id.clone()));
@@ -651,13 +656,27 @@ mod tests {
     }
 
     #[test]
-    fn duplicate_sample_ids_reject() {
+    fn duplicate_forecast_keys_reject() {
         let input = request(vec![
             row("same", "m1", "window", "h", "room-a", 0.8, "positive"),
             row("same", "m2", "window", "h", "room-a", 0.2, "negative"),
         ]);
         assert_eq!(evaluate_likelihood_calibration(&input),
-            Err(CalibrationError::DuplicateIdentifier("evaluation sample")));
+            Err(CalibrationError::DuplicateIdentifier("sample/action/hypothesis forecast")));
+    }
+
+    #[test]
+    fn one_source_sample_can_be_forecast_under_multiple_actions() {
+        let mut input = request(vec![
+            row("same", "m1", "window", "h", "room-a", 0.8, "positive"),
+            row("same", "m1", "stereo", "h", "room-a", 0.7, "positive"),
+        ]);
+        input.action_outcome_spaces.push(super::ActionOutcomeSpaceV1 {
+            action_id: "stereo".to_owned(),
+            outcome_ids: vec!["negative".to_owned(), "positive".to_owned()],
+        });
+        let report = evaluate_likelihood_calibration(&input).unwrap();
+        assert_eq!(report.overall.sample_count, 2);
     }
 
     #[test]
