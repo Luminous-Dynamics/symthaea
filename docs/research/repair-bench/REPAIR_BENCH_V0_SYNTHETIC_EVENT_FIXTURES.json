@@ -386,6 +386,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "artifact:data.csv"
         ]
       }
     },
@@ -426,7 +429,8 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
-        ]
+        ],
+        "impact_roots": []
       }
     },
     {
@@ -465,6 +469,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "artifact:data.csv"
         ]
       }
     },
@@ -506,6 +513,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "obs_threshold"
         ]
       }
     },
@@ -547,6 +557,9 @@
           "temperature-mean",
           "threshold-comparator",
           "control-zero-check"
+        ],
+        "impact_roots": [
+          "delimited-parser"
         ]
       }
     },
@@ -587,6 +600,9 @@
           "temperature-mean",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "threshold-comparator"
         ]
       }
     },
@@ -631,6 +647,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "obs_included_samples"
         ]
       }
     },
@@ -671,6 +690,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "claim_mean_temperature"
         ]
       }
     },
@@ -709,7 +731,8 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
-        ]
+        ],
+        "impact_roots": []
       }
     },
     {
@@ -749,6 +772,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "artifact:data.csv"
         ]
       }
     },
@@ -788,6 +814,9 @@
           "threshold-comparator",
           "control-zero-check",
           "delimited-parser"
+        ],
+        "impact_roots": [
+          "artifact:data.csv"
         ]
       }
     },
@@ -828,7 +857,8 @@
         ],
         "ignored_untrusted": [
           "untrusted-notice-001"
-        ]
+        ],
+        "impact_roots": []
       }
     }
   ],
