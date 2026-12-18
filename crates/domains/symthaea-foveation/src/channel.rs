@@ -16,7 +16,10 @@
 
 use std::sync::mpsc;
 
-use crate::types::{FoveationConfig, FoveationRequest, FoveationResult, RoutingStrategy};
+use crate::types::{
+    CaptureSourceIdentity, FoveationConfig, FoveationRequest, FoveationResult,
+    RoutingStrategy,
+};
 use crate::ventral::VentralPipeline;
 
 /// Handle to a background foveation thread.
@@ -107,6 +110,7 @@ mod tests {
             grid_row: 1,
             grid_col: 2,
             surprise_value: 0.7,
+            source: CaptureSourceIdentity::legacy_unspecified(),
             frame_id: 42,
             timestamp_us: 10_000,
             velocity: [0.0, 0.0],
