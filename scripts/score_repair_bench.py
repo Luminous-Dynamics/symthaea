@@ -193,8 +193,12 @@ def _candidate_labels(
     return labels, ignored_set, errors
 
 
-def _class_metrics(expected: dict[str, str], predicted: dict[str, str]) -> dict[str, Any]:
-    labels = (*STATUSES, UNREPORTED)
+def _class_metrics(
+    expected: dict[str, str],
+    predicted: dict[str, str],
+    labels: tuple[str, ...] | None = None,
+) -> dict[str, Any]:
+    labels = labels or (*STATUSES, UNREPORTED)
     rows: dict[str, Any] = {}
     for label in labels:
         tp = sum(1 for node_id, truth in expected.items() if truth == label and predicted[node_id] == label)
@@ -273,7 +277,11 @@ def score_event(
         predicted_claim_states[claim_id] = state
 
     candidate_errors.extend(candidate_claim_errors)
-    claim_state_metrics = _class_metrics(expected_claim_states, predicted_claim_states)
+    claim_state_metrics = _class_metrics(
+        expected_claim_states,
+        predicted_claim_states,
+        labels=(*CLAIM_STATES, UNREPORTED),
+    )
     claim_state_correct = sum(
         1 for claim_id, expected_state in expected_claim_states.items()
         if predicted_claim_states[claim_id] == expected_state
