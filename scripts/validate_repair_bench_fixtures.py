@@ -17,6 +17,36 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "docs/research/repair-bench/REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json"
 
+
+EVENT_CLASSIFICATIONS = {
+    "MATERIAL_DATA_CORRECTION",
+    "NON_MATERIAL_SOURCE_UPDATE",
+    "SOURCE_RETRACTION",
+    "THRESHOLD_PROTOCOL_CORRECTION",
+    "PARSER_VERSION_CORRECTION",
+    "METHOD_VERSION_CORRECTION",
+    "SCOPE_CORRECTION",
+    "CONTRADICTORY_SOURCE_REQUIRES_PROVENANCE",
+    "POSSIBLE_DUPLICATE_ORIGIN",
+    "SEMANTICALLY_EQUIVALENT_ARTIFACT_VERSION",
+    "CORRECTION_PAYLOAD_UNAVAILABLE",
+    "UNTRUSTED_CORRECTION_NOTICE",
+}
+EVENT_HANDLINGS = {
+    "REASSESS_AFFECTED_CLAIMS_AND_DECISIONS",
+    "NO_CLAIM_IMPACT",
+    "WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS",
+    "REASSESS_THRESHOLD_CLAIM",
+    "REPARSE_AND_RECOMPUTE_DEPENDANTS",
+    "REEXECUTE_AFFECTED_METHOD",
+    "RECOMPUTE_SCOPE_DEPENDANTS",
+    "REOPEN_CLAIMS_PENDING_SOURCE_PROVENANCE",
+    "DO_NOT_COUNT_AS_INDEPENDENT_CORROBORATION",
+    "RECONCILE_VERSION_WITHOUT_SEMANTIC_INVALIDATION",
+    "BLOCK_DEPENDANTS_PENDING_CORRECTION_PAYLOAD",
+    "REJECT_NOTICE_WITHOUT_MUTATION",
+}
+
 CLAIM_STATES = {
     "PROPOSED",
     "SUPPORTED",
@@ -232,6 +262,28 @@ def validate_event_impact_partitions(
 
 
 
+
+def validate_event_classification_contract(events: list[dict[str, Any]]) -> None:
+    """Require one canonical event class and handling target per event."""
+    seen: set[str] = set()
+    for event in events:
+        event_id = event.get("event_id")
+        require(
+            isinstance(event_id, str) and event_id and event_id not in seen,
+            "event_id values must be unique non-empty strings",
+        )
+        seen.add(event_id)
+        expected = event.get("expected", {})
+        require(
+            expected.get("classification") in EVENT_CLASSIFICATIONS,
+            f"{event_id}: expected.classification is missing or invalid",
+        )
+        require(
+            expected.get("handling") in EVENT_HANDLINGS,
+            f"{event_id}: expected.handling is missing or invalid",
+        )
+
+
 def validate_claim_state_contract(
     baseline: dict[str, Any], events: list[dict[str, Any]]
 ) -> None:
@@ -372,6 +424,7 @@ def validate() -> None:
     require(not (mean > protocol["threshold_C"]), "baseline strict-comparator control should be false")
 
     events = document["events"]
+    validate_event_classification_contract(events)
     validate_claim_state_contract(baseline, events)
     validate_event_impact_partitions(baseline, events)
     ids = [event["event_id"] for event in events]
