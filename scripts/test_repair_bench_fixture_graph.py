@@ -6,7 +6,11 @@ import copy
 import json
 import unittest
 
-from validate_repair_bench_fixtures import FIXTURE, validate_graph_contract
+from validate_repair_bench_fixtures import (
+    FIXTURE,
+    validate_event_impact_partitions,
+    validate_graph_contract,
+)
 
 
 def baseline_copy() -> dict:
@@ -63,6 +67,26 @@ class RepairBenchGraphContractTests(unittest.TestCase):
         observation["artifact_id"] = "artifact:protocol.json"
         with self.assertRaisesRegex(ValueError, "incoming artifact/parser edges differ"):
             validate_graph_contract(baseline)
+
+
+    def test_event_disposition_sets_match_graph_impact_closures(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        validate_event_impact_partitions(document["baseline"], document["events"])
+
+    def test_wrong_event_impact_root_is_rejected(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        event = next(x for x in document["events"] if x["event_id"] == "E04")
+        event["expected"]["impact_roots"] = ["artifact:data.csv"]
+        with self.assertRaisesRegex(ValueError, "dependent dispositions differ from impact-root closure"):
+            validate_event_impact_partitions(document["baseline"], document["events"])
+
+    def test_mislabeled_dependent_node_is_rejected(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        event = next(x for x in document["events"] if x["event_id"] == "E07")
+        event["expected"]["reassessed_unchanged"].remove("claim_above_threshold")
+        event["expected"]["not_dependent"].append("claim_above_threshold")
+        with self.assertRaisesRegex(ValueError, "dependent dispositions differ from impact-root closure"):
+            validate_event_impact_partitions(document["baseline"], document["events"])
 
 
 if __name__ == "__main__":
