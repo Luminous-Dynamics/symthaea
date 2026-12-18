@@ -32,6 +32,13 @@ mod tests {
             .collect()
     }
 
+    fn serialized_profile_sha(profile: &BenchmarkProfileV1) -> String {
+        Sha256::digest(serde_json::to_vec(profile).unwrap())
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect()
+    }
+
     #[test]
     fn synthetic_profile_and_run_validate() {
         let profile = profile();
@@ -106,13 +113,17 @@ mod tests {
         profile.source.published_on = Some("2026-01-01".into());
         profile.dataset.rights.status = RightsStatusV1::EvaluationOnly;
         profile.dataset.rights.permitted_purposes = vec![UsagePurposeV1::Evaluation];
-        let run = run();
-        validate_run_v1(&profile, &profile_sha(), &run).unwrap();
+        let mut run = run();
+        let expected = serialized_profile_sha(&profile);
+        run.profile_sha256 = expected.clone();
+        validate_run_v1(&profile, &expected, &run).unwrap();
 
         profile.dataset.rights.permitted_purposes =
             vec![UsagePurposeV1::InternalFixtureValidation];
+        let changed_profile_sha = serialized_profile_sha(&profile);
+        run.profile_sha256 = changed_profile_sha.clone();
         assert_eq!(
-            validate_run_v1(&profile, &profile_sha(), &run),
+            validate_run_v1(&profile, &changed_profile_sha, &run),
             Err(RegistryErrorV1::EvaluationNotPermitted)
         );
     }
@@ -133,6 +144,17 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_rights_purposes_reject() {
+        let mut profile = profile();
+        profile.dataset.rights.permitted_purposes =
+            vec![UsagePurposeV1::Evaluation, UsagePurposeV1::Evaluation];
+        assert_eq!(
+            validate_profile_v1(&profile),
+            Err(RegistryErrorV1::DuplicateUsagePurpose)
+        );
+    }
+
+    #[test]
     fn product_capabilities_are_not_numeric_benchmark_scores() {
         let catalog = catalog();
         validate_catalog_v1(&catalog).unwrap();
@@ -140,5 +162,29 @@ mod tests {
             .product_capability_comparators
             .iter()
             .all(|product| product.score_comparability == "not_a_benchmark_score"));
+    }
+
+    #[test]
+    fn duplicate_product_identity_rejects() {
+        let mut catalog = catalog();
+        catalog.product_capability_comparators.push(
+            catalog.product_capability_comparators[0].clone()
+        );
+        assert_eq!(
+            validate_catalog_v1(&catalog),
+            Err(RegistryErrorV1::DuplicateProduct(
+                catalog.product_capability_comparators[0].product_id.clone()
+            ))
+        );
+    }
+
+    #[test]
+    fn impossible_calendar_date_rejects() {
+        let mut catalog = catalog();
+        catalog.updated_on = "2026-02-30".to_owned();
+        assert_eq!(
+            validate_catalog_v1(&catalog),
+            Err(RegistryErrorV1::InvalidDate("catalog.updated_on"))
+        );
     }
 }
