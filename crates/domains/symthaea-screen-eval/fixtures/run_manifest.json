@@ -32,6 +32,7 @@
       "max_model_calls": 20,
       "max_observation_bytes": 67108864,
       "max_peak_rss_bytes": 17179869184
-    }
+    },
+    "arm_id": "B0-qwen3vl-screenshot-plus-accessibility"
   }
 }
