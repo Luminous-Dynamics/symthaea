@@ -148,6 +148,15 @@ jobs:
           name: rtl-rare-branch-occupancy-results
           path: /tmp/rtl-rare-branch-occupancy-results.json
 
+      - name: Verify branching-state occupancy-weighted composition
+        run: python research/recursive-trace-lab/scripts/verify_branching_occupancy_composition.py --cases 2000 --out /tmp/rtl-branching-occupancy-results.json
+
+      - name: Upload branching occupancy results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-branching-occupancy-results
+          path: /tmp/rtl-branching-occupancy-results.json
+
       - name: Self-test decision-value assurance benchmark
         run: python research/recursive-trace-lab/scripts/decision_value_assurance_benchmark.py --self-test
 
