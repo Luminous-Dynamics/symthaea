@@ -9,7 +9,9 @@ This first slice operationalizes the two-phase evaluation in issue #13926: freez
 ## Files
 
 - REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json — one baseline graph with byte-pinned input artifacts, 19 typed dependency nodes, and 12 independent change events.
-- scripts/validate_repair_bench_fixtures.py — standard-library-only consistency validator, run by .github/workflows/repair-bench-fixture-contract.yml.
+- scripts/validate_repair_bench_fixtures.py — standard-library-only fixture, graph and impact-closure validator.
+- scripts/export_repair_bench_event.py — emits the candidate-visible event envelope, excluding expected dispositions and impact roots.
+- scripts/score_repair_bench.py — scores the candidate report against the evaluator-side expected transitions.
 
 ## Fixture properties
 
@@ -64,9 +66,17 @@ Run one event:
 python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidate-report.json
 ```
 
-The candidate report must be kept separate from evaluator-side expected transitions. The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
+The candidate report must include the `candidate_view_sha256` from the exact exported event envelope. The scorer rejects a missing or mismatched digest. Export one event with:
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 25 standard-library tests comprise 14 scorer tests and 11 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+```sh
+python3 scripts/export_repair_bench_event.py --event-id E03 --output candidate-event.json
+```
+
+The exported envelope contains the event metadata and mutation payload, but omits evaluator labels and impact roots. **Important:** this is a public synthetic fixture; the expected labels are still present in the public repository. The exporter is an interface/custody-shape test, not a secrecy boundary. A genuinely blind evaluation must keep oracle preimages and scoring labels in an evaluator-controlled environment inaccessible to the candidate.
+
+The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
+
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 28 standard-library tests comprise 17 scorer tests and 11 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
