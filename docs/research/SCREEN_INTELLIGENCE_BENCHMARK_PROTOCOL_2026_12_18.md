@@ -149,6 +149,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 - **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
 - **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
 - **Active perception efficiency:** evaluator-derived net uncertainty reduction per second and per MiB inspected; report model-call count and preserve negative information gain when an observation worsens the decision-relevant posterior. Entropy must be computed from hidden ground truth by the evaluator, not self-reported by the agent.
+- **Decision value of observation:** use evaluator-owned utilities for available options to compute before/after decision regret. Report improved, degraded and unchanged decisions, mean regret before/after, net regret reduction, and regret reduction per second/MiB. The evaluator, not the agent, defines task utility and scores the realized choices.
 - **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
 
 ### Prospective targets (not results)
@@ -198,7 +199,7 @@ These targets are deliberately split into internal correctness gates and public 
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
 - `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
-- `symthaea-screen-eval`: validates run manifests and transitive evidence DAGs; prevents OCR/VLM descendants of one screenshot from being double-counted as separate raw observations; scores event windows with one-to-one matching and late-alert diagnostics.
+- `symthaea-screen-eval`: validates run manifests and transitive evidence DAGs; prevents OCR/VLM descendants of one screenshot from being double-counted as separate raw observations; scores event windows with one-to-one matching and late-alert diagnostics; measures realized before/after decision regret using evaluator-owned utility, not the policy's predicted decision-loss reduction.
 - `symthaea-active-perception`: budgeted next-observation selection; compare as a separate ablation when that branch is integrated.
 - `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
