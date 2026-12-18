@@ -8,6 +8,7 @@ import unittest
 
 from validate_repair_bench_fixtures import (
     FIXTURE,
+    validate_claim_state_contract,
     validate_event_impact_partitions,
     validate_graph_contract,
 )
@@ -87,6 +88,25 @@ class RepairBenchGraphContractTests(unittest.TestCase):
         event["expected"]["not_dependent"].append("claim_above_threshold")
         with self.assertRaisesRegex(ValueError, "dependent dispositions differ from impact-root closure"):
             validate_event_impact_partitions(document["baseline"], document["events"])
+
+
+    def test_final_claim_states_cover_every_baseline_claim(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        validate_claim_state_contract(document["baseline"], document["events"])
+
+    def test_missing_expected_claim_state_is_rejected(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        event = next(x for x in document["events"] if x["event_id"] == "E03")
+        del event["expected"]["claim_states"]["claim_mean_temperature"]
+        with self.assertRaisesRegex(ValueError, "claim_states must cover every baseline claim"):
+            validate_claim_state_contract(document["baseline"], document["events"])
+
+    def test_replicated_gold_requires_independent_receipt(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        event = next(x for x in document["events"] if x["event_id"] == "E03")
+        event["expected"]["claim_states"]["claim_mean_temperature"] = "REPLICATED"
+        with self.assertRaisesRegex(ValueError, "REPLICATED requires independent reproduction receipts"):
+            validate_claim_state_contract(document["baseline"], document["events"])
 
 
 if __name__ == "__main__":
