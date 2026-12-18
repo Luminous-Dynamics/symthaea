@@ -35,11 +35,8 @@ use symthaea_core::hdc::BinaryHV;
 pub struct InterventionEffectBenchmark;
 
 fn metric_with_bounds(samples: &[f64], lower: f64, upper: Option<f64>) -> MetricValue {
-    MetricValue::from_samples_with_bounds(
-        samples,
-        crate::registry::MetricBounds { lower, upper },
-    )
-    .expect("causal intervention metric observations must satisfy declared support")
+    MetricValue::from_samples_with_bounds(samples, crate::registry::MetricBounds { lower, upper })
+        .expect("causal intervention metric observations must satisfy declared support")
 }
 
 struct TrialResult {
@@ -254,7 +251,10 @@ impl PsychBenchmark for InterventionEffectBenchmark {
             "frontdoor_accuracy",
             metric_with_bounds(&frontdoor_vals, -1.0, Some(1.0)),
         );
-        result.insert("causal_score", metric_with_bounds(&causal_vals, -0.3, Some(1.4)));
+        result.insert(
+            "causal_score",
+            metric_with_bounds(&causal_vals, -0.3, Some(1.4)),
+        );
 
         result.conditions = 4;
         result.trials_per_condition = config.trials_per_condition;
