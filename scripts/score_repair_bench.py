@@ -289,7 +289,7 @@ def build_node_ids(document: dict[str, Any]) -> list[str]:
     baseline = document["baseline"]
     return [
         item["id"]
-        for collection in ("observations", "analysis_nodes", "claims", "decisions")
+        for collection in ("observations", "analysis_nodes", "claims", "decisions", "method_nodes", "parser_nodes")
         for item in baseline[collection]
     ]
 
