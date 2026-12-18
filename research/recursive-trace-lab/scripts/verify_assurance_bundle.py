@@ -35,6 +35,10 @@ def make_operator_pair_contract(derived,provenance,scope,edge_id,true_law,approx
       "clock_id":provenance["clock_id"],
       "clock_unit":provenance["clock_unit"],
       "clock_origin":provenance["clock_origin"],
+      "environment_id":provenance["environment_id"],
+      "environment_digest":provenance["environment_digest"],
+      "data_epoch":provenance["data_epoch"],
+      "calibration_data_digest":provenance["calibration_data_digest"],
       "law_schema":"first_hit_destination_elapsed_raw_ticks_never_v1",
       "duration_semantics":"exact_elapsed_raw_ticks",
       "censor_semantics":"uncensored_eventual_or_explicit_never",
@@ -54,17 +58,20 @@ def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
     provenance=k.get("provenance")
     need(isinstance(provenance,dict),"missing controller/kernel provenance")
     for field in ("model_digest","controller_id","controller_digest","controller_semantics",
-                  "state_schema","clock_id","clock_unit","clock_origin","target_state_ids","target_set_digest"):
+                  "state_schema","clock_id","clock_unit","clock_origin","environment_id","environment_digest",
+                  "data_epoch","calibration_data_digest","target_state_ids","target_set_digest"):
         need(field in provenance,f"missing kernel provenance field: {field}")
     need(provenance["model_digest"]==derived["kernel_digest"],
          "provenance model digest does not match derived kernel")
-    for field in ("controller_id","controller_semantics","state_schema","clock_id","clock_unit","clock_origin"):
+    for field in ("controller_id","controller_semantics","state_schema","clock_id","clock_unit","clock_origin",
+                  "environment_id","data_epoch"):
         need(isinstance(provenance[field],str) and provenance[field].strip(),
              f"empty kernel provenance field: {field}")
-    controller_digest=provenance["controller_digest"]
-    need(isinstance(controller_digest,str) and len(controller_digest)==64
-         and all(c in "0123456789abcdef" for c in controller_digest),
-         "invalid controller provenance digest")
+    for field in ("controller_digest","environment_digest","calibration_data_digest"):
+        digest=provenance[field]
+        need(isinstance(digest,str) and len(digest)==64
+             and all(c in "0123456789abcdef" for c in digest),
+             f"invalid {field} provenance digest")
     targets=provenance["target_state_ids"]
     need(isinstance(targets,list) and targets and all(isinstance(x,str) and x in km["state_ids"] for x in targets),
          "kernel target set contains unknown or missing state IDs")
@@ -122,6 +129,10 @@ def fixture():
       "controller_id":"fixture-controller","controller_digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
       "controller_semantics":"state_conditioned_memoryless_policy","state_schema":"FixtureState.v1",
       "clock_id":"fixture-clock-v1","clock_unit":"tick","clock_origin":"episode_start_monotonic",
+      "environment_id":"fixture-world-layout-01",
+      "environment_digest":"eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "data_epoch":"fixture-calibration-epoch-01",
+      "calibration_data_digest":"ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
       "target_state_ids":targets,
       "target_set_digest":hashlib.sha256(b"rtl-target-set-v1\n"+canon(targets)).hexdigest()}
     rows=[{"source_state":s,"from_law":{"GOAL@2":"4/5","FAIL@3":"1/10","NEVER":"1/10"},
@@ -172,6 +183,8 @@ def self_test():
       ("no-provenance",lambda x:x["kernel"].pop("provenance"),"missing controller/kernel provenance"),
       ("operator-pair-digest",lambda x:x.update(operator_pair_digest="stale"),"operator-pair digest"),
       ("operator-pair-clock",lambda x:x["operator_pair_contract"].update(clock_id="wrong-clock"),"contract differs"),
+      ("environment-context-changed",lambda x:x["kernel"]["provenance"].update(environment_digest="9999999999999999999999999999999999999999999999999999999999999999"),"contract differs"),
+      ("calibration-epoch-changed",lambda x:x["kernel"]["provenance"].update(data_epoch="new-calibration-epoch"),"contract differs"),
       ("stale-law-endpoint",lambda x:x["exact_tv"].update(expected_from_law_digest="forged-law"),"contract differs"),
       ("wrong-edge-identity",lambda x:x.update(edge_id="other-edge"),"contract differs"),
       ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"exact-TV receipt block is required")]
