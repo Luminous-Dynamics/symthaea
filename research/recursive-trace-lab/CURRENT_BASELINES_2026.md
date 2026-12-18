@@ -666,3 +666,16 @@ LCB. Both had zero false-safe decisions in 300 screening seeds. Point
 prediction averaged compute 7.98 and 95.41% success. This is promising but
 synthetic, specific to a rare branch, and does not establish superiority over
 existing occupancy-weighted model-based RL.
+
+### State-conditioned occupancy-weighted path-law certificates
+
+The staged rare-branch result is now extended to general finite-state Markov
+graphs. The proposed path-law bound weights each source state's local row TV
+error by its reference occupancy at every step. For estimated reference rows,
+a conservative componentwise occupancy envelope can be propagated using
+\`P_hat(s,y)+rho_s\`. The exact-rational verifier covers cycles, branch merges,
+absorbing states and differing P/Q path supports. This remains an established
+occupancy-weighted simulation-lemma idea; the RTL work is the typed full
+path/destination/time/NEVER law and certificate plumbing, not the inequality
+itself. Robust occupancy-measure LPs and direct MDP-value CS are mandatory
+comparators for tightness and compute.
