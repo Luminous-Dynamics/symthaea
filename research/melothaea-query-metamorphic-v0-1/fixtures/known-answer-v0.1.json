@@ -1,0 +1,474 @@
+{
+  "schema_version": "mel-hear-028-query-metamorphic-input-v0.1",
+  "benchmark_id": "mel-hear-028-semantic-known-answer-v0.1",
+  "cases": [
+    {
+      "case_id": "chord-quality-transposition",
+      "query_id": "chord-quality-transposition-query",
+      "query_property": "chord quality transposition musical property",
+      "transform_id": "uniform_transposition-transform",
+      "transform_kind": "uniform_transposition",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": "major",
+      "transformed_value": "major",
+      "expected_relation": "invariant",
+      "expected_mapping": null
+    },
+    {
+      "case_id": "root-pitch-class-transposition",
+      "query_id": "root-pitch-class-transposition-query",
+      "query_property": "root pitch class transposition musical property",
+      "transform_id": "uniform_transposition-transform",
+      "transform_kind": "uniform_transposition",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": 0,
+      "transformed_value": 5,
+      "expected_relation": "equivariant",
+      "expected_mapping": {
+        "kind": "modulo_add",
+        "delta": 5,
+        "modulus": 12
+      }
+    },
+    {
+      "case_id": "absolute-midi-transposition",
+      "query_id": "absolute-midi-transposition-query",
+      "query_property": "absolute midi transposition musical property",
+      "transform_id": "uniform_transposition-transform",
+      "transform_kind": "uniform_transposition",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": 60,
+      "transformed_value": 65,
+      "expected_relation": "equivariant",
+      "expected_mapping": {
+        "kind": "add_integer",
+        "delta": 5
+      }
+    },
+    {
+      "case_id": "note-order-tempo-scale",
+      "query_id": "note-order-tempo-scale-query",
+      "query_property": "note order tempo scale musical property",
+      "transform_id": "global_tempo_scale-transform",
+      "transform_kind": "global_tempo_scale",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": "C4,E4,G4",
+      "transformed_value": "C4,E4,G4",
+      "expected_relation": "invariant",
+      "expected_mapping": null
+    },
+    {
+      "case_id": "bpm-tempo-scale",
+      "query_id": "bpm-tempo-scale-query",
+      "query_property": "bpm tempo scale musical property",
+      "transform_id": "global_tempo_scale-transform",
+      "transform_kind": "global_tempo_scale",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": 120,
+      "transformed_value": 180,
+      "expected_relation": "equivariant",
+      "expected_mapping": {
+        "kind": "multiply_integer_ratio",
+        "numerator": 3,
+        "denominator": 2
+      }
+    },
+    {
+      "case_id": "pitch-presence-channel-swap",
+      "query_id": "pitch-presence-channel-swap-query",
+      "query_property": "pitch presence channel swap musical property",
+      "transform_id": "stereo_channel_swap-transform",
+      "transform_kind": "stereo_channel_swap",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": true,
+      "transformed_value": true,
+      "expected_relation": "invariant",
+      "expected_mapping": null
+    },
+    {
+      "case_id": "source-side-channel-swap",
+      "query_id": "source-side-channel-swap-query",
+      "query_property": "source side channel swap musical property",
+      "transform_id": "stereo_channel_swap-transform",
+      "transform_kind": "stereo_channel_swap",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": "left",
+      "transformed_value": "right",
+      "expected_relation": "equivariant",
+      "expected_mapping": {
+        "kind": "label_map",
+        "entries": {
+          "left": "right",
+          "right": "left"
+        }
+      }
+    },
+    {
+      "case_id": "chord-quality-single-voice-change",
+      "query_id": "chord-quality-single-voice-change-query",
+      "query_property": "chord quality single voice change musical property",
+      "transform_id": "single_voice_pitch_shift-transform",
+      "transform_kind": "single_voice_pitch_shift",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": "C-major",
+      "transformed_value": "Csus4",
+      "expected_relation": "non_invariant",
+      "expected_mapping": null
+    },
+    {
+      "case_id": "pitch-presence-safe-gain",
+      "query_id": "pitch-presence-safe-gain-query",
+      "query_property": "pitch presence safe gain musical property",
+      "transform_id": "gain_below_clipping_floor-transform",
+      "transform_kind": "gain_below_clipping_floor",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": true,
+      "transformed_value": true,
+      "expected_relation": "invariant",
+      "expected_mapping": null
+    },
+    {
+      "case_id": "fine-pitch-hard-clipping",
+      "query_id": "fine-pitch-hard-clipping-query",
+      "query_property": "fine pitch hard clipping musical property",
+      "transform_id": "hard_clipping-transform",
+      "transform_kind": "hard_clipping",
+      "status": "out_of_domain",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": null,
+      "transformed_value": null,
+      "expected_relation": null,
+      "expected_mapping": null
+    },
+    {
+      "case_id": "pitch-identity-masked-noise",
+      "query_id": "pitch-identity-masked-noise-query",
+      "query_property": "pitch identity masked noise musical property",
+      "transform_id": "masked_noise-transform",
+      "transform_kind": "masked_noise",
+      "status": "not_estimable",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": null,
+      "transformed_value": null,
+      "expected_relation": null,
+      "expected_mapping": null
+    },
+    {
+      "case_id": "pitch-presence-sham",
+      "query_id": "pitch-presence-sham-query",
+      "query_property": "pitch presence sham musical property",
+      "transform_id": "sham_noop-transform",
+      "transform_kind": "sham_noop",
+      "status": "scored",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "original_value": true,
+      "transformed_value": true,
+      "expected_relation": "invariant",
+      "expected_mapping": null
+    }
+  ],
+  "predictions": [
+    {
+      "case_id": "chord-quality-transposition",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "invariant",
+      "mapping": null,
+      "original_value": "major",
+      "transformed_value": "major"
+    },
+    {
+      "case_id": "root-pitch-class-transposition",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "equivariant",
+      "mapping": {
+        "kind": "modulo_add",
+        "delta": 5,
+        "modulus": 12
+      },
+      "original_value": 0,
+      "transformed_value": 5
+    },
+    {
+      "case_id": "absolute-midi-transposition",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "equivariant",
+      "mapping": {
+        "kind": "add_integer",
+        "delta": 5
+      },
+      "original_value": 60,
+      "transformed_value": 65
+    },
+    {
+      "case_id": "note-order-tempo-scale",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "invariant",
+      "mapping": null,
+      "original_value": "C4,E4,G4",
+      "transformed_value": "C4,E4,G4"
+    },
+    {
+      "case_id": "bpm-tempo-scale",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "equivariant",
+      "mapping": {
+        "kind": "multiply_integer_ratio",
+        "numerator": 3,
+        "denominator": 2
+      },
+      "original_value": 120,
+      "transformed_value": 180
+    },
+    {
+      "case_id": "pitch-presence-channel-swap",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "invariant",
+      "mapping": null,
+      "original_value": true,
+      "transformed_value": true
+    },
+    {
+      "case_id": "source-side-channel-swap",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "equivariant",
+      "mapping": {
+        "kind": "label_map",
+        "entries": {
+          "left": "right",
+          "right": "left"
+        }
+      },
+      "original_value": "left",
+      "transformed_value": "right"
+    },
+    {
+      "case_id": "chord-quality-single-voice-change",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "non_invariant",
+      "mapping": null,
+      "original_value": "C-major",
+      "transformed_value": "Csus4"
+    },
+    {
+      "case_id": "pitch-presence-safe-gain",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "invariant",
+      "mapping": null,
+      "original_value": true,
+      "transformed_value": true
+    },
+    {
+      "case_id": "fine-pitch-hard-clipping",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "out_of_domain",
+      "relation": null,
+      "mapping": null,
+      "original_value": null,
+      "transformed_value": null
+    },
+    {
+      "case_id": "pitch-identity-masked-noise",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "not_estimable",
+      "relation": null,
+      "mapping": null,
+      "original_value": null,
+      "transformed_value": null
+    },
+    {
+      "case_id": "pitch-presence-sham",
+      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "sample_support": {
+        "start_sample": 0,
+        "end_sample": 48000
+      },
+      "status": "scored",
+      "relation": "invariant",
+      "mapping": null,
+      "original_value": true,
+      "transformed_value": true
+    }
+  ]
+}
