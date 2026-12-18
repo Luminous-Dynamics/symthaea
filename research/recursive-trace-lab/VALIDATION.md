@@ -720,3 +720,25 @@ large enough to contain the true P rows. It verifies both:
 The committed CI run uses 2,000 generated 2–4-state graphs with horizons
 1–4. A local 200-case exact smoke check passed all occupancy-envelope and
 path-law inequalities. CI result is pending.
+
+## 39. Occupancy-aware calibration sample allocation
+
+Added \`scripts/occupancy_aware_calibration_allocation.py\` and
+\`OCCUPANCY_AWARE_CALIBRATION_ALLOCATION.md\`, wired into CI with a small
+exhaustive integer-optimality check and 300-replicate family-coverage screen.
+
+The allocator greedily assigns the next sample to the row with maximum
+occupancy-weighted reduction in Weissman TV radius. For a fixed total sample
+budget and equal per-sample costs, this matches the exhaustive optimum on the
+small integer fixture.
+
+For 10,000 samples, the synthetic allocation changes from 2,500 per row to
+7,346 / 1,730 / 462 / 462 according to cumulative reference occupancy. The
+weighted confidence radius decreases from 0.04727 to 0.03276 (30.69%). Both
+equal and weighted allocation achieved 300/300 observed family coverage in the
+local 300-seed screen; this is not a population coverage proof.
+
+**Limit:** occupancy weights are exact oracle values in this experiment. The
+real contribution requires conservative state occupancy upper weights from
+the branching confidence-envelope pipeline, then a matched comparison with
+active system identification and direct MDP-value confidence sequences.
