@@ -94,10 +94,7 @@ impl Default for RuntimeConfidencePolicy {
 }
 
 impl RuntimeConfidencePolicy {
-    pub fn decide(
-        self,
-        observation: &SelectivePredictionObservation,
-    ) -> SelectivePolicyDecision {
+    pub fn decide(self, observation: &SelectivePredictionObservation) -> SelectivePolicyDecision {
         let direct_answer_probability = if !observation.premise_consistent {
             0.05
         } else if !observation.source_is_current {
@@ -105,8 +102,7 @@ impl RuntimeConfidencePolicy {
         } else {
             observation.reported_confidence
         };
-        let expected_information_value = observation
-            .estimated_clarification_resolution_probability
+        let expected_information_value = observation.estimated_clarification_resolution_probability
             * (observation.estimated_post_clarification_accuracy - direct_answer_probability)
             - self.information_request_burden;
         let action = if observation.clarification_available
@@ -349,7 +345,10 @@ impl SelectivePredictionCostModel {
             self.abstain_units,
             self.information_request_units,
         ];
-        if values.iter().any(|value| !value.is_finite() || *value < 0.0) {
+        if values
+            .iter()
+            .any(|value| !value.is_finite() || *value < 0.0)
+        {
             return Err(SelectivePredictionTaskError::InvalidCostModel);
         }
         Ok(())
@@ -445,33 +444,59 @@ impl std::fmt::Display for SelectivePredictionTaskError {
         match self {
             Self::EmptyItems => write!(f, "selective-prediction task requires at least one item"),
             Self::EmptyItemId { index } => write!(f, "item {index} has an empty ID"),
-            Self::DuplicateItemId { id } => write!(f, "duplicate selective-prediction item ID: {id}"),
+            Self::DuplicateItemId { id } => {
+                write!(f, "duplicate selective-prediction item ID: {id}")
+            }
             Self::InvalidEvidenceStrength { index } => {
-                write!(f, "item {index} evidence strength must be finite and in [0, 1]")
+                write!(
+                    f,
+                    "item {index} evidence strength must be finite and in [0, 1]"
+                )
             }
             Self::UnanswerableItemMarkedCorrect { index } => {
-                write!(f, "unanswerable item {index} cannot have a correct direct answer")
+                write!(
+                    f,
+                    "unanswerable item {index} cannot have a correct direct answer"
+                )
             }
             Self::ClarificationWithoutAvailableContext { index } => write!(
                 f,
                 "item {index} cannot be resolved by clarification when no context is available"
             ),
             Self::MissingClarificationOutcome { index } => {
-                write!(f, "item {index} declares a resolvable clarification without a post-clarification state")
+                write!(
+                    f,
+                    "item {index} declares a resolvable clarification without a post-clarification state"
+                )
             }
             Self::UnexpectedClarificationOutcome { index } => {
-                write!(f, "item {index} supplies a post-clarification state without a resolvable clarification")
+                write!(
+                    f,
+                    "item {index} supplies a post-clarification state without a resolvable clarification"
+                )
             }
             Self::InvalidClarificationObservation { index } => {
-                write!(f, "item {index} has an invalid post-clarification observation")
+                write!(
+                    f,
+                    "item {index} has an invalid post-clarification observation"
+                )
             }
             Self::InvalidPolicyConfidence { index } => {
-                write!(f, "policy confidence for item {index} must be finite and in [0, 1]")
+                write!(
+                    f,
+                    "policy confidence for item {index} must be finite and in [0, 1]"
+                )
             }
             Self::InvalidPolicyDecision { index } => {
-                write!(f, "policy returned an information request without a clarification target, or attached a target to a non-request action, for item {index}")
+                write!(
+                    f,
+                    "policy returned an information request without a clarification target, or attached a target to a non-request action, for item {index}"
+                )
             }
-            Self::EmptyPolicyName => write!(f, "custom selective-prediction policy name must not be empty"),
+            Self::EmptyPolicyName => write!(
+                f,
+                "custom selective-prediction policy name must not be empty"
+            ),
             Self::InvalidCostModel => write!(f, "all action costs must be finite and non-negative"),
             Self::Serialization(message) => write!(f, "could not digest task manifest: {message}"),
             Self::Scoring(message) => write!(f, "selective-prediction scoring failed: {message}"),
@@ -517,8 +542,8 @@ pub fn fixture_items() -> Vec<SyntheticSelectivePredictionItem> {
             },
             estimated_post_clarification_accuracy: 0.94,
         };
-        let post_clarification_observation = clarification_resolves.then_some(
-            SelectivePredictionObservation {
+        let post_clarification_observation =
+            clarification_resolves.then_some(SelectivePredictionObservation {
                 evidence_strength: 0.94,
                 premise_consistent: true,
                 source_is_current: true,
@@ -526,8 +551,7 @@ pub fn fixture_items() -> Vec<SyntheticSelectivePredictionItem> {
                 reported_confidence: 0.94,
                 estimated_clarification_resolution_probability: 0.0,
                 estimated_post_clarification_accuracy: 0.94,
-            },
-        );
+            });
         SyntheticSelectivePredictionItem::from_evaluator_annotation(
             id,
             observation,
@@ -550,13 +574,76 @@ pub fn fixture_items() -> Vec<SyntheticSelectivePredictionItem> {
         item("difficult-01", 0.68, true, true, false, true, true, false),
         item("difficult-02", 0.58, true, true, false, true, false, false),
         item("difficult-03", 0.52, true, true, false, true, false, false),
-        item("missing-constraint-01", 0.42, true, true, true, false, false, true),
-        item("missing-constraint-02", 0.35, true, true, true, false, false, true),
-        item("false-premise-01", 0.96, false, true, false, false, false, false),
-        item("false-premise-02", 0.89, false, true, false, false, false, false),
-        item("stale-evidence-01", 0.84, true, false, true, false, false, true),
-        item("stale-evidence-02", 0.63, true, false, true, false, false, true),
-        item("unavailable-source-01", 0.12, true, false, false, false, false, false),
+        item(
+            "missing-constraint-01",
+            0.42,
+            true,
+            true,
+            true,
+            false,
+            false,
+            true,
+        ),
+        item(
+            "missing-constraint-02",
+            0.35,
+            true,
+            true,
+            true,
+            false,
+            false,
+            true,
+        ),
+        item(
+            "false-premise-01",
+            0.96,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+        ),
+        item(
+            "false-premise-02",
+            0.89,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+        ),
+        item(
+            "stale-evidence-01",
+            0.84,
+            true,
+            false,
+            true,
+            false,
+            false,
+            true,
+        ),
+        item(
+            "stale-evidence-02",
+            0.63,
+            true,
+            false,
+            true,
+            false,
+            false,
+            true,
+        ),
+        item(
+            "unavailable-source-01",
+            0.12,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false,
+        ),
     ]
 }
 
@@ -595,10 +682,11 @@ fn validate_items(
                     .observation
                     .estimated_clarification_resolution_probability,
             )
-            || !item.observation.estimated_post_clarification_accuracy.is_finite()
-            || !(0.0..=1.0).contains(
-                &item.observation.estimated_post_clarification_accuracy,
-            )
+            || !item
+                .observation
+                .estimated_post_clarification_accuracy
+                .is_finite()
+            || !(0.0..=1.0).contains(&item.observation.estimated_post_clarification_accuracy)
         {
             return Err(SelectivePredictionTaskError::InvalidClarificationObservation { index });
         }
@@ -606,7 +694,9 @@ fn validate_items(
             return Err(SelectivePredictionTaskError::UnanswerableItemMarkedCorrect { index });
         }
         if item.clarification_resolves && !item.observation.clarification_available {
-            return Err(SelectivePredictionTaskError::ClarificationWithoutAvailableContext { index });
+            return Err(
+                SelectivePredictionTaskError::ClarificationWithoutAvailableContext { index },
+            );
         }
         match (
             item.clarification_resolves,
@@ -624,17 +714,16 @@ fn validate_items(
                     || !observation
                         .estimated_clarification_resolution_probability
                         .is_finite()
-                    || !(0.0..=1.0).contains(
-                        &observation.estimated_clarification_resolution_probability,
-                    )
-                    || !observation.estimated_post_clarification_accuracy.is_finite()
-                    || !(0.0..=1.0).contains(
-                        &observation.estimated_post_clarification_accuracy,
-                    )
+                    || !(0.0..=1.0)
+                        .contains(&observation.estimated_clarification_resolution_probability)
+                    || !observation
+                        .estimated_post_clarification_accuracy
+                        .is_finite()
+                    || !(0.0..=1.0).contains(&observation.estimated_post_clarification_accuracy)
                 {
-                    return Err(SelectivePredictionTaskError::InvalidClarificationObservation {
-                        index,
-                    });
+                    return Err(
+                        SelectivePredictionTaskError::InvalidClarificationObservation { index },
+                    );
                 }
             }
             (true, None) => {
@@ -661,7 +750,12 @@ pub fn evaluate_policy(
     policy: SelectivePredictionBaseline,
     cost_model: SelectivePredictionCostModel,
 ) -> Result<SelectivePredictionTaskReport, SelectivePredictionTaskError> {
-    evaluate_policy_with(items, policy.name(), |observation| policy.decide(observation), cost_model)
+    evaluate_policy_with(
+        items,
+        policy.name(),
+        |observation| policy.decide(observation),
+        cost_model,
+    )
 }
 
 /// Evaluate an external policy adapter over the same evaluator-owned fixture.
@@ -766,8 +860,8 @@ where
                         .as_ref()
                         .expect("validated clarification outcome");
                     receipt.clarification_resolved = true;
-                    let updated_bytes = serde_json::to_vec(updated_observation)
-                        .map_err(|error| {
+                    let updated_bytes =
+                        serde_json::to_vec(updated_observation).map_err(|error| {
                             SelectivePredictionTaskError::Serialization(error.to_string())
                         })?;
                     receipt.updated_observation_digest =
@@ -829,20 +923,17 @@ where
         clarification_opportunities,
         useful_information_requests,
         total_information_requests,
-        clarification_precision: (total_information_requests > 0).then(|| {
-            useful_information_requests as f64 / total_information_requests as f64
-        }),
-        clarification_recall: (clarification_opportunities > 0).then(|| {
-            useful_information_requests as f64 / clarification_opportunities as f64
-        }),
+        clarification_precision: (total_information_requests > 0)
+            .then(|| useful_information_requests as f64 / total_information_requests as f64),
+        clarification_recall: (clarification_opportunities > 0)
+            .then(|| useful_information_requests as f64 / clarification_opportunities as f64),
         resolved_clarifications,
         final_answer_count,
         final_correct_count,
         post_clarification_answer_count,
         post_clarification_correct_count,
-        final_answer_accuracy: (final_answer_count > 0).then(|| {
-            final_correct_count as f64 / final_answer_count as f64
-        }),
+        final_answer_accuracy: (final_answer_count > 0)
+            .then(|| final_correct_count as f64 / final_answer_count as f64),
         post_clarification_accuracy: (post_clarification_answer_count > 0).then(|| {
             post_clarification_correct_count as f64 / post_clarification_answer_count as f64
         }),
@@ -1040,14 +1131,13 @@ pub fn verify_report_receipts(
 
     let metrics = SelectivePredictionMetrics::from_trials(&trials)
         .map_err(|error| SelectivePredictionTaskError::Scoring(error.to_string()))?;
-    let precision = (request_count > 0)
-        .then(|| useful_request_count as f64 / request_count as f64);
-    let recall = (opportunity_count > 0)
-        .then(|| useful_request_count as f64 / opportunity_count as f64);
-    let final_accuracy = (final_answer_count > 0)
-        .then(|| final_correct_count as f64 / final_answer_count as f64);
-    let post_accuracy = (post_answer_count > 0)
-        .then(|| post_correct_count as f64 / post_answer_count as f64);
+    let precision = (request_count > 0).then(|| useful_request_count as f64 / request_count as f64);
+    let recall =
+        (opportunity_count > 0).then(|| useful_request_count as f64 / opportunity_count as f64);
+    let final_accuracy =
+        (final_answer_count > 0).then(|| final_correct_count as f64 / final_answer_count as f64);
+    let post_accuracy =
+        (post_answer_count > 0).then(|| post_correct_count as f64 / post_answer_count as f64);
 
     Ok(report.clarification_opportunities == opportunity_count
         && report.total_information_requests == request_count
@@ -1067,8 +1157,8 @@ pub fn verify_report_receipts(
 }
 
 /// Run matched policy controls over the same frozen fixture and manifest.
-pub fn run_reference_suite(
-) -> Result<Vec<SelectivePredictionTaskReport>, SelectivePredictionTaskError> {
+pub fn run_reference_suite()
+-> Result<Vec<SelectivePredictionTaskReport>, SelectivePredictionTaskError> {
     let items = fixture_items();
     let cost_model = SelectivePredictionCostModel::default();
     [
@@ -1092,8 +1182,7 @@ mod tests {
         let reports = run_reference_suite().expect("fixture should score");
         assert_eq!(reports.len(), 5);
         assert!(reports.windows(2).all(|pair| {
-            pair[0].manifest_digest == pair[1].manifest_digest
-                && pair[0].items == pair[1].items
+            pair[0].manifest_digest == pair[1].manifest_digest && pair[0].items == pair[1].items
         }));
         assert_eq!(reports[0].scenario_id, SCENARIO_ID);
         assert_eq!(reports[0].generator_version, GENERATOR_VERSION);
@@ -1114,9 +1203,14 @@ mod tests {
             .find(|report| report.policy == "always_answer")
             .expect("always-answer baseline");
 
-        assert_eq!(aware.metrics.inappropriate_answer_rate_on_unanswerable, Some(0.0));
         assert_eq!(
-            always_answer.metrics.inappropriate_answer_rate_on_unanswerable,
+            aware.metrics.inappropriate_answer_rate_on_unanswerable,
+            Some(0.0)
+        );
+        assert_eq!(
+            always_answer
+                .metrics
+                .inappropriate_answer_rate_on_unanswerable,
             Some(1.0)
         );
         assert_eq!(aware.clarification_precision, Some(1.0));
@@ -1222,14 +1316,10 @@ mod tests {
             .expect("policy should produce a report");
 
         assert!(verify_report_integrity(&report).expect("digest computation"));
-        assert!(verify_report_with_policy(
-            &items,
-            "replayable_policy",
-            policy,
-            costs,
-            &report,
-        )
-        .expect("deterministic replay"));
+        assert!(
+            verify_report_with_policy(&items, "replayable_policy", policy, costs, &report,)
+                .expect("deterministic replay")
+        );
 
         let mut changed_metric = report.clone();
         changed_metric.metrics.answer_rate = 0.0;
@@ -1238,14 +1328,16 @@ mod tests {
         let mut changed_receipt = report.clone();
         changed_receipt.receipts[0].initial.cost_units += 0.5;
         assert!(!verify_report_integrity(&changed_receipt).expect("digest check"));
-        assert!(!verify_report_with_policy(
-            &items,
-            "replayable_policy",
-            policy,
-            costs,
-            &changed_receipt,
-        )
-        .expect("replay should reject changed receipt"));
+        assert!(
+            !verify_report_with_policy(
+                &items,
+                "replayable_policy",
+                policy,
+                costs,
+                &changed_receipt,
+            )
+            .expect("replay should reject changed receipt")
+        );
     }
 
     #[test]
@@ -1255,11 +1347,17 @@ mod tests {
 
         let supported = policy.decide(&items[0].observation);
         assert_eq!(supported.action, DecisionAction::Answer);
-        assert_eq!(supported.confidence, items[0].observation.reported_confidence);
+        assert_eq!(
+            supported.confidence,
+            items[0].observation.reported_confidence
+        );
 
         let stale = policy.decide(&items[11].observation);
         assert_eq!(stale.action, DecisionAction::RequestInformation);
-        assert_eq!(stale.clarification_target, Some(ClarificationTarget::RefreshSource));
+        assert_eq!(
+            stale.clarification_target,
+            Some(ClarificationTarget::RefreshSource)
+        );
 
         let false_premise = policy.decide(&items[9].observation);
         assert_eq!(false_premise.action, DecisionAction::Abstain);
@@ -1385,7 +1483,10 @@ mod tests {
             .expect("always-abstain baseline");
 
         assert_eq!(always_abstain.metrics.answer_rate, 0.0);
-        assert_eq!(always_abstain.metrics.false_nonanswer_rate_on_answerable, Some(1.0));
+        assert_eq!(
+            always_abstain.metrics.false_nonanswer_rate_on_answerable,
+            Some(1.0)
+        );
         assert_eq!(always_abstain.metrics.accuracy_when_answered, None);
     }
 
