@@ -290,8 +290,12 @@ impl SandboxRoot {
     pub fn at(path: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&path)?;
         let canonical = path.canonicalize()?;
+        // Preserve legacy SandboxRoot construction if a directory handle
+        // cannot be opened. The skill-specific read API then fails closed.
         #[cfg(target_os = "linux")]
-        let root_dir = std::sync::Arc::new(std::fs::File::open(&canonical)?);
+        let root_dir = std::fs::File::open(&canonical)
+            .ok()
+            .map(std::sync::Arc::new);
         Ok(Self {
             root: canonical,
             #[cfg(target_os = "linux")]
