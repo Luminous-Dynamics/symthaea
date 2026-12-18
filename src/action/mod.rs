@@ -264,7 +264,7 @@ pub struct SandboxRoot {
     // Pin the directory object when the sandbox is created. A later rename or
     // replacement of the pathname cannot redirect skill reads to a new root.
     #[cfg(target_os = "linux")]
-    root_dir: std::sync::Arc<std::fs::File>,
+    root_dir: Option<std::sync::Arc<std::fs::File>>,
 }
 
 impl SandboxRoot {
@@ -273,8 +273,12 @@ impl SandboxRoot {
         let path = PathBuf::from(format!("/tmp/symthaea/{session_id}"));
         std::fs::create_dir_all(&path)?;
         let canonical = path.canonicalize()?;
+        // Preserve legacy SandboxRoot construction if a directory handle
+        // cannot be opened. The skill-specific read API then fails closed.
         #[cfg(target_os = "linux")]
-        let root_dir = std::sync::Arc::new(std::fs::File::open(&canonical)?);
+        let root_dir = std::fs::File::open(&canonical)
+            .ok()
+            .map(std::sync::Arc::new);
         Ok(Self {
             root: canonical,
             #[cfg(target_os = "linux")]
@@ -359,10 +363,17 @@ impl SandboxRoot {
         // SAFETY: root_dir is a live directory FD pinned by this SandboxRoot;
         // path is a NUL-terminated relative CString; how is a repr(C) open_how
         // with the kernel ABI field order and size. No pointer escapes the call.
+        let root_dir = self.root_dir.as_ref().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "skill runtime could not pin the sandbox root directory",
+            )
+        })?;
+
         let fd = unsafe {
             libc::syscall(
                 libc::SYS_openat2,
-                self.root_dir.as_raw_fd(),
+                root_dir.as_raw_fd(),
                 path.as_ptr(),
                 &how as *const OpenHow,
                 std::mem::size_of::<OpenHow>(),
