@@ -5,13 +5,11 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "crates/core/symthaea-fep/src/free_energy.rs"
-      - ".github/workflows/spacecraft-observation-scores.yml"
   push:
     branches:
       - main
     paths:
       - "crates/core/symthaea-fep/src/free_energy.rs"
-      - ".github/workflows/spacecraft-observation-scores.yml"
   workflow_dispatch:
 
 permissions:
