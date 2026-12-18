@@ -521,3 +521,11 @@ Added `scripts/verify_assurance_bundle.py` and `ASSURANCE_BUNDLE.md`. This orche
 Local self-test: one positive full-chain fixture passes all three layers; eight integrated negative controls reject stale bundle identity, omitted reachable states, receipt scope/pair mismatches, unsupported statistical sampling, candidate-set mismatch, and missing receipts. The verifier is now included in CI.
 
 The outer bundle SHA must still be anchored by a trusted signed registry. Passing this fixture does not attest the underlying kernel as deployed, and it does not establish the Weissman sampling assumptions. The bundle orchestrator is reference assurance infrastructure; it is not yet the data-production path from live Symthaea execution.
+
+## 27. Rust-to-evidence manifest export bridge
+
+Added `src/artifact_export.rs`, exposed by the isolated RTL crate, plus `examples/export_kernel.rs` and `scripts/build_manifest_from_rust_kernel_export.py`. Rust exports stable state identifiers, initial-state indices, each probability's shortest-roundtrip decimal spelling, and its exact binary64 bit pattern. The Python bridge verifies each decimal round-trips to the stated f64 bits, interprets the decimal spelling as an exact rational, normalizes each row to an exact rational distribution, derives the reachable source scope, and emits a manifest compatible with the independent reachability and TV receipt verifiers.
+
+The conversion reports the exact half-L1 row-renormalization delta separately; it explicitly does not label that quantity a TV distance. This matters for rows such as binary64 1/3 + 2/3 whose shortest round-trip decimal rationals sum to 0.9999999999999999. The normalized rational manifest is therefore the exact law used by downstream proof tooling; it is not silently asserted to be byte-identical to the binary floating implementation.
+
+CI now compiles and runs the Rust example, feeds its JSON to the Python bridge, and writes the derived manifest/report/bundle kernel fragment. The Rust exporter rejects duplicate rendered state identifiers, duplicate/out-of-range/empty initial sets and invalid/non-stochastic rows. No production Symthaea module is changed.
