@@ -187,7 +187,7 @@ These targets are deliberately split into internal correctness gates and public 
 ## Implementation owners and integration boundaries
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
-- `symthaea-foveation`: bounded source history, saliency admission, crop scheduling, stale-source telemetry.
+- `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
 - `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
 - AT-SPI adapter: semantic observation only; preserve source identity and staleness, no implied input authority.
