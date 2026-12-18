@@ -507,3 +507,9 @@ Added `scripts/verify_reachable_source_manifest.py` and `REACHABLE_SOURCE_MANIFE
 Local fixture: four states reachable, one isolated state excluded despite a zero-probability edge to it; conservative-superset mode passes when including the isolated state. Ten invalid controls reject missing reachable states/rows, duplicate state/rows, unknown targets, negative or non-normalized transition mass, stale kernel/scope digests and invalid initial states.
 
 This narrows the source-manifest trust gap for finite models. It does not prove that the supplied kernel bytes are the deployed model or that all deployment initial states were included; expected kernel/file digests and initial-state coverage still require trusted provenance. The verifier is wired into the RTL research workflow.
+
+### Generated finite-kernel reachability property oracle
+
+Added `scripts/verify_reachability_properties.py` to CI. A local seeded run checked 5,000 random finite Markov kernels (40,385 states and 247,819 transition entries) against an independent fixed-point closure oracle over positive-probability support. It recorded zero false accepts and zero false rejects in 4.85 seconds, seed `0xA1CEB00C`. The CI version runs the same 5,000-case deterministic screen.
+
+This validates finite-graph BFS behavior over generated fixtures, including random cycles and zero-probability edges. It does not validate that a generated/supplied kernel is the real deployed model.
