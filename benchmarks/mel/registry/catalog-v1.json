@@ -1,0 +1,202 @@
+{
+  "schema_version": "mel-music-benchmark-catalog-v1",
+  "updated_on": "2026-12-18",
+  "external_benchmarks": [
+    {
+      "benchmark_id": "MUSICLISTENBENCH-2026",
+      "title": "MusicListenBench",
+      "published_on": "2026-11-22",
+      "canonical_url": "https://arxiv.org/abs/2611.29375",
+      "task_family": "property_relative_music_identity",
+      "protocol_notes": "Paired FLIP/STAY; preserve official split. These are paper-reported until independently reproduced.",
+      "metrics": [
+        {
+          "metric_id": "clean_rendered_pair_accuracy",
+          "value": 0.99,
+          "unit": "proportion",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Clean rendered-pair result; not real-performance generalization."
+        },
+        {
+          "metric_id": "sound_only_stay_false_flip_rate",
+          "value": 0.257,
+          "unit": "proportion",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "False property-change rate on sound-only STAY cases."
+        },
+        {
+          "metric_id": "same_chord_real_strum_false_different_count",
+          "value": 27,
+          "unit": "pairs",
+          "evidence_status": "paper_reported",
+          "sample_size": 42,
+          "note": "Real-recording same-chord two-strum pairs judged different."
+        }
+      ],
+      "comparability_warning": "Different cohorts and denominators; do not collapse into one score."
+    },
+    {
+      "benchmark_id": "TAG-BENCH-2026",
+      "title": "TAG-Bench",
+      "published_on": "2026-09-01",
+      "canonical_url": "https://arxiv.org/abs/2609.01542",
+      "task_family": "temporal_audio_grounding",
+      "protocol_notes": "1,750 human-verified query-recording pairs, 149.5 hours. Keep localization, recall and occurrence-count metrics separate.",
+      "metrics": [
+        {
+          "metric_id": "best_published_miou",
+          "value": 31.2,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Best reported mIoU among evaluated systems."
+        },
+        {
+          "metric_id": "best_published_recall_iou_0_7",
+          "value": 21.5,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Best reported recall at IoU >=0.7."
+        },
+        {
+          "metric_id": "best_one_to_many_count_accuracy",
+          "value": 13.2,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Maximum reported count accuracy on one-to-many queries."
+        }
+      ],
+      "comparability_warning": "Published benchmark-specific figures, not independently reproduced here."
+    },
+    {
+      "benchmark_id": "MUSTBENCH-2026",
+      "title": "MusTBench",
+      "published_on": "2026-05-28",
+      "canonical_url": "https://arxiv.org/abs/2605.29300",
+      "task_family": "music_temporal_grounding",
+      "protocol_notes": "1,264 expert-validated QA examples over 875 tracks and five task families.",
+      "metrics": [],
+      "comparability_warning": "No aggregate is invented; reproduce released scorer."
+    },
+    {
+      "benchmark_id": "MUSICGROUNDINGBENCH-2026",
+      "title": "MusicGroundingBench",
+      "published_on": "2026-08-30",
+      "canonical_url": "https://arxiv.org/abs/2608.29480",
+      "task_family": "symbolic_to_audio_temporal_grounding",
+      "protocol_notes": "Controlled piano MIDI rendered to audio with exact symbolic alignment; note and two-bar region tasks.",
+      "metrics": [],
+      "comparability_warning": "Synthetic alignment is not real-performer generalization."
+    },
+    {
+      "benchmark_id": "SAM-AUDIO-ICML-2026",
+      "title": "SAM Audio: Segment Anything in Audio",
+      "published_on": "2026-07-06",
+      "canonical_url": "https://proceedings.mlr.press/v306/shi26u.html",
+      "task_family": "general_audio_source_separation",
+      "protocol_notes": "Foundation model with unified text, visual and temporal-span prompting for general audio source separation across speech, music and environmental audio. The paper reports results across a diverse benchmark suite and introduces a human-labeled real-world separation benchmark with a reference-free judge. Preserve each task-specific native protocol.",
+      "metrics": [],
+      "comparability_warning": "This is a flexible general audio separation comparator, not directly comparable to music-only 12-instrument cSDR or downstream musical-claim transfer."
+    },
+    {
+      "benchmark_id": "DEFORMER-12-STEM-2026",
+      "title": "DeFormer: Latent-Based Music Source Separation Beyond Four Stems",
+      "published_on": "2026-12-16",
+      "canonical_url": "https://arxiv.org/abs/2612.27220",
+      "task_family": "music_source_separation_12_targets",
+      "protocol_notes": "Separates a stereo music mixture into 12 instrument-group tracks. The reported 6.59 dB mean cSDR is over the paper's 12 targets; the +1.06 dB comparison is against the closest of four baselines retrained at the same target count. The paper also reports expert-listener comparisons for general audio quality and adjacent-source bleed.",
+      "metrics": [
+        {
+          "metric_id": "held_out_mean_cSDR_12_targets",
+          "value": 6.59,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Mean cSDR across 12 instrument-group targets on the paper's held-out set."
+        },
+        {
+          "metric_id": "cSDR_lead_over_closest_retrained_baseline",
+          "value": 1.06,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Lead over the closest of four baselines retrained at the same 12-target count; not a comparison to every published separator."
+        }
+      ],
+      "comparability_warning": "Compare only with the same 12 target definitions, source split, stem alignment, cSDR implementation and evaluation rules. cSDR does not establish downstream musical property correctness or source identifiability."
+    },
+    {
+      "benchmark_id": "AUDIO-COMPASS-2026",
+      "title": "Audio-Compass: Reference-free Component-wise Evaluator for Audio-Text Semantic Alignment",
+      "published_on": "2026-12-15",
+      "canonical_url": "https://arxiv.org/abs/2612.26688",
+      "task_family": "audio_text_evaluator_componentwise",
+      "protocol_notes": "A 30B reference-free audio judge trained on component-wise caption comparisons. Reports separate sound-event, source, acoustic-attribute and temporal-relation judgments. Its Compass-Hallucination task tests pairwise error discrimination; the benchmark has synthetic-reference supervision and should be evaluated for judge bias and cross-model transfer.",
+      "metrics": [
+        {
+          "metric_id": "compass_hallucination_acoustic_attribute_pairwise_accuracy",
+          "value": 81.25,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Reported reference-free evaluator accuracy for acoustic-attribute error pairs with FLEUR smoothing."
+        },
+        {
+          "metric_id": "compass_hallucination_temporal_relation_pairwise_accuracy",
+          "value": 79.93,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Reported reference-free evaluator accuracy for temporal-relation error pairs with FLEUR smoothing."
+        },
+        {
+          "metric_id": "compass_hallucination_macro_pairwise_accuracy",
+          "value": 87.27,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Reported macro-average across sound event, source, acoustic attribute and temporal relation categories."
+        }
+      ],
+      "comparability_warning": "This is an evaluator/judge benchmark, not direct model understanding accuracy or a musical source-separation score. Validate judge bias against independent musician labels and non-LLM reference evidence."
+    }
+  ],
+  "product_capability_comparators": [
+    {
+      "product_id": "GOOGLE-LYRIA-4",
+      "product_name": "Lyria 4",
+      "publisher": "Google DeepMind",
+      "announced_on": "2026-12-15",
+      "canonical_url": "https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/",
+      "capabilities": [
+        "audio_reference_conditioning",
+        "hummed_melody_to_instrument",
+        "timestamped_song_plan",
+        "section_level_editing",
+        "stem_replacement",
+        "lyric_rewrite_and_translation",
+        "generation_up_to_five_minutes"
+      ],
+      "score_comparability": "not_a_benchmark_score"
+    },
+    {
+      "product_id": "SUNO-STUDIO-2",
+      "product_name": "Suno Studio 2.0",
+      "publisher": "Suno",
+      "announced_on": "2026-11-23",
+      "canonical_url": "https://help.suno.com/en/articles/13670529",
+      "capabilities": [
+        "midi_import_and_editing",
+        "timeline_automation",
+        "effects_and_synthesis",
+        "custom_plugins",
+        "stem_export"
+      ],
+      "score_comparability": "not_a_benchmark_score"
+    }
+  ]
+}

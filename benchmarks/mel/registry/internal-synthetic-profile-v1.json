@@ -1,0 +1,21 @@
+{
+  "schema_version":"mel-music-benchmark-profile-v1",
+  "benchmark_id":"MEL-REGISTRY-SYNTHETIC-REFERENCE",
+  "benchmark_version":"1.0.0",
+  "profile_id":"internal-synthetic-profile-v1",
+  "protocol_class":"internal_synthetic",
+  "source":{"title":"Internal synthetic registry fixture","canonical_url":null,"published_on":null,"retrieved_on":"2026-12-18"},
+  "dataset":{
+    "dataset_id":"MEL-REGISTRY-INTERNAL-FIXTURE","dataset_version":"1.0.0","split_id":"development",
+    "split_sha256":"1111111111111111111111111111111111111111111111111111111111111111",
+    "rights":{"status":"internal_synthetic_only","permitted_purposes":["internal_fixture_validation"],"manifest_sha256":"2222222222222222222222222222222222222222222222222222222222222222"}
+  },
+  "scorer":{"scorer_id":"melothaea-synthetic-property-scorer","scorer_version":"1.0.0","implementation_sha256":"3333333333333333333333333333333333333333333333333333333333333333"},
+  "metrics":[
+    {"metric_id":"paired_property_accuracy","definition":"Correct property-level classifications divided by all frozen synthetic pairs.","unit":"proportion","direction":"higher_is_better","denominator":"all_frozen_pairs_including_abstentions_as_uncovered","official_native_metric":false,"native_metric_name":null},
+    {"metric_id":"false_stay_flip_rate","definition":"True STAY pairs incorrectly classified as target-property changes.","unit":"proportion","direction":"lower_is_better","denominator":"all_truth_labeled_stay_pairs","official_native_metric":false,"native_metric_name":null}
+  ],
+  "budget":{"max_model_calls":1,"max_tool_calls":0,"max_retry_calls":0,"max_input_audio_ms":30000,"max_output_tokens":512,"max_wall_time_ms":30000},
+  "comparison":{"mode":"matched_capability_budget","preprocessing_sha256":"5555555555555555555555555555555555555555555555555555555555555555","prompt_policy_sha256":"6666666666666666666666666666666666666666666666666666666666666666","retry_policy_sha256":"7777777777777777777777777777777777777777777777777777777777777777"},
+  "claim_ceiling":{"allowed_claims":["Registry parser and validator accept this frozen synthetic profile.","Missing and over-budget observations remain distinct validation failures."],"prohibited_claims":["This synthetic fixture demonstrates music understanding or SOTA performance.","This fixture grants rights to use external recordings."]}
+}
