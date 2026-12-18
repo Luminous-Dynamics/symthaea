@@ -1,0 +1,275 @@
+{
+  "schema_version": "topo_adapt_interrupted_coordination_protocol_v0_1",
+  "description": "Finite link-window protocol over rollout-closed candidate/fallback policy profiles.",
+  "candidate_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18",
+  "fallback_sha256": "06ab1a743a94b159f4791860b6541f78d3060318c03ca9c1247f888678dc0c28",
+  "traces": [
+    {
+      "id": "all_acknowledged_in_window",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "installed_agents": [
+          "A",
+          "B",
+          "C"
+        ],
+        "acknowledged_agents": [
+          "A",
+          "B",
+          "C"
+        ],
+        "fully_confirmed": true,
+        "unsafe_transition_count": 0,
+        "minimum_progress_units": 2
+      }
+    },
+    {
+      "id": "all_installed_acknowledgements_lost",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_LOST",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_LOST",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_LOST",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "installed_agents": [
+          "A",
+          "B",
+          "C"
+        ],
+        "acknowledged_agents": [],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "minimum_progress_units": 2
+      }
+    },
+    {
+      "id": "one_install_then_partition",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_LOST",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "installed_agents": [
+          "A"
+        ],
+        "acknowledged_agents": [],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "minimum_progress_units": 1
+      }
+    },
+    {
+      "id": "restart_reverts_installed_agent",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "B",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "C",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "RESTART",
+          "agent": "B"
+        },
+        {
+          "kind": "LINK_DOWN"
+        }
+      ],
+      "expected": {
+        "status": "COMPLETE",
+        "installed_agents": [
+          "A",
+          "C"
+        ],
+        "acknowledged_agents": [
+          "A",
+          "C"
+        ],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "minimum_progress_units": 1
+      }
+    },
+    {
+      "id": "stale_ack_rejected",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "profile_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "installed_agents": [
+          "A"
+        ],
+        "acknowledged_agents": [],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "rejection_reason": "stale_or_mismatched_profile_ack"
+      }
+    },
+    {
+      "id": "install_while_link_down_rejected",
+      "events": [
+        {
+          "kind": "INSTALL",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "installed_agents": [],
+        "acknowledged_agents": [],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "rejection_reason": "install_requires_link_up"
+      }
+    },
+    {
+      "id": "ack_before_install_rejected",
+      "events": [
+        {
+          "kind": "LINK_UP"
+        },
+        {
+          "kind": "ACK_RECEIVED",
+          "agent": "A",
+          "profile_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+        }
+      ],
+      "expected": {
+        "status": "REJECTED_EVENT",
+        "installed_agents": [],
+        "acknowledged_agents": [],
+        "fully_confirmed": false,
+        "unsafe_transition_count": 0,
+        "rejection_reason": "ack_for_not_installed_agent"
+      }
+    }
+  ]
+}
