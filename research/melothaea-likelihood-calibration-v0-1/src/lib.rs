@@ -49,12 +49,20 @@ pub struct DecisionTrialV1 {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ActionOutcomeSpaceV1 {
+    pub action_id: String,
+    /// Authoritative, complete, sorted outcome vocabulary from the frozen action catalogue.
+    pub outcome_ids: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct CalibrationRequestV1 {
     pub model_sha256: String,
     pub action_catalog_sha256: String,
     pub calibration_manifest_sha256: String,
     pub evaluation_manifest_sha256: String,
     pub calibration_source_master_ids: Vec<String>,
+    pub action_outcome_spaces: Vec<ActionOutcomeSpaceV1>,
     pub minimum_stratum_samples: usize,
     pub top_label_ece_bins: usize,
     pub forecasts: Vec<LikelihoodForecastV1>,
@@ -204,8 +212,30 @@ fn validate_request(request: &CalibrationRequestV1) -> Result<(), CalibrationErr
         }
     }
 
+    if request.calibration_source_master_ids.is_empty() {
+        return Err(CalibrationError::InvalidRequest("calibration source-master manifest must be non-empty"));
+    }
+
     let mut sample_ids = BTreeSet::new();
     let mut action_supports: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
+    for action in &request.action_outcome_spaces {
+        if !valid_id(&action.action_id) || action.outcome_ids.is_empty()
+            || action.outcome_ids.len() > MAX_OUTCOMES
+            || action.outcome_ids.iter().any(|id| !valid_id(id))
+            || action.outcome_ids.windows(2).any(|pair| pair[0] >= pair[1])
+        {
+            return Err(CalibrationError::InvalidOutcomeSupport);
+        }
+        let values: Vec<&str> = action.outcome_ids.iter().map(String::as_str).collect();
+        if action_supports.insert(action.action_id.as_str(), values).is_some() {
+            return Err(CalibrationError::DuplicateIdentifier("action outcome space"));
+        }
+    }
+    if action_supports.is_empty() {
+        return Err(CalibrationError::InvalidRequest("action outcome catalogue must be non-empty"));
+    }
+
+    let mut seen_action_ids = BTreeSet::new();
     let mut strata = BTreeSet::new();
     let mut forecast_sources: BTreeMap<(&str, &str, &str), &str> = BTreeMap::new();
 
@@ -252,13 +282,13 @@ fn validate_request(request: &CalibrationRequestV1) -> Result<(), CalibrationErr
             return Err(CalibrationError::UnknownObservedOutcome);
         }
 
-        match action_supports.get(forecast.action_id.as_str()) {
-            Some(expected) if expected.as_slice() != ids.as_slice() => {
-                return Err(CalibrationError::InvalidOutcomeSupport);
-            }
-            Some(_) => {}
-            None => { action_supports.insert(forecast.action_id.as_str(), ids); }
+        let Some(expected) = action_supports.get(forecast.action_id.as_str()) else {
+            return Err(CalibrationError::InvalidOutcomeSupport);
+        };
+        if expected.as_slice() != ids.as_slice() {
+            return Err(CalibrationError::InvalidOutcomeSupport);
         }
+        seen_action_ids.insert(forecast.action_id.as_str());
 
         let key = (forecast.sample_id.as_str(), forecast.action_id.as_str(), forecast.hypothesis_id.as_str());
         forecast_sources.insert(key, forecast.source_master_id.as_str());
@@ -269,6 +299,9 @@ fn validate_request(request: &CalibrationRequestV1) -> Result<(), CalibrationErr
         });
     }
 
+    if seen_action_ids.len() != action_supports.len() {
+        return Err(CalibrationError::InvalidOutcomeSupport);
+    }
     if strata.len() > MAX_STRATA {
         return Err(CalibrationError::TooManyItems("calibration strata"));
     }
@@ -502,8 +535,9 @@ pub fn evaluate_likelihood_calibration(
 #[cfg(test)]
 mod tests {
     use super::{
-        CalibrationError, CalibrationRequestV1, CalibrationStatusV1, DecisionTrialV1,
-        LikelihoodForecastV1, OutcomeProbabilityV1, evaluate_likelihood_calibration,
+        ActionOutcomeSpaceV1, CalibrationError, CalibrationRequestV1, CalibrationStatusV1,
+        DecisionTrialV1, LikelihoodForecastV1, OutcomeProbabilityV1,
+        evaluate_likelihood_calibration,
     };
 
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -532,6 +566,10 @@ mod tests {
             calibration_manifest_sha256: A.to_owned(),
             evaluation_manifest_sha256: B.to_owned(),
             calibration_source_master_ids: vec!["training-master".to_owned()],
+            action_outcome_spaces: vec![ActionOutcomeSpaceV1 {
+                action_id: "window".to_owned(),
+                outcome_ids: vec!["negative".to_owned(), "positive".to_owned()],
+            }],
             minimum_stratum_samples: 2,
             top_label_ece_bins: 5,
             forecasts,
@@ -598,7 +636,7 @@ mod tests {
             row("s1", "m1", "window", "event", "room-a", 0.8, "positive"),
         ]);
         input.forecasts[0].outcomes.pop();
-        assert_eq!(evaluate_likelihood_calibration(&input), Err(CalibrationError::UnknownObservedOutcome));
+        assert_eq!(evaluate_likelihood_calibration(&input), Err(CalibrationError::InvalidOutcomeSupport));
     }
 
     #[test]
