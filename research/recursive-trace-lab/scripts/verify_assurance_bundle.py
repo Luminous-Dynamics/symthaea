@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""Verify one bundle linking kernel reachability, exact TV and finite-sample TV receipts."""
+from __future__ import annotations
+import argparse, hashlib, importlib.util, json
+from pathlib import Path
+
+HERE=Path(__file__).resolve().parent
+def load(name,path):
+    spec=importlib.util.spec_from_file_location(name,HERE/path)
+    mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod); return mod
+reach=load("rtl_reach","verify_reachable_source_manifest.py")
+exact=load("rtl_exact","verify_exact_tv_receipts.py")
+weiss=load("rtl_weiss","verify_weissman_tv_receipt.py")
+
+class BundleError(ValueError): pass
+def need(ok,msg):
+    if not ok: raise BundleError(msg)
+def canon(obj): return json.dumps(obj,sort_keys=True,separators=(",",":")).encode()
+
+def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
+    need(hashlib.sha256(raw_bundle).hexdigest()==expected_bundle_sha256,"bundle SHA-256 mismatch")
+    k=bundle.get("kernel"); need(isinstance(k,dict) and isinstance(k.get("manifest"),dict),"missing kernel manifest")
+    km=k["manifest"]; kr=canon(km)
+    derived=reach.verify(km,kr,k["expected_sha256"],k["expected_kernel_digest"],
+      k["expected_source_scope_digest"],k.get("declared_source_ids"),k.get("allow_conservative_superset",False))
+    scope=derived["source_scope_digest"]; pair=bundle.get("operator_pair_digest")
+    need(isinstance(pair,str) and pair,"missing operator-pair digest")
+    checks={"kernel_reachability":derived}
+    e=bundle.get("exact_tv")
+    if e is not None:
+        rec=e.get("receipt"); need(isinstance(rec,dict),"missing exact-TV receipt")
+        need(rec.get("pair_digest")==pair,"exact-TV receipt pair differs from bundle pair")
+        checks["exact_tv"]=exact.verify(rec,canon(rec),e["expected_sha256"],pair,scope,
+          e["expected_from_law_digest"],e["expected_to_law_digest"],e["maximum_radius"])
+    w=bundle.get("weissman")
+    if w is not None:
+        rec=w.get("receipt"); need(isinstance(rec,dict),"missing Weissman receipt")
+        need(rec.get("pair_digest")==pair,"Weissman receipt pair differs from bundle pair")
+        checks["weissman"]=weiss.verify(rec,canon(rec),w["expected_sha256"],pair,scope,
+          w["family_id"],w["candidate_set_digest"],w["selected_pair_digest"],
+          w["family_alpha"],w["family_size"],w["declared_radius"])
+    need(e is not None or w is not None,"bundle must contain at least one TV receipt")
+    return {"status":"PASS","bundle_sha256":expected_bundle_sha256,"operator_pair_digest":pair,
+      "source_scope_digest":scope,"reachable_state_ids":derived["reachable_state_ids"],
+      "receipt_checks":checks}
+
+def fixture():
+    km=reach.fixture(); ids=["s0","s1","s2","s3"]; scope=reach.source_scope_digest(ids)
+    raw=canon(km)
+    kernel={"manifest":km,"expected_sha256":hashlib.sha256(raw).hexdigest(),
+      "expected_kernel_digest":reach.kernel_digest(km["state_ids"],km["initial_state_ids"],km["rows"]),
+      "expected_source_scope_digest":scope,"declared_source_ids":ids}
+    rows=[{"source_state":s,"from_law":{"GOAL@2":"4/5","FAIL@3":"1/10","NEVER":"1/10"},
+      "to_law":{"GOAL@2":"3/4","FAIL@3":"1/10","NEVER":"3/20"}} for s in ids]
+    p=exact.law_digest(ids,rows,"from_law"); q=exact.law_digest(ids,rows,"to_law")
+    er={"version":exact.VERSION,"metric":"total_variation","scope_mode":exact.SCOPE,"pair_digest":"pair-bundle",
+      "source_scope_digest":scope,"source_state_ids":ids,"from_law_digest":p,"to_law_digest":q,"rows":rows}
+    eraw=canon(er); exact_block={"receipt":er,"expected_sha256":hashlib.sha256(eraw).hexdigest(),
+      "expected_from_law_digest":p,"expected_to_law_digest":q,"maximum_radius":"1/20"}
+    outcomes=["GOAL@2","FAIL@3","NEVER"]
+    sr={"version":weiss.VERSION,"metric":"total_variation","scope_mode":weiss.SCOPE,
+      "sampling_assumption":weiss.SAMPLING,"pair_digest":"pair-bundle","selected_pair_digest":"pair-bundle",
+      "candidate_set_digest":"candidates-1","family_id":"family-1","family_alpha":"0.05","family_size":16,
+      "source_scope_digest":scope,"source_state_ids":ids,"outcome_ids":outcomes,
+      "rows":[{"source_state":s,"counts":{"GOAL@2":320,"FAIL@3":40,"NEVER":40}} for s in ids]}
+    srraw=canon(sr); rho=weiss.radius(400,3,16,.05)
+    wb={"receipt":sr,"expected_sha256":hashlib.sha256(srraw).hexdigest(),"family_id":"family-1",
+      "candidate_set_digest":"candidates-1","selected_pair_digest":"pair-bundle","family_alpha":"0.05",
+      "family_size":16,"declared_radius":str(rho+1e-8)}
+    return {"operator_pair_digest":"pair-bundle","kernel":kernel,"exact_tv":exact_block,"weissman":wb}
+
+def self_test():
+    good=fixture(); raw=canon(good); sha=hashlib.sha256(raw).hexdigest()
+    out=verify_bundle(good,sha,raw)
+    need(out["status"]=="PASS" and "exact_tv" in out["receipt_checks"] and "weissman" in out["receipt_checks"],
+      "integrated positive fixture failed")
+    print("PASS integrated reachability + exact Fraction TV + Weissman receipt bundle")
+    cases=[
+      ("bundle-hash",lambda x:None,"bundle SHA-256"),
+      ("omitted-reachable",lambda x:(x["kernel"].update(declared_source_ids=["s0"]),x["kernel"].update(allow_conservative_superset=True)),"omits reachable"),
+      ("exact-scope",lambda x:x["exact_tv"]["receipt"].update(source_scope_digest="wrong"),"source-state manifest"),
+      ("exact-pair",lambda x:x["exact_tv"]["receipt"].update(pair_digest="wrong"),"pair differs"),
+      ("stat-pair",lambda x:x["weissman"]["receipt"].update(pair_digest="wrong"),"pair differs"),
+      ("stat-sampling",lambda x:x["weissman"]["receipt"].update(sampling_assumption="dependent"),"conditionally i.i.d."),
+      ("stat-selection",lambda x:x["weissman"]["receipt"].update(candidate_set_digest="wrong"),"candidate set digest"),
+      ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"at least one TV receipt")]
+    for name,mutate,fragment in cases:
+        obj=json.loads(json.dumps(good)); mutate(obj)
+        for key in ("exact_tv","weissman"):
+            if key in obj: obj[key]["expected_sha256"]=hashlib.sha256(canon(obj[key]["receipt"])).hexdigest()
+        raw2=canon(obj); supplied="0"*64 if name=="bundle-hash" else hashlib.sha256(raw2).hexdigest()
+        try: verify_bundle(obj,supplied,raw2)
+        except (BundleError,reach.ManifestError,exact.ReceiptError,weiss.ReceiptError,KeyError) as exc:
+            need(fragment in str(exc),f"{name}: wrong rejection {exc}")
+        else: raise AssertionError(f"accepted invalid bundle: {name}")
+        print("PASS reject "+name)
+    print(f"PASS {len(cases)} integrated negative controls")
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument("--bundle",type=Path); p.add_argument("--expected-bundle-sha256")
+    a=p.parse_args()
+    if not a.bundle: self_test(); return
+    need(a.expected_bundle_sha256,"--expected-bundle-sha256 is required")
+    raw=a.bundle.read_bytes()
+    print(json.dumps(verify_bundle(json.loads(raw),a.expected_bundle_sha256,raw),indent=2))
+if __name__=="__main__": main()
