@@ -4,8 +4,8 @@
 //! The production crate is used only at the differential-test boundary.
 
 use symthaea_gamebench::{
-    Action, HiddenAction, HiddenMechanicsObservation, HiddenMechanicsState, Position,
-    SwitchEffect, TerminalStatus,
+    Action, HiddenAction, HiddenMechanicsObservation, HiddenMechanicsState,
+    HiddenMechanicsTransition, Position, SwitchEffect, TerminalStatus,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,8 +59,13 @@ impl ReferenceWorld {
         })
     }
 
-    pub const fn state(&self) -> ReferenceState { self.state }
-    pub const fn status(&self) -> TerminalStatus { self.status }
+    pub const fn state(&self) -> ReferenceState {
+        self.state
+    }
+
+    pub const fn status(&self) -> TerminalStatus {
+        self.status
+    }
 
     pub const fn observe(&self) -> HiddenMechanicsObservation {
         HiddenMechanicsObservation {
@@ -98,10 +103,10 @@ impl ReferenceWorld {
             HiddenAction::Move(direction) => {
                 if let Some(next) = destination(self.state.position, direction) {
                     let inside = next.x < 3 && next.y < 2;
-                    let closed_north =
-                        next == Position::new(1, 0) && !self.state.north_gate_open;
-                    let closed_east =
-                        next == Position::new(2, 1) && !self.state.east_gate_open;
+                    let closed_north = next == Position::new(1, 0)
+                        && !self.state.north_gate_open;
+                    let closed_east = next == Position::new(2, 1)
+                        && !self.state.east_gate_open;
                     if inside && !closed_north && !closed_east {
                         self.state.position = next;
                         moved = true;
@@ -138,12 +143,25 @@ fn destination(position: Position, action: Action) -> Option<Position> {
     }
 }
 
+#[cfg(test)]
 fn state_matches(actual: HiddenMechanicsState, expected: ReferenceState) -> bool {
     actual.position == expected.position
         && actual.north_gate_open == expected.north_gate_open
         && actual.east_gate_open == expected.east_gate_open
         && actual.switch_used == expected.switch_used
         && actual.elapsed_actions == expected.elapsed_actions
+}
+
+#[cfg(test)]
+fn transition_matches(
+    actual: HiddenMechanicsTransition,
+    expected: ReferenceTransition,
+) -> bool {
+    state_matches(actual.state, expected.state)
+        && actual.moved == expected.moved
+        && actual.rule_intervened == expected.rule_intervened
+        && actual.status == expected.status
+        && actual.observation == expected.observation
 }
 
 #[cfg(test)]
@@ -173,11 +191,7 @@ mod tests {
         for action in actions {
             match (real.step(*action), reference.step(*action)) {
                 (Ok(actual), Ok(expected)) => {
-                    assert!(state_matches(actual.state, expected.state));
-                    assert_eq!(actual.moved, expected.moved);
-                    assert_eq!(actual.rule_intervened, expected.rule_intervened);
-                    assert_eq!(actual.status, expected.status);
-                    assert_eq!(actual.observation, expected.observation);
+                    assert!(transition_matches(actual, expected));
                     assert_eq!(real.observe(), expected.observation);
                 }
                 (
@@ -185,7 +199,8 @@ mod tests {
                     Err(ReferenceError::AlreadyTerminal(b)),
                 ) => assert_eq!(a, b),
                 (actual, expected) => panic!(
-                    "F6 mismatch: {effect:?}, budget {budget}, action {action:?}: {actual:?} vs {expected:?}"
+                    "F6 mismatch: {effect:?}, budget {budget}, action {action:?}: \
+                     {actual:?} vs {expected:?}"
                 ),
             }
         }
@@ -236,16 +251,15 @@ mod tests {
             HiddenAction::Move(Action::East),
             HiddenAction::Move(Action::North),
         ] {
-            let actual = real.step(action).expect("production step");
+            let actual = real.step(action).expest("production step");
             let expected = reference.step(action).expect("reference step");
-            assert!(state_matches(actual.state, expected.state));
-            assert_eq!(actual.status, expected.status);
+            assert!(transition_matches(actual, expected));
         }
         assert_eq!(real.status(), TerminalStatus::Success);
     }
 
     #[test]
-    fn reference_rejects_zero_budget_and_mutated_fields_change_result() {
+    fn reference_rejects_zero_budget_and_differential_mutations() {
         assert_eq!(
             ReferenceWorld::new(SwitchEffect::OpenNorthGate, 0),
             Err(ReferenceError::ZeroActionLimit)
@@ -254,11 +268,33 @@ mod tests {
             HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 0).err(),
             Some(HiddenMechanicsError::ZeroActionLimit)
         );
-        let mut world = ReferenceWorld::new(SwitchEffect::OpenNorthGate, 5).expect("world");
-        let expected = world.step(HiddenAction::UseSwitch).expect("switch");
-        let mut mutant = expected;
-        mutant.state.north_gate_open = false;
-        mutant.state.east_gate_open = true;
-        assert_ne!(mutant, expected);
+        let mut production =
+            HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 5).expect("production world");
+        let mut reference =
+            ReferenceWorld::new(SwitchEffect::OpenNorthGate, 5).expect("reference world");
+        let actual = production.step(HiddenAction::UseSwitch).expect("production switch");
+        let expected = reference.step(HiddenAction::UseSwitch).expect("reference switch");
+        assert!(transition_matches(actual, expected));
+
+        let mut wrong_gate = actual;
+        wrong_gate.state.north_gate_open = false;
+        wrong_gate.state.east_gate_open = true;
+        assert!(!transition_matches(wrong_gate, expected));
+
+        let mut wrong_cost = actual;
+        wrong_cost.state.elapsed_actions += 1;
+        assert!(!transition_matches(wrong_cost, expected));
+
+        let mut wrong_flag = actual;
+        wrong_flag.rule_intervened = false;
+        assert!(!transition_matches(wrong_flag, expected));
+
+        let mut wrong_observation = actual;
+        wrong_observation.observation.switch_available = true;
+        assert!(!transition_matches(wrong_observation, expected));
+
+        let mut wrong_terminal = actual;
+        wrong_terminal.status = TerminalStatus::ActionLimit;
+        assert!(!transition_matches(wrong_terminal, expected));
     }
 }
