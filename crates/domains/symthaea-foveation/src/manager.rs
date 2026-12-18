@@ -23,7 +23,7 @@ use crate::types::{
 };
 
 /// Prioritized request wrapper for the BinaryHeap (highest surprise first).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct PrioritizedRequest {
     grid_row: usize,
     grid_col: usize,
@@ -67,9 +67,7 @@ impl PartialOrd for PrioritizedRequest {
 
 impl Ord for PrioritizedRequest {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.surprise
-            .partial_cmp(&other.surprise)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        self.surprise.total_cmp(&other.surprise)
     }
 }
 
@@ -723,7 +721,7 @@ mod tests {
         };
         let request_b = PrioritizedRequest {
             source_id: "portal-B".into(),
-            ..request_a
+            ..request_a.clone()
         };
 
         let frame_a = mgr.frame_for_request(&request_a).unwrap();
