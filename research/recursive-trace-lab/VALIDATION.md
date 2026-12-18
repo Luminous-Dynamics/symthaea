@@ -518,7 +518,7 @@ This validates finite-graph BFS behavior over generated fixtures, including rand
 
 Added `scripts/verify_assurance_bundle.py` and `ASSURANCE_BUNDLE.md`. This orchestration layer derives the source scope from the finite kernel, propagates the same derived digest into the exact-TV and Weissman receipt verifiers, and requires the exact-TV and optional statistical receipts to bind a recomputed operator-pair digest derived from model, law, controller, schema, target, scope and clock identities. The outer bundle hash binds the model, receipts and their expected metadata.
 
-Local self-test: one positive full-chain fixture passes all three layers; 15 integrated negative controls reject stale bundle identity, omitted reachable states, receipt scope/pair mismatches, unsupported statistical sampling, candidate-set mismatch, and missing receipts. The verifier is now included in CI.
+Local self-test: one positive full-chain fixture passes all three layers; 17 integrated negative controls reject stale bundle identity, omitted reachable states, receipt scope/pair mismatches, unsupported statistical sampling, candidate-set mismatch, and missing receipts. The verifier is now included in CI.
 
 The outer bundle SHA must still be anchored by a trusted signed registry. Passing this fixture does not attest the underlying kernel as deployed, and it does not establish the Weissman sampling assumptions. The bundle orchestrator is reference assurance infrastructure; it is not yet the data-production path from live Symthaea execution.
 
@@ -551,3 +551,5 @@ The earlier Rust workflow run `50189861625` failed at compilation because `retur
 The assurance bundle now computes the operator-pair contract from the independently derived kernel digest, exact-TV law endpoints, controller digest/semantics, state schema, target-set and source-scope digests, clock identity/unit/origin, and explicit joint destination/duration/NEVER semantics. The caller must supply an identical contract and its domain-separated SHA-256; both exact and statistical receipts must bind to the computed value. The exact-TV receipt is now mandatory for establishing the true/approximate law endpoints. Two additional negative controls reject a forged pair digest and an altered clock contract, bringing the integrated suite to 15.
 
 This hardens the identity linkage but still does not authenticate the controller digest or prove that the matrix was produced by that controller. Those identities must be rooted in signed build provenance.
+
+The latest pair-contract self-test adds canonical key-order invariance and negative controls for stale true-law endpoint and wrong edge identity. The full integrated suite now has 17 invalid cases.
