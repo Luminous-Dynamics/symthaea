@@ -1,0 +1,107 @@
+name: MEL-HEAR-028 query-relative musical metamorphic contract
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/melothaea-query-metamorphic-v0-1/**"
+      - ".github/workflows/mel-hear-028-query-relative-metamorphic.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mel-hear-028-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  query-metamorphic-contract:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "MEL_HEAR_028_REVISION=$actual" >> "$GITHUB_ENV"
+
+      - name: Install pinned Rust
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+
+      - name: Generate isolated dependency lock
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        run: cargo generate-lockfile
+
+      - name: Record dependency lock and fixture identities
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        shell: bash
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/mel-hear-028-evidence"
+          mkdir -p "$evidence"
+          cp Cargo.lock "$evidence/Cargo.lock"
+          sha256sum Cargo.lock fixtures/known-answer-v0.1.json | tee "$evidence/source-identities.sha256"
+          printf 'revision=%s\n' "$MEL_HEAR_028_REVISION" > "$evidence/revision.txt"
+
+      - name: Check formatting
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        run: cargo fmt --all -- --check
+
+      - name: Run relation and mutation tests
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        run: cargo test --locked --all-targets
+
+      - name: Run strict Clippy
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Reproduce known-answer report
+        working-directory: research/melothaea-query-metamorphic-v0-1
+        run: cargo run --locked -- fixtures/known-answer-v0.1.json > "$RUNNER_TEMP/mel-hear-028-report.json"
+
+      - name: Validate input and report schemas
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check jsonschema==4.26.0
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          root = Path("research/melothaea-query-metamorphic-v0-1")
+          input_schema = json.loads((root / "schemas/input-v0.1.schema.json").read_text())
+          report_schema = json.loads((root / "schemas/report-v0.1.schema.json").read_text())
+          input_data = json.loads((root / "fixtures/known-answer-v0.1.json").read_text())
+          report_data = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "mel-hear-028-report.json".read_text())
+          Draft202012Validator.check_schema(input_schema)
+          Draft202012Validator.check_schema(report_schema)
+          Draft202012Validator(input_schema).validate(input_data)
+          Draft202012Validator(report_schema).validate(report_data)
+          assert report_data["case_count"] == 12
+          assert report_data["status_accuracy"] == 1.0
+          assert report_data["relation_accuracy"] == 1.0
+          assert report_data["equivariant_mapping_accuracy"] == 1.0
+          assert report_data["false_invariance_count"] == 0
+          assert report_data["false_in_domain_claim_count"] == 0
+          print("schemas=2; cases=12; exact_relations=PASS; evidence_receipts=PASS")
+          PY
+
+      - name: Upload exact-head evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: mel-hear-028-${{ github.event.pull_request.head.sha || github.sha }}
+          path: ${{ runner.temp }}/mel-hear-028-evidence/
+          if-no-files-found: error
+          retention-days: 90
