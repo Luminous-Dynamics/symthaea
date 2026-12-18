@@ -22,7 +22,7 @@ For every resource dimension j, worst-case resource use is:
 
     Cmax_j(pi) = max_omega c_omega,j
 
-The candidate is feasible only if every declared hard limit is satisfied on every enumerated path and the path set is complete. If a constrained resource is unmeasured, feasibility is unknown; a known breach establishes infeasibility. Failed, cancelled, rejected and partial attempts remain charged to the path on which they occurred.
+The candidate is feasible only if every declared hard limit is satisfied on every enumerated path and the path set is complete. If a constrained resource is unmeasured, feasibility is unknown; a known breach establishes infeasibility. Failed, cancelled, rejected and partial attempts remain charged to the path on which they occurred. If path completeness is not certified, expected terminal risk is also reported as unknown: normalization of a partial subset does not establish an exhaustive risk estimate.
 
 For v0.1, each terminal path is a sequential attempt history: wall time, CPU time, energy and human-review time are accumulated by checked sum; peak host/GPU memory is the maximum across attempts. Concurrent attempts require an independently measured composite path profile and are not represented by this sequential adapter.
 
