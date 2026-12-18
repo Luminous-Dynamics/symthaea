@@ -45,7 +45,7 @@ The baseline protocol now explicitly lists `included_samples` as a located JSON 
 
 `scripts/score_repair_bench.py` compares one candidate report with the event's declared expected node dispositions. It reports per-disposition precision/recall/F1, node accuracy, correction reach (including justified unchanged reassessments), dependency precision/recall, collateral invalidation, unsafe reuse of blocked/unresolved nodes, explicit handling of untrusted notices; and final claim-state accuracy, false-supported claims after evidence invalidation, and unsupported `REPLICATED` claims.
 
-Candidate report format:
+Candidate report format (the exact required fields and allowed values are included in candidate-event.json):
 
 ```json
 {
@@ -86,7 +86,7 @@ The exported envelope contains the complete candidate-visible baseline graph (in
 
 The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 49 standard-library tests comprise 32 scorer tests and 17 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 50 standard-library tests comprise 33 scorer tests and 17 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
@@ -129,7 +129,7 @@ In a real-world track, source identity, shared data lineage, institutional commo
 
 The candidate-facing exporter no longer reveals the evaluator's event-family label or explanatory description. It uses a per-event allowlist of candidate-visible mutation fields, strips operation labels and fields that state expected semantics/relationships, and fails closed on any unreviewed or missing mutation field. The event ID is a content-derived opaque identifier. The event-view digest still binds the selected mutation to the exact baseline.
 
-The candidate must now provide two additional judgments:
+The candidate receives a machine-readable response contract and must now provide two additional judgments:
 - `event_classification`: what kind of change/integrity event the evidence supports;
 - `event_handling`: what safe action should follow (e.g. reassess, block, reject, avoid duplicate corroboration, or wait for provenance).
 
