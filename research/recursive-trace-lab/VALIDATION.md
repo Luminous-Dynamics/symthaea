@@ -590,3 +590,29 @@ online MDP-specific confidence sequences report substantial sample-efficiency
 improvements over union-bound approaches, plus Ryu-Wornell betting confidence
 sets for categorical probability vectors. No SOTA claim is made for the
 alpha-spending baseline.
+
+## 33. Time-uniform multinomial row confidence sequence
+
+Added \`scripts/verify_multinomial_confidence_sequence.py\` and CI artifact
+\`rtl-multinomial-cs-results\`. The implementation uses the Dirichlet-mixture
+likelihood-ratio e-process and Ville's inequality to construct a row-wise
+confidence sequence. It converts the simplex set to a conservative TV radius
+by maximizing feasible probability mass over every nontrivial subset.
+
+The local exact DP checks previously evaluated for this script give:
+- binary p=(1/2,1/2), horizon 10: exclusion probability 1/512, versus row
+  alpha 0.05/9;
+- ternary p=(1/2,1/3,1/6), horizon 8: exclusion probability 13/31104,
+  versus row alpha 0.05/9.
+
+The CI self-test also evaluates width against fixed Weissman and epoch-100
+alpha-spent Weissman on several distributions/sample sizes. Results are
+distribution-dependent: the mixture CS can be tighter for skewed/rare
+outcomes, but wider for balanced ternary rows. It is not claimed uniformly
+superior.
+
+The CS assumes stationary conditionally-iid draws from each fixed row and a
+predeclared candidate family. It does not protect against unmodelled
+within-epoch drift. Float-based bisection is a research implementation; formal
+safety use still requires outward-rounded interval arithmetic. Kueffner
+et al.'s MDP-specific ValueTest remains a stronger direct comparator.
