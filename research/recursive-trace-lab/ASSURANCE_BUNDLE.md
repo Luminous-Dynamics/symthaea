@@ -24,3 +24,5 @@ The primary typed-composition gate does not yet invoke this bundle automatically
 ## Controller and clock provenance
 
 Kernel fragments now carry controller ID/digest/semantics, state schema, target-state IDs and clock identity/unit/origin. The verifier derives the model digest from the kernel and a target-set digest from the target IDs; it rejects inconsistent provenance. The example uses a fixture digest only. Production receipts still require a trusted build system to hash and attest the canonical controller/policy artifact and confirm that the supplied kernel came from that exact controller.
+
+The current Rust exporter adds caller-supplied controller ID/digest/semantics, state schema, clock identity and target states. The importer derives the model and target-set digests. The verifier checks these fields but cannot prove the controller digest corresponds to the transition matrix; signed build provenance must bind them.
