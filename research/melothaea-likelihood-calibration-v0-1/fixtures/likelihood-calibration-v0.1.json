@@ -1,0 +1,18 @@
+{
+  "model_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "action_catalog_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "calibration_manifest_sha256":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+  "evaluation_manifest_sha256":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+  "calibration_source_master_ids":["training-master-01","training-master-02"],
+  "minimum_stratum_samples":2,
+  "top_label_ece_bins":5,
+  "forecasts":[
+    {"sample_id":"heldout-001","source_master_id":"heldout-master-001","action_id":"context-window-v1","hypothesis_id":"event-present","environment_stratum":"piano-room-A","outcomes":[{"outcome_id":"not-detected","probability":0.2},{"outcome_id":"detected","probability":0.8}],"observed_outcome_id":"detected"},
+    {"sample_id":"heldout-002","source_master_id":"heldout-master-002","action_id":"context-window-v1","hypothesis_id":"event-present","environment_stratum":"piano-room-A","outcomes":[{"outcome_id":"not-detected","probability":0.8},{"outcome_id":"detected","probability":0.2}],"observed_outcome_id":"not-detected"},
+    {"sample_id":"heldout-003","source_master_id":"heldout-master-003","action_id":"stereo-probe-v1","hypothesis_id":"event-present","environment_stratum":"ensemble-room-B","outcomes":[{"outcome_id":"ambiguous","probability":0.4},{"outcome_id":"separated","probability":0.6}],"observed_outcome_id":"ambiguous"}
+  ],
+  "decision_trials":[
+    {"sample_id":"heldout-001","source_master_id":"heldout-master-001","action_id":"context-window-v1","hypothesis_id":"event-present","predicted_evsi":0.2,"baseline_realized_loss":1.0,"post_measurement_realized_loss":0.0},
+    {"sample_id":"heldout-002","source_master_id":"heldout-master-002","action_id":"context-window-v1","hypothesis_id":"event-present","predicted_evsi":0.2,"baseline_realized_loss":0.0,"post_measurement_realized_loss":1.0}
+  ]
+}
