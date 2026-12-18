@@ -50,7 +50,7 @@
           "value": 31.2,
           "unit": "percent",
           "evidence_status": "paper_reported",
-          "sample_size": 21,
+          "sample_size": null,
           "note": "Best reported mIoU among evaluated systems."
         },
         {
@@ -58,7 +58,7 @@
           "value": 21.5,
           "unit": "percent",
           "evidence_status": "paper_reported",
-          "sample_size": 21,
+          "sample_size": null,
           "note": "Best reported recall at IoU >=0.7."
         },
         {
@@ -123,7 +123,7 @@
           "value": 1.06,
           "unit": "dB",
           "evidence_status": "paper_reported",
-          "sample_size": 4,
+          "sample_size": null,
           "note": "Lead over the closest of four baselines retrained at the same 12-target count; not a comparison to every published separator."
         }
       ],
