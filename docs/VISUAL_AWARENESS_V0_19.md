@@ -16,7 +16,7 @@ A perception result therefore needs the identity of the capture source and its s
 - `source_id: String`: opaque stable identifier for the capture source.
 - `source_epoch: u64`: increment when the capture session is restarted, reauthorized, or loses continuity.
 
-The pair identifies a source generation. Do not use a user's personal name, file path, email address, or other sensitive identifier as `source_id`. Prefer a random opaque identifier scoped to the capture session.
+The pair identifies a source generation. Do not use a user's personal name, file path, email address, or other sensitive identifier as `source_id`. Prefer a random opaque identifier scoped to the stable source, and increment the epoch on restart/reauthorization. The manager limits source IDs to 256 bytes and tracks at most 16 stable source IDs.
 
 ### `CaptureFrameIdentity`
 
@@ -54,6 +54,19 @@ FoveationResult carries CaptureSourceIdentity + source frame/time
 
 The new API preserves the source/session identity through both stub and real ventral result constructors. The manager matches all four local key components before cropping. Reused frame IDs and timestamps from a different source or epoch do not alias.
 
+## Replay and ordering protection
+
+A bounded pixel history alone cannot detect a reused frame identity after the original pixels have been evicted. The manager now keeps a small high-water mark per stable source ID:
+
+- A new frame in the current epoch must have a strictly greater sequence number.
+- Its monotonic capture timestamp must be non-decreasing (equal timestamps are permitted if the sequence advances).
+- Advancing to a greater source epoch resets sequence/time high-water marks, allowing sequence counters to restart.
+- Frames from an older epoch, repeated sequence numbers, or backwards timestamps are rejected and counted.
+- The source registry is bounded to 16 stable source IDs; unknown additional IDs are rejected rather than growing memory without limit.
+- A repeated identical frame that is still retained is idempotent. Replaying an older retained frame does not rewind the active latest-frame pointer.
+
+This is an ordered-stream contract for the screen-vision bridge. Capture adapters that receive out-of-order frames must reorder them before feeding the cognitive stream, or deliver late events through a separate historical-event path. An out-of-order frame must not silently become the current perception state.
+
 ## Backwards compatibility
 
 - Existing `FoveationManager::on_frame(frame)` remains available and labels the source `legacy-unspecified`, epoch 0.
@@ -69,6 +82,9 @@ Legacy-generated sequence/time must never be represented as native capture timin
 - A restarted session epoch may reuse local frame identity without aliasing the earlier session.
 - Empty source IDs are rejected.
 - Capture identity survives a full FoveationManager → bounded priority queue → channel → stub ventral result path.
+- Replaying an evicted frame identity with altered pixels is rejected by the retained source high-water mark.
+- A newer source epoch permits sequence/time reset; older epochs and backwards sequences are rejected.
+- The source registry enforces a 16-source limit.
 - ScreenVisionBridge accepts explicit sequence/time and returns the same capture identity.
 - ScreenVisionBridge rejects empty source identity.
 
@@ -77,10 +93,10 @@ Legacy-generated sequence/time must never be represented as native capture timin
 ## Remaining limitations
 
 1. No actual XDG Desktop Portal / `xenia-capture` adapter is wired into ScreenVisionBridge yet. The method is ready for a caller that supplies genuine capture metadata.
-2. `source_id` is caller-provided and opaque; there is no capture-session registry or authenticated provenance authority in this increment.
+2. `source_id` is caller-provided and opaque; the manager keeps a bounded high-water registry but there is no authenticated provenance authority in this increment.
 3. A content digest is not yet computed by the capture adapter. The evaluator can check a digest, but the live pipeline does not yet carry one.
 4. Multi-source scheduling/arbitration (two monitors or windows updating concurrently) is not yet implemented. The current ScreenVisionBridge represents one active frame stream at a time.
-5. Monotonicity of sequence/timestamp within an epoch is a capture-adapter contract; this increment does not silently reorder or discard late observations.
+5. Sequence monotonicity and non-decreasing capture time within an epoch are enforced by the foveation source registry. Out-of-order observations are rejected from the live screen path; a future historical-event path must handle late evidence without rewinding current perception.
 6. The frame pixel-byte budget does not include transient crop buffers, result buffers, or model activations.
 7. AT-SPI remains a separate semantic observation channel. It should join the same application/window/capture-session identity at the adapter boundary; it is not input authority.
 
