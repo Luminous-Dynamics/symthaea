@@ -9,6 +9,7 @@ trace in the v0.1 two-stage fixture schema.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 from itertools import product
 from pathlib import Path
@@ -311,12 +312,21 @@ def verify_document(document: dict[str, Any]) -> list[dict[str, Any]]:
                              f"synthesis_cap_exhausted:{fixture['id']}:{protocol['id']}")
                     _require(synthesis_result["robust_viable"] == expected["synthesis_expected_robust_viable"],
                              f"synthesis_known_answer_mismatch:{fixture['id']}:{protocol['id']}")
+            synthesis_witness = (synthesis_result.get("witness")
+                                 if synthesis_result and synthesis_result.get("search_complete") else None)
+            witness_digest = None
+            if synthesis_witness is not None:
+                canonical_witness = json.dumps(synthesis_witness, sort_keys=True, separators=(",", ":"))
+                witness_digest = hashlib.sha256(canonical_witness.encode("utf-8")).hexdigest()
             results.append({"fixture": fixture["id"], "protocol": protocol["id"],
                             "expected_viable": expected["robust_viable"],
                             "actual_viable": actual["robust_viable"],
                             "synthesized_viable": (synthesis_result["robust_viable"] if synthesis_result and synthesis_result["search_complete"] else None),
                             "synthesis_disposition": (synthesis_result["disposition"] if synthesis_result else None),
                             "synthesis_candidates_examined": (synthesis_result["candidates_examined"] if synthesis_result else None),
+                            "synthesis_witness": synthesis_witness,
+                            "synthesis_witness_sha256": witness_digest,
+                            "synthesis_verification": (synthesis_result.get("verification") if synthesis_result else None),
                             "policy_input_valid": actual["policy_input_valid"],
                             "match": True})
     return results
