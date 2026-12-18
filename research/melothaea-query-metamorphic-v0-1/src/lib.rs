@@ -433,6 +433,15 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
         match case.status {
             CaseStatus::Scored => {
                 scored_reference_count += 1;
+                match case.expected_relation {
+                    Some(RelationKind::Invariant) => invariant_reference_count += 1,
+                    Some(RelationKind::Equivariant) => {
+                        equivariant_reference_count += 1;
+                        mapping_correct = Some(false);
+                    }
+                    Some(RelationKind::NonInvariant) => non_invariant_reference_count += 1,
+                    None => {}
+                }
                 if evidence_qualified {
                     evidence_bound_scored_count += 1;
                 }
@@ -453,7 +462,6 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
                     }
                     match case.expected_relation {
                         Some(RelationKind::Invariant) => {
-                            invariant_reference_count += 1;
                             if relation_correct {
                                 invariant_correct_count += 1;
                             }
@@ -464,7 +472,6 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
                             }
                         }
                         Some(RelationKind::NonInvariant) => {
-                            non_invariant_reference_count += 1;
                             if relation_correct {
                                 non_invariant_correct_count += 1;
                             }
@@ -491,7 +498,6 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
                     }
 
                     if case.expected_relation == Some(RelationKind::Equivariant) {
-                        equivariant_reference_count += 1;
                         let correct = evidence_qualified
                             && prediction.relation == Some(RelationKind::Equivariant)
                             && prediction.mapping == case.expected_mapping;
