@@ -767,3 +767,23 @@ uniform-certified selector and increases success per compute in this rare
 branch fixture. This is synthetic and depends on a low branch-entry rate.
 It does not show a new general occupancy theorem or beat the occupancy-aware
 model-based RL literature.
+
+## 28. General branching-state occupancy envelopes
+
+Added \`scripts/verify_branching_occupancy_composition.py\` and
+\`BRANCHING_OCCUPANCY_TV_COMPOSITION.md\`. This generalizes the scalar rare-stage
+example to arbitrary finite Markov graphs with multiple paths, cycles, and
+state-specific row errors.
+
+The bound is
+\`sum_t sum_s d_t^P(s) * epsilon(s)\`, where \(d_t^P\) is the reference
+occupancy and \(\epsilon(s)\) the local row-TV error. For estimated reference
+kernels, componentwise occupancy upper envelopes are propagated from the
+empirical row plus its simultaneous TV radius. The envelopes may be loose but
+remain conservative if all row certificates and the source-state manifest
+are valid.
+
+The exact-rational CI property oracle checks full trajectory-law TV on 2,000
+generated 2–4-state Markov kernels with horizons 1–4. Required comparisons:
+exact occupancy, conservative occupancy envelope, uniform bound, robust
+occupancy-measure LP and direct MDP-value confidence sequences.
