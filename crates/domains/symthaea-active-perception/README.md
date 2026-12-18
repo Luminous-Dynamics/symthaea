@@ -4,15 +4,24 @@ Deterministic policy baseline for choosing the next observation in Symthaea.
 
 ## Scope
 
-This crate ranks **one next observation** using predicted decision-relevant information gain per normalized resource cost. It can choose among screenshot refreshes, screen crops, AT-SPI reads, OCR, VLM calls, structured application-state reads, and terminal output.
+This crate ranks **one next observation** using either predicted information gain or predicted reduction in normalized decision loss, per weighted normalized resource cost. It can choose among screenshot refreshes, screen crops, AT-SPI reads, OCR, VLM calls, structured application-state reads, and terminal output.
+
+The two objectives answer different questions:
+
+- **Information gain:** which observation is expected to reduce uncertainty most?
+- **Decision-loss reduction:** which observation is expected to improve the pending decision most?
+
+The second objective can prefer an observation with less entropy reduction when it is materially more useful for the decision. Its estimate is still a policy prediction; the independent evaluator must score the realized task outcome and decision loss.
 
 Consent and scope are hard gates supplied by the permission-owning adapter. The policy cannot grant permissions, start capture, inject input, or execute actions.
 
 ## Policy
 
-Candidates are rejected when unavailable, not consented, out of scope, below the minimum expected information gain, or above any hard budget. Remaining candidates are ranked deterministically by:
+Candidates are rejected when unavailable, not consented, out of scope, below the selected objective's minimum value, or above any hard budget. Remaining candidates are ranked deterministically by:
 
-    expected_information_gain_bits / weighted_normalized_cost
+    selected_objective_value / weighted_normalized_cost
+
+When the objective is InformationGain, selected_objective_value is measured in predicted bits. When the objective is DecisionLossReduction, it is a predicted normalized reduction in expected decision loss in [0, 1].
 
 Ties use candidate ID. Only one observation is selected per cycle; after the observation is ingested, the caller updates its belief and recomputes the candidates. A missing selection means stop/abstain for the cycle.
 
