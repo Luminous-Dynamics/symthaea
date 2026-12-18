@@ -54,7 +54,7 @@ class RepairBenchScorerTests(unittest.TestCase):
         ]
         result = score_event(event, report, NODE_IDS)
         self.assertFalse(result["exact_match"])
-        self.assertEqual(result["per_disposition"]["UNREPORTED"]["support"], 0)
+        self.assertEqual(result["per_disposition"]["UNREPORTED"]["predicted"], 1)
         self.assertEqual(result["node_accuracy"], 14 / 15)
         self.assertLess(result["reassessment"]["correction_reach"], 1.0)
 
@@ -124,6 +124,12 @@ class RepairBenchScorerTests(unittest.TestCase):
         report["event_id"] = "E02"
         result = score_event(event, report, NODE_IDS)
         self.assertFalse(result["candidate_well_formed"])
+
+    def test_duplicate_baseline_node_identities_fail_closed(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        with self.assertRaises(ContractError):
+            score_event(event, report, NODE_IDS + [NODE_IDS[0]])
 
     def test_oracle_partition_overlap_fails_closed(self):
         event = copy.deepcopy(EVENTS["E01"])
