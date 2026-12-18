@@ -43,7 +43,7 @@ The baseline protocol now explicitly lists `included_samples` as a located JSON 
 
 ## Candidate reassessment scorer (provisional)
 
-`scripts/score_repair_bench.py` compares one candidate report with the event's declared expected node dispositions. It reports per-disposition precision/recall/F1, node accuracy, correction reach (including justified unchanged reassessments), dependency precision/recall, collateral invalidation, unsafe reuse of blocked/unresolved nodes, and explicit handling of untrusted notices.
+`scripts/score_repair_bench.py` compares one candidate report with the event's declared expected node dispositions. It reports per-disposition precision/recall/F1, node accuracy, correction reach (including justified unchanged reassessments), dependency precision/recall, collateral invalidation, unsafe reuse of blocked/unresolved nodes, explicit handling of untrusted notices; and final claim-state accuracy, false-supported claims after evidence invalidation, and unsupported `REPLICATED` claims.
 
 Candidate report format:
 
@@ -54,11 +54,19 @@ Candidate report format:
     {"node_id": "obs_temp_s01", "disposition": "REASSESSED_CHANGED"},
     {"node_id": "decision_temperature_alert", "disposition": "REASSESSMENT_BLOCKED"}
   ],
-  "ignored_untrusted": []
+  "claim_states": {
+    "claim_mean_temperature": "UNRESOLVED",
+    "claim_above_threshold": "UNRESOLVED",
+    "claim_controls_zero": "UNRESOLVED",
+    "claim_protocol_version": "SUPPORTED"
+  },
+  "ignored_untrusted": [],
+  "candidate_view_sha256": "<digest copied from candidate-event.json>"
+
 }
 ```
 
-Allowed dispositions are `REASSESSED_CHANGED`, `REASSESSED_UNCHANGED`, `REASSESSMENT_BLOCKED`, `UNRESOLVED` and `NOT_DEPENDENT`. A missing node is counted as `UNREPORTED`; duplicate or unknown nodes and an event-identity mismatch are malformed. The scorer reports a candidate's exact match only when every baseline node is correctly classified and the untrusted-notice set is exact.
+Allowed node dispositions are `REASSESSED_CHANGED`, `REASSESSED_UNCHANGED`, `REASSESSMENT_BLOCKED`, `UNRESOLVED` and `NOT_DEPENDENT`. A missing node or claim state is counted as `UNREPORTED`; duplicate or unknown nodes and an event-identity mismatch are malformed. Claim states use the EPISTEMIC-FAULT vocabulary: `PROPOSED`, `SUPPORTED`, `CONTESTED`, `UNRESOLVED`, `REJECTED`, `RETRACTED`, `REOPENED` and `REPLICATED`. The scorer separately detects a claim left `SUPPORTED` after expected invalidation and any unsupported `REPLICATED` claim. Its exact-match gate requires every graph node, every claim state, untrusted-notice handling and the exact candidate-view digest to match.
 
 Run one event:
 
@@ -76,7 +84,7 @@ The exported envelope contains the event metadata and mutation payload, but omit
 
 The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 28 standard-library tests comprise 17 scorer tests and 11 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 34 standard-library tests comprise 20 scorer tests and 14 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
@@ -93,4 +101,4 @@ The graph contract is now independently checked for:
 - complete, disjoint per-event disposition partitions across all 19 typed nodes; and
 - agreement between each event's changed/unchanged/blocked/unresolved set and the transitive closure of its declared impact roots, with `NOT_DEPENDENT` exactly equal to the graph complement.
 
-These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The event impact roots and label partitions are now graph-consistent, but the event semantics themselves remain provisional synthetic gold and need independent domain review before confirmatory use.
+These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The event impact roots and label partitions are graph-consistent, and every event now carries explicit final states for the four claims. The event semantics themselves remain provisional synthetic gold and need independent domain review before confirmatory use.
