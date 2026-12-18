@@ -299,6 +299,8 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
                 "frequency_hz": role_frequency[role],
                 "sample_rate_hz": SAMPLE_RATE,
                 "output_set_id": "MEL025-12TARGET-OUTPUT-SET-001",
+                "output_set_expected_target_count": len(TARGET_ROLE_PROFILES),
+                "output_set_expected_target_roles": roles,
             },
             "reference": {
                 "oracle_stem": {
