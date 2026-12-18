@@ -24,29 +24,40 @@ Reviewed source snapshot:
 - Runtime source blob: `d5797f1dab88e88856546e7075254de961e5286e`
 - Canonical skill contract is being developed in PR #14525; its schema is `docs/research/schemas/verified-skill-artifact-v1.schema.json`.
 
+### 18 December implementation update
+
+Code snapshot before this documentation update: `dd1e26566210656ed15d459ea28f6d176b7c4958`.
+
+The branch now implements the first security tranche:
+
+- `SandboxRoot` pins a Linux directory handle when one can be opened. Shared `SandboxRoot` construction remains compatible when it cannot; the skill-only read API then fails closed.
+- Skill reads use `openat2` relative to that pinned handle with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV`, plus `O_NOFOLLOW` and `O_NONBLOCK`. No pathname fallback is used by the skill runtime. Non-Linux skill reads return `Unsupported` until an equivalent implementation is qualified.
+- Opened descriptors are checked to be regular files. The stream itself is limited to `max_bytes + 1`; the extra byte detects overflow or concurrent growth. The host grant is now hard-capped at 64 MiB per file and 256 MiB per invocation.
+- The skill runtime still validates `ActionIR` against the active `PolicyBundle`; it does not use the generic `SimpleExecutor` pathname-based `ReadFile` operation for the actual skill read.
+- The lower-level string-prefix policy matcher has been changed to component-aware matching.
+- New tests cover final/intermediate symlinks, traversal, a valid open, a continuously producing stream limited to 11 bytes for a 10-byte budget, and sibling-prefix policy cases.
+
+These are authored source changes and test cases, **not verified results**. The sandbox root path itself is host-supplied at construction and must be host-owned/protected; pinning the resulting descriptor does not make an attacker-controlled root-selection process trustworthy. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
+
+This implementation reuses the kernel-resolution direction already tracked in [issue #6960](https://github.com/Luminous-Dynamics/symthaea/issues/6960); it does not create a second resolver design. Linux `openat2` resolution flags and their semantics are documented in the [Linux manual](https://man.archlinux.org/man/core/man-pages/openat2.2.en).
+
 The typed `ReadFile`-only recipe is a useful first cut. The following findings are blockers for any claim of adversarial or multi-tenant security; they are not assertions that an exploit has been demonstrated in deployment.
 
 ### P0 — close the file-open race and make reads actually bounded
 
-The runtime validates/canonicalizes a path, checks metadata, then delegates to `SimpleExecutor`. The existing executor validates again and ultimately calls `std::fs::read(&canonical)`. A path can change between validation and open (for example, a directory entry can be replaced with a symlink). Canonicalization followed by a pathname open is not an atomic confinement operation.
+The initial source review found a canonicalize/metadata/pathname-open sequence through `SimpleExecutor`, followed by an unbounded `std::fs::read`. That is not an atomic confinement operation, and a pre-read metadata check cannot cap bytes allocated if a file grows during the read.
 
-The metadata length check is also not a hard memory bound: the file can grow after metadata is read, and `std::fs::read` can allocate the expanded file before the post-read length check rejects it.
+The skill-runtime branch now removes that execution path for qualified skill reads. It opens relative to a pinned Linux sandbox-root descriptor using `openat2` with `BENEATH`, `NO_SYMLINKS`, `NO_MAGICLINKS`, and `NO_XDEV`. It validates the opened descriptor as a regular file and reads through a `Take(max_bytes + 1)` limit. The grant also caps the total retained output at 256 MiB and each file at 64 MiB. Unsupported kernels/platforms fail closed for the skill read operation.
 
-**Required design:**
+**Remaining qualification work:**
 
-1. Open relative to an already-open sandbox-root directory handle, not an ambient absolute pathname.
-2. On Linux, prefer `openat2` with a restrictive resolution policy (at least `RESOLVE_BENEATH`, `RESOLVE_NO_SYMLINKS`, and `RESOLVE_NO_MAGICLINKS`; consider `RESOLVE_NO_XDEV` when mount traversal is not part of the contract). Do not silently fall back to an unsafe pathname open.
-3. On other supported platforms, use a capability-oriented directory handle with equivalent, explicitly tested containment semantics. If equivalence cannot be established, fail closed for untrusted/tenant workloads.
-4. Validate the opened file descriptor with `fstat`/the platform equivalent; require a regular file.
-5. Read incrementally with a strict byte ceiling of `min(max_file_bytes, remaining_total_bytes)`, reading at most one byte beyond the limit to detect overflow. Never call an unbounded read and reject after allocating.
-6. Bind the receipt to the opened object and the bytes actually read, not merely the requested path.
+1. Add adversarial rename/race tests and establish host-owned root creation/immutability as a documented precondition.
+2. Test all supported Linux architectures and kernels; verify `ENOSYS`, `EINVAL`, `EAGAIN`, symlink, magic-link, and mount-boundary behavior. No weaker fallback is permitted.
+3. Add file-object/input-snapshot identity to receipts. A pinned descriptor and byte digest improve provenance but do not yet prove the dataset was immutable or independently attested.
+4. Keep the generic `SimpleExecutor` pathname-based read out of this skill path; do not generalize this protection to other executor callers without separate migration and tests.
+5. Execute the new Rust tests and path-policy compatibility suite before treating this gate as closed.
 
-Relevant primitives: Linux `openat2(2)` resolution flags; Rust `cap-std` directory capabilities. Important caveat: `cap-std` is a capability-oriented filesystem API, not a complete sandbox for arbitrary malicious Rust code; process/VM isolation remains necessary for untrusted executable code.
-
-References:
-- https://man.archlinux.org/man/openat2.2.en
-- https://docs.rs/cap-std/latest/cap_std/fs/struct.Dir.html
-- https://github.com/sunfishcode/cap-std
+The openat2 design follows the existing kernel path-resolution work in [issue #6960](https://github.com/Luminous-Dynamics/symthaea). This is a read-only file-access boundary, not a complete process sandbox for arbitrary malicious code; untrusted executable skills will still require process/VM isolation.
 
 ### P0 — move security facts behind host-owned authorities
 
@@ -209,12 +220,11 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 ## 5. Implementation sequence
 
 ### P0 — before any production or multi-tenant claim
-- Introduce capability-rooted atomic file open; fail closed on unsupported platform semantics.
-- Replace unbounded file reads with streaming, hard-capped reads from the opened handle.
+- Execute the new Linux openat2, stream-ceiling, symlink/traversal and component-prefix regression tests; add rename-race, hardlink, root replacement, mount-boundary and unsupported-kernel cases.
+- Qualify the host-owned sandbox-root creation/immutability contract; add file-object and immutable input-snapshot identity to receipts.
 - Move trusted time, principal, scope and environment/dependency identity into host-owned context.
-- Run the new component-aware matcher regression tests and verify compatibility across all filesystem-policy callers/platforms; extend edge cases before closing this gate.
 - Define and implement either per-step authorization or a revocable run lease.
-- Add tests for symlink swap, rename race, file growth, mount boundary, hardlink, wrong principal, stale clock, false dependency claims, grant revocation mid-run, and prefix collision.
+- Add tests for wrong principal, stale clock, false dependency claims and grant revocation mid-run.
 
 ### P1 — evidence and host integration
 - Implement production adapter over the canonical #14525 artifact schema/lifecycle validator and trusted issuer key store.
@@ -241,10 +251,13 @@ Only after P0/P1:
 As of the reviewed head:
 - The runtime is a read-only file-ingestion prototype.
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
-- The existing executor's pathname read is not an atomic capability-rooted open.
-- The declared file-size budget is checked before and after an unbounded read, so it is not yet a hard memory bound under concurrent file growth.
-- The lower-level string-prefix matcher has been replaced in this branch with component-aware matching and two regression tests, but those tests remain unexecuted.
-- Invocation time and dependency facts are caller-carried values unless the host adapter replaces them with trusted facts.
+- Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
+- The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
+- Skill reads now use a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. The new continuous-stream, symlink and traversal tests are authored but unexecuted.
+- Sandbox-root selection remains host-trusted at construction; receipts still bind the root path string rather than a root directory object/input-snapshot identity.
+- The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
+- Invocation time and dependency facts remain caller-carried values unless the host adapter replaces them with trusted facts.
+- Artifact/grant revocation is still checked before the step loop, not between each step or via a bounded lease.
 - Receipts are locally digestable, not yet host-signed, persisted or independently replayed.
 - Rust tests are authored but were not executed at this head. GitHub checks were skipped, not passed.
 
