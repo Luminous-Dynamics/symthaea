@@ -133,6 +133,15 @@ jobs:
       - name: Run decision-value assurance benchmark
         run: python research/recursive-trace-lab/scripts/decision_value_assurance_benchmark.py --replicates 300 --out /tmp/rtl-decision-value-results.json
 
+      - name: Verify sequential calibration-epoch confidence
+        run: python research/recursive-trace-lab/scripts/verify_anytime_epoch_confidence.py --out /tmp/rtl-anytime-epoch-results.json
+
+      - name: Upload sequential confidence results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-anytime-epoch-results
+          path: /tmp/rtl-anytime-epoch-results.json
+
       - name: Upload decision-value benchmark results
         uses: actions/upload-artifact@v4
         with:
