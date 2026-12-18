@@ -23,6 +23,10 @@ pub struct KernelArtifactProvenance<'a> {
     pub clock_id: &'a str,
     pub clock_unit: &'a str,
     pub clock_origin: &'a str,
+    pub environment_id: &'a str,
+    pub environment_digest: &'a str,
+    pub data_epoch: &'a str,
+    pub calibration_data_digest: &'a str,
     pub target_state_indices: &'a [usize],
 }
 
@@ -37,6 +41,8 @@ pub enum ArtifactExportError {
     NonStochasticRow { row: usize },
     MissingProvenanceField { field: &'static str },
     InvalidControllerDigest,
+    InvalidEnvironmentDigest,
+    InvalidCalibrationDataDigest,
     EmptyTargetSet,
     TargetStateOutOfBounds { index: usize, state_count: usize },
     DuplicateTargetState { index: usize },
@@ -55,6 +61,8 @@ impl Display for ArtifactExportError {
             Self::NonStochasticRow { row } => write!(f, "kernel row {row} is not stochastic within tolerance"),
             Self::MissingProvenanceField { field } => write!(f, "provenance field {field} must not be empty"),
             Self::InvalidControllerDigest => write!(f, "controller digest must be 64 lowercase hexadecimal characters"),
+            Self::InvalidEnvironmentDigest => write!(f, "environment digest must be 64 lowercase hexadecimal characters"),
+            Self::InvalidCalibrationDataDigest => write!(f, "calibration data digest must be 64 lowercase hexadecimal characters"),
             Self::EmptyTargetSet => write!(f, "target state set must not be empty"),
             Self::TargetStateOutOfBounds { index, state_count } => write!(
                 f, "target state index {index} is out of bounds for {state_count} states"
@@ -100,11 +108,23 @@ fn validate_provenance(
     nonempty(provenance.clock_id, "clock_id")?;
     nonempty(provenance.clock_unit, "clock_unit")?;
     nonempty(provenance.clock_origin, "clock_origin")?;
+    nonempty(provenance.environment_id, "environment_id")?;
+    nonempty(provenance.data_epoch, "data_epoch")?;
 
     if provenance.controller_digest.len() != 64
         || !provenance.controller_digest.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
     {
         return Err(ArtifactExportError::InvalidControllerDigest);
+    }
+    if provenance.environment_digest.len() != 64
+        || !provenance.environment_digest.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        return Err(ArtifactExportError::InvalidEnvironmentDigest);
+    }
+    if provenance.calibration_data_digest.len() != 64
+        || !provenance.calibration_data_digest.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        return Err(ArtifactExportError::InvalidCalibrationDataDigest);
     }
     if provenance.target_state_indices.is_empty() {
         return Err(ArtifactExportError::EmptyTargetSet);
@@ -218,6 +238,14 @@ where
         json_string(p.clock_unit, &mut out);
         out.push_str(", \"clock_origin\": ");
         json_string(p.clock_origin, &mut out);
+        out.push_str(", \"environment_id\": ");
+        json_string(p.environment_id, &mut out);
+        out.push_str(", \"environment_digest\": ");
+        json_string(p.environment_digest, &mut out);
+        out.push_str(", \"data_epoch\": ");
+        json_string(p.data_epoch, &mut out);
+        out.push_str(", \"calibration_data_digest\": ");
+        json_string(p.calibration_data_digest, &mut out);
         out.push_str(", \"target_state_ids\": [");
         for (i, index) in target_indices.iter().enumerate() {
             if i > 0 { out.push_str(", "); }
@@ -288,6 +316,10 @@ mod tests {
             clock_id: "demo-clock-v1",
             clock_unit: "tick",
             clock_origin: "episode_start_monotonic",
+            environment_id: "sim-world-layout-01",
+            environment_digest: DIGEST,
+            data_epoch: "calibration-epoch-2026-12-18-a",
+            calibration_data_digest: DIGEST,
             target_state_indices: targets,
         }
     }
@@ -353,6 +385,12 @@ mod tests {
         assert!(matches!(
             export_kernel_json_with_provenance(&kernel, &[0], &provenance),
             Err(ArtifactExportError::EmptyTargetSet)
+        ));
+        let mut provenance = demo_provenance(&targets);
+        provenance.environment_digest = "bad";
+        assert!(matches!(
+            export_kernel_json_with_provenance(&kernel, &[0], &provenance),
+            Err(ArtifactExportError::InvalidEnvironmentDigest)
         ));
     }
 }
