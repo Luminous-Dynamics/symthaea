@@ -50,3 +50,7 @@ The companion `REACHABLE_SOURCE_MANIFEST.md` verifier derives the reachable fini
 ## End-to-end orchestration
 
 `ASSURANCE_BUNDLE.md` and `scripts/verify_assurance_bundle.py` compose the finite-kernel reachability derivation, exact rational TV receipt and Weissman confidence receipt. The orchestrator enforces one shared derived source-scope digest and one operator-pair digest across the bundle. Its outer bundle SHA-256 binds all expected metadata and receipts, but must be externally trusted.
+
+## Derived operator-pair contract
+
+The bundle verifier no longer trusts a free-standing operator-pair label. It derives the pair contract from the kernel/model digest, exact-TV law endpoints, controller identity/digest/semantics, state schema, target set, source scope, clock identity/unit/origin and explicit joint destination/raw-time/NEVER law semantics. Exact and statistical receipts must both carry the resulting digest. The exact-TV block is mandatory as the pair's true/approximate law endpoint source.
