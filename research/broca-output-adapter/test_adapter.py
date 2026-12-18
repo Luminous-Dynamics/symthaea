@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from adapt_broca_report import build_dataset, sha256_text
+from adapt_broca_report import build_dataset, load_jsonl, sha256_text
 
 
 def frame(entity="alice", polarity="positive"):
@@ -134,6 +134,31 @@ class AdapterTests(unittest.TestCase):
         report, gold, parsed = make_inputs()
         gold["case-1"]["split"] = "holdout-ish"
         with self.assertRaisesRegex(ValueError, "gold split must be one of"):
+            build_dataset(report, gold, parsed)
+
+    def test_rejects_non_object_jsonl_records(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "bad.jsonl"
+            path.write_text("[]\\n", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "each JSONL record must be an object"):
+                load_jsonl(path, "case_id")
+
+    def test_rejects_non_object_report_cases(self):
+        report, gold, parsed = make_inputs()
+        report["cases"][0] = []
+        with self.assertRaisesRegex(ValueError, "each report case must be an object"):
+            build_dataset(report, gold, parsed)
+
+    def test_rejects_non_object_gold_records(self):
+        report, gold, parsed = make_inputs()
+        gold["case-1"] = []
+        with self.assertRaisesRegex(ValueError, "gold record 'case-1' must be an object"):
+            build_dataset(report, gold, parsed)
+
+    def test_rejects_non_object_proposition_records(self):
+        report, gold, parsed = make_inputs()
+        parsed["case-1"] = []
+        with self.assertRaisesRegex(ValueError, "proposition record 'case-1' must be an object"):
             build_dataset(report, gold, parsed)
 
     def test_confidence_is_not_promoted_to_probability(self):
