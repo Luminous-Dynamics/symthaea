@@ -143,7 +143,7 @@ def fixture():
       "rows":[{"source_state":s,"counts":{"GOAL@2":320,"FAIL@3":40,"NEVER":40}} for s in ids]}
     srraw=canon(sr); rho=weiss.radius(400,3,16,.05)
     wb={"receipt":sr,"expected_sha256":hashlib.sha256(srraw).hexdigest(),"family_id":"family-1",
-      "candidate_set_digest":"candidates-1","selected_pair_digest":"pair-bundle","family_alpha":"0.05",
+      "candidate_set_digest":"candidates-1","selected_pair_digest":pair,"family_alpha":"0.05",
       "family_size":16,"declared_radius":str(rho+1e-8)}
     return {"edge_id":edge_id,"operator_pair_contract":pair_contract,"operator_pair_digest":pair,"kernel":kernel,"exact_tv":exact_block,"weissman":wb}
 
