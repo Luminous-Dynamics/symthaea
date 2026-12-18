@@ -1443,6 +1443,31 @@ mod tests {
     }
 
     #[test]
+    fn bounded_stream_reader_accepts_exact_limit_and_retries_interrupted_reads() {
+        struct InterruptOnceReader {
+            interrupted: bool,
+            inner: std::io::Cursor<Vec<u8>>,
+        }
+
+        impl Read for InterruptOnceReader {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                if !self.interrupted {
+                    self.interrupted = true;
+                    return Err(std::io::Error::from(std::io::ErrorKind::Interrupted));
+                }
+                self.inner.read(buffer)
+            }
+        }
+
+        let reader = InterruptOnceReader {
+            interrupted: false,
+            inner: std::io::Cursor::new(b"0123456789".to_vec()),
+        };
+        let bytes = read_stream_bounded(reader, 10).unwrap();
+        assert_eq!(bytes, b"0123456789");
+    }
+
+    #[test]
     fn bounded_stream_reader_stops_at_budget_plus_one() {
         use std::sync::{
             Arc,
