@@ -161,7 +161,9 @@ impl MetricValue {
         bounds: crate::registry::MetricBounds,
     ) -> Result<Self, MetricBoundsError> {
         if !bounds.lower.is_finite()
-            || bounds.upper.is_some_and(|upper| !upper.is_finite() || upper < bounds.lower)
+            || bounds
+                .upper
+                .is_some_and(|upper| !upper.is_finite() || upper < bounds.lower)
         {
             return Err(MetricBoundsError::InvalidBounds);
         }
@@ -228,10 +230,7 @@ impl MetricValue {
                     }
                     super::analysis::bootstrap_ci_bca(&normalized, 2_000, 0.05, seed)
                 };
-                (
-                    bounds.lower + lower * width,
-                    bounds.lower + upper * width,
-                )
+                (bounds.lower + lower * width, bounds.lower + upper * width)
             }
         } else {
             let standard_error = std_dev / (n as f64).sqrt();
@@ -309,7 +308,6 @@ impl MetricValue {
     }
 }
 
-
 /// Errors raised when registry-declared metric support and observed values disagree.
 #[derive(Debug, Clone, PartialEq)]
 pub enum MetricBoundsError {
@@ -357,10 +355,12 @@ fn wilson_score_interval(proportion: f64, n: usize) -> (f64, f64) {
     let z2 = z * z;
     let denominator = 1.0 + z2 / nf;
     let center = (proportion + z2 / (2.0 * nf)) / denominator;
-    let half_width = z
-        * ((proportion * (1.0 - proportion) / nf + z2 / (4.0 * nf * nf)).sqrt())
-        / denominator;
-    ((center - half_width).max(0.0), (center + half_width).min(1.0))
+    let half_width =
+        z * ((proportion * (1.0 - proportion) / nf + z2 / (4.0 * nf * nf)).sqrt()) / denominator;
+    (
+        (center - half_width).max(0.0),
+        (center + half_width).min(1.0),
+    )
 }
 
 /// Two-tailed t critical value for 95% CI (alpha=0.05) given sample size n.
@@ -2605,7 +2605,8 @@ impl BenchmarkReport {
         }
 
         let bar_width = 20;
-        let mut lines = vec!["Heuristic Baseline-Relative Dashboard (not psychometric)".to_string()];
+        let mut lines =
+            vec!["Heuristic Baseline-Relative Dashboard (not psychometric)".to_string()];
 
         for (domain, score) in &profile {
             let filled = (score * bar_width as f64).round() as usize;
@@ -2683,7 +2684,10 @@ impl BenchmarkReport {
         }
 
         let mut lines = Vec::new();
-        lines.push("Descriptive Reference Differences by Mapped Domain (not psychometric composites)".to_string());
+        lines.push(
+            "Descriptive Reference Differences by Mapped Domain (not psychometric composites)"
+                .to_string(),
+        );
         lines.push(format!(
             "{:<14} {:>6} {:>4}  {}",
             "Domain", "z", "n", "Benchmarks"
@@ -3007,8 +3011,8 @@ mod tests {
             upper: Some(1.0),
         };
         let samples = [-0.2, 0.0, 0.2, 0.1, -0.1];
-        let metric = MetricValue::from_samples_with_bounds(&samples, bounds)
-            .expect("valid signed samples");
+        let metric =
+            MetricValue::from_samples_with_bounds(&samples, bounds).expect("valid signed samples");
         assert!(metric.ci_lower >= -1.0);
         assert!(metric.ci_upper <= 1.0);
         assert!(metric.ci_lower <= metric.mean && metric.ci_upper >= metric.mean);
@@ -3050,7 +3054,10 @@ mod tests {
         };
         let error = MetricValue::from_samples_with_bounds(&[0.5, f64::NAN], bounds)
             .expect_err("non-finite sample must be rejected");
-        assert!(matches!(error, MetricBoundsError::NonFiniteSample { index: 1 }));
+        assert!(matches!(
+            error,
+            MetricBoundsError::NonFiniteSample { index: 1 }
+        ));
     }
 
     #[test]
@@ -3195,7 +3202,11 @@ mod tests {
         report.add(r);
         let output = report.format_profile();
         assert!(!output.is_empty());
-        assert!(output.contains("Heuristic Baseline-Relative Dashboard"), "output: {}", output);
+        assert!(
+            output.contains("Heuristic Baseline-Relative Dashboard"),
+            "output: {}",
+            output
+        );
         assert!(output.contains("WorM"), "output: {}", output);
     }
 
