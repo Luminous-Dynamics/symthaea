@@ -62,8 +62,11 @@ def simulate_trace(model: dict[str,Any], rollout: dict[str,Any], trace: dict[str
                 status="REJECTED_EVENT"; rejection="install_requires_link_up"; break
             if digest!=candidate_sha:
                 status="REJECTED_EVENT"; rejection="candidate_profile_digest_mismatch"; break
-            installed.add(agent)
-            acknowledged.discard(agent)
+            if agent not in installed:
+                installed.add(agent)
+                acknowledged.discard(agent)
+            # Repeating INSTALL for the same profile is idempotent: preserve a
+            # valid ACK already received for this exact digest.
         elif kind in {"ACK_RECEIVED","ACK_LOST"}:
             if agent not in agents:
                 status="REJECTED_EVENT"; rejection="unknown_ack_agent"; break
