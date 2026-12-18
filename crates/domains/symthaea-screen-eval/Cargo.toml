@@ -1,0 +1,14 @@
+[package]
+name = "symthaea-screen-eval"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.94"
+description = "Reproducible metrics and known-answer fixtures for evidence-grounded desktop perception"
+license = "AGPL-3.0-or-later"
+repository = "https://github.com/Luminous-Dynamics/symthaea"
+
+[dependencies]
+serde = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }
