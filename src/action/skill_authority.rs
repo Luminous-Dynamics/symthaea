@@ -198,7 +198,7 @@ impl QualificationAuthority for CompositeSkillQualificationAuthority {
             || opened_file.size > MAX_SKILL_FILE_BYTES
             || matches!(opened_file.link_count, Some(link_count) if link_count != 1)
             || !recipe.steps.iter().any(|step| match step {
-                ReadOnlySkillStep::ReadFile { path } => path == relative_path,
+                ReadOnlySkillStep::ReadFile { path } => path.as_str() == relative_path,
             })
         {
             return Err("input snapshot verification request is malformed, unrequested or unsafe".into());
