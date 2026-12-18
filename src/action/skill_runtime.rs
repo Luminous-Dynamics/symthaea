@@ -365,6 +365,11 @@ pub struct SkillStepReceiptV1 {
     pub action_digest: Option<String>,
     pub output_digest: Option<String>,
     pub output_bytes: u64,
+    pub file_size_at_open: Option<u64>,
+    pub file_device: Option<u64>,
+    pub file_inode: Option<u64>,
+    pub file_uid: Option<u32>,
+    pub file_mode: Option<u32>,
     pub principal_id: Option<String>,
     pub authorized_at_unix_ms: Option<u64>,
     pub authorization_receipt_sha256: Option<String>,
@@ -883,12 +888,31 @@ impl ReadOnlySkillRuntime {
                         &step_invocation,
                         &authorization_receipt_sha256,
                     );
+                    attach_file_identity(&mut step_receipt, &file_identity);
                     result.receipt.steps.push(step_receipt);
                     result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
                     } else {
                         SkillRunStatus::Failed
                     };
+                    result.receipt.error = Some(message);
+                    return result;
+                }
+            };
+
+            let file_identity = match opened_file_identity(&opened) {
+                Ok(identity) => identity,
+                Err(error) => {
+                    let message = format!("opened file identity unavailable: {error}");
+                    let mut step_receipt =
+                        failed_step(step_index, "read_file", path, &action, message.clone());
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
+                    result.receipt.steps.push(step_receipt);
+                    result.receipt.status = SkillRunStatus::Failed;
                     result.receipt.error = Some(message);
                     return result;
                 }
@@ -929,6 +953,11 @@ impl ReadOnlySkillRuntime {
                 action_digest: digest_json(&action).ok(),
                 output_digest: Some(output_digest),
                 output_bytes: bytes.len() as u64,
+                file_size_at_open: Some(file_identity.size),
+                file_device: file_identity.device,
+                file_inode: file_identity.inode,
+                file_uid: file_identity.uid,
+                file_mode: file_identity.mode,
                 principal_id: Some(step_invocation.principal_id.clone()),
                 authorized_at_unix_ms: Some(step_invocation.now_unix_ms),
                 authorization_receipt_sha256: Some(authorization_receipt_sha256),
@@ -1175,6 +1204,11 @@ fn rejected_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        file_size_at_open: None,
+        file_device: None,
+        file_inode: None,
+        file_uid: None,
+        file_mode: None,
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
@@ -1197,12 +1231,73 @@ fn failed_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        file_size_at_open: None,
+        file_device: None,
+        file_inode: None,
+        file_uid: None,
+        file_mode: None,
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
         status: SkillStepStatus::Failed,
         error: Some(error),
     }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct OpenedFileIdentity {
+    size: u64,
+    device: Option<u64>,
+    inode: Option<u64>,
+    uid: Option<u32>,
+    mode: Option<u32>,
+}
+
+/// Capture identity from the already-open descriptor. These values identify
+/// the object actually opened; they are not, by themselves, proof that it is
+/// an approved immutable input (the host must compare against its manifest).
+fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdentity> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "opened skill input is not a regular file",
+        ));
+    }
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        Ok(OpenedFileIdentity {
+            size: metadata.len(),
+            device: Some(metadata.dev()),
+            inode: Some(metadata.ino()),
+            uid: Some(metadata.uid()),
+            mode: Some(metadata.mode()),
+        })
+    }
+
+    #[cfg(not(unix))]
+    {
+        Ok(OpenedFileIdentity {
+            size: metadata.len(),
+            device: None,
+            inode: None,
+            uid: None,
+            mode: None,
+        })
+    }
+}
+
+fn attach_file_identity(
+    receipt: &mut SkillStepReceiptV1,
+    identity: &OpenedFileIdentity,
+) {
+    receipt.file_size_at_open = Some(identity.size);
+    receipt.file_device = identity.device;
+    receipt.file_inode = identity.inode;
+    receipt.file_uid = identity.uid;
+    receipt.file_mode = identity.mode;
 }
 
 fn attach_authorization_receipt(
@@ -1667,6 +1762,14 @@ mod tests {
             Some(expected_digest.as_str())
         );
         assert_eq!(result.outputs[0].bytes, b"x,y\n1,2\n");
+        assert_eq!(result.receipt.steps[0].file_size_at_open, Some(b"x,y\n1,2\n".len() as u64));
+        #[cfg(unix)]
+        {
+            assert!(result.receipt.steps[0].file_device.is_some());
+            assert!(result.receipt.steps[0].file_inode.is_some());
+            assert!(result.receipt.steps[0].file_uid.is_some());
+            assert!(result.receipt.steps[0].file_mode.is_some());
+        }
         assert_eq!(result.receipt.execution_mode, "read_only_observed");
         assert_eq!(
             result.receipt.steps[0].authorization_receipt_sha256.as_deref(),
