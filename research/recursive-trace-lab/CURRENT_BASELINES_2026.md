@@ -589,3 +589,14 @@ evidence, not SOTA progress. The stronger next comparator is Kueffner et al.'s
 MDP-specific direct reachability-value CS. The hybrid hypothesis is to use
 those direct value CS for efficient decisions while retaining RTL's joint
 destination/time/NEVER law for compositional audit.
+
+### Statistical runtime drift monitoring
+
+The confidence-ball overlap monitor adds a statistical guard for the case
+where the physical transition law changes while the declared environment
+digest remains unchanged. It uses a fixed baseline row confidence set and a
+time-uniform live row CS, and invalidates receipts when the sets become
+disjoint. This is a simple categorical monitor, not a robust anytime MDP
+controller or a general nonstationary-RL solution. It should be compared
+against robust anytime MDP learning and direct online-MDP value CS, with
+detection latency and false alarm included in task-level metrics.
