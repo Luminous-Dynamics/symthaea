@@ -8,11 +8,11 @@ This is the first orchestration layer across three independent checks:
 2. Verify exact finite-law row-TV receipts by exact rational arithmetic and canonical joint-law digests.
 3. Verify a finite-sample simultaneous Weissman TV receipt under its declared per-source-row conditional-i.i.d. sampling assumption.
 
-The derived source-scope digest is propagated into both receipt checks. The operator-pair digest must also agree across the bundle. The outer bundle SHA-256 binds the complete set of manifests, receipts, expected digests, and confidence-family metadata; the caller must obtain that expected digest from an external trusted channel.
+The derived source-scope digest is propagated into both receipt checks. The operator-pair digest is recomputed from the kernel model digest, exact true/approximate law digests, controller identity/digest/semantics, state schema, target-set digest, source scope, clock identity/unit/origin, and the declared joint law/censor semantics. Both receipts must bind this computed digest; a caller cannot choose an arbitrary pair label. The outer bundle SHA-256 binds the complete set of manifests, receipts, expected digests, and confidence-family metadata; the caller must obtain that expected digest from an external trusted channel.
 
 ## Local self-test
 
-Run `python3 scripts/verify_assurance_bundle.py`. The positive fixture passes the complete chain: kernel support BFS → exact TV receipt → statistical confidence receipt, with the derived model digest, controller digest/semantics, state schema, target set and clock identity bound into the bundle. Thirteen negative controls reject stale bundle identity, omitted reachable state, receipt scope/pair mismatch, unsupported sampling, candidate-family mismatch, model/controller/target provenance mismatch, missing provenance and missing evidence.
+Run `python3 scripts/verify_assurance_bundle.py`. The positive fixture passes the complete chain: kernel support BFS → exact TV receipt → statistical confidence receipt, with the derived model digest, controller digest/semantics, state schema, target set and clock identity bound into the bundle. Fifteen negative controls reject stale bundle identity, omitted reachable state, receipt scope/pair mismatch, unsupported sampling, candidate-family mismatch, model/controller/target provenance mismatch, missing provenance/evidence, and forged pair digest or clock contract.
 
 ## What is still not proven
 
@@ -26,3 +26,9 @@ The primary typed-composition gate does not yet invoke this bundle automatically
 Kernel fragments now carry controller ID/digest/semantics, state schema, target-state IDs and clock identity/unit/origin. The verifier derives the model digest from the kernel and a target-set digest from the target IDs; it rejects inconsistent provenance. The example uses a fixture digest only. Production receipts still require a trusted build system to hash and attest the canonical controller/policy artifact and confirm that the supplied kernel came from that exact controller.
 
 The current Rust exporter adds caller-supplied controller ID/digest/semantics, state schema, clock identity and target states. The importer derives the model and target-set digests. The verifier checks these fields but cannot prove the controller digest corresponds to the transition matrix; signed build provenance must bind them.
+
+## Derived operator-pair identity
+
+The bundle now requires an `edge_id` and explicit `operator_pair_contract`. The verifier independently constructs that contract from the derived kernel digest, exact-TV true/approximate law digests, controller digest and semantics, state schema, target set, source-scope digest, clock identity/unit/origin, and joint destination/raw-time/NEVER semantics. It then computes the domain-separated SHA-256 pair digest. The supplied contract must match exactly, and both exact and statistical receipts must bind to that calculated digest.
+
+The fixture's exact-TV receipt is mandatory because it anchors the two law endpoints used in pair construction. The statistical receipt is an additional confidence bound, not a replacement for model-pair identity. This remains conditional on externally trusted bundle roots and caller-supplied controller provenance.
