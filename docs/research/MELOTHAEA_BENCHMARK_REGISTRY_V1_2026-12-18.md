@@ -25,6 +25,13 @@ MusTBench and MusicGroundingBench have distinct task families and reference regi
 
 Lyria 4 (announced 2026-12-15) and Suno Studio 2.0 are product comparators, not benchmark score rows.
 
+## Additional fail-closed details
+
+- External extension and official benchmark profiles both require source URL and publication date.
+- Permitted rights purposes must be unique; a status of evaluation-only does not permit evaluation unless that purpose is explicitly included.
+- Product identifiers must be unique and product capabilities non-empty.
+- Dates are calendar-validated (including month length and leap years), not just shape-validated.
+
 ## Acceptance
 
 - Wrong profile, split, scorer and policy substitutions reject.
