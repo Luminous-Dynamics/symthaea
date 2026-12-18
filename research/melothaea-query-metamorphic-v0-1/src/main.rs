@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         .into());
     }
 
+    let input_path = std::path::PathBuf::from(input_path);
     let source = fs::read_to_string(input_path)?;
     let input: MetamorphicEvaluationInputV1 = serde_json::from_str(&source)?;
     let report =
