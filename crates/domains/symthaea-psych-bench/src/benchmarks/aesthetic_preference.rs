@@ -67,14 +67,25 @@ pub enum MultiwayPriorError {
 impl fmt::Display for MultiwayPriorError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyTrainingRatings => write!(f, "class-prior fitting requires training ratings"),
-            Self::InvalidSmoothing(value) => write!(f, "Laplace smoothing must be finite and positive, got {value}"),
+            Self::EmptyTrainingRatings => {
+                write!(f, "class-prior fitting requires training ratings")
+            }
+            Self::InvalidSmoothing(value) => write!(
+                f,
+                "Laplace smoothing must be finite and positive, got {value}"
+            ),
             Self::EmptyQueryId => write!(f, "class-prior prediction query ID must not be empty"),
             Self::EmptyRatingIdentifier { field, index } => {
-                write!(f, "class-prior training {field} at row {index} must not be empty")
+                write!(
+                    f,
+                    "class-prior training {field} at row {index} must not be empty"
+                )
             }
             Self::DuplicateTrainingRating { query_id, rater_id } => {
-                write!(f, "duplicate class-prior training response for query {query_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate class-prior training response for query {query_id} by rater {rater_id}"
+                )
             }
         }
     }
@@ -117,9 +128,8 @@ pub fn fit_multiway_class_prior(
         counts[rating.response.index()] += 1;
     }
     let denominator = training_ratings.len() as f64 + 5.0 * smoothing;
-    let probabilities = std::array::from_fn(|index| {
-        (counts[index] as f64 + smoothing) / denominator
-    });
+    let probabilities =
+        std::array::from_fn(|index| (counts[index] as f64 + smoothing) / denominator);
     Ok(MultiwayClassPrior {
         counts,
         smoothing,
@@ -129,7 +139,10 @@ pub fn fit_multiway_class_prior(
 
 impl MultiwayClassPrior {
     /// Predict the same training-prevalence distribution for any unseen query.
-    pub fn predict(&self, query_id: &str) -> Result<PopulationMultiwayPrediction, MultiwayPriorError> {
+    pub fn predict(
+        &self,
+        query_id: &str,
+    ) -> Result<PopulationMultiwayPrediction, MultiwayPriorError> {
         if query_id.trim().is_empty() {
             return Err(MultiwayPriorError::EmptyQueryId);
         }
@@ -144,7 +157,10 @@ impl MultiwayClassPrior {
         &self,
         query_ids: impl IntoIterator<Item = &'a str>,
     ) -> Result<Vec<PopulationMultiwayPrediction>, MultiwayPriorError> {
-        query_ids.into_iter().map(|query_id| self.predict(query_id)).collect()
+        query_ids
+            .into_iter()
+            .map(|query_id| self.predict(query_id))
+            .collect()
     }
 }
 
@@ -277,13 +293,22 @@ impl fmt::Display for MultiwayModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidLearningRate(value) => {
-                write!(f, "multiway learning rate must be finite and positive, got {value}")
+                write!(
+                    f,
+                    "multiway learning rate must be finite and positive, got {value}"
+                )
             }
             Self::InvalidL2(value) => {
-                write!(f, "multiway L2 strength must be finite and non-negative, got {value}")
+                write!(
+                    f,
+                    "multiway L2 strength must be finite and non-negative, got {value}"
+                )
             }
             Self::InvalidConfidence(value) => {
-                write!(f, "multiway confidence must be finite and in [0, 1], got {value}")
+                write!(
+                    f,
+                    "multiway confidence must be finite and in [0, 1], got {value}"
+                )
             }
             Self::InvalidContextCompleteness(value) => write!(
                 f,
@@ -309,7 +334,9 @@ struct MultiwayPairFeatures {
 impl MultiwayPreferenceModel {
     pub fn new(config: MultiwayPreferenceConfig) -> Result<Self, MultiwayModelError> {
         if !config.learning_rate.is_finite() || config.learning_rate <= 0.0 {
-            return Err(MultiwayModelError::InvalidLearningRate(config.learning_rate));
+            return Err(MultiwayModelError::InvalidLearningRate(
+                config.learning_rate,
+            ));
         }
         if !config.l2.is_finite() || config.l2 < 0.0 {
             return Err(MultiwayModelError::InvalidL2(config.l2));
@@ -364,8 +391,7 @@ impl MultiwayPreferenceModel {
                 * (shared_win_delta * features.symmetric[index]
                     + self.config.l2 * self.win_symmetric_weights[index]);
             self.tie_weights[index] -= step
-                * (delta[2] * features.symmetric[index]
-                    + self.config.l2 * self.tie_weights[index]);
+                * (delta[2] * features.symmetric[index] + self.config.l2 * self.tie_weights[index]);
             self.neither_weights[index] -= step
                 * (delta[3] * features.symmetric[index]
                     + self.config.l2 * self.neither_weights[index]);
@@ -416,12 +442,7 @@ impl MultiwayPreferenceModel {
         if rater_id.trim().is_empty() {
             return Err(MultiwayModelError::EmptyRaterId);
         }
-        let prediction = self.predict(
-            query_id,
-            item_a,
-            item_b,
-            context_completeness,
-        )?;
+        let prediction = self.predict(query_id, item_a, item_b, context_completeness)?;
         Ok(PersonalizedMultiwayPrediction {
             query_id: prediction.query_id,
             rater_id: rater_id.to_owned(),
@@ -438,8 +459,7 @@ impl MultiwayPreferenceModel {
     }
 
     fn probabilities_for_features(&self, features: &MultiwayPairFeatures) -> [f64; 5] {
-        let shared_win = self.win_bias
-            + dot(&self.win_symmetric_weights, &features.symmetric);
+        let shared_win = self.win_bias + dot(&self.win_symmetric_weights, &features.symmetric);
         let directional = dot(&self.win_difference_weights, &features.difference);
         let logits = [
             shared_win + directional,
@@ -538,7 +558,6 @@ fn stable_softmax(logits: [f64; 5]) -> [f64; 5] {
     probabilities
 }
 
-
 /// One candidate comparison for five-outcome active preference elicitation.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MultiwayPreferenceQueryCandidate {
@@ -608,12 +627,26 @@ pub enum MultiwayAcquisitionError {
 impl fmt::Display for MultiwayAcquisitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBudget => write!(f, "multiway query budget must have positive count and finite positive cost"),
-            Self::EmptyQueryId { index } => write!(f, "multiway candidate query ID at index {index} is empty"),
-            Self::EmptyItemId { index } => write!(f, "multiway candidate item ID at index {index} is empty"),
-            Self::SameItem { query_id } => write!(f, "multiway query {query_id} compares an item with itself"),
-            Self::DuplicateQueryId { query_id } => write!(f, "duplicate multiway query ID {query_id}"),
-            Self::InvalidCost { query_id, cost_units } => {
+            Self::InvalidBudget => write!(
+                f,
+                "multiway query budget must have positive count and finite positive cost"
+            ),
+            Self::EmptyQueryId { index } => {
+                write!(f, "multiway candidate query ID at index {index} is empty")
+            }
+            Self::EmptyItemId { index } => {
+                write!(f, "multiway candidate item ID at index {index} is empty")
+            }
+            Self::SameItem { query_id } => {
+                write!(f, "multiway query {query_id} compares an item with itself")
+            }
+            Self::DuplicateQueryId { query_id } => {
+                write!(f, "duplicate multiway query ID {query_id}")
+            }
+            Self::InvalidCost {
+                query_id,
+                cost_units,
+            } => {
                 write!(f, "multiway query {query_id} has invalid cost {cost_units}")
             }
             Self::Model(error) => write!(f, "multiway query prediction failed: {error}"),
@@ -641,9 +674,7 @@ pub fn select_multiway_preference_queries(
     budget: MultiwayAcquisitionBudget,
     strategy: MultiwayAcquisitionStrategy,
 ) -> Result<MultiwayAcquisitionResult, MultiwayAcquisitionError> {
-    if budget.max_queries == 0
-        || !budget.max_cost_units.is_finite()
-        || budget.max_cost_units <= 0.0
+    if budget.max_queries == 0 || !budget.max_cost_units.is_finite() || budget.max_cost_units <= 0.0
     {
         return Err(MultiwayAcquisitionError::InvalidBudget);
     }
@@ -699,15 +730,17 @@ pub fn select_multiway_preference_queries(
 
     ranked.sort_by(|left, right| {
         if matches!(strategy, MultiwayAcquisitionStrategy::Random { .. }) {
-            return left
-                .4
-                .cmp(&right.4)
-                .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id));
+            return left.4.cmp(&right.4).then_with(|| {
+                candidates[left.0]
+                    .query_id
+                    .cmp(&candidates[right.0].query_id)
+            });
         }
-        right
-            .3
-            .total_cmp(&left.3)
-            .then_with(|| candidates[left.0].query_id.cmp(&candidates[right.0].query_id))
+        right.3.total_cmp(&left.3).then_with(|| {
+            candidates[left.0]
+                .query_id
+                .cmp(&candidates[right.0].query_id)
+        })
     });
 
     let mut selected = Vec::new();
@@ -741,7 +774,6 @@ pub fn select_multiway_preference_queries(
         remaining_cost_units: (budget.max_cost_units - total_cost).max(0.0),
     })
 }
-
 
 /// Evaluator-side candidate response for sequential five-outcome personalization.
 /// The observed response is not copied into the acquisition candidate passed
@@ -805,15 +837,37 @@ pub enum ActiveMultiwayPreferenceSessionError {
     EmptyCandidates,
     EmptyHeldOut,
     InvalidBudget,
-    EmptyQueryId { query_id: String },
-    EmptyItemId { query_id: String },
-    SameItem { query_id: String },
-    DuplicateQueryId { query_id: String },
-    DuplicateComparisonPair { item_a_id: String, item_b_id: String },
-    CandidateHeldOutQueryOverlap { query_id: String },
-    CandidateHeldOutPairOverlap { item_a_id: String, item_b_id: String },
-    InvalidConfidence { query_id: String, confidence: f64 },
-    InvalidCost { query_id: String, cost_units: f64 },
+    EmptyQueryId {
+        query_id: String,
+    },
+    EmptyItemId {
+        query_id: String,
+    },
+    SameItem {
+        query_id: String,
+    },
+    DuplicateQueryId {
+        query_id: String,
+    },
+    DuplicateComparisonPair {
+        item_a_id: String,
+        item_b_id: String,
+    },
+    CandidateHeldOutQueryOverlap {
+        query_id: String,
+    },
+    CandidateHeldOutPairOverlap {
+        item_a_id: String,
+        item_b_id: String,
+    },
+    InvalidConfidence {
+        query_id: String,
+        confidence: f64,
+    },
+    InvalidCost {
+        query_id: String,
+        cost_units: f64,
+    },
     Model(MultiwayModelError),
     Acquisition(MultiwayAcquisitionError),
     Scoring(MultiwayScoringError),
@@ -823,27 +877,59 @@ impl fmt::Display for ActiveMultiwayPreferenceSessionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyRaterId => write!(f, "target rater ID must not be empty"),
-            Self::EmptyCandidates => write!(f, "at least one active multiway candidate is required"),
-            Self::EmptyHeldOut => write!(f, "at least one multiway held-out comparison is required"),
-            Self::InvalidBudget => write!(f, "active multiway preference session budget is invalid"),
+            Self::EmptyCandidates => {
+                write!(f, "at least one active multiway candidate is required")
+            }
+            Self::EmptyHeldOut => {
+                write!(f, "at least one multiway held-out comparison is required")
+            }
+            Self::InvalidBudget => {
+                write!(f, "active multiway preference session budget is invalid")
+            }
             Self::EmptyQueryId { query_id } => write!(f, "empty query ID: {query_id}"),
             Self::EmptyItemId { query_id } => write!(f, "query {query_id} has an empty item ID"),
-            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::SameItem { query_id } => {
+                write!(f, "query {query_id} compares an item with itself")
+            }
             Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
-            Self::DuplicateComparisonPair { item_a_id, item_b_id } => {
-                write!(f, "comparison pair {item_a_id}/{item_b_id} occurs more than once")
+            Self::DuplicateComparisonPair {
+                item_a_id,
+                item_b_id,
+            } => {
+                write!(
+                    f,
+                    "comparison pair {item_a_id}/{item_b_id} occurs more than once"
+                )
             }
             Self::CandidateHeldOutQueryOverlap { query_id } => {
-                write!(f, "query {query_id} occurs in both acquisition and held-out sets")
+                write!(
+                    f,
+                    "query {query_id} occurs in both acquisition and held-out sets"
+                )
             }
-            Self::CandidateHeldOutPairOverlap { item_a_id, item_b_id } => {
-                write!(f, "comparison pair {item_a_id}/{item_b_id} occurs in both acquisition and held-out sets")
+            Self::CandidateHeldOutPairOverlap {
+                item_a_id,
+                item_b_id,
+            } => {
+                write!(
+                    f,
+                    "comparison pair {item_a_id}/{item_b_id} occurs in both acquisition and held-out sets"
+                )
             }
-            Self::InvalidConfidence { query_id, confidence } => {
+            Self::InvalidConfidence {
+                query_id,
+                confidence,
+            } => {
                 write!(f, "query {query_id} has invalid confidence {confidence}")
             }
-            Self::InvalidCost { query_id, cost_units } => {
-                write!(f, "query {query_id} has invalid interaction cost {cost_units}")
+            Self::InvalidCost {
+                query_id,
+                cost_units,
+            } => {
+                write!(
+                    f,
+                    "query {query_id} has invalid interaction cost {cost_units}"
+                )
             }
             Self::Model(error) => write!(f, "multiway model failed: {error}"),
             Self::Acquisition(error) => write!(f, "multiway acquisition failed: {error}"),
@@ -899,9 +985,7 @@ pub fn run_active_multiway_preference_session(
     if held_out.is_empty() {
         return Err(ActiveMultiwayPreferenceSessionError::EmptyHeldOut);
     }
-    if config.max_queries == 0
-        || !config.max_cost_units.is_finite()
-        || config.max_cost_units <= 0.0
+    if config.max_queries == 0 || !config.max_cost_units.is_finite() || config.max_cost_units <= 0.0
     {
         return Err(ActiveMultiwayPreferenceSessionError::InvalidBudget);
     }
@@ -936,10 +1020,12 @@ pub fn run_active_multiway_preference_session(
         }
         let pair = canonical_item_pair(&candidate.item_a_id, &candidate.item_b_id);
         if !candidate_pairs.insert(pair) {
-            return Err(ActiveMultiwayPreferenceSessionError::DuplicateComparisonPair {
-                item_a_id: candidate.item_a_id.clone(),
-                item_b_id: candidate.item_b_id.clone(),
-            });
+            return Err(
+                ActiveMultiwayPreferenceSessionError::DuplicateComparisonPair {
+                    item_a_id: candidate.item_a_id.clone(),
+                    item_b_id: candidate.item_b_id.clone(),
+                },
+            );
         }
     }
 
@@ -960,16 +1046,20 @@ pub fn run_active_multiway_preference_session(
             });
         }
         if query_ids.contains(&pair.query_id) {
-            return Err(ActiveMultiwayPreferenceSessionError::CandidateHeldOutQueryOverlap {
-                query_id: pair.query_id.clone(),
-            });
+            return Err(
+                ActiveMultiwayPreferenceSessionError::CandidateHeldOutQueryOverlap {
+                    query_id: pair.query_id.clone(),
+                },
+            );
         }
         let pair_key = canonical_item_pair(&pair.item_a_id, &pair.item_b_id);
         if candidate_pairs.contains(&pair_key) || !held_out_pairs.insert(pair_key) {
-            return Err(ActiveMultiwayPreferenceSessionError::CandidateHeldOutPairOverlap {
-                item_a_id: pair.item_a_id.clone(),
-                item_b_id: pair.item_b_id.clone(),
-            });
+            return Err(
+                ActiveMultiwayPreferenceSessionError::CandidateHeldOutPairOverlap {
+                    item_a_id: pair.item_a_id.clone(),
+                    item_b_id: pair.item_b_id.clone(),
+                },
+            );
         }
     }
 
@@ -982,11 +1072,7 @@ pub fn run_active_multiway_preference_session(
     checkpoints.push(ActiveMultiwayPreferenceCheckpoint {
         queries_asked: 0,
         cost_used: 0.0,
-        held_out_metrics: score_active_multiway_holdout(
-            &model,
-            target_rater_id,
-            held_out,
-        )?,
+        held_out_metrics: score_active_multiway_holdout(&model, target_rater_id, held_out)?,
     });
 
     while selected_queries.len() < config.max_queries {
@@ -1051,11 +1137,7 @@ pub fn run_active_multiway_preference_session(
         checkpoints.push(ActiveMultiwayPreferenceCheckpoint {
             queries_asked: selected_queries.len(),
             cost_used: total_cost,
-            held_out_metrics: score_active_multiway_holdout(
-                &model,
-                target_rater_id,
-                held_out,
-            )?,
+            held_out_metrics: score_active_multiway_holdout(&model, target_rater_id, held_out)?,
         });
     }
 
@@ -1149,21 +1231,48 @@ fn multiway_source_index(source: PreferenceSource) -> usize {
     }
 }
 
-
 #[derive(Debug, Clone, PartialEq)]
 pub enum MultiwayScoringError {
     EmptyRatings,
     EmptyPredictions,
-    EmptyIdentifier { field: &'static str, index: usize },
-    InvalidProbability { query_id: String, index: usize, value: f64 },
-    ProbabilityMassMismatch { query_id: String, sum: f64 },
-    DuplicateRating { query_id: String, rater_id: String },
-    DuplicatePopulationPrediction { query_id: String },
-    DuplicatePersonalizedPrediction { query_id: String, rater_id: String },
-    MissingPopulationPrediction { query_id: String },
-    UnexpectedPopulationPrediction { query_id: String },
-    MissingPersonalizedPrediction { query_id: String, rater_id: String },
-    UnexpectedPersonalizedPrediction { query_id: String, rater_id: String },
+    EmptyIdentifier {
+        field: &'static str,
+        index: usize,
+    },
+    InvalidProbability {
+        query_id: String,
+        index: usize,
+        value: f64,
+    },
+    ProbabilityMassMismatch {
+        query_id: String,
+        sum: f64,
+    },
+    DuplicateRating {
+        query_id: String,
+        rater_id: String,
+    },
+    DuplicatePopulationPrediction {
+        query_id: String,
+    },
+    DuplicatePersonalizedPrediction {
+        query_id: String,
+        rater_id: String,
+    },
+    MissingPopulationPrediction {
+        query_id: String,
+    },
+    UnexpectedPopulationPrediction {
+        query_id: String,
+    },
+    MissingPersonalizedPrediction {
+        query_id: String,
+        rater_id: String,
+    },
+    UnexpectedPersonalizedPrediction {
+        query_id: String,
+        rater_id: String,
+    },
 }
 
 impl fmt::Display for MultiwayScoringError {
@@ -1174,7 +1283,11 @@ impl fmt::Display for MultiwayScoringError {
             Self::EmptyIdentifier { field, index } => {
                 write!(f, "{field} at row {index} must not be empty")
             }
-            Self::InvalidProbability { query_id, index, value } => write!(
+            Self::InvalidProbability {
+                query_id,
+                index,
+                value,
+            } => write!(
                 f,
                 "multiway probability {index} for query {query_id} is invalid: {value}"
             ),
@@ -1183,20 +1296,32 @@ impl fmt::Display for MultiwayScoringError {
                 "multiway probabilities for query {query_id} sum to {sum}, expected 1"
             ),
             Self::DuplicateRating { query_id, rater_id } => {
-                write!(f, "duplicate multiway rating for query {query_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate multiway rating for query {query_id} by rater {rater_id}"
+                )
             }
             Self::DuplicatePopulationPrediction { query_id } => {
-                write!(f, "duplicate multiway population prediction for query {query_id}")
+                write!(
+                    f,
+                    "duplicate multiway population prediction for query {query_id}"
+                )
             }
             Self::DuplicatePersonalizedPrediction { query_id, rater_id } => write!(
                 f,
                 "duplicate multiway personalized prediction for query {query_id} by rater {rater_id}"
             ),
             Self::MissingPopulationPrediction { query_id } => {
-                write!(f, "missing multiway population prediction for query {query_id}")
+                write!(
+                    f,
+                    "missing multiway population prediction for query {query_id}"
+                )
             }
             Self::UnexpectedPopulationPrediction { query_id } => {
-                write!(f, "multiway population prediction has no ratings for query {query_id}")
+                write!(
+                    f,
+                    "multiway population prediction has no ratings for query {query_id}"
+                )
             }
             Self::MissingPersonalizedPrediction { query_id, rater_id } => write!(
                 f,
@@ -1246,7 +1371,10 @@ impl fmt::Display for TasteModelAdapterError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidConfidence(value) => {
-                write!(f, "pairwise confidence must be finite and in [0, 1], got {value}")
+                write!(
+                    f,
+                    "pairwise confidence must be finite and in [0, 1], got {value}"
+                )
             }
             Self::EmptyQueryId => write!(f, "query ID must not be empty"),
             Self::InvalidScoreFeature {
@@ -1368,11 +1496,7 @@ impl TasteModelPairwiseAdapter {
         prior_precision: f64,
     ) -> Result<PreferenceCovariance, CovarianceEstimationError> {
         let weights = std::array::from_fn(|index| f64::from(self.model.weights()[index]));
-        estimate_preference_covariance(
-            &weights,
-            &self.covariance_observations,
-            prior_precision,
-        )
+        estimate_preference_covariance(&weights, &self.covariance_observations, prior_precision)
     }
 
     pub fn covariance_observations(&self) -> usize {
@@ -1473,7 +1597,10 @@ impl fmt::Display for PairwiseScoringError {
                 "probability for query {query_id} must be finite and in [0, 1], got {probability}"
             ),
             Self::DuplicateRating { query_id, rater_id } => {
-                write!(f, "duplicate rating for query {query_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate rating for query {query_id} by rater {rater_id}"
+                )
             }
             Self::DuplicatePopulationPrediction { query_id } => {
                 write!(f, "duplicate population prediction for query {query_id}")
@@ -1555,9 +1682,17 @@ pub fn score_pairwise_population(
         })?;
         query_ids.insert(rating.query_id.clone());
         rater_ids.insert(rating.rater_id.clone());
-        let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
+        let outcome_a = if rating.choice == PairwiseChoice::A {
+            1.0
+        } else {
+            0.0
+        };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
-        let actual_index = if rating.choice == PairwiseChoice::A { 0 } else { 1 };
+        let actual_index = if rating.choice == PairwiseChoice::A {
+            0
+        } else {
+            1
+        };
         let predicted_index = if probability_a >= 0.5 { 0 } else { 1 };
         choice_counts[actual_index] += 1;
         confusion_matrix[actual_index][predicted_index] += 1;
@@ -1650,9 +1785,17 @@ pub fn score_pairwise_personalized(
         })?;
         query_ids.insert(rating.query_id.clone());
         rater_ids.insert(rating.rater_id.clone());
-        let outcome_a = if rating.choice == PairwiseChoice::A { 1.0 } else { 0.0 };
+        let outcome_a = if rating.choice == PairwiseChoice::A {
+            1.0
+        } else {
+            0.0
+        };
         let (brier, log_loss, is_correct) = per_rating_scores(probability_a, outcome_a);
-        let actual_index = if rating.choice == PairwiseChoice::A { 0 } else { 1 };
+        let actual_index = if rating.choice == PairwiseChoice::A {
+            0
+        } else {
+            1
+        };
         let predicted_index = if probability_a >= 0.5 { 0 } else { 1 };
         choice_counts[actual_index] += 1;
         confusion_matrix[actual_index][predicted_index] += 1;
@@ -1717,12 +1860,17 @@ pub enum MultiwayReliabilityError {
 impl fmt::Display for MultiwayReliabilityError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRatings => write!(f, "at least one human response is required for reliability"),
+            Self::EmptyRatings => {
+                write!(f, "at least one human response is required for reliability")
+            }
             Self::EmptyIdentifier { field, index } => {
                 write!(f, "{field} at reliability row {index} must not be empty")
             }
             Self::DuplicateRating { query_id, rater_id } => {
-                write!(f, "duplicate reliability response for query {query_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate reliability response for query {query_id} by rater {rater_id}"
+                )
             }
         }
     }
@@ -1894,7 +2042,11 @@ pub fn score_multiway_population(
             multiway_response_scores(&probabilities, response_index);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += if predicted_index == response_index { 1 } else { 0 };
+        correct += if predicted_index == response_index {
+            1
+        } else {
+            0
+        };
         confusion_matrix[response_index][predicted_index] += 1;
         calibration.observe(&probabilities, response_index);
 
@@ -1903,7 +2055,11 @@ pub fn score_multiway_population(
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += if predicted_index == response_index { 1 } else { 0 };
+        sums.2 += if predicted_index == response_index {
+            1
+        } else {
+            0
+        };
         sums.3 += 1;
     }
 
@@ -1994,7 +2150,11 @@ pub fn score_multiway_personalized(
             multiway_response_scores(&probabilities, response_index);
         brier_sum += brier;
         log_loss_sum += log_loss;
-        correct += if predicted_index == response_index { 1 } else { 0 };
+        correct += if predicted_index == response_index {
+            1
+        } else {
+            0
+        };
         confusion_matrix[response_index][predicted_index] += 1;
         calibration.observe(&probabilities, response_index);
 
@@ -2003,7 +2163,11 @@ pub fn score_multiway_personalized(
             .or_insert((0.0, 0.0, 0, 0));
         sums.0 += brier;
         sums.1 += log_loss;
-        sums.2 += if predicted_index == response_index { 1 } else { 0 };
+        sums.2 += if predicted_index == response_index {
+            1
+        } else {
+            0
+        };
         sums.3 += 1;
     }
 
@@ -2107,18 +2271,14 @@ impl MultiwayCalibrationAccumulator {
                     let count = bin.count as f64;
                     let mean_probability = bin.probability_sum / count;
                     let observed_frequency = bin.positive_count as f64 / count;
-                    count / total_responses as f64
-                        * (mean_probability - observed_frequency).abs()
+                    count / total_responses as f64 * (mean_probability - observed_frequency).abs()
                 })
                 .sum()
         })
     }
 }
 
-fn multiway_response_scores(
-    probabilities: &[f64; 5],
-    response_index: usize,
-) -> (f64, f64, usize) {
+fn multiway_response_scores(probabilities: &[f64; 5], response_index: usize) -> (f64, f64, usize) {
     let brier = probabilities
         .iter()
         .enumerate()
@@ -2166,13 +2326,12 @@ fn aggregate_multiway_metrics(
     for class_index in 0..5 {
         let observed = confusion_matrix[class_index].iter().sum::<usize>();
         if observed > 0 {
-            class_recall_sum +=
-                confusion_matrix[class_index][class_index] as f64 / observed as f64;
+            class_recall_sum += confusion_matrix[class_index][class_index] as f64 / observed as f64;
             observed_class_count += 1;
         }
     }
-    let class_balanced_accuracy = (observed_class_count > 0)
-        .then_some(class_recall_sum / observed_class_count as f64);
+    let class_balanced_accuracy =
+        (observed_class_count > 0).then_some(class_recall_sum / observed_class_count as f64);
     let classwise_ece_10_bin = calibration.classwise_ece(responses);
     let mean_classwise_ece_10_bin =
         classwise_ece_10_bin.iter().sum::<f64>() / classwise_ece_10_bin.len() as f64;
@@ -2260,10 +2419,7 @@ fn validate_rating_identifiers(
     validate_identifier("rater_id", &rating.rater_id, index)
 }
 
-fn validate_probability(
-    query_id: &str,
-    probability: f64,
-) -> Result<(), PairwiseScoringError> {
+fn validate_probability(query_id: &str, probability: f64) -> Result<(), PairwiseScoringError> {
     if !probability.is_finite() || !(0.0..=1.0).contains(&probability) {
         return Err(PairwiseScoringError::InvalidProbability {
             query_id: query_id.to_owned(),
@@ -2281,7 +2437,11 @@ fn per_rating_scores(probability_a: f64, outcome_a: f64) -> (f64, f64, bool) {
     } else {
         -(1.0 - clipped_a).ln()
     };
-    (brier, log_loss, (probability_a >= 0.5) == (outcome_a == 1.0))
+    (
+        brier,
+        log_loss,
+        (probability_a >= 0.5) == (outcome_a == 1.0),
+    )
 }
 
 /// One candidate comparison that may be asked of a user.
@@ -2369,23 +2529,41 @@ pub enum AcquisitionError {
 impl fmt::Display for AcquisitionError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InvalidBudget => write!(f, "query count and cost budget must be finite and positive"),
-            Self::EmptyQueryId { index } => write!(f, "query ID at index {index} must not be empty"),
+            Self::InvalidBudget => {
+                write!(f, "query count and cost budget must be finite and positive")
+            }
+            Self::EmptyQueryId { index } => {
+                write!(f, "query ID at index {index} must not be empty")
+            }
             Self::EmptyItemId { index } => write!(f, "item ID at index {index} must not be empty"),
-            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::SameItem { query_id } => {
+                write!(f, "query {query_id} compares an item with itself")
+            }
             Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
-            Self::InvalidProbability { query_id, probability } => write!(
+            Self::InvalidProbability {
+                query_id,
+                probability,
+            } => write!(
                 f,
                 "query {query_id} has invalid preference probability {probability}"
             ),
-            Self::InvalidCost { query_id, cost_units } => write!(
+            Self::InvalidCost {
+                query_id,
+                cost_units,
+            } => write!(
                 f,
                 "query {query_id} cost must be finite and positive, got {cost_units}"
             ),
             Self::NonFiniteFeature { query_id, index } => {
-                write!(f, "query {query_id} feature difference {index} is not finite")
+                write!(
+                    f,
+                    "query {query_id} feature difference {index} is not finite"
+                )
             }
-            Self::CovarianceRequired => write!(f, "Fisher D-optimal acquisition requires parameter covariance"),
+            Self::CovarianceRequired => write!(
+                f,
+                "Fisher D-optimal acquisition requires parameter covariance"
+            ),
             Self::NonFiniteCovariance { row, column } => {
                 write!(f, "covariance entry ({row}, {column}) is not finite")
             }
@@ -2422,9 +2600,7 @@ pub fn select_preference_queries(
     strategy: AcquisitionStrategy,
     covariance: Option<&PreferenceCovariance>,
 ) -> Result<AcquisitionResult, AcquisitionError> {
-    if budget.max_queries == 0
-        || !budget.max_cost_units.is_finite()
-        || budget.max_cost_units <= 0.0
+    if budget.max_queries == 0 || !budget.max_cost_units.is_finite() || budget.max_cost_units <= 0.0
     {
         return Err(AcquisitionError::InvalidBudget);
     }
@@ -2467,7 +2643,9 @@ pub fn select_preference_queries(
             let fisher_gain = if strategy == AcquisitionStrategy::FisherDOptimal {
                 Some(fisher_d_optimal_gain(
                     candidate,
-                    current_covariance.as_ref().expect("Fisher covariance is present"),
+                    current_covariance
+                        .as_ref()
+                        .expect("Fisher covariance is present"),
                 )?)
             } else {
                 None
@@ -2525,7 +2703,9 @@ pub fn select_preference_queries(
         remaining.retain(|&remaining_index| remaining_index != index);
         if strategy == AcquisitionStrategy::FisherDOptimal {
             current_covariance = Some(expected_covariance_after_query(
-                current_covariance.as_ref().expect("Fisher covariance is present"),
+                current_covariance
+                    .as_ref()
+                    .expect("Fisher covariance is present"),
                 candidate,
             )?);
         }
@@ -2671,7 +2851,9 @@ pub fn estimate_preference_covariance(
     prior_precision: f64,
 ) -> Result<PreferenceCovariance, CovarianceEstimationError> {
     if !prior_precision.is_finite() || prior_precision <= 0.0 {
-        return Err(CovarianceEstimationError::InvalidPriorPrecision(prior_precision));
+        return Err(CovarianceEstimationError::InvalidPriorPrecision(
+            prior_precision,
+        ));
     }
     for (index, weight) in weights.iter().enumerate() {
         if !weight.is_finite() {
@@ -2685,9 +2867,7 @@ pub fn estimate_preference_covariance(
     }
 
     for (observation_index, observation) in observations.iter().enumerate() {
-        if !observation.confidence_weight.is_finite()
-            || observation.confidence_weight < 0.0
-        {
+        if !observation.confidence_weight.is_finite() || observation.confidence_weight < 0.0 {
             return Err(CovarianceEstimationError::InvalidConfidence {
                 observation_index,
                 value: observation.confidence_weight,
@@ -2708,8 +2888,7 @@ pub fn estimate_preference_covariance(
             .sum::<f64>()
             .clamp(-30.0, 30.0);
         let probability = 1.0 / (1.0 + (-logit).exp());
-        let fisher_weight =
-            observation.confidence_weight * probability * (1.0 - probability);
+        let fisher_weight = observation.confidence_weight * probability * (1.0 - probability);
         for row in 0..4 {
             for column in 0..4 {
                 precision[row][column] += fisher_weight
@@ -2725,24 +2904,43 @@ pub fn estimate_preference_covariance(
 #[derive(Debug, Clone, PartialEq)]
 pub enum CovarianceEstimationError {
     InvalidPriorPrecision(f64),
-    NonFiniteWeight { index: usize },
-    InvalidConfidence { observation_index: usize, value: f64 },
-    NonFiniteFeature { observation_index: usize, feature_index: usize },
-    SingularPrecisionMatrix { pivot: usize },
+    NonFiniteWeight {
+        index: usize,
+    },
+    InvalidConfidence {
+        observation_index: usize,
+        value: f64,
+    },
+    NonFiniteFeature {
+        observation_index: usize,
+        feature_index: usize,
+    },
+    SingularPrecisionMatrix {
+        pivot: usize,
+    },
 }
 
 impl fmt::Display for CovarianceEstimationError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::InvalidPriorPrecision(value) => {
-                write!(f, "prior precision must be finite and positive, got {value}")
+                write!(
+                    f,
+                    "prior precision must be finite and positive, got {value}"
+                )
             }
             Self::NonFiniteWeight { index } => write!(f, "preference weight {index} is not finite"),
-            Self::InvalidConfidence { observation_index, value } => write!(
+            Self::InvalidConfidence {
+                observation_index,
+                value,
+            } => write!(
                 f,
                 "confidence weight for observation {observation_index} must be finite and non-negative, got {value}"
             ),
-            Self::NonFiniteFeature { observation_index, feature_index } => write!(
+            Self::NonFiniteFeature {
+                observation_index,
+                feature_index,
+            } => write!(
                 f,
                 "feature {feature_index} for observation {observation_index} is not finite"
             ),
@@ -2770,9 +2968,7 @@ fn invert_matrix_4x4(
     for pivot_column in 0..4 {
         let mut pivot_row = pivot_column;
         for candidate_row in (pivot_column + 1)..4 {
-            if left[candidate_row][pivot_column].abs()
-                > left[pivot_row][pivot_column].abs()
-            {
+            if left[candidate_row][pivot_column].abs() > left[pivot_row][pivot_column].abs() {
                 pivot_row = candidate_row;
             }
         }
@@ -2890,7 +3086,6 @@ fn splitmix64(mut value: u64) -> u64 {
     result ^ (result >> 31)
 }
 
-
 /// One candidate comparison with an evaluator-held answer for offline replay.
 /// The selection policy receives only item features, cost and its current
 /// prediction. observed_choice is read only after the query is selected.
@@ -2974,15 +3169,26 @@ impl fmt::Display for ActivePreferenceSessionError {
             Self::InvalidBudget => write!(f, "active preference session budget is invalid"),
             Self::EmptyQueryId { query_id } => write!(f, "query ID must not be empty: {query_id}"),
             Self::EmptyItemId { query_id } => write!(f, "query {query_id} has an empty item ID"),
-            Self::SameItem { query_id } => write!(f, "query {query_id} compares an item with itself"),
+            Self::SameItem { query_id } => {
+                write!(f, "query {query_id} compares an item with itself")
+            }
             Self::DuplicateQueryId { query_id } => write!(f, "duplicate query ID {query_id}"),
             Self::CandidateHeldOutOverlap { query_id } => {
-                write!(f, "query {query_id} appears in both acquisition and held-out sets")
+                write!(
+                    f,
+                    "query {query_id} appears in both acquisition and held-out sets"
+                )
             }
-            Self::InvalidCost { query_id, cost_units } => {
+            Self::InvalidCost {
+                query_id,
+                cost_units,
+            } => {
                 write!(f, "query {query_id} has invalid cost {cost_units}")
             }
-            Self::InvalidConfidence { query_id, confidence } => {
+            Self::InvalidConfidence {
+                query_id,
+                confidence,
+            } => {
                 write!(f, "query {query_id} has invalid confidence {confidence}")
             }
             Self::InvalidScore(error) => write!(f, "invalid aesthetic score: {error}"),
@@ -3112,11 +3318,7 @@ pub fn run_active_preference_session(
     checkpoints.push(ActivePreferenceCheckpoint {
         queries_asked: 0,
         cost_used: 0.0,
-        held_out_metrics: score_active_preference_holdout(
-            &model,
-            target_rater_id,
-            held_out,
-        )?,
+        held_out_metrics: score_active_preference_holdout(&model, target_rater_id, held_out)?,
     });
 
     while selected_queries.len() < config.max_queries {
@@ -3130,11 +3332,8 @@ pub fn run_active_preference_session(
             if selected_ids.contains(&candidate.query_id) {
                 continue;
             }
-            let prediction = model.predict(
-                &candidate.query_id,
-                &candidate.item_a,
-                &candidate.item_b,
-            )?;
+            let prediction =
+                model.predict(&candidate.query_id, &candidate.item_a, &candidate.item_b)?;
             available.push(PreferenceQueryCandidate {
                 query_id: candidate.query_id.clone(),
                 item_a_id: candidate.item_a_id.clone(),
@@ -3192,11 +3391,7 @@ pub fn run_active_preference_session(
         checkpoints.push(ActivePreferenceCheckpoint {
             queries_asked: selected_queries.len(),
             cost_used: total_cost,
-            held_out_metrics: score_active_preference_holdout(
-                &model,
-                target_rater_id,
-                held_out,
-            )?,
+            held_out_metrics: score_active_preference_holdout(&model, target_rater_id, held_out)?,
         });
     }
 
@@ -3237,10 +3432,7 @@ fn validate_active_pair(
     Ok(())
 }
 
-fn aesthetic_feature_difference(
-    item_a: &AestheticScore,
-    item_b: &AestheticScore,
-) -> [f64; 4] {
+fn aesthetic_feature_difference(item_a: &AestheticScore, item_b: &AestheticScore) -> [f64; 4] {
     [
         f64::from(item_a.order - item_b.order),
         f64::from(item_a.complexity - item_b.complexity),
@@ -3378,7 +3570,11 @@ mod tests {
     }
 
     fn assert_probability_distribution(probabilities: &[f64; 5]) {
-        assert!(probabilities.iter().all(|value| value.is_finite() && *value >= 0.0));
+        assert!(
+            probabilities
+                .iter()
+                .all(|value| value.is_finite() && *value >= 0.0)
+        );
         assert!((probabilities.iter().sum::<f64>() - 1.0).abs() < 1e-12);
     }
 
@@ -3486,7 +3682,12 @@ mod tests {
         assert_eq!(result.selected.len(), 2);
         assert!(result.total_cost_units <= 0.5 + 1e-12);
         assert!(result.remaining_cost_units >= 0.0);
-        assert!(result.selected.iter().all(|query| query.selection_score.is_finite()));
+        assert!(
+            result
+                .selected
+                .iter()
+                .all(|query| query.selection_score.is_finite())
+        );
     }
 
     #[test]
@@ -3516,8 +3717,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            first.selected.iter().map(|query| &query.query_id).collect::<Vec<_>>(),
-            second.selected.iter().map(|query| &query.query_id).collect::<Vec<_>>()
+            first
+                .selected
+                .iter()
+                .map(|query| &query.query_id)
+                .collect::<Vec<_>>(),
+            second
+                .selected
+                .iter()
+                .map(|query| &query.query_id)
+                .collect::<Vec<_>>()
         );
     }
 
@@ -3574,25 +3783,50 @@ mod tests {
         let initial_examples = initial.examples_seen();
         let candidates = vec![
             active_multiway_candidate(
-                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                "q-a",
+                "a1",
+                "a2",
+                0.9,
+                0.1,
+                1.0,
                 MultiwayPairwiseResponse::PreferA,
             ),
             active_multiway_candidate(
-                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                "q-b",
+                "b1",
+                "b2",
+                0.1,
+                0.9,
+                1.0,
                 MultiwayPairwiseResponse::PreferB,
             ),
             active_multiway_candidate(
-                "q-tie", "t1", "t2", 0.8, 0.8, 1.0,
+                "q-tie",
+                "t1",
+                "t2",
+                0.8,
+                0.8,
+                1.0,
                 MultiwayPairwiseResponse::Tie,
             ),
         ];
         let held_out = vec![
             active_multiway_holdout(
-                "h-a", "h1", "h2", 0.9, 0.1, 1.0,
+                "h-a",
+                "h1",
+                "h2",
+                0.9,
+                0.1,
+                1.0,
                 MultiwayPairwiseResponse::PreferA,
             ),
             active_multiway_holdout(
-                "h-tie", "h3", "h4", 0.8, 0.8, 1.0,
+                "h-tie",
+                "h3",
+                "h4",
+                0.8,
+                0.8,
+                1.0,
                 MultiwayPairwiseResponse::Tie,
             ),
         ];
@@ -3611,13 +3845,22 @@ mod tests {
 
         assert_eq!(result.selected_queries.len(), 2);
         assert_eq!(
-            result.checkpoints.iter().map(|checkpoint| checkpoint.queries_asked).collect::<Vec<_>>(),
+            result
+                .checkpoints
+                .iter()
+                .map(|checkpoint| checkpoint.queries_asked)
+                .collect::<Vec<_>>(),
             vec![0, 1, 2]
         );
         assert_eq!(result.final_examples_seen, initial_examples + 2);
         assert_eq!(initial.examples_seen(), initial_examples);
         assert_eq!(result.total_cost_units, 2.0);
-        assert!(result.checkpoints.iter().all(|checkpoint| checkpoint.held_out_metrics.responses == 2));
+        assert!(
+            result
+                .checkpoints
+                .iter()
+                .all(|checkpoint| checkpoint.held_out_metrics.responses == 2)
+        );
     }
 
     #[test]
@@ -3625,24 +3868,49 @@ mod tests {
         let initial = trained_multiway_model();
         let candidates = vec![
             active_multiway_candidate(
-                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                "q-a",
+                "a1",
+                "a2",
+                0.9,
+                0.1,
+                1.0,
                 MultiwayPairwiseResponse::PreferA,
             ),
             active_multiway_candidate(
-                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                "q-b",
+                "b1",
+                "b2",
+                0.1,
+                0.9,
+                1.0,
                 MultiwayPairwiseResponse::PreferB,
             ),
             active_multiway_candidate(
-                "q-tie", "t1", "t2", 0.8, 0.8, 1.0,
+                "q-tie",
+                "t1",
+                "t2",
+                0.8,
+                0.8,
+                1.0,
                 MultiwayPairwiseResponse::Tie,
             ),
         ];
         let held_out_a = vec![active_multiway_holdout(
-            "held-out", "h1", "h2", 0.9, 0.1, 1.0,
+            "held-out",
+            "h1",
+            "h2",
+            0.9,
+            0.1,
+            1.0,
             MultiwayPairwiseResponse::PreferA,
         )];
         let held_out_b = vec![active_multiway_holdout(
-            "held-out", "h1", "h2", 0.9, 0.1, 1.0,
+            "held-out",
+            "h1",
+            "h2",
+            0.9,
+            0.1,
+            1.0,
             MultiwayPairwiseResponse::Neither,
         )];
         let config = ActiveMultiwayPreferenceSessionConfig {
@@ -3651,17 +3919,35 @@ mod tests {
         };
 
         let first = run_active_multiway_preference_session(
-            &initial, "target-listener", &candidates, &held_out_a, config,
+            &initial,
+            "target-listener",
+            &candidates,
+            &held_out_a,
+            config,
             MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
-        ).unwrap();
+        )
+        .unwrap();
         let second = run_active_multiway_preference_session(
-            &initial, "target-listener", &candidates, &held_out_b, config,
+            &initial,
+            "target-listener",
+            &candidates,
+            &held_out_b,
+            config,
             MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
-        ).unwrap();
+        )
+        .unwrap();
 
         assert_eq!(
-            first.selected_queries.iter().map(|query| &query.query_id).collect::<Vec<_>>(),
-            second.selected_queries.iter().map(|query| &query.query_id).collect::<Vec<_>>()
+            first
+                .selected_queries
+                .iter()
+                .map(|query| &query.query_id)
+                .collect::<Vec<_>>(),
+            second
+                .selected_queries
+                .iter()
+                .map(|query| &query.query_id)
+                .collect::<Vec<_>>()
         );
         assert_ne!(
             first.checkpoints[0].held_out_metrics.brier_score,
@@ -3674,11 +3960,21 @@ mod tests {
         let initial = trained_multiway_model();
         let base = vec![
             active_multiway_candidate(
-                "q-a", "a1", "a2", 0.9, 0.1, 0.5,
+                "q-a",
+                "a1",
+                "a2",
+                0.9,
+                0.1,
+                0.5,
                 MultiwayPairwiseResponse::PreferA,
             ),
             active_multiway_candidate(
-                "q-b", "b1", "b2", 0.8, 0.8, 1.0,
+                "q-b",
+                "b1",
+                "b2",
+                0.8,
+                0.8,
+                1.0,
                 MultiwayPairwiseResponse::Tie,
             ),
         ];
@@ -3686,7 +3982,12 @@ mod tests {
         changed[0].observed_response = MultiwayPairwiseResponse::Neither;
         changed[1].observed_response = MultiwayPairwiseResponse::PreferB;
         let held_out = vec![active_multiway_holdout(
-            "holdout", "h1", "h2", 0.1, 0.1, 1.0,
+            "holdout",
+            "h1",
+            "h2",
+            0.1,
+            0.1,
+            1.0,
             MultiwayPairwiseResponse::Neither,
         )];
         let config = ActiveMultiwayPreferenceSessionConfig {
@@ -3694,25 +3995,48 @@ mod tests {
             max_cost_units: 1.0,
         };
         let first = run_active_multiway_preference_session(
-            &initial, "target-listener", &base, &held_out, config,
+            &initial,
+            "target-listener",
+            &base,
+            &held_out,
+            config,
             MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
-        ).unwrap();
+        )
+        .unwrap();
         let second = run_active_multiway_preference_session(
-            &initial, "target-listener", &changed, &held_out, config,
+            &initial,
+            "target-listener",
+            &changed,
+            &held_out,
+            config,
             MultiwayAcquisitionStrategy::PredictiveEntropyPerCost,
-        ).unwrap();
-        assert_eq!(first.selected_queries[0].query_id, second.selected_queries[0].query_id);
+        )
+        .unwrap();
+        assert_eq!(
+            first.selected_queries[0].query_id,
+            second.selected_queries[0].query_id
+        );
     }
 
     #[test]
     fn multiway_session_rejects_reversed_candidate_holdout_pair_overlap() {
         let initial = trained_multiway_model();
         let candidates = vec![active_multiway_candidate(
-            "q-a", "item-a", "item-b", 0.9, 0.1, 1.0,
+            "q-a",
+            "item-a",
+            "item-b",
+            0.9,
+            0.1,
+            1.0,
             MultiwayPairwiseResponse::PreferA,
         )];
         let held_out = vec![active_multiway_holdout(
-            "held", "item-b", "item-a", 0.1, 0.9, 1.0,
+            "held",
+            "item-b",
+            "item-a",
+            0.1,
+            0.9,
+            1.0,
             MultiwayPairwiseResponse::PreferB,
         )];
         assert!(matches!(
@@ -3736,26 +4060,45 @@ mod tests {
         let initial = trained_multiway_model();
         let candidates = vec![
             active_multiway_candidate(
-                "q-a", "a1", "a2", 0.9, 0.1, 1.0,
+                "q-a",
+                "a1",
+                "a2",
+                0.9,
+                0.1,
+                1.0,
                 MultiwayPairwiseResponse::PreferA,
             ),
             active_multiway_candidate(
-                "q-b", "b1", "b2", 0.1, 0.9, 1.0,
+                "q-b",
+                "b1",
+                "b2",
+                0.1,
+                0.9,
+                1.0,
                 MultiwayPairwiseResponse::PreferB,
             ),
         ];
         let held_out = vec![active_multiway_holdout(
-            "holdout", "h1", "h2", 0.9, 0.1, 1.0,
+            "holdout",
+            "h1",
+            "h2",
+            0.9,
+            0.1,
+            1.0,
             MultiwayPairwiseResponse::PreferA,
         )];
         let result = run_active_multiway_preference_session(
-            &initial, "target-listener", &candidates, &held_out,
+            &initial,
+            "target-listener",
+            &candidates,
+            &held_out,
             ActiveMultiwayPreferenceSessionConfig {
                 max_queries: 2,
                 max_cost_units: 1.5,
             },
             MultiwayAcquisitionStrategy::Random { seed: 5 },
-        ).unwrap();
+        )
+        .unwrap();
         assert_eq!(result.selected_queries.len(), 1);
         assert_eq!(result.total_cost_units, 1.0);
         assert_eq!(result.remaining_cost_units, 0.5);
@@ -3764,7 +4107,10 @@ mod tests {
         invalid[0].confidence = f64::NAN;
         assert!(matches!(
             run_active_multiway_preference_session(
-                &initial, "target-listener", &invalid, &held_out,
+                &initial,
+                "target-listener",
+                &invalid,
+                &held_out,
                 ActiveMultiwayPreferenceSessionConfig {
                     max_queries: 1,
                     max_cost_units: 1.0,
@@ -3780,12 +4126,8 @@ mod tests {
         let model = trained_multiway_model();
         let item_a = AestheticScore::uniform(0.9);
         let item_b = AestheticScore::uniform(0.2);
-        let forward = model
-            .predict("swap-query", &item_a, &item_b, 0.85)
-            .unwrap();
-        let reverse = model
-            .predict("swap-query", &item_b, &item_a, 0.85)
-            .unwrap();
+        let forward = model.predict("swap-query", &item_a, &item_b, 0.85).unwrap();
+        let reverse = model.predict("swap-query", &item_b, &item_a, 0.85).unwrap();
 
         assert_probability_distribution(&forward.probabilities);
         assert_probability_distribution(&reverse.probabilities);
@@ -3809,17 +4151,17 @@ mod tests {
             (&low, &high, 1.0, MultiwayPairwiseResponse::PreferB),
             (&balanced, &balanced, 1.0, MultiwayPairwiseResponse::Tie),
             (&sparse, &sparse, 1.0, MultiwayPairwiseResponse::Neither),
-            (&high, &low, 0.0, MultiwayPairwiseResponse::InsufficientContext),
+            (
+                &high,
+                &low,
+                0.0,
+                MultiwayPairwiseResponse::InsufficientContext,
+            ),
         ];
 
         for (index, (item_a, item_b, context, expected)) in cases.iter().enumerate() {
             let prediction = model
-                .predict(
-                    &format!("class-{index}"),
-                    item_a,
-                    item_b,
-                    *context,
-                )
+                .predict(&format!("class-{index}"), item_a, item_b, *context)
                 .unwrap();
             assert_probability_distribution(&prediction.probabilities);
             let predicted_class = prediction
@@ -3983,13 +4325,7 @@ mod tests {
         let a = AestheticScore::uniform(0.8);
         let b = AestheticScore::uniform(0.2);
         adapter
-            .train_pairwise(
-                &a,
-                &b,
-                PairwiseChoice::A,
-                1.0,
-                PreferenceSource::SelfCritic,
-            )
+            .train_pairwise(&a, &b, PairwiseChoice::A, 1.0, PreferenceSource::SelfCritic)
             .unwrap();
         assert_eq!(adapter.source_count(PreferenceSource::Human), 0);
         assert_eq!(adapter.source_count(PreferenceSource::SelfCritic), 1);
@@ -4128,7 +4464,11 @@ mod tests {
             fit_multiway_class_prior(&duplicate, 1.0),
             Err(MultiwayPriorError::DuplicateTrainingRating { .. })
         ));
-        let empty = vec![multiway_rating(" ", "r1", MultiwayPairwiseResponse::PreferA)];
+        let empty = vec![multiway_rating(
+            " ",
+            "r1",
+            MultiwayPairwiseResponse::PreferA,
+        )];
         assert!(matches!(
             fit_multiway_class_prior(&empty, 1.0),
             Err(MultiwayPriorError::EmptyRatingIdentifier { .. })
@@ -4217,7 +4557,12 @@ mod tests {
             })
             .collect::<Vec<_>>();
         let metrics = score_multiway_population(&ratings, &predictions).unwrap();
-        assert!(metrics.classwise_ece_10_bin.iter().all(|value| value.abs() < 1e-12));
+        assert!(
+            metrics
+                .classwise_ece_10_bin
+                .iter()
+                .all(|value| value.abs() < 1e-12)
+        );
         assert!(metrics.mean_classwise_ece_10_bin.abs() < 1e-12);
     }
 
@@ -4353,14 +4698,17 @@ mod tests {
         reordered_ratings.reverse();
         let mut reordered_predictions = predictions.clone();
         reordered_predictions.reverse();
-        let second =
-            score_multiway_population(&reordered_ratings, &reordered_predictions).unwrap();
+        let second = score_multiway_population(&reordered_ratings, &reordered_predictions).unwrap();
         assert_eq!(first, second);
     }
 
     #[test]
     fn multiway_scorer_rejects_missing_and_extra_personalized_predictions() {
-        let ratings = vec![multiway_rating("q1", "r1", MultiwayPairwiseResponse::PreferB)];
+        let ratings = vec![multiway_rating(
+            "q1",
+            "r1",
+            MultiwayPairwiseResponse::PreferB,
+        )];
         let missing = vec![PersonalizedMultiwayPrediction {
             query_id: "q2".to_owned(),
             rater_id: "r1".to_owned(),
@@ -4413,10 +4761,18 @@ mod tests {
     fn pairwise_balanced_accuracy_exposes_choice_prevalence_baseline() {
         let mut ratings = Vec::new();
         for index in 0..60 {
-            ratings.push(rating("imbalanced", &format!("rater-a-{index}"), PairwiseChoice::A));
+            ratings.push(rating(
+                "imbalanced",
+                &format!("rater-a-{index}"),
+                PairwiseChoice::A,
+            ));
         }
         for index in 0..40 {
-            ratings.push(rating("imbalanced", &format!("rater-b-{index}"), PairwiseChoice::B));
+            ratings.push(rating(
+                "imbalanced",
+                &format!("rater-b-{index}"),
+                PairwiseChoice::B,
+            ));
         }
         let predictions = vec![PopulationPairwisePrediction {
             query_id: "imbalanced".to_owned(),
@@ -4487,8 +4843,7 @@ mod tests {
             feature_difference: [1.0, 0.0, 0.0, 0.0],
             confidence_weight: 1.0,
         }];
-        let updated =
-            estimate_preference_covariance(&[0.0; 4], &observations, 1.0).unwrap();
+        let updated = estimate_preference_covariance(&[0.0; 4], &observations, 1.0).unwrap();
         assert!((updated[0][0] - 0.8).abs() < 1e-12);
         assert!((updated[1][1] - 1.0).abs() < 1e-12);
         assert!(updated[0][1].abs() < 1e-12);
@@ -4655,8 +5010,16 @@ mod tests {
         )
         .unwrap();
         assert_eq!(
-            first.selected.iter().map(|q| &q.query_id).collect::<Vec<_>>(),
-            second.selected.iter().map(|q| &q.query_id).collect::<Vec<_>>()
+            first
+                .selected
+                .iter()
+                .map(|q| &q.query_id)
+                .collect::<Vec<_>>(),
+            second
+                .selected
+                .iter()
+                .map(|q| &q.query_id)
+                .collect::<Vec<_>>()
         );
     }
 
@@ -4786,13 +5149,31 @@ mod tests {
 
         assert_eq!(result.selected_queries.len(), 2);
         assert_eq!(
-            result.checkpoints.iter().map(|point| point.queries_asked).collect::<Vec<_>>(),
+            result
+                .checkpoints
+                .iter()
+                .map(|point| point.queries_asked)
+                .collect::<Vec<_>>(),
             vec![0, 1, 2]
         );
         assert_eq!(result.total_cost_units, 2.0);
-        assert_eq!(initial.examples_seen(), 0, "the caller's population prior must not be mutated");
-        assert!(result.final_weights.iter().any(|weight| weight.abs() > 1e-6));
-        assert!(result.checkpoints.iter().all(|point| point.held_out_metrics.ratings == 2));
+        assert_eq!(
+            initial.examples_seen(),
+            0,
+            "the caller's population prior must not be mutated"
+        );
+        assert!(
+            result
+                .final_weights
+                .iter()
+                .any(|weight| weight.abs() > 1e-6)
+        );
+        assert!(
+            result
+                .checkpoints
+                .iter()
+                .all(|point| point.held_out_metrics.ratings == 2)
+        );
     }
 
     #[test]
@@ -4937,14 +5318,7 @@ mod tests {
     #[test]
     fn active_session_rejects_invalid_confidence_before_any_update() {
         let initial = TasteModelPairwiseAdapter::new();
-        let mut candidate = active_candidate(
-            "q1",
-            "q1-a",
-            "q1-b",
-            0.9,
-            0.1,
-            PairwiseChoice::A,
-        );
+        let mut candidate = active_candidate("q1", "q1-a", "q1-b", 0.9, 0.1, PairwiseChoice::A);
         candidate.confidence = f32::NAN;
         let held_out = vec![active_held_out(
             "h1",
@@ -4972,6 +5346,4 @@ mod tests {
         ));
         assert_eq!(initial.examples_seen(), 0);
     }
-
-
 }
