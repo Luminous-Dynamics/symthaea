@@ -13,10 +13,10 @@ The decoder's confidence/coherence values are retained with an _uncalibrated suf
 ## Inputs
 
 1. The JSON report produced by broca-decoder-ab.
-2. Gold JSONL records with case_id, source_group_id, and gold_frame.
+2. Gold JSONL records with case_id, source_group_id, gold_frame, and optional split (train/dev/validation/val/test). When split is supplied, every gold record must include it; the adapter preserves it in the scorer dataset so source-group leakage checks can run.
 3. Proposition JSONL records with case_id, source_text_sha256, parser: {name, version}, and semantic_frame.
 
-The adapter verifies exact case-set equality, uniqueness, parser identity, frame field presence, and exact output-text hash matching. It fails closed on missing or mismatched sidecars.
+The adapter verifies exact case-set equality, uniqueness, parser identity, frame field presence, and exact output-text hash matching. It fails closed on missing or mismatched sidecars. Optional split labels are passed through from independent gold metadata; partial split metadata and unknown split labels are rejected.
 
 ## Run
 
@@ -38,7 +38,7 @@ Use --decoder direct to adapt the direct-generation branch instead of the struct
 
 ## Local validation receipt
 
-- Nine unit tests passed locally, including CLI execution.
+- Twelve unit tests passed locally, including CLI execution and split-metadata pass-through/rejection cases.
 - Tests cover exact source-text binding, duplicate IDs, incomplete case sets, missing parser metadata, missing propositions, and preservation of NSM prime roles.
 - The integration fixture is synthetic. No actual Broca model report or proposition parser was run in this environment.
 
