@@ -1,0 +1,26 @@
+# TOPO-ADAPT bounded reference tools
+
+## Multi-step decentralized fixture verifier
+
+The Python verifier is an independent, standard-library-only reference for the v0.1 two-stage fixture manifest. It is not a controller, runtime, Rust implementation, or industrial assurance component.
+
+From the repository root:
+
+```sh
+python3 tools/topo-adapt-benchmark/reference/verify_multistep_fixture.py \
+  tools/topo-adapt-benchmark/fixtures/decentralized_multistep_known_answers_v0_1.json
+```
+
+The v0.1 verifier checks the five authored protocol cases against all listed initial worlds and delivery traces. It enforces local-history-indexed policies, timely delivery, sender/receiver semantics, message debit on send, action debit, terminal admissibility and protected reserve. It rejects explicitly forbidden policy-table fields such as hidden-world-indexed actions.
+
+Current scope is intentionally narrow:
+- two agents;
+- two decision stages;
+- one directed message opportunity at the second stage;
+- a finite list of message-delivery traces;
+- deterministic local policy tables;
+- finite terminal successors.
+
+This does not yet implement arbitrary horizons, multi-round request/reply, acknowledgement knowledge, queue state, duplicate/reorder execution, more than two agents, or generic policy synthesis. Those remain in #14584.
+
+The Python implementation is intended to provide a distinct-language reference for future Rust integration. Agreement with its fixtures is not proof of the Rust implementation, real-world delivery, model completeness, or industrial safety.
