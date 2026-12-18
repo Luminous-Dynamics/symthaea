@@ -23,7 +23,7 @@ Candidates are rejected when unavailable, not consented, out of scope, below the
 
 When the objective is InformationGain, selected_objective_value is measured in predicted bits. When the objective is DecisionLossReduction, it is a predicted normalized reduction in expected decision loss in [0, 1].
 
-Ties use candidate ID. Only one observation is selected per cycle; after the observation is ingested, the caller updates its belief and recomputes the candidates. A missing selection means stop/abstain for the cycle.
+The report also returns the feasible Pareto frontier across selected-objective value, latency, bytes, model calls and privacy exposure. Dominated candidates are removed; genuine trade-offs remain visible. Exact metric ties use candidate ID for deterministic de-duplication. The scalar weighted policy still selects one observation per cycle; after ingesting it, the caller updates its belief and recomputes candidates. A missing selection means stop/abstain for the cycle.
 
 This is a transparent greedy baseline, not a globally optimal multi-dimensional knapsack solver. Expected gain is a prediction; realized information gain must be computed by the independent evaluator using held-out ground truth.
 
@@ -33,6 +33,8 @@ This is a transparent greedy baseline, not a globally optimal multi-dimensional 
     cargo test -p symthaea-active-perception
     cargo clippy -p symthaea-active-perception --all-targets -- -D warnings
     cargo fmt --check
+
+The crate currently includes **17 authored Rust unit tests** covering objective selection, hard permissions/budgets, abstention, tie-breaking, and Pareto dominance/trade-offs. They have not been executed in this authoring environment.
 
 ## Research design
 
