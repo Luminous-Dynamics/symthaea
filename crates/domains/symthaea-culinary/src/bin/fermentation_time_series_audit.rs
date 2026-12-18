@@ -115,7 +115,7 @@ fn audit_bytes(bytes: &[u8], dataset: &str) -> Result<AuditSummary, String> {
     let mut analytes = BTreeSet::new();
     let mut units = BTreeSet::new();
     let mut technical_replicates = BTreeSet::new();
-    let mut time_points = BTreeSet::new();
+    let mut time_points: BTreeSet<String> = BTreeSet::new();
     let mut seen_keys = BTreeSet::new();
     let mut analyte_counts = BTreeMap::new();
 
@@ -209,7 +209,7 @@ fn audit_bytes(bytes: &[u8], dataset: &str) -> Result<AuditSummary, String> {
         analytes.insert(analyte.to_owned());
         units.insert(unit.to_owned());
         technical_replicates.insert(replicate);
-        time_points.insert(time);
+        time_points.insert(format!("{time:.12}"));
         *analyte_counts.entry(analyte.to_owned()).or_insert(0) += 1;
     }
 
