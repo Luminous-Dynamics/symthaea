@@ -47,13 +47,13 @@ def convert(obj):
             seen_targets.add(dst)
             need(isinstance(decimal,str) and isinstance(bits,str) and bits.startswith("0x") and len(bits)==18,
                  f"{source}->{dst}: decimal and 64-bit binding required")
-            try: value=F(decimal); f=float(decimal)
+            try: f=float(decimal)
             except (ValueError,OverflowError,ZeroDivisionError) as exc:
                 raise ExportError(f"{source}->{dst}: invalid decimal probability") from exc
             need(math.isfinite(f) and 0.0<=f<=1.0,f"{source}->{dst}: probability outside [0,1]")
             need(struct.pack(">d",f).hex()==bits[2:].lower(),
                  f"{source}->{dst}: decimal does not round-trip to declared f64 bits")
-            raw[dst]=value
+            raw[dst]=F.from_float(f)
         need(seen_targets==set(states),f"{source}: transition row does not cover all states")
         total=sum(raw.values(),F(0))
         need(total>0 and abs(float(total-1))<=TOLERANCE,f"{source}: raw decimal row sum outside Markov tolerance")
@@ -82,8 +82,8 @@ def convert(obj):
       "canonical_manifest_sha256":manifest_sha,"kernel_digest":kh,"source_scope_digest":sh,
       "reachable_state_ids":reachable,"unreachable_state_ids":checked["unreachable_state_ids"],
       "transition_rows":len(states),"normalization_diagnostics":diagnostics,
-      "normalization_semantics":"each shortest-roundtrip decimal is parsed exactly as a rational, then the row is divided by its exact rational sum",
-      "warning":"This manifest describes the rationally normalized decimal view of the f64 export; it is not a claim that raw decimal row sums equal exactly one."}
+      "normalization_semantics":"each bit-bound shortest-roundtrip decimal is decoded to the exact binary64 rational, then the row is divided by its exact rational sum",
+      "warning":"This manifest describes the exact rationally normalized binary64 values; it is not a claim that the raw binary64 entries sum to exactly one as real numbers."}
     bundle_kernel={"manifest":manifest,"expected_sha256":manifest_sha,
       "expected_kernel_digest":kh,"expected_source_scope_digest":sh,"declared_source_ids":reachable}
     return manifest,report,bundle_kernel
