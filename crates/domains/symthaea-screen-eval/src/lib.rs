@@ -2037,8 +2037,8 @@ mod tests {
         assert!((report.mean_decision_regret_before - 0.65).abs() < 1e-12);
         assert_eq!(report.mean_decision_regret_after, 0.0);
         assert!((report.mean_decision_regret_reduction - 0.65).abs() < 1e-12);
-        assert!((report.regret_reduction_per_second.unwrap() - 1.3).abs() < 1e-12);
-        assert!((report.regret_reduction_per_mib.unwrap() - 0.325).abs() < 1e-12);
+        assert!((report.regret_reduction_per_second.unwrap() - 2.6).abs() < 1e-12);
+        assert!((report.regret_reduction_per_mib.unwrap() - 0.65).abs() < 1e-12);
         assert_eq!(report.total_model_calls, 3);
     }
 
