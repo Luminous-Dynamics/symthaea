@@ -543,4 +543,8 @@ Before using an uncertainty radius to authorize frame selection, require:
 
 Report proof/receipt verification time and memory at 10, 100, 1,000, 10,000 and 100,000 edges, both cold and cached, p50/p95, with receipt size and terms-per-edge. Proposed target: p95 verifier overhead less than 1% of planning latency for deployed selection loops, without weakening any fail-closed condition. This target is not yet measured.
 
-The current local self-tests are only small deterministic fixtures (11 exact- receipt negative controls; 10 statistical-receipt negative controls). They do not satisfy the 100k hardening gate and do not prove the expected hashes or assumptions are externally trustworthy.
+The current local self-tests are only small deterministic fixtures (12 exact-receipt negative controls; 10 statistical-receipt negative controls). They do not satisfy the 100k hardening gate and do not prove the expected hashes or assumptions are externally trustworthy.
+
+### Local mutation-screening evidence (2026-12-18)
+
+A seeded 10,000-call deterministic screen exercised the local reference implementations with 2,500 generated-valid and 2,500 generated-invalid receipts per verifier. No false accepts or false rejects occurred in this screen. This is preliminary implementation testing only; the 100,000-valid plus 100,000-invalid hardening target remains unfulfilled, and expected digest trust, manifest completeness, and sampling-design assumptions still require external evidence.
