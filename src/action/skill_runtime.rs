@@ -1129,6 +1129,7 @@ mod tests {
         accept: bool,
         artifact_sha256_override: Option<String>,
         recipe_digest_override: Option<String>,
+        invocation_override: Option<SkillInvocationV1>,
     }
 
     fn claims(
@@ -1151,6 +1152,23 @@ mod tests {
     }
 
     impl QualificationAuthority for TestQualificationAuthority {
+        fn resolve_invocation_context(
+            &self,
+            recipe: &SkillRecipeV1,
+            grant: &ReadOnlySkillGrant,
+        ) -> Result<SkillInvocationV1, String> {
+            if !self.accept {
+                return Err("test host invocation context revoked".into());
+            }
+            if let Some(context) = &self.invocation_override {
+                return Ok(context.clone());
+            }
+            let mut context = invocation();
+            context.scope_id = grant.scope_id.clone();
+            context.current_dependencies = recipe.dependencies.clone();
+            Ok(context)
+        }
+
         fn verify(
             &self,
             recipe: &SkillRecipeV1,
@@ -1196,6 +1214,20 @@ mod tests {
     }
 
     impl QualificationAuthority for MutableTestQualificationAuthority {
+        fn resolve_invocation_context(
+            &self,
+            recipe: &SkillRecipeV1,
+            grant: &ReadOnlySkillGrant,
+        ) -> Result<SkillInvocationV1, String> {
+            if !self.accept.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err("test host invocation context revoked".into());
+            }
+            let mut context = invocation();
+            context.scope_id = grant.scope_id.clone();
+            context.current_dependencies = recipe.dependencies.clone();
+            Ok(context)
+        }
+
         fn verify(
             &self,
             recipe: &SkillRecipeV1,
@@ -1233,6 +1265,19 @@ mod tests {
             accept,
             artifact_sha256_override: None,
             recipe_digest_override: None,
+            invocation_override: None,
+        }))
+    }
+
+    fn runtime_with_invocation(
+        accept: bool,
+        invocation: SkillInvocationV1,
+    ) -> ReadOnlySkillRuntime {
+        ReadOnlySkillRuntime::new(Arc::new(TestQualificationAuthority {
+            accept,
+            artifact_sha256_override: None,
+            recipe_digest_override: None,
+            invocation_override: Some(invocation),
         }))
     }
 
@@ -1309,6 +1354,7 @@ mod tests {
                 accept: true,
                 artifact_sha256_override: Some("e".repeat(64)),
                 recipe_digest_override: None,
+                invocation_override: None,
             },
         ));
         assert!(matches!(
@@ -1325,6 +1371,7 @@ mod tests {
                 accept: true,
                 artifact_sha256_override: None,
                 recipe_digest_override: Some("f".repeat(64)),
+                invocation_override: None,
             },
         ));
         assert!(matches!(
@@ -1367,7 +1414,6 @@ mod tests {
             .unwrap();
         let result = runtime(true).invoke(
             &skill,
-            &invocation(),
             &grant(),
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1383,7 +1429,7 @@ mod tests {
         assert_eq!(result.outputs[0].bytes, b"x,y\n1,2\n");
         assert_eq!(result.receipt.execution_mode, "read_only_observed");
         assert_eq!(
-            result.receipt.capability_authorization_receipt_sha256.as_deref(),
+            result.receipt.steps[0].authorization_receipt_sha256.as_deref(),
             Some("f".repeat(64).as_str())
         );
         assert_eq!(result.receipt.policy_digest, digest_json(&{
@@ -1395,6 +1441,7 @@ mod tests {
             policy.capabilities.network.allowed_ports.clear();
             policy
         }).unwrap());
+        assert!(result.receipt.capability_authorization_receipts_root_blake3.is_some());
         assert!(result.receipt.receipt_digest().is_ok());
     }
 
@@ -1408,9 +1455,8 @@ mod tests {
 
         let mut wrong_scope = invocation();
         wrong_scope.scope_id = "dataset:other".into();
-        let scope_result = runtime(true).invoke(
+        let scope_result = runtime_with_invocation(true, wrong_scope).invoke(
             &skill,
-            &wrong_scope,
             &grant(),
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1420,9 +1466,8 @@ mod tests {
 
         let mut wrong_deps = invocation();
         wrong_deps.current_dependencies[0].digest = "e".repeat(64);
-        let dependency_result = runtime(true).invoke(
+        let dependency_result = runtime_with_invocation(true, wrong_deps).invoke(
             &skill,
-            &wrong_deps,
             &grant(),
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1432,9 +1477,8 @@ mod tests {
 
         let mut expired = invocation();
         expired.now_unix_ms = 10_000;
-        let expiry_result = runtime(true).invoke(
+        let expiry_result = runtime_with_invocation(true, expired).invoke(
             &skill,
-            &expired,
             &grant(),
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1454,7 +1498,6 @@ mod tests {
         restricted_grant.allowed_read_prefixes = vec!["metadata".into()];
         let result = runtime(true).invoke(
             &skill,
-            &invocation(),
             &restricted_grant,
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1475,7 +1518,6 @@ mod tests {
         unissued.grant_id = "agent-invented-grant".into();
         let result = runtime(true).invoke(
             &skill,
-            &invocation(),
             &unissued,
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1500,7 +1542,6 @@ mod tests {
         deny_policy.capabilities.filesystem.read_patterns.clear();
         let result = runtime(true).invoke(
             &skill,
-            &invocation(),
             &grant(),
             &deny_policy,
             &sandbox,
@@ -1529,7 +1570,6 @@ mod tests {
         accept.store(false, std::sync::atomic::Ordering::SeqCst);
         let result = runtime.invoke(
             &skill,
-            &invocation(),
             &grant(),
             &PolicyBundle::restrictive(),
             &sandbox,
@@ -1673,7 +1713,6 @@ mod tests {
         small_grant.max_file_bytes = 10;
         let result = runtime(true).invoke(
             &skill,
-            &invocation(),
             &small_grant,
             &PolicyBundle::restrictive(),
             &sandbox,
