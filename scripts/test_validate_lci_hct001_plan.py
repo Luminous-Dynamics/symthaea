@@ -6,14 +6,28 @@ import json
 import unittest
 from pathlib import Path
 
-from validate_lci_hct001_plan import PlanValidationError, validate_plan
+# Support both:
+#   python -m unittest discover -s scripts -p 'test_validate_lci_hct001_plan.py'
+# and package-style discovery from the repository root.
+try:
+    from .validate_lci_hct001_plan import PlanValidationError, validate_plan
+except ImportError:
+    from validate_lci_hct001_plan import PlanValidationError, validate_plan
 
-PLAN_PATH = Path(__file__).with_name("plan.json")
+REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+PLAN_PATH = (
+    REPOSITORY_ROOT
+    / "docs"
+    / "research"
+    / "LCI_HUMAN_CREATIVE_TRANSFER_001_PLAN.template.json"
+)
 
 
 class Hct001PlanTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not PLAN_PATH.is_file():
+            raise FileNotFoundError(f"HCT-001 template not found: {PLAN_PATH}")
         cls.valid = json.loads(PLAN_PATH.read_text(encoding="utf-8"))
 
     def rejected(self, mutate, expected_fragment: str):
