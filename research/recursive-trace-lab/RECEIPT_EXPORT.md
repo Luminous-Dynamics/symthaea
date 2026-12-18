@@ -1,0 +1,44 @@
+# Rust kernel artifact export and rational manifest bridge
+
+**Status:** research reference implementation, 2026-12-18. Rust API: `rtl_math::artifact_export::export_kernel_json`; example: `examples/export_kernel.rs`; importer: `scripts/build_manifest_from_rust_kernel_export.py`.
+
+## Data path
+
+1. The isolated Rust crate exports state IDs, initial-state indices, every dense transition entry, shortest-roundtrip decimal probability strings, and corresponding binary64 bit patterns.
+2. The Python importer parses decimal strings as exact rationals and verifies each decimal round-trips to the exported binary64 bits.
+3. Each rational row is divided by its exact rational sum. The importer reports `half_l1_renormalization_delta` separately; this is not labeled TV because the unnormalized input vector is not itself a probability distribution.
+4. The normalized exact-rational kernel is content-addressed, traversed from all initial states using positive probability edges, and converted into the existing source-scope manifest schema.
+5. The report includes the raw Rust export hash, canonical rational manifest hash, kernel digest, derived scope digest, reachable/unreachable states, and normalization diagnostics.
+
+## Run
+
+```bash
+cargo test --all-targets --manifest-path research/recursive-trace-lab/Cargo.toml
+cargo run --example export_kernel --manifest-path research/recursive-trace-lab/Cargo.toml > /tmp/rtl-rust-kernel-export.json
+python3 research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py \
+  --input /tmp/rtl-rust-kernel-export.json \
+  --output-manifest /tmp/rtl-rust-kernel-manifest.json \
+  --output-report /tmp/rtl-rust-kernel-report.json \
+  --output-bundle-kernel /tmp/rtl-rust-bundle-kernel.json
+```
+
+The GitHub Actions workflow performs this same export/import bridge after compiling all Rust targets.
+
+## Why rational normalization is explicit
+
+Rust stores transition probabilities as binary64 values and its constructor permits row-sum error up to `STOCHASTIC_TOLERANCE`. The shortest-roundtrip decimal representation exactly identifies a decimal that parses back to the same binary64 value, but the corresponding exact decimal rationals may not sum to one. For instance, the round-trip strings for 1/3 and 2/3 sum to 0.9999999999999999.
+
+The importer therefore constructs a mathematically valid rational kernel by dividing each exact decimal rational by the exact row total. It reports the correction:
+`half_l1_renormalization_delta = 1/2 * sum_i |p_i - p_i/sum_j p_j|`.
+This is a normalization diagnostic, not a TV distance or a certified error bound. The manifest's exact rational law is the downstream verifier's explicit semantic interpretation. For a formal link to the raw f64 transition semantics, a future artifact contract should bound this normalization/rounding map against the runtime's actual arithmetic and execution semantics.
+
+## Safety and provenance boundary
+
+- Rust state IDs use the `Display` representation and are rejected when those identifiers collide.
+- Initial state indices must be non-empty, unique and in range.
+- The exporter emits all dense transitions, including zero probabilities, and validates row stochasticity within the crate tolerance.
+- The importer requires a dense row over every declared state; it verifies decimal-to-binary64 bit identity, finite [0,1] values, and row-sum tolerance.
+- The source scope is derived from the rationalized artifact, not copied from an arbitrary caller-provided list.
+- The raw export and canonical manifest hashes must be anchored in trusted build provenance before they are used as deployment receipts.
+- The rationalized manifest is a verified representation of the exported decimal values; it is not yet a proof that the Rust f64 execution kernel and rational Markov kernel are behaviorally identical under all paths.
+- No new dependencies were added to the research crate. Production Symthaea code was not modified.
