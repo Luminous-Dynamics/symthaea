@@ -556,3 +556,42 @@ For finite kernels, the manifest gate must derive every source row reachable fro
 ### End-to-end evidence-bundle gate
 
 Require one verifiable bundle in which kernel-derived scope, exact-law receipts, statistical confidence receipts, selected operator-pair digest and the terminal certificate all resolve to the same identities. The outer bundle digest must be externally signed or pinned. Report failure cause, stale-digest detection, and whether a candidate was correctly prevented from execution. Current work provides a finite-model prototype; automatic production receipt generation and trusted signing/attestation remain open.
+
+## 19. Decision value of simultaneous stochastic certificates
+
+Added \`scripts/decision_value_assurance_benchmark.py\` and
+\`DECISION_VALUE_ASSURANCE_BENCHMARK.md\`. This is the first explicit
+decision-quality test of the RTL assurance proposal, rather than another
+receipt-parser test.
+
+Compare:
+- point-estimate selection across 20 compute-feasible 3-stage handoff sequences;
+- simultaneous family-wise Weissman TV radii over all 9 candidate stage/operator
+  rows, before post-selection;
+- composed three-edge TV lower bounds and a minimum deadline-success LCB;
+- an exact evaluator oracle over the same candidate set.
+
+The default synthetic pilot uses 300 seeds, outcomes
+\`GOAL@1/GOAL@2/NEVER\`, raw-time deadline 4, compute budget 8, family-wise
+alpha 0.05, composed TV budget 0.05 and minimum success LCB 0.79. Report:
+- false-safe selections and Wilson 95% intervals;
+- true and predicted deadline success, mean and worst-case;
+- simultaneous family coverage over all nine candidate rows;
+- compute cost and successful completions per compute;
+- abstention rate and oracle gap;
+- selected operator mix; and
+- a shift negative control that moves success mass into NEVER after calibration.
+
+Hard interpretation gates:
+- no false-safe result is called zero-risk based on 300 repetitions alone;
+- the selected lower bound must cover the true deadline event under the stated
+  iid row-sampling assumptions and simultaneous candidate family;
+- a shifted environment must invalidate stale receipt reuse; stationary
+  Weissman bounds must not be reported as shift-robust;
+- compare safety/coverage and compute jointly, not success alone.
+
+This is not an environment benchmark or SOTA comparison. The confirmatory
+phase must take the same controller and candidate waypoints into OGBench and
+a held-out layout/controller suite, and compare point prediction, ExAbs-AM/PETAL,
+Te-LAWM, ERQDP, conventional robust MDPs and RTL. Use paired seeds, matched
+sample/interaction budgets, and independently powered confidence intervals.
