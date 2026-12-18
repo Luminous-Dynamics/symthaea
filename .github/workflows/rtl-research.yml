@@ -127,6 +127,15 @@ jobs:
       - name: Verify integrated assurance bundles
         run: python research/recursive-trace-lab/scripts/verify_assurance_bundle.py
 
+      - name: Verify occupancy-weighted joint-law TV composition
+        run: python research/recursive-trace-lab/scripts/verify_occupancy_weighted_tv_composition.py --cases 5000 --out /tmp/rtl-occupancy-weighted-tv.json
+
+      - name: Upload occupancy-weighted TV results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-occupancy-weighted-tv-results
+          path: /tmp/rtl-occupancy-weighted-tv.json
+
       - name: Self-test decision-value assurance benchmark
         run: python research/recursive-trace-lab/scripts/decision_value_assurance_benchmark.py --self-test
 
