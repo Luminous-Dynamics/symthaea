@@ -15,6 +15,7 @@ pub enum GammatoneError {
     NonFiniteSample(usize),
     SourceTooShort,
     ComputeBudgetExceeded,
+    MemoryBudgetExceeded,
     NumericalOverflow,
 }
 
@@ -30,6 +31,9 @@ impl fmt::Display for GammatoneError {
             Self::SourceTooShort => write!(formatter, "source is shorter than the analysis frame"),
             Self::ComputeBudgetExceeded => {
                 write!(formatter, "gammatone reference compute budget exceeded")
+            }
+            Self::MemoryBudgetExceeded => {
+                write!(formatter, "gammatone reference memory/output budget exceeded")
             }
             Self::NumericalOverflow => {
                 write!(formatter, "gammatone filter produced a non-finite value")
@@ -198,10 +202,31 @@ pub fn compute_gammatone_filterbank(
 
     const FILTER_ORDER: usize = 4;
     const MAX_STAGE_SAMPLE_OPERATIONS: u128 = 250_000_000;
+    const MAX_PREFIX_BUFFER_BYTES: usize = 64 * 1024 * 1024;
+    const MAX_FRAME_BAND_MEASUREMENTS: usize = 2_000_000;
     let estimated_operations =
         samples.len() as u128 * config.band_count as u128 * FILTER_ORDER as u128;
     if estimated_operations > MAX_STAGE_SAMPLE_OPERATIONS {
         return Err(GammatoneError::ComputeBudgetExceeded);
+    }
+
+    let frame_count = (samples.len() - config.frame_size)
+        .checked_div(config.hop_size)
+        .and_then(|count| count.checked_add(1))
+        .ok_or(GammatoneError::MemoryBudgetExceeded)?;
+    let frame_band_measurements = frame_count
+        .checked_mul(config.band_count)
+        .ok_or(GammatoneError::MemoryBudgetExceeded)?;
+    if frame_band_measurements > MAX_FRAME_BAND_MEASUREMENTS {
+        return Err(GammatoneError::MemoryBudgetExceeded);
+    }
+    let prefix_buffer_bytes = samples
+        .len()
+        .checked_add(1)
+        .and_then(|count| count.checked_mul(3 * std::mem::size_of::<f64>()))
+        .ok_or(GammatoneError::MemoryBudgetExceeded)?;
+    if prefix_buffer_bytes > MAX_PREFIX_BUFFER_BYTES {
+        return Err(GammatoneError::MemoryBudgetExceeded);
     }
 
     let erb_min = hz_to_erb_rate(config.min_frequency_hz);
@@ -414,6 +439,40 @@ mod tests {
             ),
             Err(GammatoneError::InvalidConfiguration(_))
         ));
+    }
+
+    #[test]
+    fn output_frame_grid_has_a_separate_memory_budget() {
+        let signal = vec![0.0f32; 1_000_001];
+        let config = GammatoneConfig {
+            sample_rate_hz: 8192,
+            frame_size: 1,
+            hop_size: 1,
+            band_count: 2,
+            min_frequency_hz: 100.0,
+            max_frequency_hz: 4000.0,
+        };
+        assert_eq!(
+            compute_gammatone_filterbank(&signal, config),
+            Err(GammatoneError::MemoryBudgetExceeded)
+        );
+    }
+
+    #[test]
+    fn prefix_integral_buffers_have_a_separate_memory_budget() {
+        let signal = vec![0.0f32; 3_000_000];
+        let config = GammatoneConfig {
+            sample_rate_hz: 8192,
+            frame_size: signal.len(),
+            hop_size: signal.len(),
+            band_count: 2,
+            min_frequency_hz: 100.0,
+            max_frequency_hz: 4000.0,
+        };
+        assert_eq!(
+            compute_gammatone_filterbank(&signal, config),
+            Err(GammatoneError::MemoryBudgetExceeded)
+        );
     }
 
     #[test]
