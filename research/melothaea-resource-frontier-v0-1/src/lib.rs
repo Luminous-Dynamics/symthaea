@@ -198,7 +198,8 @@ pub enum FrontierEligibilityV1 {
 pub struct PolicyEvaluationV1 {
     pub policy_id: String,
     pub feasibility: FeasibilityV1,
-    pub expected_terminal_risk: f64,
+    /// None when the terminal path enumeration is incomplete.
+    pub expected_terminal_risk: Option<f64>,
     /// A dimension is None if any enumerated path lacks its telemetry.
     pub worst_case_resource_use: ResourceVectorV1,
     pub violations: Vec<ConstraintViolationV1>,
@@ -439,6 +440,9 @@ fn evaluate_policy(
         FeasibilityV1::Feasible
     };
 
+    let expected_terminal_risk = policy
+        .path_enumeration_complete
+        .then_some(expected_terminal_risk);
     let worst_case_resource_use = worst_case_resource_use(&path_resources);
     let pareto_telemetry_complete = pareto_dimensions
         .iter()
@@ -469,10 +473,16 @@ fn dominates(
     right: &PolicyEvaluationV1,
     dimensions: &[ResourceDimension],
 ) -> bool {
-    if left.expected_terminal_risk > right.expected_terminal_risk {
+    let (Some(left_risk), Some(right_risk)) = (
+        left.expected_terminal_risk,
+        right.expected_terminal_risk,
+    ) else {
+        return false;
+    };
+    if left_risk > right_risk {
         return false;
     }
-    let mut strictly_better = left.expected_terminal_risk < right.expected_terminal_risk;
+    let mut strictly_better = left_risk < right_risk;
     for dimension in dimensions {
         let (Some(left_value), Some(right_value)) = (
             left.worst_case_resource_use.get(*dimension),
@@ -632,7 +642,7 @@ mod tests {
         let report = evaluate_resource_frontier(&request(three_policies())).unwrap();
         let balanced = report.evaluations.iter()
             .find(|evaluation| evaluation.policy_id == "balanced").unwrap();
-        assert!((balanced.expected_terminal_risk - 0.19).abs() < 1.0e-12);
+        assert!((balanced.expected_terminal_risk.unwrap() - 0.19).abs() < 1.0e-12);
         assert_eq!(balanced.worst_case_resource_use.wall_time_ms, Some(30));
         assert_eq!(balanced.worst_case_resource_use.human_review_ms, Some(120));
         assert_eq!(balanced.worst_case_resource_use.energy_mj, None);
@@ -681,6 +691,7 @@ mod tests {
         candidate.path_enumeration_complete = false;
         let report = evaluate_resource_frontier(&request(vec![candidate])).unwrap();
         assert_eq!(report.evaluations[0].feasibility, FeasibilityV1::Unknown);
+        assert_eq!(report.evaluations[0].expected_terminal_risk, None);
         assert_eq!(report.evaluations[0].violations[0].kind,
             ViolationKindV1::PathEnumerationIncomplete);
     }
