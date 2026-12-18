@@ -7,7 +7,7 @@ on:
       - ".github/workflows/**"
       - ".github/scripts/**"
   push:
-    branches: [main]
+    branches: [main, research/psychbench-vnext-2026-11]
     paths:
       - ".github/workflows/**"
       - ".github/scripts/**"
