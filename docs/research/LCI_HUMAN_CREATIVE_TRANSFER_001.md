@@ -51,9 +51,9 @@ The system must not infer private psychological states or silently assign a fixe
 
 ## 4. Hypotheses
 
-H1 — Independent transfer: participants assigned to LCI show greater improvement from baseline on delayed unaided transfer tasks than participants assigned to unrestricted general-purpose AI and human-first structured AI.
+H1 — Primary independent-transfer contrast: participants assigned to LCI show greater baseline-adjusted delayed unaided transfer than participants assigned to the faithful THINK_FIRST_AI condition.
 
-H2 — Human-first value: human-first structured assistance improves delayed unaided transfer relative to unrestricted AI assistance.
+H2 — Human-first value: THINK_FIRST_AI improves delayed unaided transfer relative to unrestricted OPEN_AI assistance.
 
 H3 — Diversity protection: LCI does not materially reduce between-participant idea diversity relative to human-only work.
 
@@ -75,7 +75,7 @@ Therefore HCT-001 tests an incremental proposition: whether LCI's cross-domain, 
 
 ## 5. Experimental conditions
 
-Use four parallel randomized arms. The same task brief, time budget, external information allowance and model/backend access must be held constant where the condition permits it.
+Use four parallel randomized arms. The primary confirmatory contrast is **LCI versus THINK_FIRST_AI**. HUMAN_ONLY and OPEN_AI remain necessary reference arms; secondary contrasts test THINK_FIRST_AI versus OPEN_AI, and LCI versus each reference. Use a preregistered hierarchical testing sequence or Holm adjustment rather than selecting favorable comparisons after observing outcomes. The same task brief, time budget, external information allowance and model/backend access must be held constant where the condition permits it.
 
 A. HUMAN_ONLY  
 Participants work independently or with their assigned human team, without generative AI.
@@ -125,7 +125,11 @@ Recommended structure:
 
 Use parallel assignment for the primary experiment to avoid carry-over from AI exposure contaminating later conditions. Stratify randomization by prior domain experience and relevant access needs. If teams are studied, randomize at team level and analyze team clustering rather than treat each teammate as an independent observation.
 
-Do not set final confirmatory N from convenience. First run a usability/procedure pilot (provisionally 24–48 participants, subject to ethics and feasibility) that is explicitly not an efficacy test. Use blinded pooled variance and attrition estimates to simulate the confirmatory sample size. Target at least 90% power for a prospectively chosen smallest effect size of interest, with multiplicity controlled across the primary efficacy and diversity guardrail. If that sample is infeasible, narrow the claim or study scope; do not quietly lower the power target after seeing outcomes.
+Do not set final confirmatory N from convenience. First run a usability/procedure pilot (provisionally 24–48 participants, subject to ethics and feasibility) that is explicitly not an efficacy test. It can test task difficulty, timing, instrumentation, blinding, participant burden, attrition and scoring reliability; it is not a stable estimator of a small effect or a substitute for power simulation.
+
+For scale only, a simple independent two-group t-test approximation at 90% power requires about 527 participants per arm to detect d=0.20 at two-sided alpha=.05, or about 622 per arm at two-sided alpha=.025. A one-sided alpha=.025 non-inferiority test with a 0.10-SD margin requires roughly 2,103 participants per arm when the true difference is zero. These are illustrative unadjusted estimates, not final sample sizes: baseline adjustment may improve precision, while multiplicity, attrition, evaluator/task clustering, imperfect reliability and team-level randomization may increase the required N.
+
+The first confirmatory design should power the LCI-versus-THINK_FIRST_AI primary contrast. The 0.10-SD population-diversity margin remains provisional; make a formal diversity non-inferiority claim only if that estimand is separately powered. Otherwise report the diversity effect and uncertainty interval without claiming preservation. Use blinded pilot variance with uncertainty bounds and prospective simulation to choose N. If adequate power is infeasible, narrow the claim or treat the work as feasibility research; do not quietly lower power or widen the margin after seeing outcomes.
 
 A pilot that exposes outcome magnitudes and is then used to alter interventions or metrics is development data. Confirmatory testing must use fresh participants and fresh held-out tasks.
 
