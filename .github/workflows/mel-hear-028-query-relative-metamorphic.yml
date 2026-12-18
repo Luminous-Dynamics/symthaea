@@ -6,6 +6,11 @@ on:
     paths:
       - "research/melothaea-query-metamorphic-v0-1/**"
       - ".github/workflows/mel-hear-028-query-relative-metamorphic.yml"
+  push:
+    branches: [research/mel-hear-028-query-relative-metamorphic-v0-1-20261218]
+    paths:
+      - "research/melothaea-query-metamorphic-v0-1/**"
+      - ".github/workflows/mel-hear-028-query-relative-metamorphic.yml"
   workflow_dispatch:
 
 permissions:
