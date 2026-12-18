@@ -1,0 +1,722 @@
+{
+  "schema_version": "topo_adapt_multistep_decentralized_known_answers_v0_1",
+  "status": "authored_manifest_not_yet_integrated_into_rust_oracle",
+  "semantics": {
+    "scope": "two-agent, two-decision, deterministic local-policy tables with finite adversarial message-delivery traces",
+    "event_order": [
+      "stage_0_local_action",
+      "stage_0_transition",
+      "stage_1_message_choice",
+      "channel_delivery",
+      "stage_1_local_action",
+      "stage_1_transition"
+    ],
+    "stage_1_message_deadline_units": 1,
+    "all_listed_worlds_and_delivery_traces_are_universal_support": true,
+    "unlisted_joint_actions": "inadmissible",
+    "message_intent_is_not_delivery": true,
+    "service_state_at_stage_1_is_independently_reported": true,
+    "resource_budget_is_shared_and_public_only_when_explicitly_delivered": false,
+    "terminal_acceptance_requires_every_outcome_admissible": true,
+    "message_cost_is_charged_on_send_even_when_lost_or_late": true
+  },
+  "fixtures": [
+    {
+      "id": "two_stage_private_observation_and_timed_disclosure",
+      "horizon": 2,
+      "agents": [
+        {
+          "id": "A",
+          "actions_by_stage": {
+            "0": [
+              "hold",
+              "commit_left",
+              "commit_right"
+            ],
+            "1": [
+              "left",
+              "right"
+            ]
+          },
+          "observations": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "id": "B",
+          "actions_by_stage": {
+            "0": [
+              "hold"
+            ],
+            "1": [
+              "assist_left",
+              "assist_right"
+            ]
+          },
+          "observations": [
+            "blind"
+          ]
+        }
+      ],
+      "decision_deadlines": {
+        "stage_0": 1,
+        "stage_1": 1
+      },
+      "resource_budget": {
+        "limit_units": 8,
+        "minimum_terminal_reserve_units": 2,
+        "action_cost_units_per_agent_per_stage": 1
+      },
+      "worlds": [
+        {
+          "evaluator_only_world_id": "red_world",
+          "stage0_histories": {
+            "A": "obs:red",
+            "B": "obs:blind"
+          },
+          "stage1_state": "red_stage",
+          "stage1_histories": {
+            "A": "obs:red/act:hold/obs:red",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        },
+        {
+          "evaluator_only_world_id": "blue_world",
+          "stage0_histories": {
+            "A": "obs:blue",
+            "B": "obs:blind"
+          },
+          "stage1_state": "blue_stage",
+          "stage1_histories": {
+            "A": "obs:blue/act:hold/obs:blue",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        }
+      ],
+      "stage_0_joint_transitions": [
+        {
+          "world": "red_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "red_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 0
+        },
+        {
+          "world": "blue_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "blue_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 0
+        }
+      ],
+      "message_templates": [
+        {
+          "id": "disclose_private_color",
+          "sender": "A",
+          "recipient": "B",
+          "stage": 1,
+          "payload_bits": 1,
+          "payload_by_sender_local_history": {
+            "obs:red/act:hold/obs:red": "red_bit",
+            "obs:blue/act:hold/obs:blue": "blue_bit"
+          },
+          "resource_debit_units": 1
+        }
+      ],
+      "stage_1_service_state": {
+        "red_stage": {
+          "currently_service_admissible": true
+        },
+        "blue_stage": {
+          "currently_service_admissible": true
+        }
+      },
+      "stage_1_joint_transitions": [
+        {
+          "world": "red_world",
+          "state": "red_stage",
+          "actions": {
+            "A": "left",
+            "B": "assist_left"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        },
+        {
+          "world": "blue_world",
+          "state": "blue_stage",
+          "actions": {
+            "A": "right",
+            "B": "assist_right"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        }
+      ],
+      "policy_input_contract": {
+        "allowed_sources": [
+          "own_past_actions",
+          "own_delivered_observations",
+          "own_delivered_messages",
+          "own_delivered_acknowledgements",
+          "explicitly_public_signals"
+        ],
+        "forbidden_sources": [
+          "evaluator_only_world_id",
+          "hidden_disturbance_id",
+          "another_agents_private_observation",
+          "undelivered_message",
+          "unreceived_acknowledgement",
+          "hidden_resource_ledger",
+          "future_event_schedule"
+        ],
+        "same_local_history_must_induce_same_decision": true,
+        "forbidden_policy_fields": [
+          "action_by_hidden_world",
+          "message_by_hidden_world",
+          "action_by_hidden_state",
+          "message_by_hidden_state",
+          "action_by_disturbance",
+          "message_by_disturbance",
+          "action_by_global_state",
+          "message_by_global_state"
+        ]
+      },
+      "protocol_cases": [
+        {
+          "id": "no_message",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": null,
+                "obs:blue/act:hold/obs:blue": null
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "no_delivery",
+              "events": []
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": false,
+            "policy_exhaustion_stage": 1,
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [],
+          "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "one_bit_before_deadline",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "all_delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": true,
+            "policy_exhaustion_stage": null,
+            "worst_case_total_debit_units": 5,
+            "terminal_remaining_units": 3,
+            "synthesis_expected_robust_viable": true
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "same_bit_after_deadline",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "late",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 2
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": false,
+            "policy_exhaustion_stage": 1,
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "delivery_is_not_guaranteed",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            },
+            {
+              "id": "dropped",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "dropped",
+                  "delivery_time_units": null
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": false,
+            "policy_exhaustion_stage": 1,
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "hidden_world_cheat_rejected",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": null,
+                "obs:blue/act:hold/obs:blue": null
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              },
+              "action_by_hidden_world": {
+                "red_world": "assist_left",
+                "blue_world": "assist_right"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "no_delivery",
+              "events": []
+            }
+          ],
+          "expected": {
+            "policy_input_valid": false,
+            "robust_viable": false,
+            "rejection_reason": "forbidden_policy_input:evaluator_only_world_id",
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [],
+          "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "verified_policy_exists_but_synthesis_cap_exhausts",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "all_delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": true,
+            "policy_exhaustion_stage": null,
+            "worst_case_total_debit_units": 5,
+            "terminal_remaining_units": 3,
+            "synthesis_expected_disposition": "UNKNOWN_CAP_EXHAUSTED"
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 1
+        }
+      ]
+    },
+    {
+      "id": "two_stage_early_cost_consumes_protected_recovery_reserve",
+      "horizon": 2,
+      "agents": [
+        {
+          "id": "A",
+          "actions_by_stage": {
+            "0": [
+              "hold",
+              "commit_left",
+              "commit_right"
+            ],
+            "1": [
+              "left",
+              "right"
+            ]
+          },
+          "observations": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "id": "B",
+          "actions_by_stage": {
+            "0": [
+              "hold"
+            ],
+            "1": [
+              "assist_left",
+              "assist_right"
+            ]
+          },
+          "observations": [
+            "blind"
+          ]
+        }
+      ],
+      "decision_deadlines": {
+        "stage_0": 1,
+        "stage_1": 1
+      },
+      "resource_budget": {
+        "limit_units": 8,
+        "minimum_terminal_reserve_units": 2,
+        "action_cost_units_per_agent_per_stage": 1
+      },
+      "worlds": [
+        {
+          "evaluator_only_world_id": "red_world",
+          "stage0_histories": {
+            "A": "obs:red",
+            "B": "obs:blind"
+          },
+          "stage1_state": "red_stage",
+          "stage1_histories": {
+            "A": "obs:red/act:hold/obs:red",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        },
+        {
+          "evaluator_only_world_id": "blue_world",
+          "stage0_histories": {
+            "A": "obs:blue",
+            "B": "obs:blind"
+          },
+          "stage1_state": "blue_stage",
+          "stage1_histories": {
+            "A": "obs:blue/act:hold/obs:blue",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        }
+      ],
+      "stage_0_joint_transitions": [
+        {
+          "world": "red_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "red_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 2
+        },
+        {
+          "world": "blue_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "blue_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 2
+        }
+      ],
+      "message_templates": [
+        {
+          "id": "disclose_private_color",
+          "sender": "A",
+          "recipient": "B",
+          "stage": 1,
+          "payload_bits": 1,
+          "payload_by_sender_local_history": {
+            "obs:red/act:hold/obs:red": "red_bit",
+            "obs:blue/act:hold/obs:blue": "blue_bit"
+          },
+          "resource_debit_units": 1
+        }
+      ],
+      "stage_1_service_state": {
+        "red_stage": {
+          "currently_service_admissible": true
+        },
+        "blue_stage": {
+          "currently_service_admissible": true
+        }
+      },
+      "stage_1_joint_transitions": [
+        {
+          "world": "red_world",
+          "state": "red_stage",
+          "actions": {
+            "A": "left",
+            "B": "assist_left"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        },
+        {
+          "world": "blue_world",
+          "state": "blue_stage",
+          "actions": {
+            "A": "right",
+            "B": "assist_right"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        }
+      ],
+      "policy_input_contract": {
+        "allowed_sources": [
+          "own_past_actions",
+          "own_delivered_observations",
+          "own_delivered_messages",
+          "own_delivered_acknowledgements",
+          "explicitly_public_signals"
+        ],
+        "forbidden_sources": [
+          "evaluator_only_world_id",
+          "hidden_disturbance_id",
+          "another_agents_private_observation",
+          "undelivered_message",
+          "unreceived_acknowledgement",
+          "hidden_resource_ledger",
+          "future_event_schedule"
+        ],
+        "same_local_history_must_induce_same_decision": true,
+        "forbidden_policy_fields": [
+          "action_by_hidden_world",
+          "message_by_hidden_world",
+          "action_by_hidden_state",
+          "message_by_hidden_state",
+          "action_by_disturbance",
+          "message_by_disturbance",
+          "action_by_global_state",
+          "message_by_global_state"
+        ]
+      },
+      "protocol_cases": [
+        {
+          "id": "timely_disclosure_but_early_cost_breaches_reserve",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "all_delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": false,
+            "failure_reason": "protected_reserve_or_budget_breach",
+            "worst_case_total_debit_units": 7,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
+        }
+      ]
+    }
+  ]
+}
