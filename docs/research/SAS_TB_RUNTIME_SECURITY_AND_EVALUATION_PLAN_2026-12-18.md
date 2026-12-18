@@ -19,14 +19,16 @@ This gives Symthaea a different competitive axis from systems that primarily opt
 Reviewed source snapshot:
 
 - PR: https://github.com/Luminous-Dynamics/symthaea/pull/14569
-- Reviewed PR head before this document update: `55c6c3981ae812c9be6182467901ed7623470231`
+- Reviewed PR head before this document update: `ca55b0664abcfafbeb585f54fba4e9dee8d2c7b6`
 - Base: `b07c67d1a72e4d74865b976e884cd264ae4afe52`
 - Runtime source blob: `c40f82d3a382a583bb19446c9da1b013fcbbf56f`
+- Composite host authority source blob: `e658b5b258f9147e43a5e746315c40e3ec543c59`
+- Action module export blob: `401ce2ff3a09126d270e7b6064fa2a391a0e282b`
 - Canonical skill contract is being developed in PR #14525; its schema is `docs/research/schemas/verified-skill-artifact-v1.schema.json`.
 
 ### 18 December implementation update
 
-Current implementation snapshots: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d8dea50547ce0130725a9bd8555bfe2a93629ad0` (environment-manifest receipt binding), `600f33fe4270ff7d429341bdace9f319ab0bce89` (manifest-drift test), `194dac38938fd18b588252bef9e83a356c3a16d9` and `400bdb49fabffcacf00a39ab0368106f62636495` (opened-object receipt fields/attachment), `dc7a159707d7f592de9af45c3d25b7892d9219f2` (grant-prefix/principal bounds), `d89e8b01d51cc627a0f2d3767574f3efff63ac1c` (hard-link rejection), `a11fc64e3fb38263c7c75216553800c1c144a2f4` (post-read metadata comparison), and `1c6a7c290ea1fbb6b59b9511dfd8da083851103a` (bounded host-context/action digest checks).
+Current implementation snapshots: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d8dea50547ce0130725a9bd8555bfe2a93629ad0` (environment-manifest receipt binding), `600f33fe4270ff7d429341bdace9f319ab0bce89` (environment drift test), `194dac38938fd18b588252bef9e83a356c3a16d9` and `400bdb49fabffcacf00a39ab0368106f62636495` (opened-object receipt fields/attachment), `dc7a159707d7f592de9af45c3d25b7892d9219f2` (grant-prefix/principal bounds), `d89e8b01d51cc627a0f2d3767574f3efff63ac1c` (hard-link rejection), `a11fc64e3fb38263c7c75216553800c1c144a2f4` (post-read metadata comparison), `d8dea50547ce0130725a9bd8555bfe2a93629ad0` and `600f33fe4270ff7d429341bdace9f319ab0bce89` (environment-manifest binding/drift), `508dec3a7ea2a1f4bf4c9f8a4ab6adb03348f097` and `cd9d83702dd74b1a87631c40e44531ad574c648f` (mandatory input-snapshot verification interface and tests), `2bf724a12658190a5f38256282c9771506dbacde` (authority fixtures), `86e27394a42fec790b51943aed463d2b28db6575` and `18a89ec6bc6bdf1400390e5e69250d66583e367f` (composite authority module), and `ca55b0664abcfafbeb585f54fba4e9dee8d2c7b6` (composite adapter test composition).
 
 The branch now implements the first security tranche:
 
@@ -42,11 +44,13 @@ The branch now implements the first security tranche:
 - Each step receipt records opened-object size and, on Unix, device, inode, link count, UID, mode and modification timestamp from the opened descriptor. Unix files with a link count other than one are rejected; the descriptor metadata is rechecked after the read and any change rejects the observation.
 - Host invocation context now contains a distinct immutable input-snapshot manifest SHA-256, separate from the runtime/dependency environment manifest. Both must remain unchanged across read steps.
 - `QualificationAuthority::verify_input_snapshot_entry` is now a mandatory, no-default trait method. It receives the exact relative path, opened descriptor identity and BLAKE3 digest of the bytes actually read. The runtime requires a response bound to the declared snapshot manifest, validates its manifest-entry and verification-receipt digests, and records them in per-step receipts plus a run-level verification chain. A missing/unlisted or mismatched entry rejects the step before any output bytes are returned.
+- Adds `CompositeSkillQualificationAuthority` in `src/action/skill_authority.rs`, exported by `src/action/mod.rs`. It composes five independently injected host services: trusted clock, authenticated invocation-context source, canonical skill-artifact verifier, capability-grant ledger and immutable input-snapshot catalog. It overwrites the context provider's timestamp with the host clock and validates scope/dependency/manifest/receipt bindings at the adapter boundary.
+- The composite adapter has fixture tests showing the host clock overrides a deliberately false context timestamp, all five service interfaces are called, recipe digest binding is retained, and mismatched scope is rejected. Its fixture stores are not production services.
 - Read grants now cap distinct path prefixes at 64, reject duplicates, and bound scope and principal strings.
 - Evidence-critical recipe, dependency, policy and action digest serialization errors reject execution rather than silently substituting empty strings.
 - New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, environment-manifest drift, input-snapshot-manifest drift, rejection of an unlisted input, and rejection of a host verification response bound to the wrong snapshot manifest before output is returned.
 
-These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700`. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected. The mandatory input-snapshot verifier closes the software interface gap, but its production implementation is not integrated: the host must load an authenticated immutable manifest, verify the actual opened object and content digest against it, and return an independently checkable verification receipt. The test authorities synthesize receipts and are not production verification. `openat2` and link-count checks do not prove immutable custody against a same-UID writer or an actor able to create/remove a link during the read; production must use a host-controlled read-only snapshot/mount or equivalent immutable object store. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
+These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700`. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected. The composite adapter is a dependency-injection seam, not a production stack: all five backends (clock, authenticated context, canonical artifact verifier, capability ledger and immutable input-snapshot catalog) remain to be connected to durable host services. The test authorities and composite adapter stores synthesize fixture receipts and are not production verification. `openat2` and link-count checks do not prove immutable custody against a same-UID writer or an actor able to create/remove a link during the read; production must use a host-controlled read-only snapshot/mount or equivalent immutable object store. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
 
 This implementation reuses the kernel-resolution direction already tracked in [issue #6960](https://github.com/Luminous-Dynamics/symthaea/issues/6960); it does not create a second resolver design. Linux `openat2` resolution flags and their semantics are documented in the [Linux manual](https://man.archlinux.org/man/core/man-pages/openat2.2.en).
 
@@ -120,6 +124,12 @@ Recommended conceptual stack:
 4. **Capability runtime:** receives only host-issued, least-privilege capabilities; opens resources relative to capability handles; enforces resource ceilings at the operation boundary; requires host verification of the exact opened object and bytes against the input snapshot before exposing output.
 5. **Execution evidence:** emits structured step/run receipts linked to immutable environment and input snapshots, including per-step host verification commitments; host signs and persists them.
 6. **Independent evaluation:** replays evidence and scores both task outcome and process conformance. Skill authors and the running agent do not self-certify.
+
+### Capability-ledger integration reality
+
+The canonical Verified Skill Artifact v1 work in PR #14525 explicitly proposes interoperability with a MAGI capability ledger; it does not prove that such a ledger is available in the inspected runtime. PR #7335 is closed unmerged, and its Rust module is absent from the inspected base. The new `CompositeSkillQualificationAuthority` therefore takes a `SkillCapabilityGrantLedger` backend as an injected service and deliberately does not create a competing ledger or claim integration.
+
+The repository does contain a separate sequence-numbered key `TrustSnapshot` and signer-compromise containment system in the fabrication kernel, including a `KeyUsage::ArtifactProvenance` domain. That is a potential source of patterns or a future crypto-trust adapter, but it is domain-specific: the read-only skill runtime should not acquire a direct dependency on fabrication authority merely to verify skill artifacts. A dedicated skill/MAGI ledger backend or a deliberate shared authority abstraction is still required.
 
 ### Effect system for future expansion
 
@@ -257,8 +267,9 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 ### P0 — before any production or multi-tenant claim
 - Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix, private-root, hard-link, environment/input-snapshot drift, unlisted-input and wrong-snapshot-attestation tests; add rename-race, mount-boundary and unsupported-kernel cases.
 - Qualify custom `SandboxRoot::at` host-root ownership/immutability and the production read-only snapshot mount/object store.
-- Implement the mandatory `verify_input_snapshot_entry` adapter: authenticate the manifest, compare exact path + opened descriptor identity + observed content digest, and return a signed/digest-bound host verification receipt.
-- Implement the production `QualificationAuthority` using authenticated principal, trusted clock, current resource scope, attested environment/input manifests, canonical artifact verifier and capability ledger.
+- Implement the five concrete backends required by `CompositeSkillQualificationAuthority`: trusted clock, authenticated context, canonical artifact verifier, capability ledger and immutable input-snapshot catalog.
+- For the capability backend, choose and qualify a real persistent append-only ledger; PR #7335 is closed unmerged and is not a runtime dependency. Do not treat the envelope's ledger binding as an existing grant authority.
+- For the snapshot backend, authenticate and load the manifest, compare exact path + opened descriptor identity + observed content digest, and return a signed/digest-bound host verification receipt.
 - Measure host revocation consistency/latency; the runtime stops before the next read step after revocation is observed.
 - Add tests for wrong host principal, stale clock, false dependency manifest, authority context changes and failed authorization.
 
@@ -294,6 +305,7 @@ As of the reviewed head:
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
 - The run receipt carries the host-resolved environment-manifest SHA-256 and a distinct immutable input-snapshot manifest SHA-256; either digest changing between steps rejects the later step.
 - A mandatory `QualificationAuthority::verify_input_snapshot_entry` method now receives exact path, opened object identity and observed content digest. The runtime validates the returned manifest-entry/verification digests and rejects unlisted or mismatched inputs before returning bytes. Test fixtures prove the rejection behavior; the production manifest loader/verifier and immutable storage adapter remain unimplemented.
+- `CompositeSkillQualificationAuthority` now separates clock, authenticated context, artifact verification, capability ledger and snapshot catalog into five injected service interfaces. This is an adapter seam, not an integrated production deployment; notably, PR #7335's capability-ledger module is closed unmerged and absent from the inspected base.
 - Successful step receipts carry the manifest entry BLAKE3 commitment and host verification-receipt BLAKE3 commitment; the run receipt binds the ordered per-step snapshot verifications.
 - Receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
