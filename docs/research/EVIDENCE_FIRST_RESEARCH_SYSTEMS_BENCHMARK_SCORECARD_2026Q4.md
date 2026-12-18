@@ -756,6 +756,19 @@ Two new external references sharpen the scientific-agent programme:
 
 These are separate constructs: method fidelity (METHODE), rediscovery (FIRE), claim maturity (TruthInsightBench), process integrity (AutoResearch Arena), and broad workflow capability (SciAgentArena / SCI-AGENT-EXAM). Do not combine their scores. See the matched protocols and limitations in [the 18 December benchmark addendum](https://github.com/Luminous-Dynamics/symthaea/blob/research/evidence-eval-validity-composition-v0.1-2026-12-17/docs/research/MEMORY_AND_SCIENTIFIC_DECISION_BENCHMARK_ADDENDUM_2026-12-18.md).
 
+
+
+### Active causal evidence acquisition and fault recovery (18 December 2026)
+
+Two additional benchmarks identify a critical gap between inference and investigation:
+- **ACED-Bench** (arXiv:2610.14381): hidden probabilistic causal worlds, coherent interventions and exact ground truth; ACED-CORE contains 180 tasks (60 set-valued causal ancestry/descendancy and 120 constrained causal-decision tasks), with a 150-question qualification track. Its evidence-ledger analysis localizes failures including wrong interventions, lost evidence and continuing after sufficient evidence has arrived.
+- **Causal-Discovery-Bench** (arXiv:2611.09934): 3,802 episodes, 13 models and seven metric families for sequential causal discovery under resource constraints. Its paper attributes 94.5% of observed mistakes to experimental design rather than inference. Basic statistical tools helped across model families; adding resources alone did not reliably solve sequential discovery.
+
+**Implication:** do not evaluate experiment selection only by expected information gain or final causal accuracy. Measure whether the selected intervention distinguishes the live hypotheses, whether the evidence ledger preserves relevant observations, whether the agent recognizes decision sufficiency, and whether it stops at the correct time. The existing #7803 decision-impact selector, #11262 robust experimental design, #12173 sequential design/stopping, #13739 selector comparison and #9230 verifier-grounded direction board should be compared in one matched tournament, not replaced by another selector.
+
+**New proposed downstream benchmark:** [EPISTEMIC-FAULT-Bench v0.1](https://github.com/Luminous-Dynamics/symthaea/blob/research/evidence-eval-validity-composition-v0.1-2026-12-17/docs/research/EPISTEMIC_FAULT_BENCH_V0_1.md) tests detection, localization, dependency propagation, repair, abstention and collateral invalidation after controlled source/data/method/measurement faults. It is a specification only; no evaluator, sealed oracle or benchmark result exists yet.
+
+Sources: ACED-Bench https://arxiv.org/abs/2610.14381 · Causal-Discovery-Bench https://arxiv.org/abs/2611.09934
 ## References
 - Terminal-Bench Science v0.1 Vals AI methodology and leaderboard (retrieved 28 November 2026): https://vals-ai.com/benchmarks/terminal-bench-science
 - Terminal-Bench Science-AA / Artificial Analysis snapshot (data 27 November 2026): https://www.mypriors.com/benchmarks/aa-terminalbench-science
