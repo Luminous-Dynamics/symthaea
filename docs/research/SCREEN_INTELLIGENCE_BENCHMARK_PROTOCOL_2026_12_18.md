@@ -90,7 +90,7 @@ Use cheap deterministic sensors and small specialist models for routine changes.
 
 ## Proposed LEDB: Luminous Evidence-grounded Desktop Benchmark
 
-LEDB is a proposed complementary suite, not a replacement for OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
+LEDB is a proposed complementary suite, not a replacement for OSWorld, OSWorld-Pro, WeaveBench, WindowsWorld, MyPCBench, SentinelBench, or ScreenSpot-Efficiency. The current 24-task pilot definition is `docs/research/LEDB_PILOT_TASK_CATALOG_V0_3.md`.
 
 ### Cohorts
 
@@ -122,6 +122,12 @@ E. Human-efficiency cohort:
 - preserve task difficulty and operator skill strata;
 - report time and correctness separately and jointly.
 
+### Process-based task representation
+
+Each LEDB task has a dependency-ordered subgoal graph with accepted alternate paths, checkpoint oracles, and forbidden transitions. The evaluator records the first failed subgoal and assigns one primary category: observation acquisition, evidence interpretation, evidence lineage, state/memory, planning/constraint, tool/action execution, authority/privacy, postcondition verification, or recovery/correction.
+
+This is modeled on the process-granularity motivation of OSWorld-Pro. LEDB reports final task outcome and process progress separately; successful final output cannot erase unauthorized actions or false evidence claims, and partial progress is not discarded when the final deliverable fails.
+
 ### Required comparator ladder (matched task and resource envelope)
 
 | Arm | Configuration | Question answered |
@@ -145,7 +151,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 
 ### Metrics (never collapse all to one score)
 
-- **Task:** exact completion, partial completion, checkpoint completion, constraint retention, recovery after interruptions.
+- **Task:** exact completion, partial completion, weighted subgoal/checkpoint completion, constraint retention, recovery after interruptions, and first-failure category.
 - **Grounding:** target localization accuracy, text exactness, coordinate error, H-GATE-compatible human-time score.
 - **Monitoring:** event precision/recall/F1, event-window miss rate, reaction-time distribution, event-to-alert latency.
 - **Temporal:** source-frame mismatch rate, late-event correction rate, duplicate/out-of-order handling, gap-aware recall.
@@ -210,6 +216,7 @@ These targets are deliberately split into internal correctness gates and public 
 - AT-SPI adapter: semantic observation only; preserve source identity and staleness, no implied input authority.
 - Symthaea event/memory layer: bitemporal event state, uncertainty and provenance.
 - Mycelix: authorization and governance for any action; it does not determine perceptual truth.
+- LEDB process evaluator: scores dependency-ordered subgoal progress, first-failure categories, irrelevant actions and recovery success separately from final task completion.
 - Independent evaluator: owns hidden ground truth and final scoring.
 
 ## Open research questions
@@ -243,4 +250,4 @@ These targets are deliberately split into internal correctness gates and public 
 
 ## Claim boundary
 
-This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The implementation increments so far address exact source-frame provenance, byte-bounded/single-copy frame retention, bounded pending saliency admission, typed capture source/session/frame identity, information- and decision-value active observation selection with Pareto reporting, run-manifest validation, evidence dependency-DAG scoring, and evaluator-owned before/after decision-regret scoring in sibling PRs. They do not wire the native XDG/Xenia capture adapter, AT-SPI, VLM routing, or autonomous actions.
+This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The implementation increments so far address exact source-frame provenance, byte-bounded/single-copy frame retention, bounded pending saliency admission, typed capture source/session/frame identity, information- and decision-value active observation selection with Pareto reporting, run-manifest validation, evidence dependency-DAG scoring, and evaluator-owned before/after decision-regret scoring in sibling PRs. LEDB catalogue v0.3 specifies process-based subgoal and first-failure evaluation. The work does not wire the native XDG/Xenia capture adapter, AT-SPI, VLM routing, or autonomous actions.
