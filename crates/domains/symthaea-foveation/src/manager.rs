@@ -855,7 +855,7 @@ mod tests {
 
         assert_eq!(mgr.non_monotonic_source_frames(), 1);
         assert_eq!(mgr.retained_source_bytes(), retained_before);
-        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().frame_id, 3);
+        assert!(mgr.latest_frame_key.is_none());
     }
 
     #[test]
