@@ -569,3 +569,9 @@ mix, and an explicit shift negative control. The benchmark is synthetic and
 uses independent categorical row samples; its CI result is pending. It does
 not establish performance on ExAbs, Te-LAWM, OGBench, physical robots or a
 live Symthaea controller.
+
+## 31. Environment- and calibration-epoch-bound certificate validity
+
+The Rust kernel provenance API and JSON importer now require environment ID/digest, calibration data digest and data epoch. The canonical operator-pair digest includes all four fields; the integrated verifier rejects an environment digest change or calibration epoch change when the prior pair contract/receipts are reused. The integrated assurance negative-control suite has grown by two cases beyond the prior 17, covering context and calibration epoch invalidation.
+
+This closes accidental cross-context certificate reuse when the runtime supplies correctly attested identities. It does not detect physical drift while the runtime continues to report a stale context digest. The latter needs a separate monitor or fresh audit sample process. The exporter and digest metadata remain caller-provided until connected to trusted deployment attestation.
