@@ -71,6 +71,11 @@ class CandidateEvaluatorTests(unittest.TestCase):
         ]
         self.assertIn("OVERFLOW_ROUTE", self.failed_codes(self.evaluate(bad)))
 
+    def test_rejects_unpriced_oversized_cistern(self) -> None:
+        bad = copy.deepcopy(EXAMPLE)
+        bad["cistern"]["capacity_l"] = 10000
+        self.assertIn("CISTERN_CAPACITY_MATCHES_PACKAGE", self.failed_codes(self.evaluate(bad)))
+
     def test_rejects_budget_excess(self) -> None:
         bad = copy.deepcopy(EXAMPLE)
         bad["additional_costs"] = [{"id": "premium", "description": "unplanned works", "total_lbc": 100}]
