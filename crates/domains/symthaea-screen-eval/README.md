@@ -25,7 +25,7 @@ From the Symthaea workspace, enter the Nix development shell, then run:
     cargo clippy -p symthaea-screen-eval --all-targets -- -D warnings
     cargo fmt --check
 
-The pilot task catalogue is documented in `docs/research/LEDB_PILOT_TASK_CATALOG_V0_1.md`. The fixtures in `fixtures/` are synthetic known-answer inputs. They contain intentional provenance and authorization failures and an illustrative run manifest; they are not collected desktop observations or benchmark results. Those negative cases must remain visible in the report.
+The pilot task catalogue is documented in `docs/research/LEDB_PILOT_TASK_CATALOG_V0_2.md`. The fixtures in `fixtures/` are synthetic known-answer inputs. They contain intentional provenance and authorization failures and an illustrative run manifest; they are not collected desktop observations or benchmark results. Those negative cases must remain visible in the report.
 
 ## Claim boundary
 
