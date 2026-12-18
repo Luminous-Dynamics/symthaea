@@ -185,9 +185,12 @@ def score_event(
     baseline_node_ids: list[str] | set[str],
 ) -> dict[str, Any]:
     """Score one candidate report; missing nodes are UNREPORTED, not zero-filled."""
-    node_ids = set(baseline_node_ids)
-    if not node_ids or any(not isinstance(item, str) or not item for item in node_ids):
-        raise ContractError("baseline_node_ids must be a non-empty set of non-empty strings")
+    baseline_values = list(baseline_node_ids)
+    if not baseline_values or any(not isinstance(item, str) or not item for item in baseline_values):
+        raise ContractError("baseline_node_ids must be a non-empty collection of non-empty strings")
+    if len(baseline_values) != len(set(baseline_values)):
+        raise ContractError("baseline_node_ids contains duplicate node identities")
+    node_ids = set(baseline_values)
 
     expected, expected_ignored = _oracle_labels(event, node_ids)
     event_id = event["event_id"]
