@@ -227,6 +227,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         raw_turning = []
 
     seats: list[dict[str, Any]] = []
+    seat_ids: set[str] = set()
     for index, item in enumerate(raw_seating):
         path = f"rest_features.seating[{index}]"
         if not isinstance(item, dict):
@@ -237,6 +238,10 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
             errors.append(f"{path}.pad_id: unknown rest pad")
         if not isinstance(item.get("id"), str) or not item.get("id"):
             errors.append(f"{path}.id: expected non-empty string")
+        elif item.get("id") in seat_ids:
+            errors.append(f"{path}.id: duplicate seat identifier")
+        else:
+            seat_ids.add(item.get("id"))
         rect = _rect(item.get("bbox_xyxy"), f"{path}.bbox_xyxy", errors)
         if rect is not None:
             seats.append({"id": item.get("id"), "pad_id": pad_id, "rect": rect})
@@ -274,11 +279,15 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
     additional_maintenance = _number(raw_additional_maintenance, "additional_maintenance_hours_month", errors)
 
     additional_costs: list[float] = []
+    additional_cost_ids: set[str] = set()
     for index, item in enumerate(raw_additional_costs):
         path = f"additional_costs[{index}]"
         if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item.get("id") or not isinstance(item.get("description"), str) or not item.get("description"):
             errors.append(f"{path}: expected id, description and total_lbc")
             continue
+        if item["id"] in additional_cost_ids:
+            errors.append(f"{path}.id: duplicate additional-cost identifier")
+        additional_cost_ids.add(item["id"])
         amount = _number(item.get("total_lbc"), f"{path}.total_lbc", errors)
         if amount is not None:
             additional_costs.append(amount)
@@ -502,7 +511,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         if cistern_rect and _overlap(corridor, cistern_rect):
             route_errors.append(f"segment_{index}_crosses_cistern")
     route_required = overflow > 1e-9
-    route_ok = (not route_required) or (len(route_points) >= 2 and not route_errors)
+    route_ok = len(route_points) >= 2 and not route_errors
     add_check("OVERFLOW_ROUTE", route_ok, route_errors if route_errors else route_points,
               "Orthogonal route from a rain-garden module to the receiving drain, clear of access/rest geometry.",
               "A declared surface overflow route is required when residual overflow is positive.")
