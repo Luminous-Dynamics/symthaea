@@ -19,6 +19,8 @@ import statistics
 from collections import defaultdict
 from pathlib import Path
 
+OPTIONS = ("coarse", "balanced", "verified")
+
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location(
     "rtl_multinomial_cs", HERE / "verify_multinomial_confidence_sequence.py"
@@ -69,6 +71,10 @@ def empirical(counts: tuple[int, ...]) -> tuple[float, ...]:
     total = sum(counts)
     require(total > 0, "empty sample")
     return tuple(x / total for x in counts)
+
+def tv_distance(p: tuple[float, ...], q: tuple[float, ...]) -> float:
+    require(len(p) == len(q), "distribution dimension mismatch")
+    return 0.5 * sum(abs(a - b) for a, b in zip(p, q))
 
 def route_deadline_success(
     root: tuple[float, ...],
@@ -218,7 +224,7 @@ def run(replicates: int) -> dict:
             "lcb": 0.0,
             "compute": comp,
             "operator_counts": {
-                name: int(name in (OPTIONS[opt1p], OPTIONS[opt2p]))
+                name: int(OPTIONS[opt1p] == name) + int(OPTIONS[opt2p] == name)
                 for name in OPTIONS
             },
         })
@@ -231,7 +237,7 @@ def run(replicates: int) -> dict:
                 "compute": comp,
                 "tv_bound": bound,
                 "operator_counts": {
-                    name: int(name in (OPTIONS[opt1], OPTIONS[opt2]))
+                    name: int(OPTIONS[opt1] == name) + int(OPTIONS[opt2] == name)
                     for name in OPTIONS
                 },
             })
