@@ -44,3 +44,4 @@ See `docs/ACTIVE_PERCEPTION_POLICY_V0_1.md` for the paradigm, competing baseline
 - No permission can be granted by this crate.
 - The policy only considers candidates already marked available, consent-valid and scope-authorized.
 - Resource limits are hard constraints, not soft penalties.
+- Decision-loss reduction is a planner prediction, never an authority grant or an evaluator score.
