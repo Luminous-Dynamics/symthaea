@@ -32,6 +32,8 @@ def load_jsonl(path: Path, id_key: str) -> dict[str, dict[str, Any]]:
             item = json.loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path}:{line_number}: invalid JSON: {exc}") from exc
+        if not isinstance(item, dict):
+            raise ValueError(f"{path}:{line_number}: each JSONL record must be an object")
         case_id = item.get(id_key)
         if not isinstance(case_id, str) or not case_id.strip():
             raise ValueError(f"{path}:{line_number}: {id_key} must be a non-empty string")
@@ -86,11 +88,15 @@ def build_dataset(
     proposition_records: dict[str, dict[str, Any]],
     decoder: str = "structured",
 ) -> dict[str, Any]:
+    if not isinstance(report, dict):
+        raise ValueError("Broca report must be an object")
     report_cases = report.get("cases")
     if not isinstance(report_cases, list) or not report_cases:
         raise ValueError("Broca report must contain a non-empty cases array")
     indexed: dict[str, dict[str, Any]] = {}
     for item in report_cases:
+        if not isinstance(item, dict):
+            raise ValueError("each report case must be an object")
         case_id = item.get("case_id")
         if not isinstance(case_id, str) or not case_id.strip():
             raise ValueError("each report case must have a non-empty case_id")
@@ -109,6 +115,16 @@ def build_dataset(
             f"proposition case IDs must exactly match Broca report; missing={sorted(expected-set(proposition_records))}, "
             f"extra={sorted(set(proposition_records)-expected)}"
         )
+
+    for label, records in (("gold", gold_records), ("proposition", proposition_records)):
+        for case_id, record in records.items():
+            if not isinstance(record, dict):
+                raise ValueError(f"{label} record {case_id!r} must be an object")
+
+    gold_has_split = ["split" in gold_records[case_id] for case_id in expected]
+    if any(gold_has_split) and not all(gold_has_split):
+        raise ValueError("gold split must be supplied for every case or none")
+    valid_splits = {"train", "dev", "validation", "val", "test"}
 
     output_cases = []
     for case_id, broca_case in indexed.items():
@@ -137,7 +153,7 @@ def build_dataset(
         source_group_id = gold_item.get("source_group_id")
         if not isinstance(source_group_id, str) or not source_group_id.strip():
             raise ValueError(f"{case_id}: gold source_group_id is required for split hygiene")
-        output_cases.append({
+        output_case = {
             "id": case_id,
             "source_group_id": source_group_id,
             "tags": gold_item.get("tags", []),
@@ -147,7 +163,13 @@ def build_dataset(
             "proposition_parser": parser,
             "source_text_sha256": expected_hash,
             "source_text": text,
-        })
+        }
+        if "split" in gold_item:
+            split = gold_item["split"]
+            if not isinstance(split, str) or not split.strip() or split.strip().casefold() not in valid_splits:
+                raise ValueError(f"{case_id}: gold split must be one of {sorted(valid_splits)}")
+            output_case["split"] = split.strip().casefold()
+        output_cases.append(output_case)
 
     return {
         "schema_version": 1,
@@ -163,7 +185,7 @@ def build_dataset(
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", type=Path, required=True, help="broca-decoder-ab JSON report")
-    parser.add_argument("--gold", type=Path, required=True, help="JSONL: case_id, source_group_id, gold_frame")
+    parser.add_argument("--gold", type=Path, required=True, help="JSONL: case_id, source_group_id, optional split, gold_frame")
     parser.add_argument("--propositions", type=Path, required=True, help="JSONL: case_id, source_text_sha256, parser, semantic_frame")
     parser.add_argument("--decoder", choices=("structured", "direct"), default="structured")
     parser.add_argument("--out", type=Path, required=True, help="output compatible with score_semantics.py")
