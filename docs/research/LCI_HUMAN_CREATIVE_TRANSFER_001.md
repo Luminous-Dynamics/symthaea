@@ -225,3 +225,19 @@ No result from this study would prove general intelligence, consciousness, unive
 - HCT-001 is the human capability study. VART remains the separate machine/world-improvement study.
 
 Before execution: review this protocol with the owners of the four public repositories, verify the actual adapter APIs at exact heads, obtain ethics review, freeze an independent protocol package, and then run a non-efficacy usability pilot.
+
+
+## 14. First concrete development task: LCI-LDS-001
+
+The first public task pack is **LCI-LDS-001 — Living Design Studio: Heat–Rain Courtyard**:
+
+- Specification: \`docs/research/LCI_LDS001_LIVING_DESIGN_STUDIO_TASK_PACK_V0_1.md\`
+- Machine-readable synthetic fixture: \`docs/research/LCI_LDS001_LIVING_DESIGN_STUDIO_TASK_PACK_V0_1.json\`
+- Fixture integrity validator: \`scripts/validate_lci_lds001_task_pack.py\`
+- Adversarial integrity tests: \`scripts/test_validate_lci_lds001_task_pack.py\`
+
+It defines a 20 m × 12 m fictional courtyard, a fixed gate-to-door route, two accessible rest pads, shade geometry, abstract planting modules, mature/establishment water budgets, a 25 mm reference storm, synthetic runoff/detention arithmetic, a maintenance ceiling and a 100-LBC budget. The design score is a vector: feasibility and declared quantities are kept separate from blind human preference and taste disagreement.
+
+The fixture is public development material, not a held-out task. The validator checks task-pack arithmetic and structural consistency only; it does not validate candidate plans or simulate a real site. Confirmatory variants must be generated and held by an independent custodian, changing at least three task dimensions. The public task must not be used as confirmatory HCT evidence.
+
+All three authorizations remain false. No real-site suitability, species recommendation, physical benefit, accessibility certification, human learning or SOTA improvement is claimed.
