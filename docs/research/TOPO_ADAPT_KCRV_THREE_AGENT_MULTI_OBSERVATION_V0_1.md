@@ -173,6 +173,28 @@ For three agents, two actions and two local classes, this is 64. For three agent
 
 A later CEGIS / SAT / SMT candidate generator may reduce search, but it must retain the independent exact verifier and UNKNOWN semantics. Do not infer scalability from the small v0.1 fixture.
 
+## 8A. Minimum safe rectangular-mode cover
+
+The three-agent exact verifier now computes a second factorization measure: the minimum number of safe Cartesian rectangles whose union covers the entire constant safe joint-action relation.
+
+For the seven safe constant joint-action vectors:
+- 27 possible nonempty Cartesian rectangles are enumerated;
+- 19 are wholly contained in the safe relation;
+- the exact minimum cover uses 3 rectangles;
+- there are 25 distinct optimal three-rectangle covers;
+- every optimal cover covers all 7 safe joint actions and admits no unsafe vector.
+
+One intuitive optimal cover is:
+- A=hold; B and C may independently choose hold/repair;
+- B=hold; A and C may independently choose hold/repair;
+- C=hold; A and B may independently choose hold/repair.
+
+This shows how to retain the complete safe constant-action relation as a library of three local rectangular modes, instead of using one maximum rectangle that covers only 4/7 of the safe vectors.
+
+**Important:** selecting or switching between those modes is still a coordination problem. The cover number does not prove that agents can agree on a mode or switch modes safely. That requires the rollout-closure and intermittent-coordination checks in PRs #14606 and #14609. The 25 optimal covers are different representations of the same safe relation, not 25 additional policies.
+
+The implementation includes a cap on rectangle-candidate enumeration. If it is reached, the result is UNKNOWN_RECTANGLE_COVER, not a partial minimum cover.
+
 ## 9. Reproduction
 
 From the repository root:
