@@ -1,5 +1,5 @@
 from __future__ import annotations
-import copy,json,unittest
+import copy,json,unittest,itertools
 from pathlib import Path
 from verify_three_agent_kcrv import ModelError,synthesize,verify_policy
 FIXTURE=Path(__file__).resolve().parents[1]/'fixtures'/'kcrv_three_agent_multi_observation_v0_1.json'
@@ -10,6 +10,10 @@ class ThreeAgentKCRVTests(unittest.TestCase):
  def test_all_64_local_profiles_exhaustively_examined(self):
   self.assertEqual(self.report['candidate_profile_count'],64); self.assertEqual(self.report['examined_profile_count'],64); self.assertEqual(self.report['search_status'],'COMPLETE')
  def test_exact_robust_profile_count_is_37(self): self.assertEqual(self.report['robust_viable_profile_count'],37); self.assertEqual(self.report['rejected_profile_count'],27)
+ def test_independent_closed_form_profile_count_matches_enumerator(self):
+  local_tables=list(itertools.product(['hold','repair'],repeat=2))
+  expected=sum(1 for profile in itertools.product(local_tables,repeat=3) if any(table==('hold','hold') for table in profile))
+  self.assertEqual(expected,4**3-3**3); self.assertEqual(expected,self.report['robust_viable_profile_count'])
  def test_three_agents_each_have_two_observation_classes(self): self.assertEqual(self.report['observation_classes_per_agent'],{'A':2,'B':2,'C':2})
  def test_same_local_observation_maps_to_same_action(self):
   bad={'policy_by_agent':{'A':{'w000':'hold'},'B':{'B0':'hold','B1':'hold'},'C':{'C0':'hold','C1':'hold'}}}
@@ -38,6 +42,13 @@ class ThreeAgentKCRVTests(unittest.TestCase):
  def test_incomplete_joint_outcome_table_is_rejected(self):
   changed=copy.deepcopy(self.doc); changed['joint_outcomes'].pop()
   with self.assertRaisesRegex(ModelError,'joint_outcome_table_incomplete_or_extra'): synthesize(changed)
+ def test_world_and_transition_row_permutation_preserves_search_result(self):
+  changed=copy.deepcopy(self.doc); changed['worlds'].reverse(); changed['joint_outcomes'].reverse()
+  from verify_three_agent_kcrv import synthesize
+  report=synthesize(changed)
+  self.assertEqual(report['robust_viable_profile_count'],self.report['robust_viable_profile_count'])
+  self.assertEqual(report['rejected_profile_count'],self.report['rejected_profile_count'])
+  self.assertEqual(report['best_decentralized_minimum_progress_units'],self.report['best_decentralized_minimum_progress_units'])
  def test_resource_receipt_mutation_is_rejected(self):
   changed=copy.deepcopy(self.doc); changed['joint_outcomes'][0]['outcomes'][0]['terminal_reserve_units']=99
   with self.assertRaisesRegex(ModelError,'resource_receipt_mismatch'): synthesize(changed)
