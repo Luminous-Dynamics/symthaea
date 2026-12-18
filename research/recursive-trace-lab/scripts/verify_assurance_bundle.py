@@ -23,9 +23,32 @@ def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
     km=k["manifest"]; kr=canon(km)
     derived=reach.verify(km,kr,k["expected_sha256"],k["expected_kernel_digest"],
       k["expected_source_scope_digest"],k.get("declared_source_ids"),k.get("allow_conservative_superset",False))
-    scope=derived["source_scope_digest"]; pair=bundle.get("operator_pair_digest")
+    scope=derived["source_scope_digest"]
+    provenance=k.get("provenance")
+    need(isinstance(provenance,dict),"missing controller/kernel provenance")
+    for field in ("model_digest","controller_id","controller_digest","controller_semantics",
+                  "state_schema","clock_id","clock_unit","clock_origin","target_state_ids","target_set_digest"):
+        need(field in provenance,f"missing kernel provenance field: {field}")
+    need(provenance["model_digest"]==derived["kernel_digest"],
+         "provenance model digest does not match derived kernel")
+    for field in ("controller_id","controller_semantics","state_schema","clock_id","clock_unit","clock_origin"):
+        need(isinstance(provenance[field],str) and provenance[field].strip(),
+             f"empty kernel provenance field: {field}")
+    controller_digest=provenance["controller_digest"]
+    need(isinstance(controller_digest,str) and len(controller_digest)==64
+         and all(c in "0123456789abcdef" for c in controller_digest),
+         "invalid controller provenance digest")
+    targets=provenance["target_state_ids"]
+    need(isinstance(targets,list) and targets and all(isinstance(x,str) and x in km["state_ids"] for x in targets),
+         "kernel target set contains unknown or missing state IDs")
+    need(len(targets)==len(set(targets)),"duplicate target state ID in kernel provenance")
+    expected_target_digest=hashlib.sha256(
+      b"rtl-target-set-v1\\n"+canon(sorted(targets))).hexdigest()
+    need(provenance["target_set_digest"]==expected_target_digest,
+         "kernel target-set digest mismatch")
+    pair=bundle.get("operator_pair_digest")
     need(isinstance(pair,str) and pair,"missing operator-pair digest")
-    checks={"kernel_reachability":derived}
+    checks={"kernel_reachability":derived,"kernel_provenance":provenance}
     e=bundle.get("exact_tv")
     if e is not None:
         rec=e.get("receipt"); need(isinstance(rec,dict),"missing exact-TV receipt")
@@ -50,6 +73,13 @@ def fixture():
     kernel={"manifest":km,"expected_sha256":hashlib.sha256(raw).hexdigest(),
       "expected_kernel_digest":reach.kernel_digest(km["state_ids"],km["initial_state_ids"],km["rows"]),
       "expected_source_scope_digest":scope,"declared_source_ids":ids}
+    targets=["s3"]
+    kernel["provenance"]={"model_digest":kernel["expected_kernel_digest"],
+      "controller_id":"fixture-controller","controller_digest":"cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "controller_semantics":"state_conditioned_memoryless_policy","state_schema":"FixtureState.v1",
+      "clock_id":"fixture-clock-v1","clock_unit":"tick","clock_origin":"episode_start_monotonic",
+      "target_state_ids":targets,
+      "target_set_digest":hashlib.sha256(b"rtl-target-set-v1\\n"+canon(targets)).hexdigest()}
     rows=[{"source_state":s,"from_law":{"GOAL@2":"4/5","FAIL@3":"1/10","NEVER":"1/10"},
       "to_law":{"GOAL@2":"3/4","FAIL@3":"1/10","NEVER":"3/20"}} for s in ids]
     p=exact.law_digest(ids,rows,"from_law"); q=exact.law_digest(ids,rows,"to_law")
@@ -83,6 +113,11 @@ def self_test():
       ("stat-pair",lambda x:x["weissman"]["receipt"].update(pair_digest="wrong"),"pair differs"),
       ("stat-sampling",lambda x:x["weissman"]["receipt"].update(sampling_assumption="dependent"),"conditionally i.i.d."),
       ("stat-selection",lambda x:x["weissman"]["receipt"].update(candidate_set_digest="wrong"),"candidate set digest"),
+      ("kernel-model-digest",lambda x:x["kernel"]["provenance"].update(model_digest="wrong"),"does not match derived kernel"),
+      ("kernel-controller-digest",lambda x:x["kernel"]["provenance"].update(controller_digest="bad"),"invalid controller"),
+      ("kernel-target-set",lambda x:x["kernel"]["provenance"].update(target_state_ids=["ghost"]),"unknown or missing"),
+      ("kernel-target-digest",lambda x:x["kernel"]["provenance"].update(target_set_digest="bad"),"target-set digest"),
+      ("no-provenance",lambda x:x["kernel"].pop("provenance"),"missing controller/kernel provenance"),
       ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"at least one TV receipt")]
     for name,mutate,fragment in cases:
         obj=json.loads(json.dumps(good)); mutate(obj)
