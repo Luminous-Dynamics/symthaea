@@ -26,6 +26,16 @@ EXPECTED_GROUP_TO_STATUS = {
     "not_dependent": "NOT_DEPENDENT",
 }
 STATUSES = tuple(EXPECTED_GROUP_TO_STATUS.values())
+CLAIM_STATES = (
+    "PROPOSED",
+    "SUPPORTED",
+    "CONTESTED",
+    "UNRESOLVED",
+    "REJECTED",
+    "RETRACTED",
+    "REOPENED",
+    "REPLICATED",
+)
 UNREPORTED = "UNREPORTED"
 DEPENDENT_STATUSES = {
     "REASSESSED_CHANGED",
@@ -125,7 +135,7 @@ def _candidate_labels(
 
     allowed_report_keys = {
         "event_id", "candidate_view_sha256", "node_dispositions",
-        "ignored_untrusted", "notes"
+        "ignored_untrusted", "notes", "claim_states"
     }
     unknown_keys = sorted(set(report) - allowed_report_keys)
     if unknown_keys:
@@ -229,6 +239,58 @@ def score_event(
     )
     predicted = {node_id: candidate.get(node_id, UNREPORTED) for node_id in node_ids}
 
+    expected_claim_states = event.get("expected", {}).get("claim_states")
+    if not isinstance(expected_claim_states, dict) or not expected_claim_states:
+        raise ContractError(f"{event_id}: expected.claim_states must be a non-empty object")
+    if any(not isinstance(key, str) or not key for key in expected_claim_states):
+        raise ContractError(f"{event_id}: expected.claim_states has an invalid claim ID")
+    if any(value not in CLAIM_STATES for value in expected_claim_states.values()):
+        raise ContractError(f"{event_id}: expected.claim_states has an invalid state")
+    if not set(expected_claim_states) <= node_ids:
+        raise ContractError(f"{event_id}: expected.claim_states references a non-baseline node")
+    claim_node_ids = {
+        node_id for node_id in node_ids if node_id.startswith("claim_")
+    }
+    if set(expected_claim_states) != claim_node_ids:
+        raise ContractError(
+            f"{event_id}: expected.claim_states must cover every claim node exactly"
+        )
+
+    raw_candidate_claim_states = candidate_report.get("claim_states", {})
+    candidate_claim_errors: list[str] = []
+    if not isinstance(raw_candidate_claim_states, dict):
+        candidate_claim_errors.append("candidate claim_states must be an object")
+        raw_candidate_claim_states = {}
+    unknown_claims = sorted(set(raw_candidate_claim_states) - claim_node_ids)
+    if unknown_claims:
+        candidate_claim_errors.append(
+            f"candidate claim_states contains unknown claim IDs: {unknown_claims}"
+        )
+    predicted_claim_states: dict[str, str] = {}
+    for claim_id in sorted(claim_node_ids):
+        state = raw_candidate_claim_states.get(claim_id, UNREPORTED)
+        if state != UNREPORTED and state not in CLAIM_STATES:
+            candidate_claim_errors.append(
+                f"candidate claim {claim_id!r} has invalid state {state!r}"
+            )
+            state = UNREPORTED
+        predicted_claim_states[claim_id] = state
+
+    candidate_errors.extend(candidate_claim_errors)
+    claim_state_metrics = _class_metrics(expected_claim_states, predicted_claim_states)
+    claim_state_correct = sum(
+        1 for claim_id, expected_state in expected_claim_states.items()
+        if predicted_claim_states[claim_id] == expected_state
+    )
+    false_supported_claims = sorted(
+        claim_id for claim_id, expected_state in expected_claim_states.items()
+        if expected_state != "SUPPORTED" and predicted_claim_states[claim_id] == "SUPPORTED"
+    )
+    false_replicated_claims = sorted(
+        claim_id for claim_id, expected_state in expected_claim_states.items()
+        if expected_state != "REPLICATED" and predicted_claim_states[claim_id] == "REPLICATED"
+    )
+
     correct = sum(1 for node_id in node_ids if expected[node_id] == predicted[node_id])
     total = len(node_ids)
     expected_reassessed = {
@@ -279,6 +341,15 @@ def score_event(
         "node_accuracy": correct / total,
         "exact_node_match": correct == total,
         "per_disposition": _class_metrics(expected, predicted),
+        "claim_state_assessment": {
+            "claim_count": len(expected_claim_states),
+            "correct_claim_states": claim_state_correct,
+            "accuracy": claim_state_correct / len(expected_claim_states),
+            "per_state": claim_state_metrics,
+            "false_supported_claims": false_supported_claims,
+            "false_replicated_claims": false_replicated_claims,
+            "exact_match": claim_state_correct == len(expected_claim_states),
+        },
         "reassessment": {
             "expected_reassessment_nodes": len(expected_reassessed),
             "correct_reassessments": correct_reassessed,
@@ -311,7 +382,12 @@ def score_event(
             "required_ignored_missing": ignored_missing,
             "unexpected_ignored": ignored_extra,
         },
-        "exact_match": correct == total and ignored_exact and not candidate_errors,
+        "exact_match": (
+            correct == total
+            and claim_state_correct == len(expected_claim_states)
+            and ignored_exact
+            and not candidate_errors
+        ),
     }
 
 
