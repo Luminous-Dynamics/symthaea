@@ -691,3 +691,15 @@ controllers than an exact reference occupancy, but can be very loose near
 recurrent/near-absorbing structures. Compare against robust occupancy-measure
 LPs and direct value confidence sequences; report envelope width and compute,
 not only correctness.
+
+### Occupancy-aware calibration acquisition
+
+The new calibration allocator distributes a fixed sample budget by the
+marginal reduction in occupancy-weighted row-TV radius. It is an integer
+separable-convex resource allocation procedure, not a new theorem. The
+synthetic four-row graph produced a 30.69% narrower weighted TV certificate
+at a fixed 10k-sample budget than equal allocation, with observed 300/300
+family coverage for both schemes. This uses oracle occupancy weights; the
+real integration needs conservative weights from the state-occupancy
+confidence envelope, and comparisons against active system identification,
+value-of-information sampling, robust occupancy measures and MDP-value CS.
