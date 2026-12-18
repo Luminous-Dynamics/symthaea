@@ -1290,6 +1290,68 @@ mod tests {
         }
     }
 
+    struct RevokesAfterFirstAuthorization {
+        active: std::sync::atomic::AtomicBool,
+        authorization_calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl QualificationAuthority for RevokesAfterFirstAuthorization {
+        fn resolve_invocation_context(
+            &self,
+            recipe: &SkillRecipeV1,
+            grant: &ReadOnlySkillGrant,
+        ) -> Result<SkillInvocationV1, String> {
+            if !self.active.load(std::sync::atomic::Ordering::SeqCst) {
+                return Err("fixture grant revoked between skill steps".into());
+            }
+            let mut context = invocation();
+            context.scope_id = grant.scope_id.clone();
+            context.current_dependencies = recipe.dependencies.clone();
+            Ok(context)
+        }
+
+        fn verify(
+            &self,
+            recipe: &SkillRecipeV1,
+            reference: &SkillQualificationReferenceV1,
+            now_unix_ms: u64,
+        ) -> Result<VerifiedSkillClaimsV1, String> {
+            if self.active.load(std::sync::atomic::Ordering::SeqCst) && now_unix_ms < 5_000 {
+                Ok(claims(recipe, reference, None, None))
+            } else {
+                Err("fixture qualification revoked between skill steps".into())
+            }
+        }
+
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            grant: &ReadOnlySkillGrant,
+            invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            if !self.active.load(std::sync::atomic::Ordering::SeqCst)
+                || grant.grant_id != "readonly-grant-fixture-001"
+                || grant.grant_sha256 != "e".repeat(64)
+                || invocation.principal_id != "scientific-agent-fixture"
+            {
+                return Err("fixture grant revoked or mismatched".into());
+            }
+
+            let call = self
+                .authorization_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            if call == 0 {
+                // The first step is already authorized; revocation takes
+                // effect before the runtime requests authority for step two.
+                self.active.store(false, std::sync::atomic::Ordering::SeqCst);
+                Ok("f".repeat(64))
+            } else {
+                Err("fixture grant revoked between skill steps".into())
+            }
+        }
+    }
+
     fn runtime(accept: bool) -> ReadOnlySkillRuntime {
         ReadOnlySkillRuntime::new(Arc::new(TestQualificationAuthority {
             accept,
@@ -1606,6 +1668,59 @@ mod tests {
         );
         assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
         assert!(result.receipt.error.as_deref().unwrap().contains("revoked"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn grant_revocation_between_steps_blocks_the_next_read() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_midrun_revocation_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+        std::fs::write(inputs.join("first.csv"), b"first").unwrap();
+        std::fs::write(inputs.join("second.csv"), b"second").unwrap();
+
+        let mut recipe = recipe("inputs/first.csv");
+        recipe.steps = vec![
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/first.csv".into(),
+            },
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/second.csv".into(),
+            },
+        ];
+
+        let authority = Arc::new(RevokesAfterFirstAuthorization {
+            active: std::sync::atomic::AtomicBool::new(true),
+            authorization_calls: std::sync::atomic::AtomicUsize::new(0),
+        });
+        let runtime = ReadOnlySkillRuntime::new(authority);
+        let skill = runtime
+            .qualify(recipe, qualification_reference(), 100)
+            .unwrap();
+
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 2);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Completed);
+        assert_eq!(
+            result.receipt.steps[0].authorization_receipt_sha256.as_deref(),
+            Some("f".repeat(64).as_str())
+        );
+        assert_eq!(result.receipt.steps[1].status, SkillStepStatus::Rejected);
+        assert!(result.receipt.steps[1].authorization_receipt_sha256.is_none());
+        assert_eq!(result.outputs.len(), 1);
+        assert_eq!(result.outputs[0].bytes, b"first");
+        assert!(result.receipt.capability_authorization_receipts_root_blake3.is_some());
     }
 
     #[cfg(target_os = "linux")]
