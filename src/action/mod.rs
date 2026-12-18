@@ -257,10 +257,14 @@ pub struct Budgets {
     pub bytes_written_per_session: u64,
 }
 
-/// Secure sandbox root for path validation.
+/// Secure sandbox root for path validation and capability-rooted reads.
 #[derive(Debug, Clone)]
 pub struct SandboxRoot {
     root: PathBuf,
+    // Pin the directory object when the sandbox is created. A later rename or
+    // replacement of the pathname cannot redirect skill reads to a new root.
+    #[cfg(target_os = "linux")]
+    root_dir: std::sync::Arc<std::fs::File>,
 }
 
 impl SandboxRoot {
@@ -269,14 +273,126 @@ impl SandboxRoot {
         let path = PathBuf::from(format!("/tmp/symthaea/{session_id}"));
         std::fs::create_dir_all(&path)?;
         let canonical = path.canonicalize()?;
-        Ok(Self { root: canonical })
+        #[cfg(target_os = "linux")]
+        let root_dir = std::sync::Arc::new(std::fs::File::open(&canonical)?);
+        Ok(Self {
+            root: canonical,
+            #[cfg(target_os = "linux")]
+            root_dir,
+        })
     }
 
     /// Create a sandbox at a specific path.
     pub fn at(path: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&path)?;
         let canonical = path.canonicalize()?;
-        Ok(Self { root: canonical })
+        #[cfg(target_os = "linux")]
+        let root_dir = std::sync::Arc::new(std::fs::File::open(&canonical)?);
+        Ok(Self {
+            root: canonical,
+            #[cfg(target_os = "linux")]
+            root_dir,
+        })
+    }
+
+    /// Open a relative regular-file path beneath the pinned sandbox directory.
+    ///
+    /// Linux uses openat2 with BENEATH, NO_SYMLINKS, NO_MAGICLINKS and NO_XDEV.
+    /// There is deliberately no pathname-based fallback: unsupported kernels
+    /// return an error and the caller must fail closed.
+    #[cfg(target_os = "linux")]
+    pub(super) fn open_skill_read(&self, relative: &Path) -> std::io::Result<std::fs::File> {
+        use std::ffi::CString;
+        use std::os::fd::{AsRawFd, FromRawFd};
+        use std::os::unix::ffi::OsStrExt;
+
+        if relative.as_os_str().is_empty()
+            || relative.is_absolute()
+            || relative.components().any(|component| {
+                matches!(
+                    component,
+                    std::path::Component::ParentDir
+                        | std::path::Component::RootDir
+                        | std::path::Component::Prefix(_)
+                )
+            })
+            || !relative
+                .components()
+                .any(|component| matches!(component, std::path::Component::Normal(_)))
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read path must be a non-empty, non-traversing relative path",
+            ));
+        }
+
+        let path = CString::new(relative.as_os_str().as_bytes()).map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read path contains an interior NUL byte",
+            )
+        })?;
+
+        #[repr(C)]
+        struct OpenHow {
+            flags: u64,
+            mode: u64,
+            resolve: u64,
+        }
+
+        // Values are from linux/openat2.h. Keep the resolution policy explicit.
+        const RESOLVE_NO_XDEV: u64 = 0x01;
+        const RESOLVE_NO_MAGICLINKS: u64 = 0x02;
+        const RESOLVE_NO_SYMLINKS: u64 = 0x04;
+        const RESOLVE_BENEATH: u64 = 0x08;
+
+        let how = OpenHow {
+            flags: (libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK)
+                as u64,
+            mode: 0,
+            resolve: RESOLVE_BENEATH
+                | RESOLVE_NO_SYMLINKS
+                | RESOLVE_NO_MAGICLINKS
+                | RESOLVE_NO_XDEV,
+        };
+
+        // SAFETY: root_dir is a live directory FD pinned by this SandboxRoot;
+        // path is a NUL-terminated relative CString; how is a repr(C) open_how
+        // with the kernel ABI field order and size. No pointer escapes the call.
+        let fd = unsafe {
+            libc::syscall(
+                libc::SYS_openat2,
+                self.root_dir.as_raw_fd(),
+                path.as_ptr(),
+                &how as *const OpenHow,
+                std::mem::size_of::<OpenHow>(),
+            )
+        };
+
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+
+        // SAFETY: openat2 returned a new owned descriptor on success.
+        let file = unsafe { std::fs::File::from_raw_fd(fd as std::os::fd::RawFd) };
+        let metadata = file.metadata()?;
+        if !metadata.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read target is not a regular file",
+            ));
+        }
+        Ok(file)
+    }
+
+    /// Other platforms do not yet have a qualified equivalent in this runtime.
+    /// Do not silently downgrade to pathname-based access.
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn open_skill_read(&self, _relative: &Path) -> std::io::Result<std::fs::File> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "capability-rooted skill reads are currently qualified only on Linux",
+        ))
     }
 
     /// Validate a path is inside the sandbox after canonicalization.
