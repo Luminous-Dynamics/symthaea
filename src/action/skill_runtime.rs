@@ -359,6 +359,8 @@ pub struct SkillStepReceiptV1 {
     pub action_digest: Option<String>,
     pub output_digest: Option<String>,
     pub output_bytes: u64,
+    pub principal_id: Option<String>,
+    pub authorized_at_unix_ms: Option<u64>,
     pub authorization_receipt_sha256: Option<String>,
     pub status: SkillStepStatus,
     pub error: Option<String>,
@@ -722,6 +724,38 @@ impl ReadOnlySkillRuntime {
                 }
             }
 
+            if !grant.allows_path(path) {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    format!("path is outside the host read grant: {path}"),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("path is outside the host read grant".into());
+                return result;
+            }
+
+            if let Err(error) = action.validate(
+                &read_only_policy,
+                sandbox,
+                step_invocation.current_phi,
+            ) {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    format!("{error:?}"),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("read step rejected by active policy".into());
+                return result;
+            }
+
+            // This is the last host authorization check before the OS-level
+            // open. It is repeated for every step and bound to this principal.
             let authorization_receipt_sha256 = match self
                 .qualification_authority
                 .authorize_read_only_grant(
@@ -758,42 +792,12 @@ impl ReadOnlySkillRuntime {
                 }
             };
 
-            if !grant.allows_path(path) {
-                result.receipt.steps.push(rejected_step(
-                    step_index,
-                    "read_file",
-                    path,
-                    &action,
-                    format!("path is outside the host read grant: {path}"),
-                ));
-                result.receipt.status = SkillRunStatus::Rejected;
-                result.receipt.error = Some("path is outside the host read grant".into());
-                return result;
-            }
-
             authorization_root = Some(extend_authorization_root(
                 authorization_root.as_deref(),
                 &authorization_receipt_sha256,
             ));
             result.receipt.capability_authorization_receipts_root_blake3 =
                 authorization_root.clone();
-
-            if let Err(error) = action.validate(
-                &read_only_policy,
-                sandbox,
-                step_invocation.current_phi,
-            ) {
-                result.receipt.steps.push(rejected_step(
-                    step_index,
-                    "read_file",
-                    path,
-                    &action,
-                    format!("{error:?}"),
-                ));
-                result.receipt.status = SkillRunStatus::Rejected;
-                result.receipt.error = Some("read step rejected by active policy".into());
-                return result;
-            }
 
             let remaining_bytes = grant
                 .max_total_output_bytes
@@ -804,11 +808,16 @@ impl ReadOnlySkillRuntime {
                 Err(error) => {
                     let message = error.to_string();
                     let rejected = is_read_policy_rejection(&error);
-                    let step_receipt = if rejected {
+                    let mut step_receipt = if rejected {
                         rejected_step(step_index, "read_file", path, &action, message.clone())
                     } else {
                         failed_step(step_index, "read_file", path, &action, message.clone())
                     };
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
                     result.receipt.steps.push(step_receipt);
                     result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
@@ -825,11 +834,16 @@ impl ReadOnlySkillRuntime {
                 Err(error) => {
                     let message = error.to_string();
                     let rejected = is_read_policy_rejection(&error);
-                    let step_receipt = if rejected {
+                    let mut step_receipt = if rejected {
                         rejected_step(step_index, "read_file", path, &action, message.clone())
                     } else {
                         failed_step(step_index, "read_file", path, &action, message.clone())
                     };
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
                     result.receipt.steps.push(step_receipt);
                     result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
@@ -850,6 +864,8 @@ impl ReadOnlySkillRuntime {
                 action_digest: digest_json(&action).ok(),
                 output_digest: Some(output_digest),
                 output_bytes: bytes.len() as u64,
+                principal_id: Some(step_invocation.principal_id.clone()),
+                authorized_at_unix_ms: Some(step_invocation.now_unix_ms),
                 authorization_receipt_sha256: Some(authorization_receipt_sha256),
                 status: SkillStepStatus::Completed,
                 error: None,
@@ -1094,6 +1110,8 @@ fn rejected_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        principal_id: None,
+        authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
         status: SkillStepStatus::Rejected,
         error: Some(error),
@@ -1114,10 +1132,22 @@ fn failed_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        principal_id: None,
+        authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
         status: SkillStepStatus::Failed,
         error: Some(error),
     }
+}
+
+fn attach_authorization_receipt(
+    receipt: &mut SkillStepReceiptV1,
+    invocation: &SkillInvocationV1,
+    authorization_receipt_sha256: &str,
+) {
+    receipt.principal_id = Some(invocation.principal_id.clone());
+    receipt.authorized_at_unix_ms = Some(invocation.now_unix_ms);
+    receipt.authorization_receipt_sha256 = Some(authorization_receipt_sha256.to_string());
 }
 
 #[cfg(test)]
