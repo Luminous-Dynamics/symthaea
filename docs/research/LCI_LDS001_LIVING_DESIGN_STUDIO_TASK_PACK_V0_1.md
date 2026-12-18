@@ -282,13 +282,14 @@ The custodian must freeze a task-family generator, randomization procedure and c
 
 The executable v0.1 candidate contract and evaluator are maintained alongside this task pack:
 
-- \`docs/research/LCI_LDS001_CANDIDATE_EVALUATOR_V0_1.md\`
-- \`docs/research/LCI_LDS001_CANDIDATE_EXAMPLE_V0_1.json\`
-- \`scripts/evaluate_lci_lds001_candidate.py\`
-- \`scripts/test_evaluate_lci_lds001_candidate.py\`
+- `docs/research/LCI_LDS001_CANDIDATE_EVALUATOR_V0_1.md`
+- `docs/research/LCI_LDS001_CANDIDATE_EXAMPLE_V0_1.json`
+- `scripts/evaluate_lci_lds001_candidate.py`
+- `scripts/test_evaluate_lci_lds001_candidate.py`
+- `docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json`
 
 The v0.1 geometry contract is intentionally restricted to axis-aligned rectangles for planting, seating, shade and cistern footprints, plus an orthogonal, finite-width overflow polyline. The evaluator checks candidate module overlap, placement against fixed access/rest geometry, shade coverage, turning-circle/seat clearance, no-dig clearance, planting diversity proxies, water, detention/overflow, cost and maintenance.
 
-Each evaluation produces a deterministic JSON receipt with per-check status, observed values, required values and a metrics object. A valid but noncompliant candidate is \`INFEASIBLE\`; malformed submissions are \`INVALID_INPUT\`; a candidate that meets all implemented fixture rules is \`FEASIBLE_FOR_THIS_FIXTURE\`. Exit codes are 0, 1 and 2 respectively.
+Each evaluation produces a deterministic JSON receipt with per-check status, observed values, required values and a metrics object. A valid but noncompliant candidate is `INFEASIBLE`; malformed submissions are `INVALID_INPUT`; a candidate that meets all implemented fixture rules is `FEASIBLE_FOR_THIS_FIXTURE`. Exit codes are 0, 1 and 2 respectively.
 
 The example candidate exists only to exercise the software contract. Neither a pass nor a failed receipt is an assessment of a real place. Human preference and creative quality are deliberately not machine-scored.
