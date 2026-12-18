@@ -632,3 +632,23 @@ cost 8. This means the mixture CS has not shown an advantage over Weissman in
 this synthetic decision problem. Both used 300/300 observed family coverage,
 which is not a population coverage proof. CI reproduction and powered
 confirmation remain pending.
+
+## 35. Anytime categorical transition-law drift monitor
+
+Added \`scripts/anytime_categorical_drift_monitor.py\` and CI artifact
+\`rtl-anytime-drift-results\`. It splits family alpha across baseline and
+live time-uniform confidence sets, then detects drift when the empirical
+centers are separated by more than the sum of their TV radii.
+
+The local paired 100-seed calculation returned:
+- zero alarms across 100 stationary runs;
+- zero alarms at shift 0.025 (below power at the available horizon);
+- 53% detection by 10,000 live samples at shift TV 0.05, mean delay about
+  6,868 samples;
+- 100% detection at shift 0.10 (mean delay 1,098 samples);
+- 100% detection at shift 0.20 (mean delay 288 samples).
+
+These are preliminary screening results, not a false-alarm proof or a
+production drift guarantee. Underlying guarantee requires stationary
+conditionally-iid transition draws and correct row-family allocation. The
+monitor is now wired into CI for independent reproduction.
