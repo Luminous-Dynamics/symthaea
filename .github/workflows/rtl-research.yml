@@ -94,3 +94,6 @@ jobs:
 
       - name: Verify reachability-derived source manifests
         run: python research/recursive-trace-lab/scripts/verify_reachable_source_manifest.py
+
+      - name: Verify generated reachability properties
+        run: python research/recursive-trace-lab/scripts/verify_reachability_properties.py
