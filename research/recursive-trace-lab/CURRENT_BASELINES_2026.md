@@ -491,3 +491,9 @@ The source manifest is now derived from a finite, content-addressed transition k
 ### Unified artifact verification path
 
 The new `verify_assurance_bundle.py` wires the finite-kernel reachability checker to both exact and statistical TV receipt verifiers. This is useful assurance plumbing, but should be compared with established provenance/attestation and safety-certificate stacks; it is not a policy-learning or planning improvement by itself. The substantive task-level hypothesis remains fewer false-safe frame choices or better success-per-compute under matched conditions.
+
+### Controller-bound Rust artifact bridge
+
+The Rust crate now exports actual finite-kernel transition rows with controller identity/digest/semantics, state schema, target states and clock metadata. A Python importer verifies the binary64 bit bindings, reconstructs exact binary64 rationals, normalizes them for the rational proof model, and derives kernel/model and target-set digests. The unified assurance bundle checks that provenance. This bridges real Rust kernel bytes into the finite-state verification stack but is not yet a cryptographic attestation that the declared controller generated the matrix; that requires a signed build receipt tying controller bytes, kernel bytes and exporter binary together.
+
+The example and small positive/negative fixtures are scaffolding. A production contribution must consume live Symthaea policy/model serialization, not fixture sentinel controller digests.
