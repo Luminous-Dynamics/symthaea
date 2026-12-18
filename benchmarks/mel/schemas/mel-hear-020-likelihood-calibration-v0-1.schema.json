@@ -4,48 +4,204 @@
   "title": "MEL-HEAR-020 likelihood calibration request v0.1",
   "type": "object",
   "additionalProperties": false,
-  "required": ["model_sha256","action_catalog_sha256","calibration_manifest_sha256","evaluation_manifest_sha256","calibration_source_master_ids","minimum_stratum_samples","top_label_ece_bins","forecasts","decision_trials"],
+  "required": [
+    "model_sha256",
+    "action_catalog_sha256",
+    "calibration_manifest_sha256",
+    "evaluation_manifest_sha256",
+    "calibration_source_master_ids",
+    "action_outcome_spaces",
+    "minimum_stratum_samples",
+    "top_label_ece_bins",
+    "forecasts",
+    "decision_trials"
+  ],
   "properties": {
-    "model_sha256": {"$ref":"#/$defs/sha256"},
-    "action_catalog_sha256": {"$ref":"#/$defs/sha256"},
-    "calibration_manifest_sha256": {"$ref":"#/$defs/sha256"},
-    "evaluation_manifest_sha256": {"$ref":"#/$defs/sha256"},
-    "calibration_source_master_ids": {"type":"array","uniqueItems":true,"items":{"type":"string","minLength":1}},
-    "minimum_stratum_samples": {"type":"integer","minimum":1},
-    "top_label_ece_bins": {"type":"integer","minimum":1,"maximum":100},
-    "forecasts": {"type":"array","minItems":1,"maxItems":100000,"items":{"$ref":"#/$defs/forecast"}},
-    "decision_trials": {"type":"array","maxItems":100000,"items":{"$ref":"#/$defs/decision_trial"}}
-  },
-  "$defs": {
-    "sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"},
-    "outcome_probability":{
-      "type":"object","additionalProperties":false,"required":["outcome_id","probability"],
-      "properties":{"outcome_id":{"type":"string","minLength":1},"probability":{"type":"number","minimum":0,"maximum":1}}
+    "model_sha256": {
+      "$ref": "#/$defs/sha256"
     },
-    "forecast":{
-      "type":"object","additionalProperties":false,
-      "required":["sample_id","source_master_id","action_id","hypothesis_id","environment_stratum","outcomes","observed_outcome_id"],
-      "properties":{
-        "sample_id":{"type":"string","minLength":1},
-        "source_master_id":{"type":"string","minLength":1},
-        "action_id":{"type":"string","minLength":1},
-        "hypothesis_id":{"type":"string","minLength":1},
-        "environment_stratum":{"type":"string","minLength":1},
-        "outcomes":{"type":"array","minItems":1,"maxItems":64,"items":{"$ref":"#/$defs/outcome_probability"}},
-        "observed_outcome_id":{"type":"string","minLength":1}
+    "action_catalog_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "calibration_manifest_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "evaluation_manifest_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "calibration_source_master_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
       }
     },
-    "decision_trial":{
-      "type":"object","additionalProperties":false,
-      "required":["sample_id","source_master_id","action_id","hypothesis_id","predicted_evsi","baseline_realized_loss","post_measurement_realized_loss"],
-      "properties":{
-        "sample_id":{"type":"string","minLength":1},
-        "source_master_id":{"type":"string","minLength":1},
-        "action_id":{"type":"string","minLength":1},
-        "hypothesis_id":{"type":"string","minLength":1},
-        "predicted_evsi":{"type":"number","minimum":0},
-        "baseline_realized_loss":{"type":"number","minimum":0},
-        "post_measurement_realized_loss":{"type":"number","minimum":0}
+    "minimum_stratum_samples": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "top_label_ece_bins": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 100
+    },
+    "forecasts": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100000,
+      "items": {
+        "$ref": "#/$defs/forecast"
+      }
+    },
+    "decision_trials": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "$ref": "#/$defs/decision_trial"
+      }
+    },
+    "action_outcome_spaces": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "action_id",
+          "outcome_ids"
+        ],
+        "properties": {
+          "action_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "outcome_ids": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 64,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "outcome_probability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "outcome_id",
+        "probability"
+      ],
+      "properties": {
+        "outcome_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "probability": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "forecast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id",
+        "source_master_id",
+        "action_id",
+        "hypothesis_id",
+        "environment_stratum",
+        "outcomes",
+        "observed_outcome_id"
+      ],
+      "properties": {
+        "sample_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_master_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "environment_stratum": {
+          "type": "string",
+          "minLength": 1
+        },
+        "outcomes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/outcome_probability"
+          }
+        },
+        "observed_outcome_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "decision_trial": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sample_id",
+        "source_master_id",
+        "action_id",
+        "hypothesis_id",
+        "predicted_evsi",
+        "baseline_realized_loss",
+        "post_measurement_realized_loss"
+      ],
+      "properties": {
+        "sample_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_master_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "action_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hypothesis_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "predicted_evsi": {
+          "type": "number",
+          "minimum": 0
+        },
+        "baseline_realized_loss": {
+          "type": "number",
+          "minimum": 0
+        },
+        "post_measurement_realized_loss": {
+          "type": "number",
+          "minimum": 0
+        }
       }
     }
   }
