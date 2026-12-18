@@ -670,7 +670,7 @@ It supports:
 - **Top-and-Bottom-1:** select both the best and worst candidates.
 - Three indexed presentations per task, retaining the exact displayed candidate order.
 - Accepted consensus sets rather than forced single winners, preserving ties where the source supports them.
-- Separate denominators and outputs for each task mode, with `ap@1` and `pass^3` analogues plus order-consistency diagnostics.
+- Separate denominators and outputs for each task mode, with `ap@1` and `pass^3` analogues, order-consistency diagnostics, and normalized display-position bias for every endpoint. Position bias is centered at zero under position-independent selection; negative values indicate a first-option shortcut and positive values indicate a last-option shortcut.
 - Fail-closed checks for missing/duplicate presentation indices, malformed candidate sets, unrecognized predictions, missing/extra endpoints, and best/worst overlap.
 - A strict normalized long-form CSV loader with explicit column mapping, task mode, canonical candidate order, consensus flags and configurable candidate-count bounds; it rejects mixed task modes, duplicate candidates/orders, non-contiguous order indices, invalid flags and malformed consensus.
 
