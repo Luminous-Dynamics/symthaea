@@ -1,0 +1,151 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "corpus_id": "symthaea-beverage-engineering-synthetic-v1",
+  "schema_version": "1.0.0",
+  "evidence_class": "synthetic_fixture",
+  "status": "synthetic_only",
+  "claim_limit": "This corpus qualifies intake and evaluation contracts only. It contains no real fermentation measurements, sensory observations, production outcomes, food-safety evidence or model-performance result.",
+  "product_families": ["beer", "wine", "spirits"],
+  "scenarios": [
+    {
+      "scenario_id": "BEV-SYN-001",
+      "name": "beer_trajectory_valid_cutoff",
+      "product_family": "beer",
+      "task": "fermentation_trajectory_forecast",
+      "split": "train",
+      "group_id": "beer-batch-a",
+      "prediction_cutoff_hours": 12,
+      "measurements": [
+        {"feature_id": "density", "observed_at_hours": 0, "value": 1.052, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "density", "observed_at_hours": 6, "value": 1.044, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "density", "observed_at_hours": 12, "value": 1.031, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "residual_extract", "unit": "g_per_100g", "evidence_kind": "chemical_measurement"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "pass"
+    },
+    {
+      "scenario_id": "BEV-SYN-002",
+      "name": "wine_temperature_series_valid",
+      "product_family": "wine",
+      "task": "fermentation_trajectory_forecast",
+      "split": "train",
+      "group_id": "wine-experiment-b",
+      "prediction_cutoff_hours": 48,
+      "measurements": [
+        {"feature_id": "temperature", "observed_at_hours": 0, "value": 17.0, "unit": "degree_celsius", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "temperature", "observed_at_hours": 24, "value": 17.5, "unit": "degree_celsius", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "temperature", "observed_at_hours": 48, "value": 18.0, "unit": "degree_celsius", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "glucose_concentration", "unit": "g_per_litre", "evidence_kind": "chemical_measurement"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "pass"
+    },
+    {
+      "scenario_id": "BEV-SYN-003",
+      "name": "spirits_completion_time_valid",
+      "product_family": "spirits",
+      "task": "completion_time_estimation",
+      "split": "test",
+      "group_id": "spirits-batch-c",
+      "prediction_cutoff_hours": 72,
+      "measurements": [
+        {"feature_id": "temperature", "observed_at_hours": 0, "value": 28.0, "unit": "degree_celsius", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "specific_gravity", "observed_at_hours": 36, "value": 1.018, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "specific_gravity", "observed_at_hours": 72, "value": 1.009, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "completion_time", "unit": "hours", "evidence_kind": "completion_time"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "pass"
+    },
+    {
+      "scenario_id": "BEV-SYN-004",
+      "name": "batch_group_leakage_train_side",
+      "product_family": "beer",
+      "task": "chemistry_to_panel_prediction",
+      "split": "train",
+      "group_id": "leaked-batch-004",
+      "prediction_cutoff_hours": 24,
+      "measurements": [
+        {"feature_id": "ph", "observed_at_hours": 24, "value": 4.2, "unit": "pH", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "trained_panel_aroma", "unit": "ordinal_descriptor", "evidence_kind": "blinded_expert_panel"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "fail"
+    },
+    {
+      "scenario_id": "BEV-SYN-005",
+      "name": "batch_group_leakage_test_side",
+      "product_family": "beer",
+      "task": "chemistry_to_panel_prediction",
+      "split": "test",
+      "group_id": "leaked-batch-004",
+      "prediction_cutoff_hours": 24,
+      "measurements": [
+        {"feature_id": "ph", "observed_at_hours": 24, "value": 4.1, "unit": "pH", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "trained_panel_aroma", "unit": "ordinal_descriptor", "evidence_kind": "blinded_expert_panel"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "fail"
+    },
+    {
+      "scenario_id": "BEV-SYN-006",
+      "name": "post_cutoff_measurement_rejected",
+      "product_family": "wine",
+      "task": "fermentation_trajectory_forecast",
+      "split": "validation",
+      "group_id": "wine-batch-d",
+      "prediction_cutoff_hours": 24,
+      "measurements": [
+        {"feature_id": "density", "observed_at_hours": 0, "value": 1.07, "unit": "specific_gravity", "evidence_class": "synthetic_fixture"},
+        {"feature_id": "final_alcohol", "observed_at_hours": 96, "value": 12.3, "unit": "percent_abv", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "ethanol_concentration", "unit": "percent_abv", "evidence_kind": "chemical_measurement"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "fail"
+    },
+    {
+      "scenario_id": "BEV-SYN-007",
+      "name": "unknown_data_rights_hold",
+      "product_family": "wine",
+      "task": "chemistry_to_panel_prediction",
+      "split": "train",
+      "group_id": "wine-batch-e",
+      "prediction_cutoff_hours": 36,
+      "measurements": [],
+      "target": {"target_id": "blind_panel_liking", "unit": "nine_point_scale", "evidence_kind": "blinded_expert_panel"},
+      "rights_status": "unknown",
+      "expected_disposition": "indeterminate"
+    },
+    {
+      "scenario_id": "BEV-SYN-008",
+      "name": "consumer_preference_separate_target",
+      "product_family": "beer",
+      "task": "chemistry_to_panel_prediction",
+      "split": "train",
+      "group_id": "beer-batch-f",
+      "prediction_cutoff_hours": 0,
+      "measurements": [
+        {"feature_id": "bitterness", "observed_at_hours": 0, "value": 32, "unit": "ibu", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "blind_consumer_preference", "unit": "nine_point_scale", "evidence_kind": "consumer_preference"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "pass"
+    },
+    {
+      "scenario_id": "BEV-SYN-009",
+      "name": "public_review_rating_remains_distinct",
+      "product_family": "beer",
+      "task": "chemistry_to_panel_prediction",
+      "split": "train",
+      "group_id": "beer-batch-g",
+      "prediction_cutoff_hours": 0,
+      "measurements": [
+        {"feature_id": "bitterness", "observed_at_hours": 0, "value": 28, "unit": "ibu", "evidence_class": "synthetic_fixture"}
+      ],
+      "target": {"target_id": "public_review_rating", "unit": "platform_rating_scale", "evidence_kind": "public_review_rating"},
+      "rights_status": "synthetic_only",
+      "expected_disposition": "pass"
+    }
+  ]
+}
