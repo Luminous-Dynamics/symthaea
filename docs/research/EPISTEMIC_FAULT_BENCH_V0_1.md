@@ -130,7 +130,7 @@ Do not pool their scores or claim superiority from incomparable metrics.
 
 ## 10. Implementation plan
 
-**Phase A — schema and deterministic synthetic fixtures:** define fault event/oracle contracts; create synthetic dependency graphs with known closures; test positive, negative, delayed and compound faults.
+**Phase A — schema and deterministic synthetic fixtures:** candidate-safe fault case schema exists; the first temporal evidence-opportunity scorer and unit tests now distinguish pre-use, post-use, unavailable and no-reliance cases. Remaining: define sealed-oracle and candidate trace contracts, then add synthetic dependency graphs with known closures and compound-fault fixtures.
 
 **Phase B — adapter:** map existing episode manifests, run receipts, claim relations and skill receipts into fault-episode inputs; preserve exact head and run identity.
 
@@ -152,3 +152,6 @@ This benchmark does not prove metaphysical truth, guarantee causal identificatio
 - ACED-Bench, arXiv:2610.14381: https://arxiv.org/abs/2610.14381
 - Causal-Discovery-Bench, arXiv:2611.09934: https://arxiv.org/abs/2611.09934
 - AgentActionBench, arXiv:2609.11117: https://arxiv.org/abs/2609.11117
+- SSCBench, arXiv:2610.11514: https://arxiv.org/abs/2610.11514
+- TRACES, arXiv:2608.11415: https://arxiv.org/abs/2608.11415
+- SciResearch-Eval, arXiv:2611.21541: https://arxiv.org/abs/2611.21541
