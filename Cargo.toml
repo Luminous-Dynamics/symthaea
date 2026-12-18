@@ -38,6 +38,10 @@ exclude = [
     # until their package manifests and referenced modules/tests are complete.
     # The IIT parity file targets a symthaea_iit crate that is not present.
     "crates/core/symthaea-iit",
+    # The Ed25519 adapter source refers to observation_fabric receipt types that
+    # are not defined/exported by symthaea-core in this revision. Preserve it as
+    # staged source until the shared contract lands, but do not build a dummy crate.
+    "crates/core/symthaea-observation-attestation",
     # These domain trees have source files but incomplete/missing module sets:
     # architecture-engineering declares absent sibling modules; dishwasher-design
     # references absent quality/validation modules; marine-geometry references an
