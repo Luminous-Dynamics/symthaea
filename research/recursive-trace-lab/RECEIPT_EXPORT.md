@@ -4,11 +4,11 @@
 
 ## Data path
 
-1. The isolated Rust crate exports state IDs, initial-state indices, every dense transition entry, shortest-roundtrip decimal probability strings, and corresponding binary64 bit patterns.
-2. The Python importer verifies each decimal round-trips to the exported binary64 bits, then reconstructs the exact dyadic rational represented by those bits using the binary64 integer ratio.
+1. The isolated Rust crate exports state IDs, initial-state indices, every dense transition entry, shortest-roundtrip decimal probability strings, and corresponding binary64 bit patterns. The provenance-enabled API also exports controller ID/digest/semantics, state schema, clock identity/unit/origin, and target-state IDs.
+2. The Python importer requires the controller/schema/clock provenance envelope, validates the controller SHA-256 shape and target set, verifies each decimal round-trips to the exported binary64 bits, then reconstructs the exact dyadic rational represented by those bits using the binary64 integer ratio.
 3. Each rational row is divided by its exact rational sum. The importer reports `half_l1_renormalization_delta` separately; this is not labeled TV because the unnormalized input vector is not itself a probability distribution.
 4. The normalized exact-rational kernel is content-addressed, traversed from all initial states using positive probability edges, and converted into the existing source-scope manifest schema.
-5. The report includes the raw Rust export hash, canonical rational manifest hash, kernel digest, derived scope digest, reachable/unreachable states, and normalization diagnostics.
+5. The report includes the raw Rust export hash, canonical rational manifest hash, kernel/model digest, derived scope digest, reachable/unreachable states, controller provenance, derived target-set digest, and normalization diagnostics.
 
 ## Run
 
@@ -42,3 +42,12 @@ This is a normalization diagnostic, not a TV distance or a certified error bound
 - The raw export and canonical manifest hashes must be anchored in trusted build provenance before they are used as deployment receipts.
 - The rationalized manifest is a verified representation of the exported decimal values; it is not yet a proof that the Rust f64 execution kernel and rational Markov kernel are behaviorally identical under all paths.
 - No new dependencies were added to the research crate. Production Symthaea code was not modified.
+
+
+## Controller provenance
+
+The preferred API is `export_kernel_json_with_provenance`, which takes a `KernelArtifactProvenance` containing controller ID, externally computed controller SHA-256, controller semantics, state schema, clock identity/unit/origin, and target-state indices. The exporter rejects missing fields, malformed controller digests, duplicate/out-of-range targets, duplicate rendered state IDs and invalid transition rows.
+
+The Python importer derives the kernel/model digest and canonical target-set digest and carries all provenance into the bundle kernel fragment. The integrated assurance-bundle verifier requires the model digest to equal the derived kernel digest and checks that every target belongs to the exported state set.
+
+The example's 64-character controller digest is a fixture sentinel, not a genuine model digest. A real integration must compute the digest from the canonical serialized controller/policy artifact, bind it to build provenance, and verify that root independently. The Rust API cannot infer whether a MarkovKernel was actually induced by the claimed controller; caller-supplied metadata is a declaration until verified against the source policy artifact.
