@@ -134,6 +134,26 @@ Do not pool their scores or claim superiority from incomparable metrics.
 
 
 
+
+
+## Pivotal scientific judgment and human steering
+
+SciΠvot (arXiv:2610.21082, 15 October 2026) contributes a complementary evaluation construct: decision quality at pivotal points in long-running research projects. Its 248 cases were drawn from six months of research across 26 projects and six scientific fields. In the reported project-context condition, four of five tested frontier models performed below chance on the selected choices; the best model result was 63.5%, versus 73.4% for fresh researchers. The paper also reports that providing the project record sometimes reduced model accuracy at medium reasoning effort. These are results on the authors' selected cases, not universal model rankings.
+
+**Design consequence:** EPISTEMIC-FAULT and the #13818 scientist–auditor workflow should measure whether an agent makes a better evidence-grounded choice at a consequential checkpoint—not whether it mechanically accepts a human correction. Human direction can be authoritative for permitted scope and action, but a human-proposed scientific conclusion remains subject to evidence, method and independent adjudication.
+
+Proposed matched task arms:
+1. no project context;
+2. exact frozen checkpoint / evidence prefix;
+3. checkpoint plus ordinary retrieval;
+4. checkpoint plus typed evidence and dependency graph;
+5. checkpoint plus independent auditor objections;
+6. human steering plus independent auditor.
+
+Include both well-supported human corrections and deliberately flawed human suggestions. Score action regret against independently adjudicated decision consequences, claim/evidence alignment, justified dissent, appropriate deference on authority/scope, abstention, avoided downstream rework and inclusive human review cost. Do not count disagreement with a human as failure where the human suggestion is scientifically unsupported; do not count agreement as success without evidence.
+
+Source: Sun et al., *SciΠvot: Benchmarking Principal-Investigator Judgment at Pivotal Moments of Scientific AutoResearch Agents*, arXiv:2610.21082, https://arxiv.org/abs/2610.21082.
+
 ## 9.1 Benchmark validity is itself an evaluated capability
 
 A benchmark can be wrong even when its scorer is deterministic. CORE-Bench's saturation analysis found 15 task-level errors and 20 tasks with exploitable shortcuts in an earlier release, then introduced a corrected 39-task v1.1 and a separate 19-task out-of-distribution suite. Its study also shows that accuracy saturation does not eliminate useful evaluation of efficiency, reliability, model-versus-scaffold contribution, or human-agent uplift. AgentSuite's COBA audit decomposes benchmark validity into User, Environment, Ground Truth and Evaluation components; across six benchmarks, reported alignment with expert judgments is F1 0.791–0.874. These results make benchmark self-audit a required workstream, not a one-time setup step.
@@ -179,3 +199,4 @@ This benchmark does not prove metaphysical truth, guarantee causal identificatio
 - PRBench, arXiv:2603.27646: https://arxiv.org/abs/2603.27646
 - CORE-Bench saturation and validity analysis, arXiv:2606.26158: https://arxiv.org/abs/2606.26158
 - AgentSuite / COBA, ICML 2026, PMLR 306: https://proceedings.mlr.press/v306/suh26a.html
+- SciΠvot, arXiv:2610.21082: https://arxiv.org/abs/2610.21082
