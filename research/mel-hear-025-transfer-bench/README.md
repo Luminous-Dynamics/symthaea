@@ -87,6 +87,8 @@ The current synthetic generator also emits a 12-target source-role cohort:
 
 The twelve roles are deterministic harmonic source signatures, not realistic instrument recordings. Their labels align the test shape to a twelve-output workflow; they do not simulate instrument timbre or prove a DeFormer/SAM Audio capability.
 
+The four-case v0.1 manifest and demo score remain the default frozen output. The expanded cohort is opt-in with `--include-multitarget`, so existing v0.1 reference fixtures remain byte-for-byte comparable.
+
 The score report now includes:
 - cohort characteristics: total case count, unique source-group count, maximum cases per group and target-role case counts;
 - paired decision-risk delta versus the oracle;
