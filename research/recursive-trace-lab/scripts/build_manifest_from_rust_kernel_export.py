@@ -71,7 +71,7 @@ def convert(obj):
             raw[dst]=F.from_float(f)
         need(seen_targets==set(states),f"{source}: transition row does not cover all states")
         total=sum(raw.values(),F(0))
-        need(total>0 and abs(float(total-1))<=TOLERANCE,f"{source}: raw decimal row sum outside Markov tolerance")
+        need(total>0 and abs(float(total-1))<=TOLERANCE,f"{source}: raw exact-binary64 row sum outside Markov tolerance")
         norm={dst:raw[dst]/total for dst in states}
         correction=sum((abs(raw[dst]-norm[dst]) for dst in states),F(0))/2
         diagnostics.append({"source_state":source,"raw_binary64_exact_row_sum":str(total),
