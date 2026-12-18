@@ -249,27 +249,7 @@ impl ScreenVisionBridge {
         height: u32,
         capture: CaptureFrameIdentity,
     ) -> Result<ScreenPerception, String> {
-        let pixel_count = (width as usize)
-            .checked_mul(height as usize)
-            .ok_or_else(|| "RGBA frame dimensions overflow".to_string())?;
-        let expected_len = pixel_count
-            .checked_mul(4)
-            .ok_or_else(|| "RGBA frame byte length overflow".to_string())?;
-        if width == 0 || height == 0 || frame_rgba.len() != expected_len {
-            return Err(format!(
-                "RGBA frame layout mismatch: got {} bytes for {}x{} RGBA (expected {})",
-                frame_rgba.len(), width, height, expected_len
-            ));
-        }
-
-        let rgb_capacity = pixel_count
-            .checked_mul(3)
-            .ok_or_else(|| "RGB conversion byte length overflow".to_string())?;
-        let mut rgb = Vec::with_capacity(rgb_capacity);
-        for pixel in frame_rgba.chunks_exact(4) {
-            rgb.extend_from_slice(&pixel[..3]);
-        }
-
+        let rgb = rgba_to_rgb(frame_rgba, width, height)?;
         self.process_frame_with_capture(&rgb, width, height, capture)
     }
 
@@ -467,6 +447,31 @@ impl ScreenVisionBridge {
 // Tests
 // ---------------------------------------------------------------------------
 
+/// Convert tightly packed RGBA bytes to RGB, discarding alpha.
+fn rgba_to_rgb(frame_rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    let pixel_count = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| "RGBA frame dimensions overflow".to_string())?;
+    let expected_len = pixel_count
+        .checked_mul(4)
+        .ok_or_else(|| "RGBA frame byte length overflow".to_string())?;
+    if width == 0 || height == 0 || frame_rgba.len() != expected_len {
+        return Err(format!(
+            "RGBA frame layout mismatch: got {} bytes for {}x{} RGBA (expected {})",
+            frame_rgba.len(), width, height, expected_len
+        ));
+    }
+
+    let rgb_capacity = pixel_count
+        .checked_mul(3)
+        .ok_or_else(|| "RGB conversion byte length overflow".to_string())?;
+    let mut rgb = Vec::with_capacity(rgb_capacity);
+    for pixel in frame_rgba.chunks_exact(4) {
+        rgb.extend_from_slice(&pixel[..3]);
+    }
+    Ok(rgb)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -541,14 +546,14 @@ mod tests {
             enable_foveation: false,
             max_salient_regions: 4,
         };
-        let mut rgba_bridge = ScreenVisionBridge::new(config.clone());
-        let mut rgb_bridge = ScreenVisionBridge::new(config);
+        let mut bridge = ScreenVisionBridge::new(config);
         let mut rgba = Vec::with_capacity(32 * 32 * 4);
         let mut rgb = Vec::with_capacity(32 * 32 * 3);
         for _ in 0..(32 * 32) {
             rgba.extend_from_slice(&[10, 20, 30, 255]);
             rgb.extend_from_slice(&[10, 20, 30]);
         }
+        assert_eq!(rgba_to_rgb(&rgba, 32, 32).unwrap(), rgb);
         let capture = CaptureFrameIdentity::new(
             symthaea_foveation::CaptureSourceIdentity::new("xenia-test-source", 2).unwrap(),
             77,
@@ -556,14 +561,10 @@ mod tests {
         )
         .unwrap();
 
-        let rgba_result = rgba_bridge
+        let rgba_result = bridge
             .process_rgba_frame_with_capture(&rgba, 32, 32, capture.clone())
             .unwrap();
-        let rgb_result = rgb_bridge
-            .process_frame_with_capture(&rgb, 32, 32, capture.clone())
-            .unwrap();
 
-        assert_eq!(rgba_result.scene_hv, rgb_result.scene_hv);
         assert_eq!(rgba_result.capture, capture);
     }
 
