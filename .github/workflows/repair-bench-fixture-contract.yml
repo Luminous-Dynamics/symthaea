@@ -6,6 +6,8 @@ on:
     paths:
       - "docs/research/repair-bench/**"
       - "scripts/validate_repair_bench_fixtures.py"
+      - "scripts/score_repair_bench.py"
+      - "scripts/test_score_repair_bench.py"
       - ".github/workflows/repair-bench-fixture-contract.yml"
 
 permissions:
@@ -21,3 +23,5 @@ jobs:
           persist-credentials: false
       - name: Validate byte identities, graph references and event consistency
         run: python3 scripts/validate_repair_bench_fixtures.py
+      - name: Test candidate reassessment scorer against adversarial controls
+        run: python3 scripts/test_score_repair_bench.py
