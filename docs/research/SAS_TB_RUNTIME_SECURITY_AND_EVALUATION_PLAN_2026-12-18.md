@@ -26,18 +26,18 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Code snapshot before this documentation update: `dd1e26566210656ed15d459ea28f6d176b7c4958`.
+Code snapshot before this documentation update: `49f4ba9e4d5109543897d1ae93ff8d63b44431d3`.
 
 The branch now implements the first security tranche:
 
 - `SandboxRoot` pins a Linux directory handle when one can be opened. Shared `SandboxRoot` construction remains compatible when it cannot; the skill-only read API then fails closed.
 - Skill reads use `openat2` relative to that pinned handle with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV`, plus `O_NOFOLLOW` and `O_NONBLOCK`. No pathname fallback is used by the skill runtime. Non-Linux skill reads return `Unsupported` until an equivalent implementation is qualified.
-- Opened descriptors are checked to be regular files. The stream itself is limited to `max_bytes + 1`; the extra byte detects overflow or concurrent growth. The host grant is now hard-capped at 64 MiB per file and 256 MiB per invocation.
+- Opened descriptors are checked to be regular files. The stream is read in fixed 8 KiB chunks and never asked for more than `max_bytes + 1`; the extra byte detects overflow or concurrent growth. The host grant is hard-capped at 64 MiB per file and 256 MiB per invocation.
 - The skill runtime still validates `ActionIR` against the active `PolicyBundle`; it does not use the generic `SimpleExecutor` pathname-based `ReadFile` operation for the actual skill read.
 - The lower-level string-prefix policy matcher has been changed to component-aware matching.
-- New tests cover final/intermediate symlinks, traversal, a valid open, a continuously producing stream limited to 11 bytes for a 10-byte budget, and sibling-prefix policy cases.
+- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, a continuously producing stream limited to 11 bytes for a 10-byte budget, exact-limit reads with Interrupted I/O retry, and sibling-prefix policy cases.
 
-These are authored source changes and test cases, **not verified results**. The sandbox root path itself is host-supplied at construction and must be host-owned/protected; pinning the resulting descriptor does not make an attacker-controlled root-selection process trustworthy. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
+These are authored source changes and test cases, **not verified results**. The sandbox root path itself is host-supplied at construction and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
 
 This implementation reuses the kernel-resolution direction already tracked in [issue #6960](https://github.com/Luminous-Dynamics/symthaea/issues/6960); it does not create a second resolver design. Linux `openat2` resolution flags and their semantics are documented in the [Linux manual](https://man.archlinux.org/man/core/man-pages/openat2.2.en).
 
@@ -47,17 +47,17 @@ The typed `ReadFile`-only recipe is a useful first cut. The following findings a
 
 The initial source review found a canonicalize/metadata/pathname-open sequence through `SimpleExecutor`, followed by an unbounded `std::fs::read`. That is not an atomic confinement operation, and a pre-read metadata check cannot cap bytes allocated if a file grows during the read.
 
-The skill-runtime branch now removes that execution path for qualified skill reads. It opens relative to a pinned Linux sandbox-root descriptor using `openat2` with `BENEATH`, `NO_SYMLINKS`, `NO_MAGICLINKS`, and `NO_XDEV`. It validates the opened descriptor as a regular file and reads through a `Take(max_bytes + 1)` limit. The grant also caps the total retained output at 256 MiB and each file at 64 MiB. Unsupported kernels/platforms fail closed for the skill read operation.
+The skill-runtime branch now removes that execution path for qualified skill reads. It opens relative to a pinned Linux sandbox-root descriptor using `openat2` with `BENEATH`, `NO_SYMLINKS`, `NO_MAGICLINKS`, and `NO_XDEV`. It validates the opened descriptor as a regular file and reads in fixed 8 KiB chunks, never requesting more than `max_bytes + 1`. The extra byte detects oversize or concurrent growth. The grant also caps the total retained output at 256 MiB and each file at 64 MiB. Unsupported kernels/platforms fail closed for the skill read operation.
 
 **Remaining qualification work:**
 
 1. Add adversarial rename/race tests and establish host-owned root creation/immutability as a documented precondition.
 2. Test all supported Linux architectures and kernels; verify `ENOSYS`, `EINVAL`, `EAGAIN`, symlink, magic-link, and mount-boundary behavior. No weaker fallback is permitted.
-3. Add file-object/input-snapshot identity to receipts. A pinned descriptor and byte digest improve provenance but do not yet prove the dataset was immutable or independently attested.
+3. Add file-object/input-snapshot identity to receipts. A pinned descriptor and byte digest improve provenance but do not prove the dataset was immutable or independently attested. Qualify the hard-link threat explicitly: `openat2` path-resolution flags do not distinguish an in-root hard link from the same inode named elsewhere on the filesystem. Use a trusted immutable input namespace or independently verified inode allowlist.
 4. Keep the generic `SimpleExecutor` pathname-based read out of this skill path; do not generalize this protection to other executor callers without separate migration and tests.
 5. Execute the new Rust tests and path-policy compatibility suite before treating this gate as closed.
 
-The openat2 design follows the existing kernel path-resolution work in [issue #6960](https://github.com/Luminous-Dynamics/symthaea). This is a read-only file-access boundary, not a complete process sandbox for arbitrary malicious code; untrusted executable skills will still require process/VM isolation.
+The openat2 design follows the existing kernel path-resolution work in [issue #6960](https://github.com/Luminous-Dynamics/symthaea). Linux documents `RESOLVE_BENEATH` as preventing resolution outside the dirfd root, `RESOLVE_NO_SYMLINKS` as applying across path components, and `RESOLVE_NO_XDEV` as blocking mount-point traversal; the flags are applied together here ([openat2(2)](https://man.archlinux.org/man/core/man-pages/openat2.2.en)). The pinned `libc 0.2.186` dependency exports the Linux syscall constant used by the implementation ([libc docs](https://doc.qu1x.dev/bevy_trackball/libc/constant.SYS_openat2.html)). This is a read-only file-access boundary, not a complete process sandbox for arbitrary malicious code; untrusted executable skills will still require process/VM isolation.
 
 ### P0 — move security facts behind host-owned authorities
 
@@ -253,7 +253,8 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. The new continuous-stream, symlink and traversal tests are authored but unexecuted.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal and pinned-root replacement tests are authored but unexecuted.
+- Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must provide an immutable, trusted input namespace or verify the opened inode against an allowlist.
 - Sandbox-root selection remains host-trusted at construction; receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
 - Invocation time and dependency facts remain caller-carried values unless the host adapter replaces them with trusted facts.
