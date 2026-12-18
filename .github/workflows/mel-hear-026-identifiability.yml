@@ -18,6 +18,7 @@ jobs:
       - name: Check out exact head
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Verify exact revision
         shell: bash
