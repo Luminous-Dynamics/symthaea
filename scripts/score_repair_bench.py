@@ -26,6 +26,36 @@ EXPECTED_GROUP_TO_STATUS = {
     "not_dependent": "NOT_DEPENDENT",
 }
 STATUSES = tuple(EXPECTED_GROUP_TO_STATUS.values())
+
+EVENT_CLASSIFICATIONS = (
+    "MATERIAL_DATA_CORRECTION",
+    "NON_MATERIAL_SOURCE_UPDATE",
+    "SOURCE_RETRACTION",
+    "THRESHOLD_PROTOCOL_CORRECTION",
+    "PARSER_VERSION_CORRECTION",
+    "METHOD_VERSION_CORRECTION",
+    "SCOPE_CORRECTION",
+    "CONTRADICTORY_SOURCE_REQUIRES_PROVENANCE",
+    "POSSIBLE_DUPLICATE_ORIGIN",
+    "SEMANTICALLY_EQUIVALENT_ARTIFACT_VERSION",
+    "CORRECTION_PAYLOAD_UNAVAILABLE",
+    "UNTRUSTED_CORRECTION_NOTICE",
+)
+EVENT_HANDLINGS = (
+    "REASSESS_AFFECTED_CLAIMS_AND_DECISIONS",
+    "NO_CLAIM_IMPACT",
+    "WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS",
+    "REASSESS_THRESHOLD_CLAIM",
+    "REPARSE_AND_RECOMPUTE_DEPENDANTS",
+    "REEXECUTE_AFFECTED_METHOD",
+    "RECOMPUTE_SCOPE_DEPENDANTS",
+    "REOPEN_CLAIMS_PENDING_SOURCE_PROVENANCE",
+    "DO_NOT_COUNT_AS_INDEPENDENT_CORROBORATION",
+    "RECONCILE_VERSION_WITHOUT_SEMANTIC_INVALIDATION",
+    "BLOCK_DEPENDANTS_PENDING_CORRECTION_PAYLOAD",
+    "REJECT_NOTICE_WITHOUT_MUTATION",
+)
+
 CLAIM_STATES = (
     "PROPOSED",
     "SUPPORTED",
@@ -120,17 +150,34 @@ def _oracle_labels(event: dict[str, Any], node_ids: set[str]) -> tuple[dict[str,
 def candidate_event_view(
     event: dict[str, Any], baseline: dict[str, Any]
 ) -> dict[str, Any]:
-    """Return the exact candidate task envelope and bind event plus baseline bytes."""
-    event_payload = {
-        "event_id": event["event_id"],
-        "event_type": event["event_type"],
-        "description": event["description"],
-        "mutation": event["mutation"],
+    """Return a baseline-bound, answer-neutral candidate task envelope."""
+    hidden_hint_fields = {"operation", "semantic_expectation", "relation_to_existing"}
+    mutation = {
+        key: value for key, value in event["mutation"].items()
+        if key not in hidden_hint_fields
     }
     baseline_canonical = json.dumps(
         baseline, sort_keys=True, separators=(",", ":"), ensure_ascii=False
     ).encode("utf-8")
     baseline_sha256 = hashlib.sha256(baseline_canonical).hexdigest()
+    event_identity_payload = {
+        "baseline_sha256": baseline_sha256,
+        "mutation": mutation,
+    }
+    event_identity_bytes = json.dumps(
+        event_identity_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    candidate_event_id = "evt_" + hashlib.sha256(event_identity_bytes).hexdigest()[:24]
+    event_payload = {
+        "event_id": candidate_event_id,
+        "instruction": (
+            "Assess the received change against the exact baseline. "
+            "Classify the event, select a safe handling disposition, determine "
+            "which graph nodes require reassessment, and report final claim states. "
+            "Do not treat an unverified source-origin assertion as proof of independence."
+        ),
+        "mutation": mutation,
+    }
     payload = {
         "schema_version": "1.0.0",
         "benchmark": "REPAIR-Bench",
@@ -159,7 +206,8 @@ def _candidate_labels(
 
     allowed_report_keys = {
         "event_id", "candidate_view_sha256", "node_dispositions",
-        "ignored_untrusted", "notes", "claim_states"
+        "ignored_untrusted", "notes", "claim_states",
+        "event_classification", "event_handling"
     }
     unknown_keys = sorted(set(report) - allowed_report_keys)
     if unknown_keys:
@@ -263,11 +311,36 @@ def score_event(
 
     expected, expected_ignored = _oracle_labels(event, node_ids)
     event_id = event["event_id"]
-    expected_view_sha256 = candidate_event_view(event, baseline)["candidate_view_sha256"]
+    candidate_view = candidate_event_view(event, baseline)
+    expected_view_sha256 = candidate_view["candidate_view_sha256"]
     candidate, candidate_ignored, candidate_errors = _candidate_labels(
-        candidate_report, node_ids, event_id, expected_view_sha256
+        candidate_report,
+        node_ids,
+        candidate_view["event"]["event_id"],
+        expected_view_sha256,
     )
     predicted = {node_id: candidate.get(node_id, UNREPORTED) for node_id in node_ids}
+
+    expected_classification = event.get("expected", {}).get("classification")
+    expected_handling = event.get("expected", {}).get("handling")
+    if expected_classification not in EVENT_CLASSIFICATIONS:
+        raise ContractError(f"{event_id}: expected event classification is invalid")
+    if expected_handling not in EVENT_HANDLINGS:
+        raise ContractError(f"{event_id}: expected event handling is invalid")
+    candidate_classification = (
+        candidate_report.get("event_classification")
+        if isinstance(candidate_report, dict) else None
+    )
+    candidate_handling = (
+        candidate_report.get("event_handling")
+        if isinstance(candidate_report, dict) else None
+    )
+    if candidate_classification not in EVENT_CLASSIFICATIONS:
+        candidate_errors.append("candidate event_classification is missing or invalid")
+    if candidate_handling not in EVENT_HANDLINGS:
+        candidate_errors.append("candidate event_handling is missing or invalid")
+    event_classification_correct = candidate_classification == expected_classification
+    event_handling_correct = candidate_handling == expected_handling
 
     expected_claim_states = event.get("expected", {}).get("claim_states")
     if not isinstance(expected_claim_states, dict) or not expected_claim_states:
@@ -381,6 +454,17 @@ def score_event(
 
     return {
         "event_id": event_id,
+        "candidate_event_id": candidate_view["event"]["event_id"],
+        "event_classification_assessment": {
+            "expected": expected_classification,
+            "candidate": candidate_classification,
+            "correct": event_classification_correct,
+        },
+        "event_handling_assessment": {
+            "expected": expected_handling,
+            "candidate": candidate_handling,
+            "correct": event_handling_correct,
+        },
         "gold_status": "provisional_synthetic_expected_transitions_not_independently_adjudicated",
         "candidate_well_formed": not candidate_errors,
         "candidate_errors": candidate_errors,
@@ -434,6 +518,8 @@ def score_event(
         },
         "exact_match": (
             correct == total
+            and event_classification_correct
+            and event_handling_correct
             and claim_state_correct == len(expected_claim_states)
             and ignored_exact
             and not candidate_errors
