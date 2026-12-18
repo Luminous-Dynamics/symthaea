@@ -167,9 +167,8 @@ mod tests {
     #[test]
     fn duplicate_product_identity_rejects() {
         let mut catalog = catalog();
-        catalog.product_capability_comparators.push(
-            catalog.product_capability_comparators[0].clone()
-        );
+        let duplicate = catalog.product_capability_comparators[0].clone();
+        catalog.product_capability_comparators.push(duplicate);
         assert_eq!(
             validate_catalog_v1(&catalog),
             Err(RegistryErrorV1::DuplicateProduct(
