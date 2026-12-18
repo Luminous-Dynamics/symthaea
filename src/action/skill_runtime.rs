@@ -1163,8 +1163,9 @@ mod tests {
         assert!(serde_json::from_str::<ReadOnlySkillStep>(write).is_err());
     }
 
+    #[cfg(target_os = "linux")]
     #[test]
-    fn read_file_uses_policy_executor_and_returns_digest_receipt() {
+    fn read_file_uses_capability_rooted_reader_and_returns_digest_receipt() {
         let sandbox = SandboxRoot::new("skill_runtime_read_ok").unwrap();
         let input_dir = sandbox.root().join("inputs");
         std::fs::create_dir_all(&input_dir).unwrap();
@@ -1345,6 +1346,70 @@ mod tests {
         );
         assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
         assert!(result.receipt.error.as_deref().unwrap().contains("revoked"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn openat2_rejects_final_and_intermediate_symlinks_and_traversal() {
+        use std::os::unix::fs::symlink;
+
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_openat2_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        let real_dir = inputs.join("real");
+        std::fs::create_dir_all(&real_dir).unwrap();
+        std::fs::write(inputs.join("real.csv"), b"inside").unwrap();
+        std::fs::write(real_dir.join("data.csv"), b"inside-dir").unwrap();
+
+        // Both links resolve to objects still inside the sandbox. They must
+        // nevertheless be rejected by the no-symlink execution contract.
+        symlink("real.csv", inputs.join("alias.csv")).unwrap();
+        symlink("real", inputs.join("alias-dir")).unwrap();
+
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/alias.csv"))
+            .is_err());
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/alias-dir/data.csv"))
+            .is_err());
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/../inputs/real.csv"))
+            .is_err());
+
+        let mut opened = sandbox
+            .open_skill_read(Path::new("inputs/real.csv"))
+            .unwrap();
+        let mut bytes = Vec::new();
+        opened.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"inside");
+    }
+
+    #[test]
+    fn bounded_stream_reader_stops_at_budget_plus_one() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        struct EndlessReader(Arc<AtomicUsize>);
+        impl Read for EndlessReader {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                buffer.fill(b'x');
+                self.0.fetch_add(buffer.len(), Ordering::SeqCst);
+                Ok(buffer.len())
+            }
+        }
+
+        let observed = Arc::new(AtomicUsize::new(0));
+        let result = read_stream_bounded(EndlessReader(observed.clone()), 10);
+        assert!(matches!(
+            result,
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidData
+        ));
+        assert_eq!(observed.load(Ordering::SeqCst), 11);
     }
 
     #[test]
