@@ -200,67 +200,178 @@ pub struct MusicAlignmentGeneratorFold {
 #[derive(Debug, Clone, PartialEq)]
 pub enum MusicAlignmentError {
     EmptyObservations,
-    EmptyItemId { index: usize },
-    EmptyGeneratorId { index: usize },
-    EmptyRaterId { index: usize },
-    DuplicateItemId { item_id: String },
-    DuplicateRaterItem { item_id: String, rater_id: String },
-    InconsistentItemGenerator { item_id: String },
-    InconsistentItemPrediction { item_id: String },
-    InconsistentItemText { item_id: String },
-    InconsistentGeneratorName { item_id: String },
-    HumanScoreOutOfRange { item_id: String, value: f64 },
-    HumanScoreNotInteger { item_id: String, value: f64 },
-    DuplicatePrediction { item_id: String },
-    MissingPrediction { item_id: String },
-    UnexpectedPrediction { item_id: String },
-    NonFiniteHumanScore { item_id: String },
-    NonFiniteModelScore { item_id: String },
+    EmptyItemId {
+        index: usize,
+    },
+    EmptyGeneratorId {
+        index: usize,
+    },
+    EmptyRaterId {
+        index: usize,
+    },
+    DuplicateItemId {
+        item_id: String,
+    },
+    DuplicateRaterItem {
+        item_id: String,
+        rater_id: String,
+    },
+    InconsistentItemGenerator {
+        item_id: String,
+    },
+    InconsistentItemPrediction {
+        item_id: String,
+    },
+    InconsistentItemText {
+        item_id: String,
+    },
+    InconsistentGeneratorName {
+        item_id: String,
+    },
+    HumanScoreOutOfRange {
+        item_id: String,
+        value: f64,
+    },
+    HumanScoreNotInteger {
+        item_id: String,
+        value: f64,
+    },
+    DuplicatePrediction {
+        item_id: String,
+    },
+    MissingPrediction {
+        item_id: String,
+    },
+    UnexpectedPrediction {
+        item_id: String,
+    },
+    NonFiniteHumanScore {
+        item_id: String,
+    },
+    NonFiniteModelScore {
+        item_id: String,
+    },
     Csv(String),
-    MissingCsvColumn { column: String },
-    EmptyCsvField { row: usize, column: String },
-    InvalidCsvNumber { row: usize, column: String, value: String },
-    TooFewObservations { group: String, count: usize },
-    TooFewGenerators { count: usize },
-    ZeroVarianceHuman { group: String },
-    ZeroVarianceModel { group: String },
+    MissingCsvColumn {
+        column: String,
+    },
+    EmptyCsvField {
+        row: usize,
+        column: String,
+    },
+    InvalidCsvNumber {
+        row: usize,
+        column: String,
+        value: String,
+    },
+    TooFewObservations {
+        group: String,
+        count: usize,
+    },
+    TooFewGenerators {
+        count: usize,
+    },
+    ZeroVarianceHuman {
+        group: String,
+    },
+    ZeroVarianceModel {
+        group: String,
+    },
 }
 
 impl fmt::Display for MusicAlignmentError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyObservations => write!(f, "at least one music-alignment observation is required"),
+            Self::EmptyObservations => {
+                write!(f, "at least one music-alignment observation is required")
+            }
             Self::EmptyItemId { index } => write!(f, "item ID at row {index} must not be empty"),
-            Self::EmptyGeneratorId { index } => write!(f, "generator ID at row {index} must not be empty"),
+            Self::EmptyGeneratorId { index } => {
+                write!(f, "generator ID at row {index} must not be empty")
+            }
             Self::EmptyRaterId { index } => write!(f, "rater ID at row {index} must not be empty"),
-            Self::DuplicateItemId { item_id } => write!(f, "duplicate music-alignment item ID {item_id}"),
-            Self::DuplicateRaterItem { item_id, rater_id } => write!(f, "duplicate music-alignment rating for item {item_id} by rater {rater_id}"),
-            Self::InconsistentItemGenerator { item_id } => write!(f, "item {item_id} has conflicting generator IDs across rater rows"),
-            Self::InconsistentItemPrediction { item_id } => write!(f, "item {item_id} has conflicting model predictions across rater rows"),
-            Self::InconsistentItemText { item_id } => write!(f, "item {item_id} has conflicting text metadata across listener rows"),
-            Self::InconsistentGeneratorName { item_id } => write!(f, "item {item_id} has conflicting generator names across listener rows"),
-            Self::HumanScoreOutOfRange { item_id, value } => write!(f, "XACLE 11-point score for {item_id} must be in [0, 10], got {value}"),
-            Self::HumanScoreNotInteger { item_id, value } => write!(f, "XACLE individual listener score for {item_id} must be an integer category, got {value}"),
-            Self::DuplicatePrediction { item_id } => write!(f, "duplicate item-level model prediction for {item_id}"),
-            Self::MissingPrediction { item_id } => write!(f, "missing item-level model prediction for {item_id}"),
-            Self::UnexpectedPrediction { item_id } => write!(f, "model prediction has no matching development item {item_id}"),
-            Self::NonFiniteHumanScore { item_id } => write!(f, "human score for {item_id} is not finite"),
-            Self::NonFiniteModelScore { item_id } => write!(f, "model score for {item_id} is not finite"),
+            Self::DuplicateItemId { item_id } => {
+                write!(f, "duplicate music-alignment item ID {item_id}")
+            }
+            Self::DuplicateRaterItem { item_id, rater_id } => write!(
+                f,
+                "duplicate music-alignment rating for item {item_id} by rater {rater_id}"
+            ),
+            Self::InconsistentItemGenerator { item_id } => write!(
+                f,
+                "item {item_id} has conflicting generator IDs across rater rows"
+            ),
+            Self::InconsistentItemPrediction { item_id } => write!(
+                f,
+                "item {item_id} has conflicting model predictions across rater rows"
+            ),
+            Self::InconsistentItemText { item_id } => write!(
+                f,
+                "item {item_id} has conflicting text metadata across listener rows"
+            ),
+            Self::InconsistentGeneratorName { item_id } => write!(
+                f,
+                "item {item_id} has conflicting generator names across listener rows"
+            ),
+            Self::HumanScoreOutOfRange { item_id, value } => write!(
+                f,
+                "XACLE 11-point score for {item_id} must be in [0, 10], got {value}"
+            ),
+            Self::HumanScoreNotInteger { item_id, value } => write!(
+                f,
+                "XACLE individual listener score for {item_id} must be an integer category, got {value}"
+            ),
+            Self::DuplicatePrediction { item_id } => {
+                write!(f, "duplicate item-level model prediction for {item_id}")
+            }
+            Self::MissingPrediction { item_id } => {
+                write!(f, "missing item-level model prediction for {item_id}")
+            }
+            Self::UnexpectedPrediction { item_id } => write!(
+                f,
+                "model prediction has no matching development item {item_id}"
+            ),
+            Self::NonFiniteHumanScore { item_id } => {
+                write!(f, "human score for {item_id} is not finite")
+            }
+            Self::NonFiniteModelScore { item_id } => {
+                write!(f, "model score for {item_id} is not finite")
+            }
             Self::Csv(message) => write!(f, "music-alignment CSV parsing failed: {message}"),
-            Self::MissingCsvColumn { column } => write!(f, "music-alignment CSV is missing column {column}"),
-            Self::EmptyCsvField { row, column } => write!(f, "music-alignment CSV row {row} has an empty field {column}"),
-            Self::InvalidCsvNumber { row, column, value } => write!(f, "music-alignment CSV row {row} field {column} is not a finite number: {value}"),
+            Self::MissingCsvColumn { column } => {
+                write!(f, "music-alignment CSV is missing column {column}")
+            }
+            Self::EmptyCsvField { row, column } => write!(
+                f,
+                "music-alignment CSV row {row} has an empty field {column}"
+            ),
+            Self::InvalidCsvNumber { row, column, value } => write!(
+                f,
+                "music-alignment CSV row {row} field {column} is not a finite number: {value}"
+            ),
             Self::TooFewObservations { group, count } => {
-                write!(f, "alignment group {group} has {count} observations; at least 2 are required")
+                write!(
+                    f,
+                    "alignment group {group} has {count} observations; at least 2 are required"
+                )
             }
             Self::TooFewGenerators { count } => {
-                write!(f, "generator-held-out evaluation needs at least 2 generators, got {count}")
+                write!(
+                    f,
+                    "generator-held-out evaluation needs at least 2 generators, got {count}"
+                )
             }
             Self::ZeroVarianceHuman { group } => {
-                write!(f, "human scores for alignment group {group} have zero variance")
+                write!(
+                    f,
+                    "human scores for alignment group {group} have zero variance"
+                )
             }
             Self::ZeroVarianceModel { group } => {
-                write!(f, "model scores for alignment group {group} have zero variance")
+                write!(
+                    f,
+                    "model scores for alignment group {group} have zero variance"
+                )
             }
         }
     }
@@ -321,13 +432,29 @@ pub fn score_music_alignment(
     let generator_count = per_generator.len();
     let generator_macro = MusicAlignmentGeneratorMacro {
         generators: generator_count,
-        mean_spearman_rho: per_generator.values().map(|m| m.spearman_rho).sum::<f64>() / generator_count as f64,
-        mean_kendall_tau_b: per_generator.values().map(|m| m.kendall_tau_b).sum::<f64>() / generator_count as f64,
-        mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>() / generator_count as f64,
-        mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>() / generator_count as f64,
-        mean_squared_error: per_generator.values().map(|m| m.mean_squared_error).sum::<f64>() / generator_count as f64,
-        mean_root_mean_squared_error: per_generator.values().map(|m| m.root_mean_squared_error).sum::<f64>() / generator_count as f64,
-        worst_generator_spearman_rho: per_generator.values()
+        mean_spearman_rho: per_generator.values().map(|m| m.spearman_rho).sum::<f64>()
+            / generator_count as f64,
+        mean_kendall_tau_b: per_generator.values().map(|m| m.kendall_tau_b).sum::<f64>()
+            / generator_count as f64,
+        mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>()
+            / generator_count as f64,
+        mean_absolute_error: per_generator
+            .values()
+            .map(|m| m.mean_absolute_error)
+            .sum::<f64>()
+            / generator_count as f64,
+        mean_squared_error: per_generator
+            .values()
+            .map(|m| m.mean_squared_error)
+            .sum::<f64>()
+            / generator_count as f64,
+        mean_root_mean_squared_error: per_generator
+            .values()
+            .map(|m| m.root_mean_squared_error)
+            .sum::<f64>()
+            / generator_count as f64,
+        worst_generator_spearman_rho: per_generator
+            .values()
             .map(|m| m.spearman_rho)
             .fold(f64::INFINITY, f64::min),
     };
@@ -338,7 +465,6 @@ pub fn score_music_alignment(
         per_generator,
     })
 }
-
 
 /// Parse the XACLE 2027 development CSV as individual listener references.
 ///
@@ -384,11 +510,12 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
     }
 
     let find_column = |name: &str| {
-        headers.iter().position(|header| header == name).ok_or_else(|| {
-            MusicAlignmentError::MissingCsvColumn {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .ok_or_else(|| MusicAlignmentError::MissingCsvColumn {
                 column: name.to_owned(),
-            }
-        })
+            })
     };
     let item_index = find_column("wave_file_name")?;
     let text_index = find_column("text")?;
@@ -404,8 +531,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
 
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
-        let record =
-            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let record = record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
         let required = |index: usize, name: &str| {
             record
                 .get(index)
@@ -423,13 +549,14 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
         let generator_id = required(generator_index, "model_id")?.to_owned();
         let generator_name = required(generator_name_index, "model_name")?.to_owned();
         let raw_score = required(score_index, &columns.human_score_column)?;
-        let human_score = raw_score.parse::<f64>().map_err(|_| {
-            MusicAlignmentError::InvalidCsvNumber {
-                row,
-                column: columns.human_score_column.clone(),
-                value: raw_score.to_owned(),
-            }
-        })?;
+        let human_score =
+            raw_score
+                .parse::<f64>()
+                .map_err(|_| MusicAlignmentError::InvalidCsvNumber {
+                    row,
+                    column: columns.human_score_column.clone(),
+                    value: raw_score.to_owned(),
+                })?;
 
         if !human_score.is_finite() {
             return Err(MusicAlignmentError::InvalidCsvNumber {
@@ -451,10 +578,7 @@ pub fn parse_xacle_2027_development_csv<R: Read>(
             });
         }
         if !seen_pairs.insert((item_id.clone(), rater_id.clone())) {
-            return Err(MusicAlignmentError::DuplicateRaterItem {
-                item_id,
-                rater_id,
-            });
+            return Err(MusicAlignmentError::DuplicateRaterItem { item_id, rater_id });
         }
 
         if let Some(known_name) = generator_names.get(&generator_id) {
@@ -538,8 +662,7 @@ pub fn join_xacle_2027_predictions(
 
     let mut reference_items = BTreeSet::new();
     let mut seen_pairs = HashSet::new();
-    let mut item_metadata: BTreeMap<String, (String, String, String, f64, usize)> =
-        BTreeMap::new();
+    let mut item_metadata: BTreeMap<String, (String, String, String, f64, usize)> = BTreeMap::new();
     let mut generator_names: BTreeMap<String, String> = BTreeMap::new();
 
     for (index, reference) in references.iter().enumerate() {
@@ -664,16 +787,18 @@ pub fn join_xacle_2027_predictions(
 
     let consensus_targets = item_metadata
         .into_iter()
-        .map(|(item_id, (_text, generator_id, generator_name, score_sum, listener_count))| {
-            Xacle2027ConsensusTarget {
-                item_id: item_id.clone(),
-                generator_id,
-                generator_name,
-                mean_human_score: score_sum / listener_count as f64,
-                model_score: prediction_by_item[&item_id],
-                listener_count,
-            }
-        })
+        .map(
+            |(item_id, (_text, generator_id, generator_name, score_sum, listener_count))| {
+                Xacle2027ConsensusTarget {
+                    item_id: item_id.clone(),
+                    generator_id,
+                    generator_name,
+                    mean_human_score: score_sum / listener_count as f64,
+                    model_score: prediction_by_item[&item_id],
+                    listener_count,
+                }
+            },
+        )
         .collect();
 
     Ok(Xacle2027ScoredReference {
@@ -718,8 +843,7 @@ pub fn parse_xacle_2027_evaluation_csv<R: Read>(
     let mut seen = HashSet::new();
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
-        let record =
-            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let record = record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
         let required = |index: usize, name: &str| {
             record
                 .get(index)
@@ -969,7 +1093,10 @@ pub fn parse_music_alignment_rater_csv<R: Read>(
         columns.model_score.as_str(),
     ];
     let mut unique_columns = BTreeSet::new();
-    if selected.iter().any(|column| !unique_columns.insert(*column)) {
+    if selected
+        .iter()
+        .any(|column| !unique_columns.insert(*column))
+    {
         return Err(MusicAlignmentError::Csv(
             "item, rater, generator, human-score and model-score columns must be distinct"
                 .to_owned(),
@@ -985,11 +1112,12 @@ pub fn parse_music_alignment_rater_csv<R: Read>(
         .map_err(|error| MusicAlignmentError::Csv(error.to_string()))?
         .clone();
     let find_column = |name: &str| {
-        headers.iter().position(|header| header == name).ok_or_else(|| {
-            MusicAlignmentError::MissingCsvColumn {
+        headers
+            .iter()
+            .position(|header| header == name)
+            .ok_or_else(|| MusicAlignmentError::MissingCsvColumn {
                 column: name.to_owned(),
-            }
-        })
+            })
     };
     let item_index = find_column(&columns.item_id)?;
     let rater_index = find_column(&columns.rater_id)?;
@@ -1000,8 +1128,7 @@ pub fn parse_music_alignment_rater_csv<R: Read>(
     let mut observations = Vec::new();
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2;
-        let record =
-            record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
+        let record = record.map_err(|error| MusicAlignmentError::Csv(error.to_string()))?;
         let required = |index: usize, name: &str| {
             record
                 .get(index)
@@ -1014,13 +1141,13 @@ pub fn parse_music_alignment_rater_csv<R: Read>(
         };
         let parse_number = |index: usize, name: &str| {
             let raw = required(index, name)?;
-            let parsed = raw.parse::<f64>().map_err(|_| {
-                MusicAlignmentError::InvalidCsvNumber {
+            let parsed = raw
+                .parse::<f64>()
+                .map_err(|_| MusicAlignmentError::InvalidCsvNumber {
                     row,
                     column: name.to_owned(),
                     value: raw.to_owned(),
-                }
-            })?;
+                })?;
             if !parsed.is_finite() {
                 return Err(MusicAlignmentError::InvalidCsvNumber {
                     row,
@@ -1062,8 +1189,7 @@ pub fn score_music_alignment_rater_rows(
     let mut seen_pairs = HashSet::new();
     let mut item_metadata: BTreeMap<String, (String, f64)> = BTreeMap::new();
     let mut rater_ids = BTreeSet::new();
-    let mut by_generator: BTreeMap<String, Vec<MusicAlignmentRaterObservation>> =
-        BTreeMap::new();
+    let mut by_generator: BTreeMap<String, Vec<MusicAlignmentRaterObservation>> = BTreeMap::new();
 
     for (index, observation) in observations.iter().enumerate() {
         if observation.item_id.trim().is_empty() {
@@ -1132,9 +1258,15 @@ pub fn score_music_alignment_rater_rows(
             / generator_count as f64,
         mean_pearson_r: per_generator.values().map(|m| m.pearson_r).sum::<f64>()
             / generator_count as f64,
-        mean_absolute_error: per_generator.values().map(|m| m.mean_absolute_error).sum::<f64>()
+        mean_absolute_error: per_generator
+            .values()
+            .map(|m| m.mean_absolute_error)
+            .sum::<f64>()
             / generator_count as f64,
-        mean_squared_error: per_generator.values().map(|m| m.mean_squared_error).sum::<f64>()
+        mean_squared_error: per_generator
+            .values()
+            .map(|m| m.mean_squared_error)
+            .sum::<f64>()
             / generator_count as f64,
         mean_root_mean_squared_error: per_generator
             .values()
@@ -1169,14 +1301,12 @@ pub fn score_music_alignment_consensus(
 
     let mut by_item: BTreeMap<String, (String, f64, f64, usize)> = BTreeMap::new();
     for observation in observations {
-        let entry = by_item
-            .entry(observation.item_id.clone())
-            .or_insert((
-                observation.generator_id.clone(),
-                observation.model_score,
-                0.0,
-                0,
-            ));
+        let entry = by_item.entry(observation.item_id.clone()).or_insert((
+            observation.generator_id.clone(),
+            observation.model_score,
+            0.0,
+            0,
+        ));
         entry.2 += observation.human_score;
         entry.3 += 1;
     }
@@ -1304,8 +1434,14 @@ fn score_group(
         });
     }
 
-    let human: Vec<f64> = observations.iter().map(ObservationScores::human_score).collect();
-    let model: Vec<f64> = observations.iter().map(ObservationScores::model_score).collect();
+    let human: Vec<f64> = observations
+        .iter()
+        .map(ObservationScores::human_score)
+        .collect();
+    let model: Vec<f64> = observations
+        .iter()
+        .map(ObservationScores::model_score)
+        .collect();
     let human_ranks = average_ranks(&human);
     let model_ranks = average_ranks(&model);
 
@@ -1457,9 +1593,7 @@ fn kendall_tau_b(left: &[f64], right: &[f64]) -> Option<f64> {
                 (std::cmp::Ordering::Equal, std::cmp::Ordering::Equal) => {}
                 (std::cmp::Ordering::Equal, _) => ties_left_only += 1.0,
                 (_, std::cmp::Ordering::Equal) => ties_right_only += 1.0,
-                (left_order, right_order) if left_order == right_order => {
-                    concordant += 1.0
-                }
+                (left_order, right_order) if left_order == right_order => concordant += 1.0,
                 _ => discordant += 1.0,
             }
         }
@@ -1523,7 +1657,9 @@ mod tests {
         let metrics = score_music_alignment(&values).unwrap().overall;
         assert!((metrics.mean_squared_error - 2.5).abs() < 1e-12);
         assert!((metrics.root_mean_squared_error - 2.5_f64.sqrt()).abs() < 1e-12);
-        assert!((metrics.root_mean_squared_error.powi(2) - metrics.mean_squared_error).abs() < 1e-12);
+        assert!(
+            (metrics.root_mean_squared_error.powi(2) - metrics.mean_squared_error).abs() < 1e-12
+        );
     }
 
     #[test]
@@ -1585,13 +1721,15 @@ mod tests {
             Err(MusicAlignmentError::MissingCsvColumn { .. })
         ));
 
-        let empty = "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,,4.5\n";
+        let empty =
+            "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(empty.as_bytes(), &music_csv_columns()),
             Err(MusicAlignmentError::EmptyCsvField { .. })
         ));
 
-        let non_finite = "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,NaN,4.5\n";
+        let non_finite =
+            "item_id,listener_id,generator_id,human_score,prediction\ntrack-1,l1,gen-a,NaN,4.5\n";
         assert!(matches!(
             parse_music_alignment_rater_csv(non_finite.as_bytes(), &music_csv_columns()),
             Err(MusicAlignmentError::InvalidCsvNumber { .. })
@@ -1733,9 +1871,12 @@ mod tests {
                     references[*index].item_id != item_id
                         || references[*index].generator_id == fold.held_out_generator_id
                 }));
-                assert!(!fold.train_indices.iter().any(|index| {
-                    references[*index].item_id == item_id
-                }));
+                assert!(
+                    !fold
+                        .train_indices
+                        .iter()
+                        .any(|index| { references[*index].item_id == item_id })
+                );
             }
             assert!(fold.test_generator_ids == vec![fold.held_out_generator_id.clone()]);
         }
@@ -2028,7 +2169,11 @@ mod tests {
                 fold.test_generator_ids,
                 vec![fold.held_out_generator_id.clone()]
             );
-            assert!(!fold.train_generator_ids.contains(&fold.held_out_generator_id));
+            assert!(
+                !fold
+                    .train_generator_ids
+                    .contains(&fold.held_out_generator_id)
+            );
             assert!(!fold.train_indices.is_empty());
             assert!(!fold.test_indices.is_empty());
             for &index in &fold.train_indices {
@@ -2100,7 +2245,9 @@ mod tests {
         assert!((first.pearson_r - second.pearson_r).abs() < 1e-12);
         assert!((second.mean_absolute_error - 2.0 * first.mean_absolute_error).abs() < 1e-12);
         assert!((second.mean_squared_error - 4.0 * first.mean_squared_error).abs() < 1e-12);
-        assert!((second.root_mean_squared_error - 2.0 * first.root_mean_squared_error).abs() < 1e-12);
+        assert!(
+            (second.root_mean_squared_error - 2.0 * first.root_mean_squared_error).abs() < 1e-12
+        );
     }
 
     #[test]
