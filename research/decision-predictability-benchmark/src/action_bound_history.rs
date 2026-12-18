@@ -9,11 +9,11 @@
 //! evaluator; digest syntax and equality are not authentication or proof that
 //! a referenced artifact is trustworthy.
 
-use crate::history::{
-    posterior_after_history, HistoryConditionalEvidenceModel, HistoryEvidenceError,
-    HistoryPosterior, ObservedSignal,
-};
 use crate::StateModel;
+use crate::history::{
+    HistoryConditionalEvidenceModel, HistoryEvidenceError, HistoryPosterior, ObservedSignal,
+    posterior_after_history,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 pub const ACTION_BOUND_SCHEMA_V1: &str = "mel-hear-024-action-bound-evidence-v0.1";
@@ -200,7 +200,10 @@ fn action_by_id<'a>(
     problem: &'a ActionBoundEvidenceProblemV1,
     action_id: &str,
 ) -> Option<&'a MeasurementActionV1> {
-    problem.actions.iter().find(|action| action.action_id == action_id)
+    problem
+        .actions
+        .iter()
+        .find(|action| action.action_id == action_id)
 }
 
 fn history_key(
@@ -235,7 +238,10 @@ fn validate_action(
     check_digest(&action.input_support_sha256, "input_support_sha256")?;
     check_digest(&action.result_schema_sha256, "result_schema_sha256")?;
     check_digest(&action.measurement_model_sha256, "measurement_model_sha256")?;
-    check_digest(&action.calibration_receipt_sha256, "calibration_receipt_sha256")?;
+    check_digest(
+        &action.calibration_receipt_sha256,
+        "calibration_receipt_sha256",
+    )?;
     check_digest(&action.evidence_lineage_sha256, "evidence_lineage_sha256")?;
     Ok(())
 }
@@ -254,15 +260,27 @@ fn validate_observation_against_action(
     )?;
 
     for (value, field) in [
-        (&observation.source_artifact_sha256, "source_artifact_sha256"),
+        (
+            &observation.source_artifact_sha256,
+            "source_artifact_sha256",
+        ),
         (&observation.implementation_sha256, "implementation_sha256"),
         (&observation.configuration_sha256, "configuration_sha256"),
         (&observation.input_artifact_sha256, "input_artifact_sha256"),
         (&observation.input_support_sha256, "input_support_sha256"),
         (&observation.result_schema_sha256, "result_schema_sha256"),
-        (&observation.measurement_model_sha256, "measurement_model_sha256"),
-        (&observation.calibration_receipt_sha256, "calibration_receipt_sha256"),
-        (&observation.evidence_lineage_sha256, "evidence_lineage_sha256"),
+        (
+            &observation.measurement_model_sha256,
+            "measurement_model_sha256",
+        ),
+        (
+            &observation.calibration_receipt_sha256,
+            "calibration_receipt_sha256",
+        ),
+        (
+            &observation.evidence_lineage_sha256,
+            "evidence_lineage_sha256",
+        ),
         (
             &observation.conditional_likelihood_model_sha256,
             "conditional_likelihood_model_sha256",
@@ -279,7 +297,10 @@ fn validate_observation_against_action(
             &observation.authority_verification_receipt_sha256,
             "authority_verification_receipt_sha256",
         ),
-        (&observation.result_artifact_sha256, "result_artifact_sha256"),
+        (
+            &observation.result_artifact_sha256,
+            "result_artifact_sha256",
+        ),
     ] {
         check_digest(value, field)?;
     }
@@ -382,7 +403,9 @@ pub fn validate_problem(
     }
 
     if problem.conditional_model.rows.len() > MAX_HISTORY_ROWS {
-        return Err(ActionBoundEvidenceError::ResourceLimit("conditional_history_rows"));
+        return Err(ActionBoundEvidenceError::ResourceLimit(
+            "conditional_history_rows",
+        ));
     }
     if problem
         .conditional_model
@@ -390,7 +413,9 @@ pub fn validate_problem(
         .iter()
         .any(|row| row.history_prefix.len() > MAX_HISTORY_DEPTH)
     {
-        return Err(ActionBoundEvidenceError::ResourceLimit("conditional_history_depth"));
+        return Err(ActionBoundEvidenceError::ResourceLimit(
+            "conditional_history_depth",
+        ));
     }
     problem
         .conditional_model
@@ -438,9 +463,9 @@ pub fn validate_problem(
                 .get(&history_key(&prior_signal.channel_id, prior_prefix))
                 .copied()
                 .ok_or_else(|| ActionBoundEvidenceError::InvalidHistoryReference {
-                action_id: row.channel_id.clone(),
-                prior_action_id: prior_signal.channel_id.clone(),
-            })?;
+                    action_id: row.channel_id.clone(),
+                    prior_action_id: prior_signal.channel_id.clone(),
+                })?;
             if !prior_row
                 .outcomes
                 .iter()
@@ -483,10 +508,9 @@ pub fn replay_action_bound_history(
     let mut trace = Vec::with_capacity(request.observations.len());
 
     for (index, observation) in request.observations.iter().enumerate() {
-        let action = action_by_id(&request.problem, &observation.action_id)
-            .ok_or_else(|| ActionBoundEvidenceError::UnknownAction(
-                observation.action_id.clone(),
-            ))?;
+        let action = action_by_id(&request.problem, &observation.action_id).ok_or_else(|| {
+            ActionBoundEvidenceError::UnknownAction(observation.action_id.clone())
+        })?;
         if !used_actions.insert(observation.action_id.as_str()) {
             return Err(ActionBoundEvidenceError::DuplicateAction(
                 observation.action_id.clone(),
@@ -509,9 +533,7 @@ pub fn replay_action_bound_history(
                 "observation_receipt_sha256",
             ));
         }
-        if !authority_receipts.insert(
-            observation.authority_verification_receipt_sha256.as_str(),
-        ) {
+        if !authority_receipts.insert(observation.authority_verification_receipt_sha256.as_str()) {
             return Err(ActionBoundEvidenceError::DuplicateReceipt(
                 "authority_verification_receipt_sha256",
             ));
@@ -545,9 +567,7 @@ pub fn replay_action_bound_history(
             conditional_likelihood_model_sha256: observation
                 .conditional_likelihood_model_sha256
                 .clone(),
-            action_execution_receipt_sha256: observation
-                .action_execution_receipt_sha256
-                .clone(),
+            action_execution_receipt_sha256: observation.action_execution_receipt_sha256.clone(),
             observation_receipt_sha256: observation.observation_receipt_sha256.clone(),
             authority_verification_receipt_sha256: observation
                 .authority_verification_receipt_sha256
@@ -658,7 +678,11 @@ mod tests {
         }
     }
 
-    fn observation(action: &MeasurementActionV1, outcome_id: &str, offset: u8) -> ActionObservationV1 {
+    fn observation(
+        action: &MeasurementActionV1,
+        outcome_id: &str,
+        offset: u8,
+    ) -> ActionObservationV1 {
         let d = |n: u8| format!("{:064x}", n);
         ActionObservationV1 {
             action_id: action.action_id.clone(),
