@@ -295,7 +295,6 @@ def main():
         pass
     else:
         raise AssertionError("non-lumpable partition was accepted")
-    assert quotient(q, [[0], [1], [2]]) == q
 
     # Hand-checkable joint-duration examples.
     q = [
@@ -303,6 +302,7 @@ def main():
         [Fraction(1, 4), Fraction(3, 4), Fraction(0)],
         [Fraction(1, 3), Fraction(2, 3), Fraction(0)],
     ]
+    assert quotient(q, [[0], [1], [2]]) == q
     color_joint, color_tail = return_time_kernel(q, [0, 1], 4)
     assert color_joint[0][0] == [Fraction(1, 2), Fraction(1, 4)]
     assert color_joint[0][1] == [Fraction(1, 12), Fraction(1, 6)]
