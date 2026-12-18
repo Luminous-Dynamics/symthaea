@@ -242,7 +242,11 @@ impl QualiaConfidenceScore {
     pub fn format_report(&self) -> String {
         let mut out = String::new();
 
-        let missing_count = self.indicators.iter().filter(|ind| !ind.raw_value.is_finite()).count();
+        let missing_count = self
+            .indicators
+            .iter()
+            .filter(|ind| !ind.raw_value.is_finite())
+            .count();
 
         out.push_str("╔══════════════════════════════════════════════════════════════╗\n");
         out.push_str("║        QUALIA THEORY-PROBE MATRIX — HEURISTIC SUMMARY      ║\n");
