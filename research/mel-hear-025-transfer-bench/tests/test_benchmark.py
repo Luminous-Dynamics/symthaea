@@ -59,7 +59,7 @@ class MelHear025Tests(unittest.TestCase):
         oracle = report["by_pathway"]["oracle_stem"]
         self.assertEqual(oracle["selective_risk"], 0.0)
         self.assertEqual(oracle["event_interval_f1"], 1.0)
-        self.assertEqual(oracle["exact_occurrence_count_cases"], 4)
+        self.assertEqual(oracle["exact_occurrence_count_cases"], 16)
 
     def test_ambiguous_case_must_not_be_called_present_or_absent(self) -> None:
         bad = json.loads(json.dumps(self.run))
@@ -67,7 +67,7 @@ class MelHear025Tests(unittest.TestCase):
         item = next(p for p in bad["predictions"] if p["case_id"] == case["case_id"] and p["pathway"] == "mixture")
         item["decision"] = "present"
         report = score_predictions(self.manifest, bad, self.root)
-        self.assertEqual(report["by_pathway"]["mixture"]["false_unique_on_ambiguous_or_not_estimable"], 1)
+        self.assertEqual(report["by_pathway"]["mixture"]["false_unique_on_ambiguous_or_not_estimable"], 3)
 
     def test_wrong_audio_digest_rejects(self) -> None:
         bad = json.loads(json.dumps(self.run))
@@ -141,9 +141,9 @@ class MelHear025Tests(unittest.TestCase):
         item["decision"] = "present"  # target is absent; proxy leaked distractor
         report = score_predictions(self.manifest, bad, self.root)
         transfer = report["transfer_penalty_vs_oracle"]["estimated_stem"]
-        self.assertEqual(transfer["matched_known_cases"], 3)
-        self.assertEqual(transfer["jointly_decided_cases"], 3)
-        self.assertAlmostEqual(transfer["paired_selective_risk_delta_vs_oracle"], 1.0 / 3.0)
+        self.assertEqual(transfer["matched_known_cases"], 13)
+        self.assertEqual(transfer["jointly_decided_cases"], 13)
+        self.assertAlmostEqual(transfer["paired_selective_risk_delta_vs_oracle"], 1.0 / 13.0)
 
     def test_external_separator_stem_can_be_attached_with_lineage(self) -> None:
         source_estimate = self.root / self.manifest["cases"][0]["artifacts"]["estimated_stem"]["path"]
@@ -176,8 +176,8 @@ class MelHear025Tests(unittest.TestCase):
         item["confidence_ppm"] = 999_000
         report = score_predictions(self.manifest, bad, self.root)
         metrics = report["by_pathway"]["mixture"]
-        self.assertEqual(metrics["false_unique_on_ambiguous_or_not_estimable"], 1)
-        self.assertEqual(metrics["high_confidence_false_unique_at_0_90"], 1)
+        self.assertEqual(metrics["false_unique_on_ambiguous_or_not_estimable"], 3)
+        self.assertEqual(metrics["high_confidence_false_unique_at_0_90"], 3)
 
     def test_interval_matching_maximizes_iou_after_cardinality(self) -> None:
         # Both pairings have cardinality two. The augmenting-path matcher used
@@ -194,6 +194,71 @@ class MelHear025Tests(unittest.TestCase):
     def test_invalid_iou_threshold_rejects(self) -> None:
         with self.assertRaisesRegex(ValueError, "within"):
             score_predictions(self.manifest, self.run, self.root, iou_threshold=1.01)
+
+
+    def test_twelve_target_outputs_share_one_mixture_and_source_group(self) -> None:
+        multi = [
+            case for case in self.manifest["cases"]
+            if case["case_id"].startswith("MEL025-12T-")
+        ]
+        self.assertEqual(len(multi), 12)
+        self.assertEqual(
+            len({case["artifacts"]["mixture"]["sha256"] for case in multi}),
+            1,
+        )
+        self.assertEqual(
+            len({case["artifacts"]["mixture"]["path"] for case in multi}),
+            1,
+        )
+        self.assertEqual(
+            {case["source_group_id"] for case in multi},
+            {"master-MEL025-12TARGET-SHARED-MIXTURE"},
+        )
+        self.assertEqual(
+            len({case["query"]["target_role"] for case in multi}),
+            12,
+        )
+
+    def test_report_exposes_source_group_clustering(self) -> None:
+        report = score_predictions(self.manifest, self.run, self.root)
+        cohort = report["cohort_characteristics"]
+        self.assertEqual(cohort["case_count"], 16)
+        self.assertEqual(cohort["unique_source_group_count"], 5)
+        self.assertEqual(cohort["maximum_cases_per_source_group"], 12)
+        self.assertEqual(
+            cohort["source_group_case_counts"]["master-MEL025-12TARGET-SHARED-MIXTURE"],
+            12,
+        )
+        self.assertIn("not independent recordings", cohort["claim_boundary"])
+
+    def test_co_linear_12_target_pair_stays_ambiguous_despite_high_si_sdr(self) -> None:
+        report = score_predictions(self.manifest, self.run, self.root)
+        for case_id in ("MEL025-12T-001", "MEL025-12T-002"):
+            case = next(c for c in self.manifest["cases"] if c["case_id"] == case_id)
+            self.assertEqual(case["reference"]["mixture"]["status"], "ambiguous")
+            self.assertEqual(case["reference"]["estimated_stem"]["status"], "ambiguous")
+            self.assertGreater(
+                report["separator_signal_metrics"]["estimated_stem_si_sdr_db_by_case"][case_id],
+                60.0,
+            )
+        self.assertEqual(
+            report["by_pathway"]["estimated_stem"]["false_unique_on_ambiguous_or_not_estimable"],
+            0,
+        )
+
+    def test_12_target_repeated_event_loss_appears_in_paired_event_transfer(self) -> None:
+        bad = json.loads(json.dumps(self.run))
+        item = next(
+            p for p in bad["predictions"]
+            if p["case_id"] == "MEL025-12T-007"
+            and p["pathway"] == "estimated_stem"
+        )
+        self.assertEqual(len(item["intervals_samples"]), 2)
+        item["intervals_samples"] = item["intervals_samples"][:1]
+        report = score_predictions(self.manifest, bad, self.root)
+        transfer = report["transfer_penalty_vs_oracle"]["estimated_stem"]
+        self.assertLess(transfer["paired_event_recall_delta_vs_oracle"], 0.0)
+
 
 
 if __name__ == "__main__":
