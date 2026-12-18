@@ -888,7 +888,6 @@ impl ReadOnlySkillRuntime {
                         &step_invocation,
                         &authorization_receipt_sha256,
                     );
-                    attach_file_identity(&mut step_receipt, &file_identity);
                     result.receipt.steps.push(step_receipt);
                     result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
@@ -933,6 +932,7 @@ impl ReadOnlySkillRuntime {
                         &step_invocation,
                         &authorization_receipt_sha256,
                     );
+                    attach_file_identity(&mut step_receipt, &file_identity);
                     result.receipt.steps.push(step_receipt);
                     result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
