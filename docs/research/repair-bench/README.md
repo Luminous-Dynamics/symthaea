@@ -138,3 +138,18 @@ These are scored separately from the 19 node dispositions and four final claim s
 For E08, the public fixture has been made more conservative: the newly supplied contradictory source has no independently authenticated origin receipt, so the affected claims end as `UNRESOLVED`, not `CONTESTED`. The correct handling is to reopen the claims pending source provenance. E09 is a **possible** common-origin mirror; it must not count as independent corroboration merely because the URL differs or an origin ID is asserted.
 
 The classification and handling labels themselves remain provisional synthetic gold pending independent review. The candidate presentation has been checked structurally to omit those evaluator labels; no blinded model evaluation has occurred.
+
+
+## Independent gold review package
+
+The current E01–E12 expected transitions are **provisional synthetic gold**. They are not independently adjudicated. Before confirmatory use, apply:
+
+- `REPAIR_BENCH_GOLD_REVIEW_PROTOCOL_V0_1.md` — dual-blind review, conflict disclosure, baseline integrity, event observability, graph impact roots, node dispositions, claim maturity, and safe handling.
+- `schemas/gold-review-record-v1.schema.json` — machine-readable shape for one frozen independent reviewer/adjudicator record.
+- `templates/gold-review-record-template-v1.json` — blank illustrative record; placeholder identities/digests must be replaced.
+
+The minimum review is two independent reviewers per event, with each response frozen before reviewers see one another's judgments. A third adjudicator resolves disagreements with a reasoned record; original dissent is preserved. Reviewers must not see the fixture author's expected class, handling, impact roots, node partitions or claim states before submitting their first assessment.
+
+In particular, E08 must not assume a contradictory source is independent without provenance evidence, and E09 must not infer common origin solely from identical bytes or an asserted origin ID. E03 must distinguish loss of admissible support from proof that the scientific proposition is false. A case with unresolved evidentiary ambiguity stays exploratory or is repaired; it is not forced into the confirmatory gold set.
+
+**Status:** review protocol/schema/template committed; reviewers not assigned; no independent gold labels approved. Schema shape does not authenticate a reviewer, signature, source or reproduction receipt. External identity/attestation remains required.
