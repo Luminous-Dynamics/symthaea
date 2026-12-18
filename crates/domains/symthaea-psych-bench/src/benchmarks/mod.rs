@@ -3,6 +3,8 @@
 // Commercial licensing: see COMMERCIAL_LICENSE.md at repository root
 //! Psychological benchmark implementations.
 
+pub mod aesthetic;
+pub mod aesthetic_preference;
 pub mod affect;
 pub mod architecture;
 pub mod attention;
@@ -12,7 +14,9 @@ pub mod causal_reasoning;
 pub mod clinical;
 pub mod coding;
 pub mod cogbench;
+pub mod cognitive_ecology;
 pub mod consciousness;
+pub mod contemplative_agency;
 pub mod creativity;
 pub mod executive;
 pub mod inhibition;
@@ -22,11 +26,14 @@ pub mod mathematics;
 pub mod memory_agent;
 pub mod metacognition;
 pub mod motor;
+pub mod music_alignment;
 pub mod neuromod;
 pub mod normative_integration;
+pub mod preference_frontier;
 pub mod qualia_confidence;
 pub mod reasoning;
 pub mod security;
+pub mod setwise_aesthetic;
 pub mod social;
 pub mod spatial;
 pub mod speech;
@@ -35,6 +42,7 @@ pub mod sustained_attention;
 pub mod tombench;
 pub mod ual;
 pub mod worm;
+pub mod xacle_2027;
 
 // Science benchmarks: always-on modules (ode_chaos, chemistry) +
 // feature-gated modules (nuclear_physics, materials_design).

@@ -27,6 +27,7 @@ symthaea-evidence-plane = { path = "../../core/symthaea-evidence-plane" }
 symthaea-fep = { path = "../../core/symthaea-fep" }
 symthaea-ssm = { path = "../symthaea-ssm" }
 symthaea-neuromodulators = { path = "../symthaea-neuromodulators" }
+symthaea-aesthetic = { path = "../symthaea-aesthetic" }
 symthaea-neuroevolution = { path = "../symthaea-neuroevolution", optional = true }
 symthaea-nuclear = { path = "../symthaea-nuclear", optional = true }
 symthaea-materials = { path = "../symthaea-materials", optional = true }

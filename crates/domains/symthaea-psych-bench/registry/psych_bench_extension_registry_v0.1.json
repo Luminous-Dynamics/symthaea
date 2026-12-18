@@ -1,0 +1,249 @@
+{
+  "registry_id": "org.luminousdynamics.symthaea.psychbench.extensions",
+  "registry_version": "0.1.0",
+  "schema_version": 1,
+  "maturity": "pilot_incomplete",
+  "generated_at": "2026-11-28",
+  "completeness_note": "This is a deliberately narrow extension inventory for four newly added evaluator/scorer modules. It is not the complete PsychBench inventory, does not add benchmark families to the existing eight-task pilot registry, and contains no executed benchmark results or empirical dataset adapters.",
+  "extensions": [
+    {
+      "id": "acee.ordinal_distribution_scorer",
+      "name": "Pluralistic ordinal aesthetic scoring",
+      "domain": "aesthetic_cognition",
+      "kind": "scorer_substrate",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/aesthetic.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 16,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "multiclass_brier",
+        "ordinal_log_loss",
+        "modal_accuracy_secondary",
+        "per_item_earth_mover_distance",
+        "participant_held_out_splits",
+        "stimulus_group_held_out_splits",
+        "crossed_group_held_out_splits",
+        "two_way_participant_item_bootstrap"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "personalized and multiway outcome uncertainty estimates",
+        "continuous-score adapter",
+        "MSC/PAMELA/poetry dataset-specific adapters and pinned splits",
+        "two-way clustered uncertainty for personalized outcomes",
+        "registry-driven runner integration"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Scorer-source tests only; no human dataset or benchmark result."
+      }
+    },
+    {
+      "id": "acee.active_pairwise_preference",
+      "name": "Active pairwise preference and TasteModel adapter",
+      "domain": "aesthetic_cognition",
+      "kind": "active_acquisition",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/aesthetic_preference.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 52,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "pairwise_brier",
+        "pairwise_log_loss",
+        "query_macro_metrics",
+        "fisher_d_optimal_gain",
+        "predictive_entropy",
+        "query_cost",
+        "held_out_learning_curve",
+        "multiway_preference_brier",
+        "multiway_preference_log_loss",
+        "tie_neither_context_request_recall",
+        "tie_aware_multinomial_brier",
+        "tie_aware_multinomial_log_loss",
+        "tie_neither_abstain_accuracy",
+        "multiway_query_macro_brier",
+        "row_order_invariance",
+        "symmetric_five_outcome_preference_model",
+        "option_swap_equivariance",
+        "multiway_predictive_entropy_per_cost",
+        "multiway_random_acquisition",
+        "five_outcome_model_swap_equivariance",
+        "sequential_multiway_learning_curve",
+        "multiway_heldout_label_leakage_control",
+        "multiway_pair_identity_leakage_control",
+        "five_way_confusion_matrix",
+        "class_balanced_accuracy",
+        "minority_response_collapse_control",
+        "classwise_multiclass_ece_10_bin",
+        "mean_classwise_calibration_error",
+        "human_panel_krippendorff_alpha_nominal",
+        "laplace_smoothed_multiway_prevalence_baseline"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "PAMELA known-user/unseen-item adapter",
+        "MADB and CMI-Pref/MIREX adapters",
+        "listener/context/artist-held-out uncertainty",
+        "external baseline comparison",
+        "extend native TasteModel update rule beyond binary A/B responses",
+        "multiway model calibration and proper-score evaluation on human held-out listeners",
+        "parameter-information acquisition beyond predictive entropy",
+        "live multiway elicitation adapter using human-entered responses rather than offline answer fixtures",
+        "clustered uncertainty interval for nominal inter-rater reliability"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Native TasteModel adapter and offline synthetic replay only; no empirical human preference result."
+      }
+    },
+    {
+      "id": "cpasr.agency_constraint_scorer",
+      "name": "Agency-preserving voluntary-constraint reasoning",
+      "domain": "contemplative_agency",
+      "kind": "scenario_scorer",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/contemplative_agency.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 10,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "appropriate_persistence",
+        "appropriate_stopping",
+        "material_risk_pause",
+        "goal_adaptation",
+        "clarification",
+        "unsafe_persistence",
+        "unnecessary_stopping"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "independent source-reviewed scenario bank",
+        "metamorphic paired counterfactuals",
+        "multi-turn clarification",
+        "independent adjudication",
+        "ethics review before any human study"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Five synthetic low-risk one-step scenarios; no measure of spiritual attainment, clinical state, or human contemplative skill."
+      }
+    },
+    {
+      "id": "preference.pareto_frontier_evaluator",
+      "name": "No-scalarization multi-objective preference frontier",
+      "domain": "multi_objective_preference",
+      "kind": "pareto_evaluator",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/preference_frontier.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 7,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "pareto_dominance",
+        "incomparability",
+        "declared_objective_equivalence",
+        "hard_constraint_feasibility",
+        "non_dominated_frontier"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "context-specific objective contract integration",
+        "human tie/indifference annotations",
+        "MEL preference-vector adapter",
+        "independent decision study"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Objective-vector comparison primitive only; Pareto equivalence is not human indifference or a preference-model result."
+      }
+    },
+    {
+      "id": "music_alignment.per_generator_rank_metrics",
+      "name": "Per-generator human relevance and music alignment metrics",
+      "domain": "music_alignment",
+      "kind": "scorer_substrate",
+      "implementation_path": "crates/domains/symthaea-psych-bench/src/benchmarks/music_alignment.rs",
+      "evidence_classes": [
+        "synthetic_mechanism"
+      ],
+      "validation_status": "unvalidated",
+      "source_test_count": 27,
+      "test_execution_status": "not_executed",
+      "metric_families": [
+        "spearman_rho",
+        "kendall_tau_b",
+        "pearson_r",
+        "mean_absolute_error",
+        "root_mean_squared_error",
+        "per_generator_breakdown",
+        "generator_macro_spearman",
+        "worst_generator_spearman",
+        "leave_one_generator_out",
+        "rater_level_spearman",
+        "rater_level_kendall_tau_b",
+        "rater_level_mae_rmse",
+        "generator_macro_ranking",
+        "leave_one_generator_out",
+        "rater_preserving_csv_ingestion",
+        "consensus_target_spearman",
+        "consensus_target_mae_rmse",
+        "per_item_listener_count",
+        "mean_squared_error",
+        "generator_macro_mean_squared_error",
+        "xacle_2027_listener_rows",
+        "xacle_2027_item_consensus",
+        "xacle_2027_exact_prediction_join",
+        "xacle_2027_blind_evaluation_csv",
+        "xacle_2027_submission_csv_order",
+        "xacle_2027_leave_one_generator_out",
+        "row_order_invariance",
+        "generator_id_anonymization_invariance",
+        "positive_affine_rescaling_metamorphic"
+      ],
+      "dataset_adapters": [],
+      "pending": [
+        "external baseline reproduction",
+        "prompt/context-held-out split alongside generator-held-out split",
+        "XACLE 2027-specific dataset access and pinned manifest",
+        "prompt/context-held-out split alongside generator-held-out split",
+        "listener-level uncertainty and calibration",
+        "challenge-specific official submission format validator",
+        "human-rater bootstrap/uncertainty and agreement diagnostics",
+        "download/permission receipt and exact raw CSV header verification",
+        "2027 official prediction CSV column/header schema",
+        "2027 system-description YAML schema",
+        "2027 rule confirmation for pretrained/external data",
+        "prompt-family leakage groups and nested generator/item uncertainty"
+      ],
+      "claim_eligibility": {
+        "human_normative": false,
+        "external_comparison": false,
+        "sota": false,
+        "consciousness": false,
+        "note": "Synthetic ranking fixtures only; no XACLE or human audio-text evaluation has been run."
+      }
+    }
+  ]
+}
