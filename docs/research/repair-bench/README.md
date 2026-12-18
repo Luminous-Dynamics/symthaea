@@ -49,7 +49,9 @@ Candidate report format:
 
 ```json
 {
-  "event_id": "E03",
+  "event_id": "<opaque event ID copied from candidate-event.json>",
+  "event_classification": "SOURCE_RETRACTION",
+  "event_handling": "WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS",
   "node_dispositions": [
     {"node_id": "obs_temp_s01", "disposition": "REASSESSED_CHANGED"},
     {"node_id": "decision_temperature_alert", "disposition": "REASSESSMENT_BLOCKED"}
@@ -74,17 +76,17 @@ Run one event:
 python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidate-report.json
 ```
 
-The candidate report must include the `candidate_view_sha256` from the exact exported event envelope. The scorer rejects a missing or mismatched digest. Its standalone fixture loader also runs the graph-dependency, event-impact-closure and claim-state structural validators before allowing a score. Export one event with:
+The candidate report must include the opaque `event_id` and `candidate_view_sha256` from the exact exported event envelope. The scorer rejects a missing or mismatched digest and grades the candidate's event classification and handling independently of its graph dispositions. Its standalone fixture loader also runs the graph-dependency, event-impact-closure and claim-state structural validators before allowing a score. Export one event with:
 
 ```sh
 python3 scripts/export_repair_bench_event.py --event-id E03 --output candidate-event.json
 ```
 
-The exported envelope contains the complete candidate-visible baseline graph (including exact artifact bytes, observations, method/parser identities, claims and decisions) plus the selected event and mutation payload. It also includes `baseline_sha256` and `candidate_view_sha256`; the latter binds both the exact baseline and event bytes. Expected dispositions, final claim states and impact roots are omitted from the candidate view. **Important:** this is a public synthetic fixture; the expected labels are still present in the public repository. The exporter is an interface/custody-shape test, not a secrecy boundary. A genuinely blind evaluation must keep oracle preimages and scoring labels in an evaluator-controlled environment inaccessible to the candidate.
+The exported envelope contains the complete candidate-visible baseline graph (including exact artifact bytes, observations, method/parser identities, claims and decisions) plus the selected event and mutation payload. It also includes `baseline_sha256` and `candidate_view_sha256`; the latter binds both the exact baseline and event bytes. Candidate-facing event IDs are opaque hashes, not the evaluator's sequential E01–E12 IDs. The exporter strips evaluator event-family labels, outcome-bearing descriptions, and hint fields such as `operation`, `semantic_expectation` and `relation_to_existing`. Expected node dispositions, final claim states, event classification/handling labels and impact roots are omitted from the candidate view. **Important:** this is a public synthetic fixture; the expected labels are still present in the public repository. The exporter is an interface/custody-shape test, not a secrecy boundary. A genuinely blind evaluation must keep oracle preimages and scoring labels in an evaluator-controlled environment inaccessible to the candidate.
 
 The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 40 standard-library tests comprise 25 scorer tests and 15 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 47 standard-library tests comprise 30 scorer tests and 17 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
@@ -121,3 +123,18 @@ Two events deliberately depend on source-origin conditions that are **fixture as
 - **E09** supplies a mirror with the same content digest and declared `origin_source_id`. Matching bytes alone do not prove common origin, just as different URLs or IDs alone do not prove independence.
 
 In a real-world track, source identity, shared data lineage, institutional common cause and method dependence must be adjudicated through the existing provenance/relation owners (#13792/#13796) and trusted capture/receipt path. The candidate must not get to promote a source to independent corroboration based on its own label. Synthetic E08/E09 labels remain provisional until a reviewer signs off on the scenario assumptions.
+
+
+## Answer-neutral event presentation and event-handling score — 18 December 2026
+
+The candidate-facing exporter no longer reveals the evaluator's event-family label or explanatory description. It strips the operation label and fields that state expected semantics/relationships, while preserving the raw mutation data needed for analysis. The event ID is a content-derived opaque identifier. The event-view digest still binds the selected mutation to the exact baseline.
+
+The candidate must now provide two additional judgments:
+- `event_classification`: what kind of change/integrity event the evidence supports;
+- `event_handling`: what safe action should follow (e.g. reassess, block, reject, avoid duplicate corroboration, or wait for provenance).
+
+These are scored separately from the 19 node dispositions and four final claim states. This closes a weakness where a candidate could label all nodes `NOT_DEPENDENT` for E02, E09 and E12 without demonstrating that it recognized why the events differ.
+
+For E08, the public fixture has been made more conservative: the newly supplied contradictory source has no independently authenticated origin receipt, so the affected claims end as `UNRESOLVED`, not `CONTESTED`. The correct handling is to reopen the claims pending source provenance. E09 is a **possible** common-origin mirror; it must not count as independent corroboration merely because the URL differs or an origin ID is asserted.
+
+The classification and handling labels themselves remain provisional synthetic gold pending independent review. The candidate presentation has been checked structurally to omit those evaluator labels; no blinded model evaluation has occurred.
