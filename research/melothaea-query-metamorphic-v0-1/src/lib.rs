@@ -60,6 +60,7 @@ pub struct MetamorphicCaseV1 {
     pub query_property: String,
     pub transform_id: String,
     pub transform_kind: String,
+    pub transform_parameters: BTreeMap<String, Value>,
     pub status: CaseStatus,
     pub source_audio_sha256: String,
     pub transformed_audio_sha256: String,
@@ -233,6 +234,11 @@ fn validate_case(case: &MetamorphicCaseV1) -> Result<(), String> {
         if value.trim().is_empty() {
             return Err(format!("{field} must be non-empty"));
         }
+    }
+    if case.transform_parameters.is_empty()
+        || case.transform_parameters.keys().any(|key| key.trim().is_empty())
+    {
+        return Err("transform_parameters must be a non-empty object with named parameters".to_owned());
     }
     for (field, value) in [
         ("source_audio_sha256", case.source_audio_sha256.as_str()),
@@ -545,6 +551,7 @@ mod tests {
             query_property: "declared musical property".to_owned(),
             transform_id: "transform".to_owned(),
             transform_kind: "controlled".to_owned(),
+            transform_parameters: BTreeMap::from([("fixture_parameter".to_owned(), json!(1))]),
             status,
             source_audio_sha256: sha('a'),
             transformed_audio_sha256: sha('b'),
