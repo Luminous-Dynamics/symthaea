@@ -495,3 +495,7 @@ Local exact-receipt fixture: maximum row TV (1/20), with 11 negative controls re
 These are distinct evidence types. Exact TV verifies known finite law pairs; Weissman supplies a confidence radius for an unknown row distribution under its sampling assumptions. Neither proves that the source-state manifest covers all deployment-reachable states. Receipt digests must be anchored outside the receipt in trusted/signed provenance, and sampling assumptions must be independently justified. The scripts do not yet automatically resolve receipts from the primary typed-composition JSON; they are independently callable reference verifiers.
 
 The finite-alphabet Weissman bound is conservative and the i.i.d. assumption may not fit adaptive rollouts. Use valid martingale/dependent-data concentration for those streams; do not report the current receipt as a valid deployment confidence interval without the required assumptions.
+
+### Deterministic receipt mutation screen (local)
+
+A seeded local stress run made 10,000 verifier calls: 2,500 generated-valid and 2,500 generated-invalid receipts for each verifier. Both verifiers accepted all valid cases and rejected all invalid cases (zero false accepts / zero false rejects) in 5.22 seconds on the authoring environment. Seed: `0xC3A71F1C`. This was run against the local reference implementations, not a large-scale security proof. The 100,000-case hardening target remains open.
