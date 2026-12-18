@@ -142,24 +142,89 @@ def interval_iou(a: list[int], b: list[int]) -> float:
 
 
 def maximum_matching_iou(truth: list[list[int]], predicted: list[list[int]], threshold: float) -> list[float]:
-    """Maximum-cardinality interval matching, deterministic DFS augmenting paths."""
-    edges = [[j for j, p in enumerate(predicted) if interval_iou(t, p) >= threshold]
-             for t in truth]
-    match_pred: dict[int, int] = {}
+    """Maximize cardinality first, then total IoU among maximum-cardinality matches.
 
-    def augment(i: int, seen: set[int]) -> bool:
-        for j in edges[i]:
-            if j in seen:
-                continue
-            seen.add(j)
-            if j not in match_pred or augment(match_pred[j], seen):
-                match_pred[j] = i
-                return True
-        return False
+    A square Hungarian assignment uses a cardinality bonus larger than the
+    maximum possible IoU-sum difference. Dummy rows/columns represent
+    unmatched intervals. Ineligible edges receive a sufficiently poor score.
+    """
+    if (isinstance(threshold, bool) or not isinstance(threshold, (int, float))
+            or not math.isfinite(threshold) or not 0.0 <= threshold <= 1.0):
+        raise ValueError("IoU threshold must be finite and within [0, 1]")
+    n, m = len(truth), len(predicted)
+    if not n or not m:
+        return []
 
-    for i in range(len(truth)):
-        augment(i, set())
-    return [interval_iou(truth[i], predicted[j]) for j, i in sorted(match_pred.items())]
+    size = n + m
+    cardinality_bonus = min(n, m) + 1.0
+    invalid_score = -cardinality_bonus * (size + 2.0)
+    scores = [[0.0 for _ in range(size)] for _ in range(size)]
+    ious = [[0.0 for _ in range(m)] for _ in range(n)]
+    eligible = [[False for _ in range(m)] for _ in range(n)]
+    for i, target in enumerate(truth):
+        for j, candidate in enumerate(predicted):
+            value = interval_iou(target, candidate)
+            ious[i][j] = value
+            if value >= threshold:
+                eligible[i][j] = True
+                scores[i][j] = cardinality_bonus + value
+            else:
+                scores[i][j] = invalid_score
+
+    # Hungarian algorithm for a minimum-cost square assignment. Maximizing
+    # cardinality_bonus + IoU is lexicographic: one additional valid match
+    # outweighs every possible change in the total IoU of a smaller matching.
+    costs = [[-value for value in row] for row in scores]
+    u = [0.0] * (size + 1)
+    v = [0.0] * (size + 1)
+    p = [0] * (size + 1)
+    way = [0] * (size + 1)
+    for i in range(1, size + 1):
+        p[0] = i
+        j0 = 0
+        minv = [float("inf")] * (size + 1)
+        used = [False] * (size + 1)
+        while True:
+            used[j0] = True
+            i0 = p[j0]
+            delta = float("inf")
+            j1 = 0
+            for j in range(1, size + 1):
+                if not used[j]:
+                    cur = costs[i0 - 1][j - 1] - u[i0] - v[j]
+                    if cur < minv[j]:
+                        minv[j] = cur
+                        way[j] = j0
+                    if minv[j] < delta:
+                        delta = minv[j]
+                        j1 = j
+            for j in range(size + 1):
+                if used[j]:
+                    u[p[j]] += delta
+                    v[j] -= delta
+                else:
+                    minv[j] -= delta
+            j0 = j1
+            if p[j0] == 0:
+                break
+        while True:
+            j1 = way[j0]
+            p[j0] = p[j1]
+            j0 = j1
+            if j0 == 0:
+                break
+
+    assignment = [-1] * size
+    for j in range(1, size + 1):
+        if p[j] != 0:
+            assignment[p[j] - 1] = j - 1
+
+    matched = [
+        (i, assignment[i], ious[i][assignment[i]])
+        for i in range(n)
+        if 0 <= assignment[i] < m and eligible[i][assignment[i]]
+    ]
+    return [value for _, _, value in sorted(matched)]
 
 
 def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_root: Path,
@@ -301,6 +366,10 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             "decision_confidence_ece_10_bins": ece,
             "confidence_evaluated_cases": len(confidence_observations),
         }
+    if (isinstance(iou_threshold, bool) or not isinstance(iou_threshold, (int, float))
+            or not math.isfinite(iou_threshold) or not 0.0 <= iou_threshold <= 1.0):
+        raise ValueError("IoU threshold must be finite and within [0, 1]")
+
     # Compare paired, same-case known references only. A path-specific
     # ambiguous disposition must not silently disappear from the run summary.
     rows_by_case: dict[str, dict[str, dict[str, Any]]] = defaultdict(dict)
