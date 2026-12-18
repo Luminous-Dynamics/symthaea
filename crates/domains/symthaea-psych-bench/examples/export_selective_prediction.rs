@@ -7,7 +7,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = env::args().collect();
     let output = args.windows(2).find(|pair| pair[0] == "--output-dir")
         .map(|pair| PathBuf::from(&pair[1]))
-        .ok_or("required argument: --output-dir <path>")?;
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "required argument: --output-dir <path>"))?;
     fs::create_dir_all(&output)?;
     let items = fixture_items();
     let costs = SelectivePredictionCostModel::default();
