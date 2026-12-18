@@ -499,3 +499,11 @@ The finite-alphabet Weissman bound is conservative and the i.i.d. assumption may
 ### Deterministic receipt mutation screen (local)
 
 A seeded local stress run made 10,000 verifier calls: 2,500 generated-valid and 2,500 generated-invalid receipts for each verifier. Both verifiers accepted all valid cases and rejected all invalid cases (zero false accepts / zero false rejects) in 5.22 seconds on the authoring environment. Seed: `0xC3A71F1C`. This was run against the local reference implementations, not a large-scale security proof. The 100,000-case hardening target remains open.
+
+## 25. Reachability-derived source-state manifest
+
+Added `scripts/verify_reachable_source_manifest.py` and `REACHABLE_SOURCE_MANIFEST.md`. The verifier requires a normalized exact-rational transition row for every state in the finite kernel, verifies that all successor IDs are in the declared state universe, and performs BFS from the complete declared initial-state set using only positive-probability edges. It derives the sorted reachable-state set and the same `rtl-source-scope-v1` digest consumed by the finite-TV receipt checker. It also content-addresses the finite transition kernel.
+
+Local fixture: four states reachable, one isolated state excluded despite a zero-probability edge to it; conservative-superset mode passes when including the isolated state. Ten invalid controls reject missing reachable states/rows, duplicate state/rows, unknown targets, negative or non-normalized transition mass, stale kernel/scope digests and invalid initial states.
+
+This narrows the source-manifest trust gap for finite models. It does not prove that the supplied kernel bytes are the deployed model or that all deployment initial states were included; expected kernel/file digests and initial-state coverage still require trusted provenance. The verifier is wired into the RTL research workflow.
