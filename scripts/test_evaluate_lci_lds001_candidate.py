@@ -52,7 +52,8 @@ class CandidateEvaluatorTests(unittest.TestCase):
 
     def test_rejects_water_budget_excess(self) -> None:
         bad = copy.deepcopy(EXAMPLE)
-        bad["planting_modules"][0]["type"] = "EB"
+        for module in bad["planting_modules"]:
+            module["type"] = "EB"
         self.assertTrue(
             {"MATURE_IRRIGATION_BUDGET", "ESTABLISHMENT_IRRIGATION_BUDGET"}
             & self.failed_codes(self.evaluate(bad))
@@ -81,6 +82,16 @@ class CandidateEvaluatorTests(unittest.TestCase):
         receipt = self.evaluate(bad)
         self.assertEqual(receipt["status"], "INVALID_INPUT")
         self.assertTrue(receipt["validation_errors"])
+
+    def test_rejects_wrong_shade_module_dimensions(self) -> None:
+        bad = copy.deepcopy(EXAMPLE)
+        bad["shade_footprints"][0]["bbox_xyxy"] = [2, 1, 7, 4]
+        self.assertIn("REST_PAD_SHADE_COVERAGE", self.failed_codes(self.evaluate(bad)))
+
+    def test_rejects_changed_detention_depth(self) -> None:
+        bad = copy.deepcopy(EXAMPLE)
+        bad["drainage"]["detention_depth_m"] = 0.2
+        self.assertIn("DETENTION_DEPTH_MATCHES_FIXTURE", self.failed_codes(self.evaluate(bad)))
 
     def test_receipt_is_deterministic(self) -> None:
         first = self.evaluate(EXAMPLE)
