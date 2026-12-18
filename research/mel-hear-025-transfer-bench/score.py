@@ -41,15 +41,43 @@ def validate_manifest(manifest: dict[str, Any], artifact_root: Path) -> None:
     if not isinstance(manifest.get("cases"), list) or not manifest["cases"]:
         raise ValueError("manifest has no cases")
     seen: set[str] = set()
+    output_sets: dict[str, dict[str, Any]] = {}
     required_artifacts = {"oracle_stem", "distractor_stem", "mixture", "estimated_stem"}
     for case in manifest["cases"]:
         case_id = case.get("case_id")
         if not isinstance(case_id, str) or not case_id or case_id in seen:
             raise ValueError("invalid or duplicate case_id")
         seen.add(case_id)
+        source_group_id = case.get("source_group_id")
+        if not isinstance(source_group_id, str) or not source_group_id:
+            raise ValueError(f"invalid source_group_id: {case_id}")
+        query = case.get("query")
+        if not isinstance(query, dict):
+            raise ValueError(f"query must be an object: {case_id}")
         artifacts = case.get("artifacts")
         if not isinstance(artifacts, dict) or set(artifacts) != required_artifacts:
             raise ValueError(f"artifact role matrix mismatch: {case_id}")
+        output_set_id = query.get("output_set_id")
+        if output_set_id is not None:
+            target_role = query.get("target_role")
+            mixture_ref = artifacts.get("mixture")
+            if (not isinstance(output_set_id, str) or not output_set_id
+                    or not isinstance(target_role, str) or not target_role
+                    or not isinstance(mixture_ref, dict)
+                    or not isinstance(mixture_ref.get("sha256"), str)):
+                raise ValueError(f"invalid output-set identity: {case_id}")
+            state = output_sets.setdefault(output_set_id, {
+                "source_group_id": source_group_id,
+                "mixture_sha256": mixture_ref["sha256"],
+                "target_roles": set(),
+            })
+            if state["source_group_id"] != source_group_id:
+                raise ValueError(f"output-set source-group mismatch: {output_set_id}")
+            if state["mixture_sha256"] != mixture_ref["sha256"]:
+                raise ValueError(f"output-set mixture digest mismatch: {output_set_id}")
+            if target_role in state["target_roles"]:
+                raise ValueError(f"duplicate target role in output set: {output_set_id}/{target_role}")
+            state["target_roles"].add(target_role)
         for role, artifact in artifacts.items():
             if not isinstance(artifact, dict):
                 raise ValueError(f"missing artifact reference: {case_id}/{role}")
