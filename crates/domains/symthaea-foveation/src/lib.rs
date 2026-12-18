@@ -44,6 +44,7 @@ pub mod ventral;
 pub use channel::FoveationChannel;
 pub use manager::FoveationManager;
 pub use types::{
-    FoveationConfig, FoveationRequest, FoveationResult, FoveationTelemetry, FrameBuffer,
+    CaptureSourceIdentity, FoveationConfig, FoveationRequest, FoveationResult,
+    FoveationTelemetry, FrameBuffer,
     RecognizedContent, RoutingStrategy, SalientRegion,
 };
