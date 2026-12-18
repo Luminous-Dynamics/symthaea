@@ -70,9 +70,10 @@ fn validate_source_asset(source: &Value, asset: &[u8]) -> Result<usize, String> 
     }
 
     let sample_count = asset
-        .split_ascii_whitespace()
+        .split(|byte| byte.is_ascii_whitespace())
+        .filter(|sample| !sample.is_empty())
         .try_fold(0usize, |count, sample| {
-            if sample.len() != 8 || !sample.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+            if sample.len() != 8 || !sample.iter().all(u8::is_ascii_hexdigit) {
                 return Err("each f32le hex sample must be exactly eight hex digits".to_owned());
             }
             count
