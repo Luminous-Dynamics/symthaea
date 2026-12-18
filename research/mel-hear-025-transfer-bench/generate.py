@@ -184,6 +184,7 @@ def add_harmonic_source(
     intervals: list[list[int]],
     amplitude: float,
     partial_weights: tuple[float, ...],
+    phase: float = 0.0,
 ) -> None:
     for start, end in intervals:
         for harmonic, weight in enumerate(partial_weights, start=1):
@@ -193,23 +194,35 @@ def add_harmonic_source(
                 start,
                 end,
                 amplitude * weight,
+                phase=phase,
             )
 
 
-def make_12_target_cases(outdir: Path) -> list[dict]:
-    """Create 12 target-role views over one shared synthetic mixture.
+def make_12_target_cases(outdir: Path, master_index: int = 0) -> list[dict]:
+    """Create one complete 12-target view set over a synthetic master mixture.
 
-    The twelve roles are source-identifiability signatures, not realistic
-    instrument recordings. The first two have exactly co-linear waveforms.
+    Master index changes the shared source signatures, event offsets and phase.
+    The first two roles remain exactly co-linear within every master. These are
+    deterministic conformance groups, not sampled real-world recordings.
     """
     sources: dict[str, list[float]] = {}
     role_intervals: dict[str, list[list[int]]] = {}
     role_frequency: dict[str, float] = {}
     role_weights: dict[str, tuple[float, ...]] = {}
+    frequency_scale = 1.0 + 0.0065 * master_index
+    time_shift = 53 * master_index
+    shared_phase = 0.11 * master_index
 
-    for role, frequency, intervals, weights in TARGET_ROLE_PROFILES:
+    for role, base_frequency, base_intervals, weights in TARGET_ROLE_PROFILES:
+        frequency = base_frequency * frequency_scale
+        intervals = [
+            [start + time_shift, end + time_shift]
+            for start, end in base_intervals
+        ]
         samples = silence()
-        add_harmonic_source(samples, frequency, intervals, 0.055, weights)
+        add_harmonic_source(
+            samples, frequency, intervals, 0.055, weights, phase=shared_phase
+        )
         sources[role] = samples
         role_intervals[role] = intervals
         role_frequency[role] = frequency
@@ -219,7 +232,15 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
         sum(source[index] for source in sources.values())
         for index in range(DURATION_SAMPLES)
     ]
-    mixture_path = outdir / "MEL025-12T-shared-mixture.wav"
+    if master_index == 0:
+        group_suffix = "001"
+        mixture_name = "MEL025-12T-shared-mixture.wav"
+        source_group_id = "master-MEL025-12TARGET-SHARED-MIXTURE"
+    else:
+        group_suffix = f"{master_index + 1:03d}"
+        mixture_name = f"MEL025-12T-M{group_suffix}-shared-mixture.wav"
+        source_group_id = f"master-MEL025-12TARGET-{group_suffix}"
+    mixture_path = outdir / mixture_name
     mixture_sha256 = write_wav(mixture_path, mixture)
     generator_sha256 = sha256(Path(__file__).read_bytes())
     cases: list[dict] = []
@@ -255,7 +276,11 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
             for start, end in role_intervals[role][1:]:
                 estimated[start:end] = [0.0] * (end - start)
 
-        case_id = f"MEL025-12T-{index + 1:03d}"
+        case_id = (
+            f"MEL025-12T-{index + 1:03d}"
+            if master_index == 0
+            else f"MEL025-12T-M{group_suffix}-{index + 1:03d}"
+        )
         oracle_name = f"{case_id}.oracle_stem.wav"
         distractor_name = f"{case_id}.distractor_stem.wav"
         estimated_name = f"{case_id}.estimated_stem.wav"
@@ -285,7 +310,7 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
         ambiguous = index in (0, 1)
         cases.append({
             "case_id": case_id,
-            "source_group_id": "master-MEL025-12TARGET-SHARED-MIXTURE",
+            "source_group_id": source_group_id,
             "scenario": (
                 f"12-target shared-mixture synthetic source-role cohort; target={role}; "
                 + ("co-linear non-identifiable pair" if ambiguous else
@@ -298,7 +323,7 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
                 "target_family": role,
                 "frequency_hz": role_frequency[role],
                 "sample_rate_hz": SAMPLE_RATE,
-                "output_set_id": "MEL025-12TARGET-OUTPUT-SET-001",
+                "output_set_id": f"MEL025-12TARGET-OUTPUT-SET-{group_suffix}",
                 "output_set_expected_target_count": len(TARGET_ROLE_PROFILES),
                 "output_set_expected_target_roles": roles,
             },
@@ -330,7 +355,24 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
     return cases
 
 
-def generate(outdir: Path, include_multitarget: bool = False) -> dict:
+
+def make_multi_master_cases(outdir: Path, master_count: int = 12) -> list[dict]:
+    """Create complete 12-target output sets across deterministic master groups.
+
+    Every master has a distinct waveform digest and source_group_id. These
+    groups test cohort accounting and output-set lineage; they are not a
+    substitute for independently recorded real source works.
+    """
+    if isinstance(master_count, bool) or not isinstance(master_count, int) or master_count < 1:
+        raise ValueError("master_count must be a positive integer")
+    return [
+        case
+        for master_index in range(master_count)
+        for case in make_12_target_cases(outdir, master_index=master_index)
+    ]
+
+
+def generate(outdir: Path, include_multitarget: bool = False, include_multi_master: bool = False) -> dict:
     outdir.mkdir(parents=True, exist_ok=True)
     cases = [
         make_case("MEL025-001", "present_distinct_sources", outdir),
@@ -338,7 +380,11 @@ def generate(outdir: Path, include_multitarget: bool = False) -> dict:
         make_case("MEL025-003", "two_occurrences_one_suppressed", outdir),
         make_case("MEL025-004", "same_pitch_unison_nonidentifiable", outdir),
     ]
-    if include_multitarget:
+    if include_multi_master and include_multitarget:
+        raise ValueError("select either one shared 12-target output set or multi-master mode")
+    if include_multi_master:
+        cases.extend(make_multi_master_cases(outdir, master_count=12))
+    elif include_multitarget:
         cases.extend(make_12_target_cases(outdir))
     payload = {
         "schema_version": SCHEMA,
@@ -346,6 +392,8 @@ def generate(outdir: Path, include_multitarget: bool = False) -> dict:
         "sample_format": "PCM_S16LE_MONO",
         "duration_samples": DURATION_SAMPLES,
         "generator": (
+            "mel-hear-025-synthetic-generator-v0.1-plus-12-independent-synthetic-masters"
+            if include_multi_master else
             "mel-hear-025-synthetic-generator-v0.1-plus-12-target-cohort"
             if include_multitarget else
             "mel-hear-025-synthetic-generator-v0.1"
@@ -354,6 +402,10 @@ def generate(outdir: Path, include_multitarget: bool = False) -> dict:
             "All audio is deterministic synthetic test material. estimated_stem is a "
             "controlled failure-injection proxy, not a neural separator output. The "
             "12-target role signatures are not realistic instrument recordings; all "
+            "twelve target queries per output set share one synthetic master; multi-master "
+            "mode creates twelve deterministic synthetic source groups, not twelve real "
+            "independent recordings."
+            if include_multi_master else
             "twelve target queries belong to one shared source-group mixture."
             if include_multitarget else
             "All audio is deterministic synthetic test material. estimated_stem is a "
@@ -372,10 +424,19 @@ def main() -> None:
     parser.add_argument(
         "--include-multitarget",
         action="store_true",
-        help="include the opt-in 12-target shared-mixture MEL-HEAR-028 cohort",
+        help="include one 12-target shared-mixture MEL-HEAR-028 cohort",
+    )
+    parser.add_argument(
+        "--include-multi-master",
+        action="store_true",
+        help="include twelve deterministic 12-target synthetic master groups (MEL-HEAR-029)",
     )
     args = parser.parse_args()
-    manifest = generate(args.out, include_multitarget=args.include_multitarget)
+    manifest = generate(
+        args.out,
+        include_multitarget=args.include_multitarget,
+        include_multi_master=args.include_multi_master,
+    )
     print(json.dumps({"manifest_sha256": manifest["manifest_sha256"],
                       "cases": len(manifest["cases"]),
                       "output": str(args.out)}, sort_keys=True))
