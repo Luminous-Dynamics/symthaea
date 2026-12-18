@@ -11,6 +11,7 @@ This crate scores recorded benchmark traces. It deliberately does not capture sc
 - Brier score, equal-width expected calibration error, and selective accuracy/coverage.
 - Nearest-rank latency percentiles (including p95).
 - Active-perception information gain per second and per MiB, including negative information gain and total model-call count.
+- Realized decision-value scoring: before/after choices are scored against evaluator-owned option utilities; report improved/degraded/unchanged decisions, regret reduction, and regret reduction per second and per MiB.
 - Full observation-identity provenance matching: source, source epoch, sequence, capture time and content digest.
 - Transitive evidence-DAG closure: shared screenshot ancestors are counted once across OCR/VLM branches; missing parents, cycles, duplicate dependencies and opaque inputs are reported or rejected.
 - A validated run manifest pins model revision/precision, framework revision, skill-bundle digest, tool surface, memory/observation policy, permission profile, hardware, task-set/evaluator version, Git SHA and resource budgets.
@@ -30,4 +31,4 @@ The pilot task catalogue is documented in `docs/research/LEDB_PILOT_TASK_CATALOG
 
 ## Claim boundary
 
-The crate's 25 Rust unit tests are authored, not yet executed in this change. It is an evaluation core, not a benchmark dataset and not a reported result on OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
+The crate's 29 Rust unit tests are authored, not yet executed in this change. It is an evaluation core, not a benchmark dataset and not a reported result on OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
