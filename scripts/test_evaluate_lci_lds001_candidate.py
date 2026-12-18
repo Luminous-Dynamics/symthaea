@@ -88,6 +88,11 @@ class CandidateEvaluatorTests(unittest.TestCase):
         bad["shade_footprints"][0]["bbox_xyxy"] = [2, 1, 7, 4]
         self.assertIn("REST_PAD_SHADE_COVERAGE", self.failed_codes(self.evaluate(bad)))
 
+    def test_rejects_support_inside_turning_circle(self) -> None:
+        bad = copy.deepcopy(EXAMPLE)
+        bad["shade_footprints"][0]["support_points_xy"][0] = [5.8, 2.5]
+        self.assertIn("REST_PAD_SHADE_COVERAGE", self.failed_codes(self.evaluate(bad)))
+
     def test_rejects_changed_detention_depth(self) -> None:
         bad = copy.deepcopy(EXAMPLE)
         bad["drainage"]["detention_depth_m"] = 0.2
