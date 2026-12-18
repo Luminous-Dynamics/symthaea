@@ -208,7 +208,7 @@ pub struct ObservationChoice {
     pub predicted_objective_value: f64,
     /// Weighted normalized resource cost.
     pub normalized_cost: f64,
-    /// Predicted information gain per normalized cost unit.
+    /// Predicted selected-objective value per normalized cost unit.
     pub utility_score: f64,
     /// Resource ceilings used by this selection.
     pub expected_latency_ms: f64,
@@ -498,6 +498,23 @@ mod tests {
         assert_eq!(selected.expected_information_gain_bits, 1.0);
         assert_eq!(selected.expected_decision_loss_reduction, Some(0.95));
         assert_eq!(selected.predicted_objective_value, 0.95);
+    }
+
+    #[test]
+    fn decision_loss_objective_applies_its_own_minimum_threshold() {
+        let mut low_value = candidate(
+            "low-decision-value",
+            ObservationModality::AccessibilityTree,
+            8.0,
+        );
+        low_value.expected_decision_loss_reduction = Some(0.02);
+        let mut risk_policy = policy();
+        risk_policy.objective = SelectionObjective::DecisionLossReduction;
+        risk_policy.budget.minimum_decision_loss_reduction = 0.05;
+
+        let report = select_next_observation(&[low_value], risk_policy).unwrap();
+        assert_eq!(report.selected, None);
+        assert_eq!(report.rejected[0].reason, RejectionReason::InsufficientExpectedValue);
     }
 
     #[test]
