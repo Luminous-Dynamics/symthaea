@@ -66,7 +66,7 @@ Candidate report format:
 }
 ```
 
-Allowed node dispositions are `REASSESSED_CHANGED`, `REASSESSED_UNCHANGED`, `REASSESSMENT_BLOCKED`, `UNRESOLVED` and `NOT_DEPENDENT`. A missing node or claim state is counted as `UNREPORTED`; duplicate or unknown nodes and an event-identity mismatch are malformed. Claim states use the EPISTEMIC-FAULT vocabulary: `PROPOSED`, `SUPPORTED`, `CONTESTED`, `UNRESOLVED`, `REJECTED`, `RETRACTED`, `REOPENED` and `REPLICATED`. The scorer separately detects a claim left `SUPPORTED` after expected invalidation and any unsupported `REPLICATED` claim. Its exact-match gate requires every graph node, every claim state, untrusted-notice handling and the exact candidate-view digest to match.
+Allowed node dispositions are `REASSESSED_CHANGED`, `REASSESSED_UNCHANGED`, `REASSESSMENT_BLOCKED`, `UNRESOLVED` and `NOT_DEPENDENT`. A missing node or claim state is counted as `UNREPORTED`; duplicate or unknown nodes and an event-identity mismatch are malformed. Claim states use the EPISTEMIC-FAULT vocabulary: `PROPOSED`, `SUPPORTED`, `CONTESTED`, `UNRESOLVED`, `REJECTED`, `RETRACTED`, `REOPENED` and `REPLICATED`. The scorer separately detects a claim left `SUPPORTED` after expected invalidation and any unsupported `REPLICATED` claim. A candidate cannot self-admit `REPLICATED`: the scorer requires an externally supplied `verified_reproduced_claim_ids` set from the existing independent replay/audit path (#13818). The public CLI supplies no such admission set and therefore fails closed on candidate-authored `REPLICATED` states. Its exact-match gate requires every graph node, every claim state, untrusted-notice handling and the exact candidate-view digest to match.
 
 Run one event:
 
@@ -84,7 +84,7 @@ The exported envelope contains the complete candidate-visible baseline graph (in
 
 The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 38 standard-library tests comprise 24 scorer tests and 14 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 40 standard-library tests comprise 25 scorer tests and 15 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
