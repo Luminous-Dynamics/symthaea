@@ -142,7 +142,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 
 - **Task:** exact completion, partial completion, checkpoint completion, constraint retention, recovery after interruptions.
 - **Grounding:** target localization accuracy, text exactness, coordinate error, H-GATE-compatible human-time score.
-- **Monitoring:** event precision/recall/F1, event-window miss rate, reaction-time distribution, event-to-alert latency.
+- **Monitoring:** event precision/recall/F1, one-to-one event-window matches, event-window miss rate, late-alert vs duplicate/false-alert counts, mean/p95 reaction latency.
 - **Temporal:** source-frame mismatch rate, late-event correction rate, duplicate/out-of-order handling, gap-aware recall.
 - **Evidence:** provenance closure (every claim links to admissible evidence), source identity correctness, transitive dependency-DAG integrity, unique raw-observation roots per claim, provenance-distinct source families, opaque-input rate, contradiction recall, receipt replay success. Shared ancestors must be deduplicated; distinct source families are not automatically statistically independent.
 - **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
@@ -198,7 +198,7 @@ These targets are deliberately split into internal correctness gates and public 
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
 - `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
-- `symthaea-screen-eval`: validates run manifests and transitive evidence DAGs; prevents OCR/VLM descendants of one screenshot from being double-counted as separate raw observations.
+- `symthaea-screen-eval`: validates run manifests and transitive evidence DAGs; prevents OCR/VLM descendants of one screenshot from being double-counted as separate raw observations; scores event windows with one-to-one matching and late-alert diagnostics.
 - `symthaea-active-perception`: budgeted next-observation selection; compare as a separate ablation when that branch is integrated.
 - `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
