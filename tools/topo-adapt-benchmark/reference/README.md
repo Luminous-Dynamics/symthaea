@@ -26,4 +26,6 @@ Current synthesis scope is intentionally narrow:
 
 This does not yet implement arbitrary horizons, multi-round request/reply, acknowledgement knowledge, queue state, duplicate/reorder execution, more than two agents, or generic policy synthesis. Those remain in #14584.
 
+The companion `test_multistep_fixture.py` includes 11 unit tests for known answers, late/lost messages, hidden-state leakage, reserve rejection, mutation controls, permutation invariance and cap-exhaustion UNKNOWN behavior. Tests use the repository manifest by default. The `TOPO_ADAPT_FIXTURE` environment variable can point the suite at a separate schema-compatible fixture during local development.
+
 The Python implementation is intended to provide a distinct-language reference for future Rust integration. Agreement with its fixtures is not proof of the Rust implementation, real-world delivery, model completeness, or industrial safety.
