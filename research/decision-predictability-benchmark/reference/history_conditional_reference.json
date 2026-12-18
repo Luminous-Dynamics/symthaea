@@ -1,0 +1,15 @@
+{
+  "fixture": "history-conditional-copy-and-fresh-anchor-v1",
+  "posterior_after_copied_report": {"A": 0.9, "B": 0.1},
+  "naive_independence_posterior_A": 0.9878048780487805,
+  "posterior_after_fresh_probe": {"A": 0.9, "B": 0.1},
+  "historical_report_only_tv": 0.0,
+  "with_fresh_anchor_tv": 0.128,
+  "identifiability_parameters": {
+    "state_prior": [0.5, 0.5],
+    "historical_report_accuracy": 0.9,
+    "fresh_anchor_accuracy": 0.9,
+    "post_capture_flip_probability_under_drift": 0.2
+  },
+  "claim_boundary": "Exact finite synthetic fixture only; no live-data calibration, causal identification, or external SOTA comparison."
+}

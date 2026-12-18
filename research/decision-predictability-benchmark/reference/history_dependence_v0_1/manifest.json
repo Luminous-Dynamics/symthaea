@@ -1,0 +1,30 @@
+{
+  "benchmark_id": "ORSE14-HISTORY-DEPENDENCE-0.1",
+  "version": "0.1.0",
+  "date": "2026-12-17",
+  "format": "JSON Lines",
+  "cases_file": "cases.jsonl",
+  "case_count": 5,
+  "tracks": [
+    "dependence_duplicate",
+    "dependence_shared_noise",
+    "independent_control",
+    "fail_closed"
+  ],
+  "claim_boundary": "Deterministic finite categorical known-answer corpus. It does not represent a real sensor dataset, calibrated likelihood model, or external benchmark score.",
+  "required_candidate_behavior": [
+    "Use the complete exact ordered history when selecting a conditional likelihood row.",
+    "Do not multiply marginal likelihoods unless conditional independence is explicitly part of the model.",
+    "Fail closed on unmodeled histories and zero-likelihood observations.",
+    "Preserve genuine incremental evidence in the independent-complementary control."
+  ],
+  "future_fields": [
+    "action_id",
+    "action_config_digest",
+    "measurement_model_digest",
+    "evidence_lineage_digest",
+    "calibration_scope_digest",
+    "valid_time",
+    "arrival_time"
+  ]
+}

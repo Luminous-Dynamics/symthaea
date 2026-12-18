@@ -1,0 +1,40 @@
+{
+  "claim_boundary": "Exact binary synthetic likelihood construction only; not a learned dependence model or live calibration result.",
+  "first_channel_positive_rates": {"A": 0.8, "B": 0.2},
+  "fixture": "shared-noise-conditional-sensitivity-v1",
+  "second_channel_marginal_positive_rates": {"A": 0.65, "B": 0.35},
+  "sweep": [
+    {
+      "conditional_posterior_A": 0.8813559322033899,
+      "naive_independence_posterior_A": 0.8813559322033899,
+      "overconfidence_delta": 0.0,
+      "p_sensor2_positive_given_A_sensor1_positive": 0.65,
+      "p_sensor2_positive_given_B_sensor1_positive": 0.35,
+      "rho": 0.0
+    },
+    {
+      "conditional_posterior_A": 0.835820895522388,
+      "naive_independence_posterior_A": 0.8813559322033899,
+      "overconfidence_delta": 0.045535036681001895,
+      "p_sensor2_positive_given_A_sensor1_positive": 0.7,
+      "p_sensor2_positive_given_B_sensor1_positive": 0.55,
+      "rho": 0.25
+    },
+    {
+      "conditional_posterior_A": 0.8,
+      "naive_independence_posterior_A": 0.8813559322033899,
+      "overconfidence_delta": 0.08135593220338988,
+      "p_sensor2_positive_given_A_sensor1_positive": 0.75,
+      "p_sensor2_positive_given_B_sensor1_positive": 0.75,
+      "rho": 0.5
+    },
+    {
+      "conditional_posterior_A": 0.7764127764127765,
+      "naive_independence_posterior_A": 0.8813559322033899,
+      "overconfidence_delta": 0.10494315579061342,
+      "p_sensor2_positive_given_A_sensor1_positive": 0.79,
+      "p_sensor2_positive_given_B_sensor1_positive": 0.9099999999999999,
+      "rho": 0.7
+    }
+  ]
+}

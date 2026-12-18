@@ -417,3 +417,48 @@ Before this becomes the complete #12546 benchmark:
 Resource dimensions are comparable only when units, measurement boundaries, hardware and workloads match. This crate does not measure physical energy or hardware performance. Expected information gain about hidden state is reported separately from EVSI; a probe can reduce entropy without changing the optimal decision. The prior-free robust module is a different estimand again: it reports a guaranteed worst-case loss reduction over declared outcome-support sets, not an expectation.
 
 No output from this crate establishes SOTA, physical reliability, causal reconstruction or consciousness.
+
+
+## History-conditional evidence updates
+
+The additive `src/history.rs` module evaluates finite sequential evidence using
+
+\[
+P(y_t \mid \theta, y_{<t}, c_t),
+\]
+
+where the conditioning key is the exact ordered observation prefix and channel. It is intended for sequences in which a later report may be copied, transformed, or otherwise dependent on earlier evidence.
+
+- A history row supplies a complete normalized outcome distribution for every declared hidden state.
+- The posterior is updated in log space.
+- Duplicate channel/history keys, malformed likelihoods, impossible sequences, unknown outcomes, and unmodeled prefixes are rejected.
+- **There is no fallback to multiplying marginal likelihoods or assuming conditional independence.**
+- The module is evaluator-side; hidden likelihoods and posterior results must not be exposed to the candidate.
+
+The existing `EvaluatorWorld`, `evaluate_candidate`, and one-step probe-EVSI paths are unchanged. This is a primitive for a later history-conditional sequential-EVSI adapter, not a second scheduler.
+
+Focused Rust tests cover copied-report double-counting, a genuinely fresh conditional probe, shared-noise dependence, missing-prefix rejection, duplicate keys, per-state normalization, impossible sequences, order sensitivity, and long-history log-space stability. The Python standard-library reference tests and frozen shared-noise sweep are run in the focused workflow.
+
+Run the standalone checks:
+
+```bash
+cargo fmt --manifest-path research/decision-predictability-benchmark/Cargo.toml -- --check
+cargo test --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets
+cargo clippy --manifest-path research/decision-predictability-benchmark/Cargo.toml --locked --all-targets -- -D warnings
+```
+
+Local reference fixture (Python standard library only): `reference/history_conditional_reference.py`. The fixture demonstrates that a copied second report leaves a 0.9/0.1 posterior unchanged, while naïve independent multiplication would produce approximately 0.9878/0.0122. A separate exact binary identifiability fixture shows that post-capture drift is invisible in the historical-report marginal (TV = 0) but distinguishable with a fresh current-state anchor (TV = 0.128). This is a synthetic known-answer demonstration, not live-data calibration or a general identifiability guarantee.
+
+Related work: Symthaea [#14426](https://github.com/Luminous-Dynamics/symthaea/issues/14426) (sequential evidence dependence), [#14429](https://github.com/Luminous-Dynamics/symthaea/issues/14429) (ORSE-14 active epistemology), and Mycelix [#6917](https://github.com/Luminous-Dynamics/mycelix/issues/6917) (typed evidence-dependency graph). This module does not implement those broader workstreams.
+
+
+The implementation also enforces aggregate input bounds in addition to per-field limits: at most 500,000 total stored history-prefix signals and 100,000 row-outcome × state likelihood cells. The exact-prefix table is intentionally a small finite evaluator representation; its storage can grow with the number and length of distinct histories. Larger applications need a separately qualified parameterized conditional model or validated sufficient-state representation, not simply larger limits. The public error type implements `Display` and `std::error::Error`.
+
+
+## External benchmark positioning and v0.6 research notes
+
+- [ORSE-14 / Observer Dynamics v0.6 — history-conditional evidence](../../docs/research/ORSE14_HISTORY_CONDITIONAL_EVIDENCE_V0_6_2026-12-17.md)
+- [ORSE-14 external benchmark and state-of-the-art map](../../docs/research/ORSE14_EXTERNAL_BENCHMARK_MAP_2026-12-17.md)
+- [Action-bound sequential EVSI follow-on specification](../../docs/research/ORSE14_ACTION_BOUND_SEQUENTIAL_EVSI_SPEC_V0_1_2026-12-17.md)
+
+The independent standard-library Python fixture is now covered by a no-dependency `unittest` suite in `reference/test_history_conditional_reference.py`. The focused workflow runs the history, shared-noise and JSONL fixture suites in addition to Rust formatting, tests and strict Clippy. The versioned five-case fixture corpus is under `reference/history_dependence_v0_1/`.
