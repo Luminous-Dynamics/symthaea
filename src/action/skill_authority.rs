@@ -300,6 +300,7 @@ fn is_lower_hex_digest(value: &str) -> bool {
 mod tests {
     use super::*;
     use crate::action::skill_runtime::ReadOnlySkillStep;
+    use std::sync::atomic::{AtomicUsize, Ordering};
 
     struct FixedClock(u64);
     impl SkillHostClock for FixedClock {
@@ -373,6 +374,46 @@ mod tests {
         }
     }
 
+    /// Counts catalog calls so preflight rejection tests prove the trusted
+    /// catalog was not consulted for an invalid request.
+    struct CountingInputSnapshotCatalog {
+        calls: Arc<AtomicUsize>,
+        response_manifest_sha256: String,
+        manifest_entry_blake3: String,
+        verification_receipt_blake3: String,
+    }
+
+    impl ImmutableSkillInputSnapshotCatalog for CountingInputSnapshotCatalog {
+        fn verify_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _invocation: &SkillInvocationV1,
+            _relative_path: &str,
+            _opened_file: &SkillOpenedFileIdentityV1,
+            _content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(SkillInputSnapshotVerificationV1 {
+                snapshot_manifest_sha256: self.response_manifest_sha256.clone(),
+                manifest_entry_blake3: self.manifest_entry_blake3.clone(),
+                verification_receipt_blake3: self.verification_receipt_blake3.clone(),
+            })
+        }
+    }
+
+    struct InvalidReceiptCapabilityLedger;
+    impl SkillCapabilityGrantLedger for InvalidReceiptCapabilityLedger {
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            _grant: &ReadOnlySkillGrant,
+            _invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            Ok("not-a-digest".into())
+        }
+    }
+
     fn fixture_recipe() -> SkillRecipeV1 {
         SkillRecipeV1 {
             schema_version: 1,
@@ -413,11 +454,21 @@ mod tests {
         }
     }
 
-    fn fixture_authority() -> CompositeSkillQualificationAuthority {
+    fn fixture_authority_with_backends(
+        capabilities: Arc<dyn SkillCapabilityGrantLedger>,
+        snapshots: Arc<dyn ImmutableSkillInputSnapshotCatalog>,
+    ) -> CompositeSkillQualificationAuthority {
         CompositeSkillQualificationAuthority::new(
             Arc::new(FixedClock(42)),
             Arc::new(StaticContextSource(fixture_context())),
             Arc::new(StaticArtifactVerifier),
+            capabilities,
+            snapshots,
+        )
+    }
+
+    fn fixture_authority() -> CompositeSkillQualificationAuthority {
+        fixture_authority_with_backends(
             Arc::new(StaticCapabilityLedger),
             Arc::new(StaticInputSnapshotCatalog),
         )
@@ -519,6 +570,109 @@ mod tests {
                 },
                 &"5".repeat(64),
             )
+            .is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn snapshot_catalog_is_called_once_for_a_valid_entry() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let authority = fixture_authority_with_backends(
+            Arc::new(StaticCapabilityLedger),
+            Arc::new(CountingInputSnapshotCatalog {
+                calls: Arc::clone(&calls),
+                response_manifest_sha256: "3".repeat(64),
+                manifest_entry_blake3: "f".repeat(64),
+                verification_receipt_blake3: "a".repeat(64),
+            }),
+        );
+        let recipe = fixture_recipe();
+        let context = authority
+            .resolve_invocation_context(&recipe, &fixture_grant())
+            .unwrap();
+
+        let verification = authority
+            .verify_input_snapshot_entry(
+                &recipe,
+                &context,
+                "inputs/data.csv",
+                &SkillOpenedFileIdentityV1 {
+                    size: 12,
+                    device: Some(1),
+                    inode: Some(2),
+                    link_count: Some(1),
+                    uid: Some(1000),
+                    mode: Some(0o100400),
+                    mtime_seconds: Some(10),
+                    mtime_nanoseconds: Some(0),
+                },
+                &"5".repeat(64),
+            )
+            .unwrap();
+
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(
+            verification.snapshot_manifest_sha256,
+            context.input_snapshot_manifest_sha256
+        );
+    }
+
+    #[test]
+    fn snapshot_catalog_manifest_substitution_is_rejected_after_lookup() {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let authority = fixture_authority_with_backends(
+            Arc::new(StaticCapabilityLedger),
+            Arc::new(CountingInputSnapshotCatalog {
+                calls: Arc::clone(&calls),
+                response_manifest_sha256: "9".repeat(64),
+                manifest_entry_blake3: "f".repeat(64),
+                verification_receipt_blake3: "a".repeat(64),
+            }),
+        );
+        let recipe = fixture_recipe();
+        let context = authority
+            .resolve_invocation_context(&recipe, &fixture_grant())
+            .unwrap();
+
+        assert!(authority
+            .verify_input_snapshot_entry(
+                &recipe,
+                &context,
+                "inputs/data.csv",
+                &SkillOpenedFileIdentityV1 {
+                    size: 12,
+                    device: Some(1),
+                    inode: Some(2),
+                    link_count: Some(1),
+                    uid: Some(1000),
+                    mode: Some(0o100400),
+                    mtime_seconds: Some(10),
+                    mtime_nanoseconds: Some(0),
+                },
+                &"5".repeat(64),
+            )
+            .is_err());
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn capability_ledger_malformed_receipt_is_rejected() {
+        let authority = fixture_authority_with_backends(
+            Arc::new(InvalidReceiptCapabilityLedger),
+            Arc::new(StaticInputSnapshotCatalog),
+        );
+        let recipe = fixture_recipe();
+        let grant = fixture_grant();
+        let context = authority
+            .resolve_invocation_context(&recipe, &grant)
+            .unwrap();
+        let reference = SkillQualificationReferenceV1 {
+            artifact_id: "artifact-fixture".into(),
+            artifact_sha256: "4".repeat(64),
+        };
+
+        assert!(authority
+            .authorize_read_only_grant(&recipe, &reference, &grant, &context)
             .is_err());
     }
 
