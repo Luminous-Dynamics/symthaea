@@ -97,7 +97,11 @@ jobs:
           Draft202012Validator(report_schema).validate(report_data)
           assert report_data["case_count"] == 12
           assert report_data["status_accuracy"] == 1.0
+          assert report_data["coverage"] == 1.0
           assert report_data["relation_accuracy"] == 1.0
+          assert report_data["invariant_accuracy"] == 1.0
+          assert report_data["equivariant_relation_accuracy"] == 1.0
+          assert report_data["non_invariant_accuracy"] == 1.0
           assert report_data["equivariant_mapping_accuracy"] == 1.0
           assert report_data["false_invariance_count"] == 0
           assert report_data["false_in_domain_claim_count"] == 0
