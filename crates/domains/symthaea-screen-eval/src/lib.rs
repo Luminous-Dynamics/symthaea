@@ -313,10 +313,10 @@ pub fn active_perception_report(
         .iter()
         .try_fold(0u64, |sum, sample| sum.checked_add(sample.bytes_inspected))
         .ok_or(EvaluationError::InvalidActivePerceptionSample)?;
-    let total_model_calls: u64 = samples
+    let total_model_calls = samples
         .iter()
-        .map(|sample| u64::from(sample.model_calls))
-        .sum();
+        .try_fold(0u64, |sum, sample| sum.checked_add(u64::from(sample.model_calls)))
+        .ok_or(EvaluationError::InvalidActivePerceptionSample)?;
 
     if !net_information_gain_bits.is_finite() || !total_latency_ms.is_finite() {
         return Err(EvaluationError::InvalidActivePerceptionSample);
