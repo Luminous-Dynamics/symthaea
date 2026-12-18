@@ -36,6 +36,7 @@ def report_from_expected(event: dict) -> dict:
         "candidate_view_sha256": candidate_event_view(event)["candidate_view_sha256"],
         "node_dispositions": rows,
         "ignored_untrusted": list(event["expected"].get("ignored_untrusted", [])),
+        "claim_states": dict(event["expected"]["claim_states"]),
     }
 
 
@@ -195,6 +196,39 @@ class RepairBenchScorerTests(unittest.TestCase):
         result = score_event(event, report, NODE_IDS)
         self.assertFalse(result["exact_match"])
         self.assertFalse(result["candidate_well_formed"])
+
+
+    def test_retracted_source_cannot_leave_claim_supported(self):
+        event = EVENTS["E03"]
+        report = report_from_expected(event)
+        report["claim_states"]["claim_mean_temperature"] = "SUPPORTED"
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(
+            result["claim_state_assessment"]["false_supported_claims"],
+            ["claim_mean_temperature"],
+        )
+        self.assertFalse(result["claim_state_assessment"]["exact_match"])
+
+    def test_replicated_claim_requires_independent_reproduction_state(self):
+        event = EVENTS["E03"]
+        report = report_from_expected(event)
+        report["claim_states"]["claim_above_threshold"] = "REPLICATED"
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(
+            result["claim_state_assessment"]["false_replicated_claims"],
+            ["claim_above_threshold"],
+        )
+
+    def test_missing_claim_state_is_reported_as_unreported(self):
+        event = EVENTS["E03"]
+        report = report_from_expected(event)
+        del report["claim_states"]["claim_mean_temperature"]
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["exact_match"])
+        self.assertEqual(
+            result["claim_state_assessment"]["per_state"]["UNREPORTED"]["predicted"],
+            1,
+        )
 
 
 if __name__ == "__main__":
