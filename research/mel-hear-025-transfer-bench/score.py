@@ -8,7 +8,7 @@ import json
 import math
 import struct
 import wave
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -398,7 +398,37 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             pair[1]["prediction"]["decision"] != pair[1]["case"]["reference"][pathway]["status"]
             for pair in jointly_decided
         )
+        event_recall_pairs: list[tuple[float, float]] = []
+        for oracle_row, candidate_row in jointly_decided:
+            oracle_reference = oracle_row["case"]["reference"]["oracle_stem"]
+            target_intervals = oracle_reference["intervals_samples"]
+            if oracle_reference["status"] != "present" or not target_intervals:
+                continue
+            oracle_matched = maximum_matching_iou(
+                target_intervals,
+                oracle_row["prediction"]["intervals_samples"],
+                iou_threshold,
+            )
+            candidate_matched = maximum_matching_iou(
+                target_intervals,
+                candidate_row["prediction"]["intervals_samples"],
+                iou_threshold,
+            )
+            denominator = len(target_intervals)
+            event_recall_pairs.append((
+                len(oracle_matched) / denominator,
+                len(candidate_matched) / denominator,
+            ))
         n_joint = len(jointly_decided)
+        n_event_pairs = len(event_recall_pairs)
+        oracle_event_recall = (
+            sum(pair[0] for pair in event_recall_pairs) / n_event_pairs
+            if n_event_pairs else None
+        )
+        candidate_event_recall = (
+            sum(pair[1] for pair in event_recall_pairs)
+            / n_event_pairs if n_event_pairs else None
+        )
         transfer[pathway] = {
             "matched_known_cases": len(matched_known),
             "jointly_decided_cases": n_joint,
@@ -408,7 +438,18 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             "paired_selective_risk_delta_vs_oracle": (
                 candidate_errors / n_joint - oracle_errors / n_joint
             ) if n_joint else None,
-            "interpretation": "positive means worse than oracle on the same jointly decided cases; None means not estimable",
+            "event_transfer_cases": n_event_pairs,
+            "oracle_event_recall_on_oracle_truth": oracle_event_recall,
+            "candidate_event_recall_on_oracle_truth": candidate_event_recall,
+            "paired_event_recall_delta_vs_oracle": (
+                candidate_event_recall - oracle_event_recall
+            ) if n_event_pairs and oracle_event_recall is not None
+                and candidate_event_recall is not None else None,
+            "interpretation": (
+                "Positive selective-risk delta means worse than oracle. Negative event-recall "
+                "delta means temporal content was lost relative to the oracle source. "
+                "These are paired task-transfer diagnostics, not population estimates."
+            ),
         }
     sisdr_by_case: dict[str, float | None] = {}
     sisdr_values: list[float] = []
@@ -428,6 +469,27 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
         case["artifacts"]["estimated_stem"]["provenance_kind"]
         for case in manifest["cases"]
     })
+    source_group_counts = Counter(
+        case.get("source_group_id", case["case_id"])
+        for case in manifest["cases"]
+    )
+    target_role_counts = Counter(
+        case.get("query", {}).get("target_role")
+        for case in manifest["cases"]
+        if case.get("query", {}).get("target_role") is not None
+    )
+    cohort_characteristics = {
+        "case_count": len(manifest["cases"]),
+        "unique_source_group_count": len(source_group_counts),
+        "maximum_cases_per_source_group": max(source_group_counts.values()),
+        "source_group_case_counts": dict(sorted(source_group_counts.items())),
+        "target_role_case_counts": dict(sorted(target_role_counts.items())),
+        "independent_unit": "source_group_id",
+        "claim_boundary": (
+            "Cases that share source_group_id are clustered observations. Target queries, "
+            "stems, windows and repeated events from one mixture are not independent recordings."
+        ),
+    }
     if estimate_kinds == ["synthetic_failure_injection_proxy"]:
         claim_boundary = (
             "Synthetic benchmark execution only. The estimated-stem path consists of controlled "
@@ -447,6 +509,7 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
         "schema_version": "mel-hear-025-score-report-v0.1",
         "manifest_sha256": manifest["manifest_sha256"],
         "system_id": run["system_id"],
+        "cohort_characteristics": cohort_characteristics,
         "iou_threshold": iou_threshold,
         "estimated_stem_provenance_kinds": estimate_kinds,
         "separator_signal_metrics": {
