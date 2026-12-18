@@ -94,16 +94,42 @@ pub struct ParetoFrontier {
 pub enum ParetoError {
     EmptyObjectives,
     EmptyCandidates,
-    EmptyObjectiveId { index: usize },
-    DuplicateObjectiveId { objective_id: String },
-    InvalidBounds { objective_id: String },
-    InvalidHardThreshold { objective_id: String, value: f64 },
-    EmptyCandidateId { index: usize },
-    DuplicateCandidateId { candidate_id: String },
-    DuplicateObjectiveValue { candidate_id: String, objective_id: String },
-    MissingObjectiveValue { candidate_id: String, objective_id: String },
-    UnexpectedObjectiveValue { candidate_id: String, objective_id: String },
-    NonFiniteObjectiveValue { candidate_id: String, objective_id: String, value: f64 },
+    EmptyObjectiveId {
+        index: usize,
+    },
+    DuplicateObjectiveId {
+        objective_id: String,
+    },
+    InvalidBounds {
+        objective_id: String,
+    },
+    InvalidHardThreshold {
+        objective_id: String,
+        value: f64,
+    },
+    EmptyCandidateId {
+        index: usize,
+    },
+    DuplicateCandidateId {
+        candidate_id: String,
+    },
+    DuplicateObjectiveValue {
+        candidate_id: String,
+        objective_id: String,
+    },
+    MissingObjectiveValue {
+        candidate_id: String,
+        objective_id: String,
+    },
+    UnexpectedObjectiveValue {
+        candidate_id: String,
+        objective_id: String,
+    },
+    NonFiniteObjectiveValue {
+        candidate_id: String,
+        objective_id: String,
+        value: f64,
+    },
     ObjectiveOutOfBounds {
         candidate_id: String,
         objective_id: String,
@@ -127,7 +153,10 @@ impl fmt::Display for ParetoError {
             Self::InvalidBounds { objective_id } => {
                 write!(f, "objective {objective_id} has invalid bounds")
             }
-            Self::InvalidHardThreshold { objective_id, value } => write!(
+            Self::InvalidHardThreshold {
+                objective_id,
+                value,
+            } => write!(
                 f,
                 "objective {objective_id} hard threshold {value} is outside [0, 1]"
             ),
@@ -135,25 +164,56 @@ impl fmt::Display for ParetoError {
             Self::DuplicateCandidateId { candidate_id } => {
                 write!(f, "duplicate candidate ID {candidate_id}")
             }
-            Self::DuplicateObjectiveValue { candidate_id, objective_id } => {
-                write!(f, "candidate {candidate_id} repeats objective {objective_id}")
+            Self::DuplicateObjectiveValue {
+                candidate_id,
+                objective_id,
+            } => {
+                write!(
+                    f,
+                    "candidate {candidate_id} repeats objective {objective_id}"
+                )
             }
-            Self::MissingObjectiveValue { candidate_id, objective_id } => {
-                write!(f, "candidate {candidate_id} is missing objective {objective_id}")
+            Self::MissingObjectiveValue {
+                candidate_id,
+                objective_id,
+            } => {
+                write!(
+                    f,
+                    "candidate {candidate_id} is missing objective {objective_id}"
+                )
             }
-            Self::UnexpectedObjectiveValue { candidate_id, objective_id } => {
-                write!(f, "candidate {candidate_id} has undeclared objective {objective_id}")
+            Self::UnexpectedObjectiveValue {
+                candidate_id,
+                objective_id,
+            } => {
+                write!(
+                    f,
+                    "candidate {candidate_id} has undeclared objective {objective_id}"
+                )
             }
-            Self::NonFiniteObjectiveValue { candidate_id, objective_id, value } => write!(
+            Self::NonFiniteObjectiveValue {
+                candidate_id,
+                objective_id,
+                value,
+            } => write!(
                 f,
                 "candidate {candidate_id} objective {objective_id} is not finite: {value}"
             ),
-            Self::ObjectiveOutOfBounds { candidate_id, objective_id, value, lower, upper } => write!(
+            Self::ObjectiveOutOfBounds {
+                candidate_id,
+                objective_id,
+                value,
+                lower,
+                upper,
+            } => write!(
                 f,
                 "candidate {candidate_id} objective {objective_id} value {value} is outside [{lower}, {upper}]"
             ),
             Self::InvalidTolerance(value) => {
-                write!(f, "comparison tolerance must be finite and in [0, 1], got {value}")
+                write!(
+                    f,
+                    "comparison tolerance must be finite and in [0, 1], got {value}"
+                )
             }
             Self::SameCandidate(candidate_id) => {
                 write!(f, "cannot compare candidate {candidate_id} with itself")
@@ -405,12 +465,13 @@ fn normalize_profile(
 
     let mut normalized = BTreeMap::new();
     for objective in objectives {
-        let value = *raw_values.get(&objective.id).ok_or_else(|| {
-            ParetoError::MissingObjectiveValue {
-                candidate_id: candidate.candidate_id.clone(),
-                objective_id: objective.id.clone(),
-            }
-        })?;
+        let value =
+            *raw_values
+                .get(&objective.id)
+                .ok_or_else(|| ParetoError::MissingObjectiveValue {
+                    candidate_id: candidate.candidate_id.clone(),
+                    objective_id: objective.id.clone(),
+                })?;
         let span = objective.upper_bound - objective.lower_bound;
         let utility = match objective.direction {
             ObjectiveDirection::HigherIsBetter => (value - objective.lower_bound) / span,
@@ -498,7 +559,9 @@ mod tests {
         let a = candidate("a", &[("quality", 0.8), ("cost", 0.2)]);
         let b = candidate("b", &[("quality", 0.7), ("cost", 0.3)]);
         assert_eq!(
-            compare_candidates(&objectives, &a, &b, 1e-9).unwrap().relation,
+            compare_candidates(&objectives, &a, &b, 1e-9)
+                .unwrap()
+                .relation,
             ParetoRelation::LeftDominates
         );
     }
@@ -509,18 +572,15 @@ mod tests {
             objective("agency", ObjectiveDirection::HigherIsBetter, Some(0.8)),
             objective("novelty", ObjectiveDirection::HigherIsBetter, None),
         ];
-        let unsafe_candidate = candidate(
-            "unsafe",
-            &[("agency", 0.2), ("novelty", 1.0)],
-        );
-        let safe_candidate = candidate(
-            "safe",
-            &[("agency", 0.9), ("novelty", 0.4)],
-        );
+        let unsafe_candidate = candidate("unsafe", &[("agency", 0.2), ("novelty", 1.0)]);
+        let safe_candidate = candidate("safe", &[("agency", 0.9), ("novelty", 0.4)]);
         let result =
             compare_candidates(&objectives, &unsafe_candidate, &safe_candidate, 1e-9).unwrap();
         assert_eq!(result.relation, ParetoRelation::RightOnlyFeasible);
-        assert_eq!(result.left_hard_constraint_violations, vec!["agency".to_owned()]);
+        assert_eq!(
+            result.left_hard_constraint_violations,
+            vec!["agency".to_owned()]
+        );
     }
 
     #[test]
@@ -541,7 +601,11 @@ mod tests {
             vec!["frontier-a".to_owned(), "frontier-b".to_owned()]
         );
         assert_eq!(result.infeasible_candidate_ids, vec!["infeasible"]);
-        assert!(result.feasible_candidate_ids.contains(&"dominated".to_owned()));
+        assert!(
+            result
+                .feasible_candidate_ids
+                .contains(&"dominated".to_owned())
+        );
     }
 
     #[test]
@@ -553,7 +617,9 @@ mod tests {
         let left = candidate("a", &[("craft", 0.7), ("fit", 0.8)]);
         let right = candidate("b", &[("craft", 0.7), ("fit", 0.8)]);
         assert_eq!(
-            compare_candidates(&objectives, &left, &right, 0.0).unwrap().relation,
+            compare_candidates(&objectives, &left, &right, 0.0)
+                .unwrap()
+                .relation,
             ParetoRelation::EquivalentOnDeclaredObjectives
         );
     }
@@ -573,9 +639,18 @@ mod tests {
         let duplicate = CandidateProfile {
             candidate_id: "dup".to_owned(),
             values: vec![
-                ObjectiveValue { objective_id: "x".to_owned(), value: 0.2 },
-                ObjectiveValue { objective_id: "x".to_owned(), value: 0.3 },
-                ObjectiveValue { objective_id: "y".to_owned(), value: 0.2 },
+                ObjectiveValue {
+                    objective_id: "x".to_owned(),
+                    value: 0.2,
+                },
+                ObjectiveValue {
+                    objective_id: "x".to_owned(),
+                    value: 0.3,
+                },
+                ObjectiveValue {
+                    objective_id: "y".to_owned(),
+                    value: 0.2,
+                },
             ],
         };
         assert!(matches!(
@@ -591,7 +666,11 @@ mod tests {
 
     #[test]
     fn invalid_tolerance_is_rejected_by_frontier_builder() {
-        let objectives = vec![objective("quality", ObjectiveDirection::HigherIsBetter, None)];
+        let objectives = vec![objective(
+            "quality",
+            ObjectiveDirection::HigherIsBetter,
+            None,
+        )];
         let candidates = vec![candidate("a", &[("quality", 0.5)])];
         assert!(matches!(
             pareto_frontier(&objectives, &candidates, f64::NAN),
