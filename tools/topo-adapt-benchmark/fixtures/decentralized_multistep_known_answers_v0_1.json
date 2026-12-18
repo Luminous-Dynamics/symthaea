@@ -17,7 +17,8 @@
     "message_intent_is_not_delivery": true,
     "service_state_at_stage_1_is_independently_reported": true,
     "resource_budget_is_shared_and_public_only_when_explicitly_delivered": false,
-    "terminal_acceptance_requires_every_outcome_admissible": true
+    "terminal_acceptance_requires_every_outcome_admissible": true,
+    "message_cost_is_charged_on_send_even_when_lost_or_late": true
   },
   "fixtures": [
     {
@@ -188,7 +189,17 @@
           "hidden_resource_ledger",
           "future_event_schedule"
         ],
-        "same_local_history_must_induce_same_decision": true
+        "same_local_history_must_induce_same_decision": true,
+        "forbidden_policy_fields": [
+          "action_by_hidden_world",
+          "message_by_hidden_world",
+          "action_by_hidden_state",
+          "message_by_hidden_state",
+          "action_by_disturbance",
+          "message_by_disturbance",
+          "action_by_global_state",
+          "message_by_global_state"
+        ]
       },
       "protocol_cases": [
         {
