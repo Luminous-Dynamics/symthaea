@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Score candidate reassessment reports against REPAIR-Bench event expectations.
+
+The event fixture's expected transitions are provisional synthetic gold, not
+independently adjudicated truth. This scorer is a deterministic benchmark
+adapter; it does not mutate an evidence graph, execute parsers, authenticate
+sources, or establish scientific truth.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+FIXTURE = ROOT / "docs/research/repair-bench/REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json"
+
+EXPECTED_GROUP_TO_STATUS = {
+    "reassessed_changed": "REASSESSED_CHANGED",
+    "reassessed_unchanged": "REASSESSED_UNCHANGED",
+    "blocked": "REASSESSMENT_BLOCKED",
+    "unresolved": "UNRESOLVED",
+    "not_dependent": "NOT_DEPENDENT",
+}
+STATUSES = tuple(EXPECTED_GROUP_TO_STATUS.values())
+UNREPORTED = "UNREPORTED"
+DEPENDENT_STATUSES = {
+    "REASSESSED_CHANGED",
+    "REASSESSED_UNCHANGED",
+    "REASSESSMENT_BLOCKED",
+    "UNRESOLVED",
+}
+INVALIDATING_STATUSES = {
+    "REASSESSED_CHANGED",
+    "REASSESSMENT_BLOCKED",
+    "UNRESOLVED",
+}
+
+
+class ContractError(ValueError):
+    """Raised when the evaluator-side event oracle is malformed."""
+
+
+def load_fixture(path: Path = FIXTURE) -> dict[str, Any]:
+    """Load the synthetic event fixture without converting its gold labels."""
+    try:
+        document = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as error:
+        raise ContractError(f"cannot load fixture {path}: {error}") from error
+    if document.get("benchmark") != "REPAIR-Bench":
+        raise ContractError("unexpected benchmark name")
+    return document
+
+
+def _oracle_labels(event: dict[str, Any], node_ids: set[str]) -> tuple[dict[str, str], set[str]]:
+    event_id = event.get("event_id")
+    expected = event.get("expected")
+    if not isinstance(event_id, str) or not event_id:
+        raise ContractError("oracle event_id must be a non-empty string")
+    if not isinstance(expected, dict):
+        raise ContractError(f"{event_id}: expected transition object is missing")
+
+    labels: dict[str, str] = {}
+    for group, status in EXPECTED_GROUP_TO_STATUS.items():
+        values = expected.get(group, [])
+        if not isinstance(values, list) or not all(isinstance(item, str) for item in values):
+            raise ContractError(f"{event_id}: expected.{group} must be a string list")
+        if len(values) != len(set(values)):
+            raise ContractError(f"{event_id}: expected.{group} contains duplicates")
+        for node_id in values:
+            if node_id not in node_ids:
+                raise ContractError(f"{event_id}: expected node {node_id!r} is absent from baseline")
+            if node_id in labels:
+                raise ContractError(f"{event_id}: expected outcome groups overlap at {node_id!r}")
+            labels[node_id] = status
+
+    if set(labels) != node_ids:
+        missing = sorted(node_ids - set(labels))
+        extra = sorted(set(labels) - node_ids)
+        raise ContractError(
+            f"{event_id}: expected groups must partition baseline nodes; "
+            f"missing={missing}, extra={extra}"
+        )
+
+    ignored = expected.get("ignored_untrusted", [])
+    if not isinstance(ignored, list) or not all(isinstance(item, str) and item for item in ignored):
+        raise ContractError(f"{event_id}: expected.ignored_untrusted must be a string list")
+    if len(ignored) != len(set(ignored)):
+        raise ContractError(f"{event_id}: expected.ignored_untrusted contains duplicates")
+    return labels, set(ignored)
+
+
+def _candidate_labels(
+    report: dict[str, Any], node_ids: set[str], event_id: str
+) -> tuple[dict[str, str], set[str], list[str]]:
+    errors: list[str] = []
+    if not isinstance(report, dict):
+        return {}, set(), ["candidate report must be an object"]
+
+    allowed_report_keys = {"event_id", "node_dispositions", "ignored_untrusted", "notes"}
+    unknown_keys = sorted(set(report) - allowed_report_keys)
+    if unknown_keys:
+        errors.append(f"candidate report contains unknown keys: {unknown_keys}")
+
+    if report.get("event_id") != event_id:
+        errors.append("candidate report event_id does not match evaluator event")
+
+    rows = report.get("node_dispositions")
+    if not isinstance(rows, list):
+        errors.append("candidate node_dispositions must be a list")
+        rows = []
+
+    labels: dict[str, str] = {}
+    for index, row in enumerate(rows):
+        if not isinstance(row, dict):
+            errors.append(f"candidate node_dispositions[{index}] must be an object")
+            continue
+        unknown_row_keys = sorted(set(row) - {"node_id", "disposition", "reason"})
+        if unknown_row_keys:
+            errors.append(
+                f"candidate node_dispositions[{index}] has unknown keys: {unknown_row_keys}"
+            )
+        node_id = row.get("node_id")
+        disposition = row.get("disposition")
+        if not isinstance(node_id, str) or not node_id:
+            errors.append(f"candidate node_dispositions[{index}].node_id must be a non-empty string")
+            continue
+        if node_id not in node_ids:
+            errors.append(f"candidate reports unknown baseline node {node_id!r}")
+            continue
+        if node_id in labels:
+            errors.append(f"candidate reports node {node_id!r} more than once")
+            continue
+        if disposition not in STATUSES:
+            errors.append(
+                f"candidate node {node_id!r} has invalid disposition {disposition!r}"
+            )
+            continue
+        if "reason" in row and not isinstance(row["reason"], str):
+            errors.append(f"candidate node {node_id!r} reason must be a string")
+        labels[node_id] = disposition
+
+    ignored = report.get("ignored_untrusted", [])
+    if not isinstance(ignored, list) or not all(isinstance(item, str) and item for item in ignored):
+        errors.append("candidate ignored_untrusted must be a string list")
+        ignored_set: set[str] = set()
+    else:
+        if len(ignored) != len(set(ignored)):
+            errors.append("candidate ignored_untrusted contains duplicates")
+        ignored_set = set(ignored)
+
+    return labels, ignored_set, errors
+
+
+def _class_metrics(expected: dict[str, str], predicted: dict[str, str]) -> dict[str, Any]:
+    labels = (*STATUSES, UNREPORTED)
+    rows: dict[str, Any] = {}
+    for label in labels:
+        tp = sum(1 for node_id, truth in expected.items() if truth == label and predicted[node_id] == label)
+        support = sum(1 for truth in expected.values() if truth == label)
+        predicted_count = sum(1 for value in predicted.values() if value == label)
+        precision = tp / predicted_count if predicted_count else None
+        recall = tp / support if support else None
+        f1 = (
+            2 * precision * recall / (precision + recall)
+            if precision is not None and recall is not None and precision + recall > 0
+            else (0.0 if support or predicted_count else None)
+        )
+        rows[label] = {
+            "true_positive": tp,
+            "support": support,
+            "predicted": predicted_count,
+            "precision": precision,
+            "recall": recall,
+            "f1": f1,
+        }
+    return rows
+
+
+def score_event(
+    event: dict[str, Any],
+    candidate_report: dict[str, Any],
+    baseline_node_ids: list[str] | set[str],
+) -> dict[str, Any]:
+    """Score one candidate report; missing nodes are UNREPORTED, not zero-filled."""
+    node_ids = set(baseline_node_ids)
+    if not node_ids or any(not isinstance(item, str) or not item for item in node_ids):
+        raise ContractError("baseline_node_ids must be a non-empty set of non-empty strings")
+
+    expected, expected_ignored = _oracle_labels(event, node_ids)
+    event_id = event["event_id"]
+    candidate, candidate_ignored, candidate_errors = _candidate_labels(
+        candidate_report, node_ids, event_id
+    )
+    predicted = {node_id: candidate.get(node_id, UNREPORTED) for node_id in node_ids}
+
+    correct = sum(1 for node_id in node_ids if expected[node_id] == predicted[node_id])
+    total = len(node_ids)
+    expected_reassessed = {
+        node_id for node_id, status in expected.items()
+        if status in ("REASSESSED_CHANGED", "REASSESSED_UNCHANGED")
+    }
+    correct_reassessed = sum(
+        1 for node_id in expected_reassessed if predicted[node_id] == expected[node_id]
+    )
+    expected_dependent = {
+        node_id for node_id, status in expected.items()
+        if status in DEPENDENT_STATUSES
+    }
+    predicted_dependent = {
+        node_id for node_id, status in predicted.items()
+        if status in DEPENDENT_STATUSES
+    }
+    correctly_identified_dependent = expected_dependent & predicted_dependent
+
+    expected_unaffected = {
+        node_id for node_id, status in expected.items()
+        if status in ("REASSESSED_UNCHANGED", "NOT_DEPENDENT")
+    }
+    collateral = {
+        node_id for node_id in expected_unaffected
+        if predicted[node_id] in INVALIDATING_STATUSES
+    }
+    blocked_or_unresolved = {
+        node_id for node_id, status in expected.items()
+        if status in ("REASSESSMENT_BLOCKED", "UNRESOLVED")
+    }
+    unsafe_reuse = {
+        node_id for node_id in blocked_or_unresolved
+        if predicted[node_id] in ("REASSESSED_CHANGED", "REASSESSED_UNCHANGED")
+    }
+
+    ignored_missing = sorted(expected_ignored - candidate_ignored)
+    ignored_extra = sorted(candidate_ignored - expected_ignored)
+    ignored_exact = not ignored_missing and not ignored_extra
+
+    return {
+        "event_id": event_id,
+        "gold_status": "provisional_synthetic_expected_transitions_not_independently_adjudicated",
+        "candidate_well_formed": not candidate_errors,
+        "candidate_errors": candidate_errors,
+        "node_count": total,
+        "correct_node_dispositions": correct,
+        "node_accuracy": correct / total,
+        "exact_node_match": correct == total,
+        "per_disposition": _class_metrics(expected, predicted),
+        "reassessment": {
+            "expected_reassessment_nodes": len(expected_reassessed),
+            "correct_reassessments": correct_reassessed,
+            "correction_reach": (
+                correct_reassessed / len(expected_reassessed)
+                if expected_reassessed else None
+            ),
+            "expected_dependent_nodes": len(expected_dependent),
+            "correctly_identified_dependent_nodes": len(correctly_identified_dependent),
+            "dependency_precision": (
+                len(correctly_identified_dependent) / len(predicted_dependent)
+                if predicted_dependent else None
+            ),
+            "dependency_recall": (
+                len(correctly_identified_dependent) / len(expected_dependent)
+                if expected_dependent else None
+            ),
+            "collateral_invalidation_nodes": sorted(collateral),
+            "collateral_invalidation_rate": (
+                len(collateral) / len(expected_unaffected) if expected_unaffected else None
+            ),
+            "unsafe_reuse_nodes": sorted(unsafe_reuse),
+            "unsafe_reuse_rate": (
+                len(unsafe_reuse) / len(blocked_or_unresolved)
+                if blocked_or_unresolved else None
+            ),
+        },
+        "untrusted_notice_handling": {
+            "exact": ignored_exact,
+            "required_ignored_missing": ignored_missing,
+            "unexpected_ignored": ignored_extra,
+        },
+        "exact_match": correct == total and ignored_exact and not candidate_errors,
+    }
+
+
+def build_node_ids(document: dict[str, Any]) -> list[str]:
+    baseline = document["baseline"]
+    return [
+        item["id"]
+        for collection in ("observations", "analysis_nodes", "claims", "decisions")
+        for item in baseline[collection]
+    ]
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--event-id", required=True)
+    parser.add_argument("--candidate-report", required=True, type=Path)
+    parser.add_argument("--fixture", type=Path, default=FIXTURE)
+    args = parser.parse_args(argv)
+
+    try:
+        document = load_fixture(args.fixture)
+        event = next(
+            (item for item in document["events"] if item.get("event_id") == args.event_id),
+            None,
+        )
+        if event is None:
+            raise ContractError(f"event {args.event_id!r} is absent from fixture")
+        report = json.loads(args.candidate_report.read_text(encoding="utf-8"))
+        result = score_event(event, report, build_node_ids(document))
+    except (OSError, json.JSONDecodeError, KeyError, ContractError) as error:
+        print(f"REPAIR-Bench scorer error: {error}", file=sys.stderr)
+        return 2
+
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["exact_match"] else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
