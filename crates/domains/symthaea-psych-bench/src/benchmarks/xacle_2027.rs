@@ -187,29 +187,69 @@ pub struct XaclePartitionOverlap {
 #[derive(Debug, Clone, PartialEq)]
 pub enum XacleDatasetError {
     Csv(String),
-    MissingColumn { column: String },
-    EmptyField { row: usize, column: String },
+    MissingColumn {
+        column: String,
+    },
+    EmptyField {
+        row: usize,
+        column: String,
+    },
     DuplicateColumnMapping,
-    DuplicateListenerItem { item_id: String, listener_id: String },
-    DuplicateItem { item_id: String },
-    InconsistentItemMetadata { item_id: String },
-    InconsistentModelName { model_id: String },
-    InvalidListenerScore { row: usize, value: String },
-    ListenerScoreOutOfRange { row: usize, value: u8 },
-    InvalidAverageScore { row: usize, value: String },
-    AverageScoreOutOfRange { row: usize, value: f64 },
+    DuplicateListenerItem {
+        item_id: String,
+        listener_id: String,
+    },
+    DuplicateItem {
+        item_id: String,
+    },
+    InconsistentItemMetadata {
+        item_id: String,
+    },
+    InconsistentModelName {
+        model_id: String,
+    },
+    InvalidListenerScore {
+        row: usize,
+        value: String,
+    },
+    ListenerScoreOutOfRange {
+        row: usize,
+        value: u8,
+    },
+    InvalidAverageScore {
+        row: usize,
+        value: String,
+    },
+    AverageScoreOutOfRange {
+        row: usize,
+        value: f64,
+    },
     EmptyDataset,
     EmptyPredictionSet,
-    ItemSetMismatch { missing: Vec<String>, extra: Vec<String> },
-    MetadataMismatch { item_id: String },
-    AverageMismatch { item_id: String, expected: f64, observed: f64 },
+    ItemSetMismatch {
+        missing: Vec<String>,
+        extra: Vec<String>,
+    },
+    MetadataMismatch {
+        item_id: String,
+    },
+    AverageMismatch {
+        item_id: String,
+        expected: f64,
+        observed: f64,
+    },
     InvalidTolerance(f64),
     WrongPartition {
         expected: XacleDevelopmentPartition,
         actual: XacleDevelopmentPartition,
     },
-    InsufficientItems { expected: usize, actual: usize },
-    UnseenModelOverlap { model_ids: Vec<String> },
+    InsufficientItems {
+        expected: usize,
+        actual: usize,
+    },
+    UnseenModelOverlap {
+        model_ids: Vec<String>,
+    },
 }
 
 impl fmt::Display for XacleDatasetError {
@@ -221,21 +261,39 @@ impl fmt::Display for XacleDatasetError {
                 write!(f, "XACLE CSV row {row} has empty field {column}")
             }
             Self::DuplicateColumnMapping => write!(f, "XACLE CSV column mappings must be distinct"),
-            Self::DuplicateListenerItem { item_id, listener_id } => {
-                write!(f, "duplicate XACLE score for item {item_id} by listener {listener_id}")
+            Self::DuplicateListenerItem {
+                item_id,
+                listener_id,
+            } => {
+                write!(
+                    f,
+                    "duplicate XACLE score for item {item_id} by listener {listener_id}"
+                )
             }
             Self::DuplicateItem { item_id } => write!(f, "duplicate XACLE item {item_id}"),
             Self::InconsistentItemMetadata { item_id } => {
-                write!(f, "XACLE item {item_id} has inconsistent text/model metadata")
+                write!(
+                    f,
+                    "XACLE item {item_id} has inconsistent text/model metadata"
+                )
             }
             Self::InconsistentModelName { model_id } => {
-                write!(f, "XACLE model ID {model_id} maps to more than one model name")
+                write!(
+                    f,
+                    "XACLE model ID {model_id} maps to more than one model name"
+                )
             }
             Self::InvalidListenerScore { row, value } => {
-                write!(f, "XACLE row {row} listener score is not an integer: {value}")
+                write!(
+                    f,
+                    "XACLE row {row} listener score is not an integer: {value}"
+                )
             }
             Self::ListenerScoreOutOfRange { row, value } => {
-                write!(f, "XACLE row {row} listener score {value} is outside 0..=10")
+                write!(
+                    f,
+                    "XACLE row {row} listener score {value} is outside 0..=10"
+                )
             }
             Self::InvalidAverageScore { row, value } => {
                 write!(f, "XACLE row {row} average score is invalid: {value}")
@@ -254,12 +312,19 @@ impl fmt::Display for XacleDatasetError {
             Self::MetadataMismatch { item_id } => {
                 write!(f, "XACLE average metadata mismatch for item {item_id}")
             }
-            Self::AverageMismatch { item_id, expected, observed } => write!(
+            Self::AverageMismatch {
+                item_id,
+                expected,
+                observed,
+            } => write!(
                 f,
                 "XACLE mean score mismatch for item {item_id}: expected {expected}, observed {observed}"
             ),
             Self::InvalidTolerance(value) => {
-                write!(f, "XACLE average tolerance must be finite and non-negative, got {value}")
+                write!(
+                    f,
+                    "XACLE average tolerance must be finite and non-negative, got {value}"
+                )
             }
             Self::WrongPartition { expected, actual } => write!(
                 f,
@@ -267,10 +332,9 @@ impl fmt::Display for XacleDatasetError {
                 expected.as_str(),
                 actual.as_str()
             ),
-            Self::InsufficientItems { expected, actual } => write!(
-                f,
-                "expected {expected} XACLE items, received {actual}"
-            ),
+            Self::InsufficientItems { expected, actual } => {
+                write!(f, "expected {expected} XACLE items, received {actual}")
+            }
             Self::UnseenModelOverlap { model_ids } => write!(
                 f,
                 "XACLE unseen-model evaluation contains {} model IDs present in development",
@@ -303,10 +367,7 @@ fn read_csv<R: Read>(
     Ok((headers, records))
 }
 
-fn header_index(
-    headers: &csv::StringRecord,
-    name: &str,
-) -> Result<usize, XacleDatasetError> {
+fn header_index(headers: &csv::StringRecord, name: &str) -> Result<usize, XacleDatasetError> {
     headers
         .iter()
         .position(|header| header == name)
@@ -363,12 +424,13 @@ pub fn parse_listener_ratings_csv<R: Read>(
         let item_id = required_field(record, indices[0], row, &columns.item_id)?.to_owned();
         let text = required_field(record, indices[1], row, &columns.text)?.to_owned();
         let raw_score = required_field(record, indices[2], row, &columns.score)?;
-        let score = raw_score
-            .parse::<u8>()
-            .map_err(|_| XacleDatasetError::InvalidListenerScore {
-                row,
-                value: raw_score.to_owned(),
-            })?;
+        let score =
+            raw_score
+                .parse::<u8>()
+                .map_err(|_| XacleDatasetError::InvalidListenerScore {
+                    row,
+                    value: raw_score.to_owned(),
+                })?;
         if !(XACLE_SCORE_MIN..=XACLE_SCORE_MAX).contains(&score) {
             return Err(XacleDatasetError::ListenerScoreOutOfRange { row, value: score });
         }
@@ -377,7 +439,10 @@ pub fn parse_listener_ratings_csv<R: Read>(
         let model_name = required_field(record, indices[5], row, &columns.model_name)?.to_owned();
 
         if !seen.insert((item_id.clone(), listener_id.clone())) {
-            return Err(XacleDatasetError::DuplicateListenerItem { item_id, listener_id });
+            return Err(XacleDatasetError::DuplicateListenerItem {
+                item_id,
+                listener_id,
+            });
         }
         let metadata = (text.clone(), model_id.clone(), model_name.clone());
         if let Some(previous) = item_metadata.get(&item_id) {
@@ -438,12 +503,13 @@ pub fn parse_average_ratings_csv<R: Read>(
         let item_id = required_field(record, indices[0], row, &columns.item_id)?.to_owned();
         let text = required_field(record, indices[1], row, &columns.text)?.to_owned();
         let raw_score = required_field(record, indices[2], row, &columns.average_score)?;
-        let average_score = raw_score
-            .parse::<f64>()
-            .map_err(|_| XacleDatasetError::InvalidAverageScore {
-                row,
-                value: raw_score.to_owned(),
-            })?;
+        let average_score =
+            raw_score
+                .parse::<f64>()
+                .map_err(|_| XacleDatasetError::InvalidAverageScore {
+                    row,
+                    value: raw_score.to_owned(),
+                })?;
         if !average_score.is_finite() {
             return Err(XacleDatasetError::InvalidAverageScore {
                 row,
@@ -522,10 +588,7 @@ pub fn aggregate_listener_ratings(
             rating.model_id.clone(),
             rating.model_name.clone(),
         ));
-        if entry.0 != rating.text
-            || entry.3 != rating.model_id
-            || entry.4 != rating.model_name
-        {
+        if entry.0 != rating.text || entry.3 != rating.model_id || entry.4 != rating.model_name {
             return Err(XacleDatasetError::InconsistentItemMetadata {
                 item_id: rating.item_id.clone(),
             });
@@ -536,16 +599,16 @@ pub fn aggregate_listener_ratings(
 
     Ok(grouped
         .into_iter()
-        .map(|(item_id, (text, sum, listener_count, model_id, model_name))| {
-            XacleAggregatedRating {
+        .map(
+            |(item_id, (text, sum, listener_count, model_id, model_name))| XacleAggregatedRating {
                 item_id,
                 text,
                 mean_score: sum / listener_count as f64,
                 listener_count,
                 model_id,
                 model_name,
-            }
-        })
+            },
+        )
         .collect())
 }
 
@@ -564,10 +627,14 @@ pub fn reconcile_average_ratings(
         return Err(XacleDatasetError::EmptyDataset);
     }
 
-    let calculated_by_id: HashMap<&str, &XacleAggregatedRating> =
-        calculated.iter().map(|rating| (rating.item_id.as_str(), rating)).collect();
-    let provided_by_id: HashMap<&str, &XacleAverageRating> =
-        provided_averages.iter().map(|rating| (rating.item_id.as_str(), rating)).collect();
+    let calculated_by_id: HashMap<&str, &XacleAggregatedRating> = calculated
+        .iter()
+        .map(|rating| (rating.item_id.as_str(), rating))
+        .collect();
+    let provided_by_id: HashMap<&str, &XacleAverageRating> = provided_averages
+        .iter()
+        .map(|rating| (rating.item_id.as_str(), rating))
+        .collect();
 
     let calculated_ids: BTreeSet<&str> = calculated_by_id.keys().copied().collect();
     let provided_ids: BTreeSet<&str> = provided_by_id.keys().copied().collect();
@@ -632,7 +699,10 @@ pub fn averages_as_alignment_observations(
         return Err(XacleDatasetError::EmptyPredictionSet);
     }
 
-    let average_ids: HashSet<&str> = averages.iter().map(|rating| rating.item_id.as_str()).collect();
+    let average_ids: HashSet<&str> = averages
+        .iter()
+        .map(|rating| rating.item_id.as_str())
+        .collect();
     let prediction_ids: HashSet<&str> = model_predictions.keys().map(String::as_str).collect();
     if average_ids != prediction_ids {
         return Err(XacleDatasetError::ItemSetMismatch {
@@ -677,9 +747,21 @@ pub fn partition_overlap(
     XaclePartitionOverlap {
         left: left.partition,
         right: right.partition,
-        shared_items: left.item_ids.intersection(&right.item_ids).cloned().collect(),
-        shared_listeners: left.listener_ids.intersection(&right.listener_ids).cloned().collect(),
-        shared_models: left.model_ids.intersection(&right.model_ids).cloned().collect(),
+        shared_items: left
+            .item_ids
+            .intersection(&right.item_ids)
+            .cloned()
+            .collect(),
+        shared_listeners: left
+            .listener_ids
+            .intersection(&right.listener_ids)
+            .cloned()
+            .collect(),
+        shared_models: left
+            .model_ids
+            .intersection(&right.model_ids)
+            .cloned()
+            .collect(),
     }
 }
 
@@ -771,11 +853,8 @@ mod tests {
     #[test]
     fn parses_unlabelled_evaluation_items_without_fabricating_targets() {
         let csv = "wave_file_name,text\n04001.wav,A violin plays\n04002.wav,A train approaches\n";
-        let items = parse_evaluation_items_csv(
-            csv.as_bytes(),
-            &suggested_evaluation_columns(),
-        )
-        .unwrap();
+        let items =
+            parse_evaluation_items_csv(csv.as_bytes(), &suggested_evaluation_columns()).unwrap();
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].item_id, "04001.wav");
     }
@@ -784,12 +863,20 @@ mod tests {
     fn duplicate_listener_scores_and_inconsistent_item_metadata_fail_closed() {
         let duplicate = "wave_file_name,text,score,listener_id,model_id,model_name\n00001.wav,A bird,7,L1,M1,Model One\n00001.wav,A bird,8,L1,M1,Model One\n";
         assert!(matches!(
-            parse_listener_ratings_csv(duplicate.as_bytes(), &listener_columns(), XacleDevelopmentPartition::Train),
+            parse_listener_ratings_csv(
+                duplicate.as_bytes(),
+                &listener_columns(),
+                XacleDevelopmentPartition::Train
+            ),
             Err(XacleDatasetError::DuplicateListenerItem { .. })
         ));
         let inconsistent = "wave_file_name,text,score,listener_id,model_id,model_name\n00001.wav,A bird,7,L1,M1,Model One\n00001.wav,A duck,8,L2,M1,Model One\n";
         assert!(matches!(
-            parse_listener_ratings_csv(inconsistent.as_bytes(), &listener_columns(), XacleDevelopmentPartition::Train),
+            parse_listener_ratings_csv(
+                inconsistent.as_bytes(),
+                &listener_columns(),
+                XacleDevelopmentPartition::Train
+            ),
             Err(XacleDatasetError::InconsistentItemMetadata { .. })
         ));
     }
@@ -813,12 +900,9 @@ mod tests {
             XacleDevelopmentPartition::Train,
         )
         .unwrap();
-        let predictions = HashMap::from([
-            ("00001.wav".to_owned(), 0.9),
-            ("00002.wav".to_owned(), 0.4),
-        ]);
-        let observations =
-            averages_as_alignment_observations(&averages, &predictions).unwrap();
+        let predictions =
+            HashMap::from([("00001.wav".to_owned(), 0.9), ("00002.wav".to_owned(), 0.4)]);
+        let observations = averages_as_alignment_observations(&averages, &predictions).unwrap();
         assert_eq!(observations[0].generator_id, "M1");
         assert_eq!(observations[0].human_score, 8.0);
     }
