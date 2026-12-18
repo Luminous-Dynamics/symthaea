@@ -616,3 +616,19 @@ predeclared candidate family. It does not protect against unmodelled
 within-epoch drift. Float-based bisection is a research implementation; formal
 safety use still requires outward-rounded interval arithmetic. Kueffner
 et al.'s MDP-specific ValueTest remains a stronger direct comparator.
+
+## 34. Paired decision-level confidence-sequence experiment
+
+Added \`scripts/decision_value_confidence_sequence_benchmark.py\` and
+\`DECISION_VALUE_CONFIDENCE_SEQUENCE_BENCHMARK.md\`, included in CI with
+artifact upload. It compares point prediction, fixed-time Weissman and
+Dirichlet-mixture confidence-sequence selection on identical sampled rows.
+
+Local reference calculation (300 deterministic paired seeds): point predictor
+had 12/300 false-safe decisions (4.0%); Weissman and mixture-CS selectors each
+had 0/300, with no abstentions. Mean true success was 84.61% (Weissman) and
+84.62% (mixture CS); mean selected LCB was 80.11% vs 79.98%; both used compute
+cost 8. This means the mixture CS has not shown an advantage over Weissman in
+this synthetic decision problem. Both used 300/300 observed family coverage,
+which is not a population coverage proof. CI reproduction and powered
+confirmation remain pending.
