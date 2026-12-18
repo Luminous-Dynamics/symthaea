@@ -533,7 +533,16 @@ mod tests {
 
     #[test]
     fn snapshot_catalog_is_not_called_for_unrequested_or_hard_linked_objects() {
-        let authority = fixture_authority();
+        let calls = Arc::new(AtomicUsize::new(0));
+        let authority = fixture_authority_with_backends(
+            Arc::new(StaticCapabilityLedger),
+            Arc::new(CountingInputSnapshotCatalog {
+                calls: Arc::clone(&calls),
+                response_manifest_sha256: "3".repeat(64),
+                manifest_entry_blake3: "f".repeat(64),
+                verification_receipt_blake3: "a".repeat(64),
+            }),
+        );
         let recipe = fixture_recipe();
         let grant = fixture_grant();
         let context = authority
