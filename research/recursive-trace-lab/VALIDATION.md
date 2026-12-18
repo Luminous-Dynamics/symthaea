@@ -668,3 +668,24 @@ general occupancy bound; prior model-based RL work already uses occupancy-
 weighted transition error. General branching hierarchies require a verified
 state-conditioned reference occupancy upper bound, not the current scalar
 stage product.
+
+## 37. Rare-branch occupancy decision-value benchmark
+
+Added \`scripts/rare_branch_occupancy_decision_benchmark.py\` and
+\`RARE_BRANCH_OCCUPANCY_DECISION_BENCHMARK.md\`, now run in CI for 300 seeds
+with a JSON result artifact. The uniform and occupancy-weighted certified
+selectors use the same objective: minimum compute subject to a deadline
+success LCB >= 0.90, TV risk <= 0.05, and compute <= 8.
+
+Local reference results:
+- uniform TV sum: mean compute 6, mean true deadline success 95.33%, mean
+  selected LCB 91.19%, 0/300 false-safe;
+- occupancy weighted: mean compute 2, mean true deadline success 95.07%,
+  mean selected LCB 92.67%, 0/300 false-safe;
+- point maximum prediction: mean compute 7.98, mean true success 95.41%.
+
+The weighted method selected coarse/coarse in all 300 seeds because the
+branch entry probability is about 1.5%. In this fixture it reduces compute by
+66.7% relative to the uniform certified selector. It is not a SOTA claim or a
+general MDP experiment. General branching models require state-conditioned
+occupancy upper bounds from the full reference kernel.
