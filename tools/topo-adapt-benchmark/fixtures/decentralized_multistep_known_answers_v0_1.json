@@ -234,8 +234,11 @@
             "policy_input_valid": true,
             "robust_viable": false,
             "policy_exhaustion_stage": 1,
-            "service_admissible_at_exhaustion": true
-          }
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [],
+          "synthesis_candidate_cap": 5000
         },
         {
           "id": "one_bit_before_deadline",
@@ -278,8 +281,13 @@
             "robust_viable": true,
             "policy_exhaustion_stage": null,
             "worst_case_total_debit_units": 5,
-            "terminal_remaining_units": 3
-          }
+            "terminal_remaining_units": 3,
+            "synthesis_expected_robust_viable": true
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
         },
         {
           "id": "same_bit_after_deadline",
@@ -321,8 +329,13 @@
             "policy_input_valid": true,
             "robust_viable": false,
             "policy_exhaustion_stage": 1,
-            "service_admissible_at_exhaustion": true
-          }
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
         },
         {
           "id": "delivery_is_not_guaranteed",
@@ -374,8 +387,13 @@
             "policy_input_valid": true,
             "robust_viable": false,
             "policy_exhaustion_stage": 1,
-            "service_admissible_at_exhaustion": true
-          }
+            "service_admissible_at_exhaustion": true,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
         },
         {
           "id": "hidden_world_cheat_rejected",
@@ -412,8 +430,11 @@
           "expected": {
             "policy_input_valid": false,
             "robust_viable": false,
-            "rejection_reason": "forbidden_policy_input:evaluator_only_world_id"
-          }
+            "rejection_reason": "forbidden_policy_input:evaluator_only_world_id",
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [],
+          "synthesis_candidate_cap": 5000
         }
       ]
     },
@@ -638,8 +659,13 @@
             "policy_input_valid": true,
             "robust_viable": false,
             "failure_reason": "protected_reserve_or_budget_breach",
-            "worst_case_total_debit_units": 7
-          }
+            "worst_case_total_debit_units": 7,
+            "synthesis_expected_robust_viable": false
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 5000
         }
       ]
     }
