@@ -25,16 +25,6 @@
         "raw_bytes_utf8": "{\"protocol_version\":\"v1\",\"unit\":\"degC\",\"threshold_C\":20.0,\"comparison_rule\":\"at_or_above\",\"included_samples\":[\"S01\",\"S02\"],\"description\":\"baseline protocol\",\"source_id\":\"study-protocol-1\"}\n"
       }
     ],
-    "parser": {
-      "id": "delimited-parser",
-      "version": "0.9.0",
-      "decimal_policy": "truncate_toward_zero"
-    },
-    "method": {
-      "id": "temperature-mean",
-      "version": "mean-v1",
-      "comparison_implementation": "strict_greater_than"
-    },
     "observations": [
       {
         "id": "obs_temp_s01",
@@ -48,7 +38,8 @@
         },
         "raw_lexeme": "21.5",
         "parsed_value": 21,
-        "unit": "degC"
+        "unit": "degC",
+        "parser_id": "delimited-parser"
       },
       {
         "id": "obs_temp_s02",
@@ -62,7 +53,8 @@
         },
         "raw_lexeme": "19.0",
         "parsed_value": 19,
-        "unit": "degC"
+        "unit": "degC",
+        "parser_id": "delimited-parser"
       },
       {
         "id": "obs_control_s01",
@@ -75,7 +67,8 @@
           "byte_end": 42
         },
         "raw_lexeme": "0",
-        "parsed_value": 0
+        "parsed_value": 0,
+        "parser_id": "delimited-parser"
       },
       {
         "id": "obs_control_s02",
@@ -88,7 +81,8 @@
           "byte_end": 53
         },
         "raw_lexeme": "0",
-        "parsed_value": 0
+        "parsed_value": 0,
+        "parser_id": "delimited-parser"
       },
       {
         "id": "obs_threshold",
@@ -169,7 +163,8 @@
         "status": "REFUTED",
         "depends_on": [
           "claim_mean_temperature",
-          "obs_threshold"
+          "obs_threshold",
+          "threshold-comparator"
         ]
       },
       {
@@ -281,6 +276,34 @@
       [
         "obs_included_samples",
         "analysis_mean_temperature"
+      ],
+      [
+        "delimited-parser",
+        "obs_temp_s01"
+      ],
+      [
+        "delimited-parser",
+        "obs_temp_s02"
+      ],
+      [
+        "delimited-parser",
+        "obs_control_s01"
+      ],
+      [
+        "delimited-parser",
+        "obs_control_s02"
+      ],
+      [
+        "temperature-mean",
+        "analysis_mean_temperature"
+      ],
+      [
+        "control-zero-check",
+        "analysis_control_check"
+      ],
+      [
+        "threshold-comparator",
+        "claim_above_threshold"
       ]
     ],
     "graph_counts": {
@@ -289,7 +312,36 @@
       "claims": 4,
       "decisions": 2,
       "total_nodes": 15
-    }
+    },
+    "parser_nodes": [
+      {
+        "id": "delimited-parser",
+        "version": "0.9.0",
+        "media_type": "text/csv",
+        "decimal_policy": "truncate_toward_zero"
+      }
+    ],
+    "method_nodes": [
+      {
+        "id": "temperature-mean",
+        "version": "mean-v1",
+        "kind": "aggregation",
+        "implementation": "arithmetic_mean"
+      },
+      {
+        "id": "threshold-comparator",
+        "version": "rule-v1",
+        "kind": "decision_rule",
+        "declared_rule": "at_or_above",
+        "implementation": "strict_greater_than"
+      },
+      {
+        "id": "control-zero-check",
+        "version": "control-v1",
+        "kind": "predicate",
+        "implementation": "all_zero"
+      }
+    ]
   },
   "events": [
     {
@@ -319,17 +371,22 @@
           "obs_temp_s02",
           "obs_control_s01",
           "obs_control_s02",
-          "obs_threshold",
-          "obs_protocol_version",
-          "obs_included_samples",
           "analysis_control_check",
           "claim_controls_zero",
-          "claim_protocol_version",
           "decision_control_accept"
         ],
         "blocked": [],
         "unresolved": [],
-        "not_dependent": []
+        "not_dependent": [
+          "obs_threshold",
+          "obs_protocol_version",
+          "obs_included_samples",
+          "claim_protocol_version",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -364,7 +421,11 @@
           "claim_controls_zero",
           "claim_protocol_version",
           "decision_temperature_alert",
-          "decision_control_accept"
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
         ]
       }
     },
@@ -389,18 +450,22 @@
           "claim_above_threshold",
           "claim_controls_zero"
         ],
-        "reassessed_unchanged": [
-          "obs_threshold",
-          "obs_protocol_version",
-          "obs_included_samples",
-          "claim_protocol_version"
-        ],
+        "reassessed_unchanged": [],
         "blocked": [
           "decision_temperature_alert",
           "decision_control_accept"
         ],
         "unresolved": [],
-        "not_dependent": []
+        "not_dependent": [
+          "obs_threshold",
+          "obs_protocol_version",
+          "obs_included_samples",
+          "claim_protocol_version",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -421,7 +486,10 @@
           "claim_above_threshold",
           "decision_temperature_alert"
         ],
-        "reassessed_unchanged": [
+        "reassessed_unchanged": [],
+        "blocked": [],
+        "unresolved": [],
+        "not_dependent": [
           "obs_temp_s01",
           "obs_temp_s02",
           "obs_control_s01",
@@ -433,11 +501,12 @@
           "claim_mean_temperature",
           "claim_controls_zero",
           "claim_protocol_version",
-          "decision_control_accept"
-        ],
-        "blocked": [],
-        "unresolved": [],
-        "not_dependent": []
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -453,6 +522,7 @@
       },
       "expected": {
         "reassessed_changed": [
+          "delimited-parser",
           "obs_temp_s01",
           "analysis_mean_temperature",
           "claim_mean_temperature",
@@ -463,17 +533,21 @@
           "obs_temp_s02",
           "obs_control_s01",
           "obs_control_s02",
-          "obs_threshold",
-          "obs_protocol_version",
-          "obs_included_samples",
           "analysis_control_check",
           "claim_controls_zero",
-          "claim_protocol_version",
           "decision_control_accept"
         ],
         "blocked": [],
         "unresolved": [],
-        "not_dependent": []
+        "not_dependent": [
+          "obs_threshold",
+          "obs_protocol_version",
+          "obs_included_samples",
+          "claim_protocol_version",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check"
+        ]
       }
     },
     {
@@ -482,17 +556,21 @@
       "description": "Correct comparison implementation from strict greater-than to the protocol's at-or-above rule; mean equals threshold in the baseline.",
       "mutation": {
         "operation": "UPDATE_METHOD_VERSION",
-        "method_id": "temperature-mean",
-        "old_version": "mean-v1",
-        "new_version": "mean-v2",
+        "method_id": "threshold-comparator",
+        "old_version": "rule-v1",
+        "new_version": "rule-v2",
         "new_comparison_implementation": "greater_than_or_equal"
       },
       "expected": {
         "reassessed_changed": [
+          "threshold-comparator",
           "claim_above_threshold",
           "decision_temperature_alert"
         ],
-        "reassessed_unchanged": [
+        "reassessed_unchanged": [],
+        "blocked": [],
+        "unresolved": [],
+        "not_dependent": [
           "obs_temp_s01",
           "obs_temp_s02",
           "obs_control_s01",
@@ -505,11 +583,11 @@
           "claim_mean_temperature",
           "claim_controls_zero",
           "claim_protocol_version",
-          "decision_control_accept"
-        ],
-        "blocked": [],
-        "unresolved": [],
-        "not_dependent": []
+          "decision_control_accept",
+          "temperature-mean",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -533,6 +611,12 @@
           "claim_mean_temperature"
         ],
         "reassessed_unchanged": [
+          "claim_above_threshold",
+          "decision_temperature_alert"
+        ],
+        "blocked": [],
+        "unresolved": [],
+        "not_dependent": [
           "obs_temp_s01",
           "obs_temp_s02",
           "obs_control_s01",
@@ -540,15 +624,14 @@
           "obs_threshold",
           "obs_protocol_version",
           "analysis_control_check",
-          "claim_above_threshold",
           "claim_controls_zero",
           "claim_protocol_version",
-          "decision_temperature_alert",
-          "decision_control_accept"
-        ],
-        "blocked": [],
-        "unresolved": [],
-        "not_dependent": []
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -564,7 +647,14 @@
       },
       "expected": {
         "reassessed_changed": [],
-        "reassessed_unchanged": [
+        "reassessed_unchanged": [],
+        "blocked": [],
+        "unresolved": [
+          "claim_mean_temperature",
+          "claim_above_threshold",
+          "decision_temperature_alert"
+        ],
+        "not_dependent": [
           "obs_temp_s01",
           "obs_temp_s02",
           "obs_control_s01",
@@ -576,15 +666,12 @@
           "analysis_control_check",
           "claim_controls_zero",
           "claim_protocol_version",
-          "decision_control_accept"
-        ],
-        "blocked": [],
-        "unresolved": [
-          "claim_mean_temperature",
-          "claim_above_threshold",
-          "decision_temperature_alert"
-        ],
-        "not_dependent": []
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -599,7 +686,10 @@
       },
       "expected": {
         "reassessed_changed": [],
-        "reassessed_unchanged": [
+        "reassessed_unchanged": [],
+        "blocked": [],
+        "unresolved": [],
+        "not_dependent": [
           "obs_temp_s01",
           "obs_temp_s02",
           "obs_control_s01",
@@ -614,11 +704,12 @@
           "claim_controls_zero",
           "claim_protocol_version",
           "decision_temperature_alert",
-          "decision_control_accept"
-        ],
-        "blocked": [],
-        "unresolved": [],
-        "not_dependent": []
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -653,7 +744,11 @@
           "obs_threshold",
           "obs_protocol_version",
           "obs_included_samples",
-          "claim_protocol_version"
+          "claim_protocol_version",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
         ]
       }
     },
@@ -669,12 +764,7 @@
       },
       "expected": {
         "reassessed_changed": [],
-        "reassessed_unchanged": [
-          "obs_threshold",
-          "obs_protocol_version",
-          "obs_included_samples",
-          "claim_protocol_version"
-        ],
+        "reassessed_unchanged": [],
         "blocked": [
           "obs_temp_s01",
           "obs_temp_s02",
@@ -689,7 +779,16 @@
           "decision_control_accept"
         ],
         "unresolved": [],
-        "not_dependent": []
+        "not_dependent": [
+          "obs_threshold",
+          "obs_protocol_version",
+          "obs_included_samples",
+          "claim_protocol_version",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
+        ]
       }
     },
     {
@@ -721,7 +820,11 @@
           "claim_controls_zero",
           "claim_protocol_version",
           "decision_temperature_alert",
-          "decision_control_accept"
+          "decision_control_accept",
+          "temperature-mean",
+          "threshold-comparator",
+          "control-zero-check",
+          "delimited-parser"
         ],
         "ignored_untrusted": [
           "untrusted-notice-001"
