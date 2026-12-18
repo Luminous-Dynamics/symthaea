@@ -650,3 +650,19 @@ lemma research (e.g. Predictable MDP Abstraction, ICML 2023). The candidate RTL
 work is the typed joint-law certificate and confidence-bound reach weights,
 not the generic occupancy inequality. Compare against conventional state/action
 occupancy uncertainty and robust MDP bounds.
+
+### Rare-branch occupancy decision-value evidence
+
+A new paired 300-seed synthetic benchmark selects the minimum-compute plan
+meeting the same certified deadline-success and risk limits under either
+uniform or occupancy-weighted TV composition. The occupancy-aware rule uses
+conservative upper bounds on reference branch-entry probabilities derived
+from simultaneous row confidence radii.
+
+Local results: uniform selector chose balanced/verified at mean compute 6,
+95.33% true deadline success and 91.19% mean LCB; occupancy-weighted selector
+chose coarse/coarse at mean compute 2, 95.07% true success and 92.67% mean
+LCB. Both had zero false-safe decisions in 300 screening seeds. Point
+prediction averaged compute 7.98 and 95.41% success. This is promising but
+synthetic, specific to a rare branch, and does not establish superiority over
+existing occupancy-weighted model-based RL.
