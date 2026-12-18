@@ -26,7 +26,7 @@ The GitHub Actions workflow performs this same export/import bridge after compil
 
 ## Why rational normalization is explicit
 
-Rust stores transition probabilities as binary64 values and its constructor permits row-sum error up to `STOCHASTIC_TOLERANCE`. The shortest-roundtrip decimal representation exactly identifies a decimal that parses back to the same binary64 value, but the corresponding exact decimal rationals may not sum to one. For instance, the round-trip strings for 1/3 and 2/3 sum to 0.9999999999999999.
+Rust stores transition probabilities as binary64 values and its constructor permits row-sum error up to `STOCHASTIC_TOLERANCE`. The shortest-roundtrip decimal representation exactly identifies a decimal that parses back to the same binary64 value, but the corresponding exact decimal rationals may not sum to one. For example, the exact dyadic rationals represented by binary64 approximations to 1/3 and 2/3 do not sum to exactly one in real arithmetic.
 
 The importer therefore constructs a mathematically valid rational kernel by dividing each exact binary64 rational by the exact row total. It reports the correction:
 `half_l1_renormalization_delta = 1/2 * sum_i |p_i - p_i/sum_j p_j|`.
