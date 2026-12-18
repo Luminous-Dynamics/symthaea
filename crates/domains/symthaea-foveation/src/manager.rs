@@ -954,7 +954,7 @@ mod tests {
         };
         let mut mgr = FoveationManager::new(config, 8);
         let source = CaptureSourceIdentity::new("portal-live-test", 44).unwrap();
-        mgr.on_frame_with_source(
+        mgr.on_frame_with_capture(
             FrameBuffer {
                 pixels: vec![128; 64 * 64],
                 width: 64,
@@ -963,7 +963,12 @@ mod tests {
                 frame_id: 123,
                 timestamp_us: 456_000,
             },
-            source.clone(),
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 123,
+                captured_at_us: 456_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
         );
         mgr.on_saliency(&[(0, 0, 0.95, [0.0, 0.0])]);
         mgr.tick(1_000_000);
@@ -979,6 +984,10 @@ mod tests {
         let results = mgr.drain_results();
         assert_eq!(results.len(), 1);
         assert_eq!(results[0].source, source);
+        assert_eq!(
+            results[0].timestamp_origin,
+            CaptureTimestampOrigin::AdapterIngressMonotonic
+        );
         assert_eq!(results[0].source_frame_id, 123);
         assert_eq!(results[0].source_timestamp_us, 456_000);
     }
