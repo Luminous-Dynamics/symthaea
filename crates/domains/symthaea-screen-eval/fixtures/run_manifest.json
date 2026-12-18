@@ -1,0 +1,37 @@
+{
+  "manifest": {
+    "schema_version": "ledb-run-manifest-v1",
+    "run_id": "synthetic-fixture-run-001",
+    "benchmark_name": "LEDB",
+    "benchmark_version": "0.1.0",
+    "dataset_digest": "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+    "evaluator_version": "symthaea-screen-eval-0.1.0",
+    "system_git_sha": "0123456789abcdef0123456789abcdef01234567",
+    "model": {
+      "name": "qwen3-vl:4b",
+      "revision": "synthetic-fixture-revision",
+      "precision": "Q4_K_M",
+      "provider": "ollama_local",
+      "runtime": "ollama-fixture-version",
+      "artifact_digest": null
+    },
+    "hardware": {
+      "cpu_model": "synthetic-fixture-cpu",
+      "ram_bytes": 34359738368,
+      "os_release": "NixOS fixture",
+      "kernel_release": "6.x fixture",
+      "gpu_model": "RTX 2070 Mobile fixture",
+      "gpu_vram_bytes": 8589934592
+    },
+    "input_mode": "multi_source",
+    "seed": 42,
+    "started_at_utc": "2026-12-18T00:00:00Z",
+    "budget": {
+      "max_wall_clock_ms": 600000,
+      "max_tool_calls": 500,
+      "max_model_calls": 20,
+      "max_observation_bytes": 67108864,
+      "max_peak_rss_bytes": 17179869184
+    }
+  }
+}
