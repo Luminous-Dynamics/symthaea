@@ -1,0 +1,91 @@
+name: MEL-HEAR-027 query-directed active listening
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/mel-hear-027-query-directed-active-listening-v0-1/**"
+      - ".github/workflows/mel-hear-027-query-directed-active-listening.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mel-hear-027-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  query-directed-policy:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "MEL_HEAR_027_REVISION=$actual" >> "$GITHUB_ENV"
+
+      - name: Install pinned Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned schema validator
+        run: python -m pip install --disable-pip-version-check -r research/mel-hear-027-query-directed-active-listening-v0-1/requirements-ci.txt
+
+      - name: Run known-answer and mutation tests
+        run: python -m unittest discover -s research/mel-hear-027-query-directed-active-listening-v0-1/tests -v
+
+      - name: Reproduce frozen policy input
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python "$root/generate_fixtures.py" --out "$out"
+          python -c 'import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); assert a == b' \
+            "$out/policy-input-v0.1.json" "$root/fixtures/policy-input-v0.1.json"
+
+      - name: Recompute policy and compare frozen result
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python "$root/policy.py" "$out/policy-input-v0.1.json" --out "$out/policy-report-v0.1.json"
+          python -c 'import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); assert a == b' \
+            "$out/policy-report-v0.1.json" "$root/fixtures/policy-report-v0.1.json"
+
+      - name: Validate committed JSON files
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          python - "$root" <<'PY'
+          import json
+          import sys
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          root = Path(sys.argv[1])
+          for path in sorted((root / "schemas").glob("*.schema.json")):
+              schema = json.loads(path.read_text(encoding="utf-8"))
+              Draft202012Validator.check_schema(schema)
+          for path in sorted((root / "fixtures").glob("*.json")):
+              json.loads(path.read_text(encoding="utf-8"))
+          input_schema = json.loads((root / "schemas/policy-input-v0.1.schema.json").read_text(encoding="utf-8"))
+          report_schema = json.loads((root / "schemas/policy-report-v0.1.schema.json").read_text(encoding="utf-8"))
+          Draft202012Validator(input_schema).validate(json.loads((root / "fixtures/policy-input-v0.1.json").read_text(encoding="utf-8")))
+          Draft202012Validator(report_schema).validate(json.loads((root / "fixtures/policy-report-v0.1.json").read_text(encoding="utf-8")))
+          print("schemas=2; fixtures=2; validation=PASS")
+          PY
