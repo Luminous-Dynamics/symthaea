@@ -9,9 +9,10 @@
 //!
 //! The host supplies (1) the current policy and sandbox at invocation time,
 //! (2) a read-only capability grant, and (3) a qualification authority which
-//! checks evidence authenticity and revocation. Each read is lowered to
-//! ActionIR and executed through SimpleExecutor so existing policy, sandbox
-//! and budget checks remain authoritative.
+//! checks evidence authenticity and revocation. Each read is validated as
+//! ActionIR, then opened relative to a pinned sandbox directory handle using
+//! the platform's qualified no-follow resolver. No pathname-based fallback
+//! is permitted for this skill runtime.
 //!
 //! Important boundary: this adapter accepts only a reference to the canonical
 //! Verified Skill Artifact v1. Artifact signature/lifecycle verification and
@@ -819,37 +820,28 @@ fn read_file_bounded(
             "file exceeds the active skill read budget",
         ));
     }
+    read_stream_bounded(file, max_bytes)
+}
 
+/// Enforce the byte ceiling on the stream itself, independently of file size
+/// metadata. This is testable with streams that continue producing bytes.
+fn read_stream_bounded<R: Read>(
+    reader: R,
+    max_bytes: u64,
+) -> std::io::Result<Vec<u8>> {
     let read_limit = max_bytes.checked_add(1).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "skill read budget overflow",
         )
     })?;
-    let initial_capacity = metadata.len().saturating_add(1).min(read_limit);
-    let initial_capacity = usize::try_from(initial_capacity).map_err(|_| {
-        std::io::Error::new(
-            std::io::ErrorKind::InvalidInput,
-            "skill read budget does not fit in address space",
-        )
-    })?;
-
+    let mut limited = reader.take(read_limit);
     let mut bytes = Vec::new();
-    bytes.try_reserve_exact(initial_capacity).map_err(|error| {
-        std::io::Error::new(
-            std::io::ErrorKind::Other,
-            format!("could not reserve bounded skill read buffer: {error}"),
-        )
-    })?;
-
-    // Take enforces the byte ceiling even if another writer grows the same
-    // inode after metadata was observed. The allocation is bounded by the
-    // configured hard per-file maximum plus one sentinel byte.
-    file.take(read_limit).read_to_end(&mut bytes)?;
+    limited.read_to_end(&mut bytes)?;
     if bytes.len() as u64 > max_bytes {
         return Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "file grew beyond the active skill read budget",
+            "stream exceeded the active skill read budget",
         ));
     }
     Ok(bytes)
@@ -1379,4 +1371,69 @@ mod tests {
         assert!(result.outputs.is_empty());
         assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Rejected);
     }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn openat2_rejects_final_and_intermediate_symlinks_and_traversal() {
+        use std::os::unix::fs::symlink;
+
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_openat2_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        let real_dir = inputs.join("real");
+        std::fs::create_dir_all(&real_dir).unwrap();
+        std::fs::write(inputs.join("real.csv"), b"inside").unwrap();
+        std::fs::write(real_dir.join("data.csv"), b"inside-dir").unwrap();
+
+        // Both links resolve to objects still inside the sandbox. They must
+        // nevertheless be rejected by the no-symlink execution contract.
+        symlink("real.csv", inputs.join("alias.csv")).unwrap();
+        symlink("real", inputs.join("alias-dir")).unwrap();
+
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/alias.csv"))
+            .is_err());
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/alias-dir/data.csv"))
+            .is_err());
+        assert!(sandbox
+            .open_skill_read(Path::new("inputs/../inputs/real.csv"))
+            .is_err());
+
+        let mut opened = sandbox
+            .open_skill_read(Path::new("inputs/real.csv"))
+            .unwrap();
+        let mut bytes = Vec::new();
+        opened.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"inside");
+    }
+
+    #[test]
+    fn bounded_stream_reader_stops_at_budget_plus_one() {
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        struct EndlessReader(Arc<AtomicUsize>);
+        impl Read for EndlessReader {
+            fn read(&mut self, buffer: &mut [u8]) -> std::io::Result<usize> {
+                buffer.fill(b'x');
+                self.0.fetch_add(buffer.len(), Ordering::SeqCst);
+                Ok(buffer.len())
+            }
+        }
+
+        let observed = Arc::new(AtomicUsize::new(0));
+        let result = read_stream_bounded(EndlessReader(observed.clone()), 10);
+        assert!(matches!(
+            result,
+            Err(error) if error.kind() == std::io::ErrorKind::InvalidData
+        ));
+        assert_eq!(observed.load(Ordering::SeqCst), 11);
+    }
+
 }
