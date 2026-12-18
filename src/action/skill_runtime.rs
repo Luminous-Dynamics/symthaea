@@ -1644,11 +1644,17 @@ mod tests {
         let verification_receipt_blake3 =
             blake3::hash(manifest_entry_blake3.as_bytes()).to_hex().to_string();
 
-        Ok(SkillInputSnapshotVerificationV1 {
+        let mut verification = SkillInputSnapshotVerificationV1 {
             snapshot_manifest_sha256: invocation.input_snapshot_manifest_sha256.clone(),
             manifest_entry_blake3,
             verification_receipt_blake3,
-        })
+        };
+        if relative_path == "inputs/wrong-manifest.csv" {
+            // Simulate a syntactically valid host response bound to another
+            // snapshot; the runtime must reject it rather than trust the digest.
+            verification.snapshot_manifest_sha256 = "9".repeat(64);
+        }
+        Ok(verification)
     }
 
     impl QualificationAuthority for TestQualificationAuthority {
@@ -2449,6 +2455,37 @@ mod tests {
         assert!(result.receipt.error.as_deref().unwrap().contains("environment manifest"));
         assert_eq!(result.outputs.len(), 1);
         assert_eq!(result.outputs[0].bytes, b"first");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn host_input_snapshot_rejects_verification_bound_to_wrong_manifest() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_wrong_snapshot_binding_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+        std::fs::write(inputs.join("wrong-manifest.csv"), b"manifest binding mismatch").unwrap();
+
+        let runtime = runtime(true);
+        let skill = runtime
+            .qualify(recipe("inputs/wrong-manifest.csv"), qualification_reference())
+            .unwrap();
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 1);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Rejected);
+        assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_none());
+        assert!(result.outputs.is_empty());
+        assert!(result.receipt.error.as_deref().unwrap().contains("input-snapshot"));
     }
 
     #[cfg(target_os = "linux")]
