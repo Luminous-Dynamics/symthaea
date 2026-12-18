@@ -846,24 +846,59 @@ fn read_file_bounded(
 /// Enforce the byte ceiling on the stream itself, independently of file size
 /// metadata. This is testable with streams that continue producing bytes.
 fn read_stream_bounded<R: Read>(
-    reader: R,
+    mut reader: R,
     max_bytes: u64,
 ) -> std::io::Result<Vec<u8>> {
+    const READ_CHUNK_BYTES: usize = 8 * 1024;
+
     let read_limit = max_bytes.checked_add(1).ok_or_else(|| {
         std::io::Error::new(
             std::io::ErrorKind::InvalidInput,
             "skill read budget overflow",
         )
     })?;
-    let mut limited = reader.take(read_limit);
+    let read_limit = usize::try_from(read_limit).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "skill read budget does not fit in address space",
+        )
+    })?;
+
     let mut bytes = Vec::new();
-    limited.read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > max_bytes {
-        return Err(std::io::Error::new(
-            std::io::ErrorKind::InvalidData,
-            "stream exceeded the active skill read budget",
-        ));
+    let mut buffer = [0_u8; READ_CHUNK_BYTES];
+
+    loop {
+        let remaining = read_limit.saturating_sub(bytes.len());
+        if remaining == 0 {
+            break;
+        }
+        let requested = remaining.min(buffer.len());
+
+        let count = match reader.read(&mut buffer[..requested]) {
+            Ok(0) => break,
+            Ok(count) => count,
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(error) => return Err(error),
+        };
+
+        // Reserve only for bytes actually received. The reader is never asked
+        // for more than the remaining budget plus the one-byte overflow marker.
+        bytes.try_reserve_exact(count).map_err(|error| {
+            std::io::Error::new(
+                std::io::ErrorKind::Other,
+                format!("could not reserve bounded skill read buffer: {error}"),
+            )
+        })?;
+        bytes.extend_from_slice(&buffer[..count]);
+
+        if bytes.len() as u64 > max_bytes {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "stream exceeded the active skill read budget",
+            ));
+        }
     }
+
     Ok(bytes)
 }
 
