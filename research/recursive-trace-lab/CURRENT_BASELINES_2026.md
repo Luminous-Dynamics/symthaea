@@ -524,3 +524,14 @@ Sources:
 - ERQDP: https://proceedings.mlr.press/v337/mirzanejad26a.html
 - Decision-aware robust MDPs: https://doi.org/10.1016/j.cor.2026.107633
 - OGBench: https://seohong.me/projects/ogbench/
+
+### Context-bound certificate validity and drift
+
+The Rust artifact bridge now binds environment configuration digest, data epoch
+and calibration-data digest into the operator-pair identity. This addresses
+accidental stale-receipt reuse across declared environment/calibration changes.
+It is not a drift detector. Unlike ExAbs-JEPA's empirical controller-achievability
+model and robust-MDP uncertainty sets, the current context fields are metadata
+until trusted runtime attestation and ongoing shift monitoring are connected.
+The shift negative control explicitly demonstrates that stationary iid
+confidence bounds do not guarantee safety after unobserved distribution change.
