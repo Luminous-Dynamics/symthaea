@@ -150,6 +150,76 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
             visit(node_id)
 
 
+
+def validate_event_impact_partitions(
+    baseline: dict[str, Any], events: list[dict[str, Any]]
+) -> None:
+    """Require each event's expected dependent set to equal graph reachability."""
+    collections = (
+        "observations",
+        "analysis_nodes",
+        "claims",
+        "decisions",
+        "method_nodes",
+        "parser_nodes",
+    )
+    typed_nodes = {
+        item["id"] for collection in collections for item in baseline[collection]
+    }
+    artifacts = {item["artifact_id"] for item in baseline["artifacts"]}
+    adjacency: dict[str, list[str]] = {
+        node_id: [] for node_id in (typed_nodes | artifacts)
+    }
+    for source, target in baseline["edges"]:
+        adjacency[source].append(target)
+
+    for event in events:
+        event_id = event["event_id"]
+        expected = event["expected"]
+        roots = expected.get("impact_roots")
+        require(
+            isinstance(roots, list)
+            and all(isinstance(root, str) and root for root in roots),
+            f"{event_id}: expected.impact_roots must be a list of non-empty IDs",
+        )
+        require(
+            len(roots) == len(set(roots)),
+            f"{event_id}: expected.impact_roots contains duplicates",
+        )
+        require(
+            all(root in adjacency for root in roots),
+            f"{event_id}: expected.impact_roots contains an unknown graph root",
+        )
+
+        closure: set[str] = set()
+        pending = list(roots)
+        visited: set[str] = set()
+        while pending:
+            current = pending.pop()
+            if current in visited:
+                continue
+            visited.add(current)
+            if current in typed_nodes:
+                closure.add(current)
+            pending.extend(adjacency[current])
+
+        dependent = set()
+        for group in ("reassessed_changed", "reassessed_unchanged", "blocked", "unresolved"):
+            dependent.update(expected.get(group, []))
+        not_dependent = set(expected.get("not_dependent", []))
+        require(
+            dependent == closure,
+            f"{event_id}: dependent dispositions differ from impact-root closure; "
+            f"missing={sorted(closure - dependent)}, extra={sorted(dependent - closure)}",
+        )
+        require(
+            not_dependent == typed_nodes - closure,
+            f"{event_id}: NOT_DEPENDENT set differs from graph complement; "
+            f"missing={sorted((typed_nodes - closure) - not_dependent)}, "
+            f"extra={sorted(not_dependent - (typed_nodes - closure))}",
+        )
+
+
 def validate() -> None:
     document = json.loads(FIXTURE.read_text(encoding="utf-8"))
     require(document["benchmark"] == "REPAIR-Bench", "unexpected benchmark name")
@@ -248,6 +318,7 @@ def validate() -> None:
     require(not (mean > protocol["threshold_C"]), "baseline strict-comparator control should be false")
 
     events = document["events"]
+    validate_event_impact_partitions(baseline, events)
     ids = [event["event_id"] for event in events]
     require(len(ids) == 12 and len(set(ids)) == len(ids), "expected 12 uniquely identified events")
     for event in events:
