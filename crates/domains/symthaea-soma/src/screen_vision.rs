@@ -37,8 +37,8 @@
 
 use serde::{Deserialize, Serialize};
 use symthaea_foveation::{
-    CaptureFrameIdentity, CaptureTimestampOrigin, FoveationConfig, FoveationManager,
-    FoveationResult, FrameBuffer, RoutingStrategy,
+    CaptureFrameIdentity, FoveationConfig, FoveationManager, FoveationResult, FrameBuffer,
+    RoutingStrategy,
 };
 use symthaea_vision_manifold::{VisionConfig, VisionManifold, VisionTelemetry};
 
@@ -475,6 +475,7 @@ fn rgba_to_rgb(frame_rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, St
 #[cfg(test)]
 mod tests {
     use super::*;
+    use symthaea_foveation::CaptureTimestampOrigin;
 
     /// Create a solid-color RGB frame.
     fn solid_frame(width: u32, height: u32, r: u8, g: u8, b: u8) -> Vec<u8> {
