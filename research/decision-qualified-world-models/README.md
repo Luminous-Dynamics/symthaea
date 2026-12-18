@@ -38,11 +38,24 @@ These results motivate the next tests; they do not establish external benchmark 
 | WMI-13 | When is calibration worth its cost? | Prior exact synthetic result |
 | WMI-14 | What is lost by rectangularizing supported dependence? | Prior exact synthetic result |
 | WMI-15A | Does a world model add closed-loop value under controlled stochasticity? | Prior synthetic pilot; provenance recheck required |
-| WMI-15B | Does factorized structure transfer to unseen compositions? | Protocol below |
+| WMI-15B | Does factorized structure transfer to unseen compositions? | Protocol + split-integrity fixture |
 | WMI-15C | Does belief-state qualification help under partial observability? | Protocol below |
 | WMI-15D | Can a model repair itself without unsafe self-promotion? | Protocol below |
 | WMI-16 | How should calibration and independent audit budgets be allocated? | Protocol specified |
 | WMI-17 | Can paired interventions distinguish association, belief and causal-effect competence? | Protocol below |
+
+## WMI-15B split fixture
+
+The deterministic fixture in `scripts/wmi15b_factorial_split.py` generates 16 four-factor compositions. Eight are assigned to training and eight to test by parity. Every individual factor value and every pairwise combination occurs in training, while every test four-way composition is unseen.
+
+Run:
+
+```bash
+python3 research/decision-qualified-world-models/scripts/wmi15b_factorial_split.py --out research/decision-qualified-world-models/results/wmi15b_factorial_split.json
+python3 -m unittest discover -s research/decision-qualified-world-models/tests -v
+```
+
+The local authoring run passed 4/4 tests. This validates split construction only; no world model was trained or evaluated.
 
 ## Core design principles
 
@@ -90,7 +103,7 @@ Use component ablations and fixed-policy / fixed-controller comparisons to separ
 
 ## Reproduction boundary
 
-Prior WMI-12/13/14 results were synthetic research references. WMI-15A is a prior reported pilot whose raw artifacts and exact head must be reattached for independent verification. This folder contains protocols and a research roadmap; it does not claim the experiments described as future work have been run.
+Prior WMI-12/13/14 results were synthetic research references. WMI-15A is a prior reported pilot whose raw artifacts and exact head must be reattached for independent verification. This folder contains protocols and a split-integrity fixture; it does not claim the future model experiments have been run.
 
 ## Related work
 
