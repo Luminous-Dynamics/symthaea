@@ -43,6 +43,15 @@ class MultiStepFixtureTests(unittest.TestCase):
         self.assertTrue(result["robust_viable"])
         self.assertEqual(result["disposition"], "VERIFIED_WITNESS_FOUND")
 
+    def test_synthesized_witness_has_digest_and_verification_receipt(self):
+        rows = verify_document(DOCUMENT)
+        positive = next(row for row in rows if row["protocol"] == "one_bit_before_deadline")
+        self.assertTrue(positive["synthesis_witness"])
+        self.assertEqual(len(positive["synthesis_witness_sha256"]), 64)
+        self.assertTrue(positive["synthesis_verification"]["robust_viable"])
+        self.assertEqual(positive["synthesis_verification"]["worst_case_total_debit_units"], 5)
+        self.assertNotIn("evaluator_only_world_id", json.dumps(positive["synthesis_witness"]))
+
     def test_late_message_does_not_restore_viability(self):
         result = evaluate_protocol(primary_fixture(), protocol("same_bit_after_deadline"))
         self.assertFalse(result["robust_viable"])
