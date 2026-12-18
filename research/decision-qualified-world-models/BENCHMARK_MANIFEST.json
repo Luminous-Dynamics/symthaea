@@ -1,0 +1,18 @@
+{
+  "schema": "dqwm.benchmark_manifest.v1",
+  "date": "2026-12-18",
+  "status": "protocols_only_not_executed",
+  "modules": [
+    {"id":"WMI-15A","status":"prior_synthetic_pilot_requires_artifact_reverification","replicates":30,"rollouts":2160,"tests_reported_passed":11},
+    {"id":"WMI-15B","status":"protocol_specified_not_run","primary":"held_out_compositional_decision_regret"},
+    {"id":"WMI-15C","status":"protocol_specified_not_run","primary":"belief_calibration_and_decision_regret"},
+    {"id":"WMI-15D","status":"protocol_specified_not_run","primary":"false_promotion_and_recovery_regret"},
+    {"id":"WMI-17","status":"protocol_specified_not_run","primary":"paired_intervention_effect_calibration"}
+  ],
+  "claim_policy": {
+    "no_sota_claim_without_official_baselines": true,
+    "no_ci_pass_from_queued_or_skipped": true,
+    "no_cross_domain_claim_from_one_environment_family": true,
+    "report_prediction_and_decision_metrics_separately": true
+  }
+}
