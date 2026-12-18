@@ -65,6 +65,7 @@ struct StoredSourceFrame {
 #[derive(Debug, Clone, Copy)]
 struct SourceProgress {
     source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
     last_sequence: u64,
     last_captured_at_us: u64,
 }
@@ -313,9 +314,11 @@ impl FoveationManager {
 
             if source.source_epoch > progress.source_epoch {
                 progress.source_epoch = source.source_epoch;
+                progress.timestamp_origin = capture.timestamp_origin;
                 progress.last_sequence = frame.frame_id;
                 progress.last_captured_at_us = frame.timestamp_us;
-            } else if frame.frame_id <= progress.last_sequence
+            } else if capture.timestamp_origin != progress.timestamp_origin
+                || frame.frame_id <= progress.last_sequence
                 || frame.timestamp_us < progress.last_captured_at_us
             {
                 self.non_monotonic_source_frames += 1;
@@ -335,6 +338,7 @@ impl FoveationManager {
                 source.source_id.clone(),
                 SourceProgress {
                     source_epoch: source.source_epoch,
+                    timestamp_origin: capture.timestamp_origin,
                     last_sequence: frame.frame_id,
                     last_captured_at_us: frame.timestamp_us,
                 },
@@ -925,6 +929,44 @@ mod tests {
         assert_eq!(mgr.non_monotonic_source_frames(), 0);
         assert_eq!(mgr.latest_frame_key.as_ref().unwrap().source_epoch, 2);
         assert_eq!(mgr.latest_frame_key.as_ref().unwrap().frame_id, 0);
+    }
+
+    #[test]
+    fn timestamp_clock_domain_cannot_change_without_new_epoch() {
+        let mut mgr = default_manager();
+        let source = CaptureSourceIdentity::new("portal-clock-domain", 1).unwrap();
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 10),
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 1,
+                captured_at_us: 10_000,
+                timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+            },
+        );
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 11),
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 2,
+                captured_at_us: 11_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
+        );
+        assert_eq!(mgr.non_monotonic_source_frames(), 1);
+        assert!(mgr.latest_frame_key.is_none());
+
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 12),
+            CaptureFrameIdentity {
+                source: CaptureSourceIdentity::new("portal-clock-domain", 2).unwrap(),
+                sequence: 0,
+                captured_at_us: 1_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
+        );
+        assert_eq!(mgr.non_monotonic_source_frames(), 1);
+        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().source_epoch, 2);
     }
 
     #[test]
