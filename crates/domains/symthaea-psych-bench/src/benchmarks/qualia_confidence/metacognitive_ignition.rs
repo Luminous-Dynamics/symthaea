@@ -491,13 +491,9 @@ fn compute_calibration(trials: &[(f64, bool)], num_bins: usize) -> (f64, f64, f6
 pub struct MetacognitiveIgnitionBenchmark;
 
 fn metric_with_bounds(samples: &[f64], lower: f64, upper: Option<f64>) -> MetricValue {
-    MetricValue::from_samples_with_bounds(
-        samples,
-        crate::registry::MetricBounds { lower, upper },
-    )
-    .expect("theory-probe metric observations must satisfy declared support")
+    MetricValue::from_samples_with_bounds(samples, crate::registry::MetricBounds { lower, upper })
+        .expect("theory-probe metric observations must satisfy declared support")
 }
-
 
 impl PsychBenchmark for MetacognitiveIgnitionBenchmark {
     fn name(&self) -> &str {
@@ -805,7 +801,10 @@ impl PsychBenchmark for MetacognitiveIgnitionBenchmark {
                 .to_string(),
         );
         result.insert("roc_auc", metric_with_bounds(&[roc_auc], 0.0, Some(1.0)));
-        result.insert("hot_input_score_roc_auc", metric_with_bounds(&[roc_auc], 0.0, Some(1.0)));
+        result.insert(
+            "hot_input_score_roc_auc",
+            metric_with_bounds(&[roc_auc], 0.0, Some(1.0)),
+        );
         result.insert(
             "roc_optimal_threshold",
             MetricValue::from_samples(&[roc_optimal_threshold]),
