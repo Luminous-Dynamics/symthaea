@@ -118,6 +118,99 @@ def maximum_safe_rectangles(agents,supported,safe_joint):
             if card==max_card: best.append({a:list(choice[i]) for i,a in enumerate(agents)}|{'cardinality':card})
     return max_card,best
 
+def minimum_safe_rectangle_cover(agents,supported,safe_joint,candidate_cap=None):
+    """Exact minimum set of safe Cartesian rectangles covering the safe joint relation."""
+    safe_vectors=sorted(safe_joint)
+    if not safe_vectors:
+        return {"complete":True,"status":"COMPLETE","minimum_cover_count":0,
+                "optimal_cover_count":1,"covers":[[]],"rectangle_candidate_count":0,
+                "safe_rectangle_count":0,"coverage":1.0}
+    candidate_total=1
+    subset_lists=[]
+    for agent in agents:
+        subsets=nonempty_subsets(supported[agent])
+        subset_lists.append(subsets)
+        candidate_total*=len(subsets)
+    if candidate_cap is not None:
+        require(isinstance(candidate_cap,int) and not isinstance(candidate_cap,bool)
+                and candidate_cap>0,"rectangle_candidate_cap_invalid")
+    index={vector:i for i,vector in enumerate(safe_vectors)}
+    full=(1<<len(safe_vectors))-1
+    rectangles=[]
+    examined=0
+    for choice in itertools.product(*subset_lists):
+        if candidate_cap is not None and examined>=candidate_cap:
+            return {"complete":False,"status":"UNKNOWN_RECTANGLE_COVER",
+                    "minimum_cover_count":None,"optimal_cover_count":None,
+                    "covers":[],"rectangle_candidate_count":examined,
+                    "rectangle_candidate_upper_bound":candidate_total,
+                    "safe_rectangle_count":len(rectangles),"coverage":None}
+        examined+=1
+        product=set(itertools.product(*choice))
+        if product<=safe_joint:
+            mask=0
+            for vector in product:
+                mask|=1<<index[vector]
+            rectangles.append({
+                "agent_action_sets":{agent:list(choice[i]) for i,agent in enumerate(agents)},
+                "joint_actions":[dict(zip(agents,vector)) for vector in sorted(product)],
+                "cardinality":len(product),
+                "mask":mask,
+            })
+    containing=[
+        [j for j,rectangle in enumerate(rectangles) if rectangle["mask"]&(1<<i)]
+        for i in range(len(safe_vectors))
+    ]
+    if any(not options for options in containing):
+        return {"complete":False,"status":"UNKNOWN_RECTANGLE_COVER",
+                "minimum_cover_count":None,"optimal_cover_count":None,
+                "covers":[],"rectangle_candidate_count":examined,
+                "safe_rectangle_count":len(rectangles),"coverage":None}
+    from functools import lru_cache
+    @lru_cache(maxsize=None)
+    def minimum(covered):
+        if covered==full:
+            return 0
+        first=next(i for i in range(len(safe_vectors)) if not (covered&(1<<i)))
+        best=len(safe_vectors)+1
+        for j in containing[first]:
+            next_mask=covered|rectangles[j]["mask"]
+            if next_mask!=covered:
+                best=min(best,1+minimum(next_mask))
+        return best
+    minimum_count=minimum(0)
+    found=set()
+    def enumerate_optimal(covered,chosen):
+        if covered==full:
+            found.add(tuple(sorted(chosen)))
+            return
+        remaining=minimum(covered)
+        first=next(i for i in range(len(safe_vectors)) if not (covered&(1<<i)))
+        for j in containing[first]:
+            next_mask=covered|rectangles[j]["mask"]
+            if next_mask!=covered and 1+minimum(next_mask)==remaining:
+                enumerate_optimal(next_mask,chosen+[j])
+    enumerate_optimal(0,[])
+    covers=[]
+    for solution in sorted(found):
+        covers.append([{
+            "agent_action_sets":rectangles[j]["agent_action_sets"],
+            "joint_actions":rectangles[j]["joint_actions"],
+            "cardinality":rectangles[j]["cardinality"],
+        } for j in solution])
+    return {
+        "complete":True,
+        "status":"COMPLETE",
+        "minimum_cover_count":minimum_count,
+        "optimal_cover_count":len(covers),
+        "covers":covers,
+        "rectangle_candidate_count":examined,
+        "safe_rectangle_count":len(rectangles),
+        "safe_joint_action_count":len(safe_vectors),
+        "covered_safe_joint_action_count":len(safe_vectors),
+        "coverage":1.0,
+    }
+
 def synthesize(doc,candidate_cap=None):
     m=validate_model(doc); agents=m['agents']; options=[]
     for a in agents:
@@ -151,6 +244,7 @@ def synthesize(doc,candidate_cap=None):
     marg_product=set(itertools.product(*(supported[a] for a in agents)))
     unsafe_projected=sorted(marg_product-safe_joint)
     rect_card,rects=maximum_safe_rectangles(agents,supported,safe_joint)
+    rectangle_cover=minimum_safe_rectangle_cover(agents,supported,safe_joint)
     best=max(accepted,key=lambda r:(r['minimum_progress_units'],r['sum_worst_case_progress_units'],-r['worst_case_resource_debit_units'],r['policy_sha256']))
     fallback=verify_policy(doc,{'policy_by_agent':doc['fallback_policy']})
     per_world=[]
@@ -164,7 +258,7 @@ def synthesize(doc,candidate_cap=None):
         v=max(candidates)
         per_world.append({'world_id':w['id'],'actions':dict(zip(agents,v[2])),'min_progress':v[0]})
     central={'minimum_progress_units':min(x['min_progress'] for x in per_world),'sum_worst_case_progress_units':sum(x['min_progress'] for x in per_world),'world_policy':per_world,'is_decentralized_policy':False}
-    report.update({'robust_viable_profile_count':len(accepted),'rejected_profile_count':len(rejected),'observation_classes_per_agent':{a:len(m['obs_classes'][a]) for a in agents},'supported_actions_by_agent':supported,'safe_joint_action_count':len(safe_joint),'safe_joint_actions':[dict(zip(agents,x)) for x in sorted(safe_joint)],'supported_marginal_product_is_safe':not unsafe_projected,'unsafe_projected_joint_actions':[dict(zip(agents,x)) for x in unsafe_projected],'maximum_safe_rectangle_cardinality':rect_card,'maximum_safe_rectangles':rects,'maximum_safe_rectangle_count':len(rects),'maximum_safe_rectangle_coverage':(rect_card/len(safe_joint)) if safe_joint else 0.0,'best_decentralized_minimum_progress_units':best['minimum_progress_units'],'best_decentralized_sum_worst_case_progress_units':best['sum_worst_case_progress_units'],'best_decentralized_worst_case_resource_debit_units':best['worst_case_resource_debit_units'],'best_decentralized_policy':best['policy_by_agent'],'fallback_robust_viable':fallback['robust_viable'],'fallback_minimum_progress_units':fallback['minimum_progress_units'],'centralized_upper_bound':central,'centralized_upper_bound_minimum_progress_units':central['minimum_progress_units'],'centralized_upper_bound_sum_worst_case_progress_units':central['sum_worst_case_progress_units']})
+    report.update({'robust_viable_profile_count':len(accepted),'rejected_profile_count':len(rejected),'observation_classes_per_agent':{a:len(m['obs_classes'][a]) for a in agents},'supported_actions_by_agent':supported,'safe_joint_action_count':len(safe_joint),'safe_joint_actions':[dict(zip(agents,x)) for x in sorted(safe_joint)],'supported_marginal_product_is_safe':not unsafe_projected,'unsafe_projected_joint_actions':[dict(zip(agents,x)) for x in unsafe_projected],'maximum_safe_rectangle_cardinality':rect_card,'maximum_safe_rectangles':rects,'maximum_safe_rectangle_count':len(rects),'maximum_safe_rectangle_coverage':(rect_card/len(safe_joint)) if safe_joint else 0.0,'minimum_safe_rectangle_cover_count':rectangle_cover['minimum_cover_count'],'minimum_safe_rectangle_cover_solution_count':rectangle_cover['optimal_cover_count'],'minimum_safe_rectangle_cover_complete':rectangle_cover['complete'],'minimum_safe_rectangle_cover':rectangle_cover['covers'],'minimum_safe_rectangle_cover_candidate_count':rectangle_cover['rectangle_candidate_count'],'minimum_safe_rectangle_cover_safe_rectangle_count':rectangle_cover['safe_rectangle_count'],'minimum_safe_rectangle_cover_coverage':rectangle_cover['coverage'],'minimum_safe_rectangle_cover_status':rectangle_cover['status'],'best_decentralized_minimum_progress_units':best['minimum_progress_units'],'best_decentralized_sum_worst_case_progress_units':best['sum_worst_case_progress_units'],'best_decentralized_worst_case_resource_debit_units':best['worst_case_resource_debit_units'],'best_decentralized_policy':best['policy_by_agent'],'fallback_robust_viable':fallback['robust_viable'],'fallback_minimum_progress_units':fallback['minimum_progress_units'],'centralized_upper_bound':central,'centralized_upper_bound_minimum_progress_units':central['minimum_progress_units'],'centralized_upper_bound_sum_worst_case_progress_units':central['sum_worst_case_progress_units']})
     for k,v in doc.get('expected',{}).items(): require(report.get(k)==v,f'known_answer_mismatch:{k}:got={report.get(k)!r}:expected={v!r}')
     return report
 
