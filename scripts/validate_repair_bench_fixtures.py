@@ -90,6 +90,11 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
                     isinstance(extra, str) and extra,
                     f"{node_id}.{extra_field} must be a non-empty node ID",
                 )
+                if extra_field == "method_id":
+                    require(
+                        typed_nodes.get(extra) == "method",
+                        f"{node_id}.{extra_field} must reference a declared method node",
+                    )
                 declared = [*declared, extra]
             require(
                 len(declared) == len(set(declared)),
@@ -109,11 +114,16 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
     for observation in baseline["observations"]:
         node_id = observation["id"]
         artifact_id = observation.get("artifact_id")
+        parser_id = observation.get("parser_id")
+        if parser_id is not None:
+            require(
+                isinstance(parser_id, str) and typed_nodes.get(parser_id) == "parser",
+                f"{node_id}.parser_id must reference a declared parser node",
+            )
         require(
             artifact_id in artifacts
             and incoming[node_id] == (
-                {artifact_id}
-                | ({observation["parser_id"]} if observation.get("parser_id") else set())
+                {artifact_id} | ({parser_id} if parser_id else set())
             ),
             f"{node_id} incoming artifact/parser edges differ from declared identities",
         )
