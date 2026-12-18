@@ -24,6 +24,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         clock_id: "demo-clock-v1",
         clock_unit: "tick",
         clock_origin: "episode_start_monotonic",
+        environment_id: "sim-world-layout-01",
+        environment_digest: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        data_epoch: "calibration-epoch-2026-12-18-a",
+        calibration_data_digest: "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         target_state_indices: &[2],
     };
 
