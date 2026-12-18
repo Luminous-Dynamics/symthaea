@@ -1,0 +1,46 @@
+{
+  "schema_version": "mel-hear-027-golden-assertions-v0.1",
+  "expected_case_count": 7,
+  "cases": {
+    "query-misalignment": {
+      "policy_status": "selected",
+      "selected_action_id": "direct-pitch-probe",
+      "generic_entropy_action_id": "separator-source-classification",
+      "actions": {
+        "separator-source-classification": {
+          "latent_entropy_reduction_bits": 2.0,
+          "decision_evsi": 0.0
+        },
+        "direct-pitch-probe": {
+          "latent_entropy_reduction_bits": 1.0,
+          "decision_evsi": 0.5,
+          "resolution_probability": 1.0
+        }
+      }
+    },
+    "robust-query-misalignment": {
+      "policy_status": "selected",
+      "selected_action_id": "robust-direct-pitch-probe"
+    },
+    "already-identified": {
+      "policy_status": "already_identified",
+      "selected_action_id": null
+    },
+    "incomplete-candidate-singleton": {
+      "policy_status": "unresolved",
+      "selected_action_id": null
+    },
+    "no-feasible-action": {
+      "policy_status": "no_action",
+      "selected_action_id": null
+    },
+    "history-mismatch": {
+      "policy_status": "no_action",
+      "selected_action_id": null
+    },
+    "not-estimable": {
+      "policy_status": "not_estimable",
+      "selected_action_id": null
+    }
+  }
+}
