@@ -39,7 +39,7 @@ Action records bind query, exact history, audio bytes, model class, implementati
 
 ## Frozen fixture result
 
-The committed input and report JSON files are deterministic synthetic known-answer assets. The current result contains seven cases:
+The seven-case input is regenerated deterministically and pinned by the SHA-256 manifest in fixtures/policy-input-v0.1.sha256. The report is recomputed and checked against compact, committed assertions in fixtures/golden-assertions-v0.1.json rather than a manually copied output snapshot. The current scenarios contain:
 
 - 2 selected measurement plans (one probabilistic, one robust);
 - 1 already-identified query with zero measurement cost;
@@ -58,7 +58,7 @@ These are exact synthetic calculations, not human listening results, real record
     python policy.py /tmp/mel-hear-027-generated/policy-input-v0.1.json --out /tmp/mel-hear-027-report.json
     python -m unittest discover -s tests -v
 
-The exact-head GitHub workflow repeats the tests, regenerates and compares the input fixture, validates both committed Draft 2020-12 schemas and checks the generated report against the frozen result.
+The exact-head GitHub workflow repeats the tests, regenerates the input and verifies its SHA-256, recomputes the report, checks every golden assertion, and validates the generated input and report against both Draft 2020-12 schemas.
 
 ## Out of scope / next qualification gates
 
