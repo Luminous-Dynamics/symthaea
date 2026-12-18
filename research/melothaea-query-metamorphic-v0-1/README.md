@@ -29,7 +29,7 @@ A generic same/different judgment collapses these cases and can reward the wrong
 | Material masked by noise / missing reference | Pitch identity | Not estimable |
 | Sham/no-op | Pitch presence | Invariant |
 
-The finite fixtures are semantic known answers. They do not show that any model actually hears those facts in PCM.
+The evaluator also composes mapping paths in order and includes cancellation/involution tests (pitch-class +5 then +7; reciprocal tempo scales; stereo swap twice) plus a non-commuting scale/shift control. The finite fixtures are semantic known answers. They do not show that any model actually hears those facts in PCM.
 
 ## Evidence and scope binding
 
