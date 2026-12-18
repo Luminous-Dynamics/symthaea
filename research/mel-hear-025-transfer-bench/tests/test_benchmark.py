@@ -42,7 +42,7 @@ class MelHear025Tests(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = tempfile.TemporaryDirectory()
         self.root = Path(self.tmp.name)
-        self.manifest = generate(self.root)
+        self.manifest = generate(self.root, include_multitarget=True)
         self.run = run_for(self.manifest, self.root)
 
     def tearDown(self) -> None:
@@ -51,7 +51,7 @@ class MelHear025Tests(unittest.TestCase):
     def test_corpus_generation_is_deterministic(self) -> None:
         first = self.manifest["manifest_sha256"]
         with tempfile.TemporaryDirectory() as other:
-            second = generate(Path(other))["manifest_sha256"]
+            second = generate(Path(other), include_multitarget=True)["manifest_sha256"]
         self.assertEqual(first, second)
 
     def test_oracle_path_is_exact_on_fixture_decisions(self) -> None:
