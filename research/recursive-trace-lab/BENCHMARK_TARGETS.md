@@ -678,3 +678,29 @@ false-safe choices and zero for either certificate method; the two certificate
 methods had nearly identical compute and true success, while the mixture CS
 had a slightly looser mean LCB. These are screening values pending CI
 reproduction and a larger powered confirmation.
+
+## 24. Runtime transition-law drift monitoring
+
+Added \`scripts/anytime_categorical_drift_monitor.py\` and
+\`ANYTIME_CATEGORICAL_DRIFT_MONITOR.md\`. The monitor compares a fixed baseline
+calibration TV confidence ball with an anytime live confidence sequence. It
+alarms when their centers are farther apart than the sum of their certified
+radii; an empty confidence set forces abstention.
+
+Allocate half the family alpha to the baseline and half to the live CS, then
+Bonferroni across the predeclared monitored row family. Under a stationary
+categorical row, an alarm can occur only if one of the two confidence sets
+misses the common law. This is a validity argument for the stated iid-row
+model, not an all-purpose change-point theorem.
+
+The paired 100-seed screening run should measure false alarms at zero shift
+and detection rate/delay for TV shifts 0.025, 0.05, 0.10 and 0.20. Required
+confirmatory gates:
+- family-wise false alarm no greater than alpha under stationary dynamics;
+- detection power at each target shift with confidence intervals;
+- median/p95 detection delay and missed-drift rate;
+- no false "stable" declaration when the monitor simply lacks sample power;
+- revalidation/abstention behavior following a drift alarm.
+
+Context digest mismatch still invalidates immediately. A matching digest does
+not establish stationarity; this monitor addresses that gap probabilistically.
