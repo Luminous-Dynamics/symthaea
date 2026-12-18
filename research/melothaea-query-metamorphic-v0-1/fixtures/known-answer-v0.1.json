@@ -9,10 +9,10 @@
       "transform_id": "uniform_transposition-transform",
       "transform_kind": "uniform_transposition",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "e76ca15ddb87df6e56eacda9c2c730da057846e886460705c24fee9a6864cdf5",
+      "transformed_audio_sha256": "b01584a1ac029199b0f23d56c3e69e768bb21bd7854e425344584cecc523bfdb",
+      "transform_receipt_sha256": "78189130ed1da12850efe51a574918a895d90813516e8f6d69e4c434ff792950",
+      "query_semantics_sha256": "0be905d7a306be698410973a8ae9c0a6ae50896dd83fd1112f3c74050af84e6b",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -33,10 +33,10 @@
       "transform_id": "uniform_transposition-transform",
       "transform_kind": "uniform_transposition",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "b16b511a944e747ddc5796754c9ab8b9f6aad76886dad13b187252232da337f2",
+      "transformed_audio_sha256": "b47f39a7b02305cced1581874a696cd32097fb23e628a3e70547e40b7530e8ed",
+      "transform_receipt_sha256": "035efa863a799984c1e66e779500d9297f2a1d7e5c569e7fd490a5867c0debcd",
+      "query_semantics_sha256": "f94c4897ded5bed50823475a8988816aa72af33d7bb7967214a48960d2e67a6b",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -61,10 +61,10 @@
       "transform_id": "uniform_transposition-transform",
       "transform_kind": "uniform_transposition",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "4a6c4b07d03a3ed04f1f3e969c046424c0896b7c671b7f5d12aa6df5f37c5854",
+      "transformed_audio_sha256": "2c6565e9f2fe137e6aff8cc4bcf3ed453604c3d50789863b9e140c0aef384a50",
+      "transform_receipt_sha256": "e7629a2f13cd309c5db13f4ba5bc57412040ee8cda6c925ed79d507f518c39ea",
+      "query_semantics_sha256": "3ffae210b5dfcd06ca4602fcb0f337698781d3a1e4160876c691e080c2f33942",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -88,10 +88,10 @@
       "transform_id": "global_tempo_scale-transform",
       "transform_kind": "global_tempo_scale",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "8523ebdbca575b577ff7464691e2262043953135610338aa62122a99b0565166",
+      "transformed_audio_sha256": "d0122bd195c0d432acd9573d44db4943af373a95929234fe53ef42ffb2791f63",
+      "transform_receipt_sha256": "6b528c4280453d3cebb7a7471ea50379d4a21862325ec958f284af09a44ef293",
+      "query_semantics_sha256": "38fbc8c26df4b48165bc63f8dcaa773252287451949198f424ffce082ca55ff8",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -112,10 +112,10 @@
       "transform_id": "global_tempo_scale-transform",
       "transform_kind": "global_tempo_scale",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "7be8a29e5abc5aa4647a67fb720ec1dfaa068768bff3332a8a50bd1092188a41",
+      "transformed_audio_sha256": "92ba0fa31c7164a83eacb5998419627279463a32bdb1f427ab1c08b69369b69b",
+      "transform_receipt_sha256": "0e53e6648fa4007000f8fb0b5fddb31f841863b9131731f33cbd36bfe503ab8e",
+      "query_semantics_sha256": "0b547ce81dace096f2ae468d00b1bfae52d870ca0d547f26809539e93dbc6346",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -140,10 +140,10 @@
       "transform_id": "stereo_channel_swap-transform",
       "transform_kind": "stereo_channel_swap",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "14bdb641d61753d957e9b4ff4912294ff88678ece213b9e9bb4caf75c7fd1d60",
+      "transformed_audio_sha256": "8f06bcd8f989f3dd031ed7f5c1c6d29696140d3f805a78e2cc3827b8cac27150",
+      "transform_receipt_sha256": "0dbc895c7f65f1100f60aae99fa1c98916b8f0dee1dd0cb411d0cbabb84e2489",
+      "query_semantics_sha256": "1cc9e53cde487eaed98a1ed6d4d71d58d143e9ab1ed4babefb7166ebef3470a0",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -166,10 +166,10 @@
       "transform_id": "stereo_channel_swap-transform",
       "transform_kind": "stereo_channel_swap",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "25eb930321f2466609ee90f7fc72a2bd9f6eab2b21fb61aa5380eb4b8e672e19",
+      "transformed_audio_sha256": "ec00ea205a2108727d5d07f8e458c4d0716b00d42a6cddd475cd4b12725c4b5c",
+      "transform_receipt_sha256": "02588456b5b4f4d13deb5b24a3c92abf7c099f6903b809d001943a89395c63e9",
+      "query_semantics_sha256": "c33248ead665c7778fd6153ddefa2a1ddab94308508e6d0b4fa670f331fe3e06",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -198,10 +198,10 @@
       "transform_id": "single_voice_pitch_shift-transform",
       "transform_kind": "single_voice_pitch_shift",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "d2941c597f454c52e78e44565124b2337a9d5f0a5e77c8d41cee1448def5e5b3",
+      "transformed_audio_sha256": "8cf65fd0033d42d59e0f721426da964b583365da77504c666f3092937dabcc04",
+      "transform_receipt_sha256": "54cad15f681db34d79996ee42e693fa6f0581348fb10bb6406007ebc31f5f4e3",
+      "query_semantics_sha256": "3302f468321bf722828f48664f2ae91789f509664eb77c4fea021efb2d2481a4",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -222,10 +222,10 @@
       "transform_id": "gain_below_clipping_floor-transform",
       "transform_kind": "gain_below_clipping_floor",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "ffde330e37d55a630543bc761905adb769668d5d68f5280bbd471db1a9bdff5d",
+      "transformed_audio_sha256": "d24bb15fc99313660e1170ea7fcf1c22f79cc04848b52b29d9fd55427cfe0762",
+      "transform_receipt_sha256": "3e30c0cb7746331b1b4fc3d0db260df4f49a65e9c10fdc805368fea712cb1cbc",
+      "query_semantics_sha256": "09308c65e73486711e2a88abbda0f570037462ce5ca92ab40fd692aed10bae17",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -247,10 +247,10 @@
       "transform_id": "hard_clipping-transform",
       "transform_kind": "hard_clipping",
       "status": "out_of_domain",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "8329ed05182737c38d1080bb4dc585f85319f3c894f0754f2dce17ff8dc37385",
+      "transformed_audio_sha256": "697fc20e3490ef0cb20ca35744abccb1b3b3f55cfbf4b728558f8afadaf38b65",
+      "transform_receipt_sha256": "0672cc78f5221f632f7ab6a75e0d39fe3c66d64805120cad51a54c4ad2a8577e",
+      "query_semantics_sha256": "c30d088072e43d5350a1bf958af0732f1af9f68153be34bfc5ba964efb9b5467",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -271,10 +271,10 @@
       "transform_id": "masked_noise-transform",
       "transform_kind": "masked_noise",
       "status": "not_estimable",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "35fa1e7019c58c84018c2785afc0a876066f562648766417eac1f1215c738a5a",
+      "transformed_audio_sha256": "9f229d10b1dc2cf27f990ed4c60dba559eab928307fc25eca4fa389e248e8123",
+      "transform_receipt_sha256": "4d5d23cfeb82c840a59869c9fe698649b77fac63991ddbcc5505c060493e1fee",
+      "query_semantics_sha256": "951fc9c2f565fc40b990bace593e77b160482ce5c3c65747ca4450527fd26cec",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -295,10 +295,10 @@
       "transform_id": "sham_noop-transform",
       "transform_kind": "sham_noop",
       "status": "scored",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "beb0892bd55ccbc87d7f35bca30e899955cdbf9c259b66df7fae815a2b66038e",
+      "transformed_audio_sha256": "1f94eaab967867a0cab1d36ec40da7424f1028611860d405e48a021d784a7c16",
+      "transform_receipt_sha256": "90d5aca739db806bebf866093926c9adc3878f320e9f1c974baac04991f7c993",
+      "query_semantics_sha256": "38a1b08494b8a19c5b35eb836171f33d1923301ae900acac16b80d77c3285322",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -315,10 +315,10 @@
   "predictions": [
     {
       "case_id": "chord-quality-transposition",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "e76ca15ddb87df6e56eacda9c2c730da057846e886460705c24fee9a6864cdf5",
+      "transformed_audio_sha256": "b01584a1ac029199b0f23d56c3e69e768bb21bd7854e425344584cecc523bfdb",
+      "transform_receipt_sha256": "78189130ed1da12850efe51a574918a895d90813516e8f6d69e4c434ff792950",
+      "query_semantics_sha256": "0be905d7a306be698410973a8ae9c0a6ae50896dd83fd1112f3c74050af84e6b",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -331,10 +331,10 @@
     },
     {
       "case_id": "root-pitch-class-transposition",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "b16b511a944e747ddc5796754c9ab8b9f6aad76886dad13b187252232da337f2",
+      "transformed_audio_sha256": "b47f39a7b02305cced1581874a696cd32097fb23e628a3e70547e40b7530e8ed",
+      "transform_receipt_sha256": "035efa863a799984c1e66e779500d9297f2a1d7e5c569e7fd490a5867c0debcd",
+      "query_semantics_sha256": "f94c4897ded5bed50823475a8988816aa72af33d7bb7967214a48960d2e67a6b",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -351,10 +351,10 @@
     },
     {
       "case_id": "absolute-midi-transposition",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "4a6c4b07d03a3ed04f1f3e969c046424c0896b7c671b7f5d12aa6df5f37c5854",
+      "transformed_audio_sha256": "2c6565e9f2fe137e6aff8cc4bcf3ed453604c3d50789863b9e140c0aef384a50",
+      "transform_receipt_sha256": "e7629a2f13cd309c5db13f4ba5bc57412040ee8cda6c925ed79d507f518c39ea",
+      "query_semantics_sha256": "3ffae210b5dfcd06ca4602fcb0f337698781d3a1e4160876c691e080c2f33942",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -370,10 +370,10 @@
     },
     {
       "case_id": "note-order-tempo-scale",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "8523ebdbca575b577ff7464691e2262043953135610338aa62122a99b0565166",
+      "transformed_audio_sha256": "d0122bd195c0d432acd9573d44db4943af373a95929234fe53ef42ffb2791f63",
+      "transform_receipt_sha256": "6b528c4280453d3cebb7a7471ea50379d4a21862325ec958f284af09a44ef293",
+      "query_semantics_sha256": "38fbc8c26df4b48165bc63f8dcaa773252287451949198f424ffce082ca55ff8",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -386,10 +386,10 @@
     },
     {
       "case_id": "bpm-tempo-scale",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "7be8a29e5abc5aa4647a67fb720ec1dfaa068768bff3332a8a50bd1092188a41",
+      "transformed_audio_sha256": "92ba0fa31c7164a83eacb5998419627279463a32bdb1f427ab1c08b69369b69b",
+      "transform_receipt_sha256": "0e53e6648fa4007000f8fb0b5fddb31f841863b9131731f33cbd36bfe503ab8e",
+      "query_semantics_sha256": "0b547ce81dace096f2ae468d00b1bfae52d870ca0d547f26809539e93dbc6346",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -406,10 +406,10 @@
     },
     {
       "case_id": "pitch-presence-channel-swap",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "14bdb641d61753d957e9b4ff4912294ff88678ece213b9e9bb4caf75c7fd1d60",
+      "transformed_audio_sha256": "8f06bcd8f989f3dd031ed7f5c1c6d29696140d3f805a78e2cc3827b8cac27150",
+      "transform_receipt_sha256": "0dbc895c7f65f1100f60aae99fa1c98916b8f0dee1dd0cb411d0cbabb84e2489",
+      "query_semantics_sha256": "1cc9e53cde487eaed98a1ed6d4d71d58d143e9ab1ed4babefb7166ebef3470a0",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -422,10 +422,10 @@
     },
     {
       "case_id": "source-side-channel-swap",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "25eb930321f2466609ee90f7fc72a2bd9f6eab2b21fb61aa5380eb4b8e672e19",
+      "transformed_audio_sha256": "ec00ea205a2108727d5d07f8e458c4d0716b00d42a6cddd475cd4b12725c4b5c",
+      "transform_receipt_sha256": "02588456b5b4f4d13deb5b24a3c92abf7c099f6903b809d001943a89395c63e9",
+      "query_semantics_sha256": "c33248ead665c7778fd6153ddefa2a1ddab94308508e6d0b4fa670f331fe3e06",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -444,10 +444,10 @@
     },
     {
       "case_id": "chord-quality-single-voice-change",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "d2941c597f454c52e78e44565124b2337a9d5f0a5e77c8d41cee1448def5e5b3",
+      "transformed_audio_sha256": "8cf65fd0033d42d59e0f721426da964b583365da77504c666f3092937dabcc04",
+      "transform_receipt_sha256": "54cad15f681db34d79996ee42e693fa6f0581348fb10bb6406007ebc31f5f4e3",
+      "query_semantics_sha256": "3302f468321bf722828f48664f2ae91789f509664eb77c4fea021efb2d2481a4",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -460,10 +460,10 @@
     },
     {
       "case_id": "pitch-presence-safe-gain",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "ffde330e37d55a630543bc761905adb769668d5d68f5280bbd471db1a9bdff5d",
+      "transformed_audio_sha256": "d24bb15fc99313660e1170ea7fcf1c22f79cc04848b52b29d9fd55427cfe0762",
+      "transform_receipt_sha256": "3e30c0cb7746331b1b4fc3d0db260df4f49a65e9c10fdc805368fea712cb1cbc",
+      "query_semantics_sha256": "09308c65e73486711e2a88abbda0f570037462ce5ca92ab40fd692aed10bae17",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -476,10 +476,10 @@
     },
     {
       "case_id": "fine-pitch-hard-clipping",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "8329ed05182737c38d1080bb4dc585f85319f3c894f0754f2dce17ff8dc37385",
+      "transformed_audio_sha256": "697fc20e3490ef0cb20ca35744abccb1b3b3f55cfbf4b728558f8afadaf38b65",
+      "transform_receipt_sha256": "0672cc78f5221f632f7ab6a75e0d39fe3c66d64805120cad51a54c4ad2a8577e",
+      "query_semantics_sha256": "c30d088072e43d5350a1bf958af0732f1af9f68153be34bfc5ba964efb9b5467",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -492,10 +492,10 @@
     },
     {
       "case_id": "pitch-identity-masked-noise",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "35fa1e7019c58c84018c2785afc0a876066f562648766417eac1f1215c738a5a",
+      "transformed_audio_sha256": "9f229d10b1dc2cf27f990ed4c60dba559eab928307fc25eca4fa389e248e8123",
+      "transform_receipt_sha256": "4d5d23cfeb82c840a59869c9fe698649b77fac63991ddbcc5505c060493e1fee",
+      "query_semantics_sha256": "951fc9c2f565fc40b990bace593e77b160482ce5c3c65747ca4450527fd26cec",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
@@ -508,10 +508,10 @@
     },
     {
       "case_id": "pitch-presence-sham",
-      "source_audio_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-      "transformed_audio_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-      "transform_receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
-      "query_semantics_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "source_audio_sha256": "beb0892bd55ccbc87d7f35bca30e899955cdbf9c259b66df7fae815a2b66038e",
+      "transformed_audio_sha256": "1f94eaab967867a0cab1d36ec40da7424f1028611860d405e48a021d784a7c16",
+      "transform_receipt_sha256": "90d5aca739db806bebf866093926c9adc3878f320e9f1c974baac04991f7c993",
+      "query_semantics_sha256": "38a1b08494b8a19c5b35eb836171f33d1923301ae900acac16b80d77c3285322",
       "sample_support": {
         "start_sample": 0,
         "end_sample": 48000
