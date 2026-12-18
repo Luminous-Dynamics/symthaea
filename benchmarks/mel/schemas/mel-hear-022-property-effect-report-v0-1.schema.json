@@ -1,0 +1,327 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel-hear-022-property-effect-report-v0-1.schema.json",
+  "title": "MEL-HEAR-022 property-effect evaluation report v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "assessment",
+    "report_sha256"
+  ],
+  "properties": {
+    "assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "case_id",
+        "property_id",
+        "expected_effect",
+        "disposition",
+        "reason",
+        "canonical_query_sha256",
+        "intervention_manifest_sha256",
+        "intervention_execution_receipt_sha256",
+        "intervention_validation_report_sha256",
+        "source_window_receipt_sha256",
+        "output_window_receipt_sha256",
+        "source_window_support",
+        "source_window_sample_rate_hz",
+        "source_window_channel_count",
+        "output_window_support",
+        "output_window_sample_rate_hz",
+        "output_window_channel_count",
+        "preregistration_protocol_sha256",
+        "margin_authority_sha256",
+        "measurement_method_id",
+        "measurement_configuration_sha256",
+        "uncertainty_method_sha256",
+        "dependence_design_sha256",
+        "selection_protocol_sha256",
+        "required_confidence_level",
+        "measurement_acquired_at_unix_ms",
+        "evidence_adequacy",
+        "is_preregistered_primary",
+        "observation_count",
+        "effective_sample_size",
+        "independent_work_count",
+        "independent_performer_session_count",
+        "source_estimate",
+        "output_estimate",
+        "observed_delta",
+        "confidence_interval_low",
+        "confidence_interval_high",
+        "confidence_level",
+        "equivalence_margin",
+        "expected_delta",
+        "equivariance_tolerance",
+        "unit",
+        "method_sha256",
+        "calibration_sha256",
+        "source_audio_sha256",
+        "output_audio_sha256",
+        "claim_boundary"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mel-hear-022-property-effect-report-v0.1"
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "property_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "expected_effect": {
+          "enum": [
+            "invariant",
+            "equivariant",
+            "non_invariant",
+            "not_estimable"
+          ]
+        },
+        "disposition": {
+          "enum": [
+            "supported",
+            "contradicted",
+            "ambiguous",
+            "not_estimable",
+            "invalid"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "interval_within_equivalence_bounds",
+            "interval_outside_equivalence_bounds",
+            "interval_crosses_equivalence_boundary",
+            "interval_matches_equivariance_map",
+            "interval_contradicts_equivariance_map",
+            "interval_crosses_equivariance_tolerance",
+            "declared_not_estimable",
+            "evidence_underpowered",
+            "evidence_out_of_domain",
+            "evidence_not_estimable",
+            "evidence_invalid"
+          ]
+        },
+        "canonical_query_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "intervention_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "intervention_execution_receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "intervention_validation_report_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_window_receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "output_window_receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_window_support": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "source_window_sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "source_window_channel_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "output_window_support": {
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "output_window_sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "output_window_channel_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "preregistration_protocol_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "margin_authority_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "measurement_method_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "measurement_configuration_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "uncertainty_method_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "dependence_design_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "selection_protocol_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "required_confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "measurement_acquired_at_unix_ms": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "evidence_adequacy": {
+          "enum": [
+            "sufficient",
+            "underpowered",
+            "out_of_domain",
+            "not_estimable",
+            "invalid"
+          ]
+        },
+        "is_preregistered_primary": {
+          "type": "boolean"
+        },
+        "observation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "effective_sample_size": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "independent_work_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independent_performer_session_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "source_estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "output_estimate": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "observed_delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_interval_low": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_interval_high": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0,
+          "exclusiveMaximum": 1
+        },
+        "equivalence_margin": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "expected_delta": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "equivariance_tolerance": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "calibration_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_audio_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "output_audio_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "claim_boundary": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "report_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  }
+}
