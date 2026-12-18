@@ -296,7 +296,10 @@ mod tests {
     fn provenance_binds_controller_schema_clock_and_target_ids() {
         let kernel = MarkovKernel::new(vec!["s0", "goal"], vec![vec![0.5,0.5],vec![0.0,1.0]])
             .expect("valid kernel");
-        let json = export_kernel_json_with_provenance(&kernel, &[0], &demo_provenance(&[1]))
+        let initial = [0];
+        let targets = [1];
+        let provenance = demo_provenance(&targets);
+        let json = export_kernel_json_with_provenance(&kernel, &initial, &provenance)
             .expect("export succeeds");
         assert!(json.contains("\"controller_digest\""));
         assert!(json.contains("\"state_schema\": \"DemoWorldState.v1\""));
@@ -338,13 +341,15 @@ mod tests {
     fn rejects_invalid_controller_digest_and_target_set() {
         let kernel = MarkovKernel::new(vec!["s0", "goal"], vec![vec![0.5,0.5],vec![0.0,1.0]])
             .expect("valid kernel");
-        let mut provenance = demo_provenance(&[1]);
+        let targets = [1];
+        let mut provenance = demo_provenance(&targets);
         provenance.controller_digest = "not-a-digest";
         assert!(matches!(
             export_kernel_json_with_provenance(&kernel, &[0], &provenance),
             Err(ArtifactExportError::InvalidControllerDigest)
         ));
-        let provenance = demo_provenance(&[]);
+        let no_targets: [usize; 0] = [];
+        let provenance = demo_provenance(&no_targets);
         assert!(matches!(
             export_kernel_json_with_provenance(&kernel, &[0], &provenance),
             Err(ArtifactExportError::EmptyTargetSet)
