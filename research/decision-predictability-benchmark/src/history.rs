@@ -514,10 +514,7 @@ mod tests {
                 HistoryConditionalRow {
                     channel_id: "sensor_1".into(),
                     history_prefix: vec![],
-                    outcomes: vec![
-                        outcome("positive", 0.8, 0.2),
-                        outcome("negative", 0.2, 0.8),
-                    ],
+                    outcomes: vec![outcome("positive", 0.8, 0.2), outcome("negative", 0.2, 0.8)],
                 },
                 HistoryConditionalRow {
                     channel_id: "sensor_2".into(),
