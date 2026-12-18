@@ -57,6 +57,21 @@ class Hct001PlanTests(unittest.TestCase):
     def test_primary_outcome_cannot_be_replaced(self):
         self.rejected(lambda p: p.update(primary_efficacy_outcome="assisted_artifact_quality"), "primary efficacy")
 
+    def test_primary_contrast_cannot_be_replaced(self):
+        self.rejected(lambda p: p.update(primary_contrast="LCI_vs_OPEN_AI"), "primary contrast")
+
+    def test_diversity_noninferiority_requires_separate_power(self):
+        self.rejected(
+            lambda p: p["power_design"].update(diversity_noninferiority_formal_claim_requires_separate_power=False),
+            "separate power",
+        )
+
+    def test_final_sample_size_must_remain_unresolved(self):
+        self.rejected(
+            lambda p: p["power_design"].update(final_sample_size_status="confirmed"),
+            "final sample size must remain unresolved",
+        )
+
     def test_pilot_cannot_authorize_efficacy_claim(self):
         self.rejected(lambda p: p["pilot"].update(efficacy_claim_permitted=True), "pilot must not authorize")
 
