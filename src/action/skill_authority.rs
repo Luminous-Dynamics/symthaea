@@ -291,6 +291,7 @@ fn is_lower_hex_digest(value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::action::skill_runtime::ReadOnlySkillStep;
 
     struct FixedClock(u64);
     impl SkillHostClock for FixedClock {
@@ -299,16 +300,187 @@ mod tests {
         }
     }
 
+    struct StaticContextSource(SkillInvocationV1);
+    impl SkillInvocationContextSource for StaticContextSource {
+        fn resolve(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _grant: &ReadOnlySkillGrant,
+        ) -> Result<SkillInvocationV1, String> {
+            Ok(self.0.clone())
+        }
+    }
+
+    struct StaticArtifactVerifier;
+    impl CanonicalSkillArtifactVerifier for StaticArtifactVerifier {
+        fn verify_canonical_artifact(
+            &self,
+            recipe: &SkillRecipeV1,
+            reference: &SkillQualificationReferenceV1,
+            _now_unix_ms: u64,
+        ) -> Result<VerifiedSkillClaimsV1, String> {
+            Ok(VerifiedSkillClaimsV1 {
+                artifact_sha256: reference.artifact_sha256.clone(),
+                recipe_digest_blake3: recipe.recipe_digest().map_err(|e| e.to_string())?,
+                test_harness_sha256: "b".repeat(64),
+                verifier_id: "independent-verifier".into(),
+                verification_receipt_sha256: "c".repeat(64),
+                qualification_policy_sha256: "d".repeat(64),
+                evaluator_identity: "independent-evaluator".into(),
+            })
+        }
+    }
+
+    struct StaticCapabilityLedger;
+    impl SkillCapabilityGrantLedger for StaticCapabilityLedger {
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            _grant: &ReadOnlySkillGrant,
+            _invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            Ok("e".repeat(64))
+        }
+    }
+
+    struct StaticInputSnapshotCatalog;
+    impl ImmutableSkillInputSnapshotCatalog for StaticInputSnapshotCatalog {
+        fn verify_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            invocation: &SkillInvocationV1,
+            _relative_path: &str,
+            _opened_file: &SkillOpenedFileIdentityV1,
+            _content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            Ok(SkillInputSnapshotVerificationV1 {
+                snapshot_manifest_sha256: invocation.input_snapshot_manifest_sha256.clone(),
+                manifest_entry_blake3: "f".repeat(64),
+                verification_receipt_blake3: "a".repeat(64),
+            })
+        }
+    }
+
+    fn fixture_recipe() -> SkillRecipeV1 {
+        SkillRecipeV1 {
+            schema_version: 1,
+            skill_id: "skill-fixture".into(),
+            purpose: "read one fixture dataset".into(),
+            scope_id: "scope-fixture".into(),
+            dependencies: vec![],
+            steps: vec![ReadOnlySkillStep::ReadFile {
+                path: "inputs/data.csv".into(),
+            }],
+        }
+    }
+
+    fn fixture_grant() -> ReadOnlySkillGrant {
+        ReadOnlySkillGrant {
+            grant_id: "grant-fixture".into(),
+            grant_sha256: "1".repeat(64),
+            scope_id: "scope-fixture".into(),
+            allowed_read_prefixes: vec!["inputs".into()],
+            max_steps: 1,
+            max_file_bytes: 1024,
+            max_total_output_bytes: 1024,
+            minimum_phi_milli: 500,
+        }
+    }
+
+    fn fixture_context() -> SkillInvocationV1 {
+        SkillInvocationV1 {
+            principal_id: "authenticated-principal".into(),
+            scope_id: "scope-fixture".into(),
+            current_dependencies: vec![],
+            environment_manifest_sha256: "2".repeat(64),
+            input_snapshot_manifest_sha256: "3".repeat(64),
+            // This value is intentionally wrong; the composite adapter must
+            // replace it with the trusted clock's value.
+            now_unix_ms: 1,
+            current_phi: 0.9,
+        }
+    }
+
+    fn fixture_authority() -> CompositeSkillQualificationAuthority {
+        CompositeSkillQualificationAuthority::new(
+            Arc::new(FixedClock(42)),
+            Arc::new(StaticContextSource(fixture_context())),
+            Arc::new(StaticArtifactVerifier),
+            Arc::new(StaticCapabilityLedger),
+            Arc::new(StaticInputSnapshotCatalog),
+        )
+    }
+
+    #[test]
+    fn composite_authority_uses_host_clock_and_binds_all_five_services() {
+        let authority = fixture_authority();
+        let recipe = fixture_recipe();
+        let grant = fixture_grant();
+        let reference = SkillQualificationReferenceV1 {
+            artifact_id: "artifact-fixture".into(),
+            artifact_sha256: "4".repeat(64),
+        };
+
+        let context = authority
+            .resolve_invocation_context(&recipe, &grant)
+            .unwrap();
+        assert_eq!(context.now_unix_ms, 42);
+        assert_eq!(authority.current_time_unix_ms().unwrap(), 42);
+        assert_eq!(context.principal_id, "authenticated-principal");
+
+        let claims = authority.verify(&recipe, &reference, 42).unwrap();
+        assert_eq!(claims.artifact_sha256, reference.artifact_sha256);
+        assert_eq!(
+            claims.recipe_digest_blake3,
+            recipe.recipe_digest().unwrap()
+        );
+
+        let grant_receipt = authority
+            .authorize_read_only_grant(&recipe, &reference, &grant, &context)
+            .unwrap();
+        assert_eq!(grant_receipt, "e".repeat(64));
+
+        let snapshot = authority
+            .verify_input_snapshot_entry(
+                &recipe,
+                &context,
+                "inputs/data.csv",
+                &SkillOpenedFileIdentityV1 {
+                    size: 12,
+                    device: Some(1),
+                    inode: Some(2),
+                    link_count: Some(1),
+                    uid: Some(1000),
+                    mode: Some(0o100400),
+                    mtime_seconds: Some(10),
+                    mtime_nanoseconds: Some(0),
+                },
+                &"5".repeat(64),
+            )
+            .unwrap();
+        assert_eq!(
+            snapshot.snapshot_manifest_sha256,
+            context.input_snapshot_manifest_sha256
+        );
+        assert_eq!(snapshot.manifest_entry_blake3, "f".repeat(64));
+        assert_eq!(snapshot.verification_receipt_blake3, "a".repeat(64));
+    }
+
+    #[test]
+    fn composite_authority_rejects_mismatched_recipe_scope() {
+        let authority = fixture_authority();
+        let mut recipe = fixture_recipe();
+        recipe.scope_id = "other-scope".into();
+        assert!(authority
+            .resolve_invocation_context(&recipe, &fixture_grant())
+            .is_err());
+    }
+
     #[test]
     fn digest_validator_rejects_uppercase_and_wrong_length() {
         assert!(is_lower_hex_digest(&"a".repeat(64)));
         assert!(!is_lower_hex_digest(&"A".repeat(64)));
         assert!(!is_lower_hex_digest(&"a".repeat(63)));
-    }
-
-    #[test]
-    fn host_clock_is_a_distinct_authority_service() {
-        let clock = FixedClock(42);
-        assert_eq!(clock.now_unix_ms().unwrap(), 42);
     }
 }
