@@ -483,10 +483,15 @@ fn achieved_evsi(trials: &[DecisionTrialV1]) -> AchievedEvsiMetricsV1 {
             mean_absolute_predicted_achieved_error: None,
         };
     }
+    let mut ordered_trials: Vec<&DecisionTrialV1> = trials.iter().collect();
+    ordered_trials.sort_by(|left, right| {
+        (&left.sample_id, &left.action_id, &left.hypothesis_id)
+            .cmp(&(&right.sample_id, &right.action_id, &right.hypothesis_id))
+    });
     let mut predicted = 0.0f64;
     let mut achieved = 0.0f64;
     let mut absolute_error = 0.0f64;
-    for trial in trials {
+    for trial in ordered_trials {
         let realized = trial.baseline_realized_loss - trial.post_measurement_realized_loss;
         predicted += trial.predicted_evsi;
         achieved += realized;
@@ -509,7 +514,11 @@ pub fn evaluate_likelihood_calibration(
     request: &CalibrationRequestV1,
 ) -> Result<CalibrationReportV1, CalibrationError> {
     validate_request(request)?;
-    let all_rows: Vec<&LikelihoodForecastV1> = request.forecasts.iter().collect();
+    let mut all_rows: Vec<&LikelihoodForecastV1> = request.forecasts.iter().collect();
+    all_rows.sort_by(|left, right| {
+        (&left.sample_id, &left.action_id, &left.hypothesis_id, &left.environment_stratum)
+            .cmp(&(&right.sample_id, &right.action_id, &right.hypothesis_id, &right.environment_stratum))
+    });
     let overall = metrics(&all_rows, request.top_label_ece_bins, 1);
 
     let mut grouped: BTreeMap<CalibrationStratumKeyV1, Vec<&LikelihoodForecastV1>> = BTreeMap::new();
@@ -520,9 +529,12 @@ pub fn evaluate_likelihood_calibration(
             environment_stratum: row.environment_stratum.clone(),
         }).or_default().push(row);
     }
-    let strata = grouped.into_iter().map(|(key, rows)| CalibrationStratumV1 {
-        key,
-        metrics: metrics(&rows, request.top_label_ece_bins, request.minimum_stratum_samples),
+    let strata = grouped.into_iter().map(|(key, mut rows)| {
+        rows.sort_by(|left, right| left.sample_id.cmp(&right.sample_id));
+        CalibrationStratumV1 {
+            key,
+            metrics: metrics(&rows, request.top_label_ece_bins, request.minimum_stratum_samples),
+        }
     }).collect();
 
     Ok(CalibrationReportV1 {
