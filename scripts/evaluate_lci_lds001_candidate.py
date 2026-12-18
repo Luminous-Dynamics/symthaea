@@ -152,7 +152,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
     raw_cistern = candidate.get("cistern")
     raw_drainage = candidate.get("drainage")
     raw_additional_costs = candidate.get("additional_costs")
-    raw_additional_maintenance = candidate.get("additional_maintenance_hours_month", 0)
+    raw_additional_maintenance = candidate.get("additional_maintenance_hours_month")
 
     if not isinstance(raw_modules, list):
         errors.append("planting_modules must be an array")
@@ -166,6 +166,8 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         errors.append("drainage must be an object")
     if not isinstance(raw_additional_costs, list):
         errors.append("additional_costs must be an explicitly supplied array")
+    if raw_additional_maintenance is None:
+        errors.append("additional_maintenance_hours_month must be explicitly supplied (use 0 when none)")
     if errors:
         return _receipt(candidate_id, "INVALID_INPUT", checks, validation_errors=errors)
 
@@ -203,8 +205,17 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         if not isinstance(item.get("id"), str) or not item.get("id"):
             errors.append(f"{path}.id: expected non-empty string")
         rect = _rect(item.get("bbox_xyxy"), f"{path}.bbox_xyxy", errors)
+        raw_supports = item.get("support_points_xy")
+        if not isinstance(raw_supports, list) or len(raw_supports) != 4:
+            errors.append(f"{path}.support_points_xy: exactly four support points are required")
+            raw_supports = []
+        supports = []
+        for support_index, raw_point in enumerate(raw_supports):
+            point = _point(raw_point, f"{path}.support_points_xy[{support_index}]", errors)
+            if point is not None:
+                supports.append(point)
         if rect is not None:
-            shades.append({"id": item.get("id"), "pad_id": pad_id, "rect": rect})
+            shades.append({"id": item.get("id"), "pad_id": pad_id, "rect": rect, "supports": supports})
 
     raw_seating = raw_rest.get("seating")
     raw_turning = raw_rest.get("turning_circles")
@@ -376,6 +387,22 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         actual_height = shade["rect"][3] - shade["rect"][1]
         if abs(actual_width - expected_shade_width) > 1e-6 or abs(actual_height - expected_shade_height) > 1e-6:
             shade_errors.append({"pad": shade["pad_id"], "reason": "shade_module_dimensions_do_not_match_fixture"})
+        if len(shade["supports"]) != 4 or len({(p[0], p[1]) for p in shade["supports"]}) != 4:
+            shade_errors.append({"pad": shade["pad_id"], "reason": "shade_support_points_must_be_four_distinct_points"})
+        radius = next(float(p["turning_circle_diameter_m"]) / 2 for p in fixed["rest_pads"] if p["id"] == shade["pad_id"])
+        center = turning.get(shade["pad_id"])
+        for support in shade["supports"]:
+            if not _point_in_rect(support, shade["rect"]):
+                shade_errors.append({"pad": shade["pad_id"], "reason": "support_outside_shade_footprint"})
+            if not _point_in_rect(support, pad):
+                shade_errors.append({"pad": shade["pad_id"], "reason": "support_outside_rest_pad"})
+            if center is not None:
+                dx = support[0] - center[0]
+                dy = support[1] - center[1]
+                if dx * dx + dy * dy < radius * radius - 1e-9:
+                    shade_errors.append({"pad": shade["pad_id"], "reason": "support_inside_turning_circle"})
+            if any(_point_in_rect(support, seat["rect"]) for seat in seats if seat["pad_id"] == shade["pad_id"]):
+                shade_errors.append({"pad": shade["pad_id"], "reason": "support_inside_seating_footprint"})
         shade_area_by_pad[shade["pad_id"]] += _intersection_area(shade["rect"], pad)
     for index, first in enumerate(shades):
         for second in shades[index + 1:]:
