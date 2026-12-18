@@ -568,7 +568,10 @@ where
         &self,
         visible: &[usize],
         horizon: usize,
-    ) -> Result<ReturnTimeDistribution, TraceError> {
+    ) -> Result<ReturnTimeDistribution, TraceError>
+    where
+        S: Clone,
+    {
         if horizon == 0 {
             return Err(TraceError::EmptyHorizon);
         }
