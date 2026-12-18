@@ -254,7 +254,7 @@ impl ScreenVisionBridge {
             .ok_or_else(|| "screen frame dimensions overflow".to_string())?;
         if width == 0 || height == 0 || frame_rgb.len() != expected_len {
             return Err(format!(
-                "screen frame layout mismatch: got {} bytes for {}x{} RGB (expected {})",
+                "frame_rgb length/layout mismatch: got {} bytes for {}x{} RGB (expected {})",
                 frame_rgb.len(), width, height, expected_len
             ));
         }
@@ -338,7 +338,12 @@ impl ScreenVisionBridge {
             self.foveation.on_saliency(&saliency_tuples);
 
             // Tick the foveation manager to dispatch/collect
-            self.foveation.tick(capture.captured_at_us);
+            // Cooldown uses the bridge's local monotonic processing clock,
+            // not the source-local capture timestamp (which may reset when a
+            // capture session epoch changes).
+            let scheduler_now_us =
+                (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64;
+            self.foveation.tick(scheduler_now_us);
         }
 
         // Step 5: Build the scene HV from the manifold state
