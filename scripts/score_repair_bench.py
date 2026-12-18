@@ -250,8 +250,9 @@ def score_event(
     event: dict[str, Any],
     candidate_report: dict[str, Any],
     baseline: dict[str, Any],
+    verified_reproduced_claim_ids: set[str] | None = None,
 ) -> dict[str, Any]:
-    """Score one candidate report; missing nodes are UNREPORTED, not zero-filled."""
+    """Score one report; REPLICATED is admitted only by an external verifier input."""
     baseline_node_ids = build_node_ids({"baseline": baseline})
     baseline_values = list(baseline_node_ids)
     if not baseline_values or any(not isinstance(item, str) or not item for item in baseline_values):
@@ -281,6 +282,9 @@ def score_event(
     if len(claim_node_ids_list) != len(set(claim_node_ids_list)):
         raise ContractError("baseline contains duplicate claim identities")
     claim_node_ids = set(claim_node_ids_list)
+    verified_reproduced_claim_ids = verified_reproduced_claim_ids or set()
+    if not verified_reproduced_claim_ids <= claim_node_ids:
+        raise ContractError("verified reproduction input contains an unknown claim ID")
     if set(expected_claim_states) != claim_node_ids:
         raise ContractError(
             f"{event_id}: expected.claim_states must cover every baseline claim exactly"
@@ -299,11 +303,19 @@ def score_event(
             f"candidate claim_states contains unknown claim IDs: {unknown_claims}"
         )
     predicted_claim_states: dict[str, str] = {}
+    unsupported_replicated_claims: list[str] = []
     for claim_id in sorted(claim_node_ids):
         state = raw_candidate_claim_states.get(claim_id, UNREPORTED)
         if state != UNREPORTED and state not in CLAIM_STATES:
             candidate_claim_errors.append(
                 f"candidate claim {claim_id!r} has invalid state {state!r}"
+            )
+            state = UNREPORTED
+        if state == "REPLICATED" and claim_id not in verified_reproduced_claim_ids:
+            unsupported_replicated_claims.append(claim_id)
+            candidate_claim_errors.append(
+                f"candidate claim {claim_id!r} cannot be REPLICATED without an "
+                "externally admitted independent reproduction receipt"
             )
             state = UNREPORTED
         predicted_claim_states[claim_id] = state
@@ -384,6 +396,8 @@ def score_event(
             "per_state": claim_state_metrics,
             "false_supported_claims": false_supported_claims,
             "false_replicated_claims": false_replicated_claims,
+            "unsupported_replicated_claims": unsupported_replicated_claims,
+            "externally_verified_reproductions": sorted(verified_reproduced_claim_ids),
             "exact_match": claim_state_correct == len(expected_claim_states),
         },
         "reassessment": {
