@@ -41,19 +41,34 @@ impl CaptureSourceIdentity {
     }
 }
 
+/// Provenance of the monotonic timestamp associated with a captured frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptureTimestampOrigin {
+    /// Timestamp was provided by the capture backend itself.
+    BackendMonotonic,
+    /// Backend exposes pixels only; timestamp was sampled when the adapter received them.
+    AdapterIngressMonotonic,
+    /// Legacy or synthetic frame timing; not evidence of a real capture clock.
+    Synthetic,
+}
+
 /// Identity and timing metadata for one captured frame.
 ///
-/// `sequence` and `captured_at_us` must come from the capture source when
-/// available. The timestamp is monotonic within a source epoch, not wall-clock
-/// time; wall-clock correlation belongs in a separate metadata field.
+/// `sequence` and `captured_at_us` should come from the capture backend when
+/// available. If only ingress time is available, mark it as
+/// `AdapterIngressMonotonic`; do not represent it as display capture time.
+/// The timestamp is monotonic within a source epoch, not wall-clock time.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CaptureFrameIdentity {
     /// Source ID and session epoch that own this frame.
     pub source: CaptureSourceIdentity,
     /// Monotonic frame sequence within the source epoch.
     pub sequence: u64,
-    /// Monotonic capture timestamp in microseconds.
+    /// Monotonic timestamp in microseconds; interpret it using `timestamp_origin`.
     pub captured_at_us: u64,
+    /// Whether the timestamp came from the backend, adapter ingress, or synthetic timing.
+    pub timestamp_origin: CaptureTimestampOrigin,
 }
 
 impl CaptureFrameIdentity {
@@ -62,11 +77,17 @@ impl CaptureFrameIdentity {
         source: CaptureSourceIdentity,
         sequence: u64,
         captured_at_us: u64,
+        timestamp_origin: CaptureTimestampOrigin,
     ) -> Result<Self, &'static str> {
         if source.source_id.trim().is_empty() {
             return Err("capture source ID must not be empty");
         }
-        Ok(Self { source, sequence, captured_at_us })
+        Ok(Self {
+            source,
+            sequence,
+            captured_at_us,
+            timestamp_origin,
+        })
     }
 
     /// Construct clearly marked synthetic metadata for legacy screen-bridge calls.
@@ -75,6 +96,7 @@ impl CaptureFrameIdentity {
             source: CaptureSourceIdentity::legacy_unspecified(),
             sequence,
             captured_at_us,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
         }
     }
 }
@@ -100,6 +122,8 @@ pub struct FoveationRequest {
     pub surprise_value: f32,
     /// Capture source identity, including the source-session epoch.
     pub source: CaptureSourceIdentity,
+    /// Provenance of the source frame's monotonic timestamp.
+    pub timestamp_origin: CaptureTimestampOrigin,
     /// Source frame sequence number for temporal binding.
     pub frame_id: u64,
     /// Timestamp (microseconds) when the saliency was detected.
@@ -128,6 +152,8 @@ pub struct FoveationResult {
     pub grid_col: usize,
     /// Capture source identity copied from the exact input observation.
     pub source: CaptureSourceIdentity,
+    /// Provenance of the source frame's monotonic timestamp.
+    pub timestamp_origin: CaptureTimestampOrigin,
     /// Source frame sequence number (temporal binding anchor).
     pub source_frame_id: u64,
     /// Source timestamp in microseconds (temporal binding anchor).
