@@ -204,6 +204,10 @@ pub trait QualificationAuthority: Send + Sync {
         grant: &ReadOnlySkillGrant,
     ) -> Result<SkillInvocationV1, String>;
 
+    /// Return the current time from the host-owned clock. Qualification
+    /// admission calls this method; no agent/caller timestamp is accepted.
+    fn current_time_unix_ms(&self) -> Result<u64, String>;
+
     /// Verify the canonical artifact at the supplied host-resolved time.
     /// This method is called before every read step, not just once per run.
     fn verify(
@@ -459,11 +463,14 @@ impl ReadOnlySkillRuntime {
         &self,
         recipe: SkillRecipeV1,
         qualification_reference: SkillQualificationReferenceV1,
-        now_unix_ms: u64,
     ) -> Result<QualifiedSkill, SkillAdmissionError> {
         recipe.validate()?;
         validate_qualification_reference(&qualification_reference)?;
 
+        let now_unix_ms = self
+            .qualification_authority
+            .current_time_unix_ms()
+            .map_err(SkillAdmissionError::AuthorityRejected)?;
         let verified_claims = self
             .qualification_authority
             .verify(&recipe, &qualification_reference, now_unix_ms)
@@ -1214,6 +1221,14 @@ mod tests {
     }
 
     impl QualificationAuthority for TestQualificationAuthority {
+        fn current_time_unix_ms(&self) -> Result<u64, String> {
+            Ok(self
+                .invocation_override
+                .as_ref()
+                .map(|context| context.now_unix_ms)
+                .unwrap_or_else(|| invocation().now_unix_ms))
+        }
+
         fn resolve_invocation_context(
             &self,
             recipe: &SkillRecipeV1,
@@ -1276,6 +1291,10 @@ mod tests {
     }
 
     impl QualificationAuthority for MutableTestQualificationAuthority {
+        fn current_time_unix_ms(&self) -> Result<u64, String> {
+            Ok(invocation().now_unix_ms)
+        }
+
         fn resolve_invocation_context(
             &self,
             recipe: &SkillRecipeV1,
@@ -1327,6 +1346,10 @@ mod tests {
     }
 
     impl QualificationAuthority for RevokesAfterFirstAuthorization {
+        fn current_time_unix_ms(&self) -> Result<u64, String> {
+            Ok(invocation().now_unix_ms)
+        }
+
         fn resolve_invocation_context(
             &self,
             recipe: &SkillRecipeV1,
@@ -1466,10 +1489,10 @@ mod tests {
         let recipe = recipe("inputs/data.csv");
         let reference = qualification_reference();
         assert!(runtime(true)
-            .qualify(recipe.clone(), reference.clone(), 100)
+            .qualify(recipe.clone(), reference.clone())
             .is_ok());
         assert!(runtime(false)
-            .qualify(recipe.clone(), reference.clone(), 100)
+            .qualify(recipe.clone(), reference.clone())
             .is_err());
 
         let mismatched_authority = ReadOnlySkillRuntime::new(Arc::new(
@@ -1481,7 +1504,7 @@ mod tests {
             },
         ));
         assert!(matches!(
-            mismatched_authority.qualify(recipe, reference, 100),
+            mismatched_authority.qualify(recipe, reference),
             Err(SkillAdmissionError::DigestMismatch { .. })
         ));
     }
@@ -1498,7 +1521,7 @@ mod tests {
             },
         ));
         assert!(matches!(
-            mismatched_authority.qualify(recipe, qualification_reference(), 100),
+            mismatched_authority.qualify(recipe, qualification_reference()),
             Err(SkillAdmissionError::RecipeBindingMismatch { .. })
         ));
     }
@@ -1508,10 +1531,10 @@ mod tests {
         let authority = runtime(true);
         let traversing = recipe("../secret.txt");
         let reference = qualification_reference();
-        assert!(authority.qualify(traversing, reference.clone(), 100).is_err());
+        assert!(authority.qualify(traversing, reference.clone()).is_err());
 
         let absolute = recipe("/etc/passwd");
-        assert!(authority.qualify(absolute, reference, 100).is_err());
+        assert!(authority.qualify(absolute, reference).is_err());
     }
 
     #[test]
@@ -1533,7 +1556,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
         let result = runtime(true).invoke(
             &skill,
@@ -1573,7 +1596,7 @@ mod tests {
         let sandbox = SandboxRoot::new("skill_runtime_scope").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
 
         let mut wrong_scope = invocation();
@@ -1615,7 +1638,7 @@ mod tests {
         let sandbox = SandboxRoot::new("skill_runtime_path_grant").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
         let mut restricted_grant = grant();
         restricted_grant.allowed_read_prefixes = vec!["metadata".into()];
@@ -1635,7 +1658,7 @@ mod tests {
         let sandbox = SandboxRoot::new("skill_runtime_unissued_grant").unwrap();
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
         let mut unissued = grant();
         unissued.grant_id = "agent-invented-grant".into();
@@ -1659,7 +1682,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
         let mut deny_policy = PolicyBundle::restrictive();
         deny_policy.capabilities.filesystem.read_patterns.clear();
@@ -1685,7 +1708,7 @@ mod tests {
         });
         let runtime = ReadOnlySkillRuntime::new(authority);
         let skill = runtime
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
 
         // The same authority instance changes state after admission. The
@@ -1730,7 +1753,7 @@ mod tests {
         });
         let runtime = ReadOnlySkillRuntime::new(authority);
         let skill = runtime
-            .qualify(recipe, qualification_reference(), 100)
+            .qualify(recipe, qualification_reference())
             .unwrap();
 
         let result = runtime.invoke(
@@ -1883,7 +1906,7 @@ mod tests {
 
         let recipe = recipe("inputs/data.csv");
         let skill = runtime(true)
-            .qualify(recipe.clone(), qualification_reference(), 100)
+            .qualify(recipe.clone(), qualification_reference())
             .unwrap();
         let mut small_grant = grant();
         small_grant.max_file_bytes = 10;
