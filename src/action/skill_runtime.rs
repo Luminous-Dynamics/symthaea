@@ -39,6 +39,9 @@ pub const MAX_SKILL_FILE_BYTES: u64 = 64 * 1024 * 1024;
 /// Hard aggregate byte ceiling retained by one invocation.
 pub const MAX_SKILL_TOTAL_OUTPUT_BYTES: u64 = 256 * 1024 * 1024;
 
+/// Maximum number of distinct path prefixes in one host read grant.
+pub const MAX_SKILL_READ_PREFIXES: usize = 64;
+
 /// Versioned, declarative skill recipe.
 ///
 /// Paths are relative to the sandbox root. Recipe fields are deliberately
@@ -191,7 +194,7 @@ pub struct VerifiedSkillClaimsV1 {
 /// relative path and the observed content digest against an immutable,
 /// host-owned manifest. Metadata alone is not an authenticity proof.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SkillSkillOpenedFileIdentityV1V1 {
+pub struct SkillOpenedFileIdentityV1 {
     pub size: u64,
     pub device: Option<u64>,
     pub inode: Option<u64>,
@@ -254,7 +257,7 @@ pub trait QualificationAuthority: Send + Sync {
         recipe: &SkillRecipeV1,
         invocation: &SkillInvocationV1,
         relative_path: &str,
-        opened_file: &SkillSkillOpenedFileIdentityV1V1,
+        opened_file: &SkillOpenedFileIdentityV1,
         content_digest_blake3: &str,
     ) -> Result<SkillInputSnapshotVerificationV1, String>;
 
@@ -1619,6 +1622,9 @@ mod tests {
         opened_file: &SkillOpenedFileIdentityV1,
         content_digest_blake3: &str,
     ) -> Result<SkillInputSnapshotVerificationV1, String> {
+        if relative_path == "inputs/unlisted.csv" {
+            return Err("fixture input snapshot manifest contains no such entry".into());
+        }
         if !is_digest(&invocation.input_snapshot_manifest_sha256)
             || relative_path.trim().is_empty()
             || !is_digest(content_digest_blake3)
@@ -2148,6 +2154,13 @@ mod tests {
             Some(expected_digest.as_str())
         );
         assert_eq!(result.outputs[0].bytes, b"x,y\n1,2\n");
+        assert_eq!(
+            result.receipt.input_snapshot_manifest_sha256,
+            "2".repeat(64)
+        );
+        assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_some());
+        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_sha256.is_some());
+        assert!(result.receipt.input_snapshot_verifications_root_blake3.is_some());
         assert_eq!(result.receipt.steps[0].file_size_at_open, Some(b"x,y\n1,2\n".len() as u64));
         #[cfg(unix)]
         {
@@ -2348,6 +2361,39 @@ mod tests {
         assert_eq!(result.receipt.steps[0].file_link_count, Some(2));
         assert!(result.outputs.is_empty());
         let _ = std::fs::remove_file(outside);
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn host_input_snapshot_rejects_unlisted_file_before_output_is_returned() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_unlisted_snapshot_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+        std::fs::write(inputs.join("unlisted.csv"), b"not in the approved snapshot").unwrap();
+
+        let runtime = runtime(true);
+        let skill = runtime
+            .qualify(recipe("inputs/unlisted.csv"), qualification_reference())
+            .unwrap();
+
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 1);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Rejected);
+        assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_none());
+        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_sha256.is_none());
+        assert!(result.receipt.error.as_deref().unwrap().contains("input snapshot"));
+        assert!(result.outputs.is_empty());
     }
 
     #[cfg(target_os = "linux")]
