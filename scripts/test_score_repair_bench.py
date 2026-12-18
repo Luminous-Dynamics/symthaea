@@ -335,5 +335,21 @@ class RepairBenchScorerTests(unittest.TestCase):
         )
 
 
+    def test_candidate_view_does_not_leak_event_type_description_or_hints(self):
+        event = EVENTS["E01"]
+        view = candidate_event_view(event, BASELINE)
+        self.assertNotEqual(view["event"]["event_id"], event["event_id"])
+        self.assertNotIn("event_type", view["event"])
+        self.assertNotIn("description", view["event"])
+        self.assertNotIn("operation", view["event"]["mutation"])
+        self.assertNotIn("semantic_expectation", view["event"]["mutation"])
+        self.assertNotIn("relation_to_existing", view["event"]["mutation"])
+
+    def test_event_classification_is_not_provided_in_candidate_view(self):
+        view = candidate_event_view(EVENTS["E08"], BASELINE)
+        self.assertNotIn("classification", view["event"])
+        self.assertNotIn("handling", view["event"])
+        self.assertNotIn("expected", view["event"])
+
 if __name__ == "__main__":
     unittest.main()
