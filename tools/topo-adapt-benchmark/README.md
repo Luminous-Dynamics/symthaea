@@ -139,3 +139,24 @@ Run:
 No compile/test result is implied by the presence of authored tests. The exact
 PR head must pass the repository's actual Rust formatting, compilation, tests
 and independent review before promotion.
+
+
+## Two-stage decentralized multi-step protocol verifier (v0.1)
+
+The `multistep` module consumes the finite two-stage local-history fixture:
+
+- each agent's action is selected from its own local history;
+- a message is visible only after declared timely delivery;
+- all listed hidden worlds and delivery traces are checked;
+- message debit is charged on send, including late or dropped messages;
+- cumulative action/resource debit and protected terminal reserve are checked;
+- hidden-world-indexed policy fields are rejected;
+- the positive frozen-policy result includes explicit resource totals.
+
+The crate embeds the fixture at build time and checks its seven frozen-policy known answers:
+
+    cargo test -p topo-adapt-benchmark multistep::
+
+This module is a **fixed-policy verifier**, not the Python reference's policy synthesizer. The synthesis-specific fixture expectation fields are intentionally ignored here. The Rust slice is limited to two agents, two decision stages, one directed message opportunity at stage one and finite delivery traces. It does not yet implement arbitrary horizons, multi-round request/reply, acknowledgement knowledge, arbitrary channel queues, or general decentralized synthesis.
+
+The new module was authored on top of PR #14391's one-decision oracle branch. Ten authored unit tests cover the frozen-policy labels, service-versus-policy-exhaustion distinction, hidden-world leakage, resource reserve, adverse outcome, timestamp, expiry and stage-successor mutations. Exact Rust compilation, formatting and tests remain unverified in this execution environment because `cargo` and `rustc` are unavailable. A skipped PR workflow is not a pass.

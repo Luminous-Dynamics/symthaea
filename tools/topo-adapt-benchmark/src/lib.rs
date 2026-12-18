@@ -574,3 +574,10 @@ pub use viability::{
     StateAction, ViabilityKernel, ViabilityLayer, MAX_ACTIONS, MAX_BUDGET_UNITS,
     MAX_HORIZON_STEPS, MAX_STATES, MAX_TOTAL_OUTCOMES,
 };
+
+mod multistep;
+pub use multistep::{
+    verify_manifest_json as verify_multistep_manifest_json,
+    verify_protocol as verify_multistep_protocol,
+    MultiStepProtocolResult, MULTISTEP_FIXTURE_JSON,
+};
