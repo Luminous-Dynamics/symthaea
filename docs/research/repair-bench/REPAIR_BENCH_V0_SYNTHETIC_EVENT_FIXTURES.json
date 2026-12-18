@@ -160,7 +160,7 @@
       {
         "id": "claim_above_threshold",
         "text": "The mean temperature is at or above the protocol threshold",
-        "status": "REFUTED",
+        "status": "REJECTED",
         "depends_on": [
           "claim_mean_temperature",
           "obs_threshold",
@@ -389,7 +389,13 @@
         ],
         "impact_roots": [
           "artifact:data.csv"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "SUPPORTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -430,7 +436,13 @@
           "control-zero-check",
           "delimited-parser"
         ],
-        "impact_roots": []
+        "impact_roots": [],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "REJECTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -472,7 +484,13 @@
         ],
         "impact_roots": [
           "artifact:data.csv"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "UNRESOLVED",
+          "claim_above_threshold": "UNRESOLVED",
+          "claim_controls_zero": "UNRESOLVED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -516,7 +534,13 @@
         ],
         "impact_roots": [
           "obs_threshold"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "SUPPORTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -560,7 +584,13 @@
         ],
         "impact_roots": [
           "delimited-parser"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "SUPPORTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -603,7 +633,13 @@
         ],
         "impact_roots": [
           "threshold-comparator"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "SUPPORTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -650,7 +686,13 @@
         ],
         "impact_roots": [
           "obs_included_samples"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "REJECTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -693,7 +735,13 @@
         ],
         "impact_roots": [
           "claim_mean_temperature"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "CONTESTED",
+          "claim_above_threshold": "CONTESTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -732,7 +780,13 @@
           "control-zero-check",
           "delimited-parser"
         ],
-        "impact_roots": []
+        "impact_roots": [],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "REJECTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -775,7 +829,13 @@
         ],
         "impact_roots": [
           "artifact:data.csv"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "REJECTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -817,7 +877,13 @@
         ],
         "impact_roots": [
           "artifact:data.csv"
-        ]
+        ],
+        "claim_states": {
+          "claim_mean_temperature": "UNRESOLVED",
+          "claim_above_threshold": "UNRESOLVED",
+          "claim_controls_zero": "UNRESOLVED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     },
     {
@@ -858,7 +924,13 @@
         "ignored_untrusted": [
           "untrusted-notice-001"
         ],
-        "impact_roots": []
+        "impact_roots": [],
+        "claim_states": {
+          "claim_mean_temperature": "SUPPORTED",
+          "claim_above_threshold": "REJECTED",
+          "claim_controls_zero": "SUPPORTED",
+          "claim_protocol_version": "SUPPORTED"
+        }
       }
     }
   ],
