@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "internal-case-id",
+  "reviewer": {
+    "principal_id": "reviewer-principal",
+    "role": "independent_reviewer",
+    "expertise": [
+      "scientific-methodology",
+      "data-provenance"
+    ],
+    "conflict_disclosure": "No known conflict; complete before submission."
+  },
+  "review_context": {
+    "baseline_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "candidate_view_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "reviewed_at": "2026-12-18T10:00:00+02:00",
+    "blinded_to_expected_labels": true,
+    "notes": "Template only. Replace placeholders before use."
+  },
+  "event_assessment": {
+    "classification": "REQUIRES_REVIEW",
+    "evidence_refs": [],
+    "rationale": "Replace with evidence-bound assessment.",
+    "source_origin_assessment": "not_established"
+  },
+  "impact_roots": [],
+  "node_dispositions": [
+    {
+      "node_id": "placeholder-node",
+      "disposition": "UNRESOLVED",
+      "rationale": "Replace with case-specific rationale.",
+      "evidence_refs": []
+    }
+  ],
+  "claim_states": [
+    {
+      "claim_id": "placeholder-claim",
+      "state": "UNRESOLVED",
+      "rationale": "Replace with evidence-bound assessment.",
+      "evidence_refs": []
+    }
+  ],
+  "safe_handling": {
+    "action": "HOLD_PENDING_REVIEW",
+    "rationale": "Template only.",
+    "blocked_claims": [],
+    "limitations": [
+      "No gold adjudication implied."
+    ]
+  },
+  "limitations": [
+    "Template only."
+  ],
+  "attestation_ref": "EXTERNAL-ATTESTATION-REQUIRED"
+}
