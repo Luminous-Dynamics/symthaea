@@ -144,7 +144,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 - **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
 - **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
 - **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
-- **Active perception efficiency:** evaluator-derived net uncertainty reduction per second and per MiB inspected; report model-call count and preserve negative information gain when an observation worsens the decision-relevant posterior.
+- **Active perception efficiency:** evaluator-derived net uncertainty reduction per second and per MiB inspected; report model-call count and preserve negative information gain when an observation worsens the decision-relevant posterior. Entropy must be computed from hidden ground truth by the evaluator, not self-reported by the agent.
 - **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
 
 ### Prospective targets (not results)
@@ -173,6 +173,8 @@ These targets are deliberately split into internal correctness gates and public 
 ## Experimental method and anti-leakage controls
 
 - Freeze model weights, model cards, quantization, prompt, agent scaffold, screen resolution, application version, and tool interface per run.
+- Require a validated `RunManifest` for every run: immutable benchmark/task-set digest, evaluator version, system Git SHA, model revision and precision, provider/runtime, CPU/GPU/RAM/OS, input modalities, seed, and hard resource ceilings.
+- Compare runs only when the declared task set, evaluator, information inputs, and resource envelopes are matched; otherwise publish them as separate tracks.
 - Give screenshot-only systems screenshot-only inputs; provide accessibility data only in the corresponding multimodal arms. Report separate equal-information and best-available-information tracks.
 - Match GPU/CPU, wall-clock, token, tool-call, and action budgets. Record if a model uses remote inference.
 - Use held-out application versions, layouts, text, themes, languages, and task templates.
