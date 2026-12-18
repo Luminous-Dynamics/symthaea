@@ -84,7 +84,8 @@ jobs:
           input_schema = json.loads((root / "schemas/input-v0.1.schema.json").read_text())
           report_schema = json.loads((root / "schemas/report-v0.1.schema.json").read_text())
           input_data = json.loads((root / "fixtures/known-answer-v0.1.json").read_text())
-          report_data = json.loads(Path(__import__("os").environ["RUNNER_TEMP"]) / "mel-hear-028-report.json".read_text())
+          report_path = Path(__import__("os").environ["RUNNER_TEMP"]) / "mel-hear-028-report.json"
+          report_data = json.loads(report_path.read_text())
           Draft202012Validator.check_schema(input_schema)
           Draft202012Validator.check_schema(report_schema)
           Draft202012Validator(input_schema).validate(input_data)
