@@ -12,6 +12,7 @@ This is a synthetic assurance-value experiment, not an environment benchmark.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import itertools
 import json
 import math
@@ -195,6 +196,9 @@ def run(replicates: int) -> dict:
         tuple((fast - 0.04, slow - 0.02, never + 0.06) for fast, slow, never in stage)
         for stage in TRUE_ROWS
     )
+    calibrated_environment_digest = hashlib.sha256(b"rtl-pilot-environment:baseline-v1").hexdigest()
+    shifted_environment_digest = hashlib.sha256(b"rtl-pilot-environment:shifted-v1").hexdigest()
+    context_identity_changed = calibrated_environment_digest != shifted_environment_digest
     shifted_selected = [
         compose_deadline_success(row["sequence"], shifted_rows)
         for row in certified_records
@@ -251,6 +255,11 @@ def run(replicates: int) -> dict:
         },
         "assumption_violation_negative_control": {
             "shift": "each stage transfers 0.04 from GOAL@1 and 0.02 from GOAL@2 into NEVER",
+            "calibrated_environment_digest": calibrated_environment_digest,
+            "shifted_environment_digest": shifted_environment_digest,
+            "context_identity_changed": context_identity_changed,
+            "stale_certificate_reuse_permitted": False if context_identity_changed else None,
+            "revalidation_required": context_identity_changed,
             "true_deadline_success_range_after_shift": [
                 min(shifted_selected), max(shifted_selected)
             ],
