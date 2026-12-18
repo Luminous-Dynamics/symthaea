@@ -59,6 +59,7 @@ python3 scripts/verify_typed_certificate_composition.py
 python3 scripts/verify_exact_tv_receipts.py
 python3 scripts/verify_weissman_tv_receipt.py
 python3 scripts/verify_reachable_source_manifest.py
+python3 scripts/verify_reachability_properties.py
 python3 scripts/risk_budgeted_frame_selection.py
 python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
