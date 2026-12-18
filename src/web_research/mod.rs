@@ -109,6 +109,9 @@ pub mod stratified_audit;
 // Design-based risk estimation for stratified randomized audits
 pub mod stratified_risk;
 
+// Fixed-horizon finite-sample risk control under selective observation
+pub mod sowrc;
+
 // Re-exports for ergonomic access
 pub use conjecture_feed::{
     ConjectureFeedError, ConjectureFeeder, ProvenancedConjecture, ResearchNumericDataset,
@@ -136,6 +139,7 @@ pub use selective_prediction::{
     CoreRiskCoverageReport, CoverageOperatingPoint, DecisionCosts, RiskCoverageConfig,
     RiskCoverageError, RiskCoverageReport, SelectivePredictionRecord, evaluate_risk_coverage,
 };
+pub use sowrc::{SowrcConfig, SowrcError, SowrcObservation, SowrcReport, evaluate_sowrc};
 pub use stratified_audit::{
     AuditCandidate, AuditSelection, AuditStratumPlan, AuditStratumQuota, StratifiedAuditError,
     StratifiedAuditPlan, build_stratified_random_audit_plan,
