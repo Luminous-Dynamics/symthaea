@@ -17,8 +17,9 @@ dimension. In an attempt resource_use object, null means telemetry is unknown.
 Missing measurement on a constrained dimension makes feasibility unknown.
 Missing measurement on a selected Pareto dimension prevents frontier admission.
 
-A failed, cancelled, partial or rejected attempt still consumes resources.
-Every recorded attempt is charged; unknown cost is never replaced with zero.
+A failed, cancelled, partial or rejected attempt still consumes resources. Every recorded attempt is charged; unknown cost is never replaced with zero.
+
+The v0.1 policy paths are sequential attempt histories. Wall time, CPU time, energy and human-review time accumulate by checked sum. Peak host/GPU memory accumulates by maximum across attempts, not by sum. Concurrent attempts need a separately measured composite path profile; they must not be represented as sequential histories.
 
 ## Evaluation model
 
