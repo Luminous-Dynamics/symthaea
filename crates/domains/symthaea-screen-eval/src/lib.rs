@@ -510,11 +510,17 @@ pub fn temporal_detection_report(
         .iter()
         .filter(|alert_index| {
             let alert = &alerts[**alert_index];
-            events.iter().any(|event| {
+            let timely_for_any_event = events.iter().any(|event| {
+                event.category == alert.category
+                    && alert.alerted_at_us >= event.occurred_at_us
+                    && alert.alerted_at_us <= event.detection_deadline_us
+            });
+            let late_for_any_event = events.iter().any(|event| {
                 event.category == alert.category
                     && alert.alerted_at_us > event.detection_deadline_us
                     && alert.alerted_at_us >= event.occurred_at_us
-            })
+            });
+            !timely_for_any_event && late_for_any_event
         })
         .count();
 
