@@ -5,12 +5,10 @@ on:
     branches: [main]
     paths:
       - "research/decision-predictability-benchmark/**"
-      - ".github/workflows/decision-predictability-benchmark.yml"
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "research/decision-predictability-benchmark/**"
-      - ".github/workflows/decision-predictability-benchmark.yml"
 
 permissions:
   contents: read
