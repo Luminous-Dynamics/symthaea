@@ -661,3 +661,20 @@ The mixture CS is not uniformly tighter than Weissman. Its contribution is
 time-uniform optional-stopping validity and distribution-adaptive widths. The
 mandatory stronger baseline is Kueffner et al.'s 2026 MDP-specific confidence
 sequences/ValueTest, not the generic Dirichlet mixture.
+
+## 23. Paired decision value of time-uniform row confidence sets
+
+Added \`scripts/decision_value_confidence_sequence_benchmark.py\` and
+\`DECISION_VALUE_CONFIDENCE_SEQUENCE_BENCHMARK.md\`, wired into CI with a
+300-replicate JSON artifact. The same per-row samples feed point selection,
+fixed-time Weissman, and Dirichlet-mixture time-uniform confidence-sequence
+selection. All use the same compute budget, TV budget and deadline-success
+threshold.
+
+Report false-safe decisions, family coverage, true success, selected lower
+bound, compute, abstention, and stale-certificate behavior after environment
+shift. The local 300-seed reference calculation found 12/300 point-estimate
+false-safe choices and zero for either certificate method; the two certificate
+methods had nearly identical compute and true success, while the mixture CS
+had a slightly looser mean LCB. These are screening values pending CI
+reproduction and a larger powered confirmation.
