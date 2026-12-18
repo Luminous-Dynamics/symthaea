@@ -171,6 +171,19 @@ fn add_integer(value: &Value, delta: i64) -> Result<Value, String> {
     Ok(Value::from(output))
 }
 
+/// Apply a path of declared query mappings in order.
+/// This preserves transformation order: mappings are not assumed to commute.
+pub fn apply_mapping_path(
+    initial_value: &Value,
+    mappings_in_order: &[ValueMappingV1],
+) -> Result<Value, String> {
+    mappings_in_order
+        .iter()
+        .try_fold(initial_value.clone(), |value, mapping| {
+            apply_mapping(&value, mapping)
+        })
+}
+
 /// Apply a declared mapping to a scalar query value.
 /// Ratios must produce an exact integer; no rounding or hidden tolerance is used.
 pub fn apply_mapping(value: &Value, mapping: &ValueMappingV1) -> Result<Value, String> {
@@ -795,6 +808,56 @@ mod tests {
     fn invalid_reference_relation_contract_rejects() {
         let invalid = base_case("bad-invariance", CaseStatus::Scored, Some(RelationKind::Invariant), Some(json!(60)), Some(json!(65)), None);
         assert!(evaluate(&input(vec![invalid], vec![])).unwrap_err().contains("invariant case"));
+    }
+
+    #[test]
+    fn composed_pitch_class_transpositions_cancel_modulo_twelve() {
+        let path = [
+            ValueMappingV1::ModuloAdd { delta: 5, modulus: 12 },
+            ValueMappingV1::ModuloAdd { delta: 7, modulus: 12 },
+        ];
+        assert_eq!(apply_mapping_path(&json!(0), &path).unwrap(), json!(0));
+    }
+
+    #[test]
+    fn composed_midi_transpositions_accumulate_in_absolute_pitch() {
+        let path = [
+            ValueMappingV1::AddInteger { delta: 5 },
+            ValueMappingV1::AddInteger { delta: 7 },
+        ];
+        assert_eq!(apply_mapping_path(&json!(60), &path).unwrap(), json!(72));
+    }
+
+    #[test]
+    fn reciprocal_tempo_scalings_restore_original_bpm() {
+        let path = [
+            ValueMappingV1::MultiplyIntegerRatio { numerator: 3, denominator: 2 },
+            ValueMappingV1::MultiplyIntegerRatio { numerator: 2, denominator: 3 },
+        ];
+        assert_eq!(apply_mapping_path(&json!(120), &path).unwrap(), json!(120));
+    }
+
+    #[test]
+    fn channel_swap_is_an_involution() {
+        let mut labels = BTreeMap::new();
+        labels.insert("left".to_owned(), "right".to_owned());
+        labels.insert("right".to_owned(), "left".to_owned());
+        let swap = ValueMappingV1::LabelMap { entries: labels };
+        assert_eq!(
+            apply_mapping_path(&json!("left"), &[swap.clone(), swap]).unwrap(),
+            json!("left")
+        );
+    }
+
+    #[test]
+    fn non_commuting_mappings_preserve_transform_order() {
+        let scale = ValueMappingV1::MultiplyIntegerRatio { numerator: 2, denominator: 1 };
+        let shift = ValueMappingV1::AddInteger { delta: 1 };
+        let scale_then_shift = apply_mapping_path(&json!(4), &[scale.clone(), shift.clone()]).unwrap();
+        let shift_then_scale = apply_mapping_path(&json!(4), &[shift, scale]).unwrap();
+        assert_eq!(scale_then_shift, json!(9));
+        assert_eq!(shift_then_scale, json!(10));
+        assert_ne!(scale_then_shift, shift_then_scale);
     }
 
     #[test]
