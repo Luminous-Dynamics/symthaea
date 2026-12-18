@@ -183,7 +183,7 @@ pub struct VerifiedSkillClaimsV1 {
     pub recipe_digest_blake3: String,
     pub test_harness_sha256: String,
     pub verifier_id: String,
-    pub verification_receipt_blake3: String,
+    pub verification_receipt_sha256: String,
     pub qualification_policy_sha256: String,
     pub evaluator_identity: String,
 }
@@ -447,7 +447,7 @@ pub struct SkillRunReceiptV1 {
     pub qualification_artifact_sha256: String,
     pub harness_digest: String,
     pub verifier_id: String,
-    pub verification_receipt_blake3: String,
+    pub verification_receipt_sha256: String,
     pub qualification_policy_sha256: String,
     pub evaluator_identity: String,
     pub capability_grant_id: String,
