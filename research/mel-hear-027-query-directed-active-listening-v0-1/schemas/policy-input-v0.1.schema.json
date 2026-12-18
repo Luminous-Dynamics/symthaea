@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-027-policy-input-v0.1.schema.json",
+  "title": "MEL-HEAR-027 query-directed active listening input v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "policy_id", "cases"],
+  "properties": {
+    "schema_version": {"const": "mel-hear-027-policy-input-v0.1"},
+    "policy_id": {"type": "string", "minLength": 1},
+    "cases": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/policyCase"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "resourceVector": {
+      "type": "object", "additionalProperties": false,
+      "required": ["latency_ms", "compute_units", "memory_mib", "energy_mj", "human_minutes"],
+      "properties": {
+        "latency_ms": {"type": "number", "minimum": 0},
+        "compute_units": {"type": "number", "minimum": 0},
+        "memory_mib": {"type": "number", "minimum": 0},
+        "energy_mj": {"type": "number", "minimum": 0},
+        "human_minutes": {"type": "number", "minimum": 0}
+      }
+    },
+    "identifiabilityCase": {
+      "type": "object", "additionalProperties": true,
+      "required": ["schema_version", "case_id", "observation", "model_class", "queries", "hypotheses"],
+      "properties": {
+        "schema_version": {"const": "mel-hear-026-identifiability-case-v0.1"},
+        "case_id": {"type": "string", "minLength": 1},
+        "observation": {"type": "object"},
+        "model_class": {"type": "object"},
+        "queries": {"type": "array", "minItems": 1},
+        "hypotheses": {"type": "array", "minItems": 1}
+      }
+    },
+    "lossItem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["true_value", "loss"],
+      "properties": {
+        "true_value": {"type": ["boolean", "string", "integer", "number"]},
+        "loss": {"type": "number", "minimum": 0}
+      }
+    },
+    "lossRow": {
+      "type": "object", "additionalProperties": false,
+      "required": ["decision_value", "losses"],
+      "properties": {
+        "decision_value": {"type": ["boolean", "string", "integer", "number"]},
+        "losses": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/lossItem"}}
+      }
+    },
+    "decisionLossMatrix": {
+      "type": "object", "additionalProperties": false,
+      "required": ["rows"],
+      "properties": {"rows": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/lossRow"}}}
+    },
+    "robustOutcome": {
+      "type": "object", "additionalProperties": false,
+      "required": ["outcome_id", "compatible_hypothesis_ids"],
+      "properties": {
+        "outcome_id": {"type": "string", "minLength": 1},
+        "compatible_hypothesis_ids": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"type": "string", "minLength": 1}}
+      }
+    },
+    "calibratedOutcome": {
+      "type": "object", "additionalProperties": false,
+      "required": ["outcome_id", "likelihood_by_hypothesis"],
+      "properties": {
+        "outcome_id": {"type": "string", "minLength": 1},
+        "likelihood_by_hypothesis": {
+          "type": "object", "minProperties": 1,
+          "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    },
+    "calibration": {
+      "type": "object", "additionalProperties": false,
+      "required": ["status", "calibration_artifact_sha256", "heldout_split_sha256", "report_sha256", "conditioning_mode", "conditioning_history_sha256"],
+      "properties": {
+        "status": {"enum": ["qualified", "unqualified"]},
+        "calibration_artifact_sha256": {"$ref": "#/$defs/sha256"},
+        "heldout_split_sha256": {"$ref": "#/$defs/sha256"},
+        "report_sha256": {"$ref": "#/$defs/sha256"},
+        "conditioning_mode": {"enum": ["history_conditional", "marginal"]},
+        "conditioning_history_sha256": {"$ref": "#/$defs/sha256"}
+      }
+    },
+    "action": {
+      "type": "object", "additionalProperties": false,
+      "required": ["action_id", "query_id", "history_sha256", "input_audio_sha256", "model_class_sha256", "implementation_sha256", "configuration_sha256", "support_sha256", "outcome_model_sha256", "rights_status", "costs", "mode", "outcomes", "calibration"],
+      "properties": {
+        "action_id": {"type": "string", "minLength": 1},
+        "query_id": {"type": "string", "minLength": 1},
+        "history_sha256": {"$ref": "#/$defs/sha256"},
+        "input_audio_sha256": {"$ref": "#/$defs/sha256"},
+        "model_class_sha256": {"$ref": "#/$defs/sha256"},
+        "implementation_sha256": {"$ref": "#/$defs/sha256"},
+        "configuration_sha256": {"$ref": "#/$defs/sha256"},
+        "support_sha256": {"$ref": "#/$defs/sha256"},
+        "outcome_model_sha256": {"$ref": "#/$defs/sha256"},
+        "rights_status": {"enum": ["cleared", "restricted", "unknown"]},
+        "costs": {"$ref": "#/$defs/resourceVector"},
+        "mode": {"enum": ["robust", "calibrated"]},
+        "outcomes": {"type": "array", "minItems": 1},
+        "calibration": {"oneOf": [{"$ref": "#/$defs/calibration"}, {"type": "null"}]}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"mode": {"const": "robust"}}, "required": ["mode"]},
+          "then": {
+            "properties": {
+              "outcomes": {"items": {"$ref": "#/$defs/robustOutcome"}},
+              "calibration": {"type": "null"}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"mode": {"const": "calibrated"}}, "required": ["mode"]},
+          "then": {
+            "properties": {
+              "outcomes": {"items": {"$ref": "#/$defs/calibratedOutcome"}},
+              "calibration": {"$ref": "#/$defs/calibration"}
+            }
+          }
+        }
+      ]
+    },
+    "policyCase": {
+      "type": "object", "additionalProperties": false,
+      "required": ["case_id", "identifiability_case", "query_id", "history_sha256", "prior_by_hypothesis", "decision_loss_matrix", "budget", "selection_mode", "actions"],
+      "properties": {
+        "case_id": {"type": "string", "minLength": 1},
+        "identifiability_case": {"$ref": "#/$defs/identifiabilityCase"},
+        "query_id": {"type": "string", "minLength": 1},
+        "history_sha256": {"$ref": "#/$defs/sha256"},
+        "prior_by_hypothesis": {"type": "object", "additionalProperties": {"type": "number", "minimum": 0, "maximum": 1}},
+        "decision_loss_matrix": {"oneOf": [{"$ref": "#/$defs/decisionLossMatrix"}, {"type": "null"}]},
+        "budget": {"$ref": "#/$defs/resourceVector"},
+        "selection_mode": {"enum": ["robust_worst_case", "calibrated_evsi"]},
+        "actions": {"type": "array", "items": {"$ref": "#/$defs/action"}}
+      },
+      "allOf": [
+        {
+          "if": {"properties": {"selection_mode": {"const": "robust_worst_case"}}, "required": ["selection_mode"]},
+          "then": {
+            "properties": {
+              "prior_by_hypothesis": {"maxProperties": 0},
+              "decision_loss_matrix": {"type": "null"},
+              "actions": {"items": {"properties": {"mode": {"const": "robust"}}}}
+            }
+          }
+        },
+        {
+          "if": {"properties": {"selection_mode": {"const": "calibrated_evsi"}}, "required": ["selection_mode"]},
+          "then": {
+            "properties": {
+              "prior_by_hypothesis": {"minProperties": 1},
+              "decision_loss_matrix": {"$ref": "#/$defs/decisionLossMatrix"},
+              "actions": {"items": {"properties": {"mode": {"const": "calibrated"}}}}
+            }
+          }
+        }
+      ]
+    }
+  }
+}

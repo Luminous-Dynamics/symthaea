@@ -1,0 +1,112 @@
+name: MEL-HEAR-027 query-directed active listening
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/mel-hear-027-query-directed-active-listening-v0-1/**"
+      - ".github/workflows/mel-hear-027-query-directed-active-listening.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mel-hear-027-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  query-directed-policy:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "MEL_HEAR_027_REVISION=$actual" >> "$GITHUB_ENV"
+
+      - name: Install pinned Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install pinned schema validator
+        run: python -m pip install --disable-pip-version-check -r research/mel-hear-027-query-directed-active-listening-v0-1/requirements-ci.txt
+
+      - name: Run known-answer and mutation tests
+        run: python -m unittest discover -s research/mel-hear-027-query-directed-active-listening-v0-1/tests -v
+
+      - name: Reproduce frozen policy input
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python "$root/generate_fixtures.py" --out "$out"
+          actual="$(sha256sum "$out/policy-input-v0.1.json" | cut -d ' ' -f1)"
+          expected="$(cut -d ' ' -f1 "$root/fixtures/policy-input-v0.1.sha256")"
+          test "$actual" = "$expected"
+
+      - name: Recompute policy and compare frozen assertions
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python "$root/policy.py" "$out/policy-input-v0.1.json" --out "$out/policy-report-v0.1.json"
+          python - "$root" "$out" <<'PY'
+          import json, math, sys
+          from pathlib import Path
+          root, out = Path(sys.argv[1]), Path(sys.argv[2])
+          golden = json.loads((root / "fixtures/golden-assertions-v0.1.json").read_text(encoding="utf-8"))
+          report = json.loads((out / "policy-report-v0.1.json").read_text(encoding="utf-8"))
+          assert report["case_count"] == golden["expected_case_count"]
+          rows = {row["case_id"]: row for row in report["results"]}
+          assert set(rows) == set(golden["cases"])
+          for case_id, expected in golden["cases"].items():
+              row = rows[case_id]
+              assert row["policy_status"] == expected["policy_status"], case_id
+              assert row["selected_action_id"] == expected["selected_action_id"], case_id
+              if "generic_entropy_action_id" in expected:
+                  assert row.get("generic_entropy_action_id") == expected["generic_entropy_action_id"], case_id
+              for action_id, metrics in expected.get("actions", {}).items():
+                  action = next(item for item in row["candidates"] if item["action_id"] == action_id)
+                  for key, value in metrics.items():
+                      assert math.isclose(action[key], value, rel_tol=0.0, abs_tol=1e-12), (case_id, action_id, key)
+          print("golden_assertions=PASS")
+          PY
+
+      - name: Validate generated input and report schemas
+        shell: bash
+        run: |
+          set -euo pipefail
+          root=research/mel-hear-027-query-directed-active-listening-v0-1
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python - "$root" "$out" <<'PY'
+          import json, sys
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          root, out = Path(sys.argv[1]), Path(sys.argv[2])
+          input_schema = json.loads((root / "schemas/policy-input-v0.1.schema.json").read_text(encoding="utf-8"))
+          report_schema = json.loads((root / "schemas/policy-report-v0.1.schema.json").read_text(encoding="utf-8"))
+          input_data = json.loads((out / "policy-input-v0.1.json").read_text(encoding="utf-8"))
+          report_data = json.loads((out / "policy-report-v0.1.json").read_text(encoding="utf-8"))
+          golden = json.loads((root / "fixtures/golden-assertions-v0.1.json").read_text(encoding="utf-8"))
+          Draft202012Validator.check_schema(input_schema)
+          Draft202012Validator.check_schema(report_schema)
+          Draft202012Validator(input_schema).validate(input_data)
+          Draft202012Validator(report_schema).validate(report_data)
+          assert golden["schema_version"] == "mel-hear-027-golden-assertions-v0.1"
+          print("schemas=2; generated_input=validated; generated_report=validated; golden=validated")
+          PY
