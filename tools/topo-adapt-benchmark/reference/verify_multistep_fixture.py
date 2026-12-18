@@ -291,22 +291,31 @@ def verify_document(document: dict[str, Any]) -> list[dict[str, Any]]:
             actual = evaluate_protocol(fixture, protocol)
             expected = protocol["expected"]
             for field, expected_value in expected.items():
-                if field == "synthesis_expected_robust_viable":
+                if field in {"synthesis_expected_robust_viable", "synthesis_expected_disposition"}:
                     continue
                 _require(actual.get(field) == expected_value,
                          f"known_answer_mismatch:{fixture['id']}:{protocol['id']}:{field}:"
                          f"expected={expected_value!r}:actual={actual.get(field)!r}")
             synthesis_result = None
-            if "synthesis_expected_robust_viable" in expected:
+            if ("synthesis_expected_robust_viable" in expected
+                    or "synthesis_expected_disposition" in expected):
                 synthesis_result = synthesize_protocol(fixture, protocol)
-                _require(synthesis_result["search_complete"],
-                         f"synthesis_cap_exhausted:{fixture['id']}:{protocol['id']}")
-                _require(synthesis_result["robust_viable"] == expected["synthesis_expected_robust_viable"],
-                         f"synthesis_known_answer_mismatch:{fixture['id']}:{protocol['id']}")
+                if "synthesis_expected_disposition" in expected:
+                    _require(synthesis_result["disposition"] == expected["synthesis_expected_disposition"],
+                             f"synthesis_disposition_mismatch:{fixture['id']}:{protocol['id']}")
+                    if expected["synthesis_expected_disposition"] == "UNKNOWN_CAP_EXHAUSTED":
+                        _require(not synthesis_result["search_complete"],
+                                 f"synthesis_expected_unknown_but_completed:{fixture['id']}:{protocol['id']}")
+                else:
+                    _require(synthesis_result["search_complete"],
+                             f"synthesis_cap_exhausted:{fixture['id']}:{protocol['id']}")
+                    _require(synthesis_result["robust_viable"] == expected["synthesis_expected_robust_viable"],
+                             f"synthesis_known_answer_mismatch:{fixture['id']}:{protocol['id']}")
             results.append({"fixture": fixture["id"], "protocol": protocol["id"],
                             "expected_viable": expected["robust_viable"],
                             "actual_viable": actual["robust_viable"],
-                            "synthesized_viable": (synthesis_result["robust_viable"] if synthesis_result else None),
+                            "synthesized_viable": (synthesis_result["robust_viable"] if synthesis_result and synthesis_result["search_complete"] else None),
+                            "synthesis_disposition": (synthesis_result["disposition"] if synthesis_result else None),
                             "synthesis_candidates_examined": (synthesis_result["candidates_examined"] if synthesis_result else None),
                             "policy_input_valid": actual["policy_input_valid"],
                             "match": True})
