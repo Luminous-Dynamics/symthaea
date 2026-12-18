@@ -76,7 +76,7 @@ def convert(obj):
             if dst not in closure: closure.add(dst); frontier.append(dst)
     reachable=sorted(closure); sh=reach.source_scope_digest(reachable)
     raw_manifest=canonical(manifest); manifest_sha=hashlib.sha256(raw_manifest).hexdigest()
-    checked=reach.verify(manifest,raw_manifest,manifest_sha,kh,sh,declared_source_ids=reachable)
+    checked=reach.verify(manifest,raw_manifest,manifest_sha,kh,sh,declared=reachable)
     report={"status":"PASS","export_format":FORMAT,
       "raw_export_sha256_note":"computed by caller from original input bytes",
       "canonical_manifest_sha256":manifest_sha,"kernel_digest":kh,"source_scope_digest":sh,
