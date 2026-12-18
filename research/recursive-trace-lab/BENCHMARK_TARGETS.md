@@ -728,3 +728,20 @@ TV shift 0.10 within 1,000 row samples, >= 90% power at TV shift 0.05 within
 10,000 samples, and revalidation/recovery overhead < 10% of episode compute.
 The current pilot does not meet the 0.05 shift target (53% detected by 10k);
 that shortfall is explicitly retained as an open benchmark gap.
+
+## 26. Occupancy-weighted joint handoff-law error certificates
+
+Added \`scripts/verify_occupancy_weighted_tv_composition.py\` and
+\`OCCUPANCY_WEIGHTED_TV_COMPOSITION.md\`, wired into CI with a 5,000-case
+exact-rational property oracle and JSON artifact.
+
+For a staged controller, local transition-law TV error is weighted by the
+reference probability of reaching that handoff. The verifier retains the
+complete joint output law over total raw duration and NEVER, and compares
+actual composed TV against both occupancy-weighted and uniform error sums.
+
+The confirmatory benchmark must include the uniform sum, occupancy-weighted
+typed handoff law, and existing state/action occupancy-weighted model-error
+methods from model-based RL. Required outcomes: tighter certificates without
+coverage loss, lower samples to decision, and fewer false-safe choices. Do not
+claim the occupancy-weighted inequality itself is new.
