@@ -136,6 +136,15 @@ jobs:
       - name: Verify sequential calibration-epoch confidence
         run: python research/recursive-trace-lab/scripts/verify_anytime_epoch_confidence.py --out /tmp/rtl-anytime-epoch-results.json
 
+      - name: Verify Dirichlet-mixture categorical confidence sequence
+        run: python research/recursive-trace-lab/scripts/verify_multinomial_confidence_sequence.py --out /tmp/rtl-multinomial-cs-results.json
+
+      - name: Upload multinomial confidence-sequence results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-multinomial-cs-results
+          path: /tmp/rtl-multinomial-cs-results.json
+
       - name: Upload sequential confidence results
         uses: actions/upload-artifact@v4
         with:
