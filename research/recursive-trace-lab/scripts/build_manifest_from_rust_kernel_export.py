@@ -93,7 +93,7 @@ def convert(obj):
     raw_manifest=canonical(manifest); manifest_sha=hashlib.sha256(raw_manifest).hexdigest()
     checked=reach.verify(manifest,raw_manifest,manifest_sha,kh,sh,declared=reachable)
     target_set_digest=hashlib.sha256(
-      b"rtl-target-set-v1\\n"+canonical(target_ids)).hexdigest()
+      b"rtl-target-set-v1\n"+canonical(target_ids)).hexdigest()
     provenance_record={**provenance,"target_state_ids":target_ids,
       "target_set_digest":target_set_digest,"model_digest":kh}
     report={"status":"PASS","export_format":FORMAT,
