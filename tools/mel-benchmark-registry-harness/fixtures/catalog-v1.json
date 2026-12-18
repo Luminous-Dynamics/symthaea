@@ -1,0 +1,20 @@
+{
+ "schema_version":"mel-music-benchmark-catalog-v1","updated_on":"2026-12-18",
+ "external_benchmarks":[
+  {"benchmark_id":"MUSICLISTENBENCH-2026","title":"MusicListenBench","published_on":"2026-11-22","canonical_url":"https://arxiv.org/abs/2611.29375","task_family":"property_relative_music_identity","protocol_notes":"Paired FLIP/STAY; preserve official split. These are paper-reported until independently reproduced.","metrics":[
+   {"metric_id":"clean_rendered_pair_accuracy","value":0.99,"unit":"proportion","evidence_status":"paper_reported","sample_size":null,"note":"Clean rendered-pair result; not real-performance generalization."},
+   {"metric_id":"sound_only_stay_false_flip_rate","value":0.257,"unit":"proportion","evidence_status":"paper_reported","sample_size":null,"note":"False property-change rate on sound-only STAY cases."},
+   {"metric_id":"same_chord_real_strum_false_different_count","value":27,"unit":"pairs","evidence_status":"paper_reported","sample_size":42,"note":"Real-recording same-chord two-strum pairs judged different."}],
+   "comparability_warning":"Different cohorts and denominators; do not collapse into one score."},
+  {"benchmark_id":"TAG-BENCH-2026","title":"TAG-Bench","published_on":"2026-09-01","canonical_url":"https://arxiv.org/abs/2609.01542","task_family":"temporal_audio_grounding","protocol_notes":"1,750 human-verified query-recording pairs, 149.5 hours. Keep localization, recall and occurrence-count metrics separate.","metrics":[
+   {"metric_id":"best_published_miou","value":31.2,"unit":"percent","evidence_status":"paper_reported","sample_size":21,"note":"Best reported mIoU among evaluated systems."},
+   {"metric_id":"best_published_recall_iou_0_7","value":21.5,"unit":"percent","evidence_status":"paper_reported","sample_size":21,"note":"Best reported recall at IoU >=0.7."},
+   {"metric_id":"best_one_to_many_count_accuracy","value":13.2,"unit":"percent","evidence_status":"paper_reported","sample_size":null,"note":"Maximum reported count accuracy on one-to-many queries."}],
+   "comparability_warning":"Published benchmark-specific figures, not independently reproduced here."},
+  {"benchmark_id":"MUSTBENCH-2026","title":"MusTBench","published_on":"2026-05-28","canonical_url":"https://arxiv.org/abs/2605.29300","task_family":"music_temporal_grounding","protocol_notes":"1,264 expert-validated QA examples over 875 tracks and five task families.","metrics":[],"comparability_warning":"No aggregate is invented; reproduce released scorer."},
+  {"benchmark_id":"MUSICGROUNDINGBENCH-2026","title":"MusicGroundingBench","published_on":"2026-08-30","canonical_url":"https://arxiv.org/abs/2608.29480","task_family":"symbolic_to_audio_temporal_grounding","protocol_notes":"Controlled piano MIDI rendered to audio with exact symbolic alignment; note and two-bar region tasks.","metrics":[],"comparability_warning":"Synthetic alignment is not real-performer generalization."}
+ ],
+ "product_capability_comparators":[
+  {"product_id":"GOOGLE-LYRIA-4","product_name":"Lyria 4","publisher":"Google DeepMind","announced_on":"2026-12-15","canonical_url":"https://blog.google/innovation-and-ai/models-and-research/google-deepmind/lyria-4/","capabilities":["audio_reference_conditioning","hummed_melody_to_instrument","timestamped_song_plan","section_level_editing","stem_replacement","lyric_rewrite_and_translation","generation_up_to_five_minutes"],"score_comparability":"not_a_benchmark_score"},
+  {"product_id":"SUNO-STUDIO-2","product_name":"Suno Studio 2.0","publisher":"Suno","announced_on":"2026-11-23","canonical_url":"https://help.suno.com/en/articles/13670529","capabilities":["midi_import_and_editing","timeline_automation","effects_and_synthesis","custom_plugins","stem_export"],"score_comparability":"not_a_benchmark_score"}
+ ]}
