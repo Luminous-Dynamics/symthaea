@@ -25,7 +25,7 @@ The Melothaea opportunity is the layer above individual models: given a question
 | PitchBench (2026) | 28 pitch-hearing experiments across absolute/relative pitch, sequences, chords and acoustic conditions | Fine-grained pitch failures across sources, note durations, noise and response forms | Complete harmony, scene understanding or uncertainty certification |
 | MUSE (ICASSP 2026) | 10 perception and auditory relational-reasoning tasks; comparison with 200 people | Model-specific variation and persistent gaps to music experts | Long-horizon source/event provenance or decision-theoretic action selection |
 | HMU-Bench (2026) | Audio plus symbolic notation; global/local and easy/hard task levels | 460 audio question pairs over 92 full tracks per language; notation and audio rankings diverge; event-level grading catches octave errors | A clean real-recording benchmark of source identity; all audio examples are Suno-generated |
-| TAG-Bench (2026) | Temporal audio event localization and occurrence-count reasoning | Hard boundary/recall limits, useful for timestamp evaluation | Music-specific identity and causal source claims |
+| TAG-Bench (2026) | Temporal audio event localization and occurrence-count reasoning | 1,750 human-verified queries / 149.5 hours; best reported mIoU 31.2 and R@0.7 21.5%; repeated-event count accuracy peaks at 13.2% | Music-specific identity and causal source claims |
 | MOSS-Music / Music Flamingo | Broad music question-answering and description | Broad semantic baseline and useful model comparators | Fine-grained perceptual correctness, invariance, calibrated claims, or exact lineage |
 
 ### Important reported findings
@@ -34,7 +34,7 @@ The Melothaea opportunity is the layer above individual models: given a question
 2. **Hearing a change is not knowing whether it matters.** MusicListenBench separates FLIP edits (the queried musical property changes) from STAY edits (the sound changes but the queried property should remain). Its latest paper reports a post-trained model with 1.9% FLIP miss rate but 25.7% false flips on STAY; it also reports 27/42 same-chord two-strum pairs incorrectly called different on real recordings. These are benchmark-specific paper results, not universal industry rates.
 3. **Pitch is a primitive, not a solved capability.** PitchBench spans 28 controlled experiments and reports unstable pitch perception across source, duration, noise, time stretching and response format.
 4. **Symbolic and audio competence diverge.** HMU-Bench reports 460 audio question pairs on 92 Suno-generated recordings and no evaluated omni model averaging above 1.4/4 on audio; it also reports weak ranking correlation between notation and audio, and octave errors missed by LLM grading.
-5. **Human judgment must be measured, not assumed from a proxy metric.** MUSE compares four models with 200 human participants and reports a persistent gap to experts; source-separation work also needs objective and blinded perceptual scoring because neither alone captures every artifact.
+5. **Temporal localization is its own capability.** TAG-Bench reports 31.2 mIoU and 21.5% recall at IoU ≥0.7 for its leading evaluated model; RefTAG (2026-10-12) later reports 38.50 TAG-Bench mIoU and gains from explicit count/boundary revision. This is an adjacent, not music-only, task: it is a strong reference for timestamp and occurrence enumeration, not a directly comparable score for musical claims.\n6. **Human judgment must be measured, not assumed from a proxy metric.** MUSE compares four models with 200 human participants and reports a persistent gap to experts; source-separation work also needs objective and blinded perceptual scoring because neither alone captures every artifact.
 
 ## The paradigm shift: claim-centric, proof-carrying perception
 
@@ -132,6 +132,6 @@ These are foundations to test, not proof that the integrated system is already s
 - PitchBench, arXiv:2605.26176 (2026-05-25): https://arxiv.org/abs/2605.26176
 - MUSE, ICASSP 2026, DOI: https://doi.org/10.1109/ICASSP55912.2026.11462479
 - HMU-Bench, arXiv:2610.15773 (2026-10-11): https://arxiv.org/abs/2610.15773
-- TAG-Bench: https://arxiv.org/abs/2609.00655
+- TAG-Bench, arXiv:2609.01542 (2026-09-01): https://arxiv.org/abs/2609.01542\n- RefTAG, arXiv:2610.16217 (2026-10-12): https://arxiv.org/abs/2610.16217
 - MOSS-Music: https://github.com/OpenMOSS/MOSS-Music
 - Music Flamingo, ICLR 2026: https://openreview.net/forum?id=MusicFlamingo
