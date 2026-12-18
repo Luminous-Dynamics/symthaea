@@ -37,7 +37,7 @@ The frozen v0.1 fixture includes twelve cases:
 | Masked/noisy reference | Pitch identity | — | not estimable |
 | Sham/no-op | Pitch presence | true → true | invariant |
 
-The transform parameters are recorded as data. The evaluator checks the declared relation, not whether the audio transform itself was correctly materialized. A real-audio run must independently verify output PCM bytes, transformation code/configuration, sample-rate and channel behavior, and the actual clipping/noise conditions.
+The transform parameters are recorded as data. The evaluator checks the declared relation, not whether the audio transform itself was correctly materialized. **Fixture boundary:** frozen SHA-256 fields hash deterministic scenario-label sentinels; they are not waveform hashes. A real-audio run must replace them with hashes of actual input/output PCM bytes and independently verify the transform receipt, transformation code/configuration, sample-rate and channel behavior, and the actual clipping/noise conditions.
 
 ## 3. Why not one accuracy metric?
 
