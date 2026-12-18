@@ -102,6 +102,8 @@ def validate_policy_case(case: dict[str, Any]) -> tuple[dict[str, Any], list[str
         total = 0.0
         for hid, probability in prior.items():
             p = _finite_nonnegative(probability, f"prior[{hid}]")
+            if p <= 0.0:
+                raise ValueError(f"prior[{hid}] must be strictly positive for every admissible hypothesis")
             if p > 1.0:
                 raise ValueError(f"prior[{hid}] exceeds one")
             total += p
