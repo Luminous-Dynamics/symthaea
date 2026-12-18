@@ -28,6 +28,8 @@ pub enum EvaluationError {
     InvalidCheckpointCount,
     /// An active-perception measurement contained negative or non-finite values.
     InvalidActivePerceptionSample,
+    /// A reproducibility manifest omitted a required identity or positive resource budget.
+    InvalidRunManifest,
 }
 
 impl fmt::Display for EvaluationError {
@@ -43,11 +45,156 @@ impl fmt::Display for EvaluationError {
             Self::InvalidActivePerceptionSample => {
                 write!(f, "active-perception values must be finite and non-negative")
             }
+            Self::InvalidRunManifest => {
+                write!(f, "run manifest is missing required identity or resource budget fields")
+            }
         }
     }
 }
 
 impl std::error::Error for EvaluationError {}
+
+/// Input information made available to an evaluated system.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum InputMode {
+    /// Pixel screenshots only.
+    ScreenshotOnly,
+    /// Operating-system accessibility semantics only.
+    AccessibilityOnly,
+    /// Extracted text/OCR only.
+    OcrOnly,
+    /// Two or more declared observation modalities.
+    MultiSource,
+}
+
+/// Exact foundation-model or specialist-model configuration for a run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ModelRunSpec {
+    /// Model family and parameter variant.
+    pub name: String,
+    /// Immutable model revision, release, or checkpoint identifier.
+    pub revision: String,
+    /// Quantization or precision, for example Q4_K_M, BF16, or FP8.
+    pub precision: String,
+    /// Provider and locality, for example ollama_local or remote_api.
+    pub provider: String,
+    /// Inference runtime and version.
+    pub runtime: String,
+    /// Optional digest of the exact model artifact or served checkpoint.
+    pub artifact_digest: Option<String>,
+}
+
+/// Declared hardware and operating-system environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HardwareRunSpec {
+    /// CPU model or virtual CPU allocation.
+    pub cpu_model: String,
+    /// System RAM in bytes.
+    pub ram_bytes: u64,
+    /// OS distribution and release.
+    pub os_release: String,
+    /// Kernel version.
+    pub kernel_release: String,
+    /// GPU model, if any.
+    pub gpu_model: Option<String>,
+    /// GPU VRAM in bytes, if any.
+    pub gpu_vram_bytes: Option<u64>,
+}
+
+/// Hard ceilings applied identically to all arms in a matched comparison.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ResourceBudget {
+    /// Maximum end-to-end task wall-clock time.
+    pub max_wall_clock_ms: u64,
+    /// Maximum number of tool calls.
+    pub max_tool_calls: u32,
+    /// Maximum number of model calls.
+    pub max_model_calls: u32,
+    /// Maximum observation bytes exposed to the system.
+    pub max_observation_bytes: u64,
+    /// Maximum process resident set size.
+    pub max_peak_rss_bytes: u64,
+}
+
+/// Reproducibility contract for one benchmark run.
+///
+/// Results from different manifests are not directly comparable unless the
+/// evaluator declares the relevant fields and resource envelopes matched.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RunManifest {
+    /// Manifest schema identifier.
+    pub schema_version: String,
+    /// Unique run identifier.
+    pub run_id: String,
+    /// Benchmark suite name.
+    pub benchmark_name: String,
+    /// Immutable benchmark/task-set version.
+    pub benchmark_version: String,
+    /// Digest of the exact task set and hidden evaluator fixtures.
+    pub dataset_digest: String,
+    /// Evaluator implementation version.
+    pub evaluator_version: String,
+    /// Git commit SHA of the system under test.
+    pub system_git_sha: String,
+    /// Model configuration.
+    pub model: ModelRunSpec,
+    /// Hardware and operating system.
+    pub hardware: HardwareRunSpec,
+    /// Input modality arm.
+    pub input_mode: InputMode,
+    /// Run seed for controlled stochasticity.
+    pub seed: u64,
+    /// UTC start timestamp in RFC 3339 form.
+    pub started_at_utc: String,
+    /// Declared resource limits.
+    pub budget: ResourceBudget,
+}
+
+impl RunManifest {
+    /// Check required identities and positive resource ceilings.
+    ///
+    /// This structural validator deliberately does not claim that a supplied
+    /// Git SHA, model digest, or timestamp has been externally authenticated.
+    pub fn validate(&self) -> Result<(), EvaluationError> {
+        let required = [
+            self.schema_version.as_str(),
+            self.run_id.as_str(),
+            self.benchmark_name.as_str(),
+            self.benchmark_version.as_str(),
+            self.dataset_digest.as_str(),
+            self.evaluator_version.as_str(),
+            self.system_git_sha.as_str(),
+            self.model.name.as_str(),
+            self.model.revision.as_str(),
+            self.model.precision.as_str(),
+            self.model.provider.as_str(),
+            self.model.runtime.as_str(),
+            self.hardware.cpu_model.as_str(),
+            self.hardware.os_release.as_str(),
+            self.hardware.kernel_release.as_str(),
+            self.started_at_utc.as_str(),
+        ];
+        if required.iter().any(|value| value.trim().is_empty())
+            || self.budget.max_wall_clock_ms == 0
+            || self.budget.max_tool_calls == 0
+            || self.budget.max_model_calls == 0
+            || self.budget.max_observation_bytes == 0
+            || self.budget.max_peak_rss_bytes == 0
+            || self.hardware.ram_bytes == 0
+            || self.hardware.gpu_model.as_ref().is_some_and(|gpu| gpu.trim().is_empty())
+            || (self.hardware.gpu_vram_bytes == Some(0))
+            || self.model.artifact_digest.as_ref().is_some_and(|digest| digest.trim().is_empty())
+        {
+            return Err(EvaluationError::InvalidRunManifest);
+        }
+        Ok(())
+    }
+}
 
 /// Detection confusion counts for a fixed event-matching policy.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -603,6 +750,31 @@ fn validate_probabilities(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn run_manifest_parses_and_validates_reproducibility_fields() {
+        #[derive(Deserialize)]
+        struct Fixture {
+            manifest: RunManifest,
+        }
+        let fixture: Fixture =
+            serde_json::from_str(include_str!("../fixtures/run_manifest.json")).unwrap();
+        fixture.manifest.validate().unwrap();
+        assert_eq!(fixture.manifest.input_mode, InputMode::MultiSource);
+        assert_eq!(fixture.manifest.budget.max_model_calls, 20);
+    }
+
+    #[test]
+    fn run_manifest_rejects_missing_identity_or_unbounded_budget() {
+        let mut manifest: RunManifest = serde_json::from_str(include_str!("../fixtures/run_manifest.json"))
+            .unwrap()
+            .manifest;
+        manifest.system_git_sha.clear();
+        assert_eq!(manifest.validate(), Err(EvaluationError::InvalidRunManifest));
+        manifest.system_git_sha = "abc123".into();
+        manifest.budget.max_wall_clock_ms = 0;
+        assert_eq!(manifest.validate(), Err(EvaluationError::InvalidRunManifest));
+    }
 
     #[test]
     fn detection_metrics_have_explicit_empty_denominators() {
