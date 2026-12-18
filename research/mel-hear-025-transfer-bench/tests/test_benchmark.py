@@ -48,6 +48,24 @@ class MelHear025Tests(unittest.TestCase):
     def tearDown(self) -> None:
         self.tmp.cleanup()
 
+
+    def test_original_v0_1_manifest_and_demo_report_remain_frozen(self) -> None:
+        legacy_root = self.root / "legacy-v0-1"
+        manifest = generate(legacy_root)
+        reference_manifest = json.loads(
+            (ROOT / "fixtures" / "reference-manifest-v0.1.json").read_text()
+        )
+        self.assertEqual(manifest, reference_manifest)
+
+        predictions = json.loads(
+            (ROOT / "fixtures" / "demo-predictions-synthetic-proxy-v0.1.json").read_text()
+        )
+        expected_report = json.loads(
+            (ROOT / "fixtures" / "demo-score-report-synthetic-proxy-v0.1.json").read_text()
+        )
+        report = score_predictions(manifest, predictions, legacy_root)
+        self.assertEqual(report, expected_report)
+
     def test_corpus_generation_is_deterministic(self) -> None:
         first = self.manifest["manifest_sha256"]
         with tempfile.TemporaryDirectory() as other:
