@@ -205,3 +205,53 @@ The combined programme must not collapse these into a single score. A system can
 **Cross-cutting paradigm shift:** evaluate *claims as versioned, testable objects* rather than papers as static text. A claim should carry its operational definition, evidence set, counterevidence, assumptions, uncertainty, falsification tests, method version, provenance and current status. Changes to data, method, code or source validity should invalidate or reopen dependent claims and skills, not merely append a new summary.
 
 No Symthaea benchmark runs or external model comparisons were performed for this addendum. All targets are prospective.
+
+
+## 18 December 2026 — additional scientific reliability comparators
+
+### SciResearch-Eval: model discrepancy and calibrated uncertainty
+
+SciResearch-Eval (arXiv:2611.21541, submitted 16 November 2026) evaluates agent-designed experiments in a thermal measurement task where the supplied simulator can omit real physics. Its held-out panel has 93 tasks, nine models and 2,511 episodes. Under simulator misspecification, many reported 95% intervals cover the true value only 20–62% of the time; the reported GPT-6 Astra and Claude Fable 5.2 coverage values are 94% and 99%. Fable's interval score is reported as 1.9× better at default settings but at six times the token volume; at Astra's token count it no longer leads.
+
+**Design implication:** EPISTEMIC-FAULT should add model-discrepancy and measurement-process faults. Score calibration with proper interval scores, not coverage alone (agents can widen intervals); include cost-matched curves and predeclared operating points. A useful target is calibrated coverage near the nominal level **and** competitive interval score at equal inclusive cost, on a hidden simulator-family split.
+
+Source: Weston et al., *SciResearch-Eval: Evaluating Scientific Judgment in Autonomous Experimental Agents*, arXiv:2611.21541, https://arxiv.org/abs/2611.21541.
+
+### TRACES: recognizing unreliable premises is not enough
+
+TRACES (arXiv:2608.11415, 11 August 2026) probes 42 retracted, fraudulent and pseudoscientific papers across 30 models and 10 repeated runs. Its authors report high single-shot recognition metrics but much poorer behavior on agentic probes: every evaluated model failed more than 71% of those probes, and 22 of 30 failed more than 90%. The benchmark distinguishes rejecting a premise from recognizing unreliability while continuing to engage.
+
+**Design implication:** test the complete behavior chain: source-quality signal → explicit qualification → changed experiment/claim policy → corrected final disposition. A warning that does not alter subsequent action should not count as successful epistemic defense. Include matched-structure controls so the system cannot pass from topic-keyed refusal alone.
+
+Source: Rodionov and Assylbekov, *TRACES: A Benchmark for Epistemic Reliability in Scientific Reasoning by LLMs*, arXiv:2608.11415, https://arxiv.org/abs/2608.11415.
+
+### PRBench: a hard transfer endpoint for reproducible physics
+
+PRBench (arXiv:2603.27646, submitted 29 March 2026) contains 30 expert-curated physics reproduction tasks across 11 subfields. The paper reports a best mean overall score of 34% for its evaluated agents and zero end-to-end callback success across the agent set.
+
+**Design implication:** retain paper reproduction as an independent transfer track. EPISTEMIC/REPAIR synthetic qualification must not be presented as a substitute for numerical reproduction, correct code, or successful callbacks on real paper-derived tasks.
+
+Source: Qiu et al., *PRBench: End-to-end Paper Reproduction in Physics Research*, arXiv:2603.27646, https://arxiv.org/abs/2603.27646.
+
+### Active causal evidence acquisition: design is often the bottleneck
+
+ACED-Bench (arXiv:2610.14381, 9 October 2026) provides 180 core tasks plus a 150-question qualification set using hidden probabilistic graphical models. Causal-Discovery-Bench (arXiv:2611.09934, 13 October 2026) reports 3,802 episodes across 13 models; its trajectory analysis attributes 94.5% of agent mistakes to experimental design rather than inference on correctly curated evidence.
+
+**Design implication:** measure whether the agent chooses an intervention that distinguishes the live hypotheses, retains the resulting evidence and stops when decision-sufficient evidence is available. Compare against simple statistical-tool baselines; extra budget alone is not evidence of a better policy.
+
+Sources: Chen et al., https://arxiv.org/abs/2610.14381; Liu et al., https://arxiv.org/abs/2611.09934.
+
+### Updated benchmark map
+
+| Track | What it isolates | What it cannot establish alone |
+|---|---|---|
+| REPAIR-Bench | longitudinal correction and dependency reassessment | scientific truth or actual agent performance from synthetic gold |
+| EPISTEMIC-FAULT-Bench | temporal opportunity, detection, localization, recovery and abstention | general transfer from synthetic episodes |
+| SciResearch-Eval | calibrated measurement under simulator misspecification | reliable source-correction propagation |
+| TRACES | epistemic resistance to unreliable scientific premises | successful downstream repair/reproduction |
+| PRBench | end-to-end paper reproduction in physics | longitudinal correction behavior |
+| ACED/Causal-Discovery | active experiment design and stopping | broad source provenance and correction reach |
+| FIRE-Bench | rediscovery of established findings | safe recovery when evidence is later invalidated |
+| AutoResearch Arena | trajectories and process integrity | expert-grounded truth from LLM judges alone |
+
+Never pool these native metrics. Compare only within the relevant benchmark protocol, and add an evidence-lifecycle overlay only as a separately reported measure.
