@@ -513,3 +513,11 @@ This narrows the source-manifest trust gap for finite models. It does not prove 
 Added `scripts/verify_reachability_properties.py` to CI. A local seeded run checked 5,000 random finite Markov kernels (40,385 states and 247,819 transition entries) against an independent fixed-point closure oracle over positive-probability support. It recorded zero false accepts and zero false rejects in 4.85 seconds, seed `0xA1CEB00C`. The CI version runs the same 5,000-case deterministic screen.
 
 This validates finite-graph BFS behavior over generated fixtures, including random cycles and zero-probability edges. It does not validate that a generated/supplied kernel is the real deployed model.
+
+## 26. Unified finite-model assurance bundle
+
+Added `scripts/verify_assurance_bundle.py` and `ASSURANCE_BUNDLE.md`. This orchestration layer derives the source scope from the finite kernel, propagates the same derived digest into the exact-TV and Weissman receipt verifiers, and requires both receipts (when present) to bind the same operator-pair digest. The outer bundle hash binds the model, receipts and their expected metadata.
+
+Local self-test: one positive full-chain fixture passes all three layers; eight integrated negative controls reject stale bundle identity, omitted reachable states, receipt scope/pair mismatches, unsupported statistical sampling, candidate-set mismatch, and missing receipts. The verifier is now included in CI.
+
+The outer bundle SHA must still be anchored by a trusted signed registry. Passing this fixture does not attest the underlying kernel as deployed, and it does not establish the Weissman sampling assumptions. The bundle orchestrator is reference assurance infrastructure; it is not yet the data-production path from live Symthaea execution.
