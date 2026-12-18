@@ -37,7 +37,8 @@
 
 use serde::{Deserialize, Serialize};
 use symthaea_foveation::{
-    FoveationConfig, FoveationManager, FoveationResult, FrameBuffer, RoutingStrategy,
+    CaptureFrameIdentity, CaptureSourceIdentity, FoveationConfig, FoveationManager,
+    FoveationResult, FrameBuffer, RoutingStrategy,
 };
 use symthaea_vision_manifold::{VisionConfig, VisionManifold, VisionTelemetry};
 
@@ -109,8 +110,10 @@ pub struct ScreenPerception {
     pub surprise_level: f32,
     /// Top-K attention targets sorted by descending surprise.
     pub salient_regions: Vec<SalientRegion>,
-    /// Monotonically increasing frame sequence number.
+    /// Monotonically increasing frame sequence number supplied by the capture source.
     pub frame_id: u64,
+    /// Capture source/session and monotonic timing identity for this perception.
+    pub capture: CaptureFrameIdentity,
 }
 
 /// Telemetry snapshot from the screen vision subsystem.
@@ -220,16 +223,44 @@ impl ScreenVisionBridge {
     ///
     /// Panics if `frame_rgb.len() != width * height * 3`.
     pub fn process_frame(&mut self, frame_rgb: &[u8], width: u32, height: u32) -> ScreenPerception {
-        let expected_len = (width as usize) * (height as usize) * 3;
-        assert_eq!(
-            frame_rgb.len(),
-            expected_len,
-            "frame_rgb length {} does not match width({}) * height({}) * 3 = {}",
-            frame_rgb.len(),
-            width,
-            height,
-            expected_len,
+        let dt = if self.config.target_fps > 0.0 {
+            1.0 / self.config.target_fps
+        } else {
+            0.5
+        };
+        let capture = CaptureFrameIdentity::legacy(
+            self.frame_count,
+            (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64,
         );
+        self.process_frame_with_capture(frame_rgb, width, height, capture)
+            .expect("legacy screen frame and synthetic metadata must be valid")
+    }
+
+    /// Process one frame while preserving the capture source/session identity.
+    ///
+    /// Capture adapters should pass their real source ID, session epoch,
+    /// sequence, and monotonic capture timestamp. The legacy `process_frame`
+    /// method uses explicitly marked synthetic metadata instead.
+    pub fn process_frame_with_capture(
+        &mut self,
+        frame_rgb: &[u8],
+        width: u32,
+        height: u32,
+        capture: CaptureFrameIdentity,
+    ) -> Result<ScreenPerception, String> {
+        let expected_len = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|pixels| pixels.checked_mul(3))
+            .ok_or_else(|| "screen frame dimensions overflow".to_string())?;
+        if width == 0 || height == 0 || frame_rgb.len() != expected_len {
+            return Err(format!(
+                "screen frame layout mismatch: got {} bytes for {}x{} RGB (expected {})",
+                frame_rgb.len(), width, height, expected_len
+            ));
+        }
+        if capture.source.source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty".to_string());
+        }
 
         let dt = if self.config.target_fps > 0.0 {
             1.0 / self.config.target_fps
@@ -288,10 +319,11 @@ impl ScreenVisionBridge {
                 width,
                 height,
                 channels: 3,
-                frame_id: self.frame_count,
-                timestamp_us: (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64,
+                frame_id: capture.sequence,
+                timestamp_us: capture.captured_at_us,
             };
-            self.foveation.on_frame(frame_buffer);
+            self.foveation
+                .on_frame_with_source(frame_buffer, capture.source.clone());
 
             // Convert our SalientRegions into the format on_saliency expects:
             // (row, col, surprise, velocity)
@@ -306,22 +338,22 @@ impl ScreenVisionBridge {
             self.foveation.on_saliency(&saliency_tuples);
 
             // Tick the foveation manager to dispatch/collect
-            let now_us = (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64;
-            self.foveation.tick(now_us);
+            self.foveation.tick(capture.captured_at_us);
         }
 
         // Step 5: Build the scene HV from the manifold state
         let scene_hv = self.vision.state().values.to_vec();
 
-        let frame_id = self.frame_count;
-        self.frame_count += 1;
+        let frame_id = capture.sequence;
+        self.frame_count = self.frame_count.saturating_add(1);
 
-        ScreenPerception {
+        Ok(ScreenPerception {
             scene_hv,
             surprise_level,
             salient_regions: regions,
             frame_id,
-        }
+            capture,
+        })
     }
 
     /// Drain completed ventral recognition results.
