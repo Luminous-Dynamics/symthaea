@@ -1510,6 +1510,20 @@ mod tests {
     }
 
     #[test]
+    fn qualification_admission_uses_host_clock_not_caller_timestamp() {
+        let mut expired_context = invocation();
+        expired_context.now_unix_ms = 10_000;
+
+        let authority = runtime_with_invocation(true, expired_context);
+        let result = authority.qualify(recipe("inputs/data.csv"), qualification_reference());
+
+        assert!(matches!(
+            result,
+            Err(SkillAdmissionError::AuthorityRejected(_))
+        ));
+    }
+
+    #[test]
     fn canonical_artifact_verifier_must_bind_the_exact_typed_recipe() {
         let recipe = recipe("inputs/data.csv");
         let mismatched_authority = ReadOnlySkillRuntime::new(Arc::new(
