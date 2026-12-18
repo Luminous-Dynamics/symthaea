@@ -31,3 +31,9 @@ The companion `scripts/verify_reachability_properties.py` generates 5,000 seeded
 ## Unified receipt path
 
 The `ASSURANCE_BUNDLE.md` note documents how the derived source-scope digest is passed to exact-TV and statistical receipt checks. The bundle verifier requires their operator-pair identifiers to agree and validates one outer digest over the complete evidence package.
+
+## Rust artifact bridge
+
+The Rust crate now provides `artifact_export::export_kernel_json` and an `export_kernel` example. The exporter emits each transition as a shortest-roundtrip decimal string bound to its original binary64 bit pattern. `scripts/build_manifest_from_rust_kernel_export.py` checks the bit binding, converts decimals to exact rational masses, exactly normalizes each row, and invokes the reachability verifier to produce a source-scope manifest and bundle fragment.
+
+Any row renormalization is reported as a separate half-L1 correction diagnostic, never silently treated as a TV certificate. CI runs the exporter and converter from an actual Rust example artifact. See [RECEIPT_EXPORT.md](RECEIPT_EXPORT.md) for the data contract and limitations.
