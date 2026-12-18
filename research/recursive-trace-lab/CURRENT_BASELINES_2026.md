@@ -535,3 +535,27 @@ model and robust-MDP uncertainty sets, the current context fields are metadata
 until trusted runtime attestation and ongoing shift monitoring are connected.
 The shift negative control explicitly demonstrates that stationary iid
 confidence bounds do not guarantee safety after unobserved distribution change.
+
+### Sequential statistical validity: confidence-sequence baselines
+
+A further direct comparator is Kueffner, Meggendorfer, Weininger and Wienhöft,
+*Confidence Sequences for Online Statistical Model Checking of MDPs*
+(arXiv:2606.25797, June 2026). They develop online-MDP confidence sequences
+and report around 50x fewer samples on average than prior SOTA methods in
+their own evaluation. Ryu and Wornell's ICML 2024 gambling-based confidence
+sequences explicitly support bounded probability-vector observations.
+Robust Anytime Learning of MDPs (NeurIPS 2022) also combines ongoing
+transition learning with robust policy computation and adaptation to changing
+dynamics.
+
+Our new \`verify_anytime_epoch_confidence.py\` is only a transparent,
+finite-alphabet alpha-spending baseline for repeated calibration epochs. It
+does not compete with these methods yet. The next statistical contribution
+must use an MDP-appropriate probability-vector CS for adaptive row samples
+and compare samples-to-decision and interval width against Kueffner et al.,
+Ryu-Wornell and robust anytime MDP learning.
+
+Sources:
+- https://arxiv.org/abs/2606.25797
+- https://proceedings.mlr.press/v235/ryu24a.html
+- https://proceedings.neurips.cc/paper_files/paper/2022/hash/b931c44c35ce09e942edab7003eb3daa-Abstract-Conference.html
