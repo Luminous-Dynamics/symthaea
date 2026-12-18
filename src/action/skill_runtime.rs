@@ -183,7 +183,7 @@ pub struct VerifiedSkillClaimsV1 {
     pub recipe_digest_blake3: String,
     pub test_harness_sha256: String,
     pub verifier_id: String,
-    pub verification_receipt_sha256: String,
+    pub verification_receipt_blake3: String,
     pub qualification_policy_sha256: String,
     pub evaluator_identity: String,
 }
@@ -212,7 +212,7 @@ pub struct SkillOpenedFileIdentityV1 {
 pub struct SkillInputSnapshotVerificationV1 {
     pub snapshot_manifest_sha256: String,
     pub manifest_entry_blake3: String,
-    pub verification_receipt_sha256: String,
+    pub verification_receipt_blake3: String,
 }
 
 /// Host-owned authority for the canonical Verified Skill Artifact v1.
@@ -431,7 +431,7 @@ pub struct SkillStepReceiptV1 {
     pub authorized_at_unix_ms: Option<u64>,
     pub authorization_receipt_sha256: Option<String>,
     pub input_snapshot_entry_blake3: Option<String>,
-    pub input_snapshot_verification_receipt_sha256: Option<String>,
+    pub input_snapshot_verification_receipt_blake3: Option<String>,
     pub status: SkillStepStatus,
     pub error: Option<String>,
 }
@@ -447,7 +447,7 @@ pub struct SkillRunReceiptV1 {
     pub qualification_artifact_sha256: String,
     pub harness_digest: String,
     pub verifier_id: String,
-    pub verification_receipt_sha256: String,
+    pub verification_receipt_blake3: String,
     pub qualification_policy_sha256: String,
     pub evaluator_identity: String,
     pub capability_grant_id: String,
@@ -1204,8 +1204,8 @@ impl ReadOnlySkillRuntime {
                 authorized_at_unix_ms: Some(step_invocation.now_unix_ms),
                 authorization_receipt_sha256: Some(authorization_receipt_sha256),
                 input_snapshot_entry_blake3: Some(snapshot_verification.manifest_entry_blake3),
-                input_snapshot_verification_receipt_sha256: Some(
-                    snapshot_verification.verification_receipt_sha256,
+                input_snapshot_verification_receipt_blake3: Some(
+                    snapshot_verification.verification_receipt_blake3,
                 ),
                 status: SkillStepStatus::Completed,
                 error: None,
@@ -1426,8 +1426,8 @@ fn same_dependency_pins(
     expected == actual
 }
 
-fn verification_receipt_sha256(verification: &SkillInputSnapshotVerificationV1) -> String {
-    verification.verification_receipt_sha256.clone()
+fn verification_receipt_blake3(verification: &SkillInputSnapshotVerificationV1) -> String {
+    verification.verification_receipt_blake3.clone()
 }
 
 fn extend_input_snapshot_root(previous: Option<&str>, next_sha256: &str) -> String {
@@ -1481,7 +1481,7 @@ fn rejected_step(
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
         input_snapshot_entry_blake3: None,
-        input_snapshot_verification_receipt_sha256: None,
+        input_snapshot_verification_receipt_blake3: None,
         status: SkillStepStatus::Rejected,
         error: Some(error),
     }
@@ -1513,7 +1513,7 @@ fn failed_step(
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
         input_snapshot_entry_blake3: None,
-        input_snapshot_verification_receipt_sha256: None,
+        input_snapshot_verification_receipt_blake3: None,
         status: SkillStepStatus::Failed,
         error: Some(error),
     }
@@ -1641,13 +1641,13 @@ mod tests {
         entry_hasher.update(content_digest_blake3.as_bytes());
         entry_hasher.update(&identity_bytes);
         let manifest_entry_blake3 = entry_hasher.finalize().to_hex().to_string();
-        let verification_receipt_sha256 =
+        let verification_receipt_blake3 =
             blake3::hash(manifest_entry_blake3.as_bytes()).to_hex().to_string();
 
         Ok(SkillInputSnapshotVerificationV1 {
             snapshot_manifest_sha256: invocation.input_snapshot_manifest_sha256.clone(),
             manifest_entry_blake3,
-            verification_receipt_sha256,
+            verification_receipt_blake3,
         })
     }
 
@@ -2164,7 +2164,7 @@ mod tests {
             "2".repeat(64)
         );
         assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_some());
-        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_sha256.is_some());
+        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_blake3.is_some());
         assert!(result.receipt.input_snapshot_verifications_root_blake3.is_some());
         assert_eq!(result.receipt.steps[0].file_size_at_open, Some(b"x,y\n1,2\n".len() as u64));
         #[cfg(unix)]
@@ -2396,7 +2396,7 @@ mod tests {
         assert_eq!(result.receipt.steps.len(), 1);
         assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Rejected);
         assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_none());
-        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_sha256.is_none());
+        assert!(result.receipt.steps[0].input_snapshot_verification_receipt_blake3.is_none());
         assert!(result.receipt.error.as_deref().unwrap().contains("input snapshot"));
         assert!(result.outputs.is_empty());
     }
