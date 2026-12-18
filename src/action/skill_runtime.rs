@@ -19,10 +19,9 @@
 //! QualificationAuthority. Do not implement that authority using data supplied
 //! by the skill candidate itself.
 
-use super::{
-    ActionIR, ActionOutcome, ExecutionError, PolicyBundle, SandboxRoot, SimpleExecutor,
-};
+use super::{ActionIR, PolicyBundle, SandboxRoot};
 use serde::{Deserialize, Serialize};
+use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 use thiserror::Error;
 use uuid::Uuid;
@@ -32,6 +31,12 @@ pub const MAX_SKILL_RECIPE_STEPS: usize = 32;
 
 /// Maximum number of dependency pins in one recipe.
 pub const MAX_SKILL_DEPENDENCIES: usize = 64;
+
+/// Hard per-file byte ceiling for in-memory skill observations.
+pub const MAX_SKILL_FILE_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Hard aggregate byte ceiling retained by one invocation.
+pub const MAX_SKILL_TOTAL_OUTPUT_BYTES: u64 = 256 * 1024 * 1024;
 
 /// Versioned, declarative skill recipe.
 ///
@@ -272,8 +277,14 @@ impl ReadOnlySkillGrant {
         if self.max_steps == 0 || self.max_steps > MAX_SKILL_RECIPE_STEPS {
             return Err("capability grant max_steps is outside the supported range".into());
         }
-        if self.max_file_bytes == 0 || self.max_total_output_bytes == 0 {
-            return Err("capability grant output limits must be non-zero".into());
+        if self.max_file_bytes == 0
+            || self.max_file_bytes > MAX_SKILL_FILE_BYTES
+            || self.max_total_output_bytes == 0
+            || self.max_total_output_bytes > MAX_SKILL_TOTAL_OUTPUT_BYTES
+        {
+            return Err(format!(
+                "capability grant output limits must be within 1..={MAX_SKILL_FILE_BYTES} bytes per file and 1..={MAX_SKILL_TOTAL_OUTPUT_BYTES} bytes per invocation"
+            ));
         }
         if self.minimum_phi_milli > 1000 {
             return Err("minimum_phi_milli must be in 0..=1000".into());
@@ -636,26 +647,12 @@ impl ReadOnlySkillRuntime {
                 return result;
             }
 
-            let canonical_path = match sandbox.validate(&relative_path) {
-                Ok(path) => path,
-                Err(error) => {
-                    result.receipt.steps.push(rejected_step(
-                        step_index,
-                        "read_file",
-                        path,
-                        &relative_action,
-                        error.to_string(),
-                    ));
-                    result.receipt.status = SkillRunStatus::Rejected;
-                    result.receipt.error = Some("read path rejected by sandbox".into());
-                    return result;
-                }
-            };
-
-            // Pin the canonical in-sandbox path for the executor call rather
-            // than resolving the original relative path a second time.
+            // Validate the requested relative ActionIR against the active policy.
+            // Actual opening is performed separately through the pinned sandbox
+            // directory handle; the generic executor's pathname read is not an
+            // atomic confinement primitive and is deliberately not used here.
             let action = ActionIR::ReadFile {
-                path: canonical_path.clone(),
+                path: relative_path.clone(),
                 encoding: None,
             };
             if let Err(error) = action.validate(
@@ -668,147 +665,35 @@ impl ReadOnlySkillRuntime {
                     "read_file",
                     path,
                     &action,
-                    error.to_string(),
+                    format!("{error:?}"),
                 ));
                 result.receipt.status = SkillRunStatus::Rejected;
-                result.receipt.error = Some("canonical read path rejected by active policy".into());
+                result.receipt.error = Some("read step rejected by active policy".into());
                 return result;
             }
-
-            let metadata = match std::fs::metadata(&canonical_path) {
-                Ok(metadata) if metadata.is_file() => metadata,
-                Ok(_) => {
-                    result.receipt.steps.push(rejected_step(
-                        step_index,
-                        "read_file",
-                        path,
-                        &action,
-                        "target is not a regular file".into(),
-                    ));
-                    result.receipt.status = SkillRunStatus::Rejected;
-                    result.receipt.error = Some("read target is not a regular file".into());
-                    return result;
-                }
-                Err(error) => {
-                    result.receipt.steps.push(failed_step(
-                        step_index,
-                        "read_file",
-                        path,
-                        &action,
-                        error.to_string(),
-                    ));
-                    result.receipt.status = SkillRunStatus::Failed;
-                    result.receipt.error = Some("read target metadata could not be obtained".into());
-                    return result;
-                }
-            };
 
             let remaining_bytes = grant
                 .max_total_output_bytes
                 .saturating_sub(total_output_bytes);
-            if metadata.len() > grant.max_file_bytes || metadata.len() > remaining_bytes {
-                let message = format!(
-                    "file size {} exceeds remaining host output budget {} (per-file limit {})",
-                    metadata.len(),
-                    remaining_bytes,
-                    grant.max_file_bytes
-                );
-                result.receipt.steps.push(rejected_step(
-                    step_index,
-                    "read_file",
-                    path,
-                    &action,
-                    message,
-                ));
-                result.receipt.status = SkillRunStatus::Rejected;
-                result.receipt.error = Some("read exceeds host output budget".into());
-                return result;
-            }
-
-            // A fresh executor prevents remembered/dream substitutions from
-            // changing the requested ActionIR between skill steps/invocations.
-            // ReadFile executes as a real bounded read even in the executor's
-            // default command-simulated mode; no command step exists here.
-            let mut executor = SimpleExecutor::new();
-            match executor.execute(
-                &action,
-                &read_only_policy,
-                sandbox,
-                invocation.current_phi,
-            ) {
-                Ok(execution) => match execution.outcome {
-                    ActionOutcome::FileContent(bytes) => {
-                        if bytes.len() as u64 > remaining_bytes
-                            || bytes.len() as u64 > grant.max_file_bytes
-                        {
-                            result.receipt.steps.push(rejected_step(
-                                step_index,
-                                "read_file",
-                                path,
-                                &action,
-                                "file grew beyond the host output budget during read".into(),
-                            ));
-                            result.receipt.status = SkillRunStatus::Rejected;
-                            result.receipt.error =
-                                Some("read exceeded host output budget after metadata check".into());
-                            return result;
-                        }
-
-                        let output_digest = blake3::hash(&bytes).to_hex().to_string();
-                        total_output_bytes += bytes.len() as u64;
-                        result.receipt.steps.push(SkillStepReceiptV1 {
-                            step_index,
-                            operation: "read_file".into(),
-                            relative_path: path.clone(),
-                            action_digest: digest_json(&action).ok(),
-                            output_digest: Some(output_digest),
-                            output_bytes: bytes.len() as u64,
-                            status: SkillStepStatus::Completed,
-                            error: None,
-                        });
-                        result.outputs.push(SkillStepOutputV1 {
-                            step_index,
-                            relative_path: path.clone(),
-                            bytes,
-                        });
-                    }
-                    other => {
-                        let message =
-                            format!("unexpected executor outcome for read_file: {other:?}");
-                        result.receipt.steps.push(failed_step(
-                            step_index,
-                            "read_file",
-                            path,
-                            &action,
-                            message.clone(),
-                        ));
-                        result.receipt.status = SkillRunStatus::Failed;
-                        result.receipt.error = Some(message);
-                        return result;
-                    }
-                },
+            let step_byte_limit = grant.max_file_bytes.min(remaining_bytes);
+            let opened = match sandbox.open_skill_read(&relative_path) {
+                Ok(file) => file,
                 Err(error) => {
                     let message = error.to_string();
-                    let is_policy_rejection = matches!(error, ExecutionError::Policy(_));
-                    let step_receipt = if is_policy_rejection {
-                        rejected_step(
-                            step_index,
-                            "read_file",
-                            path,
-                            &action,
-                            message.clone(),
-                        )
+                    let rejected = matches!(
+                        error.kind(),
+                        std::io::ErrorKind::PermissionDenied
+                            | std::io::ErrorKind::InvalidInput
+                            | std::io::ErrorKind::InvalidData
+                            | std::io::ErrorKind::Unsupported
+                    );
+                    let step_receipt = if rejected {
+                        rejected_step(step_index, "read_file", path, &action, message.clone())
                     } else {
-                        failed_step(
-                            step_index,
-                            "read_file",
-                            path,
-                            &action,
-                            message.clone(),
-                        )
+                        failed_step(step_index, "read_file", path, &action, message.clone())
                     };
                     result.receipt.steps.push(step_receipt);
-                    result.receipt.status = if is_policy_rejection {
+                    result.receipt.status = if rejected {
                         SkillRunStatus::Rejected
                     } else {
                         SkillRunStatus::Failed
@@ -816,7 +701,51 @@ impl ReadOnlySkillRuntime {
                     result.receipt.error = Some(message);
                     return result;
                 }
-            }
+            };
+
+            let bytes = match read_file_bounded(opened, step_byte_limit) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    let message = error.to_string();
+                    let rejected = matches!(
+                        error.kind(),
+                        std::io::ErrorKind::InvalidData
+                            | std::io::ErrorKind::InvalidInput
+                            | std::io::ErrorKind::Unsupported
+                    );
+                    let step_receipt = if rejected {
+                        rejected_step(step_index, "read_file", path, &action, message.clone())
+                    } else {
+                        failed_step(step_index, "read_file", path, &action, message.clone())
+                    };
+                    result.receipt.steps.push(step_receipt);
+                    result.receipt.status = if rejected {
+                        SkillRunStatus::Rejected
+                    } else {
+                        SkillRunStatus::Failed
+                    };
+                    result.receipt.error = Some(message);
+                    return result;
+                }
+            };
+
+            let output_digest = blake3::hash(&bytes).to_hex().to_string();
+            total_output_bytes += bytes.len() as u64;
+            result.receipt.steps.push(SkillStepReceiptV1 {
+                step_index,
+                operation: "read_file".into(),
+                relative_path: path.clone(),
+                action_digest: digest_json(&action).ok(),
+                output_digest: Some(output_digest),
+                output_bytes: bytes.len() as u64,
+                status: SkillStepStatus::Completed,
+                error: None,
+            });
+            result.outputs.push(SkillStepOutputV1 {
+                step_index,
+                relative_path: path.clone(),
+                bytes,
+            });
         }
 
         result.receipt.status = SkillRunStatus::Completed;
@@ -868,6 +797,64 @@ fn validate_verified_claims(
     }
     Ok(())
 }
+/// Read no more than max_bytes + 1 bytes from an already-open regular file.
+///
+/// The extra byte distinguishes an exactly-at-limit file from an oversized
+/// or concurrently growing file. The read itself, rather than a prior
+/// metadata check, enforces the ceiling.
+fn read_file_bounded(
+    file: std::fs::File,
+    max_bytes: u64,
+) -> std::io::Result<Vec<u8>> {
+    let metadata = file.metadata()?;
+    if !metadata.is_file() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "skill read target is not a regular file",
+        ));
+    }
+    if metadata.len() > max_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "file exceeds the active skill read budget",
+        ));
+    }
+
+    let read_limit = max_bytes.checked_add(1).ok_or_else(|| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "skill read budget overflow",
+        )
+    })?;
+    let initial_capacity = metadata.len().saturating_add(1).min(read_limit);
+    let initial_capacity = usize::try_from(initial_capacity).map_err(|_| {
+        std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "skill read budget does not fit in address space",
+        )
+    })?;
+
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(initial_capacity).map_err(|error| {
+        std::io::Error::new(
+            std::io::ErrorKind::Other,
+            format!("could not reserve bounded skill read buffer: {error}"),
+        )
+    })?;
+
+    // Take enforces the byte ceiling even if another writer grows the same
+    // inode after metadata was observed. The allocation is bounded by the
+    // configured hard per-file maximum plus one sentinel byte.
+    file.take(read_limit).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > max_bytes {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidData,
+            "file grew beyond the active skill read budget",
+        ));
+    }
+    Ok(bytes)
+}
+
 fn is_digest(value: &str) -> bool {
     value.len() == 64
         && value
