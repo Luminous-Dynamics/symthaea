@@ -7,11 +7,11 @@
 //!   cargo run -p symthaea-psych-bench --example cognitive_ecology_baselines
 //!   cargo run -p symthaea-psych-bench --example cognitive_ecology_baselines -- --jsonl
 
+use serde_json::json;
 use symthaea_psych_bench::benchmarks::cognitive_ecology::{
     ScenarioManifest, run_cost_oracle, run_partial_observation_policy, run_random_policy,
     run_reference_policy, run_search_oracle,
 };
-use serde_json::json;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
