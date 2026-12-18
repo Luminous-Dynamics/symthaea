@@ -7,6 +7,10 @@ from pathlib import Path
 
 from normalize_llm_response import normalize_record, parse_response, sha256_text
 
+ADAPTER_DIR = Path(__file__).resolve().parents[1] / "broca-output-adapter"
+sys.path.insert(0, str(ADAPTER_DIR))
+from adapt_broca_report import build_dataset  # noqa: E402
+
 
 def response(causal="no", negated="no", subject_role="Agent", object_role="Patient"):
     return f"""FACT:
@@ -143,6 +147,32 @@ class StrictNormalizerTests(unittest.TestCase):
             normalized = json.loads(out.read_text(encoding="utf-8").strip())
             self.assertEqual(normalized["case_id"], "c-1")
             self.assertEqual(normalized["parser"]["name"], "symthaea-strict-llm-frame-normalizer")
+
+    def test_sidecar_passes_through_parent_output_adapter(self):
+        generated = "Alice helps Bob."
+        normalized = normalize_record(self.record())
+        report = {
+            "suite_id": "BROCA-STRICT-NORMALIZER-INTEGRATION",
+            "cases": [{
+                "case_id": "c-1",
+                "structured": {
+                    "readout": {"decoder": "structured", "intent": "report", "surface": "AGENT:Alice ACTION:HELP PATIENT:Bob", "roles": []},
+                    "translation": {"translator": "synthetic-test", "evidence_level": "synthetic", "text": generated},
+                },
+            }],
+        }
+        gold = {
+            "c-1": {
+                "case_id": "c-1",
+                "source_group_id": "source-1",
+                "gold_frame": normalized["semantic_frame"],
+            },
+        }
+        adapted = build_dataset(report, gold, {"c-1": normalized}, decoder="structured")
+        self.assertEqual(adapted["case_count"], 1)
+        self.assertEqual(adapted["cases"][0]["prediction"], normalized["semantic_frame"])
+        self.assertEqual(adapted["cases"][0]["proposition_parser"]["name"], "symthaea-strict-llm-frame-normalizer")
+        self.assertEqual(adapted["cases"][0]["source_text_sha256"], sha256_text(generated))
 
     def test_cli_fails_closed_on_any_invalid_record(self):
         good = self.record()
