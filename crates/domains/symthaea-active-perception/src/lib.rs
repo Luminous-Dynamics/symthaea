@@ -501,6 +501,21 @@ mod tests {
     }
 
     #[test]
+    fn information_gain_objective_does_not_require_decision_loss_estimate() {
+        let mut no_loss_estimate = candidate(
+            "entropy-only",
+            ObservationModality::Ocr,
+            0.8,
+        );
+        no_loss_estimate.expected_decision_loss_reduction = None;
+        let report = select_next_observation(&[no_loss_estimate], policy()).unwrap();
+        let choice = report.selected.unwrap();
+        assert_eq!(choice.objective, SelectionObjective::InformationGain);
+        assert_eq!(choice.expected_decision_loss_reduction, None);
+        assert_eq!(choice.predicted_objective_value, 0.8);
+    }
+
+    #[test]
     fn decision_loss_objective_applies_its_own_minimum_threshold() {
         let mut low_value = candidate(
             "low-decision-value",
