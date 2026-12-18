@@ -27,3 +27,7 @@ This verifier does not replace signature verification, model attestation or runt
 ## Generated property testing
 
 The companion `scripts/verify_reachability_properties.py` generates 5,000 seeded finite kernels and compares the verifier's BFS result with an independent fixed-point reachability oracle. It includes random cycles, multiple initial states and zero-probability support entries. This is a property test of the finite graph implementation, not a deployment-model attestation.
+
+## Unified receipt path
+
+The `ASSURANCE_BUNDLE.md` note documents how the derived source-scope digest is passed to exact-TV and statistical receipt checks. The bundle verifier requires their operator-pair identifiers to agree and validates one outer digest over the complete evidence package.
