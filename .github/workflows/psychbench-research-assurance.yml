@@ -44,6 +44,18 @@ jobs:
         with:
           components: rustfmt, clippy
 
+      - name: Resolve lockfile from the exact workspace manifests
+        run: cargo metadata --format-version 1 > /dev/null
+
+      - name: Retain Cargo-resolved lockfile for reconciliation
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: psychbench-workspace-lock-${{ github.sha }}
+          path: Cargo.lock
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Format PsychBench and independent verifier crates
         run: cargo fmt --package symthaea-psych-bench --package symthaea-psych-bench-verifier -- --check
 

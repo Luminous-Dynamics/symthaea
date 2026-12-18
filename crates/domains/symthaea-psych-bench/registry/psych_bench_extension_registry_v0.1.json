@@ -3,8 +3,8 @@
   "registry_version": "0.1.0",
   "schema_version": 1,
   "maturity": "pilot_incomplete",
-  "generated_at": "2026-11-28",
-  "completeness_note": "This is a deliberately narrow extension inventory for four newly added evaluator/scorer modules. It is not the complete PsychBench inventory, does not add benchmark families to the existing eight-task pilot registry, and contains no executed benchmark results or empirical dataset adapters.",
+  "generated_at": "2026-12-18",
+  "completeness_note": "This is a deliberately narrow extension inventory for five evaluator/scorer modules. It is not the complete PsychBench inventory, does not add benchmark families to the existing eight-task pilot registry, and contains no executed benchmark results or empirical dataset adapters.",
   "extensions": [
     {
       "id": "acee.ordinal_distribution_scorer",
@@ -16,7 +16,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 16,
+      "source_test_count": 19,
       "test_execution_status": "not_executed",
       "metric_families": [
         "multiclass_brier",
@@ -31,8 +31,7 @@
       "dataset_adapters": [],
       "pending": [
         "personalized and multiway outcome uncertainty estimates",
-        "continuous-score adapter",
-        "MSC/PAMELA/poetry dataset-specific adapters and pinned splits",
+                "MSC/PAMELA/poetry dataset-specific adapters and pinned splits",
         "two-way clustered uncertainty for personalized outcomes",
         "registry-driven runner integration"
       ],
@@ -54,7 +53,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 52,
+      "source_test_count": 53,
       "test_execution_status": "not_executed",
       "metric_families": [
         "pairwise_brier",
@@ -118,7 +117,7 @@
         "synthetic_mechanism"
       ],
       "validation_status": "unvalidated",
-      "source_test_count": 10,
+      "source_test_count": 15,
       "test_execution_status": "not_executed",
       "metric_families": [
         "appropriate_persistence",
@@ -132,8 +131,7 @@
       "dataset_adapters": [],
       "pending": [
         "independent source-reviewed scenario bank",
-        "metamorphic paired counterfactuals",
-        "multi-turn clarification",
+                "multi-turn clarification",
         "independent adjudication",
         "ethics review before any human study"
       ],

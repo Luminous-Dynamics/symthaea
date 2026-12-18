@@ -759,14 +759,14 @@ mod tests {
             PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         assert_eq!(registry.schema_version, EXTENSION_REGISTRY_SCHEMA_VERSION);
         assert_eq!(registry.maturity, RegistryMaturity::PilotIncomplete);
-        assert_eq!(registry.extensions.len(), 4);
+        assert_eq!(registry.extensions.len(), 5);
         assert_eq!(
             registry
                 .extensions
                 .iter()
                 .map(|entry| entry.source_test_count)
                 .sum::<usize>(),
-            112
+            121
         );
         assert!(registry.extensions.iter().all(|entry| {
             entry.validation_status == BenchmarkValidationStatus::Unvalidated

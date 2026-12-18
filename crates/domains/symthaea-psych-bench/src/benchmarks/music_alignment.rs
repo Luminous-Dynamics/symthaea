@@ -1652,7 +1652,7 @@ mod tests {
     fn mean_squared_error_is_reported_separately_from_root_mse() {
         let values = vec![
             observation("a", "g1", 0.0, 1.0),
-            observation("b", "g1", 0.0, 2.0),
+            observation("b", "g1", 1.0, 3.0),
         ];
         let metrics = score_music_alignment(&values).unwrap().overall;
         assert!((metrics.mean_squared_error - 2.5).abs() < 1e-12);

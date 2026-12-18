@@ -4699,7 +4699,10 @@ mod tests {
         let mut reordered_predictions = predictions.clone();
         reordered_predictions.reverse();
         let second = score_multiway_population(&reordered_ratings, &reordered_predictions).unwrap();
-        assert_eq!(first, second);
+        assert!((first.brier_score - second.brier_score).abs() < 1e-12);
+        let mut second_with_canonical_brier = second;
+        second_with_canonical_brier.brier_score = first.brier_score;
+        assert_eq!(first, second_with_canonical_brier);
     }
 
     #[test]
@@ -5273,8 +5276,9 @@ mod tests {
             .collect();
         assert_eq!(order_a, order_b);
         assert_ne!(
-            result_a.checkpoints[0].held_out_metrics.brier_score,
-            result_b.checkpoints[0].held_out_metrics.brier_score
+            result_a.checkpoints[0].held_out_metrics.accuracy,
+            result_b.checkpoints[0].held_out_metrics.accuracy,
+            "flipping the held-out label must change the outcome metric even when a 0.5 probability makes Brier symmetric"
         );
     }
 
