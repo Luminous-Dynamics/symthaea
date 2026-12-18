@@ -133,6 +133,8 @@ pub struct RunManifest {
     pub run_id: String,
     /// Benchmark suite name.
     pub benchmark_name: String,
+    /// Named ablation/comparison arm, for example B0 or B6.
+    pub arm_id: String,
     /// Immutable benchmark/task-set version.
     pub benchmark_version: String,
     /// Digest of the exact task set and hidden evaluator fixtures.
@@ -165,6 +167,7 @@ impl RunManifest {
             self.schema_version.as_str(),
             self.run_id.as_str(),
             self.benchmark_name.as_str(),
+            self.arm_id.as_str(),
             self.benchmark_version.as_str(),
             self.dataset_digest.as_str(),
             self.evaluator_version.as_str(),
