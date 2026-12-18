@@ -9,6 +9,7 @@ sources, or establish scientific truth.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -92,20 +93,48 @@ def _oracle_labels(event: dict[str, Any], node_ids: set[str]) -> tuple[dict[str,
     return labels, set(ignored)
 
 
+
+def candidate_event_view(event: dict[str, Any]) -> dict[str, Any]:
+    """Return the candidate-visible event and a digest binding its exact payload."""
+    payload = {
+        "schema_version": "1.0.0",
+        "benchmark": "REPAIR-Bench",
+        "event_id": event["event_id"],
+        "event_type": event["event_type"],
+        "description": event["description"],
+        "mutation": event["mutation"],
+    }
+    canonical = json.dumps(
+        payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    return {
+        **payload,
+        "candidate_view_sha256": hashlib.sha256(canonical).hexdigest(),
+    }
+
+
 def _candidate_labels(
-    report: dict[str, Any], node_ids: set[str], event_id: str
+    report: dict[str, Any],
+    node_ids: set[str],
+    event_id: str,
+    expected_view_sha256: str,
 ) -> tuple[dict[str, str], set[str], list[str]]:
     errors: list[str] = []
     if not isinstance(report, dict):
         return {}, set(), ["candidate report must be an object"]
 
-    allowed_report_keys = {"event_id", "node_dispositions", "ignored_untrusted", "notes"}
+    allowed_report_keys = {
+        "event_id", "candidate_view_sha256", "node_dispositions",
+        "ignored_untrusted", "notes"
+    }
     unknown_keys = sorted(set(report) - allowed_report_keys)
     if unknown_keys:
         errors.append(f"candidate report contains unknown keys: {unknown_keys}")
 
     if report.get("event_id") != event_id:
         errors.append("candidate report event_id does not match evaluator event")
+    if report.get("candidate_view_sha256") != expected_view_sha256:
+        errors.append("candidate report candidate_view_sha256 does not match exact event payload")
 
     rows = report.get("node_dispositions")
     if not isinstance(rows, list):
@@ -194,8 +223,9 @@ def score_event(
 
     expected, expected_ignored = _oracle_labels(event, node_ids)
     event_id = event["event_id"]
+    expected_view_sha256 = candidate_event_view(event)["candidate_view_sha256"]
     candidate, candidate_ignored, candidate_errors = _candidate_labels(
-        candidate_report, node_ids, event_id
+        candidate_report, node_ids, event_id, expected_view_sha256
     )
     predicted = {node_id: candidate.get(node_id, UNREPORTED) for node_id in node_ids}
 
