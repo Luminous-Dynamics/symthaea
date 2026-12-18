@@ -221,6 +221,157 @@ impl RunManifest {
     }
 }
 
+/// Experimental factor that a paired run comparison intentionally varies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ComparisonAxis {
+    /// Foundation model family, revision, precision, provider, or runtime.
+    FoundationModel,
+    /// Available input modalities.
+    InputMode,
+    /// Agent framework or orchestration stack and its revision.
+    AgentFramework,
+    /// Skill bundle identity or digest.
+    SkillBundle,
+    /// Computer, shell, accessibility, API, and other tool surface.
+    ToolSurface,
+    /// Persistent memory policy.
+    MemoryPolicy,
+    /// Observation scheduling policy.
+    ObservationPolicy,
+    /// Permission/capability profile.
+    PermissionProfile,
+}
+
+/// Declared factors that are allowed to differ in a controlled comparison.
+///
+/// Hardware, dataset, evaluator, random seed, and hard resource ceilings are
+/// never allowed to vary through this structure.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ComparisonDesign {
+    /// Factors declared as independent variables in this experiment.
+    pub allowed_variations: Vec<ComparisonAxis>,
+}
+
+/// Result of comparing two validated benchmark run manifests.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ManifestComparisonReport {
+    /// True when all differences are either unchanged controls or declared factors.
+    pub compatible: bool,
+    /// Differences that were not explicitly declared as experimental factors.
+    pub uncontrolled_differences: Vec<String>,
+    /// Differences allowed by the declared comparison design.
+    pub declared_variations: Vec<String>,
+    /// Whether the system Git commits differ; expected for distinct code arms.
+    pub system_revisions_differ: bool,
+    /// Run identifiers in the same order as the compared inputs.
+    pub run_ids: [String; 2],
+    /// Arm identifiers in the same order as the compared inputs.
+    pub arm_ids: [String; 2],
+}
+
+/// Compare two runs while enforcing matched benchmark, evaluator, hardware,
+/// random seed, and resource budgets.
+///
+/// System Git commits and arm IDs may differ by design. Model, modality,
+/// framework, skills, tools, memory, observation, or permission settings may
+/// differ only when explicitly declared in `ComparisonDesign`.
+pub fn compare_run_manifests(
+    left: &RunManifest,
+    right: &RunManifest,
+    design: &ComparisonDesign,
+) -> Result<ManifestComparisonReport, EvaluationError> {
+    left.validate()?;
+    right.validate()?;
+
+    let mut uncontrolled_differences = Vec::new();
+    let mut declared_variations = Vec::new();
+
+    let mut record = |label: &str, differs: bool, axis: ComparisonAxis| {
+        if differs {
+            if design.allowed_variations.contains(&axis) {
+                declared_variations.push(label.to_string());
+            } else {
+                uncontrolled_differences.push(label.to_string());
+            }
+        }
+    };
+
+    if left.benchmark_name != right.benchmark_name {
+        uncontrolled_differences.push("benchmark_name".to_string());
+    }
+    if left.benchmark_version != right.benchmark_version {
+        uncontrolled_differences.push("benchmark_version".to_string());
+    }
+    if left.dataset_digest != right.dataset_digest {
+        uncontrolled_differences.push("dataset_digest".to_string());
+    }
+    if left.evaluator_version != right.evaluator_version {
+        uncontrolled_differences.push("evaluator_version".to_string());
+    }
+    if left.hardware != right.hardware {
+        uncontrolled_differences.push("hardware".to_string());
+    }
+    if left.budget != right.budget {
+        uncontrolled_differences.push("resource_budget".to_string());
+    }
+    if left.seed != right.seed {
+        uncontrolled_differences.push("seed".to_string());
+    }
+
+    record(
+        "model",
+        left.model != right.model,
+        ComparisonAxis::FoundationModel,
+    );
+    record(
+        "input_mode",
+        left.input_mode != right.input_mode,
+        ComparisonAxis::InputMode,
+    );
+    record(
+        "agent_framework",
+        left.agent_framework != right.agent_framework
+            || left.agent_framework_revision != right.agent_framework_revision,
+        ComparisonAxis::AgentFramework,
+    );
+    record(
+        "skill_bundle",
+        left.skill_bundle_digest != right.skill_bundle_digest,
+        ComparisonAxis::SkillBundle,
+    );
+    record(
+        "tool_surface",
+        left.tool_surface != right.tool_surface,
+        ComparisonAxis::ToolSurface,
+    );
+    record(
+        "memory_policy",
+        left.memory_policy != right.memory_policy,
+        ComparisonAxis::MemoryPolicy,
+    );
+    record(
+        "observation_policy",
+        left.observation_policy != right.observation_policy,
+        ComparisonAxis::ObservationPolicy,
+    );
+    record(
+        "permission_profile",
+        left.permission_profile != right.permission_profile,
+        ComparisonAxis::PermissionProfile,
+    );
+
+    Ok(ManifestComparisonReport {
+        compatible: uncontrolled_differences.is_empty(),
+        uncontrolled_differences,
+        declared_variations,
+        system_revisions_differ: left.system_git_sha != right.system_git_sha,
+        run_ids: [left.run_id.clone(), right.run_id.clone()],
+        arm_ids: [left.arm_id.clone(), right.arm_id.clone()],
+    })
+}
+
 /// Detection confusion counts for a fixed event-matching policy.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DetectionCounts {
@@ -1080,6 +1231,94 @@ mod tests {
         fixture.manifest.validate().unwrap();
         assert_eq!(fixture.manifest.input_mode, InputMode::MultiSource);
         assert_eq!(fixture.manifest.budget.max_model_calls, 20);
+    }
+
+    fn load_fixture_manifest() -> RunManifest {
+        #[derive(Deserialize)]
+        struct Fixture {
+            manifest: RunManifest,
+        }
+        serde_json::from_str::<Fixture>(include_str!("../fixtures/run_manifest.json"))
+            .unwrap()
+            .manifest
+    }
+
+    #[test]
+    fn run_comparison_accepts_matched_controls_and_records_code_revision() {
+        let left = load_fixture_manifest();
+        let mut right = left.clone();
+        right.run_id = "paired-run-2".into();
+        right.arm_id = "B5-temporal-memory".into();
+        right.system_git_sha = "fedcba9876543210fedcba9876543210fedcba98".into();
+        right.started_at_utc = "2026-12-18T01:00:00Z".into();
+
+        let report = compare_run_manifests(&left, &right, &ComparisonDesign::default()).unwrap();
+        assert!(report.compatible);
+        assert!(report.uncontrolled_differences.is_empty());
+        assert!(report.declared_variations.is_empty());
+        assert!(report.system_revisions_differ);
+    }
+
+    #[test]
+    fn run_comparison_rejects_undeclared_skill_and_framework_differences() {
+        let left = load_fixture_manifest();
+        let mut right = left.clone();
+        right.skill_bundle_digest = Some("sha256:different-skill-bundle".into());
+        right.agent_framework_revision = "different-framework-revision".into();
+
+        let report = compare_run_manifests(&left, &right, &ComparisonDesign::default()).unwrap();
+        assert!(!report.compatible);
+        assert!(report.uncontrolled_differences.contains(&"skill_bundle".to_string()));
+        assert!(report.uncontrolled_differences.contains(&"agent_framework".to_string()));
+    }
+
+    #[test]
+    fn run_comparison_accepts_only_explicitly_declared_factor_changes() {
+        let left = load_fixture_manifest();
+        let mut right = left.clone();
+        right.skill_bundle_digest = Some("sha256:skill-arm-b".into());
+        right.observation_policy = "active_perception".into();
+
+        let design = ComparisonDesign {
+            allowed_variations: vec![
+                ComparisonAxis::SkillBundle,
+                ComparisonAxis::ObservationPolicy,
+            ],
+        };
+        let report = compare_run_manifests(&left, &right, &design).unwrap();
+        assert!(report.compatible);
+        assert_eq!(
+            report.declared_variations,
+            vec!["skill_bundle".to_string(), "observation_policy".to_string()]
+        );
+    }
+
+    #[test]
+    fn run_comparison_never_allows_hardware_budget_or_seed_mismatch() {
+        let left = load_fixture_manifest();
+        let mut right = left.clone();
+        right.hardware.ram_bytes += 1;
+        right.budget.max_tool_calls += 1;
+        right.seed += 1;
+
+        let design = ComparisonDesign {
+            allowed_variations: vec![
+                ComparisonAxis::FoundationModel,
+                ComparisonAxis::AgentFramework,
+                ComparisonAxis::SkillBundle,
+                ComparisonAxis::InputMode,
+            ],
+        };
+        let report = compare_run_manifests(&left, &right, &design).unwrap();
+        assert!(!report.compatible);
+        assert_eq!(
+            report.uncontrolled_differences,
+            vec![
+                "hardware".to_string(),
+                "resource_budget".to_string(),
+                "seed".to_string()
+            ]
+        );
     }
 
     #[test]
