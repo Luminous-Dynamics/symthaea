@@ -103,7 +103,8 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [TYPED_CERTIFICATE_COMPOSITION.md](TYPED_CERTIFICATE_COMPOSITION.md): fail-closed typed law/certificate-chain checks for stochastic handoff composition.
 - [RECEIPT_VERIFICATION.md](RECEIPT_VERIFICATION.md): exact finite-kernel TV receipts and family-wise finite-sample confidence receipts.
 - [REACHABLE_SOURCE_MANIFEST.md](REACHABLE_SOURCE_MANIFEST.md): derives complete source-state scopes from finite-kernel positive-probability reachability.
-- [ASSURANCE_BUNDLE.md](ASSURANCE_BUNDLE.md): orchestrates kernel-derived scope, exact row-TV and simultaneous statistical receipt verification.
+- [ASSURANCE_BUNDLE.md](ASSURANCE_BUNDLE.md): orchestrates kernel-derived scope, exact row-TV, simultaneous statistical receipts and controller provenance.
+- [RECEIPT_EXPORT.md](RECEIPT_EXPORT.md): Rust kernel export with controller/state/clock provenance and binary64-to-rational bridge.
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability, duration, and time-resolved censored distribution.
 - [HANDOFF_COMPOSITION.md](HANDOFF_COMPOSITION.md): sequential handoff composition theorem and error-budget contract.
