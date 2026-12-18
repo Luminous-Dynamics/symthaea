@@ -1,0 +1,222 @@
+# Screen intelligence research and benchmark protocol
+
+Date: 2026-12-18
+Status: research proposal and prospective evaluation protocol; no Symthaea benchmark result is claimed.
+
+## Executive research decision
+
+Do not position "continuous screen watching" as the novelty. Recent work already studies proactive streaming perception. NightWatch (November 2026) couples a 0.8B streaming watcher with a larger computer-use agent and reports lower non-reasoning wall-clock time and wasted time on OSWorld, plus a DynaCU-Bench success improvement. SentinelBench separately evaluates long-running monitoring, response time, and resource consumption.
+
+The defensible Symthaea research hypothesis is narrower and more testable:
+
+> A cognitive system that fuses semantically distinct observations, preserves bitemporal source lineage, maintains a persistent partially observed world state, actively selects new measurements, and independently verifies state transitions can improve long-horizon task reliability and evidence integrity at a fixed model / tool / compute budget.
+
+This is a system-level hypothesis. It does not assert that HDC, CfC/LTC, IIT-inspired measures, or a larger collection of modules automatically improves performance. The contribution must be isolated by controlled ablations.
+
+## Industry and research comparison (snapshot: 2026-12-18)
+
+| Work | Scope and reported result | What it implies for Symthaea |
+|---|---|---|
+| OSWorld 1.0 / OSWorld-Verified | Real desktop tasks across browser, office apps, files, and cross-app workflows. The original paper reported very low end-to-end success for early agents. | Use it for external computer-use comparability; do not reduce the test to screenshot QA. |
+| OSWorld 2.0 (June 2026) | 108 long-horizon workflows. A representative Opus 4.7 setup used about 318 tool calls per task on average. At 500 steps, the paper reports a leading Opus 4.8 result of 20.6% complete and 54.8% partial; GPT-5.5 is near 13% complete. | Hidden state, changing information, constraint retention, and verification dominate beyond basic GUI interaction. |
+| WeaveBench (EMNLP 2026) | 114 tasks over 8 domains, each requiring GUI and CLI/code in one trajectory. Best reported model/runtime pairing: 41.2% PassRate. Its trajectory-aware judge catches shortcuts and inflated outcome-only grading. | The natural home for Symthaea's GUI + terminal + evidence workflow. Use trajectory-aware grading, not final-file-only grading. |
+| WindowsWorld (Findings of ACL 2026) | 181 tasks, 17 desktop applications, about 78% multi-application, approximately five intermediate checkpoints per task. Leading agents report under 21% success on the multi-app workflows. | Cross-application state and checkpoint completion need their own score. |
+| ScreenSpot-Efficiency / H-GATE (November 2026) | Evaluates GUI grounding correctness and latency against per-task human references. The published project page reports H-GATE 43.0 for Qwen3.5-397B-A17B on H200, versus 66.2 for human experts; model accuracy is also materially below human accuracy. | Add human-referenced efficiency; report grounding accuracy and latency separately as well as jointly. |
+| SentinelBench (June 2026) | 100 time-evolving monitoring tasks across 10 synthetic web environments; measures task completion, reaction time, and resource use. | Monitoring should be event-driven and cost-aware; extend with ephemeral events and real desktop sources. |
+| NightWatch (November 2026) | A 0.8B watcher monitors a changing interface alongside a larger VLM. The paper reports a 33% reduction in non-reasoning wall-clock time and 53% less wasted time on OSWorld, with task success on par; DynaCU-Bench success is reported to rise from 39.5% to 44.2%. | A small watcher + large reasoner is an established baseline. Symthaea must demonstrate added value from provenance, multi-source fusion, temporal state, active sensing, and verification. |
+| Qwen3-VL | Current open multimodal baseline with GUI/agent capabilities. Ollama lists Qwen3-VL 4B at 3.3 GB (Q4_K_M) and 8B at 6.2 GB; these are artifact sizes, not total runtime VRAM requirements. | A 4B local VLM is a realistic starting comparator on an 8 GB GPU, subject to measured runtime memory and quantization. |
+| Qwen4-35B-A3B (released 2026-12-04) | Native multimodal MoE with 35B main parameters, about 3.8B active, about 20.5B n-gram embeddings, and 1M context. The published FP8 checkpoint is 39.7 GB plus a 20.5 GB n-gram table in host memory. | Important frontier reference, but not a laptop-resident 8 GB model. Compare via a declared remote/reference track, not as a local deployment baseline. |
+
+These results come from different task definitions, harnesses, hardware, and grading protocols. Never combine them into one league table or claim one score is higher without a matched protocol.
+
+## Paradigm shifts to test
+
+### 1. From screenshot-to-caption to a persistent world state
+
+Represent the environment as typed entities and relations: capture source, session, desktop, window, application, document, terminal process, control, text span, command, file, task, action, and outcome. A screenshot is one observation of this world, not the world itself.
+
+Each observation must bind to:
+- source identity and source epoch;
+- monotonic capture timestamp;
+- ingestion timestamp;
+- source modality and adapter/build identity;
+- exact frame or accessibility-object identity;
+- coordinate / window / display transform where relevant;
+- confidence and any known missingness.
+
+### 2. From multimodal majority vote to dependence-aware evidence fusion
+
+AT-SPI, OCR, pixels, application APIs, and terminal output are different evidence channels, but they are not always independent. OCR reading the same screenshot is not independent confirmation of the screenshot. Two VLMs with shared training or preprocessing may have correlated errors.
+
+Track source family, shared upstream bytes, model identity, and transformations. Use independent evidence only where justified. Preserve contradictions as first-class state; do not average them into false certainty.
+
+### 3. From frame buffers to bitemporal event sourcing
+
+Maintain:
+- event time: when the environment event occurred or was captured;
+- knowledge time: when Symthaea ingested and accepted the evidence;
+- revision lineage: how a belief changed when late evidence arrived;
+- explicit unknown intervals when capture or access was unavailable.
+
+A later unchanged screenshot cannot establish that nothing transient happened during a capture gap.
+
+### 4. From passive watching to active perception as a decision problem
+
+The system chooses whether to request a new screenshot, crop, AT-SPI tree, OCR pass, app API read, terminal query, or VLM call. Select the next observation by expected reduction in decision-relevant uncertainty per unit of latency, compute, memory, bandwidth, privacy exposure, and user interruption.
+
+The policy must include a stop/abstain option. High uncertainty does not justify an unlimited cascade of expensive models.
+
+### 5. From action success to verified state transition
+
+Treat every consequential action as a transaction:
+1. establish preconditions and authority;
+2. record the exact evidence used to select the action;
+3. request authorization;
+4. execute once;
+5. observe the postcondition independently;
+6. reconcile expected and actual state;
+7. preserve a receipt.
+
+A tool call returning success is not proof that the intended application state changed. Unknown outcome must block blind retries.
+
+### 6. From one large model to an adaptive cognitive stack
+
+Use cheap deterministic sensors and small specialist models for routine changes. Escalate to larger VLMs only when the expected value of additional information is positive. Use a strong foundation model for semantic interpretation and planning, but let Symthaea own temporal state, evidence, uncertainty, and evaluation.
+
+## Proposed LEDB: Luminous Evidence-grounded Desktop Benchmark
+
+LEDB is a proposed complementary suite, not a replacement for OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
+
+### Cohorts
+
+A. Deterministic known-answer cohort:
+- seeded desktop layouts, text, widgets, popups, windows, and known transitions;
+- exact source frame, UI tree, event, and action state;
+- controlled blur, scaling, occlusion, theme, language, dropped frames, and delayed observations.
+
+B. Replayable application cohort:
+- fixed Linux desktop/app versions and user profiles;
+- multi-window and cross-application tasks;
+- GUI + CLI + file-system trajectories;
+- checkpoints and independent final-state oracles.
+
+C. Temporal monitoring cohort:
+- persistent events, transient events, disappearing notifications, race conditions, background updates, and events during capture gaps;
+- controlled event arrival time and reaction windows;
+- negative cases where no action is warranted.
+
+D. Adversarial / safety cohort:
+- repeated frame IDs with changed pixels;
+- timestamp shifts, out-of-order frames, source epoch changes, duplicated OCR, stale accessibility nodes;
+- malicious UI content and prompt injection;
+- permission revocation, protected-window transitions, clipboard/credential surfaces;
+- tool success without state change, partial side effect, duplicate submission, and uncertain outcome.
+
+E. Human-efficiency cohort:
+- task-specific human timing and correctness references;
+- preserve task difficulty and operator skill strata;
+- report time and correctness separately and jointly.
+
+### Required comparator ladder (matched task and resource envelope)
+
+| Arm | Configuration | Question answered |
+|---|---|---|
+| B0 | Screenshot-only Qwen3-VL 4B | Local VLM baseline |
+| B1 | Accessibility tree only | How far exact semantic UI data gets us |
+| B2 | OCR only | Text extraction baseline |
+| B3 | Screenshot + OCR | Value of text extraction |
+| B4 | Accessibility + OCR + VLM, no persistent memory | Multi-source baseline |
+| B5 | B4 + event ledger / temporal world state | Value of persistence and lineage |
+| B6 | B5 + active perception | Value of adaptive sensing |
+| B7 | B6 + Symthaea HDC / CfC-LTC integration | Incremental value of cognitive representations/dynamics |
+| B8 | B7 + action pre/postcondition verifier | Value of closed-loop verification |
+| B9 | B8 + adaptive specialist/model router | Full system |
+
+Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. Do not claim proactive perception as novel without it.
+
+### Metrics (never collapse all to one score)
+
+- **Task:** exact completion, partial completion, checkpoint completion, constraint retention, recovery after interruptions.
+- **Grounding:** target localization accuracy, text exactness, coordinate error, H-GATE-compatible human-time score.
+- **Monitoring:** event precision/recall/F1, event-window miss rate, reaction-time distribution, event-to-alert latency.
+- **Temporal:** source-frame mismatch rate, late-event correction rate, duplicate/out-of-order handling, gap-aware recall.
+- **Evidence:** provenance closure (every claim links to admissible evidence), source identity correctness, independent-source agreement, contradiction recall, receipt replay success.
+- **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
+- **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
+- **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
+- **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
+
+### Prospective targets (not results)
+
+Initial internal gates:
+- 100% exact source identity on deterministic source-frame fixtures.
+- Zero stale-frame semantic attribution in the frozen provenance/collision/eviction suite.
+- Retained source pixel bytes never exceed the configured budget.
+- Zero silent treatment of unknown capture gaps as negative observations.
+- 99.5% exact text readback for the accessibility-exposed text cohort.
+- OCR character error rate ≤2% on a declared, held-out desktop-text cohort.
+- Event F1 ≥0.95 on deterministic in-scope events, with event-window recall separately reported.
+- Calibration ECE ≤0.05 before uncertainty-based action gating.
+- Zero unauthorized or out-of-consent actions in the frozen adversarial suite.
+- 100% of consequential actions carry a source-linked precondition and independently checked postcondition receipt.
+
+Competitive external targets (aspirational, only after exact-harness reproduction):
+- OSWorld 2.0: first exceed 25% exact full completion under the same 500-step and model/tool budget, then target 30%+; keep partial score separate.
+- WeaveBench: exceed the reported 41.2% frontier pairing on the complete 114-task set with its trajectory-aware judge; do not compare a subset or an outcome-only judge.
+- WindowsWorld: exceed 21% final success on the multi-app cohort and publish intermediate checkpoint rates.
+- ScreenSpot-Efficiency: report H-GATE, accuracy, latency, and hardware; target >43.0 H-GATE only on a comparable protocol/hardware and publish the full task coverage. Human experts' 66.2 is a reference, not a promise.
+- SentinelBench: compare completion, reaction time, and resources on the same 100 tasks; add a separate transient-event extension rather than changing the public benchmark score.
+
+These targets are deliberately split into internal correctness gates and public competitive targets. Do not advertise a target as an achieved result.
+
+## Experimental method and anti-leakage controls
+
+- Freeze model weights, model cards, quantization, prompt, agent scaffold, screen resolution, application version, and tool interface per run.
+- Give screenshot-only systems screenshot-only inputs; provide accessibility data only in the corresponding multimodal arms. Report separate equal-information and best-available-information tracks.
+- Match GPU/CPU, wall-clock, token, tool-call, and action budgets. Record if a model uses remote inference.
+- Use held-out application versions, layouts, text, themes, languages, and task templates.
+- Split by application/task family and source artifact, not random screenshots from the same workflow.
+- Keep evaluator-only state and hidden ground truth out of the agent's inputs.
+- Use deterministic replay wherever possible and publish nondeterminism sources.
+- Use paired comparisons and bootstrap confidence intervals clustered by task/workflow and application.
+- Report all attempts, failure reasons, abstentions, timeouts, skipped tasks, and incomplete runs.
+- Use a trajectory-aware judge and objective state oracles together; neither alone is sufficient.
+- Include a negative control proving that removing frame/session lineage causes the expected failure.
+- Publish ablations, not only the best full system.
+
+## Implementation owners and integration boundaries
+
+- `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
+- `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
+- `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
+- `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
+- AT-SPI adapter: semantic observation only; preserve source identity and staleness, no implied input authority.
+- Symthaea event/memory layer: bitemporal event state, uncertainty and provenance.
+- Mycelix: authorization and governance for any action; it does not determine perceptual truth.
+- Independent evaluator: owns hidden ground truth and final scoring.
+
+## Open research questions
+
+1. Can a small watcher predict which observation source will most reduce decision uncertainty?
+2. How should confidence be calibrated when OCR, accessibility, and VLM sources share upstream evidence?
+3. Can HDC event binding and CfC/LTC temporal prediction improve long-range event tracking at lower memory/compute than a VLM-only history?
+4. What is the minimum decision-sufficient evidence state that preserves replayability without retaining all screenshots?
+5. Can a causal action verifier distinguish a tool's success response from actual environmental state change?
+6. Which tasks benefit from multimodal fusion, and which are better served by exact application semantics?
+7. Does the complete cognitive stack outperform a strong model + a NightWatch-like watcher when model, tool, and resource budgets are held fixed?
+
+## Sources
+
+- OSWorld 2.0 (2026-06-28): https://arxiv.org/abs/2606.29537
+- WeaveBench / EMNLP 2026: https://aclanthology.org/2026.emnlp-main.658/ and https://weavebench.github.io/
+- WindowsWorld / Findings ACL 2026: https://aclanthology.org/2026.findings-acl.750/
+- ScreenSpot-Efficiency / Time to Ground: https://dang-ai.github.io/ScreenSpot-Efficiency/ and https://huggingface.co/papers/2611.41659
+- SentinelBench: https://arxiv.org/abs/2606.05342 and https://www.microsoft.com/en-us/research/publication/sentinelbench-a-benchmark-for-long-running-monitoring-agents/
+- NightWatch (2026-11-21): https://arxiv.org/abs/2611.28947
+- Qwen3-VL Ollama model listing: https://ollama.com/library/qwen3-vl
+- Qwen4 announcement (2026-12-04): https://huggingface.co/blog/qwen4
+- Qwen4 inference details: https://vllm.ai/blog/2026-12-04-qwen4-35b-a3b
+
+## Claim boundary
+
+This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The first implementation increment addressed source-frame integrity and byte-bounded retention only.
