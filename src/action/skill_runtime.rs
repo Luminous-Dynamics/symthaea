@@ -503,19 +503,47 @@ impl ReadOnlySkillRuntime {
                 Some(error),
             ),
         };
-        let recipe_digest = skill
-            .recipe
-            .recipe_digest()
-            .unwrap_or_else(|_| String::new());
-        let dependency_digest =
-            digest_json(&invocation.current_dependencies).unwrap_or_default();
         let mut read_only_policy = current_policy.clone();
         read_only_policy.capabilities.filesystem.write_patterns.clear();
         read_only_policy.capabilities.shell.allowed_programs.clear();
         read_only_policy.capabilities.network.enabled = false;
         read_only_policy.capabilities.network.allowed_hosts.clear();
         read_only_policy.capabilities.network.allowed_ports.clear();
-        let policy_digest = digest_json(&read_only_policy).unwrap_or_default();
+
+        // Evidence-critical digests must never silently become empty strings.
+        // Keep explicit errors in the rejected receipt and do not execute when
+        // recipe, dependency or policy serialization cannot be committed.
+        let recipe_digest_result = skill.recipe.recipe_digest();
+        let dependency_digest_result = digest_json(&invocation.current_dependencies);
+        let policy_digest_result = digest_json(&read_only_policy);
+        let mut digest_errors = Vec::new();
+
+        let recipe_digest = match recipe_digest_result {
+            Ok(digest) => digest,
+            Err(error) => {
+                digest_errors.push(format!("recipe digest failed: {error}"));
+                String::new()
+            }
+        };
+        let dependency_digest = match dependency_digest_result {
+            Ok(digest) => digest,
+            Err(error) => {
+                digest_errors.push(format!("dependency digest failed: {error}"));
+                String::new()
+            }
+        };
+        let policy_digest = match policy_digest_result {
+            Ok(digest) => digest,
+            Err(error) => {
+                digest_errors.push(format!("policy digest failed: {error}"));
+                String::new()
+            }
+        };
+        let digest_error = if digest_errors.is_empty() {
+            None
+        } else {
+            Some(digest_errors.join("; "))
+        };
 
         let mut result = SkillExecutionResultV1 {
             receipt: SkillRunReceiptV1 {
@@ -560,6 +588,10 @@ impl ReadOnlySkillRuntime {
                 &mut result,
                 format!("host invocation context unavailable: {error}"),
             );
+            return result;
+        }
+        if let Some(error) = digest_error {
+            reject(&mut result, error);
             return result;
         }
         if let Err(error) = skill.recipe.validate() {
