@@ -119,3 +119,14 @@ The next step is to compare this row-law detector with MDP-value confidence
 sequences and robust anytime policy updates, then test whether a hybrid can
 both detect model drift and preserve destination/time/NEVER compositional
 evidence.
+
+## Stronger non-stationary baselines
+
+The monitor's scope is detection plus fail-closed invalidation, not policy
+adaptation. The confirmatory comparison must include DARLING
+(arXiv:2604.16684), R-BOCPD-UCRL2 (COLT 2023), robust anytime/sliding-window
+MDP learning, context-aware sim-to-real policies and N-SCORE sequential policy
+comparison. Measure regret/recovery in addition to detector latency. DARLING
+has piecewise-stationary dynamic-regret guarantees under stated separation
+and reachability assumptions; R-BOCPD-UCRL2 directly addresses multinomial
+transition streams. The monitor should not be described as a substitute.
