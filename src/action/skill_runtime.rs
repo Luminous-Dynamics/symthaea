@@ -185,6 +185,33 @@ pub struct VerifiedSkillClaimsV1 {
     pub evaluator_identity: String,
 }
 
+/// Identity of the exact file object opened by the runtime.
+///
+/// The host input-snapshot verifier must compare this object identity, the
+/// relative path and the observed content digest against an immutable,
+/// host-owned manifest. Metadata alone is not an authenticity proof.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SkillSkillOpenedFileIdentityV1V1 {
+    pub size: u64,
+    pub device: Option<u64>,
+    pub inode: Option<u64>,
+    pub link_count: Option<u64>,
+    pub uid: Option<u32>,
+    pub mode: Option<u32>,
+    pub mtime_seconds: Option<i64>,
+    pub mtime_nanoseconds: Option<i64>,
+}
+
+/// Host verification result binding an opened file and its bytes to one
+/// immutable input-manifest entry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SkillInputSnapshotVerificationV1 {
+    pub snapshot_manifest_sha256: String,
+    pub manifest_entry_blake3: String,
+    pub verification_receipt_sha256: String,
+}
+
 /// Host-owned authority for the canonical Verified Skill Artifact v1.
 ///
 /// Implementations should resolve artifact_id from an allowlisted registry,
@@ -216,6 +243,20 @@ pub trait QualificationAuthority: Send + Sync {
         reference: &SkillQualificationReferenceV1,
         now_unix_ms: u64,
     ) -> Result<VerifiedSkillClaimsV1, String>;
+
+    /// Verify that the bytes just read from this opened object are an exact
+    /// entry in the immutable input snapshot named by the host-resolved context.
+    /// The host must compare path, opened object identity and BLAKE3 content
+    /// digest against its trusted snapshot manifest. A default implementation
+    /// is intentionally absent: every authority must implement this check.
+    fn verify_input_snapshot_entry(
+        &self,
+        recipe: &SkillRecipeV1,
+        invocation: &SkillInvocationV1,
+        relative_path: &str,
+        opened_file: &SkillSkillOpenedFileIdentityV1V1,
+        content_digest_blake3: &str,
+    ) -> Result<SkillInputSnapshotVerificationV1, String>;
 
     /// Verify that this exact capability grant was issued by the host ledger
     /// to the authenticated principal, is current and has not been revoked.
@@ -339,8 +380,10 @@ pub struct SkillInvocationV1 {
     pub principal_id: String,
     pub scope_id: String,
     pub current_dependencies: Vec<SkillDependencyPin>,
-    /// SHA-256 of the host-attested runtime/toolchain/data environment manifest.
+    /// SHA-256 of the host-attested runtime/toolchain/dependency environment manifest.
     pub environment_manifest_sha256: String,
+    /// SHA-256 of the immutable input snapshot manifest approved for this run.
+    pub input_snapshot_manifest_sha256: String,
     pub now_unix_ms: u64,
     pub current_phi: f64,
 }
@@ -384,6 +427,8 @@ pub struct SkillStepReceiptV1 {
     pub principal_id: Option<String>,
     pub authorized_at_unix_ms: Option<u64>,
     pub authorization_receipt_sha256: Option<String>,
+    pub input_snapshot_entry_blake3: Option<String>,
+    pub input_snapshot_verification_receipt_sha256: Option<String>,
     pub status: SkillStepStatus,
     pub error: Option<String>,
 }
@@ -410,6 +455,8 @@ pub struct SkillRunReceiptV1 {
     pub invoked_at_unix_ms: u64,
     pub dependency_digest: String,
     pub environment_manifest_sha256: String,
+    pub input_snapshot_manifest_sha256: String,
+    pub input_snapshot_verifications_root_blake3: Option<String>,
     pub policy_digest: String,
     pub sandbox_root_digest: String,
     pub execution_mode: String,
@@ -524,6 +571,7 @@ impl ReadOnlySkillRuntime {
                     scope_id: String::new(),
                     current_dependencies: Vec::new(),
                     environment_manifest_sha256: String::new(),
+                    input_snapshot_manifest_sha256: String::new(),
                     now_unix_ms: 0,
                     current_phi: 0.0,
                 },
@@ -592,6 +640,8 @@ impl ReadOnlySkillRuntime {
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
                 environment_manifest_sha256: invocation.environment_manifest_sha256.clone(),
+                input_snapshot_manifest_sha256: invocation.input_snapshot_manifest_sha256.clone(),
+                input_snapshot_verifications_root_blake3: None,
                 policy_digest: policy_digest.clone(),
                 sandbox_root_digest: blake3::hash(
                     sandbox.root().to_string_lossy().as_bytes(),
@@ -626,6 +676,13 @@ impl ReadOnlySkillRuntime {
             reject(
                 &mut result,
                 "host environment manifest digest is missing or invalid".into(),
+            );
+            return result;
+        }
+        if !is_digest(&invocation.input_snapshot_manifest_sha256) {
+            reject(
+                &mut result,
+                "host input snapshot manifest digest is missing or invalid".into(),
             );
             return result;
         }
@@ -689,6 +746,7 @@ impl ReadOnlySkillRuntime {
         // invocations retain the exact policy context that evaluated them.
         let mut total_output_bytes = 0_u64;
         let mut authorization_root: Option<String> = None;
+        let mut input_snapshot_verification_root: Option<String> = None;
         for (step_index, step) in skill.recipe.steps.iter().enumerate() {
             let ReadOnlySkillStep::ReadFile { path } = step;
             let relative_path = PathBuf::from(path);
@@ -751,6 +809,21 @@ impl ReadOnlySkillRuntime {
                 ));
                 result.receipt.status = SkillRunStatus::Rejected;
                 result.receipt.error = Some("attested environment manifest changed during invocation".into());
+                return result;
+            }
+            if !is_digest(&step_invocation.input_snapshot_manifest_sha256)
+                || step_invocation.input_snapshot_manifest_sha256
+                    != invocation.input_snapshot_manifest_sha256
+            {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    "immutable input snapshot manifest changed during invocation".into(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("immutable input snapshot manifest changed during invocation".into());
                 return result;
             }
             if step_invocation.principal_id.trim().is_empty()
@@ -1051,6 +1124,63 @@ impl ReadOnlySkillRuntime {
             }
 
             let output_digest = blake3::hash(&bytes).to_hex().to_string();
+            let snapshot_verification = match self
+                .qualification_authority
+                .verify_input_snapshot_entry(
+                    &skill.recipe,
+                    &step_invocation,
+                    path,
+                    &file_identity,
+                    &output_digest,
+                )
+            {
+                Ok(verification)
+                    if verification.snapshot_manifest_sha256
+                        == invocation.input_snapshot_manifest_sha256
+                        && is_digest(&verification.manifest_entry_blake3)
+                        && is_digest(&verification.verification_receipt_sha256) =>
+                {
+                    verification
+                }
+                Ok(_) => {
+                    let message = "host input-snapshot verification did not bind the declared manifest or returned invalid digests".to_string();
+                    let mut step_receipt =
+                        rejected_step(step_index, "read_file", path, &action, message.clone());
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
+                    attach_file_identity(&mut step_receipt, &file_identity);
+                    result.receipt.steps.push(step_receipt);
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some(message);
+                    return result;
+                }
+                Err(error) => {
+                    let message = format!("host input-snapshot verification rejected the opened object: {error}");
+                    let mut step_receipt =
+                        rejected_step(step_index, "read_file", path, &action, message.clone());
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
+                    attach_file_identity(&mut step_receipt, &file_identity);
+                    result.receipt.steps.push(step_receipt);
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some(message);
+                    return result;
+                }
+            };
+
+            input_snapshot_verification_root = Some(extend_input_snapshot_root(
+                input_snapshot_verification_root.as_deref(),
+                &verification_receipt_sha256(&snapshot_verification),
+            ));
+            result.receipt.input_snapshot_verifications_root_blake3 =
+                input_snapshot_verification_root.clone();
+
             total_output_bytes += bytes.len() as u64;
             result.receipt.steps.push(SkillStepReceiptV1 {
                 step_index,
@@ -1070,6 +1200,10 @@ impl ReadOnlySkillRuntime {
                 principal_id: Some(step_invocation.principal_id.clone()),
                 authorized_at_unix_ms: Some(step_invocation.now_unix_ms),
                 authorization_receipt_sha256: Some(authorization_receipt_sha256),
+                input_snapshot_entry_blake3: Some(snapshot_verification.manifest_entry_blake3),
+                input_snapshot_verification_receipt_sha256: Some(
+                    snapshot_verification.verification_receipt_sha256,
+                ),
                 status: SkillStepStatus::Completed,
                 error: None,
             });
@@ -1289,6 +1423,20 @@ fn same_dependency_pins(
     expected == actual
 }
 
+fn verification_receipt_sha256(verification: &SkillInputSnapshotVerificationV1) -> String {
+    verification.verification_receipt_sha256.clone()
+}
+
+fn extend_input_snapshot_root(previous: Option<&str>, next_sha256: &str) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"luminous:skill-input-snapshot-verification-chain:v1\0");
+    if let Some(previous) = previous {
+        hasher.update(previous.as_bytes());
+    }
+    hasher.update(next_sha256.as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
 fn extend_authorization_root(previous: Option<&str>, next_sha256: &str) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"luminous:skill-capability-authorization-chain:v1\0");
@@ -1329,6 +1477,8 @@ fn rejected_step(
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
+        input_snapshot_entry_blake3: None,
+        input_snapshot_verification_receipt_sha256: None,
         status: SkillStepStatus::Rejected,
         error: Some(error),
     }
@@ -1359,27 +1509,17 @@ fn failed_step(
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
+        input_snapshot_entry_blake3: None,
+        input_snapshot_verification_receipt_sha256: None,
         status: SkillStepStatus::Failed,
         error: Some(error),
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-struct OpenedFileIdentity {
-    size: u64,
-    device: Option<u64>,
-    inode: Option<u64>,
-    link_count: Option<u64>,
-    uid: Option<u32>,
-    mode: Option<u32>,
-    mtime_seconds: Option<i64>,
-    mtime_nanoseconds: Option<i64>,
-}
-
 /// Capture identity from the already-open descriptor. These values identify
 /// the object actually opened; they are not, by themselves, proof that it is
 /// an approved immutable input (the host must compare against its manifest).
-fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdentity> {
+fn opened_file_identity(file: &std::fs::File) -> std::io::Result<SkillOpenedFileIdentityV1> {
     let metadata = file.metadata()?;
     if !metadata.is_file() {
         return Err(std::io::Error::new(
@@ -1391,7 +1531,7 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
     #[cfg(unix)]
     {
         use std::os::unix::fs::MetadataExt;
-        Ok(OpenedFileIdentity {
+        Ok(SkillOpenedFileIdentityV1 {
             size: metadata.len(),
             device: Some(metadata.dev()),
             inode: Some(metadata.ino()),
@@ -1405,7 +1545,7 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
 
     #[cfg(not(unix))]
     {
-        Ok(OpenedFileIdentity {
+        Ok(SkillOpenedFileIdentityV1 {
             size: metadata.len(),
             device: None,
             inode: None,
@@ -1420,7 +1560,7 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
 
 fn attach_file_identity(
     receipt: &mut SkillStepReceiptV1,
-    identity: &OpenedFileIdentity,
+    identity: &SkillOpenedFileIdentityV1,
 ) {
     receipt.file_size_at_open = Some(identity.size);
     receipt.file_device = identity.device;
@@ -1776,6 +1916,7 @@ mod tests {
                 digest: "d".repeat(64),
             }],
             environment_manifest_sha256: "1".repeat(64),
+            input_snapshot_manifest_sha256: "2".repeat(64),
             now_unix_ms: 100,
             current_phi: 0.9,
         }
