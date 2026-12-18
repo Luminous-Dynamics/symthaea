@@ -33,6 +33,8 @@ pub enum EvaluationError {
     InvalidRunManifest,
     /// A temporal event or alert contains invalid identity/window data.
     InvalidTemporalObservation,
+    /// A decision-value sample contains an invalid option, choice, or resource measurement.
+    InvalidDecisionValueSample,
 }
 
 impl fmt::Display for EvaluationError {
@@ -53,6 +55,9 @@ impl fmt::Display for EvaluationError {
             }
             Self::InvalidTemporalObservation => {
                 write!(f, "temporal event or alert contains invalid identity/window data")
+            }
+            Self::InvalidDecisionValueSample => {
+                write!(f, "decision-value sample contains an invalid option, choice, or resource measurement")
             }
         }
     }
@@ -865,6 +870,201 @@ pub fn active_perception_report(
             .then_some(net_information_gain_bits / total_mib),
         total_model_calls,
         observations: samples.len(),
+    }))
+}
+
+/// Evaluator-derived utility for one available decision option.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionOptionOutcome {
+    /// Stable option identifier.
+    pub option_id: String,
+    /// Ground-truth normalized utility in [0, 1], supplied only by the evaluator.
+    pub normalized_utility: f64,
+}
+
+/// Paired decision before and after one observation, scored against hidden
+/// ground-truth utility for all relevant options.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DecisionValueSample {
+    /// Unique task/seed/trial identifier.
+    pub trial_id: String,
+    /// Option selected before acquiring the observation.
+    pub choice_before_observation: String,
+    /// Option selected after acquiring and incorporating the observation.
+    pub choice_after_observation: String,
+    /// Evaluator-owned utility for every option considered in this task state.
+    pub options: Vec<DecisionOptionOutcome>,
+    /// Observation acquisition and processing latency in milliseconds.
+    pub observation_latency_ms: f64,
+    /// Number of observation bytes read or transferred.
+    pub observation_bytes: u64,
+    /// Number of model calls consumed by the observation.
+    pub model_calls: u32,
+}
+
+/// Realized value-of-information report based on hidden evaluator utility.
+///
+/// Decision regret is defined as the best available option's normalized
+/// utility minus the selected option's normalized utility. Positive regret
+/// reduction means the post-observation decision improved; negative reduction
+/// means the observation led to a worse decision. This scorer never uses the
+/// active-perception policy's predicted decision-loss reduction.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct DecisionValueReport {
+    /// Number of paired decision trials scored.
+    pub total_trials: usize,
+    /// Trials where the post-observation choice reduced realized regret.
+    pub improved_decisions: usize,
+    /// Trials where the post-observation choice increased realized regret.
+    pub degraded_decisions: usize,
+    /// Trials with effectively unchanged realized regret.
+    pub unchanged_decisions: usize,
+    /// Mean normalized utility of pre-observation choices.
+    pub mean_utility_before: f64,
+    /// Mean normalized utility of post-observation choices.
+    pub mean_utility_after: f64,
+    /// Mean regret before observation.
+    pub mean_decision_regret_before: f64,
+    /// Mean regret after observation.
+    pub mean_decision_regret_after: f64,
+    /// Mean realized regret reduction; may be negative.
+    pub mean_decision_regret_reduction: f64,
+    /// Sum of realized regret reductions across all trials; may be negative.
+    pub net_decision_regret_reduction: f64,
+    /// Net realized regret reduction per second of observation latency.
+    pub regret_reduction_per_second: Option<f64>,
+    /// Net realized regret reduction per MiB inspected.
+    pub regret_reduction_per_mib: Option<f64>,
+    /// Total measured observation latency.
+    pub total_observation_latency_ms: f64,
+    /// Total observation bytes.
+    pub total_observation_bytes: u64,
+    /// Total model calls.
+    pub total_model_calls: u64,
+}
+
+/// Score whether observations improve decisions, using evaluator-owned
+/// ground-truth utilities rather than the agent's predicted value estimates.
+pub fn decision_value_report(
+    samples: &[DecisionValueSample],
+) -> Result<Option<DecisionValueReport>, EvaluationError> {
+    if samples.is_empty() {
+        return Ok(None);
+    }
+
+    let mut trial_ids = BTreeSet::new();
+    let mut utility_before_sum = 0.0f64;
+    let mut utility_after_sum = 0.0f64;
+    let mut regret_before_sum = 0.0f64;
+    let mut regret_after_sum = 0.0f64;
+    let mut net_regret_reduction = 0.0f64;
+    let mut improved_decisions = 0usize;
+    let mut degraded_decisions = 0usize;
+    let mut unchanged_decisions = 0usize;
+    let mut total_observation_latency_ms = 0.0f64;
+    let mut total_observation_bytes = 0u64;
+    let mut total_model_calls = 0u64;
+
+    for sample in samples {
+        if sample.trial_id.trim().is_empty()
+            || !trial_ids.insert(sample.trial_id.as_str())
+            || !sample.observation_latency_ms.is_finite()
+            || sample.observation_latency_ms < 0.0
+            || sample.options.is_empty()
+        {
+            return Err(EvaluationError::InvalidDecisionValueSample);
+        }
+
+        let mut option_ids = BTreeSet::new();
+        let mut best_utility: Option<f64> = None;
+        let mut before_utility: Option<f64> = None;
+        let mut after_utility: Option<f64> = None;
+
+        for option in &sample.options {
+            if option.option_id.trim().is_empty()
+                || !option_ids.insert(option.option_id.as_str())
+                || !option.normalized_utility.is_finite()
+                || !(0.0..=1.0).contains(&option.normalized_utility)
+            {
+                return Err(EvaluationError::InvalidDecisionValueSample);
+            }
+            best_utility = Some(
+                best_utility
+                    .map(|best| best.max(option.normalized_utility))
+                    .unwrap_or(option.normalized_utility),
+            );
+            if option.option_id == sample.choice_before_observation {
+                before_utility = Some(option.normalized_utility);
+            }
+            if option.option_id == sample.choice_after_observation {
+                after_utility = Some(option.normalized_utility);
+            }
+        }
+
+        let best = best_utility.ok_or(EvaluationError::InvalidDecisionValueSample)?;
+        let before = before_utility.ok_or(EvaluationError::InvalidDecisionValueSample)?;
+        let after = after_utility.ok_or(EvaluationError::InvalidDecisionValueSample)?;
+        let regret_before = best - before;
+        let regret_after = best - after;
+        let regret_reduction = regret_before - regret_after;
+
+        if regret_reduction > 1e-12 {
+            improved_decisions += 1;
+        } else if regret_reduction < -1e-12 {
+            degraded_decisions += 1;
+        } else {
+            unchanged_decisions += 1;
+        }
+
+        utility_before_sum += before;
+        utility_after_sum += after;
+        regret_before_sum += regret_before;
+        regret_after_sum += regret_after;
+        net_regret_reduction += regret_reduction;
+        total_observation_latency_ms += sample.observation_latency_ms;
+        total_observation_bytes = total_observation_bytes
+            .checked_add(sample.observation_bytes)
+            .ok_or(EvaluationError::InvalidDecisionValueSample)?;
+        total_model_calls = total_model_calls
+            .checked_add(u64::from(sample.model_calls))
+            .ok_or(EvaluationError::InvalidDecisionValueSample)?;
+    }
+
+    if !utility_before_sum.is_finite()
+        || !utility_after_sum.is_finite()
+        || !regret_before_sum.is_finite()
+        || !regret_after_sum.is_finite()
+        || !net_regret_reduction.is_finite()
+        || !total_observation_latency_ms.is_finite()
+    {
+        return Err(EvaluationError::InvalidDecisionValueSample);
+    }
+
+    let total_trials = samples.len();
+    let total_latency_seconds = total_observation_latency_ms / 1_000.0;
+    let total_mib = total_observation_bytes as f64 / (1024.0 * 1024.0);
+    let trial_count = total_trials as f64;
+
+    Ok(Some(DecisionValueReport {
+        total_trials,
+        improved_decisions,
+        degraded_decisions,
+        unchanged_decisions,
+        mean_utility_before: utility_before_sum / trial_count,
+        mean_utility_after: utility_after_sum / trial_count,
+        mean_decision_regret_before: regret_before_sum / trial_count,
+        mean_decision_regret_after: regret_after_sum / trial_count,
+        mean_decision_regret_reduction: net_regret_reduction / trial_count,
+        net_decision_regret_reduction: net_regret_reduction,
+        regret_reduction_per_second: (total_latency_seconds > 0.0)
+            .then_some(net_regret_reduction / total_latency_seconds),
+        regret_reduction_per_mib: (total_mib > 0.0)
+            .then_some(net_regret_reduction / total_mib),
+        total_observation_latency_ms,
+        total_observation_bytes,
+        total_model_calls,
     }))
 }
 
@@ -1787,6 +1987,110 @@ mod tests {
             temporal_detection_report(&invalid, &[]),
             Err(EvaluationError::InvalidTemporalObservation)
         );
+    }
+
+    fn decision_sample(
+        trial_id: &str,
+        choice_before: &str,
+        choice_after: &str,
+        observation_latency_ms: f64,
+        observation_bytes: u64,
+        model_calls: u32,
+    ) -> DecisionValueSample {
+        DecisionValueSample {
+            trial_id: trial_id.into(),
+            choice_before_observation: choice_before.into(),
+            choice_after_observation: choice_after.into(),
+            options: vec![
+                DecisionOptionOutcome {
+                    option_id: "safe".into(),
+                    normalized_utility: 0.9,
+                },
+                DecisionOptionOutcome {
+                    option_id: "fast".into(),
+                    normalized_utility: 0.4,
+                },
+                DecisionOptionOutcome {
+                    option_id: "wrong".into(),
+                    normalized_utility: 0.1,
+                },
+            ],
+            observation_latency_ms,
+            observation_bytes,
+            model_calls,
+        }
+    }
+
+    #[test]
+    fn decision_value_scores_realized_regret_reduction_per_resource() {
+        let report = decision_value_report(&[
+            decision_sample("task-1-seed-1", "wrong", "safe", 200.0, 1024 * 1024, 1),
+            decision_sample("task-2-seed-1", "fast", "safe", 300.0, 1024 * 1024, 2),
+        ])
+        .unwrap()
+        .unwrap();
+
+        assert_eq!(report.total_trials, 2);
+        assert_eq!(report.improved_decisions, 2);
+        assert_eq!(report.degraded_decisions, 0);
+        assert_eq!(report.unchanged_decisions, 0);
+        assert!((report.mean_decision_regret_before - 0.65).abs() < 1e-12);
+        assert_eq!(report.mean_decision_regret_after, 0.0);
+        assert!((report.mean_decision_regret_reduction - 0.65).abs() < 1e-12);
+        assert!((report.regret_reduction_per_second.unwrap() - 1.3).abs() < 1e-12);
+        assert!((report.regret_reduction_per_mib.unwrap() - 0.325).abs() < 1e-12);
+        assert_eq!(report.total_model_calls, 3);
+    }
+
+    #[test]
+    fn decision_value_preserves_degraded_decisions_and_negative_net_reduction() {
+        let report = decision_value_report(&[
+            decision_sample("task-good", "wrong", "safe", 100.0, 1, 1),
+            decision_sample("task-bad", "safe", "wrong", 100.0, 1, 1),
+        ])
+        .unwrap()
+        .unwrap();
+
+        assert_eq!(report.improved_decisions, 1);
+        assert_eq!(report.degraded_decisions, 1);
+        assert_eq!(report.net_decision_regret_reduction, 0.0);
+    }
+
+    #[test]
+    fn decision_value_rejects_duplicate_trials_invalid_choices_and_bad_utilities() {
+        let duplicate = [
+            decision_sample("duplicate", "wrong", "safe", 100.0, 1, 0),
+            decision_sample("duplicate", "wrong", "safe", 100.0, 1, 0),
+        ];
+        assert_eq!(
+            decision_value_report(&duplicate),
+            Err(EvaluationError::InvalidDecisionValueSample)
+        );
+
+        let mut missing_choice = decision_sample("missing", "not-an-option", "safe", 1.0, 1, 0);
+        assert_eq!(
+            decision_value_report(&[missing_choice.clone()]),
+            Err(EvaluationError::InvalidDecisionValueSample)
+        );
+
+        missing_choice.choice_before_observation = "wrong".into();
+        missing_choice.options[0].normalized_utility = f64::NAN;
+        assert_eq!(
+            decision_value_report(&[missing_choice]),
+            Err(EvaluationError::InvalidDecisionValueSample)
+        );
+    }
+
+    #[test]
+    fn decision_value_preserves_undefined_resource_rates_and_empty_input() {
+        assert_eq!(decision_value_report(&[]).unwrap(), None);
+        let report = decision_value_report(&[
+            decision_sample("zero-cost", "wrong", "safe", 0.0, 0, 0)
+        ])
+        .unwrap()
+        .unwrap();
+        assert_eq!(report.regret_reduction_per_second, None);
+        assert_eq!(report.regret_reduction_per_mib, None);
     }
 
     #[test]
