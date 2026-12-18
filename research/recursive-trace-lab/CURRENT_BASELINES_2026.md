@@ -501,3 +501,26 @@ The example and small positive/negative fixtures are scaffolding. A production c
 ### Derived model/operator-pair identity
 
 The integrated assurance bundle derives a domain-separated operator-pair digest from kernel, exact-law endpoints, controller, state schema, target set, source scope, timebase and joint outcome semantics, then requires all receipts to bind to it. This avoids accepting a caller-chosen pair string. It still does not prove the controller digest came from the actual policy or that the claimed kernel was induced by the named controller; signed build provenance is required.
+
+### Decision-value evaluation rather than verifier-only progress
+
+The new decision-value pilot compares post-selection point estimates with
+simultaneous Weissman/Bonferroni row coverage and composed deadline-success
+lower bounds. It includes a stale-receipt deployment-shift negative control.
+This makes the candidate research claim falsifiable: the assurance layer should
+reduce false-safe decisions at an explicitly reported compute cost, not merely
+accept valid JSON.
+
+The direct task-level comparison remains against ExAbs-JEPA's controller-
+conditioned Achievability Model and PETAL effects, Te-LAWM's temporally
+extended latent actions, ERQDP's risk-sensitive PMF planning, conventional
+robust MDPs, and OGBench's offline goal-conditioned task suite. The synthetic
+pilot is not an SOTA result and cannot substitute for matched closed-loop
+robot/controller evaluations.
+
+Sources:
+- ExAbs-JEPA: https://arxiv.org/abs/2612.07358
+- Te-LAWM: https://arxiv.org/abs/2612.20272
+- ERQDP: https://proceedings.mlr.press/v337/mirzanejad26a.html
+- Decision-aware robust MDPs: https://doi.org/10.1016/j.cor.2026.107633
+- OGBench: https://seohong.me/projects/ogbench/
