@@ -168,10 +168,21 @@ mod tests {
         assert!(json.contains("\"initial_state_indices\": [0, 1]"));
     }
 
+    #[derive(Debug, Clone, PartialEq, Eq, Hash)]
+    struct SameDisplay(u8);
+
+    impl Display for SameDisplay {
+        fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+            write!(f, "same-id")
+        }
+    }
+
     #[test]
     fn rejects_duplicate_rendered_state_ids() {
-        let kernel = MarkovKernel::new(vec![1, 1], vec![vec![1.0,0.0],vec![0.0,1.0]])
-            .expect("distinct values by Eq");
+        let kernel = MarkovKernel::new(
+            vec![SameDisplay(1), SameDisplay(2)],
+            vec![vec![1.0,0.0],vec![0.0,1.0]],
+        ).expect("distinct values by Eq");
         assert!(matches!(
             export_kernel_json(&kernel, &[0]),
             Err(ArtifactExportError::DuplicateRenderedStateId { .. })
