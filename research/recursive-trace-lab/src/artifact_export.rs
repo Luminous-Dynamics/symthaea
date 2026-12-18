@@ -1,14 +1,30 @@
 //! Deterministic, dependency-free JSON export for finite Markov kernels.
 //!
 //! Probabilities are emitted as shortest-roundtrip decimal strings plus their
-//! exact f64 bit patterns. A downstream rationalizer verifies each decimal
-//! parses back to the same bits before constructing an exact rational manifest.
+//! exact f64 bit patterns. Optional controller/schema/clock provenance is
+//! supplied by the caller and is not inferred from the transition matrix.
 
 use crate::MarkovKernel;
 use std::collections::HashSet;
 use std::error::Error;
 use std::fmt::{Display, Formatter, Write as FmtWrite};
 use std::hash::Hash;
+
+/// Caller-supplied identity and timebase for the controller-induced kernel.
+///
+/// controller_digest must be an externally computed SHA-256 of the canonical
+/// controller/policy artifact. This module does not compute or authenticate it.
+#[derive(Debug, Clone, Copy)]
+pub struct KernelArtifactProvenance<'a> {
+    pub controller_id: &'a str,
+    pub controller_digest: &'a str,
+    pub controller_semantics: &'a str,
+    pub state_schema: &'a str,
+    pub clock_id: &'a str,
+    pub clock_unit: &'a str,
+    pub clock_origin: &'a str,
+    pub target_state_indices: &'a [usize],
+}
 
 /// Errors raised when a kernel cannot be represented as a stable export.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -19,6 +35,11 @@ pub enum ArtifactExportError {
     DuplicateRenderedStateId { id: String },
     InvalidProbability { row: usize, column: usize },
     NonStochasticRow { row: usize },
+    MissingProvenanceField { field: &'static str },
+    InvalidControllerDigest,
+    EmptyTargetSet,
+    TargetStateOutOfBounds { index: usize, state_count: usize },
+    DuplicateTargetState { index: usize },
 }
 
 impl Display for ArtifactExportError {
@@ -26,21 +47,19 @@ impl Display for ArtifactExportError {
         match self {
             Self::EmptyInitialStateSet => write!(f, "initial state set must not be empty"),
             Self::InitialStateOutOfBounds { index, state_count } => write!(
-                f,
-                "initial state index {index} is out of bounds for {state_count} states"
+                f, "initial state index {index} is out of bounds for {state_count} states"
             ),
-            Self::DuplicateInitialState { index } => {
-                write!(f, "duplicate initial state index {index}")
-            }
-            Self::DuplicateRenderedStateId { id } => {
-                write!(f, "state display IDs are not unique: {id:?}")
-            }
-            Self::InvalidProbability { row, column } => {
-                write!(f, "kernel probability at [{row}, {column}] is invalid")
-            }
-            Self::NonStochasticRow { row } => {
-                write!(f, "kernel row {row} is not stochastic within tolerance")
-            }
+            Self::DuplicateInitialState { index } => write!(f, "duplicate initial state index {index}"),
+            Self::DuplicateRenderedStateId { id } => write!(f, "state display IDs are not unique: {id:?}"),
+            Self::InvalidProbability { row, column } => write!(f, "kernel probability at [{row}, {column}] is invalid"),
+            Self::NonStochasticRow { row } => write!(f, "kernel row {row} is not stochastic within tolerance"),
+            Self::MissingProvenanceField { field } => write!(f, "provenance field {field} must not be empty"),
+            Self::InvalidControllerDigest => write!(f, "controller digest must be 64 lowercase hexadecimal characters"),
+            Self::EmptyTargetSet => write!(f, "target state set must not be empty"),
+            Self::TargetStateOutOfBounds { index, state_count } => write!(
+                f, "target state index {index} is out of bounds for {state_count} states"
+            ),
+            Self::DuplicateTargetState { index } => write!(f, "duplicate target state index {index}"),
         }
     }
 }
@@ -56,26 +75,85 @@ fn json_string(value: &str, out: &mut String) {
             '\n' => out.push_str("\\n"),
             '\r' => out.push_str("\\r"),
             '\t' => out.push_str("\\t"),
-            c if (c as u32) < 0x20 => {
-                let _ = write!(out, "\\u{:04x}", c as u32);
-            }
+            c if (c as u32) < 0x20 => { let _ = write!(out, "\\u{:04x}", c as u32); }
             c => out.push(c),
         }
     }
     out.push('"');
 }
 
-/// Export a kernel and initial-state indices as stable JSON.
-///
-/// State identifiers use their Display representation and must be unique.
-/// Probabilities are strings, avoiding a second JSON-number rounding step.
-/// Each decimal spelling is bound to its exact binary64 bits.
-///
-/// This does not claim the decimal row sums are exactly one. The downstream
-/// importer must rationalize and normalize each row, reporting the delta.
+fn nonempty(value: &str, field: &'static str) -> Result<(), ArtifactExportError> {
+    if value.trim().is_empty() {
+        Err(ArtifactExportError::MissingProvenanceField { field })
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_provenance(
+    provenance: &KernelArtifactProvenance<'_>,
+    state_count: usize,
+) -> Result<Vec<usize>, ArtifactExportError> {
+    nonempty(provenance.controller_id, "controller_id")?;
+    nonempty(provenance.controller_semantics, "controller_semantics")?;
+    nonempty(provenance.state_schema, "state_schema")?;
+    nonempty(provenance.clock_id, "clock_id")?;
+    nonempty(provenance.clock_unit, "clock_unit")?;
+    nonempty(provenance.clock_origin, "clock_origin")?;
+
+    if provenance.controller_digest.len() != 64
+        || !provenance.controller_digest.bytes().all(|b| b.is_ascii_hexdigit() && !b.is_ascii_uppercase())
+    {
+        return Err(ArtifactExportError::InvalidControllerDigest);
+    }
+    if provenance.target_state_indices.is_empty() {
+        return Err(ArtifactExportError::EmptyTargetSet);
+    }
+
+    let mut targets = provenance.target_state_indices.to_vec();
+    targets.sort_unstable();
+    let mut seen = HashSet::with_capacity(targets.len());
+    for &index in &targets {
+        if index >= state_count {
+            return Err(ArtifactExportError::TargetStateOutOfBounds { index, state_count });
+        }
+        if !seen.insert(index) {
+            return Err(ArtifactExportError::DuplicateTargetState { index });
+        }
+    }
+    Ok(targets)
+}
+
+/// Export a validated kernel without caller-supplied controller provenance.
 pub fn export_kernel_json<S>(
     kernel: &MarkovKernel<S>,
     initial_state_indices: &[usize],
+) -> Result<String, ArtifactExportError>
+where
+    S: Display + Eq + Hash,
+{
+    export_kernel_json_inner(kernel, initial_state_indices, None)
+}
+
+/// Export a kernel with controller, state-schema, target-set and clock identity.
+///
+/// The caller must supply a trusted externally computed controller digest.
+/// Target indices are converted to the stable rendered state IDs.
+pub fn export_kernel_json_with_provenance<S>(
+    kernel: &MarkovKernel<S>,
+    initial_state_indices: &[usize],
+    provenance: &KernelArtifactProvenance<'_>,
+) -> Result<String, ArtifactExportError>
+where
+    S: Display + Eq + Hash,
+{
+    export_kernel_json_inner(kernel, initial_state_indices, Some(provenance))
+}
+
+fn export_kernel_json_inner<S>(
+    kernel: &MarkovKernel<S>,
+    initial_state_indices: &[usize],
+    provenance: Option<&KernelArtifactProvenance<'_>>,
 ) -> Result<String, ArtifactExportError>
 where
     S: Display + Eq + Hash,
@@ -105,6 +183,11 @@ where
         }
     }
 
+    let targets = match provenance {
+        Some(p) => Some(validate_provenance(p, state_count)?),
+        None => None,
+    };
+
     let mut out = String::new();
     out.push_str("{\n  \"format\": \"rtl.rust_kernel_export.v1\",\n");
     out.push_str("  \"probability_encoding\": \"f64_shortest_roundtrip_decimal\",\n");
@@ -118,7 +201,33 @@ where
         if i > 0 { out.push_str(", "); }
         let _ = write!(out, "{index}");
     }
-    out.push_str("],\n  \"rows\": [\n");
+    out.push_str("],\n  \"provenance\": ");
+
+    if let (Some(p), Some(target_indices)) = (provenance, targets.as_ref()) {
+        out.push_str("{\"controller_id\": ");
+        json_string(p.controller_id, &mut out);
+        out.push_str(", \"controller_digest\": ");
+        json_string(p.controller_digest, &mut out);
+        out.push_str(", \"controller_semantics\": ");
+        json_string(p.controller_semantics, &mut out);
+        out.push_str(", \"state_schema\": ");
+        json_string(p.state_schema, &mut out);
+        out.push_str(", \"clock_id\": ");
+        json_string(p.clock_id, &mut out);
+        out.push_str(", \"clock_unit\": ");
+        json_string(p.clock_unit, &mut out);
+        out.push_str(", \"clock_origin\": ");
+        json_string(p.clock_origin, &mut out);
+        out.push_str(", \"target_state_ids\": [");
+        for (i, index) in target_indices.iter().enumerate() {
+            if i > 0 { out.push_str(", "); }
+            json_string(&state_ids[*index], &mut out);
+        }
+        out.push_str("]}");
+    } else {
+        out.push_str("null");
+    }
+    out.push_str(",\n  \"rows\": [\n");
 
     for (row_index, row) in kernel.transitions().iter().enumerate() {
         let mut sum = 0.0_f64;
@@ -155,6 +264,8 @@ where
 mod tests {
     use super::*;
 
+    const DIGEST: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+
     #[test]
     fn exports_roundtrip_probabilities_and_stable_state_ids() {
         let kernel = MarkovKernel::new(
@@ -166,6 +277,30 @@ mod tests {
         assert!(json.contains("\"probability_decimal\": \"0.1\""));
         assert!(json.contains("\"f64_bits\": \"0x3fb999999999999a\""));
         assert!(json.contains("\"initial_state_indices\": [0, 1]"));
+    }
+
+    fn demo_provenance<'a>(targets: &'a [usize]) -> KernelArtifactProvenance<'a> {
+        KernelArtifactProvenance {
+            controller_id: "controller-demo",
+            controller_digest: DIGEST,
+            controller_semantics: "state_conditioned_memoryless_policy",
+            state_schema: "DemoWorldState.v1",
+            clock_id: "demo-clock-v1",
+            clock_unit: "tick",
+            clock_origin: "episode_start_monotonic",
+            target_state_indices: targets,
+        }
+    }
+
+    #[test]
+    fn provenance_binds_controller_schema_clock_and_target_ids() {
+        let kernel = MarkovKernel::new(vec!["s0", "goal"], vec![vec![0.5,0.5],vec![0.0,1.0]])
+            .expect("valid kernel");
+        let json = export_kernel_json_with_provenance(&kernel, &[0], &demo_provenance(&[1]))
+            .expect("export succeeds");
+        assert!(json.contains("\"controller_digest\""));
+        assert!(json.contains("\"state_schema\": \"DemoWorldState.v1\""));
+        assert!(json.contains("\"target_state_ids\": [\"goal\"]"));
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -196,6 +331,23 @@ mod tests {
         assert!(matches!(
             export_kernel_json(&kernel, &[0,0]),
             Err(ArtifactExportError::DuplicateInitialState { index: 0 })
+        ));
+    }
+
+    #[test]
+    fn rejects_invalid_controller_digest_and_target_set() {
+        let kernel = MarkovKernel::new(vec!["s0", "goal"], vec![vec![0.5,0.5],vec![0.0,1.0]])
+            .expect("valid kernel");
+        let mut provenance = demo_provenance(&[1]);
+        provenance.controller_digest = "not-a-digest";
+        assert!(matches!(
+            export_kernel_json_with_provenance(&kernel, &[0], &provenance),
+            Err(ArtifactExportError::InvalidControllerDigest)
+        ));
+        let provenance = demo_provenance(&[]);
+        assert!(matches!(
+            export_kernel_json_with_provenance(&kernel, &[0], &provenance),
+            Err(ArtifactExportError::EmptyTargetSet)
         ));
     }
 }
