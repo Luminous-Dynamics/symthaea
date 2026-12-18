@@ -11,7 +11,7 @@ python3 tools/topo-adapt-benchmark/reference/verify_multistep_fixture.py \
   tools/topo-adapt-benchmark/fixtures/decentralized_multistep_known_answers_v0_1.json
 ```
 
-The v0.1 verifier checks the six authored protocol cases across two fixtures against all listed initial worlds and delivery traces. Where a synthesis expectation is present, it enumerates deterministic local-history policy tables under the declared candidate cap; every candidate is independently passed through the fixed-policy verifier. A complete negative result means no policy exists in that enumerated class. Cap exhaustion returns `UNKNOWN_CAP_EXHAUSTED`, not a negative proof. It enforces local-history-indexed policies, forbidden hidden-state inputs, complete delivery traces, timely delivery, sender/receiver semantics, message debit on send, action debit, terminal admissibility and protected reserve. The second fixture shows an early transition debit consuming the reserve needed by the otherwise viable timely-message policy. It rejects explicitly forbidden policy-table fields such as hidden-world-indexed actions.
+The v0.1 verifier checks the seven authored protocol cases across two fixtures against all listed initial worlds and delivery traces. Where a synthesis expectation is present, it enumerates deterministic local-history policy tables under the declared candidate cap; every candidate is independently passed through the fixed-policy verifier. A complete negative result means no policy exists in that enumerated class. A dedicated cap-exhaustion control demonstrates that a viable frozen policy may exist even though synthesis returns `UNKNOWN_CAP_EXHAUSTED`; this must not be interpreted as no policy. It enforces local-history-indexed policies, forbidden hidden-state inputs, complete delivery traces, timely delivery, sender/receiver semantics, message debit on send, action debit, terminal admissibility and protected reserve. The second fixture shows an early transition debit consuming the reserve needed by the otherwise viable timely-message policy. It rejects explicitly forbidden policy-table fields such as hidden-world-indexed actions.
 
 Current synthesis scope is intentionally narrow:
 - two agents;
@@ -21,7 +21,8 @@ Current synthesis scope is intentionally narrow:
 - deterministic local policy tables;
 - finite terminal successors;
 - at most one declared directed message template per protocol, selected by sender A at stage 1;
-- deterministic local-history policy tables and a finite synthesis candidate cap.
+- deterministic local-history policy tables and a finite synthesis candidate cap;
+- a cap-exhaustion negative control that preserves UNKNOWN rather than turning partial search into a negative result.
 
 This does not yet implement arbitrary horizons, multi-round request/reply, acknowledgement knowledge, queue state, duplicate/reorder execution, more than two agents, or generic policy synthesis. Those remain in #14584.
 
