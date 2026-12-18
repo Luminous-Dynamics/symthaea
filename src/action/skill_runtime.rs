@@ -633,6 +633,20 @@ impl ReadOnlySkillRuntime {
             );
             return result;
         }
+        if invocation.scope_id.trim().is_empty() || invocation.scope_id.len() > 256 {
+            reject(
+                &mut result,
+                "host-resolved scope ID must be non-empty and at most 256 bytes".into(),
+            );
+            return result;
+        }
+        if invocation.current_dependencies.len() > MAX_SKILL_DEPENDENCIES {
+            reject(
+                &mut result,
+                "host-resolved dependency manifest exceeds the supported pin count".into(),
+            );
+            return result;
+        }
         if let Err(error) = skill.recipe.validate() {
             reject(&mut result, error.to_string());
             return result;
@@ -682,6 +696,22 @@ impl ReadOnlySkillRuntime {
             let action = ActionIR::ReadFile {
                 path: relative_path.clone(),
                 encoding: None,
+            };
+            let action_digest = match digest_json(&action) {
+                Ok(digest) => digest,
+                Err(error) => {
+                    let message = format!("action digest serialization failed: {error}");
+                    result.receipt.steps.push(failed_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        message.clone(),
+                    ));
+                    result.receipt.status = SkillRunStatus::Failed;
+                    result.receipt.error = Some(message);
+                    return result;
+                }
             };
 
             // Resolve fresh authenticated host facts and re-check the artifact
@@ -735,7 +765,9 @@ impl ReadOnlySkillRuntime {
                 result.receipt.error = Some("authenticated principal changed during invocation".into());
                 return result;
             }
-            if step_invocation.scope_id != skill.recipe.scope_id
+            if step_invocation.scope_id.trim().is_empty()
+                || step_invocation.scope_id.len() > 256
+                || step_invocation.scope_id != skill.recipe.scope_id
                 || step_invocation.scope_id != grant.scope_id
             {
                 result.receipt.steps.push(rejected_step(
@@ -968,7 +1000,7 @@ impl ReadOnlySkillRuntime {
                 step_index,
                 operation: "read_file".into(),
                 relative_path: path.clone(),
-                action_digest: digest_json(&action).ok(),
+                action_digest: Some(action_digest),
                 output_digest: Some(output_digest),
                 output_bytes: bytes.len() as u64,
                 file_size_at_open: Some(file_identity.size),
@@ -1186,6 +1218,11 @@ fn same_dependency_pins(
     expected: &[SkillDependencyPin],
     actual: &[SkillDependencyPin],
 ) -> bool {
+    // Recipe pins are bounded to MAX_SKILL_DEPENDENCIES; reject oversized host
+    // contexts before cloning or sorting an untrusted/buggy vector.
+    if expected.len() != actual.len() || actual.len() > MAX_SKILL_DEPENDENCIES {
+        return false;
+    }
     let mut expected = expected.to_vec();
     let mut actual = actual.to_vec();
     expected.sort();
