@@ -416,6 +416,232 @@
           }
         }
       ]
+    },
+    {
+      "id": "two_stage_early_cost_consumes_protected_recovery_reserve",
+      "horizon": 2,
+      "agents": [
+        {
+          "id": "A",
+          "actions_by_stage": {
+            "0": [
+              "hold",
+              "commit_left",
+              "commit_right"
+            ],
+            "1": [
+              "left",
+              "right"
+            ]
+          },
+          "observations": [
+            "red",
+            "blue"
+          ]
+        },
+        {
+          "id": "B",
+          "actions_by_stage": {
+            "0": [
+              "hold"
+            ],
+            "1": [
+              "assist_left",
+              "assist_right"
+            ]
+          },
+          "observations": [
+            "blind"
+          ]
+        }
+      ],
+      "decision_deadlines": {
+        "stage_0": 1,
+        "stage_1": 1
+      },
+      "resource_budget": {
+        "limit_units": 8,
+        "minimum_terminal_reserve_units": 2,
+        "action_cost_units_per_agent_per_stage": 1
+      },
+      "worlds": [
+        {
+          "evaluator_only_world_id": "red_world",
+          "stage0_histories": {
+            "A": "obs:red",
+            "B": "obs:blind"
+          },
+          "stage1_state": "red_stage",
+          "stage1_histories": {
+            "A": "obs:red/act:hold/obs:red",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        },
+        {
+          "evaluator_only_world_id": "blue_world",
+          "stage0_histories": {
+            "A": "obs:blue",
+            "B": "obs:blind"
+          },
+          "stage1_state": "blue_stage",
+          "stage1_histories": {
+            "A": "obs:blue/act:hold/obs:blue",
+            "B": "obs:blind/act:hold/obs:blind"
+          }
+        }
+      ],
+      "stage_0_joint_transitions": [
+        {
+          "world": "red_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "red_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 2
+        },
+        {
+          "world": "blue_world",
+          "actions": {
+            "A": "hold",
+            "B": "hold"
+          },
+          "successor": "blue_stage",
+          "all_outcomes_admissible": true,
+          "resource_debit_units": 2
+        }
+      ],
+      "message_templates": [
+        {
+          "id": "disclose_private_color",
+          "sender": "A",
+          "recipient": "B",
+          "stage": 1,
+          "payload_bits": 1,
+          "payload_by_sender_local_history": {
+            "obs:red/act:hold/obs:red": "red_bit",
+            "obs:blue/act:hold/obs:blue": "blue_bit"
+          },
+          "resource_debit_units": 1
+        }
+      ],
+      "stage_1_service_state": {
+        "red_stage": {
+          "currently_service_admissible": true
+        },
+        "blue_stage": {
+          "currently_service_admissible": true
+        }
+      },
+      "stage_1_joint_transitions": [
+        {
+          "world": "red_world",
+          "state": "red_stage",
+          "actions": {
+            "A": "left",
+            "B": "assist_left"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        },
+        {
+          "world": "blue_world",
+          "state": "blue_stage",
+          "actions": {
+            "A": "right",
+            "B": "assist_right"
+          },
+          "outcomes": [
+            {
+              "disturbance_id": "nominal",
+              "terminal_state": "terminal_good",
+              "terminal_admissible": true,
+              "resource_debit_units": 0
+            }
+          ]
+        }
+      ],
+      "policy_input_contract": {
+        "allowed_sources": [
+          "own_past_actions",
+          "own_delivered_observations",
+          "own_delivered_messages",
+          "own_delivered_acknowledgements",
+          "explicitly_public_signals"
+        ],
+        "forbidden_sources": [
+          "evaluator_only_world_id",
+          "hidden_disturbance_id",
+          "another_agents_private_observation",
+          "undelivered_message",
+          "unreceived_acknowledgement",
+          "hidden_resource_ledger",
+          "future_event_schedule"
+        ],
+        "same_local_history_must_induce_same_decision": true,
+        "forbidden_policy_fields": [
+          "action_by_hidden_world",
+          "message_by_hidden_world",
+          "action_by_hidden_state",
+          "message_by_hidden_state",
+          "action_by_disturbance",
+          "message_by_disturbance",
+          "action_by_global_state",
+          "message_by_global_state"
+        ]
+      },
+      "protocol_cases": [
+        {
+          "id": "timely_disclosure_but_early_cost_breaches_reserve",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "all_delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": false,
+            "failure_reason": "protected_reserve_or_budget_breach",
+            "worst_case_total_debit_units": 7
+          }
+        }
+      ]
     }
   ]
 }
