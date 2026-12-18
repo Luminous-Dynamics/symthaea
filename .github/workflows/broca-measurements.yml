@@ -10,6 +10,14 @@ on:
       - "scripts/broca_measurement_artifacts.sh"
       - "scripts/broca_capture_baseline.sh"
       - ".github/workflows/broca-measurements.yml"
+  push:
+    branches: [research/psychbench-vnext-2026-11]
+    paths:
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "crates/domains/symthaea-broca/**"
+      - "scripts/broca_measurement_artifacts.sh"
+      - ".github/workflows/broca-measurements.yml"
   workflow_dispatch:
 
 concurrency:
