@@ -37,7 +37,8 @@
 
 use serde::{Deserialize, Serialize};
 use symthaea_foveation::{
-    FoveationConfig, FoveationManager, FoveationResult, FrameBuffer, RoutingStrategy,
+    CaptureFrameIdentity, FoveationConfig, FoveationManager, FoveationResult, FrameBuffer,
+    RoutingStrategy,
 };
 use symthaea_vision_manifold::{VisionConfig, VisionManifold, VisionTelemetry};
 
@@ -109,8 +110,10 @@ pub struct ScreenPerception {
     pub surprise_level: f32,
     /// Top-K attention targets sorted by descending surprise.
     pub salient_regions: Vec<SalientRegion>,
-    /// Monotonically increasing frame sequence number.
+    /// Monotonically increasing frame sequence number supplied by the capture source.
     pub frame_id: u64,
+    /// Capture source/session and monotonic timing identity for this perception.
+    pub capture: CaptureFrameIdentity,
 }
 
 /// Telemetry snapshot from the screen vision subsystem.
@@ -220,16 +223,61 @@ impl ScreenVisionBridge {
     ///
     /// Panics if `frame_rgb.len() != width * height * 3`.
     pub fn process_frame(&mut self, frame_rgb: &[u8], width: u32, height: u32) -> ScreenPerception {
-        let expected_len = (width as usize) * (height as usize) * 3;
-        assert_eq!(
-            frame_rgb.len(),
-            expected_len,
-            "frame_rgb length {} does not match width({}) * height({}) * 3 = {}",
-            frame_rgb.len(),
-            width,
-            height,
-            expected_len,
+        let dt = if self.config.target_fps > 0.0 {
+            1.0 / self.config.target_fps
+        } else {
+            0.5
+        };
+        let capture = CaptureFrameIdentity::legacy(
+            self.frame_count,
+            (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64,
         );
+        self.process_frame_with_capture(frame_rgb, width, height, capture)
+            .expect("legacy screen frame and synthetic metadata must be valid")
+    }
+
+    /// Process a tightly packed RGBA frame from a CPU-backed capture source.
+    ///
+    /// This is suitable for `xenia-capture::CapturedFrame::pixels()`. Alpha
+    /// is discarded; the screen-vision manifold consumes RGB. DMA-BUF frames
+    /// must be mapped/copied by the capture adapter according to that backend's
+    /// lifetime contract before calling this method.
+    pub fn process_rgba_frame_with_capture(
+        &mut self,
+        frame_rgba: &[u8],
+        width: u32,
+        height: u32,
+        capture: CaptureFrameIdentity,
+    ) -> Result<ScreenPerception, String> {
+        let rgb = rgba_to_rgb(frame_rgba, width, height)?;
+        self.process_frame_with_capture(&rgb, width, height, capture)
+    }
+
+    /// Process one frame while preserving the capture source/session identity.
+    ///
+    /// Capture adapters should pass their real source ID, session epoch,
+    /// sequence, and monotonic capture timestamp. The legacy `process_frame`
+    /// method uses explicitly marked synthetic metadata instead.
+    pub fn process_frame_with_capture(
+        &mut self,
+        frame_rgb: &[u8],
+        width: u32,
+        height: u32,
+        capture: CaptureFrameIdentity,
+    ) -> Result<ScreenPerception, String> {
+        let expected_len = (width as usize)
+            .checked_mul(height as usize)
+            .and_then(|pixels| pixels.checked_mul(3))
+            .ok_or_else(|| "screen frame dimensions overflow".to_string())?;
+        if width == 0 || height == 0 || frame_rgb.len() != expected_len {
+            return Err(format!(
+                "frame_rgb length/layout mismatch: got {} bytes for {}x{} RGB (expected {})",
+                frame_rgb.len(), width, height, expected_len
+            ));
+        }
+        if capture.source.source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty".to_string());
+        }
 
         let dt = if self.config.target_fps > 0.0 {
             1.0 / self.config.target_fps
@@ -288,10 +336,11 @@ impl ScreenVisionBridge {
                 width,
                 height,
                 channels: 3,
-                frame_id: self.frame_count,
-                timestamp_us: (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64,
+                frame_id: capture.sequence,
+                timestamp_us: capture.captured_at_us,
             };
-            self.foveation.on_frame(frame_buffer);
+            self.foveation
+                .on_frame_with_capture(frame_buffer, capture.clone());
 
             // Convert our SalientRegions into the format on_saliency expects:
             // (row, col, surprise, velocity)
@@ -306,22 +355,27 @@ impl ScreenVisionBridge {
             self.foveation.on_saliency(&saliency_tuples);
 
             // Tick the foveation manager to dispatch/collect
-            let now_us = (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64;
-            self.foveation.tick(now_us);
+            // Cooldown uses the bridge's local monotonic processing clock,
+            // not the source-local capture timestamp (which may reset when a
+            // capture session epoch changes).
+            let scheduler_now_us =
+                (self.frame_count as f64 * dt as f64 * 1_000_000.0) as u64;
+            self.foveation.tick(scheduler_now_us);
         }
 
         // Step 5: Build the scene HV from the manifold state
         let scene_hv = self.vision.state().values.to_vec();
 
-        let frame_id = self.frame_count;
-        self.frame_count += 1;
+        let frame_id = capture.sequence;
+        self.frame_count = self.frame_count.saturating_add(1);
 
-        ScreenPerception {
+        Ok(ScreenPerception {
             scene_hv,
             surprise_level,
             salient_regions: regions,
             frame_id,
-        }
+            capture,
+        })
     }
 
     /// Drain completed ventral recognition results.
@@ -393,9 +447,35 @@ impl ScreenVisionBridge {
 // Tests
 // ---------------------------------------------------------------------------
 
+/// Convert tightly packed RGBA bytes to RGB, discarding alpha.
+fn rgba_to_rgb(frame_rgba: &[u8], width: u32, height: u32) -> Result<Vec<u8>, String> {
+    let pixel_count = (width as usize)
+        .checked_mul(height as usize)
+        .ok_or_else(|| "RGBA frame dimensions overflow".to_string())?;
+    let expected_len = pixel_count
+        .checked_mul(4)
+        .ok_or_else(|| "RGBA frame byte length overflow".to_string())?;
+    if width == 0 || height == 0 || frame_rgba.len() != expected_len {
+        return Err(format!(
+            "RGBA frame layout mismatch: got {} bytes for {}x{} RGBA (expected {})",
+            frame_rgba.len(), width, height, expected_len
+        ));
+    }
+
+    let rgb_capacity = pixel_count
+        .checked_mul(3)
+        .ok_or_else(|| "RGB conversion byte length overflow".to_string())?;
+    let mut rgb = Vec::with_capacity(rgb_capacity);
+    for pixel in frame_rgba.chunks_exact(4) {
+        rgb.extend_from_slice(&pixel[..3]);
+    }
+    Ok(rgb)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use symthaea_foveation::CaptureTimestampOrigin;
 
     /// Create a solid-color RGB frame.
     fn solid_frame(width: u32, height: u32, r: u8, g: u8, b: u8) -> Vec<u8> {
@@ -455,6 +535,119 @@ mod tests {
         // Second frame increments
         let p2 = bridge.process_frame(&frame, 64, 64);
         assert_eq!(p2.frame_id, 1);
+    }
+
+    #[test]
+    fn rgba_capture_ingestion_matches_rgb_and_preserves_identity() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        let mut rgba = Vec::with_capacity(32 * 32 * 4);
+        let mut rgb = Vec::with_capacity(32 * 32 * 3);
+        for _ in 0..(32 * 32) {
+            rgba.extend_from_slice(&[10, 20, 30, 255]);
+            rgb.extend_from_slice(&[10, 20, 30]);
+        }
+        assert_eq!(rgba_to_rgb(&rgba, 32, 32).unwrap(), rgb);
+        let capture = CaptureFrameIdentity::new(
+            symthaea_foveation::CaptureSourceIdentity::new("xenia-test-source", 2).unwrap(),
+            77,
+            88_000,
+            CaptureTimestampOrigin::AdapterIngressMonotonic,
+        )
+        .unwrap();
+
+        let rgba_result = bridge
+            .process_rgba_frame_with_capture(&rgba, 32, 32, capture.clone())
+            .unwrap();
+
+        assert_eq!(rgba_result.capture, capture);
+    }
+
+    #[test]
+    fn rgba_capture_ingestion_rejects_malformed_layout() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        assert!(bridge
+            .process_rgba_frame_with_capture(
+                &[0; 15],
+                2,
+                2,
+                CaptureFrameIdentity::legacy(1, 1_000),
+            )
+            .is_err());
+    }
+
+    #[test]
+    fn explicit_capture_source_and_epoch_survive_screen_perception() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        let frame = solid_frame(32, 32, 70, 80, 90);
+        let capture = CaptureFrameIdentity::new(
+            symthaea_foveation::CaptureSourceIdentity::new("wayland-portal-session-7", 12)
+                .unwrap(),
+            987,
+            123_456,
+            CaptureTimestampOrigin::BackendMonotonic,
+        )
+        .unwrap();
+
+        let perception = bridge
+            .process_frame_with_capture(&frame, 32, 32, capture)
+            .unwrap();
+
+        assert_eq!(perception.frame_id, 987);
+        assert_eq!(perception.capture.source.source_id, "wayland-portal-session-7");
+        assert_eq!(perception.capture.source.source_epoch, 12);
+        assert_eq!(perception.capture.sequence, 987);
+        assert_eq!(perception.capture.captured_at_us, 123_456);
+    }
+
+    #[test]
+    fn explicit_capture_metadata_rejects_empty_source_identity() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        let frame = solid_frame(32, 32, 70, 80, 90);
+        let capture = CaptureFrameIdentity {
+            source: symthaea_foveation::CaptureSourceIdentity {
+                source_id: String::new(),
+                source_epoch: 1,
+            },
+            sequence: 1,
+            captured_at_us: 1_000,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
+        };
+
+        assert!(bridge
+            .process_frame_with_capture(&frame, 32, 32, capture)
+            .is_err());
     }
 
     #[test]

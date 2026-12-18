@@ -6,6 +6,101 @@
 use serde::{Deserialize, Serialize};
 use symthaea_core::hdc::ContinuousHV;
 
+/// Stable identity of one consented capture source and its current session epoch.
+///
+/// Increment `source_epoch` whenever a capture session is restarted,
+/// reauthorized, or otherwise loses continuity. Frame sequence numbers may
+/// restart within a new epoch without aliasing observations from the old one.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct CaptureSourceIdentity {
+    /// Opaque stable identifier for the source (for example, a portal source ID).
+    pub source_id: String,
+    /// Monotonically increasing session generation for this source.
+    pub source_epoch: u64,
+}
+
+impl CaptureSourceIdentity {
+    /// Create a validated source identity.
+    pub fn new(source_id: impl Into<String>, source_epoch: u64) -> Result<Self, &'static str> {
+        let source_id = source_id.into();
+        if source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty");
+        }
+        Ok(Self { source_id, source_epoch })
+    }
+
+    /// Compatibility identity used by legacy callers that do not supply capture metadata.
+    ///
+    /// It deliberately does not claim a real portal/device identity. New capture
+    /// adapters should always construct an explicit identity.
+    pub fn legacy_unspecified() -> Self {
+        Self {
+            source_id: "legacy-unspecified".to_string(),
+            source_epoch: 0,
+        }
+    }
+}
+
+/// Provenance of the monotonic timestamp associated with a captured frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CaptureTimestampOrigin {
+    /// Timestamp was provided by the capture backend itself.
+    BackendMonotonic,
+    /// Backend exposes pixels only; timestamp was sampled when the adapter received them.
+    AdapterIngressMonotonic,
+    /// Legacy or synthetic frame timing; not evidence of a real capture clock.
+    Synthetic,
+}
+
+/// Identity and timing metadata for one captured frame.
+///
+/// `sequence` and `captured_at_us` should come from the capture backend when
+/// available. If only ingress time is available, mark it as
+/// `AdapterIngressMonotonic`; do not represent it as display capture time.
+/// The timestamp is monotonic within a source epoch, not wall-clock time.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CaptureFrameIdentity {
+    /// Source ID and session epoch that own this frame.
+    pub source: CaptureSourceIdentity,
+    /// Monotonic frame sequence within the source epoch.
+    pub sequence: u64,
+    /// Monotonic timestamp in microseconds; interpret it using `timestamp_origin`.
+    pub captured_at_us: u64,
+    /// Whether the timestamp came from the backend, adapter ingress, or synthetic timing.
+    pub timestamp_origin: CaptureTimestampOrigin,
+}
+
+impl CaptureFrameIdentity {
+    /// Construct frame metadata after validating its source identity.
+    pub fn new(
+        source: CaptureSourceIdentity,
+        sequence: u64,
+        captured_at_us: u64,
+        timestamp_origin: CaptureTimestampOrigin,
+    ) -> Result<Self, &'static str> {
+        if source.source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty");
+        }
+        Ok(Self {
+            source,
+            sequence,
+            captured_at_us,
+            timestamp_origin,
+        })
+    }
+
+    /// Construct clearly marked synthetic metadata for legacy screen-bridge calls.
+    pub fn legacy(sequence: u64, captured_at_us: u64) -> Self {
+        Self {
+            source: CaptureSourceIdentity::legacy_unspecified(),
+            sequence,
+            captured_at_us,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
+        }
+    }
+}
+
 /// What the dorsal stream found interesting — a salient region to analyze.
 #[derive(Debug, Clone)]
 pub struct FoveationRequest {
@@ -25,6 +120,10 @@ pub struct FoveationRequest {
     pub grid_col: usize,
     /// Surprise value from the SurpriseMap (priority ordering).
     pub surprise_value: f32,
+    /// Capture source identity, including the source-session epoch.
+    pub source: CaptureSourceIdentity,
+    /// Provenance of the source frame's monotonic timestamp.
+    pub timestamp_origin: CaptureTimestampOrigin,
     /// Source frame sequence number for temporal binding.
     pub frame_id: u64,
     /// Timestamp (microseconds) when the saliency was detected.
@@ -51,6 +150,10 @@ pub struct FoveationResult {
     pub grid_row: usize,
     /// Original grid col (spatial binding).
     pub grid_col: usize,
+    /// Capture source identity copied from the exact input observation.
+    pub source: CaptureSourceIdentity,
+    /// Provenance of the source frame's monotonic timestamp.
+    pub timestamp_origin: CaptureTimestampOrigin,
     /// Source frame sequence number (temporal binding anchor).
     pub source_frame_id: u64,
     /// Source timestamp in microseconds (temporal binding anchor).

@@ -7,34 +7,72 @@
 //! surprising ones to the background ventral pipeline, and collects
 //! completed results for GWT injection.
 
-use std::collections::{BinaryHeap, VecDeque};
+use std::collections::{BinaryHeap, HashMap, VecDeque};
 use std::sync::{mpsc, Arc};
 
 /// Default byte budget for immutable source-frame retention (64 MiB).
 /// This bounds pixel payloads rather than assuming every display frame has
 /// the same dimensions or channel count.
 const DEFAULT_MAX_RETAINED_SOURCE_BYTES: usize = 64 * 1024 * 1024;
+/// Bound source-registry growth; one stable source ID is reused across epochs.
+const MAX_TRACKED_CAPTURE_SOURCES: usize = 16;
+/// Avoid unbounded or accidentally personal identifiers in the capture registry.
+const MAX_CAPTURE_SOURCE_ID_BYTES: usize = 256;
 
 use crate::channel::FoveationChannel;
 use crate::crop::extract_crop;
 use crate::types::{
-    FoveationConfig, FoveationRequest, FoveationResult, FoveationTelemetry, FrameBuffer,
+    CaptureFrameIdentity, CaptureSourceIdentity, CaptureTimestampOrigin, FoveationConfig,
+    FoveationRequest, FoveationResult, FoveationTelemetry, FrameBuffer,
 };
 
 /// Prioritized request wrapper for the BinaryHeap (highest surprise first).
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 struct PrioritizedRequest {
     grid_row: usize,
     grid_col: usize,
     surprise: f32,
+    source_id: String,
+    source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
     frame_id: u64,
     timestamp_us: u64,
     velocity: [f32; 2],
 }
 
+/// Complete identity of one retained source frame.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct SourceFrameKey {
+    source_id: String,
+    source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
+    frame_id: u64,
+    timestamp_us: u64,
+}
+
+/// Immutable pixels plus the capture-session identity that produced them.
+#[derive(Debug, Clone)]
+struct StoredSourceFrame {
+    source: CaptureSourceIdentity,
+    timestamp_origin: CaptureTimestampOrigin,
+    frame: FrameBuffer,
+}
+
+/// Last accepted ordering information for one stable source ID.
+///
+/// Keeping this small high-water mark after pixel eviction prevents a source
+/// from reusing an old frame identity with different pixels.
+#[derive(Debug, Clone, Copy)]
+struct SourceProgress {
+    source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
+    last_sequence: u64,
+    last_captured_at_us: u64,
+}
+
 impl PartialEq for PrioritizedRequest {
     fn eq(&self, other: &Self) -> bool {
-        self.surprise == other.surprise
+        self.surprise.total_cmp(&other.surprise) == std::cmp::Ordering::Equal
     }
 }
 
@@ -48,9 +86,7 @@ impl PartialOrd for PrioritizedRequest {
 
 impl Ord for PrioritizedRequest {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        self.surprise
-            .partial_cmp(&other.surprise)
-            .unwrap_or(std::cmp::Ordering::Equal)
+        self.surprise.total_cmp(&other.surprise)
     }
 }
 
@@ -72,11 +108,15 @@ pub struct FoveationManager {
     results: VecDeque<FoveationResult>,
     last_dispatch_us: u64,
     next_id: u64,
-    /// Key of the newest accepted frame; the pixel allocation lives only in
-    /// `frame_history`, avoiding a second full-resolution copy.
-    latest_frame_key: Option<(u64, u64)>,
-    /// Immutable source frames, bounded by pixel-payload bytes rather than count.
-    frame_history: VecDeque<Arc<FrameBuffer>>,
+    /// Complete key of the newest accepted frame; the pixel allocation lives only
+    /// in `frame_history`, avoiding a second full-resolution copy.
+    latest_frame_key: Option<SourceFrameKey>,
+    /// Immutable source frames with source/session identity, bounded by pixel bytes.
+    frame_history: VecDeque<Arc<StoredSourceFrame>>,
+    /// Bounded per-source high-water marks survive pixel eviction.
+    source_progress: HashMap<String, SourceProgress>,
+    non_monotonic_source_frames: u64,
+    source_registry_rejections: u64,
     retained_source_bytes: usize,
     max_retained_source_bytes: usize,
     stale_requests_dropped: u64,
@@ -149,6 +189,9 @@ impl FoveationManager {
             next_id: 0,
             latest_frame_key: None,
             frame_history: VecDeque::new(),
+            source_progress: HashMap::new(),
+            non_monotonic_source_frames: 0,
+            source_registry_rejections: 0,
             retained_source_bytes: 0,
             max_retained_source_bytes,
             stale_requests_dropped: 0,
@@ -166,17 +209,51 @@ impl FoveationManager {
         }
     }
 
-    /// Store an immutable source frame for future cropping.
-    ///
-    /// Retention is byte-bounded and the frame is stored once behind an Arc.
-    /// Malformed, oversized, or identity-colliding frames cannot become the
-    /// source for new saliency requests.
+    /// Store an immutable source frame for future cropping under an explicitly
+    /// synthetic legacy source/timestamp identity.
     pub fn on_frame(&mut self, frame: FrameBuffer) {
+        let capture = CaptureFrameIdentity::legacy(frame.frame_id, frame.timestamp_us);
+        self.on_frame_with_capture(frame, capture);
+    }
+
+    /// Compatibility adapter for callers that know the source but not its clock.
+    ///
+    /// This marks the timestamp as backend-monotonic only for callers whose
+    /// contract guarantees that property. New capture integrations should use
+    /// `on_frame_with_capture` and state the timestamp origin explicitly.
+    pub fn on_frame_with_source(
+        &mut self,
+        frame: FrameBuffer,
+        source: CaptureSourceIdentity,
+    ) {
+        let capture = CaptureFrameIdentity {
+            source,
+            sequence: frame.frame_id,
+            captured_at_us: frame.timestamp_us,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+        };
+        self.on_frame_with_capture(frame, capture);
+    }
+
+    /// Store a source frame with complete capture/session/clock provenance.
+    ///
+    /// Sequence and timestamp must describe the same source frame as the
+    /// FrameBuffer. Inconsistent metadata is rejected before retention.
+    pub fn on_frame_with_capture(
+        &mut self,
+        frame: FrameBuffer,
+        capture: CaptureFrameIdentity,
+    ) {
+        let source = capture.source.clone();
         let expected_len = (frame.width as usize)
             .checked_mul(frame.height as usize)
             .and_then(|pixels| pixels.checked_mul(frame.channels));
 
-        if frame.width == 0
+        if source.source_id.trim().is_empty()
+            || source.source_id.len() > MAX_CAPTURE_SOURCE_ID_BYTES
+            || capture.sequence != frame.frame_id
+            || capture.captured_at_us != frame.timestamp_us
+            || frame.width == 0
             || frame.height == 0
             || !matches!(frame.channels, 1 | 3)
             || expected_len != Some(frame.pixels.len())
@@ -186,22 +263,35 @@ impl FoveationManager {
             return;
         }
 
-        let key = (frame.frame_id, frame.timestamp_us);
+        let key = SourceFrameKey {
+            source_id: source.source_id.clone(),
+            source_epoch: source.source_epoch,
+            timestamp_origin: capture.timestamp_origin,
+            frame_id: frame.frame_id,
+            timestamp_us: frame.timestamp_us,
+        };
         let frame_bytes = frame.pixels.len();
 
         // A repeated identity is acceptable only when it denotes identical
         // source data. Rebinding an identity to different pixels would make
         // every downstream semantic claim ambiguous, so invalidate the store.
         let same_identity = self.frame_history.iter().find(|existing| {
-            existing.frame_id == key.0 && existing.timestamp_us == key.1
+            existing.source == source
+                && existing.frame.frame_id == key.frame_id
+                && existing.frame.timestamp_us == key.timestamp_us
+                && existing.timestamp_origin == key.timestamp_origin
         });
         if let Some(existing) = same_identity {
-            let identical = existing.width == frame.width
-                && existing.height == frame.height
-                && existing.channels == frame.channels
-                && existing.pixels == frame.pixels;
+            let identical = existing.frame.width == frame.width
+                && existing.frame.height == frame.height
+                && existing.frame.channels == frame.channels
+                && existing.frame.pixels == frame.pixels;
             if identical {
-                self.latest_frame_key = Some(key);
+                // A replay of the current latest frame is idempotent. Replaying
+                // an older retained frame must not rewind active perception.
+                if self.latest_frame_key.as_ref() != Some(&key) {
+                    self.latest_frame_key = None;
+                }
                 return;
             }
 
@@ -210,6 +300,49 @@ impl FoveationManager {
             self.latest_frame_key = None;
             self.frame_identity_collisions += 1;
             return;
+        }
+
+        // Retain only a small high-water mark per stable source ID. This
+        // survives pixel eviction, preventing an evicted (frame_id, timestamp)
+        // from being replayed with different pixels and mistaken for new data.
+        if let Some(progress) = self.source_progress.get_mut(&source.source_id) {
+            if source.source_epoch < progress.source_epoch {
+                self.non_monotonic_source_frames += 1;
+                self.latest_frame_key = None;
+                return;
+            }
+
+            if source.source_epoch > progress.source_epoch {
+                progress.source_epoch = source.source_epoch;
+                progress.timestamp_origin = capture.timestamp_origin;
+                progress.last_sequence = frame.frame_id;
+                progress.last_captured_at_us = frame.timestamp_us;
+            } else if capture.timestamp_origin != progress.timestamp_origin
+                || frame.frame_id <= progress.last_sequence
+                || frame.timestamp_us < progress.last_captured_at_us
+            {
+                self.non_monotonic_source_frames += 1;
+                self.latest_frame_key = None;
+                return;
+            } else {
+                progress.last_sequence = frame.frame_id;
+                progress.last_captured_at_us = frame.timestamp_us;
+            }
+        } else {
+            if self.source_progress.len() >= MAX_TRACKED_CAPTURE_SOURCES {
+                self.source_registry_rejections += 1;
+                self.latest_frame_key = None;
+                return;
+            }
+            self.source_progress.insert(
+                source.source_id.clone(),
+                SourceProgress {
+                    source_epoch: source.source_epoch,
+                    timestamp_origin: capture.timestamp_origin,
+                    last_sequence: frame.frame_id,
+                    last_captured_at_us: frame.timestamp_us,
+                },
+            );
         }
 
         if frame_bytes > self.max_retained_source_bytes {
@@ -225,22 +358,33 @@ impl FoveationManager {
             let Some(evicted) = self.frame_history.pop_front() else {
                 break;
             };
-            self.retained_source_bytes =
-                self.retained_source_bytes.saturating_sub(evicted.pixels.len());
+            self.retained_source_bytes = self
+                .retained_source_bytes
+                .saturating_sub(evicted.frame.pixels.len());
             self.source_frame_evictions += 1;
         }
 
         self.retained_source_bytes += frame_bytes;
-        self.frame_history.push_back(Arc::new(frame));
+        self.frame_history.push_back(Arc::new(StoredSourceFrame {
+            source,
+            timestamp_origin: capture.timestamp_origin,
+            frame,
+        }));
         self.latest_frame_key = Some(key);
     }
 
-    /// Find the exact source frame for a queued request. Matching both fields
-    /// prevents frame-counter reuse or timestamp drift from silently rebinding
-    /// a saliency observation to different pixels.
-    fn frame_for_request(&self, request: &PrioritizedRequest) -> Option<&Arc<FrameBuffer>> {
-        self.frame_history.iter().find(|frame| {
-            frame.frame_id == request.frame_id && frame.timestamp_us == request.timestamp_us
+    /// Find the exact source frame for a queued request. A matching frame
+    /// number and timestamp are insufficient without source ID and epoch.
+    fn frame_for_request(
+        &self,
+        request: &PrioritizedRequest,
+    ) -> Option<&Arc<StoredSourceFrame>> {
+        self.frame_history.iter().find(|stored| {
+            stored.source.source_id == request.source_id
+                && stored.source.source_epoch == request.source_epoch
+                && stored.frame.frame_id == request.frame_id
+                && stored.frame.timestamp_us == request.timestamp_us
+                && stored.timestamp_origin == request.timestamp_origin
         })
     }
 
@@ -290,6 +434,21 @@ impl FoveationManager {
         self.frame_identity_collisions
     }
 
+    /// Number of source frames rejected for replayed or backward sequence/time.
+    pub fn non_monotonic_source_frames(&self) -> u64 {
+        self.non_monotonic_source_frames
+    }
+
+    /// Number of previously unseen source IDs rejected after the registry limit.
+    pub fn source_registry_rejections(&self) -> u64 {
+        self.source_registry_rejections
+    }
+
+    /// Number of stable source IDs currently tracked by the bounded high-water registry.
+    pub fn tracked_capture_sources(&self) -> usize {
+        self.source_progress.len()
+    }
+
     /// Admit a request into a bounded priority queue.
     ///
     /// Under pressure, preserve the highest-surprise pending work. The drop
@@ -337,9 +496,14 @@ impl FoveationManager {
     /// when the ventral result arrives 100-200ms later, the cognitive loop
     /// compensates for object motion.
     pub fn on_saliency(&mut self, patches: &[(usize, usize, f32, [f32; 2])]) {
-        let Some((frame_id, timestamp_us)) = self.latest_frame_key else {
+        let Some(frame_key) = self.latest_frame_key.as_ref() else {
             return; // No valid, retained source frame
         };
+        let source_id = frame_key.source_id.clone();
+        let source_epoch = frame_key.source_epoch;
+        let frame_id = frame_key.frame_id;
+        let timestamp_us = frame_key.timestamp_us;
+        let timestamp_origin = frame_key.timestamp_origin;
 
         for &(row, col, surprise, velocity) in patches {
             if surprise >= self.effective_surprise_threshold {
@@ -347,6 +511,9 @@ impl FoveationManager {
                     grid_row: row,
                     grid_col: col,
                     surprise,
+                    source_id: source_id.clone(),
+                    source_epoch,
+                    timestamp_origin,
                     frame_id,
                     timestamp_us,
                     velocity,
@@ -377,15 +544,16 @@ impl FoveationManager {
         // Dispatch highest-priority pending request from its exact source frame.
         if let Some(prioritized) = self.pending.pop() {
             let source_frame = self.frame_for_request(&prioritized).cloned();
-            let Some(frame) = source_frame else {
+            let Some(source_frame) = source_frame else {
                 // The source frame aged out of the bounded history. Dropping is
                 // safer than cropping newer pixels and retaining stale metadata.
                 self.stale_requests_dropped += 1;
                 return;
             };
+            let frame = &source_frame.frame;
 
             let (crop_pixels, crop_width, crop_height) = extract_crop(
-                &frame,
+                frame,
                 prioritized.grid_row,
                 prioritized.grid_col,
                 self.patch_size,
@@ -406,6 +574,11 @@ impl FoveationManager {
                     grid_row: prioritized.grid_row,
                     grid_col: prioritized.grid_col,
                     surprise_value: prioritized.surprise,
+                    source: CaptureSourceIdentity {
+                        source_id: prioritized.source_id.clone(),
+                        source_epoch: prioritized.source_epoch,
+                    },
+                    timestamp_origin: prioritized.timestamp_origin,
                     frame_id: prioritized.frame_id,
                     timestamp_us: prioritized.timestamp_us,
                     velocity: prioritized.velocity,
@@ -575,6 +748,9 @@ mod tests {
             grid_row: 0,
             grid_col: 0,
             surprise: 0.9,
+            source_id: "legacy-unspecified".into(),
+            source_epoch: 0,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
             frame_id: original.frame_id,
             timestamp_us: original.timestamp_us,
             velocity: [0.0, 0.0],
@@ -590,9 +766,9 @@ mod tests {
         });
 
         let resolved = mgr.frame_for_request(&request).expect("original frame retained");
-        assert_eq!(resolved.frame_id, original.frame_id);
-        assert_eq!(resolved.timestamp_us, original.timestamp_us);
-        assert_eq!(resolved.pixels[0], 17);
+        assert_eq!(resolved.frame.frame_id, original.frame_id);
+        assert_eq!(resolved.frame.timestamp_us, original.timestamp_us);
+        assert_eq!(resolved.frame.pixels[0], 17);
     }
 
     #[test]
@@ -616,6 +792,9 @@ mod tests {
             grid_row: 0,
             grid_col: 0,
             surprise: 1.0,
+            source_id: "legacy-unspecified".into(),
+            source_epoch: 0,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
             frame_id: 0,
             timestamp_us: 0,
             velocity: [0.0, 0.0],
@@ -624,6 +803,275 @@ mod tests {
         assert_eq!(mgr.frame_history.len(), 2);
         assert_eq!(mgr.retained_source_bytes(), 128);
         assert_eq!(mgr.source_frame_evictions(), 1);
+    }
+
+    #[test]
+    fn reused_frame_id_and_timestamp_from_another_source_do_not_alias() {
+        let mut mgr = default_manager();
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![11; 64 * 64],
+                width: 64,
+                height: 64,
+                channels: 1,
+                frame_id: 7,
+                timestamp_us: 70_000,
+            },
+            CaptureSourceIdentity::new("portal-A", 1).unwrap(),
+        );
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![22; 64 * 64],
+                width: 64,
+                height: 64,
+                channels: 1,
+                frame_id: 7,
+                timestamp_us: 70_000,
+            },
+            CaptureSourceIdentity::new("portal-B", 1).unwrap(),
+        );
+
+        let request_a = PrioritizedRequest {
+            grid_row: 0,
+            grid_col: 0,
+            surprise: 0.9,
+            source_id: "portal-A".into(),
+            source_epoch: 1,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+            frame_id: 7,
+            timestamp_us: 70_000,
+            velocity: [0.0, 0.0],
+        };
+        let request_b = PrioritizedRequest {
+            source_id: "portal-B".into(),
+            ..request_a.clone()
+        };
+
+        let frame_a = mgr.frame_for_request(&request_a).unwrap();
+        let frame_b = mgr.frame_for_request(&request_b).unwrap();
+        assert_eq!(frame_a.frame.pixels[0], 11);
+        assert_eq!(frame_b.frame.pixels[0], 22);
+        assert_ne!(frame_a.source, frame_b.source);
+    }
+
+    #[test]
+    fn evicted_frame_identity_cannot_be_replayed_with_different_pixels() {
+        let mut mgr = FoveationManager::new_with_frame_history_budget(
+            FoveationConfig::default(),
+            8,
+            128,
+        );
+        let source = CaptureSourceIdentity::new("portal-replay-test", 5).unwrap();
+
+        for sequence in 1..=3 {
+            mgr.on_frame_with_source(
+                FrameBuffer {
+                    pixels: vec![sequence as u8; 8 * 8],
+                    width: 8,
+                    height: 8,
+                    channels: 1,
+                    frame_id: sequence,
+                    timestamp_us: sequence * 1_000,
+                },
+                source.clone(),
+            );
+        }
+        assert_eq!(mgr.frame_history.len(), 2);
+        assert_eq!(mgr.source_frame_evictions(), 1);
+        let retained_before = mgr.retained_source_bytes();
+
+        // Sequence 1 has been evicted; a changed payload under the same source
+        // identity must still be rejected by the source high-water mark.
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![99; 8 * 8],
+                width: 8,
+                height: 8,
+                channels: 1,
+                frame_id: 1,
+                timestamp_us: 1_000,
+            },
+            source,
+        );
+
+        assert_eq!(mgr.non_monotonic_source_frames(), 1);
+        assert_eq!(mgr.retained_source_bytes(), retained_before);
+        assert!(mgr.latest_frame_key.is_none());
+    }
+
+    #[test]
+    fn source_epoch_advance_resets_sequence_high_water_mark() {
+        let mut mgr = default_manager();
+        let source = CaptureSourceIdentity::new("portal-epoch-reset", 1).unwrap();
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![11; 8 * 8],
+                width: 8,
+                height: 8,
+                channels: 1,
+                frame_id: 100,
+                timestamp_us: 9_000_000,
+            },
+            source,
+        );
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![22; 8 * 8],
+                width: 8,
+                height: 8,
+                channels: 1,
+                frame_id: 0,
+                timestamp_us: 0,
+            },
+            CaptureSourceIdentity::new("portal-epoch-reset", 2).unwrap(),
+        );
+
+        assert_eq!(mgr.non_monotonic_source_frames(), 0);
+        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().source_epoch, 2);
+        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().frame_id, 0);
+    }
+
+    #[test]
+    fn timestamp_clock_domain_cannot_change_without_new_epoch() {
+        let mut mgr = default_manager();
+        let source = CaptureSourceIdentity::new("portal-clock-domain", 1).unwrap();
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 10),
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 1,
+                captured_at_us: 10_000,
+                timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+            },
+        );
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 11),
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 2,
+                captured_at_us: 11_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
+        );
+        assert_eq!(mgr.non_monotonic_source_frames(), 1);
+        assert!(mgr.latest_frame_key.is_none());
+
+        mgr.on_frame_with_capture(
+            make_frame(8, 8, 12),
+            CaptureFrameIdentity {
+                source: CaptureSourceIdentity::new("portal-clock-domain", 2).unwrap(),
+                sequence: 0,
+                captured_at_us: 1_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
+        );
+        assert_eq!(mgr.non_monotonic_source_frames(), 1);
+        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().source_epoch, 2);
+    }
+
+    #[test]
+    fn source_registry_is_bounded() {
+        let mut mgr = default_manager();
+        for index in 0..MAX_TRACKED_CAPTURE_SOURCES {
+            mgr.on_frame_with_source(
+                make_frame(8, 8, index as u8),
+                CaptureSourceIdentity::new(format!("source-{index}"), 1).unwrap(),
+            );
+        }
+        mgr.on_frame_with_source(
+            make_frame(8, 8, 250),
+            CaptureSourceIdentity::new("one-too-many", 1).unwrap(),
+        );
+
+        assert_eq!(mgr.tracked_capture_sources(), MAX_TRACKED_CAPTURE_SOURCES);
+        assert_eq!(mgr.source_registry_rejections(), 1);
+    }
+
+    #[test]
+    fn capture_source_identity_survives_foveation_dispatch() {
+        let config = FoveationConfig {
+            cooldown_ms: 0,
+            max_concurrent: 1,
+            ..FoveationConfig::default()
+        };
+        let mut mgr = FoveationManager::new(config, 8);
+        let source = CaptureSourceIdentity::new("portal-live-test", 44).unwrap();
+        mgr.on_frame_with_capture(
+            FrameBuffer {
+                pixels: vec![128; 64 * 64],
+                width: 64,
+                height: 64,
+                channels: 1,
+                frame_id: 123,
+                timestamp_us: 456_000,
+            },
+            CaptureFrameIdentity {
+                source: source.clone(),
+                sequence: 123,
+                captured_at_us: 456_000,
+                timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
+            },
+        );
+        mgr.on_saliency(&[(0, 0, 0.95, [0.0, 0.0])]);
+        mgr.tick(1_000_000);
+
+        for attempt in 0..50 {
+            if mgr.ready_count() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            mgr.tick(1_100_000 + attempt * 100_000);
+        }
+
+        let results = mgr.drain_results();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].source, source);
+        assert_eq!(
+            results[0].timestamp_origin,
+            CaptureTimestampOrigin::AdapterIngressMonotonic
+        );
+        assert_eq!(results[0].source_frame_id, 123);
+        assert_eq!(results[0].source_timestamp_us, 456_000);
+    }
+
+    #[test]
+    fn source_epoch_separates_restarted_capture_sessions() {
+        let mut mgr = default_manager();
+        mgr.on_frame_with_source(
+            make_frame(8, 8, 11),
+            CaptureSourceIdentity::new("portal-A", 1).unwrap(),
+        );
+        let old_session = PrioritizedRequest {
+            grid_row: 0,
+            grid_col: 0,
+            surprise: 0.9,
+            source_id: "portal-A".into(),
+            source_epoch: 1,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+            frame_id: 1,
+            timestamp_us: 1_000_000,
+            velocity: [0.0, 0.0],
+        };
+        mgr.on_frame_with_source(
+            make_frame(8, 8, 22),
+            CaptureSourceIdentity::new("portal-A", 2).unwrap(),
+        );
+
+        let old = mgr.frame_for_request(&old_session).unwrap();
+        assert_eq!(old.frame.pixels[0], 11);
+        assert_eq!(mgr.latest_frame_key.as_ref().unwrap().source_epoch, 2);
+    }
+
+    #[test]
+    fn empty_source_identity_is_rejected() {
+        let mut mgr = default_manager();
+        mgr.on_frame_with_source(make_frame(8, 8, 1), CaptureSourceIdentity {
+            source_id: "  ".into(),
+            source_epoch: 1,
+        });
+        assert_eq!(mgr.invalid_source_frames(), 1);
+        assert_eq!(mgr.retained_source_bytes(), 0);
+        assert!(mgr.latest_frame_key.is_none());
     }
 
     #[test]
@@ -748,7 +1196,10 @@ mod tests {
         assert!(mgr.latest_frame_key.is_none());
 
         mgr.on_frame(make_frame(64, 64, 128));
-        assert_eq!(mgr.latest_frame_key, Some((1, 1_000_000)));
+        assert_eq!(
+            mgr.latest_frame_key.as_ref().map(|key| (key.frame_id, key.timestamp_us)),
+            Some((1, 1_000_000))
+        );
         assert_eq!(mgr.frame_history.len(), 1);
     }
 
@@ -936,12 +1387,18 @@ mod tests {
         let mut mgr = default_manager();
 
         mgr.on_frame(make_frame(64, 64, 100));
-        assert_eq!(mgr.latest_frame_key, Some((1, 1_000_000)));
+        assert_eq!(
+            mgr.latest_frame_key.as_ref().map(|key| (key.frame_id, key.timestamp_us)),
+            Some((1, 1_000_000))
+        );
 
         let mut frame2 = make_frame(64, 64, 200);
         frame2.frame_id = 2;
         mgr.on_frame(frame2);
-        assert_eq!(mgr.latest_frame_key, Some((2, 1_000_000)));
+        assert_eq!(
+            mgr.latest_frame_key.as_ref().map(|key| (key.frame_id, key.timestamp_us)),
+            Some((2, 1_000_000))
+        );
     }
 
     #[test]

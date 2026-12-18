@@ -187,8 +187,9 @@ These targets are deliberately split into internal correctness gates and public 
 ## Implementation owners and integration boundaries
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
-- `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
-- `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
+- `symthaea-foveation`: source/session-aware frame keys, byte-bounded source history, bounded priority admission, crop scheduling, and stale-source/dropped-request telemetry.
+- `symthaea-soma::ScreenVisionBridge`: `process_frame_with_capture` accepts caller-supplied source ID, session epoch, frame sequence, monotonic timestamp and timestamp-origin label; the RGBA ingestion path handles CPU-backed Xenia frames. The legacy API explicitly marks its generated timing as synthetic.
+- Timestamp-origin semantics distinguish backend-provided monotonic time, adapter-ingress time, and synthetic timing. Xenia's current `CapturedFrame` has no backend-native timestamp; its adapter must report ingress time honestly rather than claim compositor capture time.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
 - AT-SPI adapter: semantic observation only; preserve source identity and staleness, no implied input authority.
 - Symthaea event/memory layer: bitemporal event state, uncertainty and provenance.
@@ -219,4 +220,4 @@ These targets are deliberately split into internal correctness gates and public 
 
 ## Claim boundary
 
-This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The first implementation increment addressed source-frame integrity and byte-bounded retention only.
+This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The implementation increments so far address exact source-frame provenance, byte-bounded/single-copy frame retention, bounded pending saliency admission, and typed capture source/session/frame identity. They do not wire the native XDG/Xenia capture adapter, AT-SPI, VLM routing, or autonomous actions.
