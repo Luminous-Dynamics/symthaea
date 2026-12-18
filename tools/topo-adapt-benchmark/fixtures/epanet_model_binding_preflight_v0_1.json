@@ -1,0 +1,25 @@
+{
+  "schema_version": "topo_epanet_model_binding_fixture_v0_1",
+  "evidence_scope": "synthetic_preflight_fixture_only",
+  "model_id": "net3-preflight-demo-not-real",
+  "inp_sha256": "3b4e3b025cd54a87f89de9cac44668e3921326675253d93a2f0734938bdcb82a",
+  "epanet_engine": "2.2",
+  "unit_system": "LPS",
+  "inventory": {
+    "junctions": [
+      "J1",
+      "J2"
+    ],
+    "pumps": [
+      "PU1"
+    ],
+    "valves": [
+      "V1"
+    ]
+  },
+  "limits": {
+    "max_duration_seconds": 86400,
+    "min_step_seconds": 60,
+    "max_step_seconds": 3600
+  }
+}
