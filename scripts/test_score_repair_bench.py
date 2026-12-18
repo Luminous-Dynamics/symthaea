@@ -351,5 +351,18 @@ class RepairBenchScorerTests(unittest.TestCase):
         self.assertNotIn("handling", view["event"])
         self.assertNotIn("expected", view["event"])
 
+    def test_candidate_view_rejects_unreviewed_mutation_fields(self):
+        event = copy.deepcopy(EVENTS["E01"])
+        event["mutation"]["adjudicator_hint"] = "THE_EXPECTED_ANSWER"
+        with self.assertRaisesRegex(ContractError, "unreviewed mutation fields"):
+            candidate_event_view(event, BASELINE)
+
+    def test_candidate_view_rejects_missing_required_mutation_fields(self):
+        event = copy.deepcopy(EVENTS["E01"])
+        del event["mutation"]["new_artifact_bytes_utf8"]
+        with self.assertRaisesRegex(ContractError, "required candidate mutation fields are missing"):
+            candidate_event_view(event, BASELINE)
+
+
 if __name__ == "__main__":
     unittest.main()
