@@ -121,3 +121,7 @@ hierarchical contracts, temporally extended actions, risk-sensitive dynamic
 programming, or generic robust MDP optimization. The research question is
 whether typed joint-law receipts and decision-level certificate composition
 improve reliability/compute trade-offs over these established methods.
+
+## Context invalidation requirement
+
+The shift negative control transfers mass to \`NEVER\` after calibration. A production certificate must therefore bind an environment configuration digest and calibration data epoch into its operator identity. A changed identity invalidates old receipts; an unchanged identity does not establish stationarity. The runtime must attest the context digest and monitor for within-epoch drift, then force fresh validation or abstention when drift is detected.
