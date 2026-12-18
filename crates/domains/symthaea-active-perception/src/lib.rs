@@ -283,6 +283,9 @@ pub fn select_next_observation(
         }
         if !candidate.expected_information_gain_bits.is_finite()
             || candidate.expected_information_gain_bits < 0.0
+            || candidate.expected_decision_loss_reduction.is_some_and(|value| {
+                !value.is_finite() || !(0.0..=1.0).contains(&value)
+            })
             || !candidate.expected_latency_ms.is_finite()
             || candidate.expected_latency_ms < 0.0
             || !candidate.privacy_exposure.is_finite()
@@ -291,18 +294,36 @@ pub fn select_next_observation(
             return Err(PolicyError::InvalidCandidate);
         }
 
-        let reason = if !candidate.available {
+        let mut reason = if !candidate.available {
             Some(RejectionReason::Unavailable)
         } else if !candidate.consent_valid {
             Some(RejectionReason::ConsentInvalid)
         } else if !candidate.scope_authorized {
             Some(RejectionReason::OutOfScope)
-        } else if candidate.expected_information_gain_bits
-            < policy.budget.minimum_information_gain_bits
-        {
-            Some(RejectionReason::InsufficientExpectedGain)
         } else if exceeds_budget(candidate, policy.budget) {
             Some(RejectionReason::BudgetExceeded)
+        } else {
+            None
+        };
+
+        let objective_value = if reason.is_none() {
+            let value = match policy.objective {
+                SelectionObjective::InformationGain => Some(candidate.expected_information_gain_bits),
+                SelectionObjective::DecisionLossReduction => {
+                    candidate.expected_decision_loss_reduction
+                }
+            }
+            .ok_or(PolicyError::InvalidCandidate)?;
+            let minimum = match policy.objective {
+                SelectionObjective::InformationGain => policy.budget.minimum_information_gain_bits,
+                SelectionObjective::DecisionLossReduction => {
+                    policy.budget.minimum_decision_loss_reduction
+                }
+            };
+            if value < minimum {
+                reason = Some(RejectionReason::InsufficientExpectedGain);
+            }
+            Some(value)
         } else {
             None
         };
@@ -316,13 +337,15 @@ pub fn select_next_observation(
         }
 
         let normalized_cost = normalized_cost(candidate, policy);
+        let predicted_objective_value =
+            objective_value.expect("eligible candidate has an objective value");
         let denominator = normalized_cost.max(f64::EPSILON);
-        let utility_score = (candidate.expected_information_gain_bits / denominator)
-            .min(f64::MAX);
+        let utility_score = (predicted_objective_value / denominator).min(f64::MAX);
 
         eligible.push(ScoredCandidate {
             candidate,
             normalized_cost,
+            predicted_objective_value,
             utility_score,
         });
     }
@@ -339,6 +362,9 @@ pub fn select_next_observation(
             candidate_id: best.candidate.id.clone(),
             modality: best.candidate.modality,
             expected_information_gain_bits: best.candidate.expected_information_gain_bits,
+            expected_decision_loss_reduction: best.candidate.expected_decision_loss_reduction,
+            objective: policy.objective,
+            predicted_objective_value: best.predicted_objective_value,
             normalized_cost: best.normalized_cost,
             utility_score: best.utility_score,
             expected_latency_ms: best.candidate.expected_latency_ms,
