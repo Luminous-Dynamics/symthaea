@@ -1805,6 +1805,7 @@ mod tests {
 
     struct ChangesManifestBetweenSteps {
         context_calls: std::sync::atomic::AtomicUsize,
+        change_input_snapshot: bool,
     }
 
     impl QualificationAuthority for ChangesManifestBetweenSteps {
@@ -1820,7 +1821,11 @@ mod tests {
             context.scope_id = grant.scope_id.clone();
             context.current_dependencies = recipe.dependencies.clone();
             if call >= 2 {
-                context.environment_manifest_sha256 = "2".repeat(64);
+                if self.change_input_snapshot {
+                    context.input_snapshot_manifest_sha256 = "3".repeat(64);
+                } else {
+                    context.environment_manifest_sha256 = "2".repeat(64);
+                }
             }
             Ok(context)
         }
@@ -2421,6 +2426,7 @@ mod tests {
 
         let runtime = ReadOnlySkillRuntime::new(Arc::new(ChangesManifestBetweenSteps {
             context_calls: std::sync::atomic::AtomicUsize::new(0),
+            change_input_snapshot: false,
         }));
         let skill = runtime
             .qualify(recipe, qualification_reference())
@@ -2443,6 +2449,59 @@ mod tests {
         assert!(result.receipt.error.as_deref().unwrap().contains("environment manifest"));
         assert_eq!(result.outputs.len(), 1);
         assert_eq!(result.outputs[0].bytes, b"first");
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn input_snapshot_manifest_change_between_steps_blocks_the_next_read() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_input_snapshot_drift_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+        std::fs::write(inputs.join("first.csv"), b"first").unwrap();
+        std::fs::write(inputs.join("second.csv"), b"second").unwrap();
+
+        let mut recipe = recipe("inputs/first.csv");
+        recipe.steps = vec![
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/first.csv".into(),
+            },
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/second.csv".into(),
+            },
+        ];
+
+        let runtime = ReadOnlySkillRuntime::new(Arc::new(ChangesManifestBetweenSteps {
+            context_calls: std::sync::atomic::AtomicUsize::new(0),
+            change_input_snapshot: true,
+        }));
+        let skill = runtime
+            .qualify(recipe, qualification_reference())
+            .unwrap();
+
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(
+            result.receipt.input_snapshot_manifest_sha256,
+            "2".repeat(64)
+        );
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 2);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Completed);
+        assert!(result.receipt.steps[0].input_snapshot_entry_blake3.is_some());
+        assert_eq!(result.receipt.steps[1].status, SkillStepStatus::Rejected);
+        assert!(result.receipt.steps[1].input_snapshot_entry_blake3.is_none());
+        assert!(result.outputs.len() == 1);
+        assert_eq!(result.outputs[0].bytes, b"first");
+        assert!(result.receipt.error.as_deref().unwrap().contains("input snapshot manifest"));
     }
 
     #[cfg(target_os = "linux")]
