@@ -5,41 +5,220 @@
   "type": "object",
   "additionalProperties": false,
   "required": [
-    "schema_version", "benchmark_id", "case_count", "scored_reference_count",
-    "status_correct_count", "status_accuracy", "evidence_bound_scored_count",
-    "query_values_exact_count", "query_value_exact_accuracy", "relation_correct_count",
-    "relation_accuracy", "equivariant_reference_count", "equivariant_mapping_correct_count",
-    "equivariant_mapping_accuracy", "predicted_equivariance_count",
-    "predicted_equivariance_consistent_count", "predicted_equivariance_consistency",
-    "false_invariance_count", "false_equivariance_count", "false_non_invariance_count",
-    "false_in_domain_claim_count", "false_abstention_count",
-    "evidence_binding_failure_count", "sample_support_failure_count", "outcomes"
+    "schema_version",
+    "benchmark_id",
+    "case_count",
+    "scored_reference_count",
+    "status_correct_count",
+    "status_accuracy",
+    "covered_scored_count",
+    "coverage",
+    "evidence_bound_scored_count",
+    "query_values_exact_count",
+    "query_value_exact_accuracy",
+    "relation_correct_count",
+    "relation_accuracy",
+    "invariant_reference_count",
+    "invariant_correct_count",
+    "invariant_accuracy",
+    "equivariant_relation_correct_count",
+    "equivariant_relation_accuracy",
+    "non_invariant_reference_count",
+    "non_invariant_correct_count",
+    "non_invariant_accuracy",
+    "equivariant_reference_count",
+    "equivariant_mapping_correct_count",
+    "equivariant_mapping_accuracy",
+    "predicted_equivariance_count",
+    "predicted_equivariance_consistent_count",
+    "predicted_equivariance_consistency",
+    "false_invariance_count",
+    "false_equivariance_count",
+    "false_non_invariance_count",
+    "false_in_domain_claim_count",
+    "false_abstention_count",
+    "evidence_binding_failure_count",
+    "sample_support_failure_count",
+    "outcomes"
   ],
   "properties": {
-    "schema_version": {"const": "mel-hear-028-query-metamorphic-report-v0.1"},
-    "benchmark_id": {"type": "string", "minLength": 1},
-    "case_count": {"type": "integer", "minimum": 1},
-    "scored_reference_count": {"type": "integer", "minimum": 0},
-    "status_correct_count": {"type": "integer", "minimum": 0},
-    "status_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-    "evidence_bound_scored_count": {"type": "integer", "minimum": 0},
-    "query_values_exact_count": {"type": "integer", "minimum": 0},
-    "query_value_exact_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-    "relation_correct_count": {"type": "integer", "minimum": 0},
-    "relation_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-    "equivariant_reference_count": {"type": "integer", "minimum": 0},
-    "equivariant_mapping_correct_count": {"type": "integer", "minimum": 0},
-    "equivariant_mapping_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-    "predicted_equivariance_count": {"type": "integer", "minimum": 0},
-    "predicted_equivariance_consistent_count": {"type": "integer", "minimum": 0},
-    "predicted_equivariance_consistency": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
-    "false_invariance_count": {"type": "integer", "minimum": 0},
-    "false_equivariance_count": {"type": "integer", "minimum": 0},
-    "false_non_invariance_count": {"type": "integer", "minimum": 0},
-    "false_in_domain_claim_count": {"type": "integer", "minimum": 0},
-    "false_abstention_count": {"type": "integer", "minimum": 0},
-    "evidence_binding_failure_count": {"type": "integer", "minimum": 0},
-    "sample_support_failure_count": {"type": "integer", "minimum": 0},
-    "outcomes": {"type": "array", "minItems": 1, "items": {"type": "object"}}
+    "schema_version": {
+      "const": "mel-hear-028-query-metamorphic-report-v0.1"
+    },
+    "benchmark_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "case_count": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "scored_reference_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "status_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "evidence_bound_scored_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "query_values_exact_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "query_value_exact_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "relation_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "relation_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "equivariant_reference_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "equivariant_mapping_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "equivariant_mapping_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "predicted_equivariance_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "predicted_equivariance_consistent_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "predicted_equivariance_consistency": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "false_invariance_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "false_equivariance_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "false_non_invariance_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "false_in_domain_claim_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "false_abstention_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "evidence_binding_failure_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sample_support_failure_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "outcomes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object"
+      }
+    },
+    "covered_scored_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "coverage": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "invariant_reference_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "invariant_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "invariant_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "equivariant_relation_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "equivariant_relation_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    },
+    "non_invariant_reference_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "non_invariant_correct_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "non_invariant_accuracy": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 1
+    }
   }
 }
