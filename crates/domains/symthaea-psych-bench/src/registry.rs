@@ -700,7 +700,7 @@ fn metric_source_fragments(metric: &MetricDefinition) -> Vec<String> {
     let suffix = &pattern[close + 1..];
 
     if metric.parameters.is_some() {
-        return vec![format!("{prefix}{{}}{{suffix}")];
+        return vec![format!("{prefix}{{}}{suffix}")];
     }
 
     if placeholder.contains(',') {
@@ -710,7 +710,7 @@ fn metric_source_fragments(metric: &MetricDefinition) -> Vec<String> {
             .collect();
     }
 
-    vec![format!("{prefix}{{}}{{suffix}")]
+    vec![format!("{prefix}{{}}{suffix}")]
 }
 
 fn validate_metric_keys_against_source(
