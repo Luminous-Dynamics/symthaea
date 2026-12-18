@@ -98,6 +98,13 @@ class CandidateEvaluatorTests(unittest.TestCase):
         bad["drainage"]["detention_depth_m"] = 0.2
         self.assertIn("DETENTION_DEPTH_MATCHES_FIXTURE", self.failed_codes(self.evaluate(bad)))
 
+    def test_rejects_missing_explicit_maintenance_value(self) -> None:
+        bad = copy.deepcopy(EXAMPLE)
+        del bad["additional_maintenance_hours_month"]
+        receipt = self.evaluate(bad)
+        self.assertEqual(receipt["status"], "INVALID_INPUT")
+        self.assertTrue(any("additional_maintenance_hours_month" in item for item in receipt["validation_errors"]))
+
     def test_receipt_is_deterministic(self) -> None:
         first = self.evaluate(EXAMPLE)
         second = self.evaluate(EXAMPLE)
