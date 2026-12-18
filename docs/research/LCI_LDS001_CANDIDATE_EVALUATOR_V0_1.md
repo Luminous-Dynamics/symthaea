@@ -60,3 +60,6 @@ Each submitted shade footprint must include exactly four distinct \`support_poin
 ## Candidate submission schema
 
 A JSON Schema draft is provided at \`docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json\`. It validates the submission envelope and required fields. The Python evaluator remains authoritative for v0.1 fixture semantics such as overlaps, containment, support clearance, budgets and water arithmetic; JSON Schema success alone does not imply feasibility.
+
+
+The evaluator treats the cistern as the fixture's fixed 2,500 L package. It rejects both undersized and oversized capacity declarations; an oversized tank cannot be claimed at the same fixed package price.
