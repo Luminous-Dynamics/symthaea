@@ -63,10 +63,15 @@ def fixture():
     return metadata, annotation_bytes, predictions
 
 
+def evaluate_unpinned(*args, **kwargs):
+    kwargs["enforce_snapshot"] = False
+    return evaluate_predictions(*args, **kwargs)
+
+
 class OVAVEPredictionEvaluatorTests(unittest.TestCase):
     def test_tunes_threshold_only_on_validation_and_reports_test(self):
         metadata, annotations, predictions = fixture()
-        report = evaluate_predictions(
+        report = evaluate_unpinned(
             metadata, annotations, predictions,
             splits=["val", "test"], tune_on_validation=True,
         )
@@ -77,14 +82,14 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
 
     def test_zero_mask_clips_are_not_counted_as_class_retrieval_positives(self):
         metadata, annotations, predictions = fixture()
-        report = evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+        report = evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
         val = report["results"]["val"]
         self.assertEqual(val["zero_mask_analysis"]["videos_with_all_zero_gold_mask"], 1)
         self.assertEqual(val["class_retrieval"]["positive_foreground_videos"], 1)
 
     def test_open_unseen_and_close_seen_metrics_are_separate(self):
         metadata, annotations, predictions = fixture()
-        report = evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+        report = evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
         visibility = report["results"]["test"]["class_retrieval"]["top1_accuracy_by_visibility"]
         self.assertEqual(visibility["close_seen"]["videos"], 1)
         self.assertEqual(visibility["open_unseen"]["videos"], 1)
@@ -93,7 +98,7 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
         metadata, annotations, predictions = fixture()
         predictions["predictions"].pop()
         with self.assertRaisesRegex(ValueError, "missing=1"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_prediction_from_outside_requested_splits(self):
         metadata, annotations, predictions = fixture()
@@ -103,52 +108,52 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
             "class_scores": {"cat purring": 1.0, "goose honking": 0.0},
         })
         with self.assertRaisesRegex(ValueError, "outside requested evaluation splits"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_stale_source_manifest_digest(self):
         metadata, annotations, predictions = fixture()
         predictions["source_git_blob_sha1"]["metadata_csv"] = "0" * 40
         with self.assertRaisesRegex(ValueError, "does not match"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_incomplete_candidate_vocabulary(self):
         metadata, annotations, predictions = fixture()
         predictions["candidate_vocab"].pop()
         with self.assertRaisesRegex(ValueError, "exactly equal"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_incomplete_class_scores(self):
         metadata, annotations, predictions = fixture()
         predictions["predictions"][0]["class_scores"].pop("goose honking")
         with self.assertRaisesRegex(ValueError, "exactly the pinned candidate vocabulary"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_nonfinite_or_out_of_range_segment_scores(self):
         metadata, annotations, predictions = fixture()
         predictions["predictions"][0]["segment_scores"][0] = float("nan")
         with self.assertRaisesRegex(ValueError, "must be finite"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
         metadata, annotations, predictions = fixture()
         predictions["predictions"][0]["segment_scores"][0] = 1.1
         with self.assertRaisesRegex(ValueError, r"in \[0, 1\]"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_wrong_segment_count(self):
         metadata, annotations, predictions = fixture()
         predictions["predictions"][0]["segment_scores"].pop()
         with self.assertRaisesRegex(ValueError, "exactly 10"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_rejects_duplicate_prediction_ids(self):
         metadata, annotations, predictions = fixture()
         predictions["predictions"].append(dict(predictions["predictions"][0]))
         with self.assertRaisesRegex(ValueError, "duplicate prediction"):
-            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+            evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
 
     def test_requires_validation_for_threshold_tuning(self):
         metadata, annotations, predictions = fixture()
         with self.assertRaisesRegex(ValueError, "validation split must be included"):
-            evaluate_predictions(
+            evaluate_unpinned(
                 metadata, annotations, predictions,
                 splits=["test"], tune_on_validation=True,
             )
@@ -156,7 +161,7 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
     def test_fixed_threshold_and_tuning_are_mutually_exclusive(self):
         metadata, annotations, predictions = fixture()
         with self.assertRaisesRegex(ValueError, "not both"):
-            evaluate_predictions(
+            evaluate_unpinned(
                 metadata, annotations, predictions,
                 threshold=0.5, tune_on_validation=True,
             )
@@ -164,19 +169,19 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
     def test_requires_explicit_threshold_policy(self):
         metadata, annotations, predictions = fixture()
         with self.assertRaisesRegex(ValueError, "required"):
-            evaluate_predictions(metadata, annotations, predictions)
+            evaluate_unpinned(metadata, annotations, predictions)
 
     def test_rejects_attempt_to_score_training_split(self):
         metadata, annotations, predictions = fixture()
         with self.assertRaisesRegex(ValueError, "only val and test"):
-            evaluate_predictions(
+            evaluate_unpinned(
                 metadata, annotations, predictions,
                 splits=["train"], threshold=0.8,
             )
 
     def test_threshold_selected_on_validation_is_invariant_to_test_score_changes(self):
         metadata, annotations, predictions = fixture()
-        first = evaluate_predictions(
+        first = evaluate_unpinned(
             metadata, annotations, predictions,
             splits=["val", "test"], tune_on_validation=True,
         )
@@ -184,7 +189,7 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
         for row in changed["predictions"]:
             if row["video_id"].startswith("test"):
                 row["segment_scores"] = [0.99] * 10
-        second = evaluate_predictions(
+        second = evaluate_unpinned(
             metadata, annotations, changed,
             splits=["val", "test"], tune_on_validation=True,
         )
