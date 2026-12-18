@@ -18,6 +18,7 @@ permissions:
 
 jobs:
   validate:
+    name: Rust math and export bridge
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,19 +28,31 @@ jobs:
       - name: Install stable Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Compile and test RTL math
+        run: cargo test --all-targets --manifest-path research/recursive-trace-lab/Cargo.toml
+
       - name: Install Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-
-      - name: Compile and test RTL math
-        run: cargo test --all-targets --manifest-path research/recursive-trace-lab/Cargo.toml
 
       - name: Export Rust kernel and derive evidence manifest
         run: |
           cargo run --quiet --example export_kernel --manifest-path research/recursive-trace-lab/Cargo.toml > /tmp/rtl-rust-kernel-export.json
           python research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py --input /tmp/rtl-rust-kernel-export.json --output-manifest /tmp/rtl-rust-kernel-manifest.json --output-report /tmp/rtl-rust-kernel-report.json --output-bundle-kernel /tmp/rtl-rust-bundle-kernel.json
 
+  assurance:
+    name: Python mathematical oracles and evidence checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
 
       - name: Check Python syntax
         run: python -m py_compile research/recursive-trace-lab/scripts/*.py
@@ -106,3 +119,6 @@ jobs:
 
       - name: Verify integrated assurance bundles
         run: python research/recursive-trace-lab/scripts/verify_assurance_bundle.py
+
+      - name: Verify Rust export conversion self-test
+        run: python research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py
