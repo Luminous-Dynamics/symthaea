@@ -89,11 +89,19 @@ impl ResourceVectorV1 {
         Ok(Self {
             wall_time_ms: checked_add_dimension(self.wall_time_ms, other.wall_time_ms)?,
             cpu_time_ms: checked_add_dimension(self.cpu_time_ms, other.cpu_time_ms)?,
-            peak_memory_bytes: checked_add_dimension(self.peak_memory_bytes, other.peak_memory_bytes)?,
-            gpu_memory_bytes: checked_add_dimension(self.gpu_memory_bytes, other.gpu_memory_bytes)?,
+            // These are peak counters across the sequential attempts in this path.
+            peak_memory_bytes: checked_max_dimension(self.peak_memory_bytes, other.peak_memory_bytes),
+            gpu_memory_bytes: checked_max_dimension(self.gpu_memory_bytes, other.gpu_memory_bytes),
             energy_mj: checked_add_dimension(self.energy_mj, other.energy_mj)?,
             human_review_ms: checked_add_dimension(self.human_review_ms, other.human_review_ms)?,
         })
+    }
+}
+
+fn checked_max_dimension(left: Option<u64>, right: Option<u64>) -> Option<u64> {
+    match (left, right) {
+        (Some(left), Some(right)) => Some(left.max(right)),
+        _ => None,
     }
 }
 
@@ -286,7 +294,9 @@ fn validate_request(request: &ResourceFrontierRequestV1) -> Result<(), FrontierE
 
         let mut path_ids = BTreeSet::new();
         let mut probability_total = 0.0f64;
-        for path in &policy.terminal_paths {
+        let mut ordered_paths: Vec<&TerminalPathV1> = policy.terminal_paths.iter().collect();
+        ordered_paths.sort_by(|left, right| left.path_id.cmp(&right.path_id));
+        for path in ordered_paths {
             if !valid_identifier(&path.path_id) {
                 return Err(FrontierError::InvalidRequest("path_id must be non-empty"));
             }
@@ -308,6 +318,7 @@ fn validate_request(request: &ResourceFrontierRequestV1) -> Result<(), FrontierE
             }
 
             let mut attempt_ids = BTreeSet::new();
+            let mut receipt_digests = BTreeSet::new();
             for attempt in &path.attempts {
                 if !valid_identifier(&attempt.attempt_id) || !valid_identifier(&attempt.action_id) {
                     return Err(FrontierError::InvalidRequest("attempt_id and action_id must be non-empty"));
@@ -317,6 +328,9 @@ fn validate_request(request: &ResourceFrontierRequestV1) -> Result<(), FrontierE
                 }
                 if !valid_sha256(&attempt.receipt_sha256) {
                     return Err(FrontierError::InvalidDigest);
+                }
+                if !receipt_digests.insert(attempt.receipt_sha256.as_str()) {
+                    return Err(FrontierError::DuplicateIdentifier("receipt_sha256 within path"));
                 }
             }
         }
@@ -369,7 +383,9 @@ fn evaluate_policy(
     let mut path_resources = Vec::with_capacity(policy.terminal_paths.len());
     let mut violations = Vec::new();
 
-    for path in &policy.terminal_paths {
+    let mut ordered_paths: Vec<&TerminalPathV1> = policy.terminal_paths.iter().collect();
+    ordered_paths.sort_by(|left, right| left.path_id.cmp(&right.path_id));
+    for path in ordered_paths {
         expected_terminal_risk += path.probability * path.terminal_risk;
         if !expected_terminal_risk.is_finite() {
             return Err(FrontierError::InvalidRisk);
@@ -539,7 +555,10 @@ mod tests {
             attempt_id: id.to_owned(),
             action_id: format!("action-{id}"),
             disposition,
-            receipt_sha256: "a".repeat(64),
+            receipt_sha256: {
+                let nibble = id.bytes().fold(0u8, u8::wrapping_add) % 16;
+                (b"0123456789abcdef"[usize::from(nibble)] as char).to_string().repeat(64)
+            },
             resource_use,
         }
     }
@@ -720,6 +739,48 @@ mod tests {
         candidate.terminal_paths[0].attempts[0].receipt_sha256 = "not-a-digest".to_owned();
         assert_eq!(evaluate_resource_frontier(&request(vec![candidate])),
             Err(FrontierError::InvalidDigest));
+    }
+
+
+    #[test]
+    fn sequential_attempts_sum_time_but_take_peak_memory_maxima() {
+        let candidate = policy("sequence", vec![path("path-a", 1.0, 0.1, vec![
+            attempt("attempt-a", AttemptDispositionV1::Completed,
+                resources(Some(10), Some(20), Some(100), Some(80), Some(5), Some(0))),
+            attempt("attempt-b", AttemptDispositionV1::Failed,
+                resources(Some(15), Some(30), Some(250), Some(60), Some(7), Some(2))),
+        ])]);
+        let report = evaluate_resource_frontier(&request(vec![candidate])).unwrap();
+        let result = &report.evaluations[0].worst_case_resource_use;
+        assert_eq!(result.wall_time_ms, Some(25));
+        assert_eq!(result.cpu_time_ms, Some(50));
+        assert_eq!(result.peak_memory_bytes, Some(250));
+        assert_eq!(result.gpu_memory_bytes, Some(80));
+        assert_eq!(result.energy_mj, Some(12));
+    }
+
+    #[test]
+    fn terminal_path_input_order_does_not_change_report() {
+        let original = three_policies();
+        let first = evaluate_resource_frontier(&request(original.clone())).unwrap();
+        let mut reversed = original;
+        for candidate in &mut reversed {
+            candidate.terminal_paths.reverse();
+        }
+        let second = evaluate_resource_frontier(&request(reversed)).unwrap();
+        assert_eq!(first, second);
+    }
+
+    #[test]
+    fn duplicate_receipt_digest_within_a_path_rejects_replay() {
+        let mut candidate = policy("receipt-replay", vec![path("path-a", 1.0, 0.1, vec![
+            attempt("attempt-a", AttemptDispositionV1::Completed, ResourceVectorV1::zero()),
+            attempt("attempt-b", AttemptDispositionV1::Failed, ResourceVectorV1::zero()),
+        ])]);
+        candidate.terminal_paths[0].attempts[1].receipt_sha256 =
+            candidate.terminal_paths[0].attempts[0].receipt_sha256.clone();
+        assert_eq!(evaluate_resource_frontier(&request(vec![candidate])),
+            Err(FrontierError::DuplicateIdentifier("receipt_sha256 within path")));
     }
 
     #[test]
