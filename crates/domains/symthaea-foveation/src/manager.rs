@@ -66,6 +66,8 @@ pub struct FoveationManager {
     config: FoveationConfig,
     channel: FoveationChannel,
     pending: BinaryHeap<PrioritizedRequest>,
+    max_pending_requests: usize,
+    pending_requests_dropped: u64,
     in_flight: Vec<mpsc::Receiver<FoveationResult>>,
     results: VecDeque<FoveationResult>,
     last_dispatch_us: u64,
@@ -105,13 +107,32 @@ impl FoveationManager {
 
     /// Create a manager with an explicit byte budget for retained source frames.
     ///
-    /// The budget counts pixel payload bytes, not allocator metadata. A frame
-    /// larger than the entire budget is rejected for new saliency requests;
-    /// already queued requests may still use their retained source frames.
+    /// The pending priority queue defaults to four times the channel depth
+    /// (minimum one request); use `new_with_limits` to override both limits.
     pub fn new_with_frame_history_budget(
         config: FoveationConfig,
         patch_size: usize,
         max_retained_source_bytes: usize,
+    ) -> Self {
+        let max_pending_requests = config.channel_depth.saturating_mul(4).max(1);
+        Self::new_with_limits(
+            config,
+            patch_size,
+            max_retained_source_bytes,
+            max_pending_requests,
+        )
+    }
+
+    /// Create a manager with explicit source-frame byte and pending-request limits.
+    ///
+    /// A zero pending limit disables queuing. When the queue is full, a new
+    /// request replaces the lowest-priority pending request only when its
+    /// surprise score is strictly higher; otherwise the new request is dropped.
+    pub fn new_with_limits(
+        config: FoveationConfig,
+        patch_size: usize,
+        max_retained_source_bytes: usize,
+        max_pending_requests: usize,
     ) -> Self {
         let channel = FoveationChannel::spawn(&config);
         let effective_surprise_threshold = config.min_surprise_threshold;
@@ -120,6 +141,8 @@ impl FoveationManager {
             config,
             channel,
             pending: BinaryHeap::new(),
+            max_pending_requests,
+            pending_requests_dropped: 0,
             in_flight: Vec::new(),
             results: VecDeque::new(),
             last_dispatch_us: 0,
@@ -227,6 +250,16 @@ impl FoveationManager {
         self.stale_requests_dropped
     }
 
+    /// Maximum number of queued requests retained before priority admission drops work.
+    pub fn max_pending_requests(&self) -> usize {
+        self.max_pending_requests
+    }
+
+    /// Number of pending requests rejected or displaced by priority admission.
+    pub fn pending_requests_dropped(&self) -> u64 {
+        self.pending_requests_dropped
+    }
+
     /// Number of pixel-payload bytes currently retained for source frames.
     pub fn retained_source_bytes(&self) -> usize {
         self.retained_source_bytes
@@ -257,6 +290,45 @@ impl FoveationManager {
         self.frame_identity_collisions
     }
 
+    /// Admit a request into a bounded priority queue.
+    ///
+    /// Under pressure, preserve the highest-surprise pending work. The drop
+    /// counter includes both rejected arrivals and previously queued requests
+    /// displaced by a higher-priority arrival.
+    fn enqueue_request(&mut self, request: PrioritizedRequest) {
+        if self.max_pending_requests == 0 {
+            self.pending_requests_dropped += 1;
+            return;
+        }
+
+        if self.pending.len() < self.max_pending_requests {
+            self.pending.push(request);
+            return;
+        }
+
+        let lowest_index = self
+            .pending
+            .as_slice()
+            .iter()
+            .enumerate()
+            .min_by(|(_, left), (_, right)| left.surprise.total_cmp(&right.surprise))
+            .map(|(index, _)| index);
+
+        let Some(lowest_index) = lowest_index else {
+            self.pending_requests_dropped += 1;
+            return;
+        };
+
+        let should_replace = request.surprise
+            > self.pending.as_slice()[lowest_index].surprise;
+        if should_replace {
+            let mut requests = std::mem::take(&mut self.pending).into_vec();
+            requests[lowest_index] = request;
+            self.pending = BinaryHeap::from(requests);
+        }
+        self.pending_requests_dropped += 1;
+    }
+
     /// Enqueue salient patches from the dorsal stream.
     ///
     /// `patches` is a slice of `(row, col, surprise_value, velocity)` tuples,
@@ -271,7 +343,7 @@ impl FoveationManager {
 
         for &(row, col, surprise, velocity) in patches {
             if surprise >= self.effective_surprise_threshold {
-                self.pending.push(PrioritizedRequest {
+                self.enqueue_request(PrioritizedRequest {
                     grid_row: row,
                     grid_col: col,
                     surprise,
@@ -552,6 +624,49 @@ mod tests {
         assert_eq!(mgr.frame_history.len(), 2);
         assert_eq!(mgr.retained_source_bytes(), 128);
         assert_eq!(mgr.source_frame_evictions(), 1);
+    }
+
+    #[test]
+    fn pending_queue_is_bounded_and_keeps_highest_surprise_requests() {
+        let mut mgr = FoveationManager::new_with_limits(
+            FoveationConfig::default(),
+            8,
+            1024,
+            2,
+        );
+        mgr.on_frame(make_frame(64, 64, 1));
+        mgr.on_saliency(&[
+            (0, 0, 0.6, [0.0, 0.0]),
+            (1, 1, 0.9, [0.0, 0.0]),
+            (2, 2, 0.7, [0.0, 0.0]),
+        ]);
+
+        assert_eq!(mgr.pending_count(), 2);
+        assert_eq!(mgr.max_pending_requests(), 2);
+        assert_eq!(mgr.pending_requests_dropped(), 1);
+
+        let first = mgr.pending.pop().expect("highest-priority request");
+        let second = mgr.pending.pop().expect("second-highest request");
+        assert!((first.surprise - 0.9).abs() < f32::EPSILON);
+        assert!((second.surprise - 0.7).abs() < f32::EPSILON);
+    }
+
+    #[test]
+    fn pending_queue_zero_capacity_rejects_all_requests() {
+        let mut mgr = FoveationManager::new_with_limits(
+            FoveationConfig::default(),
+            8,
+            1024,
+            0,
+        );
+        mgr.on_frame(make_frame(64, 64, 1));
+        mgr.on_saliency(&[
+            (0, 0, 0.8, [0.0, 0.0]),
+            (1, 1, 0.9, [0.0, 0.0]),
+        ]);
+
+        assert_eq!(mgr.pending_count(), 0);
+        assert_eq!(mgr.pending_requests_dropped(), 2);
     }
 
     #[test]
