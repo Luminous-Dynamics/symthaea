@@ -31,12 +31,14 @@ def convert(obj):
     provenance=obj.get("provenance")
     need(isinstance(provenance,dict),"controller/schema/clock provenance is required")
     for field in ("controller_id","controller_digest","controller_semantics","state_schema",
-                  "clock_id","clock_unit","clock_origin"):
+                  "clock_id","clock_unit","clock_origin","environment_id","environment_digest",
+                  "data_epoch","calibration_data_digest"):
         need(isinstance(provenance.get(field),str) and provenance[field].strip(),
              f"missing or empty provenance field: {field}")
-    controller_digest=provenance["controller_digest"]
-    need(len(controller_digest)==64 and all(c in "0123456789abcdef" for c in controller_digest),
-         "controller_digest must be a 64-character lowercase SHA-256 hex string")
+    for field in ("controller_digest","environment_digest","calibration_data_digest"):
+        digest=provenance[field]
+        need(isinstance(digest,str) and len(digest)==64 and all(c in "0123456789abcdef" for c in digest),
+             f"{field} must be a 64-character lowercase SHA-256 hex string")
     target_ids=provenance.get("target_state_ids")
     need(isinstance(target_ids,list) and target_ids,"target_state_ids must be non-empty")
     need(all(isinstance(x,str) and x in states for x in target_ids),
@@ -116,6 +118,10 @@ def sample_export():
       "provenance":{"controller_id":"demo-controller","controller_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
         "controller_semantics":"state_conditioned_memoryless_policy","state_schema":"DemoWorldState.v1",
         "clock_id":"demo-clock-v1","clock_unit":"tick","clock_origin":"episode_start_monotonic",
+        "environment_id":"sim-world-layout-01",
+        "environment_digest":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "data_epoch":"calibration-epoch-2026-12-18-a",
+        "calibration_data_digest":"dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
         "target_state_ids":["goal"]},
       "rows":[
        {"source_state":"start","transitions":[
@@ -162,7 +168,11 @@ def self_test():
       ("bad-controller-digest",lambda x:x["provenance"].update(controller_digest="abc"),"64-character"),
       ("unknown-target",lambda x:x["provenance"].update(target_state_ids=["ghost"]),"refer to declared"),
       ("duplicate-target",lambda x:x["provenance"].update(target_state_ids=["goal","goal"]),"duplicate target"),
-      ("missing-clock",lambda x:x["provenance"].update(clock_id=""),"clock_id")]
+      ("missing-clock",lambda x:x["provenance"].update(clock_id=""),"clock_id"),
+      ("missing-environment",lambda x:x["provenance"].pop("environment_id"),"environment_id"),
+      ("bad-environment-digest",lambda x:x["provenance"].update(environment_digest="bad"),"environment_digest"),
+      ("missing-data-epoch",lambda x:x["provenance"].update(data_epoch=""),"data_epoch"),
+      ("bad-calibration-digest",lambda x:x["provenance"].update(calibration_data_digest="bad"),"calibration_data_digest")]
     for name,mutate,fragment in tests:
         obj=json.loads(json.dumps(sample_export())); mutate(obj)
         try: convert(obj)
