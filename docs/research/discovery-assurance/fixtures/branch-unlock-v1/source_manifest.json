@@ -1,0 +1,12 @@
+{
+  "schema_version": "source-manifest-v1",
+  "sources": [
+    {
+      "source_id": "synthetic-evidence:branch-unlock-protocol",
+      "origin": "authored-known-answer-fixture",
+      "status": "synthetic",
+      "reuse_permission": "internal-fixture",
+      "sha256": "afec4d83432379d46077b33e3f6e6f0db80260c35a247db3fa30c24827ad600a"
+    }
+  ]
+}

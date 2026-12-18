@@ -1,0 +1,44 @@
+name: Discovery Evaluation Contract
+
+on:
+  push:
+    branches: [main, 'research/**']
+    paths:
+      - "docs/research/schemas/**"
+      - "tools/discovery-eval-contract/**"
+      - ".github/workflows/discovery-eval-contract.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "docs/research/schemas/**"
+      - "tools/discovery-eval-contract/**"
+      - ".github/workflows/discovery-eval-contract.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: discovery-eval-contract-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  schema-contract:
+    name: Schema and adversarial fixture contract
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: tools/discovery-eval-contract/requirements.txt
+      - name: Install pinned validator dependencies
+        run: python -m pip install -r tools/discovery-eval-contract/requirements.txt
+      - name: Check formatting and syntax
+        run: python -m compileall -q tools/discovery-eval-contract
+      - name: Validate schema and adversarial fixture tests
+        run: python -m unittest discover -s tools/discovery-eval-contract/tests -v

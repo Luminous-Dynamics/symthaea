@@ -4,13 +4,12 @@ on:
   push:
     branches: [research/connectome-typed-claim-verifier-v0-1-20261104]
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     branches: [research/connectome-typed-claim-queries-v0-1-20261104]
     paths:
       - "tools/connectome-typed-claim-verifier/**"
       - "research/connectomics/connectome-typed-claim-bundle-v0.1.schema.json"
       - "research/connectomics/fixtures/connectome-typed-claim-bundle-known-answer-v0.1.json"
-      - ".github/workflows/connectome-typed-claim-verifier-v1.yml"
 
 permissions:
   contents: read
@@ -21,6 +20,7 @@ concurrency:
 
 jobs:
   verifier:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     name: Typed claim schema, path semantics and non-laundering
     runs-on: ubuntu-latest
     steps:

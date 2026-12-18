@@ -1,0 +1,16 @@
+{
+  "schema_version": "method-spec-v1",
+  "method_id": "finite-branch-unlock-reference",
+  "protocol": "At each state, select only an action offered for that public state; update support from the observed outcome; stop when terminal loss is minimized or budget/deadline prevents further action.",
+  "required_semantics": [
+    "branch-specific continuations",
+    "component-wise budgets",
+    "explicit stop",
+    "set-valued hidden-state support"
+  ],
+  "prohibited_shortcuts": [
+    "use evaluator-only truth",
+    "treat nuisance entropy as decision value",
+    "exceed action offer permissions"
+  ]
+}

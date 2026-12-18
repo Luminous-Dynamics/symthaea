@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous:synthetic-discovery-policy-result:1.0.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "episode_id",
+    "policy_id",
+    "chosen_policy",
+    "prospective_outcomes",
+    "terminal_loss",
+    "resource_path_receipts",
+    "stopping_reason",
+    "evidence_prefix_sha256"
+  ],
+  "properties": {
+    "episode_id": {
+      "const": "synthetic-branch-unlock-001"
+    },
+    "policy_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "chosen_policy": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "prospective_outcomes": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "terminal_loss": {
+      "type": "number",
+      "minimum": 0
+    },
+    "resource_path_receipts": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "stopping_reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evidence_prefix_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}

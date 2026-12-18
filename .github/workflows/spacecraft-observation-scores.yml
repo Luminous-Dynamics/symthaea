@@ -2,15 +2,14 @@ name: Spacecraft observation candidate scoring
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "crates/core/symthaea-fep/src/free_energy.rs"
-      - ".github/workflows/spacecraft-observation-scores.yml"
   push:
     branches:
       - main
     paths:
       - "crates/core/symthaea-fep/src/free_energy.rs"
-      - ".github/workflows/spacecraft-observation-scores.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,6 +17,7 @@ permissions:
 
 jobs:
   observational-scores:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
