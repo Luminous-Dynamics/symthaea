@@ -67,7 +67,7 @@ def parse_response(response: str) -> dict[str, Any]:
                 facts.append(current)
             if line not in {"FACT:", "FACT"}:
                 raise ValueError(f"line {line_number}: FACT header must not contain inline data")
-            current = {"entities": [], "relations": [], "roles": {}}
+            current = {"entities": [], "entity_metadata": [], "relations": [], "roles": {}}
             continue
         if current is None:
             raise ValueError(f"line {line_number}: content before first FACT header")
@@ -78,8 +78,13 @@ def parse_response(response: str) -> dict[str, Any]:
             name, entity_type, confidence = parts
             if entity_type.casefold() not in ENTITY_TYPES:
                 raise ValueError(f"line {line_number}: unsupported or unknown entity type {entity_type!r}")
-            _confidence(confidence, f"line {line_number} ENTITY confidence")
+            entity_confidence = _confidence(confidence, f"line {line_number} ENTITY confidence")
             current["entities"].append(name)
+            current["entity_metadata"].append({
+                "name": name,
+                "type": entity_type,
+                "confidence_uncalibrated": entity_confidence,
+            })
         elif line.startswith("RELATION:"):
             parts = [part.strip() for part in line[len("RELATION:"):].split("|")]
             if len(parts) != 6 or not all(parts):
@@ -123,19 +128,25 @@ def parse_response(response: str) -> dict[str, Any]:
     entity_set = set(fact["entities"])
     if len(entity_set) != len(fact["entities"]):
         raise ValueError("duplicate ENTITY declarations are ambiguous")
+    role_entities = set(fact["roles"])
+    if role_entities != entity_set:
+        missing = sorted(entity_set - role_entities)
+        unknown = sorted(role_entities - entity_set)
+        raise ValueError(f"ROLE assignments must cover exactly the declared entities; missing={missing}, unknown={unknown}")
     for endpoint in (relation["subject"], relation["object"]):
         if endpoint not in entity_set:
             raise ValueError(f"relation endpoint {endpoint!r} lacks an explicit ENTITY declaration")
-        if endpoint not in fact["roles"]:
-            raise ValueError(f"relation endpoint {endpoint!r} lacks an explicit ROLE assignment")
+    role_values = list(fact["roles"].values())
+    if len(set(role_values)) != len(role_values):
+        raise ValueError("semantic role collision; v0.1 cannot represent multiple fillers for one role")
     subject_role = fact["roles"][relation["subject"]]
     object_role = fact["roles"][relation["object"]]
-    if subject_role == object_role:
-        raise ValueError("subject and object roles collide; refusing lossy argument mapping")
     if relation["causal"] and (subject_role, object_role) != ("CAUSE", "RESULT"):
         raise ValueError("causal=yes requires explicit subject=Cause and object=Result roles")
 
-    arguments = {subject_role: relation["subject"], object_role: relation["object"]}
+    # Preserve all explicitly role-labelled participants, not only the two
+    # relation endpoints. Reject collisions rather than dropping adjuncts.
+    arguments = {role: entity for entity, role in fact["roles"].items()}
     causal_relation = None
     if relation["causal"]:
         causal_relation = {
@@ -158,6 +169,7 @@ def parse_response(response: str) -> dict[str, Any]:
         "semantic_frame": frame,
         "relation_confidence_uncalibrated": relation["confidence_uncalibrated"],
         "entity_count": len(fact["entities"]),
+        "entity_metadata": fact["entity_metadata"],
     }
 
 
@@ -182,10 +194,11 @@ def normalize_record(record: dict[str, Any]) -> dict[str, Any]:
             "version": PARSER_VERSION,
             "confidence_semantics": "uncalibrated extraction score; not probability",
             "scope": "exactly-one-relation structured LLM response; not a natural-language parser",
+            "entity_metadata": parsed["entity_metadata"],
+            "relation_confidence_uncalibrated": parsed["relation_confidence_uncalibrated"],
         },
         "semantic_frame": parsed["semantic_frame"],
         "normalizer_metadata": {
-            "relation_confidence_uncalibrated": parsed["relation_confidence_uncalibrated"],
             "entity_count": parsed["entity_count"],
         },
     }
