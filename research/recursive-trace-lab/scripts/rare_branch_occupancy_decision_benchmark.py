@@ -230,7 +230,9 @@ def run(replicates: int) -> dict:
         })
 
         if uniform_candidates:
-            lcb, opt1, opt2, comp, truth, bound = max(uniform_candidates, key=lambda x: x[0])
+            lcb, opt1, opt2, comp, truth, bound = min(
+                uniform_candidates, key=lambda x: (x[3], -x[0])
+            )
             uniform_records.append({
                 "true_success": truth,
                 "lcb": lcb,
@@ -242,7 +244,9 @@ def run(replicates: int) -> dict:
                 },
             })
         if weighted_candidates:
-            lcb, opt1, opt2, comp, truth, bound = max(weighted_candidates, key=lambda x: x[0])
+            lcb, opt1, opt2, comp, truth, bound = min(
+                weighted_candidates, key=lambda x: (x[3], -x[0])
+            )
             weighted_records.append({
                 "true_success": truth,
                 "lcb": lcb,
@@ -285,6 +289,7 @@ def run(replicates: int) -> dict:
         "average_candidate_tv_bound": {
             name: statistics.mean(values) for name, values in average_bounds.items()
         },
+        "selection_objective": "Choose the minimum-compute candidate satisfying both the TV risk budget and deadline-success LCB; tie-break by highest LCB.",
         "interpretation": {
             "occupancy_bound": "root_error + upper_P(reach_stage1)*stage1_error + upper_P(reach_stage2)*stage2_error",
             "reach_bounds": "upper probabilities from empirical completion events plus simultaneous row TV radii",
