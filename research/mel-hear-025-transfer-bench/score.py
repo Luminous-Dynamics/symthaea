@@ -61,20 +61,36 @@ def validate_manifest(manifest: dict[str, Any], artifact_root: Path) -> None:
         if output_set_id is not None:
             target_role = query.get("target_role")
             mixture_ref = artifacts.get("mixture")
+            expected_target_count = query.get("output_set_expected_target_count")
+            expected_roles_value = query.get("output_set_expected_target_roles")
             if (not isinstance(output_set_id, str) or not output_set_id
                     or not isinstance(target_role, str) or not target_role
+                    or isinstance(expected_target_count, bool)
+                    or not isinstance(expected_target_count, int) or expected_target_count < 1
+                    or not isinstance(expected_roles_value, list)
+                    or not all(isinstance(role, str) and role for role in expected_roles_value)
+                    or len(expected_roles_value) != expected_target_count
+                    or len(set(expected_roles_value)) != expected_target_count
+                    or target_role not in expected_roles_value
                     or not isinstance(mixture_ref, dict)
                     or not isinstance(mixture_ref.get("sha256"), str)):
                 raise ValueError(f"invalid output-set identity: {case_id}")
+            expected_roles = set(expected_roles_value)
             state = output_sets.setdefault(output_set_id, {
                 "source_group_id": source_group_id,
                 "mixture_sha256": mixture_ref["sha256"],
+                "expected_target_count": expected_target_count,
+                "expected_target_roles": expected_roles,
                 "target_roles": set(),
             })
             if state["source_group_id"] != source_group_id:
                 raise ValueError(f"output-set source-group mismatch: {output_set_id}")
             if state["mixture_sha256"] != mixture_ref["sha256"]:
                 raise ValueError(f"output-set mixture digest mismatch: {output_set_id}")
+            if state["expected_target_count"] != expected_target_count:
+                raise ValueError(f"output-set expected-count mismatch: {output_set_id}")
+            if state["expected_target_roles"] != expected_roles:
+                raise ValueError(f"output-set expected-role map mismatch: {output_set_id}")
             if target_role in state["target_roles"]:
                 raise ValueError(f"duplicate target role in output set: {output_set_id}/{target_role}")
             state["target_roles"].add(target_role)
@@ -126,6 +142,14 @@ def validate_manifest(manifest: dict[str, Any], artifact_root: Path) -> None:
                         or interval[0] < previous_end):
                     raise ValueError("invalid or overlapping reference interval")
                 previous_end = interval[1]
+
+
+    for output_set_id, state in output_sets.items():
+        if len(state["target_roles"]) != state["expected_target_count"]:
+            raise ValueError(f"output-set target count incomplete: {output_set_id}")
+        if state["target_roles"] != state["expected_target_roles"]:
+            missing = sorted(state["expected_target_roles"] - state["target_roles"])
+            raise ValueError(f"output-set target roles missing: {output_set_id}/{missing}")
 
 
 def read_pcm16_mono(path: Path, manifest: dict[str, Any]) -> list[float]:
