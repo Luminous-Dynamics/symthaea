@@ -2,6 +2,7 @@ name: MEL HEAR-014 active analysis EVSI contract
 
 on:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "research/melothaea-active-analysis-v0-1/**"
       - "benchmarks/mel/schemas/mel-hear-014-active-analysis-v0-1.schema.json"
@@ -19,6 +20,7 @@ permissions:
 
 jobs:
   contract-rust:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 15
     defaults:
