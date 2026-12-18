@@ -8,6 +8,10 @@
 //! completed results for GWT injection.
 
 use std::collections::{BinaryHeap, VecDeque};
+
+/// Maximum number of source frames retained for delayed foveation requests.
+/// Bounds memory while allowing short inference backlogs to preserve provenance.
+const MAX_RETAINED_SOURCE_FRAMES: usize = 4;
 use std::sync::mpsc;
 
 use crate::channel::FoveationChannel;
@@ -66,6 +70,11 @@ pub struct FoveationManager {
     last_dispatch_us: u64,
     next_id: u64,
     frame_buffer: Option<FrameBuffer>,
+    /// Recent immutable source frames, keyed by `(frame_id, timestamp_us)`.
+    /// Pending saliency requests must crop from their originating frame, never
+    /// whichever frame happened to be newest when the worker became available.
+    frame_history: VecDeque<FrameBuffer>,
+    stale_requests_dropped: u64,
     patch_size: usize,
     // Neuromodulated effective parameters (updated via modulate())
     effective_surprise_threshold: f32,
@@ -92,6 +101,8 @@ impl FoveationManager {
             last_dispatch_us: 0,
             next_id: 0,
             frame_buffer: None,
+            frame_history: VecDeque::with_capacity(MAX_RETAINED_SOURCE_FRAMES),
+            stale_requests_dropped: 0,
             patch_size,
             effective_surprise_threshold,
             effective_max_concurrent,
@@ -104,7 +115,26 @@ impl FoveationManager {
 
     /// Store the latest full-resolution frame for future cropping.
     pub fn on_frame(&mut self, frame: FrameBuffer) {
+        self.frame_history.push_back(frame.clone());
+        while self.frame_history.len() > MAX_RETAINED_SOURCE_FRAMES {
+            self.frame_history.pop_front();
+        }
         self.frame_buffer = Some(frame);
+    }
+
+    /// Find the exact source frame for a queued request. Matching both fields
+    /// prevents frame-counter reuse or timestamp drift from silently rebinding
+    /// a saliency observation to different pixels.
+    fn frame_for_request(&self, request: &PrioritizedRequest) -> Option<&FrameBuffer> {
+        self.frame_history.iter().find(|frame| {
+            frame.frame_id == request.frame_id && frame.timestamp_us == request.timestamp_us
+        })
+    }
+
+    /// Number of queued requests dropped because their source frame aged out
+    /// of the bounded history before dispatch.
+    pub fn stale_requests_dropped(&self) -> u64 {
+        self.stale_requests_dropped
     }
 
     /// Enqueue salient patches from the dorsal stream.
@@ -153,12 +183,18 @@ impl FoveationManager {
             return;
         }
 
-        // Dispatch highest-priority pending request
-        if let Some(prioritized) = self.pending.pop()
-            && let Some(ref frame) = self.frame_buffer
-        {
+        // Dispatch highest-priority pending request from its exact source frame.
+        if let Some(prioritized) = self.pending.pop() {
+            let source_frame = self.frame_for_request(&prioritized).cloned();
+            let Some(frame) = source_frame else {
+                // The source frame aged out of the bounded history. Dropping is
+                // safer than cropping newer pixels and retaining stale metadata.
+                self.stale_requests_dropped += 1;
+                return;
+            };
+
             let (crop_pixels, crop_width, crop_height) = extract_crop(
-                frame,
+                &frame,
                 prioritized.grid_row,
                 prioritized.grid_col,
                 self.patch_size,
@@ -191,7 +227,7 @@ impl FoveationManager {
                         self.total_dispatched += 1;
                     }
                     Err(_) => {
-                        // Channel full — re-enqueue
+                        // Channel full — re-enqueue while the source frame remains retained.
                         self.pending.push(prioritized);
                     }
                 }
@@ -338,6 +374,59 @@ mod tests {
 
     fn default_manager() -> FoveationManager {
         FoveationManager::new(FoveationConfig::default(), 8)
+    }
+    
+    #[test]
+    fn queued_request_resolves_its_original_frame_after_newer_frame_arrives() {
+        let mut mgr = default_manager();
+        let original = make_frame(64, 64, 17);
+        let request = PrioritizedRequest {
+            grid_row: 0,
+            grid_col: 0,
+            surprise: 0.9,
+            frame_id: original.frame_id,
+            timestamp_us: original.timestamp_us,
+            velocity: [0.0, 0.0],
+        };
+        mgr.on_frame(original.clone());
+        mgr.on_frame(FrameBuffer {
+            pixels: vec![99; 64 * 64],
+            width: 64,
+            height: 64,
+            channels: 1,
+            frame_id: 2,
+            timestamp_us: 2_000_000,
+        });
+
+        let resolved = mgr.frame_for_request(&request).expect("original frame retained");
+        assert_eq!(resolved.frame_id, original.frame_id);
+        assert_eq!(resolved.timestamp_us, original.timestamp_us);
+        assert_eq!(resolved.pixels[0], 17);
+    }
+
+    #[test]
+    fn source_frame_history_is_bounded_and_old_requests_are_not_rebound() {
+        let mut mgr = default_manager();
+        for frame_id in 0..(MAX_RETAINED_SOURCE_FRAMES as u64 + 1) {
+            mgr.on_frame(FrameBuffer {
+                pixels: vec![frame_id as u8; 8 * 8],
+                width: 8,
+                height: 8,
+                channels: 1,
+                frame_id,
+                timestamp_us: frame_id * 1_000,
+            });
+        }
+        let expired = PrioritizedRequest {
+            grid_row: 0,
+            grid_col: 0,
+            surprise: 1.0,
+            frame_id: 0,
+            timestamp_us: 0,
+            velocity: [0.0, 0.0],
+        };
+        assert!(mgr.frame_for_request(&expired).is_none());
+        assert_eq!(mgr.frame_history.len(), MAX_RETAINED_SOURCE_FRAMES);
     }
 
     #[test]
