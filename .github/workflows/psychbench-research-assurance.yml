@@ -6,6 +6,7 @@ on:
       - research/psychbench-vnext-2026-11
     paths:
       - "crates/domains/symthaea-psych-bench/**"
+      - "crates/domains/symthaea-psych-bench-verifier/**"
       - "crates/domains/symthaea-aesthetic/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -14,6 +15,7 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "crates/domains/symthaea-psych-bench/**"
+      - "crates/domains/symthaea-psych-bench-verifier/**"
       - "crates/domains/symthaea-aesthetic/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -42,11 +44,17 @@ jobs:
         with:
           components: rustfmt, clippy
 
-      - name: Format PsychBench crate
-        run: cargo fmt --package symthaea-psych-bench -- --check
+      - name: Format PsychBench and independent verifier crates
+        run: cargo fmt --package symthaea-psych-bench --package symthaea-psych-bench-verifier -- --check
 
-      - name: Run PsychBench tests
-        run: cargo test --package symthaea-psych-bench --no-default-features
+      - name: Run PsychBench and independent verifier tests
+        run: cargo test --package symthaea-psych-bench --package symthaea-psych-bench-verifier --no-default-features
 
-      - name: Run strict PsychBench Clippy
-        run: cargo clippy --package symthaea-psych-bench --all-targets --no-default-features -- -D warnings
+      - name: Run strict PsychBench and verifier Clippy
+        run: cargo clippy --package symthaea-psych-bench --package symthaea-psych-bench-verifier --all-targets --no-default-features -- -D warnings
+
+      - name: Export producer-owned selective-prediction artifacts
+        run: cargo run --locked --package symthaea-psych-bench --example export_selective_prediction -- --output-dir "$RUNNER_TEMP/psychbench-receipts"
+
+      - name: Verify artifacts with the independent implementation
+        run: cargo run --locked --package symthaea-psych-bench-verifier -- "$RUNNER_TEMP/psychbench-receipts/manifest.json" "$RUNNER_TEMP/psychbench-receipts/report.json" "$RUNNER_TEMP/psychbench-receipts/cost-model.json"
