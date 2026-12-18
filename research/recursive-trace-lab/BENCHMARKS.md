@@ -10,13 +10,19 @@ The objective is not to manufacture an impressive score. It is to find the task 
 | Stochasticity | Check non-negativity and row sums | 100% valid successful outputs |
 | Trace-tower composition | Direct trace vs nested trace | Max absolute difference `≤ 1e-10` on well-conditioned fixtures |
 | Identity window | Trace to all states | Identity operation within `1e-12` |
-| Non-returning hidden class | Closed hidden communicating class | Explicit error; never silently normalize |
+| Non-returning hidden class | Reachable closed hidden communicating class | Explicit error; never silently normalize |
+| Unreachable hidden component | Closed class with no positive-probability path from any visible start | Pruned; trace result unchanged |
 | Near-singular transient block | Sweep spectral radius toward 1 | Residual/conditioning surfaced; no false certainty |
 | Monte Carlo agreement | Sample first returns vs exact trace | Exact estimate inside pre-registered confidence interval |
+| Joint first-return kernel | Compare destination-duration PMF with exact rational oracle | Exact agreement on rational fixtures |
+| Return-time tail | PMF plus tail mass through finite horizon | Total mass exactly 1; tail never silently renormalized |
+| Stationary trace invariant | Restrict/renormalize base stationary law to W | It is stationary under the trace kernel on irreducible fixtures |
 | First-hit handoff | Exact target-state hitting probabilities and durations | Fraction oracle agreement |
 | Non-arrival handling | Closed non-target recurrent class reachable with positive probability | Missing mass reported, never silently renormalized |
 | Belief handoff | Mix first-hit rows using a declared base-state belief | Matches direct mixture within numerical tolerance |
 | Stationarity | Compare stationary distribution and trace restriction where theorem assumptions hold | Verify theorem-specific mapping; do not assume for reducible/non-unique cases |
+| Strong lumpability | Partition states and compare transition mass into every block | Exact quotient only if every within-block row agrees |
+| Non-lumpability negative control | Perturb one state's transition mass to a destination block | Explicit rejection; never pick an arbitrary representative row |
 
 ## B. Numerical and systems performance
 
@@ -82,10 +88,50 @@ For the numerical engine, compare speed and memory only after exact agreement an
 No claim of beating the state of the art is justified until the full paired benchmark has been run and independently reproducible.
 
 
-## E. First synthetic switching-frame pilot
+## G. Markov-renewal temporal correctness
 
-The initial reproducible pilot is documented in [SYNTHETIC_RESULTS.md](SYNTHETIC_RESULTS.md) and implemented by `scripts/synthetic_switching_frames.py`.
+The engine now exposes a finite-horizon joint first-return kernel K(i,j,t), not only an expected return duration. Validate:
 
-It uses a four-state, two-regime Markov process with two disjoint observer windows. Exact trace kernels create a predictable-versus-slow observation tradeoff. In a 40-seed run, a simple error-triggered visible-event selector reduced mean log loss from 0.6306 bits/event (the better fixed window) to 0.5432 bits/event, with paired-seed bootstrap difference (-0.0874) and 95% interval ([-0.0934,-0.0811]). However, its log loss per raw transition was worse than the fixed baseline. A raw-time-oriented heuristic improved raw-normalized log loss while sacrificing visible-event predictive quality.
+- marginalizing K over destinations reproduces the return-time PMF;
+- summing the finite-horizon PMF plus tail probability gives one;
+- summing K over time converges to the trace kernel as the horizon increases;
+- destination-conditioned duration distributions are preserved;
+- for irreducible finite fixtures, the trace stationary distribution equals the base stationary distribution restricted to the observer window and renormalized.
 
-This pilot validates the need to define the optimization objective and preserve both time measures. It is a synthetic proof-of-work result, not a comparison to QSO, STAC, active inference, or any field SOTA.
+The independent exact-rational property oracle now checks stationary restriction and joint destination-duration mass across the 250 seeded random kernels, plus exact color-chain and geometric-tail fixtures.
+
+
+## H. Exact state-aggregation baseline
+
+The Rust `quotient` operator is an exact strong-lumpability baseline. Compare observer-frame selection based on first-return trace against this quotient operation and against approximate partitions with formal error bounds. A return window changes the time index; a quotient changes state identity at each original time step. These are distinct tasks and their costs must not be conflated.
+
+
+## I. Closed-loop handoff and backward-reachability suite
+
+New direct competitors require testing where a high-level frame/controller predicts an intended target but the deployed low-level controller lands elsewhere.
+
+Use the specifications in [`CLOSED_LOOP_FRAME_CONTROL.md`](CLOSED_LOOP_FRAME_CONTROL.md) to add:
+
+1. **Competence-gap calibration:** compare demonstration-trained transition models with landing distributions learned from the deployed controller's own practice. Score predictive log loss/Brier, calibration, target-miss distance, success per unit compute, and attribution accuracy.
+2. **Backward reachability:** create obstacles, closed doors, stochastic passages, and hard frame targets. Compare forward-only planning, FoBA-style bidirectional planning, and frame-aware bidirectional selection. Score false reachability, stalls, success, FLOPs and calibration.
+3. **Controller-conditioned frame ablation:** fixed frame/fixed controller; adaptive frame; adaptive controller; adaptive frame plus controller-conditioned handoff; backward reachability; full attribution/update loop; oracle upper bounds.
+
+Required baselines now include H-JEPA's learned multiscale latent hierarchy, LAPA's closed-loop landing adaptation, FoBA's backward anchors, STAC, QSO, and online policy-wise free-energy abstraction.
+
+
+## J. Systems complexity and reachability
+
+Reachability preprocessing must not become the bottleneck before the trace solve. The Rust reference now uses queue-based forward traversal to find hidden states reachable from the selected window, and reverse traversal to find states that can reach a handoff target. On an adjacency-list implementation this is (O(|S|+|E|)); the current dense transition matrix still requires scanning each row, so its traversal is (O(|S|^2)) in the dense representation. The earlier repeated-convergence full-matrix scan could degrade to (O(|S|^3)) on long directed chains and has been removed.
+
+Benchmark both dense and sparse representations separately. Report preprocessing time as its own metric.
+
+
+## K. Policy-conditioned trace benchmark
+
+Build action-conditioned transition kernels (P_a) and policy tables (pi(a\mid s)). Compare:
+- the trace of each fixed action kernel;
+- the trace of the induced closed-loop kernel (P^\pi);
+- a controller-conditioned first-hit handoff;
+- an incorrect action-averaged or controller-agnostic frame model as a negative control.
+
+Validate action-policy row normalization, induced-kernel stochasticity, action-dependent return-time distributions, and calibration against rollouts from the actual controller. For history-dependent policies, augment the state or reject the Markov assumption.
