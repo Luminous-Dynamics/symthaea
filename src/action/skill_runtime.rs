@@ -1281,9 +1281,8 @@ mod tests {
             recipe: &SkillRecipeV1,
             grant: &ReadOnlySkillGrant,
         ) -> Result<SkillInvocationV1, String> {
-            if !self.accept.load(std::sync::atomic::Ordering::SeqCst) {
-                return Err("test host invocation context revoked".into());
-            }
+            // Invocation identity/context remains resolvable after revocation;
+            // the verifier and grant ledger below are the authoritative gates.
             let mut context = invocation();
             context.scope_id = grant.scope_id.clone();
             context.current_dependencies = recipe.dependencies.clone();
