@@ -1457,7 +1457,7 @@ t,pick_best,b,2,false,false\n";
     }
 
     #[test]
-    fn position_bias_is_undefined_for_task_modes_not_present() {
+    fn position_bias_only_reports_metrics_for_present_task_modes() {
         let predictions = vec![
             prediction(0, &["a", "b", "c", "d"], Some("b"), None),
             prediction(1, &["d", "c", "b", "a"], Some("b"), None),
@@ -1466,7 +1466,7 @@ t,pick_best,b,2,false,false\n";
         let metrics =
             score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions)
                 .unwrap();
-        assert_eq!(metrics.top1_best_position_bias, Some(0.0));
+        assert_eq!(metrics.top1_best_position_bias, Some(1.0 / 6.0));
         assert_eq!(metrics.bottom1_worst_position_bias, None);
         assert_eq!(metrics.top_and_bottom_best_position_bias, None);
         assert_eq!(metrics.top_and_bottom_worst_position_bias, None);
