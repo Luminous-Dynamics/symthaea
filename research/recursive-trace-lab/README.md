@@ -119,7 +119,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RELATED_WORK.md](RELATED_WORK.md): foundational theory and tooling.
 - [CURRENT_BASELINES_2026.md](CURRENT_BASELINES_2026.md): contemporary competitors and suggested comparisons, dated 2026-12-17.
 
-## Non-goals for v0.1
+- [DECISION_VALUE_ASSURANCE_BENCHMARK.md](DECISION_VALUE_ASSURANCE_BENCHMARK.md): synthetic post-selection decision-value benchmark, shift negative control and OGBench confirmation protocol.\n\n## Non-goals for v0.1
 
 - No claim that RTL outperforms state abstraction, hierarchical reinforcement learning, active inference, or POMDP methods.
 - No claim that a recursive policy hierarchy is mathematically settled merely because the finite-state trace operator is implementable.
