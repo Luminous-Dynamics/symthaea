@@ -5,7 +5,6 @@ on:
     types: [opened, synchronize, reopened, ready_for_review, converted_to_draft]
     paths:
       - "tools/pitb-sorrydb-integrity/**"
-      - ".github/workflows/pitb-sorrydb-integrity.yml"
       - ".github/workflows/pitb-typed-graph-evidence.yml"
   workflow_dispatch:
 
