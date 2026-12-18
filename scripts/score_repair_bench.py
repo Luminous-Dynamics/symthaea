@@ -66,6 +66,22 @@ CLAIM_STATES = (
     "REOPENED",
     "REPLICATED",
 )
+
+_CANDIDATE_MUTATION_FIELDS = {
+    "E01": {"target_artifact_id", "locator", "new_value_lexeme", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E02": {"target_artifact_id", "json_pointer", "new_value", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E03": {"target_artifact_id", "new_source_status"},
+    "E04": {"target_artifact_id", "json_pointer", "new_value", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E05": {"parser_id", "old_version", "new_version", "new_decimal_policy"},
+    "E06": {"method_id", "old_version", "new_version", "new_comparison_implementation"},
+    "E07": {"target_artifact_id", "json_pointer", "new_value", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E08": {"new_source_id", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E09": {"target_artifact_id", "mirror_sha256", "origin_source_id"},
+    "E10": {"target_artifact_id", "new_artifact_sha256", "new_artifact_bytes_utf8"},
+    "E11": {"target_artifact_id", "payload_available", "notice_receipt_id"},
+    "E12": {"signature_valid", "notice_id"},
+}
+
 UNREPORTED = "UNREPORTED"
 DEPENDENT_STATUSES = {
     "REASSESSED_CHANGED",
@@ -153,10 +169,29 @@ def candidate_event_view(
     event: dict[str, Any], baseline: dict[str, Any]
 ) -> dict[str, Any]:
     """Return a baseline-bound, answer-neutral candidate task envelope."""
-    hidden_hint_fields = {"operation", "semantic_expectation", "relation_to_existing"}
+    event_id = event.get("event_id")
+    allowed_mutation_fields = _CANDIDATE_MUTATION_FIELDS.get(event_id)
+    if allowed_mutation_fields is None:
+        raise ContractError(f"no reviewed candidate mutation allowlist for event {event_id!r}")
+    raw_mutation = event.get("mutation")
+    if not isinstance(raw_mutation, dict):
+        raise ContractError(f"{event_id}: mutation must be an object")
+    unknown_mutation_fields = set(raw_mutation) - allowed_mutation_fields - {
+        "operation", "semantic_expectation", "relation_to_existing"
+    }
+    if unknown_mutation_fields:
+        raise ContractError(
+            f"{event_id}: unreviewed mutation fields cannot enter candidate view: "
+            f"{sorted(unknown_mutation_fields)}"
+        )
+    missing_mutation_fields = allowed_mutation_fields - set(raw_mutation)
+    if missing_mutation_fields:
+        raise ContractError(
+            f"{event_id}: required candidate mutation fields are missing: "
+            f"{sorted(missing_mutation_fields)}"
+        )
     mutation = {
-        key: value for key, value in event["mutation"].items()
-        if key not in hidden_hint_fields
+        key: raw_mutation[key] for key in sorted(allowed_mutation_fields)
     }
     baseline_canonical = json.dumps(
         baseline, sort_keys=True, separators=(",", ":"), ensure_ascii=False
