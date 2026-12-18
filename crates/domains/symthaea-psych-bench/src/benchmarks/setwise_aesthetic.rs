@@ -162,8 +162,8 @@ pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
                 });
             }
         };
-        let candidate_id = required_csv_field(&record, candidate_index, &columns.candidate_id, row)?
-            .to_owned();
+        let candidate_id =
+            required_csv_field(&record, candidate_index, &columns.candidate_id, row)?.to_owned();
         let order_raw = required_csv_field(&record, order_index, &columns.candidate_order, row)?;
         let order = order_raw.parse::<usize>().map_err(|_| {
             SetwiseAestheticError::InvalidCandidateOrder {
@@ -201,11 +201,12 @@ pub fn load_setwise_aesthetic_tasks_csv<R: Read>(
         if task.mode != mode {
             return Err(SetwiseAestheticError::InconsistentTaskMode { task_id });
         }
-        if task.candidates.iter().any(|candidate| candidate.order == order) {
-            return Err(SetwiseAestheticError::DuplicateCandidateOrder {
-                task_id,
-                order,
-            });
+        if task
+            .candidates
+            .iter()
+            .any(|candidate| candidate.order == order)
+        {
+            return Err(SetwiseAestheticError::DuplicateCandidateOrder { task_id, order });
         }
         if task
             .candidates
@@ -342,40 +343,136 @@ pub struct SetwiseAestheticMetrics {
 pub enum SetwiseAestheticError {
     EmptyTasks,
     EmptyPredictions,
-    EmptyTaskId { index: usize },
-    DuplicateTaskId { task_id: String },
-    TooFewCandidates { task_id: String },
-    EmptyCandidateId { task_id: String },
-    DuplicateCandidateId { task_id: String, candidate_id: String },
-    EmptyConsensus { task_id: String, endpoint: &'static str },
-    UnexpectedConsensus { task_id: String, endpoint: &'static str },
-    ConsensusCandidateMissing { task_id: String, candidate_id: String, endpoint: &'static str },
-    OverlappingConsensusEndpoints { task_id: String, candidate_id: String },
-    DuplicateConsensusCandidate { task_id: String, candidate_id: String, endpoint: &'static str },
-    UnknownTaskPrediction { task_id: String },
-    DuplicatePermutation { task_id: String, permutation_index: u8 },
-    MissingPermutation { task_id: String, permutation_index: u8 },
-    InvalidPermutationIndex { task_id: String, permutation_index: u8 },
-    WrongCandidateCount { task_id: String, permutation_index: u8, expected: usize, actual: usize },
-    CandidateMissingFromPresentation { task_id: String, permutation_index: u8, candidate_id: String },
-    UnexpectedCandidateInPresentation { task_id: String, permutation_index: u8, candidate_id: String },
-    DuplicatePresentedCandidate { task_id: String, permutation_index: u8, candidate_id: String },
-    MissingPredictedBest { task_id: String },
-    MissingPredictedWorst { task_id: String },
-    UnexpectedPredictedBest { task_id: String, candidate_id: String },
-    UnexpectedPredictedWorst { task_id: String, candidate_id: String },
-    InvalidPredictedBest { task_id: String, candidate_id: String },
-    InvalidPredictedWorst { task_id: String, candidate_id: String },
-    SamePredictedBestAndWorst { task_id: String, candidate_id: String },
+    EmptyTaskId {
+        index: usize,
+    },
+    DuplicateTaskId {
+        task_id: String,
+    },
+    TooFewCandidates {
+        task_id: String,
+    },
+    EmptyCandidateId {
+        task_id: String,
+    },
+    DuplicateCandidateId {
+        task_id: String,
+        candidate_id: String,
+    },
+    EmptyConsensus {
+        task_id: String,
+        endpoint: &'static str,
+    },
+    UnexpectedConsensus {
+        task_id: String,
+        endpoint: &'static str,
+    },
+    ConsensusCandidateMissing {
+        task_id: String,
+        candidate_id: String,
+        endpoint: &'static str,
+    },
+    OverlappingConsensusEndpoints {
+        task_id: String,
+        candidate_id: String,
+    },
+    DuplicateConsensusCandidate {
+        task_id: String,
+        candidate_id: String,
+        endpoint: &'static str,
+    },
+    UnknownTaskPrediction {
+        task_id: String,
+    },
+    DuplicatePermutation {
+        task_id: String,
+        permutation_index: u8,
+    },
+    MissingPermutation {
+        task_id: String,
+        permutation_index: u8,
+    },
+    InvalidPermutationIndex {
+        task_id: String,
+        permutation_index: u8,
+    },
+    WrongCandidateCount {
+        task_id: String,
+        permutation_index: u8,
+        expected: usize,
+        actual: usize,
+    },
+    CandidateMissingFromPresentation {
+        task_id: String,
+        permutation_index: u8,
+        candidate_id: String,
+    },
+    UnexpectedCandidateInPresentation {
+        task_id: String,
+        permutation_index: u8,
+        candidate_id: String,
+    },
+    DuplicatePresentedCandidate {
+        task_id: String,
+        permutation_index: u8,
+        candidate_id: String,
+    },
+    MissingPredictedBest {
+        task_id: String,
+    },
+    MissingPredictedWorst {
+        task_id: String,
+    },
+    UnexpectedPredictedBest {
+        task_id: String,
+        candidate_id: String,
+    },
+    UnexpectedPredictedWorst {
+        task_id: String,
+        candidate_id: String,
+    },
+    InvalidPredictedBest {
+        task_id: String,
+        candidate_id: String,
+    },
+    InvalidPredictedWorst {
+        task_id: String,
+        candidate_id: String,
+    },
+    SamePredictedBestAndWorst {
+        task_id: String,
+        candidate_id: String,
+    },
     Csv(String),
     DuplicateCsvColumnSelection,
-    MissingCsvColumn { column: String },
-    EmptyCsvField { row: usize, column: String },
-    InvalidTaskMode { row: usize, task_id: String, value: String },
-    InvalidCsvBoolean { row: usize, column: String, value: String },
-    InvalidCandidateOrder { row: usize, value: String },
-    InconsistentTaskMode { task_id: String },
-    DuplicateCandidateOrder { task_id: String, order: usize },
+    MissingCsvColumn {
+        column: String,
+    },
+    EmptyCsvField {
+        row: usize,
+        column: String,
+    },
+    InvalidTaskMode {
+        row: usize,
+        task_id: String,
+        value: String,
+    },
+    InvalidCsvBoolean {
+        row: usize,
+        column: String,
+        value: String,
+    },
+    InvalidCandidateOrder {
+        row: usize,
+        value: String,
+    },
+    InconsistentTaskMode {
+        task_id: String,
+    },
+    DuplicateCandidateOrder {
+        task_id: String,
+        order: usize,
+    },
     CandidateCountOutOfRange {
         task_id: String,
         candidate_count: usize,
@@ -400,41 +497,200 @@ impl fmt::Display for SetwiseAestheticError {
             Self::EmptyPredictions => write!(f, "at least one setwise prediction is required"),
             Self::EmptyTaskId { index } => write!(f, "task ID at index {index} is empty"),
             Self::DuplicateTaskId { task_id } => write!(f, "duplicate task ID {task_id}"),
-            Self::TooFewCandidates { task_id } => write!(f, "task {task_id} must contain at least two candidates"),
-            Self::EmptyCandidateId { task_id } => write!(f, "task {task_id} contains an empty candidate ID"),
-            Self::DuplicateCandidateId { task_id, candidate_id } => write!(f, "task {task_id} repeats candidate {candidate_id}"),
-            Self::EmptyConsensus { task_id, endpoint } => write!(f, "task {task_id} has no accepted {endpoint} candidates"),
-            Self::UnexpectedConsensus { task_id, endpoint } => write!(f, "task {task_id} supplies {endpoint} labels that are not used by its task mode"),
-            Self::ConsensusCandidateMissing { task_id, candidate_id, endpoint } => write!(f, "task {task_id} {endpoint} candidate {candidate_id} is not in the candidate set"),
-            Self::OverlappingConsensusEndpoints { task_id, candidate_id } => write!(f, "task {task_id} marks {candidate_id} as both best and worst"),
-            Self::DuplicateConsensusCandidate { task_id, candidate_id, endpoint } => write!(f, "task {task_id} repeats consensus candidate {candidate_id} in {endpoint} labels"),
-            Self::UnknownTaskPrediction { task_id } => write!(f, "prediction references unknown task {task_id}"),
-            Self::DuplicatePermutation { task_id, permutation_index } => write!(f, "task {task_id} repeats permutation {permutation_index}"),
-            Self::MissingPermutation { task_id, permutation_index } => write!(f, "task {task_id} is missing permutation {permutation_index}"),
-            Self::InvalidPermutationIndex { task_id, permutation_index } => write!(f, "task {task_id} has invalid permutation index {permutation_index}; expected 0, 1, or 2"),
-            Self::WrongCandidateCount { task_id, permutation_index, expected, actual } => write!(f, "task {task_id} permutation {permutation_index} shows {actual} candidates; expected {expected}"),
-            Self::CandidateMissingFromPresentation { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} omits candidate {candidate_id}"),
-            Self::UnexpectedCandidateInPresentation { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} contains unknown candidate {candidate_id}"),
-            Self::DuplicatePresentedCandidate { task_id, permutation_index, candidate_id } => write!(f, "task {task_id} permutation {permutation_index} repeats candidate {candidate_id}"),
-            Self::MissingPredictedBest { task_id } => write!(f, "task {task_id} is missing its best-candidate prediction"),
-            Self::MissingPredictedWorst { task_id } => write!(f, "task {task_id} is missing its worst-candidate prediction"),
-            Self::UnexpectedPredictedBest { task_id, candidate_id } => write!(f, "task {task_id} unexpectedly predicts a best candidate {candidate_id}"),
-            Self::UnexpectedPredictedWorst { task_id, candidate_id } => write!(f, "task {task_id} unexpectedly predicts a worst candidate {candidate_id}"),
-            Self::InvalidPredictedBest { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable best candidate {candidate_id}"),
-            Self::InvalidPredictedWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts unavailable worst candidate {candidate_id}"),
-            Self::SamePredictedBestAndWorst { task_id, candidate_id } => write!(f, "task {task_id} predicts {candidate_id} as both best and worst"),
+            Self::TooFewCandidates { task_id } => {
+                write!(f, "task {task_id} must contain at least two candidates")
+            }
+            Self::EmptyCandidateId { task_id } => {
+                write!(f, "task {task_id} contains an empty candidate ID")
+            }
+            Self::DuplicateCandidateId {
+                task_id,
+                candidate_id,
+            } => write!(f, "task {task_id} repeats candidate {candidate_id}"),
+            Self::EmptyConsensus { task_id, endpoint } => {
+                write!(f, "task {task_id} has no accepted {endpoint} candidates")
+            }
+            Self::UnexpectedConsensus { task_id, endpoint } => write!(
+                f,
+                "task {task_id} supplies {endpoint} labels that are not used by its task mode"
+            ),
+            Self::ConsensusCandidateMissing {
+                task_id,
+                candidate_id,
+                endpoint,
+            } => write!(
+                f,
+                "task {task_id} {endpoint} candidate {candidate_id} is not in the candidate set"
+            ),
+            Self::OverlappingConsensusEndpoints {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} marks {candidate_id} as both best and worst"
+            ),
+            Self::DuplicateConsensusCandidate {
+                task_id,
+                candidate_id,
+                endpoint,
+            } => write!(
+                f,
+                "task {task_id} repeats consensus candidate {candidate_id} in {endpoint} labels"
+            ),
+            Self::UnknownTaskPrediction { task_id } => {
+                write!(f, "prediction references unknown task {task_id}")
+            }
+            Self::DuplicatePermutation {
+                task_id,
+                permutation_index,
+            } => write!(f, "task {task_id} repeats permutation {permutation_index}"),
+            Self::MissingPermutation {
+                task_id,
+                permutation_index,
+            } => write!(
+                f,
+                "task {task_id} is missing permutation {permutation_index}"
+            ),
+            Self::InvalidPermutationIndex {
+                task_id,
+                permutation_index,
+            } => write!(
+                f,
+                "task {task_id} has invalid permutation index {permutation_index}; expected 0, 1, or 2"
+            ),
+            Self::WrongCandidateCount {
+                task_id,
+                permutation_index,
+                expected,
+                actual,
+            } => write!(
+                f,
+                "task {task_id} permutation {permutation_index} shows {actual} candidates; expected {expected}"
+            ),
+            Self::CandidateMissingFromPresentation {
+                task_id,
+                permutation_index,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} permutation {permutation_index} omits candidate {candidate_id}"
+            ),
+            Self::UnexpectedCandidateInPresentation {
+                task_id,
+                permutation_index,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} permutation {permutation_index} contains unknown candidate {candidate_id}"
+            ),
+            Self::DuplicatePresentedCandidate {
+                task_id,
+                permutation_index,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} permutation {permutation_index} repeats candidate {candidate_id}"
+            ),
+            Self::MissingPredictedBest { task_id } => {
+                write!(f, "task {task_id} is missing its best-candidate prediction")
+            }
+            Self::MissingPredictedWorst { task_id } => write!(
+                f,
+                "task {task_id} is missing its worst-candidate prediction"
+            ),
+            Self::UnexpectedPredictedBest {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} unexpectedly predicts a best candidate {candidate_id}"
+            ),
+            Self::UnexpectedPredictedWorst {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} unexpectedly predicts a worst candidate {candidate_id}"
+            ),
+            Self::InvalidPredictedBest {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} predicts unavailable best candidate {candidate_id}"
+            ),
+            Self::InvalidPredictedWorst {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} predicts unavailable worst candidate {candidate_id}"
+            ),
+            Self::SamePredictedBestAndWorst {
+                task_id,
+                candidate_id,
+            } => write!(
+                f,
+                "task {task_id} predicts {candidate_id} as both best and worst"
+            ),
             Self::Csv(message) => write!(f, "setwise CSV parsing failed: {message}"),
-            Self::DuplicateCsvColumnSelection => write!(f, "setwise CSV column names must be non-empty and distinct"),
-            Self::MissingCsvColumn { column } => write!(f, "setwise CSV is missing required column {column}"),
-            Self::EmptyCsvField { row, column } => write!(f, "setwise CSV row {row} has an empty required field {column}"),
-            Self::InvalidTaskMode { row, task_id, value } => write!(f, "setwise CSV row {row} has invalid mode {value} for task {task_id}"),
-            Self::InvalidCsvBoolean { row, column, value } => write!(f, "setwise CSV row {row} has invalid boolean {value} in {column}; expected true/false/1/0"),
-            Self::InvalidCandidateOrder { row, value } => write!(f, "setwise CSV row {row} has invalid candidate order {value}"),
-            Self::InconsistentTaskMode { task_id } => write!(f, "setwise CSV task {task_id} mixes task modes"),
-            Self::DuplicateCandidateOrder { task_id, order } => write!(f, "setwise CSV task {task_id} repeats candidate order {order}"),
-            Self::CandidateCountOutOfRange { task_id, candidate_count, min_candidates, max_candidates } => write!(f, "setwise CSV task {task_id} has {candidate_count} candidates; expected {min_candidates}..={max_candidates}"),
-            Self::NonContiguousCandidateOrder { task_id, expected_order, actual_order } => write!(f, "setwise CSV task {task_id} candidate order is non-contiguous: expected {expected_order}, got {actual_order}"),
-            Self::InvalidCandidateCountRange { min_candidates, max_candidates } => write!(f, "candidate count range must satisfy 2 <= min <= max, got {min_candidates}..={max_candidates}"),
+            Self::DuplicateCsvColumnSelection => {
+                write!(f, "setwise CSV column names must be non-empty and distinct")
+            }
+            Self::MissingCsvColumn { column } => {
+                write!(f, "setwise CSV is missing required column {column}")
+            }
+            Self::EmptyCsvField { row, column } => write!(
+                f,
+                "setwise CSV row {row} has an empty required field {column}"
+            ),
+            Self::InvalidTaskMode {
+                row,
+                task_id,
+                value,
+            } => write!(
+                f,
+                "setwise CSV row {row} has invalid mode {value} for task {task_id}"
+            ),
+            Self::InvalidCsvBoolean { row, column, value } => write!(
+                f,
+                "setwise CSV row {row} has invalid boolean {value} in {column}; expected true/false/1/0"
+            ),
+            Self::InvalidCandidateOrder { row, value } => write!(
+                f,
+                "setwise CSV row {row} has invalid candidate order {value}"
+            ),
+            Self::InconsistentTaskMode { task_id } => {
+                write!(f, "setwise CSV task {task_id} mixes task modes")
+            }
+            Self::DuplicateCandidateOrder { task_id, order } => write!(
+                f,
+                "setwise CSV task {task_id} repeats candidate order {order}"
+            ),
+            Self::CandidateCountOutOfRange {
+                task_id,
+                candidate_count,
+                min_candidates,
+                max_candidates,
+            } => write!(
+                f,
+                "setwise CSV task {task_id} has {candidate_count} candidates; expected {min_candidates}..={max_candidates}"
+            ),
+            Self::NonContiguousCandidateOrder {
+                task_id,
+                expected_order,
+                actual_order,
+            } => write!(
+                f,
+                "setwise CSV task {task_id} candidate order is non-contiguous: expected {expected_order}, got {actual_order}"
+            ),
+            Self::InvalidCandidateCountRange {
+                min_candidates,
+                max_candidates,
+            } => write!(
+                f,
+                "candidate count range must satisfy 2 <= min <= max, got {min_candidates}..={max_candidates}"
+            ),
         }
     }
 }
@@ -465,16 +721,22 @@ pub fn score_setwise_aesthetics(
             return Err(SetwiseAestheticError::EmptyTaskId { index });
         }
         if task_by_id.insert(task.task_id.as_str(), task).is_some() {
-            return Err(SetwiseAestheticError::DuplicateTaskId { task_id: task.task_id.clone() });
+            return Err(SetwiseAestheticError::DuplicateTaskId {
+                task_id: task.task_id.clone(),
+            });
         }
         if task.candidate_ids.len() < 2 {
-            return Err(SetwiseAestheticError::TooFewCandidates { task_id: task.task_id.clone() });
+            return Err(SetwiseAestheticError::TooFewCandidates {
+                task_id: task.task_id.clone(),
+            });
         }
 
         let mut candidate_set = HashSet::new();
         for candidate_id in &task.candidate_ids {
             if candidate_id.trim().is_empty() {
-                return Err(SetwiseAestheticError::EmptyCandidateId { task_id: task.task_id.clone() });
+                return Err(SetwiseAestheticError::EmptyCandidateId {
+                    task_id: task.task_id.clone(),
+                });
             }
             if !candidate_set.insert(candidate_id.as_str()) {
                 return Err(SetwiseAestheticError::DuplicateCandidateId {
@@ -484,15 +746,24 @@ pub fn score_setwise_aesthetics(
             }
         }
 
-        let require_best = matches!(task.mode, SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1);
-        let require_worst = matches!(task.mode, SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1);
+        let require_best = matches!(
+            task.mode,
+            SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1
+        );
+        let require_worst = matches!(
+            task.mode,
+            SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1
+        );
         validate_consensus_ids(task, &candidate_set, require_best, require_worst)?;
     }
 
-    let mut predictions_by_task: HashMap<&str, [Option<&SetwiseAestheticPrediction>; 3]> = HashMap::new();
+    let mut predictions_by_task: HashMap<&str, [Option<&SetwiseAestheticPrediction>; 3]> =
+        HashMap::new();
     for prediction in predictions {
         if !task_by_id.contains_key(prediction.task_id.as_str()) {
-            return Err(SetwiseAestheticError::UnknownTaskPrediction { task_id: prediction.task_id.clone() });
+            return Err(SetwiseAestheticError::UnknownTaskPrediction {
+                task_id: prediction.task_id.clone(),
+            });
         }
         if prediction.permutation_index > 2 {
             return Err(SetwiseAestheticError::InvalidPermutationIndex {
@@ -549,8 +820,10 @@ pub fn score_setwise_aesthetics(
                 permutation_index: 0,
             })?;
         let candidate_set: HashSet<&str> = task.candidate_ids.iter().map(String::as_str).collect();
-        let accepted_best: HashSet<&str> = task.accepted_best_ids.iter().map(String::as_str).collect();
-        let accepted_worst: HashSet<&str> = task.accepted_worst_ids.iter().map(String::as_str).collect();
+        let accepted_best: HashSet<&str> =
+            task.accepted_best_ids.iter().map(String::as_str).collect();
+        let accepted_worst: HashSet<&str> =
+            task.accepted_worst_ids.iter().map(String::as_str).collect();
         let mut chosen_ids = Vec::with_capacity(3);
         let mut endpoint_pairs = Vec::with_capacity(3);
         let mut correct_all = true;
@@ -567,7 +840,9 @@ pub fn score_setwise_aesthetics(
             match task.mode {
                 SetwiseEvaluationMode::Top1 => {
                     let best = prediction.predicted_best_id.as_ref().ok_or_else(|| {
-                        SetwiseAestheticError::MissingPredictedBest { task_id: task.task_id.clone() }
+                        SetwiseAestheticError::MissingPredictedBest {
+                            task_id: task.task_id.clone(),
+                        }
                     })?;
                     if prediction.predicted_worst_id.is_some() {
                         return Err(SetwiseAestheticError::UnexpectedPredictedWorst {
@@ -583,7 +858,9 @@ pub fn score_setwise_aesthetics(
                     }
                     let hit = accepted_best.contains(best.as_str());
                     top1_responses += 1;
-                    if hit { top1_hits += 1; }
+                    if hit {
+                        top1_hits += 1;
+                    }
                     correct_all &= hit;
                     chosen_ids.push(best.as_str());
                 }
@@ -595,7 +872,9 @@ pub fn score_setwise_aesthetics(
                         });
                     }
                     let worst = prediction.predicted_worst_id.as_ref().ok_or_else(|| {
-                        SetwiseAestheticError::MissingPredictedWorst { task_id: task.task_id.clone() }
+                        SetwiseAestheticError::MissingPredictedWorst {
+                            task_id: task.task_id.clone(),
+                        }
                     })?;
                     if !candidate_set.contains(worst.as_str()) {
                         return Err(SetwiseAestheticError::InvalidPredictedWorst {
@@ -605,16 +884,22 @@ pub fn score_setwise_aesthetics(
                     }
                     let hit = accepted_worst.contains(worst.as_str());
                     bottom1_responses += 1;
-                    if hit { bottom1_hits += 1; }
+                    if hit {
+                        bottom1_hits += 1;
+                    }
                     correct_all &= hit;
                     chosen_ids.push(worst.as_str());
                 }
                 SetwiseEvaluationMode::TopAndBottom1 => {
                     let best = prediction.predicted_best_id.as_ref().ok_or_else(|| {
-                        SetwiseAestheticError::MissingPredictedBest { task_id: task.task_id.clone() }
+                        SetwiseAestheticError::MissingPredictedBest {
+                            task_id: task.task_id.clone(),
+                        }
                     })?;
                     let worst = prediction.predicted_worst_id.as_ref().ok_or_else(|| {
-                        SetwiseAestheticError::MissingPredictedWorst { task_id: task.task_id.clone() }
+                        SetwiseAestheticError::MissingPredictedWorst {
+                            task_id: task.task_id.clone(),
+                        }
                     })?;
                     if !candidate_set.contains(best.as_str()) {
                         return Err(SetwiseAestheticError::InvalidPredictedBest {
@@ -637,7 +922,9 @@ pub fn score_setwise_aesthetics(
                     let joint_hit = accepted_best.contains(best.as_str())
                         && accepted_worst.contains(worst.as_str());
                     tb_responses += 1;
-                    if joint_hit { tb_joint_hits += 1; }
+                    if joint_hit {
+                        tb_joint_hits += 1;
+                    }
                     correct_all &= joint_hit;
                     endpoint_pairs.push((best.as_str(), worst.as_str()));
                 }
@@ -647,23 +934,28 @@ pub fn score_setwise_aesthetics(
         match task.mode {
             SetwiseEvaluationMode::Top1 => {
                 top1_tasks += 1;
-                if correct_all { top1_pass_tasks += 1; }
+                if correct_all {
+                    top1_pass_tasks += 1;
+                }
                 if chosen_ids[0] == chosen_ids[1] && chosen_ids[1] == chosen_ids[2] {
                     top1_consistent_tasks += 1;
                 }
             }
             SetwiseEvaluationMode::Bottom1 => {
                 bottom1_tasks += 1;
-                if correct_all { bottom1_pass_tasks += 1; }
+                if correct_all {
+                    bottom1_pass_tasks += 1;
+                }
                 if chosen_ids[0] == chosen_ids[1] && chosen_ids[1] == chosen_ids[2] {
                     bottom1_consistent_tasks += 1;
                 }
             }
             SetwiseEvaluationMode::TopAndBottom1 => {
                 tb_tasks += 1;
-                if correct_all { tb_pass_tasks += 1; }
-                if endpoint_pairs[0] == endpoint_pairs[1]
-                    && endpoint_pairs[1] == endpoint_pairs[2]
+                if correct_all {
+                    tb_pass_tasks += 1;
+                }
+                if endpoint_pairs[0] == endpoint_pairs[1] && endpoint_pairs[1] == endpoint_pairs[2]
                 {
                     tb_consistent_tasks += 1;
                 }
@@ -676,19 +968,55 @@ pub fn score_setwise_aesthetics(
         responses: predictions.len(),
         top1_tasks,
         top1_responses,
-        top1_ap_at_1: if top1_responses > 0 { Some(top1_hits as f64 / top1_responses as f64) } else { None },
-        top1_pass_3: if top1_tasks > 0 { Some(top1_pass_tasks as f64 / top1_tasks as f64) } else { None },
-        top1_order_consistency: if top1_tasks > 0 { Some(top1_consistent_tasks as f64 / top1_tasks as f64) } else { None },
+        top1_ap_at_1: if top1_responses > 0 {
+            Some(top1_hits as f64 / top1_responses as f64)
+        } else {
+            None
+        },
+        top1_pass_3: if top1_tasks > 0 {
+            Some(top1_pass_tasks as f64 / top1_tasks as f64)
+        } else {
+            None
+        },
+        top1_order_consistency: if top1_tasks > 0 {
+            Some(top1_consistent_tasks as f64 / top1_tasks as f64)
+        } else {
+            None
+        },
         bottom1_tasks,
         bottom1_responses,
-        bottom1_ap_at_1: if bottom1_responses > 0 { Some(bottom1_hits as f64 / bottom1_responses as f64) } else { None },
-        bottom1_pass_3: if bottom1_tasks > 0 { Some(bottom1_pass_tasks as f64 / bottom1_tasks as f64) } else { None },
-        bottom1_order_consistency: if bottom1_tasks > 0 { Some(bottom1_consistent_tasks as f64 / bottom1_tasks as f64) } else { None },
+        bottom1_ap_at_1: if bottom1_responses > 0 {
+            Some(bottom1_hits as f64 / bottom1_responses as f64)
+        } else {
+            None
+        },
+        bottom1_pass_3: if bottom1_tasks > 0 {
+            Some(bottom1_pass_tasks as f64 / bottom1_tasks as f64)
+        } else {
+            None
+        },
+        bottom1_order_consistency: if bottom1_tasks > 0 {
+            Some(bottom1_consistent_tasks as f64 / bottom1_tasks as f64)
+        } else {
+            None
+        },
         top_and_bottom_tasks: tb_tasks,
         top_and_bottom_responses: tb_responses,
-        top_and_bottom_ap_at_1: if tb_responses > 0 { Some(tb_joint_hits as f64 / tb_responses as f64) } else { None },
-        top_and_bottom_pass_3: if tb_tasks > 0 { Some(tb_pass_tasks as f64 / tb_tasks as f64) } else { None },
-        top_and_bottom_order_consistency: if tb_tasks > 0 { Some(tb_consistent_tasks as f64 / tb_tasks as f64) } else { None },
+        top_and_bottom_ap_at_1: if tb_responses > 0 {
+            Some(tb_joint_hits as f64 / tb_responses as f64)
+        } else {
+            None
+        },
+        top_and_bottom_pass_3: if tb_tasks > 0 {
+            Some(tb_pass_tasks as f64 / tb_tasks as f64)
+        } else {
+            None
+        },
+        top_and_bottom_order_consistency: if tb_tasks > 0 {
+            Some(tb_consistent_tasks as f64 / tb_tasks as f64)
+        } else {
+            None
+        },
     })
 }
 
@@ -699,27 +1027,43 @@ fn validate_consensus_ids(
     require_worst: bool,
 ) -> Result<(), SetwiseAestheticError> {
     if require_best && task.accepted_best_ids.is_empty() {
-        return Err(SetwiseAestheticError::EmptyConsensus { task_id: task.task_id.clone(), endpoint: "best" });
+        return Err(SetwiseAestheticError::EmptyConsensus {
+            task_id: task.task_id.clone(),
+            endpoint: "best",
+        });
     }
     if !require_best && !task.accepted_best_ids.is_empty() {
-        return Err(SetwiseAestheticError::UnexpectedConsensus { task_id: task.task_id.clone(), endpoint: "best" });
+        return Err(SetwiseAestheticError::UnexpectedConsensus {
+            task_id: task.task_id.clone(),
+            endpoint: "best",
+        });
     }
     if require_worst && task.accepted_worst_ids.is_empty() {
-        return Err(SetwiseAestheticError::EmptyConsensus { task_id: task.task_id.clone(), endpoint: "worst" });
+        return Err(SetwiseAestheticError::EmptyConsensus {
+            task_id: task.task_id.clone(),
+            endpoint: "worst",
+        });
     }
     if !require_worst && !task.accepted_worst_ids.is_empty() {
-        return Err(SetwiseAestheticError::UnexpectedConsensus { task_id: task.task_id.clone(), endpoint: "worst" });
+        return Err(SetwiseAestheticError::UnexpectedConsensus {
+            task_id: task.task_id.clone(),
+            endpoint: "worst",
+        });
     }
     let mut seen_best = HashSet::new();
     for candidate_id in &task.accepted_best_ids {
         if !candidates.contains(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::ConsensusCandidateMissing {
-                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "best",
+                task_id: task.task_id.clone(),
+                candidate_id: candidate_id.clone(),
+                endpoint: "best",
             });
         }
         if !seen_best.insert(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::DuplicateConsensusCandidate {
-                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "best",
+                task_id: task.task_id.clone(),
+                candidate_id: candidate_id.clone(),
+                endpoint: "best",
             });
         }
     }
@@ -727,20 +1071,29 @@ fn validate_consensus_ids(
     for candidate_id in &task.accepted_worst_ids {
         if !candidates.contains(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::ConsensusCandidateMissing {
-                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "worst",
+                task_id: task.task_id.clone(),
+                candidate_id: candidate_id.clone(),
+                endpoint: "worst",
             });
         }
         if !seen_worst.insert(candidate_id.as_str()) {
             return Err(SetwiseAestheticError::DuplicateConsensusCandidate {
-                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(), endpoint: "worst",
+                task_id: task.task_id.clone(),
+                candidate_id: candidate_id.clone(),
+                endpoint: "worst",
             });
         }
     }
     if require_best && require_worst {
         let worst_set: HashSet<&str> = task.accepted_worst_ids.iter().map(String::as_str).collect();
-        if let Some(candidate_id) = task.accepted_best_ids.iter().find(|id| worst_set.contains(id.as_str())) {
+        if let Some(candidate_id) = task
+            .accepted_best_ids
+            .iter()
+            .find(|id| worst_set.contains(id.as_str()))
+        {
             return Err(SetwiseAestheticError::OverlappingConsensusEndpoints {
-                task_id: task.task_id.clone(), candidate_id: candidate_id.clone(),
+                task_id: task.task_id.clone(),
+                candidate_id: candidate_id.clone(),
             });
         }
     }
@@ -797,14 +1150,17 @@ mod tests {
         let (accepted_best_ids, accepted_worst_ids) = match mode {
             SetwiseEvaluationMode::Top1 => (vec!["b".to_owned()], vec![]),
             SetwiseEvaluationMode::Bottom1 => (vec![], vec!["d".to_owned()]),
-            SetwiseEvaluationMode::TopAndBottom1 => {
-                (vec!["b".to_owned()], vec!["d".to_owned()])
-            }
+            SetwiseEvaluationMode::TopAndBottom1 => (vec!["b".to_owned()], vec!["d".to_owned()]),
         };
         SetwiseAestheticTask {
             task_id: "landscape-01".to_owned(),
             mode,
-            candidate_ids: vec!["a".to_owned(), "b".to_owned(), "c".to_owned(), "d".to_owned()],
+            candidate_ids: vec![
+                "a".to_owned(),
+                "b".to_owned(),
+                "c".to_owned(),
+                "d".to_owned(),
+            ],
             accepted_best_ids,
             accepted_worst_ids,
         }
@@ -846,13 +1202,7 @@ bottom-task,pick_worst,img-c,0,false,false\n\
 both-task,pick_best_and_worst,img-f,1,false,false\n\
 both-task,pick_best_and_worst,img-e,0,true,false\n\
 both-task,pick_best_and_worst,img-g,2,false,true\n";
-        let tasks = load_setwise_aesthetic_tasks_csv(
-            csv.as_slice(),
-            &csv_columns(),
-            2,
-            6,
-        )
-        .unwrap();
+        let tasks = load_setwise_aesthetic_tasks_csv(csv.as_slice(), &csv_columns(), 2, 6).unwrap();
         assert_eq!(tasks.len(), 3);
         assert_eq!(tasks[0].candidate_ids, vec!["img-a", "img-b"]);
         assert_eq!(tasks[0].accepted_best_ids, vec!["img-b"]);
@@ -874,13 +1224,8 @@ t,pick_best,d,3,false,false\n\
 t,pick_best,e,4,false,false\n\
 t,pick_best,f,5,false,false\n\
 t,pick_best,g,6,false,false\n";
-        let error = load_setwise_aesthetic_tasks_csv(
-            csv.as_slice(),
-            &csv_columns(),
-            2,
-            6,
-        )
-        .unwrap_err();
+        let error =
+            load_setwise_aesthetic_tasks_csv(csv.as_slice(), &csv_columns(), 2, 6).unwrap_err();
         assert!(matches!(
             error,
             SetwiseAestheticError::CandidateCountOutOfRange {
@@ -902,7 +1247,10 @@ t,pick_best,g,6,false,false\n";
         let error = score_setwise_aesthetics(&[invalid], &predictions).unwrap_err();
         assert!(matches!(
             error,
-            SetwiseAestheticError::DuplicateConsensusCandidate { endpoint: "best", .. }
+            SetwiseAestheticError::DuplicateConsensusCandidate {
+                endpoint: "best",
+                ..
+            }
         ));
     }
 
@@ -911,14 +1259,12 @@ t,pick_best,g,6,false,false\n";
         let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
 t,pick_best,a,0,true,false\n\
 t,pick_worst,b,1,false,true\n";
-        let error = load_setwise_aesthetic_tasks_csv(
-            csv.as_slice(),
-            &csv_columns(),
-            2,
-            6,
-        )
-        .unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::InconsistentTaskMode { .. }));
+        let error =
+            load_setwise_aesthetic_tasks_csv(csv.as_slice(), &csv_columns(), 2, 6).unwrap_err();
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::InconsistentTaskMode { .. }
+        ));
     }
 
     #[test]
@@ -926,14 +1272,12 @@ t,pick_worst,b,1,false,true\n";
         let csv = b"task_id,mode,candidate_id,candidate_order,accepted_best,accepted_worst\n\
 t,pick_best,a,1,true,false\n\
 t,pick_best,b,2,false,false\n";
-        let error = load_setwise_aesthetic_tasks_csv(
-            csv.as_slice(),
-            &csv_columns(),
-            2,
-            6,
-        )
-        .unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::NonContiguousCandidateOrder { .. }));
+        let error =
+            load_setwise_aesthetic_tasks_csv(csv.as_slice(), &csv_columns(), 2, 6).unwrap_err();
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::NonContiguousCandidateOrder { .. }
+        ));
     }
 
     #[test]
@@ -943,7 +1287,8 @@ t,pick_best,b,2,false,false\n";
             prediction(1, &["d", "c", "b", "a"], Some("b"), None),
             prediction(2, &["c", "a", "d", "b"], Some("b"), None),
         ];
-        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
+        let metrics =
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
         assert_eq!(metrics.top1_ap_at_1, Some(1.0));
         assert_eq!(metrics.top1_pass_3, Some(1.0));
         assert_eq!(metrics.bottom1_tasks, 0);
@@ -957,7 +1302,9 @@ t,pick_best,b,2,false,false\n";
             prediction(1, &["d", "c", "b", "a"], None, Some("d")),
             prediction(2, &["c", "a", "d", "b"], None, Some("d")),
         ];
-        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Bottom1)], &predictions).unwrap();
+        let metrics =
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Bottom1)], &predictions)
+                .unwrap();
         assert_eq!(metrics.bottom1_ap_at_1, Some(1.0));
         assert_eq!(metrics.bottom1_pass_3, Some(1.0));
         assert_eq!(metrics.top1_tasks, 0);
@@ -970,7 +1317,9 @@ t,pick_best,b,2,false,false\n";
             prediction(1, &["d", "c", "b", "a"], Some("b"), Some("d")),
             prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
         ];
-        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::TopAndBottom1)], &predictions).unwrap();
+        let metrics =
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::TopAndBottom1)], &predictions)
+                .unwrap();
         assert_eq!(metrics.top_and_bottom_ap_at_1, Some(1.0));
         assert_eq!(metrics.top_and_bottom_pass_3, Some(1.0));
     }
@@ -982,7 +1331,8 @@ t,pick_best,b,2,false,false\n";
             prediction(1, &["a", "b", "c", "d"], Some("b"), None),
             prediction(2, &["c", "a", "d", "b"], Some("b"), None),
         ];
-        let metrics = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
+        let metrics =
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
         assert_eq!(metrics.top1_ap_at_1, Some(1.0));
     }
 
@@ -1010,7 +1360,10 @@ t,pick_best,b,2,false,false\n";
             ],
         )
         .unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::MissingPermutation { .. }));
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::MissingPermutation { .. }
+        ));
     }
 
     #[test]
@@ -1024,7 +1377,10 @@ t,pick_best,b,2,false,false\n";
             ],
         )
         .unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::DuplicatePresentedCandidate { .. }));
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::DuplicatePresentedCandidate { .. }
+        ));
     }
 
     #[test]
@@ -1052,11 +1408,15 @@ t,pick_best,b,2,false,false\n";
                     index,
                     &order,
                     match mode {
-                        SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1 => Some("b"),
+                        SetwiseEvaluationMode::Top1 | SetwiseEvaluationMode::TopAndBottom1 => {
+                            Some("b")
+                        }
                         SetwiseEvaluationMode::Bottom1 => None,
                     },
                     match mode {
-                        SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1 => Some("d"),
+                        SetwiseEvaluationMode::Bottom1 | SetwiseEvaluationMode::TopAndBottom1 => {
+                            Some("d")
+                        }
                         SetwiseEvaluationMode::Top1 => None,
                     },
                 );
@@ -1089,12 +1449,12 @@ t,pick_best,b,2,false,false\n";
             prediction(1, &["d", "c", "b", "a"], Some("b"), Some("d")),
             prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
         ];
-        let error = score_setwise_aesthetics(
-            &[task(SetwiseEvaluationMode::Top1)],
-            &predictions,
-        )
-        .unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::UnexpectedPredictedWorst { .. }));
+        let error = score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions)
+            .unwrap_err();
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::UnexpectedPredictedWorst { .. }
+        ));
     }
 
     #[test]
@@ -1107,6 +1467,9 @@ t,pick_best,b,2,false,false\n";
             prediction(2, &["c", "a", "d", "b"], Some("b"), Some("d")),
         ];
         let error = score_setwise_aesthetics(&[invalid], &predictions).unwrap_err();
-        assert!(matches!(error, SetwiseAestheticError::OverlappingConsensusEndpoints { .. }));
+        assert!(matches!(
+            error,
+            SetwiseAestheticError::OverlappingConsensusEndpoints { .. }
+        ));
     }
 }
