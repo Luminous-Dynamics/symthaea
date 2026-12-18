@@ -151,6 +151,18 @@ jobs:
           name: rtl-decision-value-cs-results
           path: /tmp/rtl-decision-value-cs-results.json
 
+      - name: Self-test anytime categorical drift monitor
+        run: python research/recursive-trace-lab/scripts/anytime_categorical_drift_monitor.py --self-test
+
+      - name: Run anytime categorical drift monitor benchmark
+        run: python research/recursive-trace-lab/scripts/anytime_categorical_drift_monitor.py --replicates 100 --out /tmp/rtl-anytime-drift-results.json
+
+      - name: Upload anytime drift monitor results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-anytime-drift-results
+          path: /tmp/rtl-anytime-drift-results.json
+
       - name: Upload multinomial confidence-sequence results
         uses: actions/upload-artifact@v4
         with:
