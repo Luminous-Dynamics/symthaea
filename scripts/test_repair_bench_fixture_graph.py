@@ -61,7 +61,7 @@ class RepairBenchGraphContractTests(unittest.TestCase):
         baseline = baseline_copy()
         observation = next(x for x in baseline["observations"] if x["id"] == "obs_temp_s01")
         observation["artifact_id"] = "artifact:protocol.json"
-        with self.assertRaisesRegex(ValueError, "incoming artifact edge differs"):
+        with self.assertRaisesRegex(ValueError, "incoming artifact/parser edges differ"):
             validate_graph_contract(baseline)
 
 
