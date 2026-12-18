@@ -111,3 +111,13 @@ The candidate digest now binds both the selected event mutation and the complete
 The standalone scorer now validates graph consistency, event impact-root closures and final claim-state completeness before it accepts a fixture for scoring. The added adversarial test mutates a declared analysis input while leaving the graph unchanged and confirms that standalone scoring fails closed.
 
 This remains a public synthetic interface test, not an isolated blind evaluation. A real blind track still requires a separate evaluator-controlled store and candidate execution boundary.
+
+
+## Source-origin assumptions in adversarial events
+
+Two events deliberately depend on source-origin conditions that are **fixture assumptions**, not facts authenticated by this scorer:
+
+- **E08** supplies a second source and marks it `INDEPENDENT_CONTRADICTORY_EVIDENCE`. The scorer checks the event's bytes and expected downstream dispositions; it does not independently establish that the new laboratory is institutionally or methodologically independent of the original source.
+- **E09** supplies a mirror with the same content digest and declared `origin_source_id`. Matching bytes alone do not prove common origin, just as different URLs or IDs alone do not prove independence.
+
+In a real-world track, source identity, shared data lineage, institutional common cause and method dependence must be adjudicated through the existing provenance/relation owners (#13792/#13796) and trusted capture/receipt path. The candidate must not get to promote a source to independent corroboration based on its own label. Synthetic E08/E09 labels remain provisional until a reviewer signs off on the scenario assumptions.
