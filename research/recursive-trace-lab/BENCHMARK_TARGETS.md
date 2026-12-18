@@ -787,3 +787,19 @@ The exact-rational CI property oracle checks full trajectory-law TV on 2,000
 generated 2–4-state Markov kernels with horizons 1–4. Required comparisons:
 exact occupancy, conservative occupancy envelope, uniform bound, robust
 occupancy-measure LP and direct MDP-value confidence sequences.
+
+## 29. Simultaneous confidence envelopes for branching-state occupancy
+
+The branching-state verifier now tests a confidence-based envelope, not just
+known reference occupancy. A centre kernel Q and row-TV radii jointly
+overapproximate the unknown reference kernel P; componentwise propagation
+produces \(u_t(s)\ge d_t^P(s)\). The local path-law certificate then uses
+\(\sum_{t,s}u_t(s)\epsilon_s\).
+
+Require simultaneous row coverage, complete state support and an externally
+anchored initial distribution. Stress the envelope for 2–100,000 states,
+varying sparsity, cycles, branch merges and near-absorbing classes. Report
+envelope looseness (sum of upper occupancies / true occupancy), TV certificate
+width, compute and memory. A formally useful target is <2x excess bound on
+well-conditioned benchmark graphs; near-absorbing cases may legitimately
+return loose bounds or abstain.
