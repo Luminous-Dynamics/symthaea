@@ -13,6 +13,8 @@
 pub mod bindings;
 pub mod nixos_patterns;
 pub mod primitives;
+pub mod skill_authority;
+pub mod skill_runtime;
 
 pub use nixos_patterns::{
     ChannelOperation, ExecutionRecord as NixOSExecutionRecord,
@@ -256,26 +258,261 @@ pub struct Budgets {
     pub bytes_written_per_session: u64,
 }
 
-/// Secure sandbox root for path validation.
+/// Secure sandbox root for path validation and capability-rooted reads.
 #[derive(Debug, Clone)]
 pub struct SandboxRoot {
     root: PathBuf,
+    // Pin the directory object when the sandbox is created. A later rename or
+    // replacement of the pathname cannot redirect skill reads to a new root.
+    #[cfg(target_os = "linux")]
+    root_dir: Option<std::sync::Arc<std::fs::File>>,
+}
+
+fn private_sandbox_session_path(session_id: &str) -> std::io::Result<PathBuf> {
+    if session_id.is_empty()
+        || session_id.len() > 128
+        || session_id == "."
+        || session_id == ".."
+        || session_id.contains('/')
+        || session_id.contains('\\')
+        || session_id.contains(':')
+        || session_id.as_bytes().contains(&0)
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox session id must be one non-empty path component of at most 128 bytes",
+        ));
+    }
+
+    let base = PathBuf::from("/tmp/symthaea");
+    match create_private_sandbox_directory(&base) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    harden_private_sandbox_directory(&base)?;
+
+    let session = base.join(session_id);
+    match create_private_sandbox_directory(&session) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    harden_private_sandbox_directory(&session)?;
+    Ok(session)
+}
+
+#[cfg(unix)]
+fn create_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    let mut builder = std::fs::DirBuilder::new();
+    builder.mode(0o700);
+    builder.create(path)
+}
+
+#[cfg(not(unix))]
+fn create_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(path)
+}
+
+#[cfg(unix)]
+fn harden_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox path must be a real directory, not a symlink or other file type",
+        ));
+    }
+    if metadata.uid() != unsafe { libc::geteuid() } {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "sandbox directory is not owned by the current effective user",
+        ));
+    }
+
+    if metadata.permissions().mode() & 0o777 != 0o700 {
+        let mut permissions = metadata.permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(path, permissions)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn harden_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox path must be a real directory, not a symlink or other file type",
+        ));
+    }
+    Ok(())
 }
 
 impl SandboxRoot {
-    /// Create a sandbox rooted at `/tmp/symthaea/{session}`.
+    /// Create a private sandbox rooted at `/tmp/symthaea/{session}`.
+    ///
+    /// Session IDs are one path component only. On Unix, the base and session
+    /// directories must be owned by the current effective UID and are hardened
+    /// to mode 0700 before the directory handle is pinned.
     pub fn new(session_id: &str) -> std::io::Result<Self> {
-        let path = PathBuf::from(format!("/tmp/symthaea/{session_id}"));
-        std::fs::create_dir_all(&path)?;
+        let path = private_sandbox_session_path(session_id)?;
         let canonical = path.canonicalize()?;
-        Ok(Self { root: canonical })
+        // Preserve legacy SandboxRoot construction if a directory handle
+        // cannot be opened. The skill-specific read API then fails closed.
+        #[cfg(target_os = "linux")]
+        let root_dir = std::fs::File::open(&canonical)
+            .ok()
+            .filter(|directory| {
+                directory
+                    .metadata()
+                    .map(|metadata| metadata.is_dir())
+                    .unwrap_or(false)
+            })
+            .map(std::sync::Arc::new);
+        Ok(Self {
+            root: canonical,
+            #[cfg(target_os = "linux")]
+            root_dir,
+        })
     }
 
     /// Create a sandbox at a specific path.
     pub fn at(path: PathBuf) -> std::io::Result<Self> {
         std::fs::create_dir_all(&path)?;
         let canonical = path.canonicalize()?;
-        Ok(Self { root: canonical })
+        // Preserve legacy SandboxRoot construction if a directory handle
+        // cannot be opened. The skill-specific read API then fails closed.
+        #[cfg(target_os = "linux")]
+        let root_dir = std::fs::File::open(&canonical)
+            .ok()
+            .filter(|directory| {
+                directory
+                    .metadata()
+                    .map(|metadata| metadata.is_dir())
+                    .unwrap_or(false)
+            })
+            .map(std::sync::Arc::new);
+        Ok(Self {
+            root: canonical,
+            #[cfg(target_os = "linux")]
+            root_dir,
+        })
+    }
+
+    /// Open a relative regular-file path beneath the pinned sandbox directory.
+    ///
+    /// Linux uses openat2 with BENEATH, NO_SYMLINKS, NO_MAGICLINKS and NO_XDEV.
+    /// There is deliberately no pathname-based fallback: unsupported kernels
+    /// return an error and the caller must fail closed.
+    #[cfg(target_os = "linux")]
+    pub(super) fn open_skill_read(&self, relative: &Path) -> std::io::Result<std::fs::File> {
+        use std::ffi::CString;
+        use std::os::fd::{AsRawFd, FromRawFd};
+        use std::os::unix::ffi::OsStrExt;
+
+        if relative.as_os_str().is_empty()
+            || relative.is_absolute()
+            || relative.components().any(|component| {
+                matches!(
+                    component,
+                    std::path::Component::ParentDir
+                        | std::path::Component::RootDir
+                        | std::path::Component::Prefix(_)
+                )
+            })
+            || !relative
+                .components()
+                .any(|component| matches!(component, std::path::Component::Normal(_)))
+        {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read path must be a non-empty, non-traversing relative path",
+            ));
+        }
+
+        let path = CString::new(relative.as_os_str().as_bytes()).map_err(|_| {
+            std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read path contains an interior NUL byte",
+            )
+        })?;
+
+        #[repr(C)]
+        struct OpenHow {
+            flags: u64,
+            mode: u64,
+            resolve: u64,
+        }
+
+        // Values are from linux/openat2.h. Keep the resolution policy explicit.
+        const RESOLVE_NO_XDEV: u64 = 0x01;
+        const RESOLVE_NO_MAGICLINKS: u64 = 0x02;
+        const RESOLVE_NO_SYMLINKS: u64 = 0x04;
+        const RESOLVE_BENEATH: u64 = 0x08;
+
+        let how = OpenHow {
+            flags: (libc::O_RDONLY
+                | libc::O_CLOEXEC
+                | libc::O_NOFOLLOW
+                | libc::O_NONBLOCK
+                | libc::O_NOCTTY) as u64,
+            mode: 0,
+            resolve: RESOLVE_BENEATH
+                | RESOLVE_NO_SYMLINKS
+                | RESOLVE_NO_MAGICLINKS
+                | RESOLVE_NO_XDEV,
+        };
+
+        // SAFETY: root_dir is a live directory FD pinned by this SandboxRoot;
+        // path is a NUL-terminated relative CString; how is a repr(C) open_how
+        // with the kernel ABI field order and size. No pointer escapes the call.
+        let root_dir = self.root_dir.as_ref().ok_or_else(|| {
+            std::io::Error::new(
+                std::io::ErrorKind::Unsupported,
+                "skill runtime could not pin the sandbox root directory",
+            )
+        })?;
+
+        let fd = unsafe {
+            libc::syscall(
+                libc::SYS_openat2,
+                root_dir.as_raw_fd(),
+                path.as_ptr(),
+                &how as *const OpenHow,
+                std::mem::size_of::<OpenHow>(),
+            )
+        };
+
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+
+        // SAFETY: openat2 returned a new owned descriptor on success.
+        let file = unsafe { std::fs::File::from_raw_fd(fd as std::os::fd::RawFd) };
+        let metadata = file.metadata()?;
+        if !metadata.is_file() {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "skill read target is not a regular file",
+            ));
+        }
+        Ok(file)
+    }
+
+    /// Other platforms do not yet have a qualified equivalent in this runtime.
+    /// Do not silently downgrade to pathname-based access.
+    #[cfg(not(target_os = "linux"))]
+    pub(super) fn open_skill_read(&self, _relative: &Path) -> std::io::Result<std::fs::File> {
+        Err(std::io::Error::new(
+            std::io::ErrorKind::Unsupported,
+            "capability-rooted skill reads are currently qualified only on Linux",
+        ))
     }
 
     /// Validate a path is inside the sandbox after canonicalization.
@@ -740,24 +977,26 @@ fn ensure_pattern(
     sandbox: &SandboxRoot,
     access: AccessKind,
 ) -> Result<(), PolicyViolation> {
-    let path_str = path.to_string_lossy();
-    let root_str = sandbox.root().to_string_lossy();
-
-    // Simple prefix-based allowlist; replace with glob if needed.
-    if patterns.iter().any(|p| {
-        let normalized = if p.ends_with("**") {
-            p.trim_end_matches("**")
+    // Patterns are path prefixes, not byte-string prefixes. Path::starts_with
+    // compares whole components, so "inputs" cannot authorize "inputs-private".
+    // A trailing "**" retains the existing subtree-prefix convention.
+    if patterns.iter().any(|pattern| {
+        let normalized = if pattern.ends_with("**") {
+            pattern.trim_end_matches("**")
         } else {
-            p
+            pattern
         };
 
-        if normalized.starts_with('/') {
-            path_str.starts_with(normalized)
+        let candidate = if Path::new(normalized).is_absolute() {
+            PathBuf::from(normalized)
         } else {
-            // Treat non-absolute pattern as relative to sandbox root.
-            let candidate = format!("{}/{}", root_str, normalized.trim_start_matches("./"));
-            path_str.starts_with(&candidate)
-        }
+            // Treat non-absolute patterns as relative to the sandbox root.
+            sandbox
+                .root()
+                .join(normalized.trim_start_matches("./"))
+        };
+
+        path.starts_with(&candidate)
     }) {
         Ok(())
     } else {
@@ -1989,6 +2228,90 @@ mod tests {
         assert!(matches!(
             err,
             ExecutionError::Policy(PolicyViolation::ShellBudgetExceeded { .. })
+        ));
+    }
+}
+
+
+#[cfg(test)]
+mod private_sandbox_root_tests {
+    use super::*;
+
+    #[test]
+    fn session_ids_must_be_single_safe_path_components() {
+        for invalid in ["", ".", "..", "../escape", "a/b", "a\\b"] {
+            assert!(
+                SandboxRoot::new(invalid).is_err(),
+                "session id should be rejected: {invalid:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn created_sandbox_root_is_private_and_owned_by_current_user() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+        let sandbox =
+            SandboxRoot::new(&format!("private-root-{}", uuid::Uuid::new_v4())).unwrap();
+        let metadata = std::fs::symlink_metadata(sandbox.root()).unwrap();
+        assert!(metadata.is_dir());
+        assert_eq!(metadata.uid(), unsafe { libc::geteuid() });
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn existing_symlink_session_root_is_rejected() {
+        use std::os::unix::fs::symlink;
+
+        let session_id = format!("private-root-link-{}", uuid::Uuid::new_v4());
+        let target_id = format!("private-root-target-{}", uuid::Uuid::new_v4());
+        let base = PathBuf::from("/tmp/symthaea");
+        let target = base.join(&target_id);
+        let link = base.join(&session_id);
+        std::fs::create_dir(&target).unwrap();
+        symlink(&target, &link).unwrap();
+
+        let result = SandboxRoot::new(&session_id);
+        assert!(result.is_err());
+
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&target);
+    }
+}
+
+#[cfg(test)]
+mod policy_path_prefix_regression_tests {
+    use super::*;
+
+    #[test]
+    fn relative_pattern_does_not_match_sibling_with_same_textual_prefix() {
+        let sandbox =
+            SandboxRoot::new(&format!("policy-prefix-{}", uuid::Uuid::new_v4())).unwrap();
+        let allowed = sandbox.root().join("inputs").join("data.csv");
+        let sibling = sandbox.root().join("inputs-private").join("secret.csv");
+        let patterns = vec!["inputs".to_string()];
+
+        assert!(ensure_pattern(&allowed, &patterns, &sandbox, AccessKind::Read).is_ok());
+        assert!(matches!(
+            ensure_pattern(&sibling, &patterns, &sandbox, AccessKind::Read),
+            Err(PolicyViolation::ReadNotAllowed(_))
+        ));
+    }
+
+    #[test]
+    fn absolute_double_star_pattern_keeps_subtree_semantics_without_sibling_match() {
+        let sandbox =
+            SandboxRoot::new(&format!("policy-prefix-glob-{}", uuid::Uuid::new_v4())).unwrap();
+        let allowed = sandbox.root().join("inputs").join("data.csv");
+        let sibling = sandbox.root().join("inputs-private").join("secret.csv");
+        let patterns = vec![format!("{}/inputs/**", sandbox.root().display())];
+
+        assert!(ensure_pattern(&allowed, &patterns, &sandbox, AccessKind::Read).is_ok());
+        assert!(matches!(
+            ensure_pattern(&sibling, &patterns, &sandbox, AccessKind::Read),
+            Err(PolicyViolation::ReadNotAllowed(_))
         ));
     }
 }
