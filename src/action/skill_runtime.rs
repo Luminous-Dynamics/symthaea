@@ -1613,6 +1613,38 @@ mod tests {
         }
     }
 
+    fn fixture_input_snapshot_verification(
+        invocation: &SkillInvocationV1,
+        relative_path: &str,
+        opened_file: &SkillOpenedFileIdentityV1,
+        content_digest_blake3: &str,
+    ) -> Result<SkillInputSnapshotVerificationV1, String> {
+        if !is_digest(&invocation.input_snapshot_manifest_sha256)
+            || relative_path.trim().is_empty()
+            || !is_digest(content_digest_blake3)
+            || matches!(opened_file.link_count, Some(count) if count != 1)
+        {
+            return Err("fixture input snapshot entry failed validation".into());
+        }
+
+        let identity_bytes = serde_json::to_vec(opened_file).map_err(|error| error.to_string())?;
+        let mut entry_hasher = blake3::Hasher::new();
+        entry_hasher.update(b"luminous:test-input-snapshot-entry:v1\0");
+        entry_hasher.update(invocation.input_snapshot_manifest_sha256.as_bytes());
+        entry_hasher.update(relative_path.as_bytes());
+        entry_hasher.update(content_digest_blake3.as_bytes());
+        entry_hasher.update(&identity_bytes);
+        let manifest_entry_blake3 = entry_hasher.finalize().to_hex().to_string();
+        let verification_receipt_sha256 =
+            blake3::hash(manifest_entry_blake3.as_bytes()).to_hex().to_string();
+
+        Ok(SkillInputSnapshotVerificationV1 {
+            snapshot_manifest_sha256: invocation.input_snapshot_manifest_sha256.clone(),
+            manifest_entry_blake3,
+            verification_receipt_sha256,
+        })
+    }
+
     impl QualificationAuthority for TestQualificationAuthority {
         fn current_time_unix_ms(&self) -> Result<u64, String> {
             Ok(self
@@ -1657,6 +1689,22 @@ mod tests {
                 self.artifact_sha256_override.clone(),
                 self.recipe_digest_override.clone(),
             ))
+        }
+
+        fn verify_input_snapshot_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            invocation: &SkillInvocationV1,
+            relative_path: &str,
+            opened_file: &SkillOpenedFileIdentityV1,
+            content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            fixture_input_snapshot_verification(
+                invocation,
+                relative_path,
+                opened_file,
+                content_digest_blake3,
+            )
         }
 
         fn authorize_read_only_grant(
@@ -1714,6 +1762,22 @@ mod tests {
             }
         }
 
+        fn verify_input_snapshot_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            invocation: &SkillInvocationV1,
+            relative_path: &str,
+            opened_file: &SkillOpenedFileIdentityV1,
+            content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            fixture_input_snapshot_verification(
+                invocation,
+                relative_path,
+                opened_file,
+                content_digest_blake3,
+            )
+        }
+
         fn authorize_read_only_grant(
             &self,
             _recipe: &SkillRecipeV1,
@@ -1766,6 +1830,22 @@ mod tests {
             _now_unix_ms: u64,
         ) -> Result<VerifiedSkillClaimsV1, String> {
             Ok(claims(recipe, reference, None, None))
+        }
+
+        fn verify_input_snapshot_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            invocation: &SkillInvocationV1,
+            relative_path: &str,
+            opened_file: &SkillOpenedFileIdentityV1,
+            content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            fixture_input_snapshot_verification(
+                invocation,
+                relative_path,
+                opened_file,
+                content_digest_blake3,
+            )
         }
 
         fn authorize_read_only_grant(
@@ -1821,6 +1901,22 @@ mod tests {
             } else {
                 Err("fixture qualification revoked between skill steps".into())
             }
+        }
+
+        fn verify_input_snapshot_entry(
+            &self,
+            _recipe: &SkillRecipeV1,
+            invocation: &SkillInvocationV1,
+            relative_path: &str,
+            opened_file: &SkillOpenedFileIdentityV1,
+            content_digest_blake3: &str,
+        ) -> Result<SkillInputSnapshotVerificationV1, String> {
+            fixture_input_snapshot_verification(
+                invocation,
+                relative_path,
+                opened_file,
+                content_digest_blake3,
+            )
         }
 
         fn authorize_read_only_grant(
