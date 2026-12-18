@@ -198,8 +198,14 @@ pub struct ObservationChoice {
     pub candidate_id: String,
     /// Selected observation channel.
     pub modality: ObservationModality,
-    /// Predicted information gain.
+    /// Predicted information gain, even when it is not the selected objective.
     pub expected_information_gain_bits: f64,
+    /// Optional predicted normalized decision-loss reduction.
+    pub expected_decision_loss_reduction: Option<f64>,
+    /// Objective that determined this choice.
+    pub objective: SelectionObjective,
+    /// Predicted value under the selected objective.
+    pub predicted_objective_value: f64,
     /// Weighted normalized resource cost.
     pub normalized_cost: f64,
     /// Predicted information gain per normalized cost unit.
@@ -250,6 +256,7 @@ impl std::error::Error for PolicyError {}
 struct ScoredCandidate<'a> {
     candidate: &'a ObservationCandidate,
     normalized_cost: f64,
+    predicted_objective_value: f64,
     utility_score: f64,
 }
 
