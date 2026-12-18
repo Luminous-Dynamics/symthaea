@@ -17,15 +17,15 @@
     },
     "mycelix": {
       "repository": "Luminous-Dynamics/mycelix",
-      "head": null
+      "head": "a4a3b3c3a5fe207898e8299ae3810c28550fda33"
     },
     "symtropy": {
       "repository": "Luminous-Dynamics/symtropy",
-      "head": null
+      "head": "c7db32206eaab58ed2d1ae3c402323e63c343595"
     },
     "sol_atlas": {
       "repository": "Luminous-Dynamics/sol-atlas-leptos",
-      "head": null
+      "head": "39ca1e10a8edcc986e3326a77ccfd825e9d1b66d"
     }
   },
   "conditions": [
@@ -55,7 +55,10 @@
     "maximum": 28
   },
   "pilot": {
-    "provisional_participant_range": [24, 48],
+    "provisional_participant_range": [
+      24,
+      48
+    ],
     "efficacy_claim_permitted": false,
     "may_be_used_for": [
       "usability",
@@ -96,6 +99,7 @@
     "This is a protocol template, not a preregistration or an execution authorization.",
     "Null, adverse and failed outcomes must be retained.",
     "The study must report divergent quality, convergent quality, taste, agency, diversity, transfer and resource use separately.",
-    "Final sample size must be justified by blinded pilot variance and prospective power simulation."
+    "Final sample size must be justified by blinded pilot variance and prospective power simulation.",
+    "Cross-repository source heads are public default-branch snapshots recorded on 2026-12-18; re-resolve exact heads before implementation or preregistration."
   ]
 }
