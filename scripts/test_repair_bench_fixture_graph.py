@@ -9,6 +9,7 @@ import unittest
 from validate_repair_bench_fixtures import (
     FIXTURE,
     validate_claim_state_contract,
+    validate_event_classification_contract,
     validate_event_impact_partitions,
     validate_graph_contract,
 )
@@ -118,6 +119,17 @@ class RepairBenchGraphContractTests(unittest.TestCase):
         ]
         with self.assertRaisesRegex(ValueError, "each REPLICATED claim requires"):
             validate_claim_state_contract(document["baseline"], document["events"])
+
+    def test_event_classification_and_handling_gold_is_complete(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        validate_event_classification_contract(document["events"])
+
+    def test_invalid_event_classification_fails_closed(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        document["events"][0]["expected"]["classification"] = "SOURCE_RETRACTED_BUT_WRONG"
+        with self.assertRaisesRegex(ValueError, "expected.classification is missing or invalid"):
+            validate_event_classification_contract(document["events"])
+
 
 if __name__ == "__main__":
     unittest.main()
