@@ -203,6 +203,13 @@ A benchmark can be wrong even when its scorer is deterministic. CORE-Bench's sat
 
 **Phase E — transfer:** blinded domain-expert cases involving source retractions, measurement drift, conflicting studies and changed analysis methods.
 
+
+
+### Independent adjudication of benchmark gold
+
+The companion REPAIR-Bench PR #13928 now includes a dedicated independent-gold review protocol, JSON Schema, and blank review-record template. The E01–E12 outcomes remain provisional until at least two reviewers independently assess each case while blinded to fixture expected labels, followed by reasoned adjudication where needed. Review covers raw artifact/locator integrity, parser/method graph lineage, event observability, impact roots, every node disposition, final claim maturity, source-origin assumptions and safe handling. Dissent and ambiguous cases remain visible; unresolved cases stay exploratory or are repaired rather than forced into confirmatory gold.
+
+EPISTEMIC-FAULT should consume only gold-qualified event dispositions for confirmatory scoring. Public candidate/export fixtures remain contract examples, not a blind dataset; sealed refresh tasks and evaluator oracle custody are required for model qualification. The existence of a review protocol is not evidence that review has occurred. Current status: protocol committed, no independent reviewers assigned, no event labels independently approved.
 ## 11. Non-goals and limitations
 
 This benchmark does not prove metaphysical truth, guarantee causal identification from observational data, authenticate signatures by schema alone, or replace domain experts. A fault detector can itself be wrong. The oracle and injection mechanism require independent review and red-team testing. Synthetic success is not evidence of real-world transfer.
