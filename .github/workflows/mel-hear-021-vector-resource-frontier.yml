@@ -1,0 +1,40 @@
+name: MEL HEAR-021 vector resource frontier
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/melothaea-resource-frontier-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-021-vector-resource-frontier-v0-1.schema.json"
+      - ".github/workflows/mel-hear-021-vector-resource-frontier.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vector-frontier-rust:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: research/melothaea-resource-frontier-v0-1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check formatting
+        run: cargo fmt --all -- --check
+      - name: Run known-answer and adversarial tests
+        run: cargo test --locked --all-targets
+      - name: Run strict Clippy
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Validate committed JSON syntax
+        run: |
+          python3 -m json.tool ../../benchmarks/mel/schemas/mel-hear-021-vector-resource-frontier-v0-1.schema.json >/dev/null
+          python3 -m json.tool fixtures/vector-resource-frontier-v0.1.json >/dev/null
