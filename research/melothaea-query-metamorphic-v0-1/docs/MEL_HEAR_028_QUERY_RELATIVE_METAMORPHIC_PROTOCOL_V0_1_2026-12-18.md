@@ -107,7 +107,7 @@ Examples:
 - Stereo channel swap composed with itself restores the original spatial-side mapping.
 - Local voice alteration and global transposition need not commute for a chord-label query; this is a useful negative control.
 
-MEL-MR-EVAL-045 already studies composed transformation paths generically. The next musical extension is to test relation-map composition, inverse laws, and non-commuting query transformations—not merely equality of transformed waveforms. V0.1 remains a one-step evaluator; it must not claim that these group/composition properties have been qualified.
+MEL-MR-EVAL-045 already studies composed transformation paths generically. The next musical extension is to test relation-map composition, inverse laws, and non-commuting query transformations—not merely equality of transformed waveforms. The evaluator now has exact scalar mapping-path composition tests for inverse/cancellation and order dependence. V0.1 still evaluates one recorded before/after pair per case; it does not yet ingest a physical multi-stage waveform path, so group/composition properties of real audio remain unqualified.
 
 ## 8. Sources and adjacent benchmarks
 
