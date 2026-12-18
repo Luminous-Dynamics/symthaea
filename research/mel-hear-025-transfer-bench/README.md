@@ -101,3 +101,16 @@ The benchmark targets are aligned with the current external separation frontier:
 - DeFormer (2026-12-16): twelve instrument-group targets and reported held-out cSDR — https://arxiv.org/abs/2612.27220
 
 Signal reconstruction, source identity, musical-claim correctness, temporal omission and calibrated abstention remain separate outcomes.
+
+
+## Independent synthetic master-group conformance (MEL-HEAR-029)
+
+`--include-multi-master` creates twelve deterministically varied synthetic source masters, each with:
+- its own shared mixture artifact and SHA-256 digest;
+- a unique source_group_id and output_set_id;
+- all twelve declared target roles, each with oracle/distractor/estimated outputs;
+- the exact co-linear source-ambiguity negative control and controlled repeated-event/leakage cases.
+
+The twelve master groups vary source frequency, event offset and phase, but they remain synthetic deterministic fixtures. They test complete-output-set validation, distinct lineage and source-group aggregation. They do **not** count as twelve independently recorded songs or support real-world population inference.
+
+The score report must show 12 target queries per master and retain source_group_id as the primary independent unit. A future rights-cleared confirmatory cohort should use at least 30 independent masters for a pilot and target 100+ for a more stable cluster-level evaluation, with separate source-work holdout.
