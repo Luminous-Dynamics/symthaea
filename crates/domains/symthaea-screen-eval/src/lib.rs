@@ -1698,6 +1698,31 @@ mod tests {
     }
 
     #[test]
+    fn duplicate_timely_alerts_are_unmatched_but_not_late() {
+        let events = [TemporalEvent {
+            event_id: "single-event".into(),
+            category: "notification".into(),
+            occurred_at_us: 10_000,
+            detection_deadline_us: 20_000,
+        }];
+        let alerts = [
+            TemporalAlert {
+                category: "notification".into(),
+                alerted_at_us: 12_000,
+            },
+            TemporalAlert {
+                category: "notification".into(),
+                alerted_at_us: 13_000,
+            },
+        ];
+        let report = temporal_detection_report(&events, &alerts).unwrap();
+        assert_eq!(report.matched_events, 1);
+        assert_eq!(report.unmatched_alerts, 1);
+        assert_eq!(report.late_alerts, 0);
+        assert_eq!(report.precision, Some(0.5));
+    }
+
+    #[test]
     fn temporal_detection_uses_one_to_one_maximum_matching_for_overlapping_windows() {
         let events = vec![
             TemporalEvent {
