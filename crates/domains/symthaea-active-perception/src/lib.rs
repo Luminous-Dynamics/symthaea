@@ -174,8 +174,8 @@ pub enum RejectionReason {
     ConsentInvalid,
     /// The requested source/action is outside the granted scope.
     OutOfScope,
-    /// Predicted information gain does not meet the policy threshold.
-    InsufficientExpectedGain,
+    /// The selected information or decision-value objective is below threshold.
+    InsufficientExpectedValue,
     /// One or more resource ceilings would be exceeded.
     BudgetExceeded,
     /// Another feasible candidate had a higher deterministic utility score.
@@ -321,7 +321,7 @@ pub fn select_next_observation(
                 }
             };
             if value < minimum {
-                reason = Some(RejectionReason::InsufficientExpectedGain);
+                reason = Some(RejectionReason::InsufficientExpectedValue);
             }
             Some(value)
         } else {
@@ -475,13 +475,13 @@ mod tests {
         expensive_vlm.expected_latency_ms = 250.0;
         expensive_vlm.observation_bytes = 1_000_000;
         expensive_vlm.model_calls = 1;
-        expensive_vlm.expected_decision_loss_reduction = Some(0.8);
+        expensive_vlm.expected_decision_loss_reduction = Some(0.95);
 
         let mut cheap_accessibility =
             candidate("atspi", ObservationModality::AccessibilityTree, 1.5);
         cheap_accessibility.expected_latency_ms = 100.0;
         cheap_accessibility.observation_bytes = 100_000;
-        cheap_accessibility.expected_decision_loss_reduction = Some(0.2);
+        cheap_accessibility.expected_decision_loss_reduction = Some(0.1);
 
         let information_report =
             select_next_observation(&[expensive_vlm.clone(), cheap_accessibility.clone()], policy())
@@ -496,8 +496,8 @@ mod tests {
         assert_eq!(selected.candidate_id, "vlm");
         assert_eq!(selected.objective, SelectionObjective::DecisionLossReduction);
         assert_eq!(selected.expected_information_gain_bits, 1.0);
-        assert_eq!(selected.expected_decision_loss_reduction, Some(0.8));
-        assert_eq!(selected.predicted_objective_value, 0.8);
+        assert_eq!(selected.expected_decision_loss_reduction, Some(0.95));
+        assert_eq!(selected.predicted_objective_value, 0.95);
     }
 
     #[test]
@@ -557,7 +557,7 @@ mod tests {
         no_gain.expected_information_gain_bits = 0.05;
         let report = select_next_observation(&[no_gain], policy()).unwrap();
         assert_eq!(report.selected, None);
-        assert_eq!(report.rejected[0].reason, RejectionReason::InsufficientExpectedGain);
+        assert_eq!(report.rejected[0].reason, RejectionReason::InsufficientExpectedValue);
     }
 
     #[test]
