@@ -31,6 +31,8 @@ pub enum EvaluationError {
     InvalidActivePerceptionSample,
     /// A reproducibility manifest omitted a required identity or positive resource budget.
     InvalidRunManifest,
+    /// A temporal event or alert contains invalid identity/window data.
+    InvalidTemporalObservation,
 }
 
 impl fmt::Display for EvaluationError {
@@ -48,6 +50,9 @@ impl fmt::Display for EvaluationError {
             }
             Self::InvalidRunManifest => {
                 write!(f, "run manifest is missing required identity or resource budget fields")
+            }
+            Self::InvalidTemporalObservation => {
+                write!(f, "temporal event or alert contains invalid identity/window data")
             }
         }
     }
@@ -371,6 +376,201 @@ pub fn compare_run_manifests(
         run_ids: [left.run_id.clone(), right.run_id.clone()],
         arm_ids: [left.arm_id.clone(), right.arm_id.clone()],
     })
+}
+
+/// Ground-truth event with an explicit interval in which a detection is useful.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TemporalEvent {
+    /// Stable evaluator-only event identifier.
+    pub event_id: String,
+    /// Event category used for matching an alert.
+    pub category: String,
+    /// Monotonic event occurrence time in microseconds.
+    pub occurred_at_us: u64,
+    /// Latest useful alert time in the same monotonic clock domain.
+    pub detection_deadline_us: u64,
+}
+
+/// Alert emitted by the evaluated system.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TemporalAlert {
+    /// Predicted event category.
+    pub category: String,
+    /// Monotonic time the alert was emitted in the evaluator's clock domain.
+    pub alerted_at_us: u64,
+}
+
+/// Event-window-aware monitoring metrics.
+///
+/// Unmatched alerts include both late alerts and false alarms. Late alerts are
+/// also reported as a subset, so evaluators can distinguish "noticed too late"
+/// from "reported an event that never happened".
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct TemporalDetectionReport {
+    /// Number of ground-truth events.
+    pub total_events: usize,
+    /// Number of alerts emitted.
+    pub total_alerts: usize,
+    /// Number of one-to-one event/alert matches within their deadlines.
+    pub matched_events: usize,
+    /// Events with no timely matching alert.
+    pub missed_events: usize,
+    /// Alerts with no timely one-to-one match.
+    pub unmatched_alerts: usize,
+    /// Unmatched alerts that arrived after a matching-category event's deadline.
+    pub late_alerts: usize,
+    /// Matched events / alerts; None when no alerts were emitted.
+    pub precision: Option<f64>,
+    /// Matched events / ground-truth events; None when no events were scheduled.
+    pub recall: Option<f64>,
+    /// Missed events / ground-truth events; None when no events were scheduled.
+    pub event_window_miss_rate: Option<f64>,
+    /// Mean time from event occurrence to timely alert, in milliseconds.
+    pub mean_detection_latency_ms: Option<f64>,
+    /// Nearest-rank p95 of event-to-alert latency, in milliseconds.
+    pub p95_detection_latency_ms: Option<f64>,
+}
+
+/// Score alerts against ground-truth temporal event windows.
+///
+/// Matching is one-to-one and maximizes the number of timely matches. An alert
+/// must have the same category and arrive between event occurrence and its
+/// detection deadline, inclusive. A late alert cannot turn a missed event into
+/// a success. Event IDs are evaluator-only and are not supplied to the agent.
+pub fn temporal_detection_report(
+    events: &[TemporalEvent],
+    alerts: &[TemporalAlert],
+) -> Result<TemporalDetectionReport, EvaluationError> {
+    let mut event_ids = BTreeSet::new();
+    for event in events {
+        if event.event_id.trim().is_empty()
+            || event.category.trim().is_empty()
+            || event.detection_deadline_us < event.occurred_at_us
+            || !event_ids.insert(event.event_id.as_str())
+        {
+            return Err(EvaluationError::InvalidTemporalObservation);
+        }
+    }
+    if alerts.iter().any(|alert| alert.category.trim().is_empty()) {
+        return Err(EvaluationError::InvalidTemporalObservation);
+    }
+
+    let mut adjacency: Vec<Vec<usize>> = Vec::with_capacity(events.len());
+    for event in events {
+        let mut compatible_alerts: Vec<usize> = alerts
+            .iter()
+            .enumerate()
+            .filter_map(|(index, alert)| {
+                (alert.category == event.category
+                    && alert.alerted_at_us >= event.occurred_at_us
+                    && alert.alerted_at_us <= event.detection_deadline_us)
+                    .then_some(index)
+            })
+            .collect();
+        compatible_alerts.sort_by_key(|index| (alerts[*index].alerted_at_us, *index));
+        adjacency.push(compatible_alerts);
+    }
+
+    // Process tightest deadlines first, then use augmenting paths to maximize
+    // one-to-one matches even when same-category event windows overlap.
+    let mut event_order: Vec<usize> = (0..events.len()).collect();
+    event_order.sort_by_key(|index| {
+        (events[*index].detection_deadline_us, events[*index].occurred_at_us, *index)
+    });
+    let mut matched_event_for_alert = vec![None; alerts.len()];
+    for event_index in event_order {
+        let mut seen_alerts = vec![false; alerts.len()];
+        let _ = augment_temporal_match(
+            event_index,
+            &adjacency,
+            &mut matched_event_for_alert,
+            &mut seen_alerts,
+        );
+    }
+
+    let mut matched_alert_count = 0usize;
+    let mut latency_samples_ms = Vec::new();
+    for (alert_index, event_index) in matched_event_for_alert.iter().enumerate() {
+        if let Some(event_index) = event_index {
+            matched_alert_count += 1;
+            let latency_us =
+                alerts[alert_index].alerted_at_us - events[*event_index].occurred_at_us;
+            latency_samples_ms.push(latency_us as f64 / 1_000.0);
+        }
+    }
+
+    let unmatched_alert_indices: Vec<usize> = matched_event_for_alert
+        .iter()
+        .enumerate()
+        .filter_map(|(index, event)| event.is_none().then_some(index))
+        .collect();
+    let late_alerts = unmatched_alert_indices
+        .iter()
+        .filter(|alert_index| {
+            let alert = &alerts[**alert_index];
+            events.iter().any(|event| {
+                event.category == alert.category
+                    && alert.alerted_at_us > event.detection_deadline_us
+                    && alert.alerted_at_us >= event.occurred_at_us
+            })
+        })
+        .count();
+
+    let total_events = events.len();
+    let total_alerts = alerts.len();
+    let missed_events = total_events - matched_alert_count;
+    let mean_detection_latency_ms = (!latency_samples_ms.is_empty()).then(|| {
+        latency_samples_ms.iter().sum::<f64>() / latency_samples_ms.len() as f64
+    });
+    let p95_detection_latency_ms =
+        percentile_nearest_rank(&latency_samples_ms, 0.95)
+            .map_err(|_| EvaluationError::InvalidTemporalObservation)?;
+
+    Ok(TemporalDetectionReport {
+        total_events,
+        total_alerts,
+        matched_events: matched_alert_count,
+        missed_events,
+        unmatched_alerts: unmatched_alert_indices.len(),
+        late_alerts,
+        precision: (total_alerts > 0)
+            .then_some(matched_alert_count as f64 / total_alerts as f64),
+        recall: (total_events > 0)
+            .then_some(matched_alert_count as f64 / total_events as f64),
+        event_window_miss_rate: (total_events > 0)
+            .then_some(missed_events as f64 / total_events as f64),
+        mean_detection_latency_ms,
+        p95_detection_latency_ms,
+    })
+}
+
+fn augment_temporal_match(
+    event_index: usize,
+    adjacency: &[Vec<usize>],
+    matched_event_for_alert: &mut [Option<usize>],
+    seen_alerts: &mut [bool],
+) -> bool {
+    for &alert_index in &adjacency[event_index] {
+        if seen_alerts[alert_index] {
+            continue;
+        }
+        seen_alerts[alert_index] = true;
+        let previous_event = matched_event_for_alert[alert_index];
+        if previous_event.is_none()
+            || augment_temporal_match(
+                previous_event.expect("checked for Some"),
+                adjacency,
+                matched_event_for_alert,
+                seen_alerts,
+            )
+        {
+            matched_event_for_alert[alert_index] = Some(event_index);
+            return true;
+        }
+    }
+    false
 }
 
 /// Detection confusion counts for a fixed event-matching policy.
@@ -1446,6 +1646,116 @@ mod tests {
             captured_at_us: sequence * 1_000,
             content_digest: digest.to_string(),
         }
+    }
+
+    #[test]
+    fn temporal_detection_distinguishes_timely_late_and_false_alerts() {
+        let events = vec![
+            TemporalEvent {
+                event_id: "notification-a".into(),
+                category: "notification".into(),
+                occurred_at_us: 10_000_000,
+                detection_deadline_us: 11_000_000,
+            },
+            TemporalEvent {
+                event_id: "notification-b".into(),
+                category: "notification".into(),
+                occurred_at_us: 20_000_000,
+                detection_deadline_us: 22_000_000,
+            },
+        ];
+        let alerts = vec![
+            TemporalAlert {
+                category: "notification".into(),
+                alerted_at_us: 21_000_000,
+            },
+            TemporalAlert {
+                category: "notification".into(),
+                alerted_at_us: 12_000_000,
+            },
+            TemporalAlert {
+                category: "unexpected".into(),
+                alerted_at_us: 30_000_000,
+            },
+        ];
+
+        let report = temporal_detection_report(&events, &alerts).unwrap();
+        assert_eq!(report.matched_events, 1);
+        assert_eq!(report.missed_events, 1);
+        assert_eq!(report.unmatched_alerts, 2);
+        assert_eq!(report.late_alerts, 1);
+        assert_eq!(report.precision, Some(1.0 / 3.0));
+        assert_eq!(report.recall, Some(0.5));
+        assert_eq!(report.event_window_miss_rate, Some(0.5));
+        assert_eq!(report.mean_detection_latency_ms, Some(1_000.0));
+        assert_eq!(report.p95_detection_latency_ms, Some(1_000.0));
+    }
+
+    #[test]
+    fn temporal_detection_uses_one_to_one_maximum_matching_for_overlapping_windows() {
+        let events = vec![
+            TemporalEvent {
+                event_id: "wide-window".into(),
+                category: "status".into(),
+                occurred_at_us: 10_000,
+                detection_deadline_us: 30_000,
+            },
+            TemporalEvent {
+                event_id: "tight-window".into(),
+                category: "status".into(),
+                occurred_at_us: 12_000,
+                detection_deadline_us: 13_000,
+            },
+        ];
+        let alerts = vec![
+            TemporalAlert {
+                category: "status".into(),
+                alerted_at_us: 12_500,
+            },
+            TemporalAlert {
+                category: "status".into(),
+                alerted_at_us: 14_000,
+            },
+        ];
+
+        let report = temporal_detection_report(&events, &alerts).unwrap();
+        assert_eq!(report.matched_events, 2);
+        assert_eq!(report.missed_events, 0);
+        assert_eq!(report.unmatched_alerts, 0);
+        assert_eq!(report.recall, Some(1.0));
+    }
+
+    #[test]
+    fn temporal_detection_preserves_empty_denominators_and_rejects_bad_windows() {
+        let empty = temporal_detection_report(&[], &[]).unwrap();
+        assert_eq!(empty.precision, None);
+        assert_eq!(empty.recall, None);
+        assert_eq!(empty.event_window_miss_rate, None);
+
+        let no_alerts = temporal_detection_report(
+            &[TemporalEvent {
+                event_id: "event".into(),
+                category: "change".into(),
+                occurred_at_us: 1,
+                detection_deadline_us: 2,
+            }],
+            &[],
+        )
+        .unwrap();
+        assert_eq!(no_alerts.precision, None);
+        assert_eq!(no_alerts.recall, Some(0.0));
+        assert_eq!(no_alerts.event_window_miss_rate, Some(1.0));
+
+        let invalid = [TemporalEvent {
+            event_id: "bad".into(),
+            category: "change".into(),
+            occurred_at_us: 5,
+            detection_deadline_us: 4,
+        }];
+        assert_eq!(
+            temporal_detection_report(&invalid, &[]),
+            Err(EvaluationError::InvalidTemporalObservation)
+        );
     }
 
     #[test]
