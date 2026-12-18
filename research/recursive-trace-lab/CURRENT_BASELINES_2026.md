@@ -679,3 +679,15 @@ occupancy-weighted simulation-lemma idea; the RTL work is the typed full
 path/destination/time/NEVER law and certificate plumbing, not the inequality
 itself. Robust occupancy-measure LPs and direct MDP-value CS are mandatory
 comparators for tightness and compute.
+
+### Confidence-bounded occupancy envelopes for branching state graphs
+
+The branching verifier additionally tests the uncertain-occupancy case: an
+empirical transition kernel plus simultaneous row-TV radii yields a
+componentwise upper envelope for reference occupancy. The local operator
+error is then weighted by that upper envelope, preserving a conservative
+path-law bound. This is potentially more applicable to real model-based
+controllers than an exact reference occupancy, but can be very loose near
+recurrent/near-absorbing structures. Compare against robust occupancy-measure
+LPs and direct value confidence sequences; report envelope width and compute,
+not only correctness.
