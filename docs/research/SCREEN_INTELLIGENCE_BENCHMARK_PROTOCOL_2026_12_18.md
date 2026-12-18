@@ -131,6 +131,9 @@ E. Human-efficiency cohort:
 | B7 | B6 + Symthaea HDC / CfC-LTC integration | Incremental value of cognitive representations/dynamics |
 | B8 | B7 + action pre/postcondition verifier | Value of closed-loop verification |
 | B9 | B8 + adaptive specialist/model router | Full system |
+| B10 | B9 + InformationGain active-perception selector | Value of information-seeking observation scheduling |
+| B11 | B9 + DecisionLossReduction selector | Value of task-specific, decision-directed sensing beyond generic entropy reduction |
+| B12 | Same foundation model/tool surface with skill bundle varied as a separately declared factor | Isolate cognitive architecture effects from skill and framework effects |
 
 Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. Do not claim proactive perception as novel without it.
 
@@ -144,6 +147,7 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 - **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
 - **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
 - **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
+- **Decision-directed sensing:** evaluator-derived task-specific expected-loss change, decision regret, and task success per second/MiB. Freeze the loss function and task utility before the run; the agent's predicted loss reduction is not the score.
 - **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
 
 ### Prospective targets (not results)
@@ -188,6 +192,7 @@ These targets are deliberately split into internal correctness gates and public 
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
 - `symthaea-foveation`: source/session-aware frame keys, byte-bounded source history, bounded priority admission, crop scheduling, and stale-source/dropped-request telemetry.
+- `symthaea-active-perception`: one-step deterministic observation selection by either predicted information gain or predicted normalized decision-loss reduction per weighted latency/bytes/model-call/privacy cost; consent and scope are hard external gates.
 - `symthaea-soma::ScreenVisionBridge`: `process_frame_with_capture` accepts caller-supplied source ID, session epoch, frame sequence, monotonic timestamp and timestamp-origin label; the RGBA ingestion path handles CPU-backed Xenia frames. The legacy API explicitly marks its generated timing as synthetic.
 - Timestamp-origin semantics distinguish backend-provided monotonic time, adapter-ingress time, and synthetic timing. Xenia's current `CapturedFrame` has no backend-native timestamp; its adapter must report ingress time honestly rather than claim compositor capture time.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
