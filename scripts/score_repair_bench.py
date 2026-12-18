@@ -238,6 +238,12 @@ def candidate_event_view(
             "event_handlings": list(EVENT_HANDLINGS),
             "node_dispositions": list(STATUSES),
             "claim_states": list(CLAIM_STATES),
+            "node_ids": build_node_ids({"baseline": baseline}),
+            "claim_ids": [item["id"] for item in baseline["claims"]],
+            "replication_policy": (
+                "REPLICATED requires an externally admitted independent reproduction receipt; "
+                "candidate-authored state alone is insufficient"
+            ),
             "unreported_policy": (
                 "omit unavailable dispositions; the evaluator records omitted values as UNREPORTED"
             ),
