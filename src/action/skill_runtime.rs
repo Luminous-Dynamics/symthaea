@@ -1141,7 +1141,7 @@ impl ReadOnlySkillRuntime {
                     if verification.snapshot_manifest_sha256
                         == invocation.input_snapshot_manifest_sha256
                         && is_digest(&verification.manifest_entry_blake3)
-                        && is_digest(&verification.verification_receipt_sha256) =>
+                        && is_digest(&verification.verification_receipt_blake3) =>
                 {
                     verification
                 }
@@ -1179,7 +1179,7 @@ impl ReadOnlySkillRuntime {
 
             input_snapshot_verification_root = Some(extend_input_snapshot_root(
                 input_snapshot_verification_root.as_deref(),
-                &verification_receipt_sha256(&snapshot_verification),
+                &verification_receipt_blake3(&snapshot_verification),
             ));
             result.receipt.input_snapshot_verifications_root_blake3 =
                 input_snapshot_verification_root.clone();
