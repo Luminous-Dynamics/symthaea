@@ -105,10 +105,8 @@ impl ReferenceWorld {
             HiddenAction::Move(direction) => {
                 if let Some(next) = destination(self.state.position, direction) {
                     let inside = next.x < 3 && next.y < 2;
-                    let closed_north = next == Position::new(1, 0)
-                        && !self.state.north_gate_open;
-                    let closed_east = next == Position::new(2, 1)
-                        && !self.state.east_gate_open;
+                    let closed_north = next == Position::new(1, 0) && !self.state.north_gate_open;
+                    let closed_east = next == Position::new(2, 1) && !self.state.east_gate_open;
                     if inside && !closed_north && !closed_east {
                         self.state.position = next;
                         moved = true;
@@ -138,10 +136,22 @@ impl ReferenceWorld {
 
 fn destination(position: Position, action: Action) -> Option<Position> {
     match action {
-        Action::North => position.y.checked_sub(1).map(|y| Position::new(position.x, y)),
-        Action::East => position.x.checked_add(1).map(|x| Position::new(x, position.y)),
-        Action::South => position.y.checked_add(1).map(|y| Position::new(position.x, y)),
-        Action::West => position.x.checked_sub(1).map(|x| Position::new(x, position.y)),
+        Action::North => position
+            .y
+            .checked_sub(1)
+            .map(|y| Position::new(position.x, y)),
+        Action::East => position
+            .x
+            .checked_add(1)
+            .map(|x| Position::new(x, position.y)),
+        Action::South => position
+            .y
+            .checked_add(1)
+            .map(|y| Position::new(position.x, y)),
+        Action::West => position
+            .x
+            .checked_sub(1)
+            .map(|x| Position::new(x, position.y)),
     }
 }
 
@@ -155,10 +165,7 @@ fn state_matches(actual: HiddenMechanicsState, expected: ReferenceState) -> bool
 }
 
 #[cfg(test)]
-fn transition_matches(
-    actual: HiddenMechanicsTransition,
-    expected: ReferenceTransition,
-) -> bool {
+fn transition_matches(actual: HiddenMechanicsTransition, expected: ReferenceTransition) -> bool {
     state_matches(actual.state, expected.state)
         && actual.moved == expected.moved
         && actual.rule_intervened == expected.rule_intervened
@@ -274,8 +281,12 @@ mod tests {
             HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 5).expect("production world");
         let mut reference =
             ReferenceWorld::new(SwitchEffect::OpenNorthGate, 5).expect("reference world");
-        let actual = production.step(HiddenAction::UseSwitch).expect("production switch");
-        let expected = reference.step(HiddenAction::UseSwitch).expect("reference switch");
+        let actual = production
+            .step(HiddenAction::UseSwitch)
+            .expect("production switch");
+        let expected = reference
+            .step(HiddenAction::UseSwitch)
+            .expect("reference switch");
         assert!(transition_matches(actual, expected));
 
         let mut wrong_gate = actual;
