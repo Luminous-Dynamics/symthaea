@@ -37,7 +37,7 @@
 
 use serde::{Deserialize, Serialize};
 use symthaea_foveation::{
-    CaptureFrameIdentity, CaptureSourceIdentity, FoveationConfig, FoveationManager,
+    CaptureFrameIdentity, FoveationConfig, FoveationManager,
     FoveationResult, FrameBuffer, RoutingStrategy,
 };
 use symthaea_vision_manifold::{VisionConfig, VisionManifold, VisionTelemetry};
@@ -487,6 +487,63 @@ mod tests {
         // Second frame increments
         let p2 = bridge.process_frame(&frame, 64, 64);
         assert_eq!(p2.frame_id, 1);
+    }
+
+    #[test]
+    fn explicit_capture_source_and_epoch_survive_screen_perception() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        let frame = solid_frame(32, 32, 70, 80, 90);
+        let capture = CaptureFrameIdentity::new(
+            symthaea_foveation::CaptureSourceIdentity::new("wayland-portal-session-7", 12)
+                .unwrap(),
+            987,
+            123_456,
+        )
+        .unwrap();
+
+        let perception = bridge
+            .process_frame_with_capture(&frame, 32, 32, capture)
+            .unwrap();
+
+        assert_eq!(perception.frame_id, 987);
+        assert_eq!(perception.capture.source.source_id, "wayland-portal-session-7");
+        assert_eq!(perception.capture.source.source_epoch, 12);
+        assert_eq!(perception.capture.sequence, 987);
+        assert_eq!(perception.capture.captured_at_us, 123_456);
+    }
+
+    #[test]
+    fn explicit_capture_metadata_rejects_empty_source_identity() {
+        let config = ScreenVisionConfig {
+            capture_width: 32,
+            capture_height: 32,
+            target_fps: 2.0,
+            surprise_threshold: 0.3,
+            enable_foveation: false,
+            max_salient_regions: 4,
+        };
+        let mut bridge = ScreenVisionBridge::new(config);
+        let frame = solid_frame(32, 32, 70, 80, 90);
+        let capture = CaptureFrameIdentity {
+            source: symthaea_foveation::CaptureSourceIdentity {
+                source_id: String::new(),
+                source_epoch: 1,
+            },
+            sequence: 1,
+            captured_at_us: 1_000,
+        };
+
+        assert!(bridge
+            .process_frame_with_capture(&frame, 32, 32, capture)
+            .is_err());
     }
 
     #[test]
