@@ -8,13 +8,13 @@ This first slice operationalizes the two-phase evaluation in issue #13926: freez
 
 ## Files
 
-- REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json — one baseline graph with byte-pinned input artifacts, 15 dependency nodes, and 12 independent change events.
+- REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json — one baseline graph with byte-pinned input artifacts, 19 typed dependency nodes, and 12 independent change events.
 - scripts/validate_repair_bench_fixtures.py — standard-library-only consistency validator, run by .github/workflows/repair-bench-fixture-contract.yml.
 
 ## Fixture properties
 
 - Two raw artifacts: a CSV dataset and a JSON protocol.
-- Seven located observations, two analysis nodes, four claims and two decisions.
+- Seven located observations, two analysis nodes, four claims, two decisions, three method nodes and one parser node.
 - A deliberate parser truncation defect and comparator defect in the baseline to exercise parser/method correction events.
 - Twelve event families: raw-data correction, non-material update, retraction, threshold correction, parser correction, method correction, scope correction, contradictory source, duplicate-origin mirror, semantically equivalent raw-byte version, unavailable correction, and untrusted notice.
 - Every event has expected changed, unchanged, blocked, unresolved, non-dependent and/or ignored-untrusted outcomes.
@@ -32,11 +32,11 @@ The artifact byte strings and SHA-256 values are included so a later harness can
 
 ## Claim boundary
 
-This file does not implement update propagation, graph invalidation, parser execution, replay, or a benchmark scorer. No scientific accuracy, correction-reach, SOTA or production claim is made.
+This fixture does not implement update propagation, graph invalidation, parser execution, replay or candidate-agent execution. It includes a deterministic candidate-output scorer against provisional expected transitions. No scientific accuracy, correction-reach, SOTA or production claim is made.
 
 ## Explicit scope lineage
 
-The baseline protocol now explicitly lists `included_samples` as a located JSON observation, with an edge into `analysis_mean_temperature`. This ensures the scope-correction event is not able to change an analysis through an undeclared input. The validator requires every event's changed/unchanged/blocked/unresolved/non-dependent outcome sets to form a disjoint partition of all 15 graph nodes.
+The baseline protocol now explicitly lists `included_samples` as a located JSON observation, with a matching declared input and graph edge into `analysis_mean_temperature`. Parser and method identities are also first-class graph nodes: the CSV parser feeds CSV observations, analysis methods feed their analyses, and the threshold-comparator feeds the threshold claim. The claim's declared dependencies now match its direct graph edges. The validator requires declared predecessors to equal graph predecessors, rejects duplicate edges and cycles, and checks that every event's changed/unchanged/blocked/unresolved/non-dependent outcomes form a disjoint partition of all 19 graph nodes.
 
 
 ## Candidate reassessment scorer (provisional)
@@ -66,4 +66,20 @@ python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidat
 
 The candidate report must be kept separate from evaluator-side expected transitions. The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 14 standard-library tests include all 12 fixture events and adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims and untrusted notices.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 22 standard-library tests comprise 14 scorer tests and 8 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+
+
+## Graph-fidelity review — 18 December 2026
+
+A direct consistency audit found two declaration/graph mismatches in the earlier 15-node fixture: the mean analysis omitted its declared scope observation from `input_observations`, and the threshold claim named the mean analysis rather than its direct mean-claim predecessor. Both were corrected.
+
+The audit also exposed that parser and method versions were metadata outside the dependency graph. Four first-class nodes were added (one parser and three method identities), with explicit edges into the CSV observations, analyses and threshold claim. Event gold partitions were revised to distinguish **dependent-and-reassessed** nodes from genuinely **not-dependent** nodes. In particular, unrelated protocol nodes are no longer counted as reassessed during a data-only retraction, and method/parser parents are no longer mistaken for downstream dependants.
+
+The graph contract is now independently checked for:
+- exact agreement between declared observation/analysis/claim/decision inputs and incoming graph edges;
+- parser/artifact and method/analysis identity binding;
+- duplicate-edge and duplicate-node rejection;
+- cycle rejection; and
+- complete, disjoint per-event disposition partitions across all 19 typed nodes.
+
+These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The 12 event labels remain provisional synthetic gold and need independent review before confirmatory use.
