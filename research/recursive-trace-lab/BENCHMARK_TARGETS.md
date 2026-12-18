@@ -803,3 +803,25 @@ envelope looseness (sum of upper occupancies / true occupancy), TV certificate
 width, compute and memory. A formally useful target is <2x excess bound on
 well-conditioned benchmark graphs; near-absorbing cases may legitimately
 return loose bounds or abstain.
+
+## 30. Occupancy-aware calibration sample allocation
+
+Added \`scripts/occupancy_aware_calibration_allocation.py\` and
+\`OCCUPANCY_AWARE_CALIBRATION_ALLOCATION.md\`, wired into CI with an exhaustive
+small-budget optimality check and 300-replicate simultaneous coverage screen.
+
+For fixed total calibration budget, the allocator minimizes
+\`sum_s occupancy_weight_s * Weissman_TV_radius(n_s)\`. Because the row-radius
+reduction has diminishing returns, greedy allocation by weighted marginal
+radius improvement is optimal for the equal-cost integer problem.
+
+At the 10k sample budget in the synthetic four-row graph:
+- equal allocation gives weighted TV bound 0.04727;
+- occupancy-aware allocation gives 0.03276 (30.69% reduction);
+- allocation changes from 2,500 each to 7,346 / 1,730 / 462 / 462 for
+  common state S, medium state M, rare branch B and its child C.
+
+Both schemes showed 300/300 simultaneous row coverage in the local screening
+run. The occupancy weights are exact oracle occupancies in this pilot; a
+deployment allocator must use verified conservative occupancy upper weights.
+The weighted allocation has a larger unweighted row-radius sum by design.
