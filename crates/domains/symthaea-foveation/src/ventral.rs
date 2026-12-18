@@ -10,10 +10,7 @@
 
 use symthaea_core::hdc::{ContinuousHV, HDC_DIMENSION};
 
-use crate::types::{
-    CaptureTimestampOrigin, FoveationRequest, FoveationResult, RecognizedContent,
-    RoutingStrategy,
-};
+use crate::types::{FoveationRequest, FoveationResult, RecognizedContent, RoutingStrategy};
 
 /// Ventral stream pipeline that converts pixel crops to semantic HDC vectors.
 ///
