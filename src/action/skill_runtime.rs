@@ -285,11 +285,15 @@ impl ReadOnlySkillGrant {
         {
             return Err("capability grant id or ledger SHA-256 is missing or invalid".into());
         }
-        if self.scope_id.trim().is_empty() {
-            return Err("capability grant has an empty scope".into());
+        if self.scope_id.trim().is_empty() || self.scope_id.len() > 256 {
+            return Err("capability grant scope must be non-empty and at most 256 bytes".into());
         }
-        if self.allowed_read_prefixes.is_empty() {
-            return Err("capability grant has no readable path prefixes".into());
+        if self.allowed_read_prefixes.is_empty()
+            || self.allowed_read_prefixes.len() > MAX_SKILL_READ_PREFIXES
+        {
+            return Err(format!(
+                "capability grant must contain 1..={MAX_SKILL_READ_PREFIXES} read prefixes"
+            ));
         }
         if self.max_steps == 0 || self.max_steps > MAX_SKILL_RECIPE_STEPS {
             return Err("capability grant max_steps is outside the supported range".into());
@@ -306,9 +310,13 @@ impl ReadOnlySkillGrant {
         if self.minimum_phi_milli > 1000 {
             return Err("minimum_phi_milli must be in 0..=1000".into());
         }
+        let mut unique_prefixes = std::collections::BTreeSet::new();
         for prefix in &self.allowed_read_prefixes {
             if !is_safe_relative_path(prefix) {
                 return Err(format!("invalid read prefix: {prefix}"));
+            }
+            if !unique_prefixes.insert(prefix.as_str()) {
+                return Err(format!("duplicate read prefix: {prefix}"));
             }
         }
         Ok(())
@@ -618,6 +626,13 @@ impl ReadOnlySkillRuntime {
             );
             return result;
         }
+        if invocation.principal_id.trim().is_empty() || invocation.principal_id.len() > 256 {
+            reject(
+                &mut result,
+                "host-resolved principal ID must be non-empty and at most 256 bytes".into(),
+            );
+            return result;
+        }
         if let Err(error) = skill.recipe.validate() {
             reject(&mut result, error.to_string());
             return result;
@@ -705,7 +720,10 @@ impl ReadOnlySkillRuntime {
                 result.receipt.error = Some("attested environment manifest changed during invocation".into());
                 return result;
             }
-            if step_invocation.principal_id != invocation.principal_id {
+            if step_invocation.principal_id.trim().is_empty()
+                || step_invocation.principal_id.len() > 256
+                || step_invocation.principal_id != invocation.principal_id
+            {
                 result.receipt.steps.push(rejected_step(
                     step_index,
                     "read_file",
@@ -1657,6 +1675,23 @@ mod tests {
         assert_ne!(first.recipe_digest().unwrap(), changed.recipe_digest().unwrap());
         changed.purpose.push_str(" changed");
         assert_ne!(first.recipe_digest().unwrap(), changed.recipe_digest().unwrap());
+    }
+
+    #[test]
+    fn read_grant_rejects_excessive_and_duplicate_prefixes() {
+        let mut too_many = grant();
+        too_many.allowed_read_prefixes = (0..=MAX_SKILL_READ_PREFIXES)
+            .map(|index| format!("inputs/{index}"))
+            .collect();
+        assert!(too_many.validate().is_err());
+
+        let mut duplicate = grant();
+        duplicate.allowed_read_prefixes = vec!["inputs".into(), "inputs".into()];
+        assert!(duplicate.validate().is_err());
+
+        let mut oversized_scope = grant();
+        oversized_scope.scope_id = "x".repeat(257);
+        assert!(oversized_scope.validate().is_err());
     }
 
     #[test]
