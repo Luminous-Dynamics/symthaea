@@ -7,6 +7,13 @@ on:
       - "research/melothaea-resource-frontier-v0-1/**"
       - "benchmarks/mel/schemas/mel-hear-021-vector-resource-frontier-v0-1.schema.json"
       - ".github/workflows/mel-hear-021-vector-resource-frontier.yml"
+  push:
+    branches:
+      - "research/mel-hear-021-vector-resource-frontier-v0-1-20261218"
+    paths:
+      - "research/melothaea-resource-frontier-v0-1/**"
+      - "benchmarks/mel/schemas/mel-hear-021-vector-resource-frontier-v0-1.schema.json"
+      - ".github/workflows/mel-hear-021-vector-resource-frontier.yml"
   workflow_dispatch:
 
 permissions:
