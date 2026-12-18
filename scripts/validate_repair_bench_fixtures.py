@@ -71,9 +71,7 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
         if target in incoming:
             incoming[target].add(source)
 
-    def require_declared_inputs(
-        collection: str, field: str, kind: str
-    ) -> None:
+    def require_declared_inputs(collection: str, field: str) -> None:
         for item in baseline[collection]:
             node_id = item["id"]
             declared = item.get(field)
@@ -105,9 +103,9 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
             f"{node_id} incoming artifact edge differs from artifact_id",
         )
 
-    require_declared_inputs("analysis_nodes", "input_observations", "analysis")
-    require_declared_inputs("claims", "depends_on", "claim")
-    require_declared_inputs("decisions", "depends_on", "decision")
+    require_declared_inputs("analysis_nodes", "input_observations")
+    require_declared_inputs("claims", "depends_on")
+    require_declared_inputs("decisions", "depends_on")
 
     # The provenance graph must be acyclic. Use DFS colors to identify cycles.
     color: dict[str, int] = {node_id: 0 for node_id in adjacency}
