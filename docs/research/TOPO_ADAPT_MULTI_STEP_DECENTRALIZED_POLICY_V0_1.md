@@ -43,6 +43,25 @@ The following works change the algorithmic comparison set:
 
 Do not claim novelty for decentralized policies, delayed-sharing information states, policy trees, finite-state controllers, common-information methods, or learned sparse communication. The testable contribution is an independently verifiable graph-control contract for the *joint* local-history, message-delivery, disturbance and resource semantics, together with a viability-specific synthesis/verification separation.
 
+### Additional direct comparators identified in the 18 December 2026 audit
+
+5. Hudák et al., *Finite-State Controllers for (Hidden-Model) POMDPs using Deep Reinforcement Learning*, AAMAS 2026, [arXiv:2602.08734](https://arxiv.org/abs/2602.08734). Lexpop trains recurrent neural policies, extracts finite-state controllers, evaluates those controllers formally, and iterates against worst-case hidden POMDP models. This is a strong synthesis/robust-model comparator. It is a single-agent POMDP controller unless extended; its hidden-model robustness does not itself solve decentralized local-history compatibility or message receipts.
+6. Galesloot et al., *Pessimistic Iterative Planning with RNNs for Robust POMDPs*, ECAI 2025 proceedings published online in 2026, [DOI 10.3233/FAIA251391](https://doi.org/10.3233/FAIA251391). PIP/rFSCNet alternates pessimistic uncertainty-model selection and FSC optimization. This is a direct comparator for model uncertainty and worst-case policy performance, but it uses uncertainty sets over probabilistic transition/observation functions and is not the same as an all-outcomes adversarial decentralized communication game.
+7. Soudijani and Dimitrova, *Synthesis of Communication Policies for Multi-Agent Systems Robust to Communication Restrictions* (2025), [arXiv:2505.13311](https://arxiv.org/abs/2505.13311). This is a particularly direct communication baseline: it synthesizes communication and joint-action policies together under restrictions on the number of agents allowed to exchange information. Their formulation assumes communicating agents exchange full current state information and uses an explicit information-exchange cost. TOPO-ADAPT must compare against this family, not claim first joint action/communication policy synthesis. The proposed distinction is executable per-agent local-history semantics, actual time-bounded delivery/receipt evidence, protected resource reserves, and exact robust continuation labels.
+8. Chakraborty et al., *Synthesizing POMDP Policies: Sampling Meets Model-checking via Learning* (2026), [arXiv:2605.14440](https://arxiv.org/abs/2605.14440). Cplus combines sampling-based action queries, automata/FSC learning and model checking as a counterexample/equivalence oracle, with a relative-completeness condition for regular policies. This is an important hybrid synthesis architecture. Its probabilistic threshold-safety estimand must remain distinct from our finite adversarial-support viability labels.
+
+The resulting synthesis tournament should therefore include:
+- exact local-policy enumeration on tiny games (ground-truth oracle);
+- a bounded FSC/policy-graph search;
+- Lexpop-style neural candidate generation followed by FSC extraction;
+- PIP/rFSCNet-style worst-case model selection and FSC optimization, where uncertainty semantics are matched;
+- Cplus-style sampling/automata-learning plus exact counterexample checking;
+- Soudijani–Dimitrova joint communication/action policy synthesis;
+- approximate multi-agent A* / clustered-history policy search;
+- DGSDC-style learned sparse directed communication.
+
+These are not interchangeable algorithms. Report whether each baseline solves expected reward, reach-avoid probability, robust expected return over probability uncertainty sets, or exact all-disturbance viability. A comparison is valid only after the task, information, timing, action and cost semantics have been aligned.
+
 ## 4. Finite game model
 
 For horizon (H), define a finite model with:
