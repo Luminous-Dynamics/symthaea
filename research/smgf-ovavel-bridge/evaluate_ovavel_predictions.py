@@ -16,6 +16,8 @@ from typing import Any
 
 from audit_ovavel_manifest import (
     DATASET_ID,
+    PINNED_META_GIT_BLOB_SHA1,
+    PINNED_ANNOTATION_GIT_BLOB_SHA1,
     git_blob_sha1,
     parse_mask,
     parse_metadata,
@@ -178,7 +180,6 @@ def _evaluate_split(
     split: str,
     rows: list[dict[str, Any]],
     predictions: dict[str, dict[str, Any]],
-    class_type_by_name: dict[str, str],
     threshold: float,
 ) -> dict[str, Any]:
     tp, fp, fn, tn, exact_masks = _segment_counts(rows, predictions, threshold)
@@ -186,7 +187,6 @@ def _evaluate_split(
 
     clip_tp = clip_fp = clip_fn = clip_tn = 0
     false_foreground_zero_mask_clips = zero_mask_clips = 0
-    class_rows: dict[str, list[bool]] = defaultdict(list)
     class_type_correct: dict[str, list[bool]] = defaultdict(list)
     target_ranks: list[int] = []
     target_margins: list[float] = []
@@ -225,7 +225,6 @@ def _evaluate_split(
 
         target_ranks.append(rank)
         target_margins.append(margin)
-        class_rows[label].append(correct)
         class_type_correct[row["cls_type"]].append(correct)
         per_class_correct[label] += int(correct)
         per_class_total[label] += 1
@@ -296,6 +295,7 @@ def evaluate_predictions(
     splits: list[str] | None = None,
     threshold: float | None = None,
     tune_on_validation: bool = False,
+    enforce_snapshot: bool = True,
 ) -> dict[str, Any]:
     if threshold is not None and tune_on_validation:
         raise ValueError("provide a fixed threshold or tune_on_validation, not both")
@@ -309,6 +309,11 @@ def evaluate_predictions(
     meta_sha = git_blob_sha1(metadata_bytes)
     annotation_sha = git_blob_sha1(annotation_bytes)
     source = {"metadata_csv": meta_sha, "annotation_json": annotation_sha}
+    if enforce_snapshot and source != {
+        "metadata_csv": PINNED_META_GIT_BLOB_SHA1,
+        "annotation_json": PINNED_ANNOTATION_GIT_BLOB_SHA1,
+    }:
+        raise ValueError("supplied manifests do not match the pinned OV-AVEL snapshot")
     rows = parse_metadata(metadata_bytes)
     annotations = json.loads(annotation_bytes.decode("utf-8"))
     class_type_by_name: dict[str, str] = {}
@@ -358,7 +363,7 @@ def evaluate_predictions(
 
     assert threshold is not None
     reports = {
-        split: _evaluate_split(split, by_split[split], predictions, class_type_by_name, threshold)
+        split: _evaluate_split(split, by_split[split], predictions, threshold)
         for split in selected_splits
     }
     return {
@@ -390,6 +395,10 @@ def main() -> int:
     parser.add_argument("--splits", nargs="+", choices=sorted(VALID_SPLITS), default=["val", "test"])
     parser.add_argument("--threshold", type=float)
     parser.add_argument("--tune-on-validation", action="store_true")
+    parser.add_argument(
+        "--allow-unpinned-snapshot", action="store_true",
+        help="permit test/alternate manifests that do not match the reviewed upstream Git blob pins",
+    )
     parser.add_argument("--out", type=Path)
     args = parser.parse_args()
     result = evaluate_predictions(
@@ -399,6 +408,7 @@ def main() -> int:
         splits=args.splits,
         threshold=args.threshold,
         tune_on_validation=args.tune_on_validation,
+        enforce_snapshot=not args.allow_unpinned_snapshot,
     )
     encoded = json.dumps(result, indent=2, sort_keys=True) + "\n"
     if args.out:
