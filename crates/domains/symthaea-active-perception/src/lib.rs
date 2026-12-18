@@ -424,7 +424,9 @@ mod tests {
                 max_model_calls: 4,
                 max_privacy_exposure: 1.0,
                 minimum_information_gain_bits: 0.1,
+                minimum_decision_loss_reduction: 0.05,
             },
+            objective: SelectionObjective::InformationGain,
             weights: ObservationCostWeights {
                 latency: 1.0,
                 bytes: 1.0,
@@ -439,6 +441,7 @@ mod tests {
             id: id.to_string(),
             modality,
             expected_information_gain_bits: gain,
+            expected_decision_loss_reduction: Some((gain / 10.0).min(1.0)),
             expected_latency_ms: 100.0,
             observation_bytes: 100_000,
             model_calls: 0,
@@ -464,6 +467,54 @@ mod tests {
         assert_eq!(report.selected.unwrap().candidate_id, "atspi");
         assert_eq!(report.rejected[0].candidate_id, "vlm");
         assert_eq!(report.rejected[0].reason, RejectionReason::LowerUtility);
+    }
+
+    #[test]
+    fn decision_loss_objective_can_override_entropy_greedy_choice() {
+        let mut expensive_vlm = candidate("vlm", ObservationModality::VisionLanguageModel, 1.0);
+        expensive_vlm.expected_latency_ms = 250.0;
+        expensive_vlm.observation_bytes = 1_000_000;
+        expensive_vlm.model_calls = 1;
+        expensive_vlm.expected_decision_loss_reduction = Some(0.8);
+
+        let mut cheap_accessibility =
+            candidate("atspi", ObservationModality::AccessibilityTree, 1.5);
+        cheap_accessibility.expected_latency_ms = 100.0;
+        cheap_accessibility.observation_bytes = 100_000;
+        cheap_accessibility.expected_decision_loss_reduction = Some(0.2);
+
+        let information_report =
+            select_next_observation(&[expensive_vlm.clone(), cheap_accessibility.clone()], policy())
+                .unwrap();
+        assert_eq!(information_report.selected.unwrap().candidate_id, "atspi");
+
+        let mut risk_policy = policy();
+        risk_policy.objective = SelectionObjective::DecisionLossReduction;
+        let decision_report =
+            select_next_observation(&[expensive_vlm, cheap_accessibility], risk_policy).unwrap();
+        let selected = decision_report.selected.unwrap();
+        assert_eq!(selected.candidate_id, "vlm");
+        assert_eq!(selected.objective, SelectionObjective::DecisionLossReduction);
+        assert_eq!(selected.expected_information_gain_bits, 1.0);
+        assert_eq!(selected.expected_decision_loss_reduction, Some(0.8));
+        assert_eq!(selected.predicted_objective_value, 0.8);
+    }
+
+    #[test]
+    fn decision_loss_objective_requires_a_normalized_loss_estimate() {
+        let mut missing = candidate(
+            "missing-loss",
+            ObservationModality::AccessibilityTree,
+            1.0,
+        );
+        missing.expected_decision_loss_reduction = None;
+        let mut risk_policy = policy();
+        risk_policy.objective = SelectionObjective::DecisionLossReduction;
+
+        assert_eq!(
+            select_next_observation(&[missing], risk_policy),
+            Err(PolicyError::InvalidCandidate)
+        );
     }
 
     #[test]
