@@ -652,3 +652,19 @@ These are preliminary screening results, not a false-alarm proof or a
 production drift guarantee. Underlying guarantee requires stationary
 conditionally-iid transition draws and correct row-family allocation. The
 monitor is now wired into CI for independent reproduction.
+
+## 36. Occupancy-weighted joint-law TV composition
+
+Added \`scripts/verify_occupancy_weighted_tv_composition.py\` and
+\`OCCUPANCY_WEIGHTED_TV_COMPOSITION.md\`, with a 5,000-case exact-rational CI
+property oracle. The bound weights local row TV by the reference probability
+of entering that stage. An explicit rare-reach fixture gives exact composed
+TV 0.0465, weighted bound 0.106, and unweighted bound 0.65. An unreachable
+high-error stage contributes zero to actual TV and zero to the weighted
+bound, while the uniform bound pays 1.
+
+The result improves conservatism in staged cases but does not establish a new
+general occupancy bound; prior model-based RL work already uses occupancy-
+weighted transition error. General branching hierarchies require a verified
+state-conditioned reference occupancy upper bound, not the current scalar
+stage product.
