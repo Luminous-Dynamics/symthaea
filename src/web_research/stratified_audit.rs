@@ -140,10 +140,7 @@ impl std::fmt::Display for StratifiedAuditError {
                 population_size,
             } => write!(
                 formatter,
-                concat!(
-                    "invalid audit quota {sample_size} for stratum {stratum_id} ",
-                    "with population {population_size}"
-                )
+                "invalid audit quota {sample_size} for stratum {stratum_id} with population {population_size}"
             ),
         }
     }
