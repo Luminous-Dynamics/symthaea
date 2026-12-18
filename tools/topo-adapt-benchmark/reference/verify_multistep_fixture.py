@@ -29,6 +29,7 @@ def _require(condition: bool, message: str) -> None:
 def _policy_input_valid(fixture: dict[str, Any], protocol: dict[str, Any]) -> tuple[bool, str | None]:
     contract = fixture["policy_input_contract"]
     forbidden = set(contract["forbidden_policy_fields"])
+    forbidden_sources = set(contract.get("forbidden_sources", []))
     policies = protocol["local_policy"]
     for agent_id, policy in policies.items():
         bad = sorted(forbidden.intersection(policy.keys()))
@@ -43,6 +44,8 @@ def _policy_input_valid(fixture: dict[str, Any], protocol: dict[str, Any]) -> tu
             for history_key in table:
                 _require(isinstance(history_key, str) and history_key,
                          f"{agent_id}.{table_name} has an empty/non-string history key")
+                if any(source in history_key for source in forbidden_sources):
+                    return False, "forbidden_policy_input:evaluator_only_world_id"
     return True, None
 
 
@@ -105,6 +108,11 @@ def evaluate_protocol(fixture: dict[str, Any], protocol: dict[str, Any]) -> dict
         for trace in delivery_traces:
             events = trace.get("events", [])
             _require(isinstance(events, list), "delivery trace events must be a list")
+            if message is None:
+                _require(not events, f"unmatched_delivery_event_without_sender_message:trace={trace['id']}")
+            else:
+                _require(all(e.get("message_id") == message_id for e in events),
+                         f"delivery_event_for_unselected_message:trace={trace['id']}")
             matching = [e for e in events if message is not None and e.get("message_id") == message_id]
             _require(len(matching) <= 1,
                      f"multiple_events_for_message:{message_id}:trace={trace['id']}")
@@ -120,9 +128,12 @@ def evaluate_protocol(fixture: dict[str, Any], protocol: dict[str, Any]) -> dict
                     event = matching[0]
                     _require(event.get("status") in ALLOWED_DELIVERY,
                              f"unknown_delivery_status:{event.get('status')}")
+                    if event.get("status") == "delivered":
+                        _require(event.get("delivery_time_units") is not None
+                                 and event["delivery_time_units"] >= 0,
+                                 f"delivered_event_missing_valid_timestamp:{message_id}")
                     delivered_on_time = (
                         event.get("status") == "delivered"
-                        and event.get("delivery_time_units") is not None
                         and event["delivery_time_units"] <= deadline
                     )
                     if delivered_on_time:
