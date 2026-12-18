@@ -64,6 +64,56 @@ class QueryDirectedPolicyTests(unittest.TestCase):
         self.assertEqual(candidates["robust-source-separation"]["worst_case_ambiguity_reduction"], 0)
         self.assertEqual(candidates["robust-direct-pitch-probe"]["worst_case_ambiguity_reduction"], 1)
 
+    def test_robust_action_must_cover_every_admissible_hypothesis(self) -> None:
+        case = copy.deepcopy(self.by_id["robust-query-misalignment"])
+        case["actions"][0]["outcomes"][-1]["compatible_hypothesis_ids"].remove("h8")
+        action = case["actions"][0]
+        action["outcome_model_sha256"] = policy.digest({
+            "history_sha256": action["history_sha256"],
+            "outcomes": action["outcomes"],
+            "calibration": action["calibration"],
+        })
+        with self.assertRaisesRegex(ValueError, "does not cover every admissible hypothesis"):
+            policy.evaluate_case(case)
+
+    def test_robust_action_rejects_unknown_hypothesis_ids(self) -> None:
+        case = copy.deepcopy(self.by_id["robust-query-misalignment"])
+        case["actions"][0]["outcomes"][0]["compatible_hypothesis_ids"].append("not-admissible")
+        action = case["actions"][0]
+        action["outcome_model_sha256"] = policy.digest({
+            "history_sha256": action["history_sha256"],
+            "outcomes": action["outcomes"],
+            "calibration": action["calibration"],
+        })
+        with self.assertRaisesRegex(ValueError, "refers outside current admissible set"):
+            policy.evaluate_case(case)
+
+    def test_action_audio_and_query_bindings_are_mandatory(self) -> None:
+        case = copy.deepcopy(self.by_id["query-misalignment"])
+        case["actions"][1]["query_id"] = "different-query"
+        result = policy.evaluate_case(case)
+        candidate = next(c for c in result["candidates"] if c["action_id"] == "direct-pitch-probe")
+        self.assertFalse(candidate["eligible"])
+        self.assertIn("query_mismatch", candidate["rejection_reasons"])
+
+        case = copy.deepcopy(self.by_id["query-misalignment"])
+        case["actions"][1]["input_audio_sha256"] = "0" * 64
+        case["actions"][1]["outcome_model_sha256"] = policy.digest({
+            "history_sha256": case["actions"][1]["history_sha256"],
+            "outcomes": case["actions"][1]["outcomes"],
+            "calibration": case["actions"][1]["calibration"],
+        })
+        result = policy.evaluate_case(case)
+        candidate = next(c for c in result["candidates"] if c["action_id"] == "direct-pitch-probe")
+        self.assertFalse(candidate["eligible"])
+        self.assertIn("evidence_or_model_class_mismatch", candidate["rejection_reasons"])
+
+    def test_duplicate_action_ids_rejected(self) -> None:
+        case = copy.deepcopy(self.by_id["query-misalignment"])
+        case["actions"][1]["action_id"] = case["actions"][0]["action_id"]
+        with self.assertRaisesRegex(ValueError, "invalid or duplicate action_id"):
+            policy.evaluate_case(case)
+
     def test_already_identified_query_spends_no_measurement_budget(self) -> None:
         result = policy.evaluate_case(copy.deepcopy(self.by_id["already-identified"]))
         self.assertEqual(result["policy_status"], "already_identified")
