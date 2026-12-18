@@ -115,6 +115,7 @@ fn process_stub(
         grid_row: request.grid_row,
         grid_col: request.grid_col,
         source: request.source.clone(),
+        timestamp_origin: request.timestamp_origin,
         source_frame_id: request.frame_id,
         source_timestamp_us: request.timestamp_us,
         processing_time_us: elapsed.as_micros() as u64,
@@ -335,6 +336,7 @@ mod real {
                 grid_row: request.grid_row,
                 grid_col: request.grid_col,
                 source: request.source.clone(),
+                timestamp_origin: request.timestamp_origin,
                 source_frame_id: request.frame_id,
                 source_timestamp_us: request.timestamp_us,
                 processing_time_us: elapsed.as_micros() as u64,
@@ -377,6 +379,7 @@ mod tests {
             grid_col: 3,
             surprise_value: 0.8,
             source: CaptureSourceIdentity::new("ventral-test-source", 3).unwrap(),
+            timestamp_origin: CaptureTimestampOrigin::AdapterIngressMonotonic,
             frame_id: 100,
             timestamp_us: 50_000,
             velocity: [0.0, 0.0],
@@ -399,6 +402,10 @@ mod tests {
         assert_eq!(result.source_frame_id, 100);
         assert_eq!(result.source.source_id, "ventral-test-source");
         assert_eq!(result.source.source_epoch, 3);
+        assert_eq!(
+            result.timestamp_origin,
+            CaptureTimestampOrigin::AdapterIngressMonotonic
+        );
     }
 
     #[test]
