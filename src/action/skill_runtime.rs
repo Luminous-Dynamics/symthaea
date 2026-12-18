@@ -926,7 +926,7 @@ impl ReadOnlySkillRuntime {
                 .max_total_output_bytes
                 .saturating_sub(total_output_bytes);
             let step_byte_limit = grant.max_file_bytes.min(remaining_bytes);
-            let opened = match sandbox.open_skill_read(&relative_path) {
+            let mut opened = match sandbox.open_skill_read(&relative_path) {
                 Ok(file) => file,
                 Err(error) => {
                     let message = error.to_string();
