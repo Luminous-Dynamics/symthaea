@@ -122,5 +122,18 @@
     "artifact hashes pin exact bytes but do not prove factual truth",
     "no upstream services are executed by this owner-pin file",
     "public cases are synthetic, not a blind certification set"
-  ]
+  ],
+  "synthetic_interval_trace": {
+    "path": "docs/research/pv-bess-e2e/synthetic-24h-intervals-v0.1.csv",
+    "blob_sha": "0045e5a1679cf813b9081253a4f596f8f2c0f627",
+    "raw_sha256": "869612515949c19370d7b0b12e400ad1919629196e760c23ab0b931ed4285aca",
+    "intervals": 24,
+    "interval_minutes": 60,
+    "time_basis": "UTC_interval_start_half_open",
+    "synthetic": true,
+    "expected_audit": "PASS_INTERVAL_ENERGY_AND_SOC_AUDIT",
+    "max_identity_residual_mwh": 1.0000036354540498e-9,
+    "tolerance_mwh": 1e-8,
+    "claim_limit": "interval arithmetic and sequential SoC only; not meter authenticity, physical model, POC rights or underwriting"
+  }
 }
