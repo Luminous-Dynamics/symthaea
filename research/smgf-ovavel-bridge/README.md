@@ -51,3 +51,75 @@ Run tests:
 The manifest audit was run against the upstream metadata and annotation files on 2026-12-18. Results: 24,800 rows and annotation keys; 0 missing/extra IDs; 0 category mismatches; 0 invalid masks; 6,019 all-zero ten-segment masks; 153,403 positive segments. Source blobs: metadata `2c95b9487190043a221a22b40da05619cda26a7c`; annotation JSON `ee32fec3cb056444c738143da02e84f23c02ecee`.
 
 This receipt verifies metadata integrity only. No media were downloaded, no model was run, and no claims are made about SMGF performance.
+
+
+## Prediction evaluation harness
+
+\`evaluate_ovavel_predictions.py\` scores a frozen prediction bundle against the pinned metadata and annotation files. It does not download media or run inference.
+
+### Prediction bundle
+
+The JSON document must contain:
+
+- \`schema_version: 1\` and \`dataset_id: "OV-AVEBench"\`;
+- \`source_git_blob_sha1\` copied from the manifest audit receipt (\`metadata_csv\` and \`annotation_json\`);
+- \`model\` with non-empty \`name\`, \`version\`, and a 64-character hexadecimal \`checkpoint_sha256\`;
+- \`candidate_vocab\`, exactly the complete class vocabulary in the pinned metadata;
+- \`predictions\`, one row for every requested validation/test video, with a unique \`video_id\`, exactly ten \`segment_scores\` in [0, 1], and \`class_scores\` for every class in the vocabulary.
+
+Example of one prediction row:
+
+~~~json
+{
+  "video_id": "VIDEO_ID_FROM_METADATA",
+  "segment_scores": [0.02, 0.07, 0.91, 0.84, 0.12, 0.04, 0.03, 0.02, 0.01, 0.01],
+  "class_scores": {
+    "class name from dataset": 2.15,
+    "another class name from dataset": -0.21
+  }
+}
+~~~
+
+Segment scores are bounded ranking/confidence scores; do not call them calibrated probabilities without a separate calibration study. Class scores may be logits or other finite ranking scores and are not interpreted as probabilities. Candidate class names must be exact metadata labels.
+
+### Run
+
+Use a fixed threshold chosen before test evaluation:
+
+~~~bash
+python3 research/smgf-ovavel-bridge/evaluate_ovavel_predictions.py \
+  --metadata /data/OV-AVEL/meta_anno_files/ovave_dataset_meta.csv \
+  --annotations /data/OV-AVEL/meta_anno_files/released_ovavel_dataset_anno.json \
+  --predictions /data/ovavel-run/predictions.json \
+  --splits val test \
+  --threshold 0.5 \
+  --out /tmp/ovavel-results.json
+~~~
+
+Or explicitly select the segment threshold on validation and apply that same threshold to validation and test:
+
+~~~bash
+python3 research/smgf-ovavel-bridge/evaluate_ovavel_predictions.py \
+  --metadata /data/OV-AVEL/meta_anno_files/ovave_dataset_meta.csv \
+  --annotations /data/OV-AVEL/meta_anno_files/released_ovavel_dataset_anno.json \
+  --predictions /data/ovavel-run/predictions.json \
+  --splits val test \
+  --tune-on-validation \
+  --out /tmp/ovavel-results.json
+~~~
+
+The default requires the exact reviewed metadata and annotation Git blob pins. \`--allow-unpinned-snapshot\` exists for controlled tests and deliberately reviewed alternate snapshots; it must not be used for a claimed result on the pinned benchmark.
+
+### Reported metrics
+
+The evaluator reports segment-level micro precision/recall/F1 and exact ten-segment-mask accuracy; clip-level foreground-presence precision/recall/F1; false-foreground rate on all-zero masks; and class top-1, macro per-class top-1, close/seen and open/unseen top-1, target rank, and target-minus-strongest-rival margin. Class retrieval is evaluated only on videos with at least one annotated foreground segment; all-zero masks are not treated as negative examples for every class.
+
+Threshold tuning uses only validation masks. A test-score perturbation control verifies that changing test predictions cannot change the selected threshold. The evaluator refuses training-split scoring, incomplete or extra prediction IDs, non-finite scores, missing candidate classes, and mismatched source-manifest digests.
+
+Run evaluator tests:
+
+~~~bash
+python3 -m unittest research/smgf-ovavel-bridge/test_evaluate_ovavel_predictions.py -v
+~~~
+
+Local validation: 18/18 synthetic evaluator tests passed. The evaluator source and test source were checked against their published Git blob IDs. These tests establish contract behavior only; no OV-AVEBench model predictions or media were evaluated.
