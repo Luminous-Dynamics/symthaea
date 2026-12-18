@@ -336,6 +336,16 @@ pub struct SetwiseAestheticMetrics {
     pub top_and_bottom_pass_3: Option<f64>,
     /// Fraction with the same predicted endpoint pair in all presentations.
     pub top_and_bottom_order_consistency: Option<f64>,
+    /// Mean normalized display position of predicted best minus 0.5.
+    /// Zero is position-neutral; negative values indicate earlier-position bias.
+    pub top1_best_position_bias: Option<f64>,
+    /// Mean normalized display position of predicted worst minus 0.5.
+    /// Zero is position-neutral; positive values indicate later-position bias.
+    pub bottom1_worst_position_bias: Option<f64>,
+    /// Best-endpoint position bias for TopAndBottom1 tasks.
+    pub top_and_bottom_best_position_bias: Option<f64>,
+    /// Worst-endpoint position bias for TopAndBottom1 tasks.
+    pub top_and_bottom_worst_position_bias: Option<f64>,
 }
 
 /// Invalid inputs fail closed; predictions are never silently dropped/repaired.
@@ -801,16 +811,20 @@ pub fn score_setwise_aesthetics(
     let mut top1_hits = 0usize;
     let mut top1_pass_tasks = 0usize;
     let mut top1_consistent_tasks = 0usize;
+    let mut top1_position_bias_sum = 0.0;
     let mut bottom1_tasks = 0usize;
     let mut bottom1_responses = 0usize;
     let mut bottom1_hits = 0usize;
     let mut bottom1_pass_tasks = 0usize;
     let mut bottom1_consistent_tasks = 0usize;
+    let mut bottom1_position_bias_sum = 0.0;
     let mut tb_tasks = 0usize;
     let mut tb_responses = 0usize;
     let mut tb_joint_hits = 0usize;
     let mut tb_pass_tasks = 0usize;
     let mut tb_consistent_tasks = 0usize;
+    let mut tb_best_position_bias_sum = 0.0;
+    let mut tb_worst_position_bias_sum = 0.0;
 
     for task in tasks {
         let slots = predictions_by_task
@@ -857,6 +871,12 @@ pub fn score_setwise_aesthetics(
                         });
                     }
                     let hit = accepted_best.contains(best.as_str());
+                    top1_position_bias_sum += normalized_display_position_bias(
+                        best,
+                        &prediction.shown_candidate_ids,
+                        &task.task_id,
+                        prediction.permutation_index,
+                    )?;
                     top1_responses += 1;
                     if hit {
                         top1_hits += 1;
@@ -883,6 +903,12 @@ pub fn score_setwise_aesthetics(
                         });
                     }
                     let hit = accepted_worst.contains(worst.as_str());
+                    bottom1_position_bias_sum += normalized_display_position_bias(
+                        worst,
+                        &prediction.shown_candidate_ids,
+                        &task.task_id,
+                        prediction.permutation_index,
+                    )?;
                     bottom1_responses += 1;
                     if hit {
                         bottom1_hits += 1;
@@ -921,6 +947,18 @@ pub fn score_setwise_aesthetics(
                     }
                     let joint_hit = accepted_best.contains(best.as_str())
                         && accepted_worst.contains(worst.as_str());
+                    tb_best_position_bias_sum += normalized_display_position_bias(
+                        best,
+                        &prediction.shown_candidate_ids,
+                        &task.task_id,
+                        prediction.permutation_index,
+                    )?;
+                    tb_worst_position_bias_sum += normalized_display_position_bias(
+                        worst,
+                        &prediction.shown_candidate_ids,
+                        &task.task_id,
+                        prediction.permutation_index,
+                    )?;
                     tb_responses += 1;
                     if joint_hit {
                         tb_joint_hits += 1;
@@ -1017,7 +1055,60 @@ pub fn score_setwise_aesthetics(
         } else {
             None
         },
+        top1_best_position_bias: if top1_responses > 0 {
+            Some(top1_position_bias_sum / top1_responses as f64)
+        } else {
+            None
+        },
+        bottom1_worst_position_bias: if bottom1_responses > 0 {
+            Some(bottom1_position_bias_sum / bottom1_responses as f64)
+        } else {
+            None
+        },
+        top_and_bottom_best_position_bias: if tb_responses > 0 {
+            Some(tb_best_position_bias_sum / tb_responses as f64)
+        } else {
+            None
+        },
+        top_and_bottom_worst_position_bias: if tb_responses > 0 {
+            Some(tb_worst_position_bias_sum / tb_responses as f64)
+        } else {
+            None
+        },
     })
+}
+
+/// Return selected item's normalized display position centered at zero.
+///
+/// Position is normalized to [0, 1] across the displayed candidate list and
+/// shifted by 0.5. A position-independent selector has expected bias 0;
+/// negative means earlier positions are favoured and positive means later
+/// positions are favoured. The presentation validator guarantees membership,
+/// but this helper still returns a typed error instead of panicking.
+fn normalized_display_position_bias(
+    candidate_id: &str,
+    shown_candidate_ids: &[String],
+    task_id: &str,
+    permutation_index: u8,
+) -> Result<f64, SetwiseAestheticError> {
+    let position = shown_candidate_ids
+        .iter()
+        .position(|shown_id| shown_id == candidate_id)
+        .ok_or_else(|| SetwiseAestheticError::CandidateMissingFromPresentation {
+            task_id: task_id.to_owned(),
+            permutation_index,
+            candidate_id: candidate_id.to_owned(),
+        })?;
+    let last_index = shown_candidate_ids.len().saturating_sub(1);
+    if last_index == 0 {
+        return Err(SetwiseAestheticError::WrongCandidateCount {
+            task_id: task_id.to_owned(),
+            permutation_index,
+            expected: 2,
+            actual: shown_candidate_ids.len(),
+        });
+    }
+    Ok(position as f64 / last_index as f64 - 0.5)
 }
 
 fn validate_consensus_ids(
@@ -1322,6 +1413,63 @@ t,pick_best,b,2,false,false\n";
                 .unwrap();
         assert_eq!(metrics.top_and_bottom_ap_at_1, Some(1.0));
         assert_eq!(metrics.top_and_bottom_pass_3, Some(1.0));
+    }
+
+    #[test]
+    fn normalized_position_bias_exposes_first_and_last_choice_shortcuts() {
+        let mut top_task = task(SetwiseEvaluationMode::Top1);
+        top_task.task_id = "top".to_owned();
+        let mut bottom_task = task(SetwiseEvaluationMode::Bottom1);
+        bottom_task.task_id = "bottom".to_owned();
+        let mut combined_task = task(SetwiseEvaluationMode::TopAndBottom1);
+        combined_task.task_id = "combined".to_owned();
+
+        let orders = [
+            ["a", "b", "c", "d"],
+            ["d", "c", "b", "a"],
+            ["c", "a", "d", "b"],
+        ];
+        let mut predictions = Vec::new();
+        for (index, order) in orders.iter().enumerate() {
+            let mut top = prediction(index as u8, order, Some(order[0]), None);
+            top.task_id = "top".to_owned();
+            predictions.push(top);
+
+            let mut bottom = prediction(index as u8, order, None, Some(order[3]));
+            bottom.task_id = "bottom".to_owned();
+            predictions.push(bottom);
+
+            let mut combined =
+                prediction(index as u8, order, Some(order[0]), Some(order[3]));
+            combined.task_id = "combined".to_owned();
+            predictions.push(combined);
+        }
+
+        let metrics = score_setwise_aesthetics(
+            &[top_task, bottom_task, combined_task],
+            &predictions,
+        )
+        .unwrap();
+        assert_eq!(metrics.top1_best_position_bias, Some(-0.5));
+        assert_eq!(metrics.bottom1_worst_position_bias, Some(0.5));
+        assert_eq!(metrics.top_and_bottom_best_position_bias, Some(-0.5));
+        assert_eq!(metrics.top_and_bottom_worst_position_bias, Some(0.5));
+    }
+
+    #[test]
+    fn position_bias_is_undefined_for_task_modes_not_present() {
+        let predictions = vec![
+            prediction(0, &["a", "b", "c", "d"], Some("b"), None),
+            prediction(1, &["d", "c", "b", "a"], Some("b"), None),
+            prediction(2, &["c", "a", "d", "b"], Some("b"), None),
+        ];
+        let metrics =
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions)
+                .unwrap();
+        assert_eq!(metrics.top1_best_position_bias, Some(0.0));
+        assert_eq!(metrics.bottom1_worst_position_bias, None);
+        assert_eq!(metrics.top_and_bottom_best_position_bias, None);
+        assert_eq!(metrics.top_and_bottom_worst_position_bias, None);
     }
 
     #[test]
