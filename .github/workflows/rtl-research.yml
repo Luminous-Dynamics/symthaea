@@ -139,6 +139,18 @@ jobs:
       - name: Verify Dirichlet-mixture categorical confidence sequence
         run: python research/recursive-trace-lab/scripts/verify_multinomial_confidence_sequence.py --out /tmp/rtl-multinomial-cs-results.json
 
+      - name: Self-test paired decision-value confidence-sequence benchmark
+        run: python research/recursive-trace-lab/scripts/decision_value_confidence_sequence_benchmark.py --self-test
+
+      - name: Run paired decision-value confidence-sequence benchmark
+        run: python research/recursive-trace-lab/scripts/decision_value_confidence_sequence_benchmark.py --replicates 300 --out /tmp/rtl-decision-value-cs-results.json
+
+      - name: Upload paired decision-value confidence-sequence results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-decision-value-cs-results
+          path: /tmp/rtl-decision-value-cs-results.json
+
       - name: Upload multinomial confidence-sequence results
         uses: actions/upload-artifact@v4
         with:
