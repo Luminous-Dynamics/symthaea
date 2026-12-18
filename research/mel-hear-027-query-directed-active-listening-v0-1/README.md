@@ -4,6 +4,8 @@ This evaluator chooses the next measurement for a particular musical question. I
 
 The dependency on MEL-HEAR-026 is intentional: the policy consumes its finite hypothesis class and query-specific identified set, so it does not silently redefine which explanations are admissible.
 
+The broader competitive context, current research baselines, fairness controls and proposed performance gates are documented in [the Melothaea field comparison and benchmark programme](../../../../docs/research/MELOTHAEA_FIELD_COMPARISON_AND_BENCHMARK_PROGRAM_2026-12-18.md).
+
 ## The central test
 
 A synthetic recording has eight admissible explanations. Four contain a 440 Hz pitch event and four do not. Two candidate measurements are available:
