@@ -1246,8 +1246,8 @@ mod tests {
         assert_eq!(report.claims_with_complete_lineage, 1);
         assert_eq!(report.claims[0].ancestor_node_count, 3);
         assert_eq!(report.claims[0].source_observation_count, 1);
-        assert_eq!(report.claims[0].root_observation_ids, vec!["screen-1"]);
-        assert_eq!(report.claims[0].distinct_source_families, vec!["pixels"]);
+        assert_eq!(report.claims[0].root_observation_ids, vec!["screen-1".to_string()]);
+        assert_eq!(report.claims[0].distinct_source_families, vec!["pixels".to_string()]);
     }
 
     #[test]
@@ -1286,7 +1286,7 @@ mod tests {
         let report = evidence_graph_report(&nodes).unwrap();
         let claim = &report.claims[0];
         assert_eq!(claim.source_observation_count, 2);
-        assert_eq!(claim.distinct_source_families, vec!["accessibility", "pixels"]);
+        assert_eq!(claim.distinct_source_families, vec!["accessibility".to_string(), "pixels".to_string()]);
         assert!(claim.provenance_complete);
     }
 
@@ -1312,7 +1312,7 @@ mod tests {
         let report = evidence_graph_report(&nodes).unwrap();
         assert_eq!(report.claims_with_incomplete_lineage, 1);
         assert_eq!(report.lineage_completeness_rate, Some(0.0));
-        assert_eq!(report.claims[0].opaque_input_ids, vec!["opaque-1"]);
+        assert_eq!(report.claims[0].opaque_input_ids, vec!["opaque-1".to_string()]);
         assert!(!report.claims[0].provenance_complete);
     }
 
