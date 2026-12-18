@@ -60,8 +60,9 @@ The skill-runtime branch now removes that execution path for qualified skill rea
 
 **Remaining qualification work:**
 
-1. Add adversarial rename/race tests; qualify custom `SandboxRoot::at` root ownership/immutability and the host-side input namespace.
-2. Test all supported Linux architectures and kernels; verify `ENOSYS`, `EINVAL`, `EAGAIN`, symlink, magic-link, and mount-boundary behavior. No weaker fallback is permitted.
+1. Add adversarial rename/race tests; qualify custom `SandboxRoot::at` root ownership/immutability and the production read-only input namespace.
+2. Test the production `verify_input_snapshot_entry` adapter against unlisted paths, mismatched bytes, wrong inode/device, link creation/removal, snapshot-manifest drift and invalid host verification receipts.
+3. Test all supported Linux architectures and kernels; verify `ENOSYS`, `EINVAL`, `EAGAIN`, symlink, magic-link, and mount-boundary behavior. No weaker fallback is permitted.
 3. Add file-object/input-snapshot identity to receipts. A pinned descriptor and byte digest improve provenance but do not prove the dataset was immutable or independently attested. Qualify the hard-link threat explicitly: `openat2` path-resolution flags do not distinguish an in-root hard link from the same inode named elsewhere on the filesystem. Use a trusted immutable input namespace or independently verified inode allowlist.
 4. Keep the generic `SimpleExecutor` pathname-based read out of this skill path; do not generalize this protection to other executor callers without separate migration and tests.
 5. Execute the new Rust tests and path-policy compatibility suite before treating this gate as closed.
@@ -288,7 +289,7 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection and environment-manifest-drift tests are authored but unexecuted.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection, environment-manifest drift, input-snapshot-manifest drift and unlisted-input rejection tests are authored but unexecuted.
 - Step receipts carry opened-object size and, on Unix, device/inode/link count/UID/mode/mtime. Files with link count other than one are rejected and opened metadata is compared before/after reading. A hard link created and removed during the read, or content changes that evade metadata changes, remain possible without host-enforced immutable/read-only input custody; the host must compare opened identity/content digest against an immutable input snapshot or allowlist.
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
 - The run receipt carries the host-resolved environment-manifest SHA-256 and a distinct immutable input-snapshot manifest SHA-256; either digest changing between steps rejects the later step.
