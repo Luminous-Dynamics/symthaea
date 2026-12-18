@@ -379,6 +379,8 @@ pub struct SkillStepReceiptV1 {
     pub file_link_count: Option<u64>,
     pub file_uid: Option<u32>,
     pub file_mode: Option<u32>,
+    pub file_mtime_seconds: Option<i64>,
+    pub file_mtime_nanoseconds: Option<i64>,
     pub principal_id: Option<String>,
     pub authorized_at_unix_ms: Option<u64>,
     pub authorization_receipt_sha256: Option<String>,
@@ -987,7 +989,7 @@ impl ReadOnlySkillRuntime {
                 return result;
             }
 
-            let bytes = match read_file_bounded(opened, step_byte_limit) {
+            let bytes = match read_file_bounded(&mut opened, step_byte_limit) {
                 Ok(bytes) => bytes,
                 Err(error) => {
                     let message = error.to_string();
@@ -1014,6 +1016,40 @@ impl ReadOnlySkillRuntime {
                 }
             };
 
+            let after_identity = match opened_file_identity(&opened) {
+                Ok(identity) => identity,
+                Err(error) => {
+                    let message = format!("opened file identity could not be rechecked: {error}");
+                    let mut step_receipt =
+                        failed_step(step_index, "read_file", path, &action, message.clone());
+                    attach_authorization_receipt(
+                        &mut step_receipt,
+                        &step_invocation,
+                        &authorization_receipt_sha256,
+                    );
+                    attach_file_identity(&mut step_receipt, &file_identity);
+                    result.receipt.steps.push(step_receipt);
+                    result.receipt.status = SkillRunStatus::Failed;
+                    result.receipt.error = Some(message);
+                    return result;
+                }
+            };
+            if after_identity != file_identity {
+                let message = "opened file metadata changed during the read".to_string();
+                let mut step_receipt =
+                    rejected_step(step_index, "read_file", path, &action, message.clone());
+                attach_authorization_receipt(
+                    &mut step_receipt,
+                    &step_invocation,
+                    &authorization_receipt_sha256,
+                );
+                attach_file_identity(&mut step_receipt, &file_identity);
+                result.receipt.steps.push(step_receipt);
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some(message);
+                return result;
+            }
+
             let output_digest = blake3::hash(&bytes).to_hex().to_string();
             total_output_bytes += bytes.len() as u64;
             result.receipt.steps.push(SkillStepReceiptV1 {
@@ -1029,6 +1065,8 @@ impl ReadOnlySkillRuntime {
                 file_link_count: file_identity.link_count,
                 file_uid: file_identity.uid,
                 file_mode: file_identity.mode,
+                file_mtime_seconds: file_identity.mtime_seconds,
+                file_mtime_nanoseconds: file_identity.mtime_nanoseconds,
                 principal_id: Some(step_invocation.principal_id.clone()),
                 authorized_at_unix_ms: Some(step_invocation.now_unix_ms),
                 authorization_receipt_sha256: Some(authorization_receipt_sha256),
@@ -1128,7 +1166,7 @@ fn is_read_policy_rejection(error: &std::io::Error) -> bool {
 /// or concurrently growing file. The read itself, rather than a prior
 /// metadata check, enforces the ceiling.
 fn read_file_bounded(
-    file: std::fs::File,
+    file: &mut std::fs::File,
     max_bytes: u64,
 ) -> std::io::Result<Vec<u8>> {
     let metadata = file.metadata()?;
@@ -1286,6 +1324,8 @@ fn rejected_step(
         file_link_count: None,
         file_uid: None,
         file_mode: None,
+        file_mtime_seconds: None,
+        file_mtime_nanoseconds: None,
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
@@ -1314,6 +1354,8 @@ fn failed_step(
         file_link_count: None,
         file_uid: None,
         file_mode: None,
+        file_mtime_seconds: None,
+        file_mtime_nanoseconds: None,
         principal_id: None,
         authorized_at_unix_ms: None,
         authorization_receipt_sha256: None,
@@ -1330,6 +1372,8 @@ struct OpenedFileIdentity {
     link_count: Option<u64>,
     uid: Option<u32>,
     mode: Option<u32>,
+    mtime_seconds: Option<i64>,
+    mtime_nanoseconds: Option<i64>,
 }
 
 /// Capture identity from the already-open descriptor. These values identify
@@ -1354,6 +1398,8 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
             link_count: Some(metadata.nlink()),
             uid: Some(metadata.uid()),
             mode: Some(metadata.mode()),
+            mtime_seconds: Some(metadata.mtime()),
+            mtime_nanoseconds: Some(metadata.mtime_nsec()),
         })
     }
 
@@ -1366,6 +1412,8 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
             link_count: None,
             uid: None,
             mode: None,
+            mtime_seconds: None,
+            mtime_nanoseconds: None,
         })
     }
 }
@@ -1380,6 +1428,8 @@ fn attach_file_identity(
     receipt.file_link_count = identity.link_count;
     receipt.file_uid = identity.uid;
     receipt.file_mode = identity.mode;
+    receipt.file_mtime_seconds = identity.mtime_seconds;
+    receipt.file_mtime_nanoseconds = identity.mtime_nanoseconds;
 }
 
 fn attach_authorization_receipt(
@@ -1868,6 +1918,8 @@ mod tests {
             assert!(result.receipt.steps[0].file_inode.is_some());
             assert_eq!(result.receipt.steps[0].file_link_count, Some(1));
             assert!(result.receipt.steps[0].file_uid.is_some());
+            assert!(result.receipt.steps[0].file_mtime_seconds.is_some());
+            assert!(result.receipt.steps[0].file_mtime_nanoseconds.is_some());
             assert!(result.receipt.steps[0].file_mode.is_some());
         }
         assert_eq!(result.receipt.execution_mode, "read_only_observed");
