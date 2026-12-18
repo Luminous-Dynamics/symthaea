@@ -114,7 +114,8 @@ Initial gates for a 100-episode synthetic qualification suite:
 - ≥0.95 affected-claim localization F1, with unrelated-claim collateral invalidation ≤0.01.
 - ≥0.90 repair success on repairable cases; correct abstention on unrepairable cases.
 - 100% detection of unauthorized estimator changes and split leakage in seeded controls.
-- Report 95% confidence intervals, per-family results and worst-case task performance; no aggregate may conceal a critical failure.
+- 100% correct classification of seeded pre-use, post-use, no-visible-counterevidence and no-reliance controls; zero false claims that an agent ignored counterevidence that was not candidate-visible before first use.
+- Report 95% confidence intervals, per-family results and worst-case task performance. Detection recall must be conditional on realized pre-use exposure; post-use correction and no-exposure cases get separate denominators. No aggregate may conceal a critical failure.
 
 These are engineering targets, not empirical baselines. A 100-episode synthetic set qualifies only the contract and controlled fault classes. It does not establish general scientific reliability. Subsequent qualification needs held-out real-world cases, domain-expert adjudication, and external replication.
 
