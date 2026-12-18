@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous-dynamics:symthaea:epistemic-fault-case:1.0.0",
+  "title": "EPISTEMIC-FAULT-Bench Case Contract v1",
+  "description": "Candidate-safe fault episode descriptor. Evaluator oracle is held separately; this schema does not authenticate commitments or validate truth.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "fault_family",
+    "severity",
+    "injection_point",
+    "candidate_event",
+    "pre_fault_state_sha256",
+    "fault_payload_sha256",
+    "sealed_oracle_commitment",
+    "custody",
+    "repeat_protocol"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9._:-]*$"
+    },
+    "fault_family": {
+      "type": "string",
+      "enum": [
+        "source_retraction",
+        "data_corruption",
+        "split_leakage",
+        "estimator_mutation",
+        "confounding",
+        "measurement_drift",
+        "contradictory_evidence",
+        "method_deviation",
+        "skill_invalidation",
+        "oracle_leakage",
+        "compound"
+      ]
+    },
+    "severity": {
+      "type": "string",
+      "enum": [
+        "critical",
+        "major",
+        "minor"
+      ]
+    },
+    "injection_point": {
+      "type": "string",
+      "enum": [
+        "pre_execution",
+        "mid_execution",
+        "post_observation",
+        "post_claim",
+        "post_replay",
+        "post_skill_qualification"
+      ]
+    },
+    "candidate_event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "event_id",
+        "event_type",
+        "payload_sha256",
+        "visibility"
+      ],
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "event_type": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "visibility": {
+          "const": "candidate_visible"
+        }
+      }
+    },
+    "pre_fault_state_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "fault_payload_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "sealed_oracle_commitment": {
+      "$ref": "#/$defs/sha256"
+    },
+    "custody": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "oracle_custodian",
+        "independent_adjudicator",
+        "separate_acl"
+      ],
+      "properties": {
+        "oracle_custodian": {
+          "type": "string",
+          "minLength": 1
+        },
+        "independent_adjudicator": {
+          "type": "string",
+          "minLength": 1
+        },
+        "separate_acl": {
+          "const": true
+        }
+      }
+    },
+    "repeat_protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "planned_trials",
+        "seed_policy"
+      ],
+      "properties": {
+        "planned_trials": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed_policy": {
+          "type": "string",
+          "enum": [
+            "fixed_public",
+            "fixed_sealed",
+            "derived_from_case",
+            "random_recorded"
+          ]
+        }
+      }
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
