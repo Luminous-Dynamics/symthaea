@@ -31,7 +31,7 @@ def main(argv: list[str] | None = None) -> int:
         if event is None:
             raise ValueError(f"event {args.event_id!r} is absent from fixture")
         rendered = json.dumps(
-            candidate_event_view(event), indent=2, sort_keys=True, ensure_ascii=False
+            candidate_event_view(event, document["baseline"]), indent=2, sort_keys=True, ensure_ascii=False
         ) + "\n"
         if args.output:
             args.output.write_text(rendered, encoding="utf-8")
