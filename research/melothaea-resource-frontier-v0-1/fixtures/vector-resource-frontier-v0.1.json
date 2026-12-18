@@ -1,0 +1,106 @@
+{
+  "hard_limits": {
+    "wall_time_ms": 50,
+    "cpu_time_ms": 100,
+    "peak_memory_bytes": 4096,
+    "gpu_memory_bytes": 2048,
+    "energy_mj": null,
+    "human_review_ms": 120
+  },
+  "pareto_dimensions": [
+    "wall_time_ms", "cpu_time_ms", "peak_memory_bytes",
+    "gpu_memory_bytes", "human_review_ms"
+  ],
+  "policies": [
+    {
+      "policy_id": "balanced",
+      "path_enumeration_complete": true,
+      "terminal_paths": [
+        {
+          "path_id": "balanced-a", "probability": 0.6, "terminal_risk": 0.15,
+          "attempts": [{
+            "attempt_id": "balanced-attempt-a", "action_id": "context-window",
+            "disposition": "completed",
+            "receipt_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "resource_use": {
+              "wall_time_ms": 20, "cpu_time_ms": 40, "peak_memory_bytes": 1024,
+              "gpu_memory_bytes": 512, "energy_mj": null, "human_review_ms": 80
+            }
+          }]
+        },
+        {
+          "path_id": "balanced-b", "probability": 0.4, "terminal_risk": 0.25,
+          "attempts": [{
+            "attempt_id": "balanced-attempt-b", "action_id": "context-window-plus-review",
+            "disposition": "completed",
+            "receipt_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            "resource_use": {
+              "wall_time_ms": 30, "cpu_time_ms": 65, "peak_memory_bytes": 2048,
+              "gpu_memory_bytes": 1024, "energy_mj": null, "human_review_ms": 120
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "policy_id": "lean",
+      "path_enumeration_complete": true,
+      "terminal_paths": [
+        {
+          "path_id": "lean-a", "probability": 0.5, "terminal_risk": 0.3,
+          "attempts": [{
+            "attempt_id": "lean-attempt-a", "action_id": "short-window",
+            "disposition": "completed",
+            "receipt_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+            "resource_use": {
+              "wall_time_ms": 10, "cpu_time_ms": 20, "peak_memory_bytes": 512,
+              "gpu_memory_bytes": 256, "energy_mj": null, "human_review_ms": 0
+            }
+          }]
+        },
+        {
+          "path_id": "lean-b", "probability": 0.5, "terminal_risk": 0.3,
+          "attempts": [{
+            "attempt_id": "lean-attempt-b", "action_id": "short-window",
+            "disposition": "completed",
+            "receipt_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+            "resource_use": {
+              "wall_time_ms": 15, "cpu_time_ms": 30, "peak_memory_bytes": 512,
+              "gpu_memory_bytes": 256, "energy_mj": null, "human_review_ms": 0
+            }
+          }]
+        }
+      ]
+    },
+    {
+      "policy_id": "low-risk-high-gpu-memory",
+      "path_enumeration_complete": true,
+      "terminal_paths": [
+        {
+          "path_id": "high-gpu-a", "probability": 0.6, "terminal_risk": 0.1,
+          "attempts": [{
+            "attempt_id": "high-gpu-attempt-a", "action_id": "expensive-separator",
+            "disposition": "completed",
+            "receipt_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+            "resource_use": {
+              "wall_time_ms": 20, "cpu_time_ms": 40, "peak_memory_bytes": 2048,
+              "gpu_memory_bytes": 4096, "energy_mj": null, "human_review_ms": 5
+            }
+          }]
+        },
+        {
+          "path_id": "high-gpu-b", "probability": 0.4, "terminal_risk": 0.2,
+          "attempts": [{
+            "attempt_id": "high-gpu-attempt-b", "action_id": "expensive-separator",
+            "disposition": "completed",
+            "receipt_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+            "resource_use": {
+              "wall_time_ms": 25, "cpu_time_ms": 50, "peak_memory_bytes": 2048,
+              "gpu_memory_bytes": 4096, "energy_mj": null, "human_review_ms": 5
+            }
+          }]
+        }
+      ]
+    }
+  ]
+}
