@@ -20,7 +20,11 @@
       "original_value": "major",
       "transformed_value": "major",
       "expected_relation": "invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "semitones": 5,
+        "transform_algorithm": "pitch_shift_v1"
+      }
     },
     {
       "case_id": "root-pitch-class-transposition",
@@ -44,6 +48,10 @@
         "kind": "modulo_add",
         "delta": 5,
         "modulus": 12
+      },
+      "transform_parameters": {
+        "semitones": 5,
+        "transform_algorithm": "pitch_shift_v1"
       }
     },
     {
@@ -67,6 +75,10 @@
       "expected_mapping": {
         "kind": "add_integer",
         "delta": 5
+      },
+      "transform_parameters": {
+        "semitones": 5,
+        "transform_algorithm": "pitch_shift_v1"
       }
     },
     {
@@ -87,7 +99,11 @@
       "original_value": "C4,E4,G4",
       "transformed_value": "C4,E4,G4",
       "expected_relation": "invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "rate_multiplier_numerator": 3,
+        "rate_multiplier_denominator": 2
+      }
     },
     {
       "case_id": "bpm-tempo-scale",
@@ -111,6 +127,10 @@
         "kind": "multiply_integer_ratio",
         "numerator": 3,
         "denominator": 2
+      },
+      "transform_parameters": {
+        "rate_multiplier_numerator": 3,
+        "rate_multiplier_denominator": 2
       }
     },
     {
@@ -131,7 +151,13 @@
       "original_value": true,
       "transformed_value": true,
       "expected_relation": "invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "channel_permutation": [
+          1,
+          0
+        ]
+      }
     },
     {
       "case_id": "source-side-channel-swap",
@@ -157,6 +183,12 @@
           "left": "right",
           "right": "left"
         }
+      },
+      "transform_parameters": {
+        "channel_permutation": [
+          1,
+          0
+        ]
       }
     },
     {
@@ -177,7 +209,11 @@
       "original_value": "C-major",
       "transformed_value": "Csus4",
       "expected_relation": "non_invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "voice": "middle_voice",
+        "semitones": 1
+      }
     },
     {
       "case_id": "pitch-presence-safe-gain",
@@ -197,7 +233,12 @@
       "original_value": true,
       "transformed_value": true,
       "expected_relation": "invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "gain_db": 6,
+        "clipped_fraction": 0,
+        "minimum_masking_margin_db": 12
+      }
     },
     {
       "case_id": "fine-pitch-hard-clipping",
@@ -217,7 +258,11 @@
       "original_value": null,
       "transformed_value": null,
       "expected_relation": null,
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "clipped_fraction": 0.12,
+        "peak_exceedance_ratio": 0.08
+      }
     },
     {
       "case_id": "pitch-identity-masked-noise",
@@ -237,7 +282,11 @@
       "original_value": null,
       "transformed_value": null,
       "expected_relation": null,
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "snr_db": -10,
+        "reference_consensus": false
+      }
     },
     {
       "case_id": "pitch-presence-sham",
@@ -257,7 +306,10 @@
       "original_value": true,
       "transformed_value": true,
       "expected_relation": "invariant",
-      "expected_mapping": null
+      "expected_mapping": null,
+      "transform_parameters": {
+        "edit_applied": false
+      }
     }
   ],
   "predictions": [
