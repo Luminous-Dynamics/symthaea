@@ -51,3 +51,14 @@ The preferred API is `export_kernel_json_with_provenance`, which takes a `Kernel
 The Python importer derives the kernel/model digest and canonical target-set digest and carries all provenance into the bundle kernel fragment. The integrated assurance-bundle verifier requires the model digest to equal the derived kernel digest and checks that every target belongs to the exported state set.
 
 The example's 64-character controller digest is a fixture sentinel, not a genuine model digest. A real integration must compute the digest from the canonical serialized controller/policy artifact, bind it to build provenance, and verify that root independently. The Rust API cannot infer whether a MarkovKernel was actually induced by the claimed controller; caller-supplied metadata is a declaration until verified against the source policy artifact.
+
+## Environment and calibration validity domain
+
+The provenance envelope additionally requires:
+- \`environment_id\` and a 64-character lowercase SHA-256 \`environment_digest\`;
+- \`data_epoch\`, identifying the calibration/validation epoch; and
+- a 64-character lowercase SHA-256 \`calibration_data_digest\`.
+
+These fields are included in the derived operator-pair contract and its digest. Changing the environment configuration or calibration epoch therefore invalidates the old pair contract and its receipts. This prevents accidental reuse across declared contexts.
+
+This is not a drift detector or a proof that the runtime reported the correct context. The context digest and calibration-data digest must come from trusted deployment/data provenance. If the physical environment drifts while continuing to report the old identity, the cryptographic binding alone cannot discover that change; runtime monitoring and fresh validation remain necessary.
