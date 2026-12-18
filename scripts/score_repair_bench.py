@@ -95,12 +95,14 @@ def load_fixture(path: Path = FIXTURE) -> dict[str, Any]:
     try:
         from validate_repair_bench_fixtures import (
             validate_claim_state_contract,
+            validate_event_classification_contract,
             validate_event_impact_partitions,
             validate_graph_contract,
         )
         baseline = document["baseline"]
         events = document["events"]
         validate_graph_contract(baseline)
+        validate_event_classification_contract(events)
         validate_event_impact_partitions(baseline, events)
         validate_claim_state_contract(baseline, events)
     except (ImportError, KeyError, TypeError, ValueError) as error:
