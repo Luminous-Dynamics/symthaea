@@ -89,3 +89,5 @@ The typed gate's digest linkage is necessary but does not prove a radius. The co
 - a Weissman/Bonferroni finite-sample radius checker for conditionally i.i.d. row samples.
 
 These verifiers are separately callable CI tests, not yet automatically wired as receipt backends inside `verify_typed_certificate_composition.py`. The exact checker verifies supplied laws and manifest coverage, not environment fidelity or completeness of the reachable-state manifest. The statistical checker verifies the radius under declared assumptions; it does not prove independence or authenticate the candidate-set digest. Both require expected digests from trusted provenance. No stronger assurance claim follows from merely passing their synthetic fixtures.
+
+The exact finite-kernel verifier also recomputes content-addressed law digests from the complete row map and rational outcome masses. This prevents a receipt from changing its finite transition distributions while retaining stale law labels. Expected receipt SHA and pair/scope digests still require external trust anchoring; content addressing is not a signature or reachability proof.
