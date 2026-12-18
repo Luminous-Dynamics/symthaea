@@ -107,12 +107,14 @@ def summarize_costs(receipts: list[dict[str, Any]]) -> tuple[dict[str, Any], lis
     errors: list[str] = []
     for key in COST_KEYS:
         buckets: dict[str, list[float]] = {status: [] for status in COST_STATUSES}
+        counts: Counter[str] = Counter()
         units: set[str] = set()
         for receipt in receipts:
             metric = receipt.get("cost_ledger", {}).get(key, {})
             status = metric.get("status")
             if status not in buckets:
                 continue
+            counts[status] += 1
             if status in ("measured", "estimated"):
                 value = metric.get("value")
                 if isinstance(value, (int, float)):
@@ -125,17 +127,17 @@ def summarize_costs(receipts: list[dict[str, Any]]) -> tuple[dict[str, Any], lis
         summary["metrics"][key] = {
             "unit": next(iter(units)) if len(units) == 1 else None,
             "measured": {
-                "count": len(buckets["measured"]),
+                "count": counts["measured"],
                 "total": sum(buckets["measured"]) if buckets["measured"] else None,
                 "mean": sum(buckets["measured"]) / len(buckets["measured"]) if buckets["measured"] else None,
             },
             "estimated": {
-                "count": len(buckets["estimated"]),
+                "count": counts["estimated"],
                 "total": sum(buckets["estimated"]) if buckets["estimated"] else None,
                 "mean": sum(buckets["estimated"]) / len(buckets["estimated"]) if buckets["estimated"] else None,
             },
-            "unavailable_count": len(buckets["unavailable"]),
-            "not_applicable_count": len(buckets["not_applicable"]),
+            "unavailable_count": counts["unavailable"],
+            "not_applicable_count": counts["not_applicable"],
         }
     return summary, errors
 
