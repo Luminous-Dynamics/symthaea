@@ -24,7 +24,7 @@ A generic same/different judgment collapses these cases and can reward the wrong
 | Stereo channel swap | Mixture pitch presence | Invariant |
 | Stereo channel swap | Source side | Equivariant: left maps to right and right to left |
 | Single-voice alteration | Chord quality | Non-invariant: C-major changes to Csus4 |
-| Gain increase below clipping/masking boundary | Pitch presence | Invariant, conditional on explicit valid-domain bounds |
+| Gain increase below clipping/masking boundary | Pitch presence | Invariant only under the fixture's explicit +6 dB, zero-clipping, and ≥12 dB masking-margin contract |
 | Hard clipping | Fine pitch identity | Out of domain; do not demand a false invariant claim |
 | Material masked by noise / missing reference | Pitch identity | Not estimable |
 | Sham/no-op | Pitch presence | Invariant |
@@ -40,7 +40,7 @@ Every case and prediction binds:
 - query-semantics SHA-256;
 - exact half-open sample support.
 
-The evaluator checks that prediction references match the committed case. Digests bind declared identifiers/bytes; without trusted signatures or independent transform execution they do not prove origin, authorization, or physical correctness.
+The evaluator checks that prediction references match the committed case. A prediction with a mismatched audio digest, transform receipt, query semantics digest, or sample support receives no query-value or relation credit. Digests bind declared identifiers/bytes; without trusted signatures or independent transform execution they do not prove origin, authorization, or physical correctness.
 
 ## Scoring
 
