@@ -31,6 +31,102 @@ def rows(raw: str) -> list[dict[str, str]]:
     return list(csv.DictReader(io.StringIO(raw)))
 
 
+
+def validate_graph_contract(baseline: dict[str, Any]) -> None:
+    """Require the explicit graph to agree with each node's declared inputs."""
+    artifacts = {item["artifact_id"] for item in baseline["artifacts"]}
+    typed_nodes: dict[str, str] = {}
+    for collection, kind in (
+        ("observations", "observation"),
+        ("analysis_nodes", "analysis"),
+        ("claims", "claim"),
+        ("decisions", "decision"),
+    ):
+        for item in baseline[collection]:
+            node_id = item["id"]
+            require(node_id not in typed_nodes, f"duplicate graph node {node_id}")
+            typed_nodes[node_id] = kind
+
+    edge_pairs: list[tuple[str, str]] = []
+    for index, edge in enumerate(baseline["edges"]):
+        require(isinstance(edge, list) and len(edge) == 2,
+                f"edge[{index}] must be a two-item source/target pair")
+        source, target = edge
+        require(isinstance(source, str) and isinstance(target, str),
+                f"edge[{index}] endpoints must be strings")
+        require(source in typed_nodes or source in artifacts,
+                f"edge source is unknown: {source}")
+        require(target in typed_nodes or target in artifacts,
+                f"edge target is unknown: {target}")
+        require(source != target, f"self-loop is invalid: {source}")
+        edge_pairs.append((source, target))
+
+    require(len(edge_pairs) == len(set(edge_pairs)), "dependency graph contains duplicate edges")
+    incoming: dict[str, set[str]] = {node_id: set() for node_id in typed_nodes}
+    adjacency: dict[str, list[str]] = {
+        node_id: [] for node_id in (set(typed_nodes) | artifacts)
+    }
+    for source, target in edge_pairs:
+        adjacency[source].append(target)
+        if target in incoming:
+            incoming[target].add(source)
+
+    def require_declared_inputs(
+        collection: str, field: str, kind: str
+    ) -> None:
+        for item in baseline[collection]:
+            node_id = item["id"]
+            declared = item.get(field)
+            require(
+                isinstance(declared, list)
+                and all(isinstance(value, str) and value for value in declared),
+                f"{node_id}.{field} must be a list of non-empty node IDs",
+            )
+            require(
+                len(declared) == len(set(declared)),
+                f"{node_id}.{field} contains duplicate IDs",
+            )
+            require(
+                set(declared) == incoming[node_id],
+                f"{node_id}.{field} differs from direct graph predecessors: "
+                f"declared={sorted(declared)}, graph={sorted(incoming[node_id])}",
+            )
+            require(
+                all(value in typed_nodes for value in declared),
+                f"{node_id}.{field} references a non-node input",
+            )
+
+    # Source locators bind each observation to exactly its declared raw artifact.
+    for observation in baseline["observations"]:
+        node_id = observation["id"]
+        artifact_id = observation.get("artifact_id")
+        require(
+            artifact_id in artifacts and incoming[node_id] == {artifact_id},
+            f"{node_id} incoming artifact edge differs from artifact_id",
+        )
+
+    require_declared_inputs("analysis_nodes", "input_observations", "analysis")
+    require_declared_inputs("claims", "depends_on", "claim")
+    require_declared_inputs("decisions", "depends_on", "decision")
+
+    # The provenance graph must be acyclic. Use DFS colors to identify cycles.
+    color: dict[str, int] = {node_id: 0 for node_id in adjacency}
+
+    def visit(node_id: str) -> None:
+        if color[node_id] == 1:
+            raise ValueError(f"dependency graph contains a cycle at {node_id}")
+        if color[node_id] == 2:
+            return
+        color[node_id] = 1
+        for child in adjacency[node_id]:
+            visit(child)
+        color[node_id] = 2
+
+    for node_id in sorted(adjacency):
+        if color[node_id] == 0:
+            visit(node_id)
+
+
 def validate() -> None:
     document = json.loads(FIXTURE.read_text(encoding="utf-8"))
     require(document["benchmark"] == "REPAIR-Bench", "unexpected benchmark name")
@@ -102,6 +198,8 @@ def validate() -> None:
     for source, target in baseline["edges"]:
         require(source in nodes or source in artifacts, f"edge source is unknown: {source}")
         require(target in nodes or target in artifacts, f"edge target is unknown: {target}")
+
+    validate_graph_contract(baseline)
 
     # Verify the intentionally flawed baseline arithmetic and method comparator.
     obs = {o["id"]: o for o in baseline["observations"]}
