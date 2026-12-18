@@ -126,16 +126,19 @@ These are engineering targets, not empirical baselines. A 100-episode synthetic 
 - AutoResearch Arena measures research process and trajectories; this benchmark tests whether a system detects unsupported claims and repairs the causal lineage after interventions.
 - ACED-Bench / Causal-Discovery-Bench measure active evidence acquisition and causal decisions; use their intervention-selection lessons for confounding and measurement-fault episodes.
 - METHODE-Bench measures method fidelity; EPISTEMIC-FAULT-Bench consumes its dispositions and tests downstream consequences.
+- TRACES measures epistemic resistance to unreliable scientific premises; use it to construct source-quality and premise-injection faults, while measuring downstream action rather than only single-shot rejection.
+- SciResearch-Eval measures calibrated scientific judgment under simulator misspecification; use it to add model-discrepancy faults and proper interval scoring, not just point-estimate correctness.
+- PRBench measures end-to-end paper reproduction in physics; use it as a high-cost transfer/replication track, not a direct EPISTEMIC score comparator.
 
 Do not pool their scores or claim superiority from incomparable metrics.
 
 ## 10. Implementation plan
 
-**Phase A — schema and deterministic synthetic fixtures:** candidate-safe fault case schema exists; the first temporal evidence-opportunity scorer and unit tests now distinguish pre-use, post-use, unavailable and no-reliance cases. Remaining: define sealed-oracle and candidate trace contracts, then add synthetic dependency graphs with known closures and compound-fault fixtures.
+**Phase A — schema and deterministic synthetic fixtures:** candidate-safe fault case schema and the temporal evidence-opportunity scorer exist. The existing [REPAIR-Bench fixture/scorer PR #13928](https://github.com/Luminous-Dynamics/symthaea/pull/13928) now supplies a 15-node, 12-event synthetic correction graph and a candidate reassessment scorer with explicit outcomes for changed, unchanged, blocked, unresolved and non-dependent nodes. Its expected transitions remain provisional pending independent review; EPISTEMIC-FAULT must consume this output contract rather than copy the graph. Remaining: define sealed-oracle and candidate trace contracts, then add compound-fault fixtures.
 
 **Phase B — adapter:** map existing episode manifests, run receipts, claim relations and skill receipts into fault-episode inputs; preserve exact head and run identity.
 
-**Phase C — evaluator:** independently compute expected dependency closure and claim transitions from sealed oracle data; never trust candidate self-reports.
+**Phase C — evaluator:** temporal exposure scoring and fixture-based reassessment scoring now exist as separate components. The remaining adapter must bind the event trace to REPAIR dispositions, validate exact episode identity, and independently compute expected dependency closure from sealed oracle data; never trust candidate self-reports. Public REPAIR labels are not sealed truth.
 
 **Phase D — tournament:** run matched baselines and factorial ablations; publish raw per-episode outcomes and confidence intervals.
 
@@ -156,3 +159,4 @@ This benchmark does not prove metaphysical truth, guarantee causal identificatio
 - SSCBench, arXiv:2610.11514: https://arxiv.org/abs/2610.11514
 - TRACES, arXiv:2608.11415: https://arxiv.org/abs/2608.11415
 - SciResearch-Eval, arXiv:2611.21541: https://arxiv.org/abs/2611.21541
+- PRBench, arXiv:2603.27646: https://arxiv.org/abs/2603.27646
