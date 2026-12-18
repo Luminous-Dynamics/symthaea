@@ -1,0 +1,1380 @@
+{
+  "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
+  "description": "Three-agent, two-observation-class-per-agent finite robust policy-profile fixture.",
+  "agents": [
+    "A",
+    "B",
+    "C"
+  ],
+  "actions": {
+    "A": [
+      "hold",
+      "repair"
+    ],
+    "B": [
+      "hold",
+      "repair"
+    ],
+    "C": [
+      "hold",
+      "repair"
+    ]
+  },
+  "observation_fields": {
+    "A": "a_signal",
+    "B": "b_signal",
+    "C": "c_signal"
+  },
+  "budget": {
+    "initial_resource_units": 12,
+    "minimum_terminal_reserve_units": 8,
+    "repair_cost_units": 2
+  },
+  "worlds": [
+    {
+      "id": "w000",
+      "observations": {
+        "A": "A0",
+        "B": "B0",
+        "C": "C0"
+      }
+    },
+    {
+      "id": "w001",
+      "observations": {
+        "A": "A0",
+        "B": "B0",
+        "C": "C1"
+      }
+    },
+    {
+      "id": "w010",
+      "observations": {
+        "A": "A0",
+        "B": "B1",
+        "C": "C0"
+      }
+    },
+    {
+      "id": "w011",
+      "observations": {
+        "A": "A0",
+        "B": "B1",
+        "C": "C1"
+      }
+    },
+    {
+      "id": "w100",
+      "observations": {
+        "A": "A1",
+        "B": "B0",
+        "C": "C0"
+      }
+    },
+    {
+      "id": "w101",
+      "observations": {
+        "A": "A1",
+        "B": "B0",
+        "C": "C1"
+      }
+    },
+    {
+      "id": "w110",
+      "observations": {
+        "A": "A1",
+        "B": "B1",
+        "C": "C0"
+      }
+    },
+    {
+      "id": "w111",
+      "observations": {
+        "A": "A1",
+        "B": "B1",
+        "C": "C1"
+      }
+    }
+  ],
+  "joint_outcomes": [
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w000_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w000_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w000_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w000_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w000_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w000_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w000_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w000",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w001_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w001_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w001_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w001_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w001_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w001_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w001_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w001",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w010_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w010_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w010_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w010_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w010_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w010_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w010_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w010",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w011_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w011_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w011_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w011_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w011_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w011_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w011_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w011",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w100_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w100_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w100_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w100_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w100_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w100_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w100_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w100",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w101_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w101_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w101_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w101_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w101_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w101_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w101_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w101",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w110_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w110_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w110_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w110_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w110_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w110_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w110_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w110",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w111_hhh",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 12,
+          "service_progress_units": 0,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "hold",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w111_hhr",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w111_hrh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "hold",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w111_hrr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w111_rhh",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 1,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "repair",
+        "B": "hold",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "w111_rhr",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "w111_rrh",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 2,
+          "failure_tag": null
+        }
+      ]
+    },
+    {
+      "world_id": "w111",
+      "actions": {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      },
+      "outcomes": [
+        {
+          "id": "triple_repair_reserve_breach",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "protected_reserve"
+        },
+        {
+          "id": "triple_repair_pressure_breach",
+          "invariant_holds": false,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 3,
+          "failure_tag": "pressure_invariant"
+        }
+      ]
+    }
+  ],
+  "fallback_policy": {
+    "A": {
+      "A0": "hold",
+      "A1": "hold"
+    },
+    "B": {
+      "B0": "hold",
+      "B1": "hold"
+    },
+    "C": {
+      "C0": "hold",
+      "C1": "hold"
+    }
+  },
+  "expected": {
+    "candidate_profile_count": 64,
+    "complete_profile_count": 64,
+    "robust_viable_profile_count": 37,
+    "rejected_profile_count": 27,
+    "observation_classes_per_agent": {
+      "A": 2,
+      "B": 2,
+      "C": 2
+    },
+    "supported_actions_by_agent": {
+      "A": [
+        "hold",
+        "repair"
+      ],
+      "B": [
+        "hold",
+        "repair"
+      ],
+      "C": [
+        "hold",
+        "repair"
+      ]
+    },
+    "supported_marginal_product_is_safe": false,
+    "unsafe_projected_joint_actions": [
+      {
+        "A": "repair",
+        "B": "repair",
+        "C": "repair"
+      }
+    ],
+    "safe_joint_action_count": 7,
+    "maximum_safe_rectangle_cardinality": 4,
+    "maximum_safe_rectangle_count": 3,
+    "maximum_safe_rectangle_coverage": 0.5714285714285714,
+    "best_decentralized_minimum_progress_units": 2,
+    "fallback_robust_viable": true,
+    "fallback_minimum_progress_units": 0,
+    "centralized_upper_bound_minimum_progress_units": 2,
+    "centralized_upper_bound_sum_worst_case_progress_units": 16,
+    "minimum_safe_rectangle_cover_count": 3,
+    "minimum_safe_rectangle_cover_solution_count": 25,
+    "minimum_safe_rectangle_cover_complete": true,
+    "minimum_safe_rectangle_cover_candidate_count": 27,
+    "minimum_safe_rectangle_cover_safe_rectangle_count": 19,
+    "minimum_safe_rectangle_cover_coverage": 1,
+    "minimum_safe_rectangle_cover_status": "COMPLETE"
+  }
+}
