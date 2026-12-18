@@ -375,6 +375,12 @@ class RepairBenchScorerTests(unittest.TestCase):
         self.assertIn("WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS", contract["event_handlings"])
         self.assertIn("NOT_DEPENDENT", contract["node_dispositions"])
         self.assertIn("REPLICATED", contract["claim_states"])
+        self.assertEqual(set(contract["node_ids"]), set(NODE_IDS))
+        self.assertEqual(
+            set(contract["claim_ids"]),
+            {item["id"] for item in BASELINE["claims"]},
+        )
+        self.assertIn("externally admitted", contract["replication_policy"])
         self.assertNotIn("expected", view["event"])
 
 if __name__ == "__main__":
