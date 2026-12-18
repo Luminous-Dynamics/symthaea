@@ -559,3 +559,21 @@ Sources:
 - https://arxiv.org/abs/2606.25797
 - https://proceedings.mlr.press/v235/ryu24a.html
 - https://proceedings.neurips.cc/paper_files/paper/2022/hash/b931c44c35ce09e942edab7003eb3daa-Abstract-Conference.html
+
+### Categorical transition-row confidence sequence baseline
+
+The new Dirichlet-mixture row CS provides optional-stopping validity for a
+fixed stationary categorical row and a fixed candidate family, with a
+conservative TV ball computed over every outcome subset. This is a transparent
+baseline only. Kueffner et al. 2026's MDP-specific confidence sequences and
+direct reachability-value CS/ValueTest remain the stronger mandatory
+comparison; their paper reports major sample reductions against
+union-bound-style online statistical model checking. Ryu-Wornell betting CS
+for bounded random vectors and robust anytime MDP learning are also required
+baselines.
+
+The useful possible hybrid is: direct MDP-value CS for sample-efficient
+deadline decisions, with RTL's typed full destination/time/NEVER law retained
+for compositional handoff, diagnosis and audit. Test whether the combined
+system has lower samples-to-decision than value CS alone without losing the
+joint-law guarantees.
