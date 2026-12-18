@@ -278,6 +278,12 @@ impl SandboxRoot {
         #[cfg(target_os = "linux")]
         let root_dir = std::fs::File::open(&canonical)
             .ok()
+            .filter(|directory| {
+                directory
+                    .metadata()
+                    .map(|metadata| metadata.is_dir())
+                    .unwrap_or(false)
+            })
             .map(std::sync::Arc::new);
         Ok(Self {
             root: canonical,
@@ -295,6 +301,12 @@ impl SandboxRoot {
         #[cfg(target_os = "linux")]
         let root_dir = std::fs::File::open(&canonical)
             .ok()
+            .filter(|directory| {
+                directory
+                    .metadata()
+                    .map(|metadata| metadata.is_dir())
+                    .unwrap_or(false)
+            })
             .map(std::sync::Arc::new);
         Ok(Self {
             root: canonical,
@@ -355,8 +367,11 @@ impl SandboxRoot {
         const RESOLVE_BENEATH: u64 = 0x08;
 
         let how = OpenHow {
-            flags: (libc::O_RDONLY | libc::O_CLOEXEC | libc::O_NOFOLLOW | libc::O_NONBLOCK)
-                as u64,
+            flags: (libc::O_RDONLY
+                | libc::O_CLOEXEC
+                | libc::O_NOFOLLOW
+                | libc::O_NONBLOCK
+                | libc::O_NOCTTY) as u64,
             mode: 0,
             resolve: RESOLVE_BENEATH
                 | RESOLVE_NO_SYMLINKS
