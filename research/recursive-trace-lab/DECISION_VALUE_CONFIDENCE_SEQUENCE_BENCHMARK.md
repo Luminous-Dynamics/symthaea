@@ -66,3 +66,13 @@ The strongest next hypothesis is a hybrid:
 The research question is whether this hybrid retains the compositional
 diagnostic value of the joint law while approaching the sample efficiency of
 direct value confidence sequences.
+
+## Change-detection and policy-comparison baselines
+
+A deployment experiment that shifts the controller/environment must also
+compare DARLING's detection-augmented non-stationary RL,
+R-BOCPD-UCRL2's multinomial MDP change-point detection, and N-SCORE's
+sequential policy comparison. The current monitor only invalidates a receipt;
+it does not select a new regime-specific policy or prove its recovery is
+optimal. Compare time to alarm, regret/recovery, Type-I error and sample
+efficiency—not merely whether the confidence sets separate.
