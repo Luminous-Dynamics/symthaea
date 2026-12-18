@@ -548,3 +548,7 @@ The current local self-tests are only small deterministic fixtures (12 exact-rec
 ### Local mutation-screening evidence (2026-12-18)
 
 A seeded 10,000-call deterministic screen exercised the local reference implementations with 2,500 generated-valid and 2,500 generated-invalid receipts per verifier. No false accepts or false rejects occurred in this screen. This is preliminary implementation testing only; the 100,000-valid plus 100,000-invalid hardening target remains unfulfilled, and expected digest trust, manifest completeness, and sampling-design assumptions still require external evidence.
+
+### Source-manifest derivation targets
+
+For finite kernels, the manifest gate must derive every source row reachable from the complete initial-state set over positive-probability support; it must reject missing/unknown state rows and malformed kernels. For the true deployed model, bind the canonical kernel digest and initial-state declaration to signed build provenance. Test state counts from 10 to 1,000,000, high-outdegree kernels, cycles, zero-probability support entries, and conservative supersets. Report p50/p95 time and memory. A pass over a caller-supplied kernel alone is not deployment attestation.
