@@ -26,7 +26,7 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary) and `f678215dda9ef870ec0f1a0043fd6ac5a0213a0f` (runtime admission clock).
+Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary), `f678215dda9ef870ec0f1a0043fd6ac5a0213a0f` (runtime admission clock), `d19d3720a550e7bd9e9c53461c681307fde466f5` (private sandbox roots), `9dc040603be7bafbcaa96f457cc7e331aeeb2e3f` (host-time qualification API), and `36592d879f5e8906558a9b68e98e937f3b3cca94` (safe session IDs).
 
 The branch now implements the first security tranche:
 
@@ -41,7 +41,7 @@ The branch now implements the first security tranche:
 - Evidence-critical recipe, dependency and policy digest serialization errors now reject the invocation rather than silently substituting empty strings.
 - New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, and grant revocation between two reads.
 
-These are authored source changes and test cases, **not verified results**. The sandbox root path itself is host-supplied at construction and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based. The `QualificationAuthority` interface is host-controlled by contract, but no production implementation is yet integrated; until then the new trust-context and revocation behavior is demonstrated only through test authorities.
+These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is now restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700` before use. This reduces cross-user pre-creation and disclosure risks. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based. The `QualificationAuthority` interface is host-controlled by contract, but no production implementation is yet integrated; until then the new trust-context and revocation behavior is demonstrated only through test authorities.
 
 This implementation reuses the kernel-resolution direction already tracked in [issue #6960](https://github.com/Luminous-Dynamics/symthaea/issues/6960); it does not create a second resolver design. Linux `openat2` resolution flags and their semantics are documented in the [Linux manual](https://man.archlinux.org/man/core/man-pages/openat2.2.en).
 
@@ -55,7 +55,7 @@ The skill-runtime branch now removes that execution path for qualified skill rea
 
 **Remaining qualification work:**
 
-1. Add adversarial rename/race tests and establish host-owned root creation/immutability as a documented precondition.
+1. Add adversarial rename/race tests; qualify custom `SandboxRoot::at` root ownership/immutability and the host-side input namespace.
 2. Test all supported Linux architectures and kernels; verify `ENOSYS`, `EINVAL`, `EAGAIN`, symlink, magic-link, and mount-boundary behavior. No weaker fallback is permitted.
 3. Add file-object/input-snapshot identity to receipts. A pinned descriptor and byte digest improve provenance but do not prove the dataset was immutable or independently attested. Qualify the hard-link threat explicitly: `openat2` path-resolution flags do not distinguish an in-root hard link from the same inode named elsewhere on the filesystem. Use a trusted immutable input namespace or independently verified inode allowlist.
 4. Keep the generic `SimpleExecutor` pathname-based read out of this skill path; do not generalize this protection to other executor callers without separate migration and tests.
@@ -248,7 +248,8 @@ As of the reviewed head:
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
 - Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission and mid-run grant-revocation tests are authored but unexecuted.
 - Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must provide an immutable, trusted input namespace or verify the opened inode against an allowlist.
-- Sandbox-root selection remains host-trusted at construction; receipts still bind the root path string rather than a root directory object/input-snapshot identity.
+- Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
+- Receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
 - Neither `qualify` nor `invoke` accepts caller-provided time. `invoke` also no longer accepts caller-provided principal, dependency pins or Phi. The host authority resolves those facts; its production adapter remains unimplemented.
 - Default `SandboxRoot::new` roots are created/reused only for the current effective UID and hardened to Unix mode `0700`; custom `SandboxRoot::at` roots remain host-trusted.
