@@ -397,7 +397,6 @@ fn estimate_action(
     current_risk: f64,
     policy: PolicyConfigV1,
 ) -> Result<ActionEstimateV1, EvsiError> {
-    let hypothesis_count = prior.hypothesis_ids.len();
     let mut expected_posterior_risk = 0.0f64;
     let mut marginal_total = 0.0f64;
     let mut outcomes = Vec::with_capacity(action.outcomes.len());
