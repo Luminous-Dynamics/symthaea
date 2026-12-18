@@ -38,7 +38,7 @@ The policy:
 
 The two objectives can select different observations. The policy's predicted decision-loss reduction must not be treated as a measured result; LEDB's independent evaluator determines realized task outcomes.
 
-The caller must ingest the observation, update beliefs, and recompute candidates before another selection. The greedy policy is intentionally transparent and is not claimed to solve the multi-dimensional knapsack problem optimally.
+The report includes the non-dominated Pareto frontier across selected-objective value, latency, bytes, model calls and privacy exposure. This makes value/cost trade-offs inspectable without treating the chosen scalar weights as universal. The selected action remains a deterministic greedy choice from the feasible set; it is not claimed to solve the multi-dimensional knapsack problem optimally. The caller must ingest the observation, update beliefs, and recompute candidates before another selection.
 
 ## Non-negotiable authority boundary
 
@@ -66,7 +66,8 @@ Use the LEDB task catalogue and `symthaea-screen-eval`:
 2. **Latency-only:** gain per latency.
 3. **Latency + bytes:** gain per normalized compute/data cost.
 4. **Full cost model:** latency + bytes + model calls + privacy exposure.
-5. **Decision-loss objective:** compare with entropy reduction on tasks where only some uncertainties change the best action.
+5. **Pareto-only analysis:** compare the non-dominated candidate set across tasks before applying a scalar selection rule.
+6. **Decision-loss objective:** compare with entropy reduction on tasks where only some uncertainties change the best action.
 6. **No consent filter:** a negative control only in a synthetic simulator; never in live desktop operation.
 7. **No temporal state:** recompute from each frame independently.
 8. **No uncertainty update:** show the penalty of repeating observations without incorporating results.
