@@ -32,3 +32,5 @@ The ERB implementation is not a gammatone cochlear model. The log-frequency view
 A standalone fourth-order complex resonator cascade provides ERB-spaced auditory filtering. It retains both a demodulated complex envelope and mean band power. Each frame distinguishes local averaging support from the full causal filter-state support beginning at the segment reset.
 
 This is a linear, fixed-parameter gammatone-like approximation, not a complete cochlear model. The triangular ERB/STFT rebinning remains a separate feature baseline.
+
+The reference implementation has separate hard ceilings for compute and memory: the three prefix-integral buffers are capped at 64 MiB total, and the output frame-band grid is capped at 2,000,000 measurements. Both checks run before those large structures are allocated; a bounded operation count alone is not treated as a memory bound.
