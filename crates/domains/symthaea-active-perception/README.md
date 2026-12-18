@@ -25,6 +25,10 @@ This is a transparent greedy baseline, not a globally optimal multi-dimensional 
     cargo clippy -p symthaea-active-perception --all-targets -- -D warnings
     cargo fmt --check
 
+## Research design
+
+See `docs/ACTIVE_PERCEPTION_POLICY_V0_1.md` for the paradigm, competing baselines, ablations, and LEDB evaluation protocol.
+
 ## Safety
 
 - No capture or input API is present.
