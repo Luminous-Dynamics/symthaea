@@ -100,20 +100,40 @@ pub struct PersonalizedOrdinalMetrics {
 pub enum OrdinalScoringError {
     EmptyRatings,
     EmptyPredictions,
-    TooFewCategories { category_count: usize },
+    TooFewCategories {
+        category_count: usize,
+    },
     RatingOutOfRange {
         item_id: String,
         rater_id: String,
         category: usize,
         category_count: usize,
     },
-    DuplicateRating { item_id: String, rater_id: String },
-    DuplicatePopulationPrediction { item_id: String },
-    DuplicatePersonalizedPrediction { item_id: String, rater_id: String },
-    MissingPopulationPrediction { item_id: String },
-    UnexpectedPopulationPrediction { item_id: String },
-    MissingPersonalizedPrediction { item_id: String, rater_id: String },
-    UnexpectedPersonalizedPrediction { item_id: String, rater_id: String },
+    DuplicateRating {
+        item_id: String,
+        rater_id: String,
+    },
+    DuplicatePopulationPrediction {
+        item_id: String,
+    },
+    DuplicatePersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
+    MissingPopulationPrediction {
+        item_id: String,
+    },
+    UnexpectedPopulationPrediction {
+        item_id: String,
+    },
+    MissingPersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
+    UnexpectedPersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
     ProbabilityCountMismatch {
         item_id: String,
         expected: usize,
@@ -124,12 +144,24 @@ pub enum OrdinalScoringError {
         index: usize,
         value: f64,
     },
-    ProbabilityMassMismatch { item_id: String, sum: f64 },
+    ProbabilityMassMismatch {
+        item_id: String,
+        sum: f64,
+    },
     Csv(String),
-    MissingCsvColumn { column: String },
+    MissingCsvColumn {
+        column: String,
+    },
     DuplicateCsvColumnSelection,
-    EmptyCsvField { row: usize, column: String },
-    InvalidCsvInteger { row: usize, column: String, value: String },
+    EmptyCsvField {
+        row: usize,
+        column: String,
+    },
+    InvalidCsvInteger {
+        row: usize,
+        column: String,
+        value: String,
+    },
     CsvRatingOutOfRange {
         row: usize,
         value: usize,
@@ -137,9 +169,14 @@ pub enum OrdinalScoringError {
         category_count: usize,
     },
     Bootstrap(String),
-    TooFewBootstrapReplicates { requested: usize },
+    TooFewBootstrapReplicates {
+        requested: usize,
+    },
     InvalidConfidenceLevel(f64),
-    InsufficientUsableReplicates { requested: usize, usable: usize },
+    InsufficientUsableReplicates {
+        requested: usize,
+        usable: usize,
+    },
 }
 
 impl fmt::Display for OrdinalScoringError {
@@ -173,7 +210,10 @@ impl fmt::Display for OrdinalScoringError {
                 write!(f, "missing population prediction for item {item_id}")
             }
             Self::UnexpectedPopulationPrediction { item_id } => {
-                write!(f, "population prediction has no human ratings for item {item_id}")
+                write!(
+                    f,
+                    "population prediction has no human ratings for item {item_id}"
+                )
             }
             Self::MissingPersonalizedPrediction { item_id, rater_id } => write!(
                 f,
@@ -213,10 +253,9 @@ impl fmt::Display for OrdinalScoringError {
             Self::EmptyCsvField { row, column } => {
                 write!(f, "CSV row {row} has an empty required field {column}")
             }
-            Self::InvalidCsvInteger { row, column, value } => write!(
-                f,
-                "CSV row {row} field {column} is not an integer: {value}"
-            ),
+            Self::InvalidCsvInteger { row, column, value } => {
+                write!(f, "CSV row {row} field {column} is not an integer: {value}")
+            }
             Self::CsvRatingOutOfRange {
                 row,
                 value,
@@ -228,7 +267,10 @@ impl fmt::Display for OrdinalScoringError {
             ),
             Self::Bootstrap(message) => write!(f, "bootstrap failed: {message}"),
             Self::TooFewBootstrapReplicates { requested } => {
-                write!(f, "two-way bootstrap requires at least 100 resamples, got {requested}")
+                write!(
+                    f,
+                    "two-way bootstrap requires at least 100 resamples, got {requested}"
+                )
             }
             Self::InvalidConfidenceLevel(value) => write!(
                 f,
@@ -243,7 +285,6 @@ impl fmt::Display for OrdinalScoringError {
 }
 
 impl std::error::Error for OrdinalScoringError {}
-
 
 /// Split strategy for human aesthetic-rating evaluation.
 ///
@@ -274,12 +315,26 @@ pub struct OrdinalGroupedSplit {
 #[derive(Debug, Clone, PartialEq)]
 pub enum OrdinalSplitError {
     EmptyRatings,
-    GroupCountMismatch { ratings: usize, stimulus_groups: usize },
-    EmptyItemId { row: usize },
-    EmptyStimulusGroup { row: usize },
-    EmptyRaterId { row: usize },
-    InconsistentStimulusGrouping { item_id: String },
-    DuplicateRaterItem { item_id: String, rater_id: String },
+    GroupCountMismatch {
+        ratings: usize,
+        stimulus_groups: usize,
+    },
+    EmptyItemId {
+        row: usize,
+    },
+    EmptyStimulusGroup {
+        row: usize,
+    },
+    EmptyRaterId {
+        row: usize,
+    },
+    InconsistentStimulusGrouping {
+        item_id: String,
+    },
+    DuplicateRaterItem {
+        item_id: String,
+        rater_id: String,
+    },
     InvalidHoldoutFraction(f64),
     EmptyTrainingPartition,
     EmptyTestPartition,
@@ -288,8 +343,13 @@ pub enum OrdinalSplitError {
 impl fmt::Display for OrdinalSplitError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyRatings => write!(f, "at least one rating is required for grouped splitting"),
-            Self::GroupCountMismatch { ratings, stimulus_groups } => write!(
+            Self::EmptyRatings => {
+                write!(f, "at least one rating is required for grouped splitting")
+            }
+            Self::GroupCountMismatch {
+                ratings,
+                stimulus_groups,
+            } => write!(
                 f,
                 "stimulus-group mapping has {stimulus_groups} rows but {ratings} ratings were supplied"
             ),
@@ -297,10 +357,9 @@ impl fmt::Display for OrdinalSplitError {
             Self::EmptyStimulusGroup { row } => {
                 write!(f, "stimulus-group ID at row {row} must not be empty")
             }
-            Self::InconsistentStimulusGrouping { item_id } => write!(
-                f,
-                "item {item_id} maps to more than one stimulus-group ID"
-            ),
+            Self::InconsistentStimulusGrouping { item_id } => {
+                write!(f, "item {item_id} maps to more than one stimulus-group ID")
+            }
             Self::EmptyRaterId { row } => write!(f, "rater ID at row {row} must not be empty"),
             Self::DuplicateRaterItem { item_id, rater_id } => {
                 write!(f, "duplicate rating for item {item_id} by rater {rater_id}")
@@ -374,12 +433,20 @@ pub fn build_ordinal_grouped_split(
             item_to_group.insert(rating.item_id.clone(), group_id.clone());
         }
 
-        rater_assignment.entry(rating.rater_id.clone()).or_insert_with(|| {
-            stable_group_is_held_out(&rating.rater_id, seed ^ 0xA0761D6478BD642F, holdout_fraction)
-        });
-        stimulus_assignment.entry(group_id.clone()).or_insert_with(|| {
-            stable_group_is_held_out(group_id, seed ^ 0xE7037ED1A0B428DB, holdout_fraction)
-        });
+        rater_assignment
+            .entry(rating.rater_id.clone())
+            .or_insert_with(|| {
+                stable_group_is_held_out(
+                    &rating.rater_id,
+                    seed ^ 0xA0761D6478BD642F,
+                    holdout_fraction,
+                )
+            });
+        stimulus_assignment
+            .entry(group_id.clone())
+            .or_insert_with(|| {
+                stable_group_is_held_out(group_id, seed ^ 0xE7037ED1A0B428DB, holdout_fraction)
+            });
     }
 
     let mut result = OrdinalGroupedSplit {
@@ -401,16 +468,26 @@ pub fn build_ordinal_grouped_split(
         let stimulus_test = stimulus_assignment[group_id];
         let partition = match strategy {
             OrdinalSplitStrategy::ParticipantHeldOut => {
-                if rater_test { 1 } else { 0 }
+                if rater_test {
+                    1
+                } else {
+                    0
+                }
             }
             OrdinalSplitStrategy::StimulusGroupHeldOut => {
-                if stimulus_test { 1 } else { 0 }
+                if stimulus_test {
+                    1
+                } else {
+                    0
+                }
             }
-            OrdinalSplitStrategy::CrossedParticipantAndStimulus => match (rater_test, stimulus_test) {
-                (false, false) => 0,
-                (true, true) => 1,
-                _ => 2,
-            },
+            OrdinalSplitStrategy::CrossedParticipantAndStimulus => {
+                match (rater_test, stimulus_test) {
+                    (false, false) => 0,
+                    (true, true) => 1,
+                    _ => 2,
+                }
+            }
         };
 
         match partition {
@@ -510,8 +587,7 @@ pub fn parse_ordinal_ratings_csv<R: Read>(
     let mut seen = HashSet::new();
     for (record_index, record) in csv_reader.records().enumerate() {
         let row = record_index + 2; // one-based CSV row including the header
-        let record =
-            record.map_err(|error| OrdinalScoringError::Csv(error.to_string()))?;
+        let record = record.map_err(|error| OrdinalScoringError::Csv(error.to_string()))?;
         let required_field = |index: usize, name: &str| {
             record
                 .get(index)
@@ -526,21 +602,22 @@ pub fn parse_ordinal_ratings_csv<R: Read>(
         let item_id = required_field(item_index, &columns.item_id)?.to_owned();
         let rater_id = required_field(rater_index, &columns.rater_id)?.to_owned();
         let rating_raw = required_field(rating_index, &columns.rating)?;
-        let rating_value = rating_raw.parse::<usize>().map_err(|_| {
-            OrdinalScoringError::InvalidCsvInteger {
-                row,
-                column: columns.rating.clone(),
-                value: rating_raw.to_owned(),
-            }
-        })?;
-        let category = rating_value.checked_sub(columns.rating_offset).ok_or_else(|| {
-            OrdinalScoringError::CsvRatingOutOfRange {
+        let rating_value =
+            rating_raw
+                .parse::<usize>()
+                .map_err(|_| OrdinalScoringError::InvalidCsvInteger {
+                    row,
+                    column: columns.rating.clone(),
+                    value: rating_raw.to_owned(),
+                })?;
+        let category = rating_value
+            .checked_sub(columns.rating_offset)
+            .ok_or_else(|| OrdinalScoringError::CsvRatingOutOfRange {
                 row,
                 value: rating_value,
                 rating_offset: columns.rating_offset,
                 category_count,
-            }
-        })?;
+            })?;
         if category >= category_count {
             return Err(OrdinalScoringError::CsvRatingOutOfRange {
                 row,
@@ -566,7 +643,6 @@ pub fn parse_ordinal_ratings_csv<R: Read>(
     Ok(ratings)
 }
 
-
 /// Score population-level ordinal distributions against all observed ratings.
 ///
 /// Ratings are retained as participant/item observations. The empirical
@@ -587,7 +663,11 @@ pub fn score_population_ordinal(
 
     let mut prediction_by_item: HashMap<String, Vec<f64>> = HashMap::new();
     for prediction in predictions {
-        validate_probabilities(&prediction.item_id, &prediction.probabilities, category_count)?;
+        validate_probabilities(
+            &prediction.item_id,
+            &prediction.probabilities,
+            category_count,
+        )?;
         if prediction_by_item
             .insert(prediction.item_id.clone(), prediction.probabilities.clone())
             .is_some()
@@ -698,7 +778,10 @@ impl fmt::Display for OrdinalBootstrapError {
         match self {
             Self::InvalidInput(error) => write!(f, "invalid bootstrap input: {error}"),
             Self::TooFewBootstrapReplicates { requested } => {
-                write!(f, "two-way bootstrap requires at least 100 resamples, got {requested}")
+                write!(
+                    f,
+                    "two-way bootstrap requires at least 100 resamples, got {requested}"
+                )
             }
             Self::InvalidConfidenceLevel(value) => write!(
                 f,
@@ -741,7 +824,9 @@ pub fn bootstrap_population_ordinal_two_way(
         });
     }
     if !confidence_level.is_finite() || !(0.0..1.0).contains(&confidence_level) {
-        return Err(OrdinalBootstrapError::InvalidConfidenceLevel(confidence_level));
+        return Err(OrdinalBootstrapError::InvalidConfidenceLevel(
+            confidence_level,
+        ));
     }
     score_population_ordinal(ratings, predictions, category_count)?;
 
@@ -771,12 +856,7 @@ pub fn bootstrap_population_ordinal_two_way(
         .collect();
     let predictions_by_item: HashMap<String, Vec<f64>> = predictions
         .iter()
-        .map(|prediction| {
-            (
-                prediction.item_id.clone(),
-                prediction.probabilities.clone(),
-            )
-        })
+        .map(|prediction| (prediction.item_id.clone(), prediction.probabilities.clone()))
         .collect();
 
     let mut random_state = seed;
@@ -797,14 +877,13 @@ pub fn bootstrap_population_ordinal_two_way(
         let mut bootstrap_predictions = Vec::new();
         for (item_draw_index, item_index) in item_draws.iter().enumerate() {
             let item_id = &item_ids[*item_index];
-            let bootstrap_item_id = format!("{item_id}::item-replicate-{replicate}-{item_draw_index}");
+            let bootstrap_item_id =
+                format!("{item_id}::item-replicate-{replicate}-{item_draw_index}");
             let mut item_has_rating = false;
 
             for (rater_draw_index, rater_index) in rater_draws.iter().enumerate() {
                 let rater_id = &rater_ids[*rater_index];
-                if let Some(category) =
-                    ratings_by_pair.get(&(item_id.clone(), rater_id.clone()))
-                {
+                if let Some(category) = ratings_by_pair.get(&(item_id.clone(), rater_id.clone())) {
                     item_has_rating = true;
                     bootstrap_ratings.push(OrdinalRating {
                         item_id: bootstrap_item_id.clone(),
@@ -899,7 +978,11 @@ pub fn score_personalized_ordinal(
 
     let mut prediction_by_pair: HashMap<(String, String), Vec<f64>> = HashMap::new();
     for prediction in predictions {
-        validate_probabilities(&prediction.item_id, &prediction.probabilities, category_count)?;
+        validate_probabilities(
+            &prediction.item_id,
+            &prediction.probabilities,
+            category_count,
+        )?;
         let pair = (prediction.item_id.clone(), prediction.rater_id.clone());
         if prediction_by_pair
             .insert(pair, prediction.probabilities.clone())
@@ -1060,7 +1143,6 @@ fn ordinal_earth_mover_distance(
     distance / (category_count - 1) as f64
 }
 
-
 /// One observed continuous human rating for one item and rater.
 ///
 /// Preserve the source scale exactly (for example, PAM∃LA's continuous 1–5
@@ -1111,9 +1193,19 @@ pub struct ContinuousRatingMetrics {
 pub enum ContinuousScoringError {
     EmptyRatings,
     EmptyPredictions,
-    InvalidScale { minimum: f64, maximum: f64 },
-    EmptyIdentifier { field: &'static str, index: usize },
-    NonFiniteRating { item_id: String, rater_id: String, value: f64 },
+    InvalidScale {
+        minimum: f64,
+        maximum: f64,
+    },
+    EmptyIdentifier {
+        field: &'static str,
+        index: usize,
+    },
+    NonFiniteRating {
+        item_id: String,
+        rater_id: String,
+        value: f64,
+    },
     RatingOutOfRange {
         item_id: String,
         rater_id: String,
@@ -1121,15 +1213,39 @@ pub enum ContinuousScoringError {
         minimum: f64,
         maximum: f64,
     },
-    InvalidPredictionMean { item_id: String, value: f64 },
-    InvalidPredictionStandardDeviation { item_id: String, value: f64 },
-    DuplicateRating { item_id: String, rater_id: String },
-    DuplicatePopulationPrediction { item_id: String },
-    DuplicatePersonalizedPrediction { item_id: String, rater_id: String },
-    MissingPopulationPrediction { item_id: String },
-    UnexpectedPopulationPrediction { item_id: String },
-    MissingPersonalizedPrediction { item_id: String, rater_id: String },
-    UnexpectedPersonalizedPrediction { item_id: String, rater_id: String },
+    InvalidPredictionMean {
+        item_id: String,
+        value: f64,
+    },
+    InvalidPredictionStandardDeviation {
+        item_id: String,
+        value: f64,
+    },
+    DuplicateRating {
+        item_id: String,
+        rater_id: String,
+    },
+    DuplicatePopulationPrediction {
+        item_id: String,
+    },
+    DuplicatePersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
+    MissingPopulationPrediction {
+        item_id: String,
+    },
+    UnexpectedPopulationPrediction {
+        item_id: String,
+    },
+    MissingPersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
+    UnexpectedPersonalizedPrediction {
+        item_id: String,
+        rater_id: String,
+    },
 }
 
 impl fmt::Display for ContinuousScoringError {
@@ -1138,43 +1254,92 @@ impl fmt::Display for ContinuousScoringError {
             Self::EmptyRatings => write!(f, "at least one continuous human rating is required"),
             Self::EmptyPredictions => write!(f, "at least one continuous prediction is required"),
             Self::InvalidScale { minimum, maximum } => {
-                write!(f, "continuous scale must have finite minimum < maximum, got {minimum}..={maximum}")
+                write!(
+                    f,
+                    "continuous scale must have finite minimum < maximum, got {minimum}..={maximum}"
+                )
             }
             Self::EmptyIdentifier { field, index } => {
-                write!(f, "{field} at continuous-rating row {index} must not be empty")
+                write!(
+                    f,
+                    "{field} at continuous-rating row {index} must not be empty"
+                )
             }
-            Self::NonFiniteRating { item_id, rater_id, value } => {
-                write!(f, "rating for item {item_id} by rater {rater_id} is not finite: {value}")
+            Self::NonFiniteRating {
+                item_id,
+                rater_id,
+                value,
+            } => {
+                write!(
+                    f,
+                    "rating for item {item_id} by rater {rater_id} is not finite: {value}"
+                )
             }
-            Self::RatingOutOfRange { item_id, rater_id, value, minimum, maximum } => {
-                write!(f, "rating {value} for item {item_id} by rater {rater_id} is outside {minimum}..={maximum}")
+            Self::RatingOutOfRange {
+                item_id,
+                rater_id,
+                value,
+                minimum,
+                maximum,
+            } => {
+                write!(
+                    f,
+                    "rating {value} for item {item_id} by rater {rater_id} is outside {minimum}..={maximum}"
+                )
             }
             Self::InvalidPredictionMean { item_id, value } => {
-                write!(f, "predicted mean for item {item_id} is outside the allowed scale or not finite: {value}")
+                write!(
+                    f,
+                    "predicted mean for item {item_id} is outside the allowed scale or not finite: {value}"
+                )
             }
             Self::InvalidPredictionStandardDeviation { item_id, value } => {
-                write!(f, "predicted standard deviation for item {item_id} must be finite and > 0, got {value}")
+                write!(
+                    f,
+                    "predicted standard deviation for item {item_id} must be finite and > 0, got {value}"
+                )
             }
             Self::DuplicateRating { item_id, rater_id } => {
-                write!(f, "duplicate continuous rating for item {item_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate continuous rating for item {item_id} by rater {rater_id}"
+                )
             }
             Self::DuplicatePopulationPrediction { item_id } => {
-                write!(f, "duplicate population continuous prediction for item {item_id}")
+                write!(
+                    f,
+                    "duplicate population continuous prediction for item {item_id}"
+                )
             }
             Self::DuplicatePersonalizedPrediction { item_id, rater_id } => {
-                write!(f, "duplicate personalized continuous prediction for item {item_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "duplicate personalized continuous prediction for item {item_id} by rater {rater_id}"
+                )
             }
             Self::MissingPopulationPrediction { item_id } => {
-                write!(f, "missing population continuous prediction for item {item_id}")
+                write!(
+                    f,
+                    "missing population continuous prediction for item {item_id}"
+                )
             }
             Self::UnexpectedPopulationPrediction { item_id } => {
-                write!(f, "population continuous prediction has no human ratings for item {item_id}")
+                write!(
+                    f,
+                    "population continuous prediction has no human ratings for item {item_id}"
+                )
             }
             Self::MissingPersonalizedPrediction { item_id, rater_id } => {
-                write!(f, "missing personalized continuous prediction for item {item_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "missing personalized continuous prediction for item {item_id} by rater {rater_id}"
+                )
             }
             Self::UnexpectedPersonalizedPrediction { item_id, rater_id } => {
-                write!(f, "personalized continuous prediction has no matching rating for item {item_id} by rater {rater_id}")
+                write!(
+                    f,
+                    "personalized continuous prediction has no matching rating for item {item_id} by rater {rater_id}"
+                )
             }
         }
     }
@@ -1240,10 +1405,11 @@ pub fn score_population_continuous(
                 rater_id: rating.rater_id.clone(),
             });
         }
-        let (mean, standard_deviation) = *prediction_by_item
-            .get(&rating.item_id)
-            .ok_or_else(|| ContinuousScoringError::MissingPopulationPrediction {
-                item_id: rating.item_id.clone(),
+        let (mean, standard_deviation) =
+            *prediction_by_item.get(&rating.item_id).ok_or_else(|| {
+                ContinuousScoringError::MissingPopulationPrediction {
+                    item_id: rating.item_id.clone(),
+                }
             })?;
         items.insert(rating.item_id.clone());
         raters.insert(rating.rater_id.clone());
@@ -1322,12 +1488,12 @@ pub fn score_personalized_continuous(
                 rater_id: rating.rater_id.clone(),
             });
         }
-        let (mean, standard_deviation) = *prediction_by_pair
-            .get(&key)
-            .ok_or_else(|| ContinuousScoringError::MissingPersonalizedPrediction {
+        let (mean, standard_deviation) = *prediction_by_pair.get(&key).ok_or_else(|| {
+            ContinuousScoringError::MissingPersonalizedPrediction {
                 item_id: rating.item_id.clone(),
                 rater_id: rating.rater_id.clone(),
-            })?;
+            }
+        })?;
         items.insert(rating.item_id.clone());
         raters.insert(rating.rater_id.clone());
         actual.push(rating.value);
@@ -1353,10 +1519,7 @@ pub fn score_personalized_continuous(
     ))
 }
 
-fn validate_continuous_scale(
-    minimum: f64,
-    maximum: f64,
-) -> Result<(), ContinuousScoringError> {
+fn validate_continuous_scale(minimum: f64, maximum: f64) -> Result<(), ContinuousScoringError> {
     if !minimum.is_finite() || !maximum.is_finite() || minimum >= maximum {
         return Err(ContinuousScoringError::InvalidScale { minimum, maximum });
     }
@@ -1442,8 +1605,7 @@ fn aggregate_continuous_metrics(
     let mut prediction_error = 0.0;
     let mut negative_log_likelihood = 0.0;
 
-    for ((&observed, &mean), &standard_deviation) in
-        actual.iter().zip(predicted).zip(predicted_sd)
+    for ((&observed, &mean), &standard_deviation) in actual.iter().zip(predicted).zip(predicted_sd)
     {
         let error = mean - observed;
         absolute_error += error.abs();
@@ -1451,8 +1613,7 @@ fn aggregate_continuous_metrics(
         prediction_error += error;
         let variance = standard_deviation * standard_deviation;
         negative_log_likelihood +=
-            0.5 * (std::f64::consts::TAU * variance).ln()
-                + (error * error) / (2.0 * variance);
+            0.5 * (std::f64::consts::TAU * variance).ln() + (error * error) / (2.0 * variance);
     }
 
     ContinuousRatingMetrics {
@@ -1545,7 +1706,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(first, second);
-        assert!(first.train_rater_ids.iter().all(|id| !first.test_rater_ids.contains(id)));
+        assert!(
+            first
+                .train_rater_ids
+                .iter()
+                .all(|id| !first.test_rater_ids.contains(id))
+        );
         assert!(!first.train_indices.is_empty());
         assert!(!first.test_indices.is_empty());
     }
@@ -1561,17 +1727,22 @@ mod tests {
             7,
         )
         .unwrap();
-        assert!(split
-            .train_stimulus_group_ids
-            .iter()
-            .all(|id| !split.test_stimulus_group_ids.contains(id)));
+        assert!(
+            split
+                .train_stimulus_group_ids
+                .iter()
+                .all(|id| !split.test_stimulus_group_ids.contains(id))
+        );
         for (index, group_id) in groups.iter().enumerate() {
             if split.test_indices.contains(&index) {
                 assert!(split.test_stimulus_group_ids.contains(group_id));
                 assert!(!split.train_stimulus_group_ids.contains(group_id));
             }
         }
-        assert_eq!(ratings.len(), split.train_indices.len() + split.test_indices.len());
+        assert_eq!(
+            ratings.len(),
+            split.train_indices.len() + split.test_indices.len()
+        );
     }
 
     #[test]
@@ -1585,11 +1756,18 @@ mod tests {
             101,
         )
         .unwrap();
-        assert!(split.train_rater_ids.iter().all(|id| !split.test_rater_ids.contains(id)));
-        assert!(split
-            .train_stimulus_group_ids
-            .iter()
-            .all(|id| !split.test_stimulus_group_ids.contains(id)));
+        assert!(
+            split
+                .train_rater_ids
+                .iter()
+                .all(|id| !split.test_rater_ids.contains(id))
+        );
+        assert!(
+            split
+                .train_stimulus_group_ids
+                .iter()
+                .all(|id| !split.test_stimulus_group_ids.contains(id))
+        );
         assert!(!split.excluded_indices.is_empty());
         assert_eq!(
             ratings.len(),
@@ -1623,10 +1801,8 @@ mod tests {
         ));
 
         let inconsistent_groups = vec!["family-a".to_owned(), "family-b".to_owned()];
-        let same_item_different_group = vec![
-            rating("same-item", "r1", 0),
-            rating("same-item", "r2", 1),
-        ];
+        let same_item_different_group =
+            vec![rating("same-item", "r1", 0), rating("same-item", "r2", 1)];
         assert!(matches!(
             build_ordinal_grouped_split(
                 &same_item_different_group,
@@ -1652,8 +1828,7 @@ mod tests {
     #[test]
     fn csv_adapter_preserves_rows_and_explicitly_converts_one_based_ratings() {
         let csv = "item_id,rater_id,rating\npoem-a,r1,1\npoem-a,r2,5\npoem-b,r1,3\n";
-        let ratings =
-            parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(1), 5).unwrap();
+        let ratings = parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(1), 5).unwrap();
         assert_eq!(ratings.len(), 3);
         assert_eq!(ratings[0], rating("poem-a", "r1", 0));
         assert_eq!(ratings[1], rating("poem-a", "r2", 4));
@@ -1663,8 +1838,7 @@ mod tests {
     #[test]
     fn csv_adapter_supports_zero_based_ratings_without_guessing() {
         let csv = "item_id,rater_id,rating\nimage-a,user-1,0\nimage-b,user-1,4\n";
-        let ratings =
-            parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(0), 5).unwrap();
+        let ratings = parse_ordinal_ratings_csv(csv.as_bytes(), &csv_columns(0), 5).unwrap();
         assert_eq!(ratings[0].category, 0);
         assert_eq!(ratings[1].category, 4);
     }
@@ -1752,24 +1926,10 @@ mod tests {
     #[test]
     fn two_way_bootstrap_is_deterministic_and_reports_finite_intervals() {
         let (ratings, predictions) = clustered_bootstrap_fixture();
-        let first = bootstrap_population_ordinal_two_way(
-            &ratings,
-            &predictions,
-            5,
-            200,
-            0.95,
-            42,
-        )
-        .unwrap();
-        let second = bootstrap_population_ordinal_two_way(
-            &ratings,
-            &predictions,
-            5,
-            200,
-            0.95,
-            42,
-        )
-        .unwrap();
+        let first =
+            bootstrap_population_ordinal_two_way(&ratings, &predictions, 5, 200, 0.95, 42).unwrap();
+        let second =
+            bootstrap_population_ordinal_two_way(&ratings, &predictions, 5, 200, 0.95, 42).unwrap();
         assert_eq!(first, second);
         assert!(first.resamples_used >= 160);
         assert!(first.brier_score.lower.is_finite());
@@ -1782,29 +1942,14 @@ mod tests {
     fn two_way_bootstrap_rejects_too_few_resamples_and_invalid_confidence() {
         let (ratings, predictions) = clustered_bootstrap_fixture();
         assert!(matches!(
-            bootstrap_population_ordinal_two_way(
-                &ratings,
-                &predictions,
-                5,
-                99,
-                0.95,
-                42
-            ),
+            bootstrap_population_ordinal_two_way(&ratings, &predictions, 5, 99, 0.95, 42),
             Err(OrdinalBootstrapError::TooFewBootstrapReplicates { .. })
         ));
         assert!(matches!(
-            bootstrap_population_ordinal_two_way(
-                &ratings,
-                &predictions,
-                5,
-                100,
-                1.0,
-                42
-            ),
+            bootstrap_population_ordinal_two_way(&ratings, &predictions, 5, 100, 1.0, 42),
             Err(OrdinalBootstrapError::InvalidConfidenceLevel(_))
         ));
     }
-
 
     #[test]
     fn continuous_population_scorer_preserves_decimal_ratings() {
@@ -1879,8 +2024,7 @@ mod tests {
                 standard_deviation: 0.2,
             },
         ];
-        let metrics =
-            score_personalized_continuous(&ratings, &predictions, 1.0, 5.0).unwrap();
+        let metrics = score_personalized_continuous(&ratings, &predictions, 1.0, 5.0).unwrap();
         assert!(metrics.mean_absolute_error < 0.11);
         assert!(metrics.gaussian_negative_log_likelihood.is_finite());
         assert_eq!(metrics.pearson_r, Some(1.0));
