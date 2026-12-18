@@ -195,6 +195,17 @@ pub struct VerifiedSkillClaimsV1 {
 /// SkillRecipeV1 supplied here. The skill recipe itself must never supply this
 /// implementation.
 pub trait QualificationAuthority: Send + Sync {
+    /// Resolve the current principal, scope, time, dependency environment and
+    /// Phi observation from host-owned authenticated/runtime state. Do not
+    /// trust values supplied by the skill candidate or agent request.
+    fn resolve_invocation_context(
+        &self,
+        recipe: &SkillRecipeV1,
+        grant: &ReadOnlySkillGrant,
+    ) -> Result<SkillInvocationV1, String>;
+
+    /// Verify the canonical artifact at the supplied host-resolved time.
+    /// This method is called before every read step, not just once per run.
     fn verify(
         &self,
         recipe: &SkillRecipeV1,
@@ -203,8 +214,9 @@ pub trait QualificationAuthority: Send + Sync {
     ) -> Result<VerifiedSkillClaimsV1, String>;
 
     /// Verify that this exact capability grant was issued by the host ledger
-    /// to the invoking principal, is current and has not been revoked. Return
-    /// the SHA-256 digest of the immutable authorization event/receipt.
+    /// to the authenticated principal, is current and has not been revoked.
+    /// Called before every read step. Return the SHA-256 digest of the
+    /// immutable per-step authorization event/receipt.
     fn authorize_read_only_grant(
         &self,
         recipe: &SkillRecipeV1,
@@ -306,8 +318,9 @@ impl ReadOnlySkillGrant {
     }
 }
 
-/// Current invocation facts. Environment pins are compared exactly with the
-/// recipe; a mismatch blocks execution before the first read.
+/// Host-resolved invocation facts. These must be supplied by the trusted
+/// QualificationAuthority, never copied from an agent request. Environment
+/// pins are compared exactly with the recipe before each read.
 #[derive(Debug, Clone)]
 pub struct SkillInvocationV1 {
     /// Authenticated principal initiating this invocation.
@@ -346,6 +359,7 @@ pub struct SkillStepReceiptV1 {
     pub action_digest: Option<String>,
     pub output_digest: Option<String>,
     pub output_bytes: u64,
+    pub authorization_receipt_sha256: Option<String>,
     pub status: SkillStepStatus,
     pub error: Option<String>,
 }
@@ -366,7 +380,7 @@ pub struct SkillRunReceiptV1 {
     pub evaluator_identity: String,
     pub capability_grant_id: String,
     pub capability_grant_sha256: String,
-    pub capability_authorization_receipt_sha256: Option<String>,
+    pub capability_authorization_receipts_root_blake3: Option<String>,
     pub principal_id: String,
     pub scope_id: String,
     pub invoked_at_unix_ms: u64,
@@ -467,11 +481,26 @@ impl ReadOnlySkillRuntime {
     pub fn invoke(
         &self,
         skill: &QualifiedSkill,
-        invocation: &SkillInvocationV1,
         grant: &ReadOnlySkillGrant,
         current_policy: &PolicyBundle,
         sandbox: &SandboxRoot,
     ) -> SkillExecutionResultV1 {
+        let (invocation, invocation_error) = match self
+            .qualification_authority
+            .resolve_invocation_context(&skill.recipe, grant)
+        {
+            Ok(invocation) => (invocation, None),
+            Err(error) => (
+                SkillInvocationV1 {
+                    principal_id: String::new(),
+                    scope_id: String::new(),
+                    current_dependencies: Vec::new(),
+                    now_unix_ms: 0,
+                    current_phi: 0.0,
+                },
+                Some(error),
+            ),
+        };
         let recipe_digest = skill
             .recipe
             .recipe_digest()
@@ -500,7 +529,7 @@ impl ReadOnlySkillRuntime {
                 evaluator_identity: skill.verified_claims.evaluator_identity.clone(),
                 capability_grant_id: grant.grant_id.clone(),
                 capability_grant_sha256: grant.grant_sha256.clone(),
-                capability_authorization_receipt_sha256: None,
+                capability_authorization_receipts_root_blake3: None,
                 principal_id: invocation.principal_id.clone(),
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
@@ -524,6 +553,13 @@ impl ReadOnlySkillRuntime {
             result.receipt.error = Some(message);
         };
 
+        if let Some(error) = invocation_error {
+            reject(
+                &mut result,
+                format!("host invocation context unavailable: {error}"),
+            );
+            return result;
+        }
         if let Err(error) = skill.recipe.validate() {
             reject(&mut result, error.to_string());
             return result;
@@ -559,107 +595,193 @@ impl ReadOnlySkillRuntime {
             reject(&mut result, "current Phi is invalid or below the host grant".into());
             return result;
         }
-        match self.qualification_authority.verify(
-            &skill.recipe,
-            &skill.qualification_reference,
-            invocation.now_unix_ms,
-        ) {
-            Ok(current_claims) if current_claims == skill.verified_claims => {}
-            Ok(_) => {
-                reject(
-                    &mut result,
-                    "canonical skill artifact claims changed after admission".into(),
-                );
-                return result;
-            }
-            Err(error) => {
-                reject(
-                    &mut result,
-                    format!("canonical skill artifact is stale, revoked or invalid: {error}"),
-                );
-                return result;
-            }
-        }
-        let authorization_receipt_sha256 = match self.qualification_authority.authorize_read_only_grant(
-            &skill.recipe,
-            &skill.qualification_reference,
-            grant,
-            invocation,
-        ) {
-            Ok(digest) if is_digest(&digest) => digest,
-            Ok(_) => {
-                reject(
-                    &mut result,
-                    "capability authority returned an invalid authorization receipt digest".into(),
-                );
-                return result;
-            }
-            Err(error) => {
-                reject(
-                    &mut result,
-                    format!("host capability grant rejected: {error}"),
-                );
-                return result;
-            }
-        };
-        result.receipt.capability_authorization_receipt_sha256 =
-            Some(authorization_receipt_sha256);
-
-        for step in &skill.recipe.steps {
-            match step {
-                ReadOnlySkillStep::ReadFile { path } if !grant.allows_path(path) => {
-                    reject(
-                        &mut result,
-                        format!("path is outside the host read grant: {path}"),
-                    );
-                    return result;
-                }
-                ReadOnlySkillStep::ReadFile { .. } => {}
-            }
-        }
-
         // The policy digest was captured before admission checks so rejected
         // invocations retain the exact policy context that evaluated them.
         let mut total_output_bytes = 0_u64;
+        let mut authorization_root: Option<String> = None;
         for (step_index, step) in skill.recipe.steps.iter().enumerate() {
             let ReadOnlySkillStep::ReadFile { path } = step;
             let relative_path = PathBuf::from(path);
-            let relative_action = ActionIR::ReadFile {
+
+            // Validate the requested relative ActionIR against the active policy.
+            // Actual opening is performed through the pinned sandbox directory
+            // handle; the generic executor's pathname read is not used here.
+            let action = ActionIR::ReadFile {
                 path: relative_path.clone(),
                 encoding: None,
             };
 
-            // Run the same ActionIR validator used by the normal action path
-            // before even checking file metadata.
-            if let Err(error) = relative_action.validate(
-                &read_only_policy,
-                sandbox,
-                invocation.current_phi,
+            // Resolve fresh authenticated host facts and re-check the artifact
+            // and grant before every read. Revocation after one step therefore
+            // blocks a subsequent step in the same run.
+            let step_invocation = match self
+                .qualification_authority
+                .resolve_invocation_context(&skill.recipe, grant)
+            {
+                Ok(context) => context,
+                Err(error) => {
+                    result.receipt.steps.push(rejected_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        format!("host invocation context unavailable: {error}"),
+                    ));
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some("host invocation context unavailable".into());
+                    return result;
+                }
+            };
+
+            if step_invocation.principal_id != invocation.principal_id {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    "authenticated principal changed during invocation".into(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("authenticated principal changed during invocation".into());
+                return result;
+            }
+            if step_invocation.scope_id != skill.recipe.scope_id
+                || step_invocation.scope_id != grant.scope_id
+            {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    "invocation, recipe and grant scopes do not match".into(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("invocation, recipe and grant scopes do not match".into());
+                return result;
+            }
+            if !same_dependency_pins(
+                &skill.recipe.dependencies,
+                &step_invocation.current_dependencies,
             ) {
                 result.receipt.steps.push(rejected_step(
                     step_index,
                     "read_file",
                     path,
-                    &relative_action,
-                    error.to_string(),
+                    &action,
+                    "current dependencies do not match recipe pins".into(),
                 ));
                 result.receipt.status = SkillRunStatus::Rejected;
-                result.receipt.error = Some("read step rejected by active policy".into());
+                result.receipt.error = Some("current dependencies do not match recipe pins".into());
+                return result;
+            }
+            if !step_invocation.current_phi.is_finite()
+                || !(0.0..=1.0).contains(&step_invocation.current_phi)
+                || step_invocation.current_phi * 1000.0 < grant.minimum_phi_milli as f64
+            {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    "current Phi is invalid or below the host grant".into(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("current Phi is invalid or below the host grant".into());
                 return result;
             }
 
-            // Validate the requested relative ActionIR against the active policy.
-            // Actual opening is performed separately through the pinned sandbox
-            // directory handle; the generic executor's pathname read is not an
-            // atomic confinement primitive and is deliberately not used here.
-            let action = ActionIR::ReadFile {
-                path: relative_path.clone(),
-                encoding: None,
+            match self.qualification_authority.verify(
+                &skill.recipe,
+                &skill.qualification_reference,
+                step_invocation.now_unix_ms,
+            ) {
+                Ok(current_claims) if current_claims == skill.verified_claims => {}
+                Ok(_) => {
+                    result.receipt.steps.push(rejected_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        "canonical skill artifact claims changed after admission".into(),
+                    ));
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some("canonical skill artifact claims changed".into());
+                    return result;
+                }
+                Err(error) => {
+                    result.receipt.steps.push(rejected_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        format!("canonical skill artifact is stale, revoked or invalid: {error}"),
+                    ));
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some("canonical skill artifact is stale, revoked or invalid".into());
+                    return result;
+                }
+            }
+
+            let authorization_receipt_sha256 = match self
+                .qualification_authority
+                .authorize_read_only_grant(
+                    &skill.recipe,
+                    &skill.qualification_reference,
+                    grant,
+                    &step_invocation,
+                )
+            {
+                Ok(digest) if is_digest(&digest) => digest,
+                Ok(_) => {
+                    result.receipt.steps.push(rejected_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        "capability authority returned an invalid receipt digest".into(),
+                    ));
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some("invalid capability authorization receipt".into());
+                    return result;
+                }
+                Err(error) => {
+                    result.receipt.steps.push(rejected_step(
+                        step_index,
+                        "read_file",
+                        path,
+                        &action,
+                        format!("host capability grant rejected: {error}"),
+                    ));
+                    result.receipt.status = SkillRunStatus::Rejected;
+                    result.receipt.error = Some("host capability grant rejected".into());
+                    return result;
+                }
             };
+
+            if !grant.allows_path(path) {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    format!("path is outside the host read grant: {path}"),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("path is outside the host read grant".into());
+                return result;
+            }
+
+            authorization_root = Some(extend_authorization_root(
+                authorization_root.as_deref(),
+                &authorization_receipt_sha256,
+            ));
+            result.receipt.capability_authorization_receipts_root_blake3 =
+                authorization_root.clone();
+
             if let Err(error) = action.validate(
                 &read_only_policy,
                 sandbox,
-                invocation.current_phi,
+                step_invocation.current_phi,
             ) {
                 result.receipt.steps.push(rejected_step(
                     step_index,
@@ -728,6 +850,7 @@ impl ReadOnlySkillRuntime {
                 action_digest: digest_json(&action).ok(),
                 output_digest: Some(output_digest),
                 output_bytes: bytes.len() as u64,
+                authorization_receipt_sha256: Some(authorization_receipt_sha256),
                 status: SkillStepStatus::Completed,
                 error: None,
             });
@@ -942,6 +1065,16 @@ fn same_dependency_pins(
     expected == actual
 }
 
+fn extend_authorization_root(previous: Option<&str>, next_sha256: &str) -> String {
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(b"luminous:skill-capability-authorization-chain:v1\0");
+    if let Some(previous) = previous {
+        hasher.update(previous.as_bytes());
+    }
+    hasher.update(next_sha256.as_bytes());
+    hasher.finalize().to_hex().to_string()
+}
+
 fn digest_json<T: Serialize>(value: &T) -> Result<String, String> {
     let bytes = serde_json::to_vec(value).map_err(|error| error.to_string())?;
     Ok(blake3::hash(&bytes).to_hex().to_string())
@@ -961,6 +1094,7 @@ fn rejected_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        authorization_receipt_sha256: None,
         status: SkillStepStatus::Rejected,
         error: Some(error),
     }
@@ -980,6 +1114,7 @@ fn failed_step(
         action_digest: digest_json(action).ok(),
         output_digest: None,
         output_bytes: 0,
+        authorization_receipt_sha256: None,
         status: SkillStepStatus::Failed,
         error: Some(error),
     }
