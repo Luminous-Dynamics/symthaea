@@ -60,8 +60,9 @@ The new API preserves the source/session identity and timestamp-origin label thr
 A bounded pixel history alone cannot detect a reused frame identity after the original pixels have been evicted. The manager now keeps a small high-water mark per stable source ID:
 
 - A new frame in the current epoch must have a strictly greater sequence number.
-- Its monotonic capture timestamp must be non-decreasing (equal timestamps are permitted if the sequence advances).
-- Advancing to a greater source epoch resets sequence/time high-water marks, allowing sequence counters to restart.
+- Its monotonic timestamp must be non-decreasing (equal timestamps are permitted if the sequence advances).
+- Timestamp origin is fixed for an epoch. Switching between backend and adapter-ingress clocks requires a new epoch, because values from different monotonic clock domains are not comparable.
+- Advancing to a greater source epoch resets sequence/time/origin high-water marks, allowing sequence counters and clock domains to restart.
 - Frames from an older epoch, repeated sequence numbers, or backwards timestamps are rejected and counted.
 - The source registry is bounded to 16 stable source IDs; unknown additional IDs are rejected rather than growing memory without limit.
 - A repeated identical frame that is still retained is idempotent. Replaying an older retained frame does not rewind the active latest-frame pointer.
@@ -84,7 +85,7 @@ Legacy-generated sequence/time must never be represented as native capture timin
 - Empty source IDs are rejected.
 - Capture identity survives a full FoveationManager → bounded priority queue → channel → stub ventral result path.
 - Replaying an evicted frame identity with altered pixels is rejected by the retained source high-water mark.
-- A newer source epoch permits sequence/time reset; older epochs and backwards sequences are rejected.
+- A newer source epoch permits sequence/time/origin reset; older epochs, backwards sequences, backwards timestamps and clock-domain switches within an epoch are rejected.
 - The source registry enforces a 16-source limit.
 - ScreenVisionBridge accepts explicit source/epoch/sequence/time and returns the same capture identity and timestamp-origin marker.
 - Backend, adapter-ingress, and synthetic timestamp origins survive the foveation request/result path.
@@ -98,7 +99,7 @@ Legacy-generated sequence/time must never be represented as native capture timin
 2. `source_id` is caller-provided and opaque; the manager keeps a bounded high-water registry but there is no authenticated provenance authority in this increment. Timestamp-origin markers are caller assertions, not cryptographic attestations.
 3. A content digest is not yet computed by the capture adapter. The evaluator can check a digest, but the live pipeline does not yet carry one.
 4. Multi-source scheduling/arbitration (two monitors or windows updating concurrently) is not yet implemented. The current ScreenVisionBridge represents one active frame stream at a time.
-5. Sequence monotonicity and non-decreasing capture time within an epoch are enforced by the foveation source registry. Out-of-order observations are rejected from the live screen path; a future historical-event path must handle late evidence without rewinding current perception.
+5. Sequence monotonicity, non-decreasing capture time, and stable timestamp origin within an epoch are enforced by the foveation source registry. Out-of-order observations and clock-domain switches are rejected from the live screen path; a future historical-event path must handle late evidence without rewinding current perception.
 6. The frame pixel-byte budget does not include transient crop buffers, result buffers, or model activations.
 7. AT-SPI remains a separate semantic observation channel. It should join the same application/window/capture-session identity at the adapter boundary; it is not input authority.
 
