@@ -16,10 +16,7 @@
 
 use std::sync::mpsc;
 
-use crate::types::{
-    CaptureSourceIdentity, FoveationConfig, FoveationRequest, FoveationResult,
-    RoutingStrategy,
-};
+use crate::types::{FoveationConfig, FoveationRequest, FoveationResult, RoutingStrategy};
 use crate::ventral::VentralPipeline;
 
 /// Handle to a background foveation thread.
@@ -98,7 +95,7 @@ impl FoveationChannel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::FoveationConfig;
+    use crate::types::{CaptureSourceIdentity, FoveationConfig};
 
     fn make_request(id: u64) -> FoveationRequest {
         FoveationRequest {
