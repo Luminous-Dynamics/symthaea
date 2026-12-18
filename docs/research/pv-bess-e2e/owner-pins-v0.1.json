@@ -1,0 +1,139 @@
+{
+  "schema_version": "0.1.0",
+  "snapshot_as_of": "2026-12-18T00:00:00Z",
+  "case_id": "PV-BESS-E2E-001",
+  "branch_base_commit": "f3e57a693f072a145cfe5385a7e5c86e88d0212d",
+  "owners": [
+    {
+      "owner": "Symthaea",
+      "repository": "Luminous-Dynamics/symthaea",
+      "primary_pr": 10444,
+      "primary_head": "89386e303837898e013e14a9c778c135c9202d26",
+      "timestamp_fix_pr": 14548,
+      "timestamp_fix_head": "f3e57a693f072a145cfe5385a7e5c86e88d0212d",
+      "dated_cashflow_pr": 10440,
+      "dated_cashflow_head": "621e87fd9b8dd97e128b759463d53e54d7da49a6",
+      "ci": {
+        "underwriting_oracle": "success",
+        "dated_cashflows": "success",
+        "broad_repository": "skipped_by_path_filters"
+      },
+      "artifacts": [
+        {
+          "path": "docs/research/project-underwriting/v1/public-cases.json",
+          "blob_sha": "83f8ebac55f114c07a8a1cded2ae4e04ca217946"
+        },
+        {
+          "path": "docs/research/project-underwriting/v1/public-corpus.schema.json",
+          "blob_sha": "c0b9d5c5263cb8e11af509d37fa868c7b2c6004a"
+        },
+        {
+          "path": "tools/project-underwriting-oracle/src/lib.rs",
+          "blob_sha": "b1c14d9b1a510eb2fd39f4d1c93a5ec5da061cc5"
+        }
+      ]
+    },
+    {
+      "owner": "Mycelix",
+      "repository": "Luminous-Dynamics/mycelix",
+      "issue": 5796,
+      "pr": 5797,
+      "head": "5c0de23e461e95ef1ab669153bdecaba33f07ca7",
+      "ci": "skipped",
+      "runtime": "not_deployed; provider_unavailable=indeterminate",
+      "artifacts": [
+        {
+          "path": "mycelix-energy/docs/PROJECT_EVIDENCE_REFERENCE_V1.md",
+          "blob_sha": "68c30561f88d11b952fc4b27a38e53f4240794bc"
+        },
+        {
+          "path": "mycelix-energy/docs/project-evidence-reference-v1.schema.json",
+          "blob_sha": "a707b578431153fbaf2ab351fd07b735d3371b51"
+        },
+        {
+          "path": "mycelix-energy/docs/project-evidence-reference-v1.fixtures.json",
+          "blob_sha": "f679555f7864b07a127f1ff156e7070beead876d"
+        }
+      ]
+    },
+    {
+      "owner": "Sol-Atlas",
+      "repository": "Luminous-Dynamics/sol-atlas-leptos",
+      "issue": 519,
+      "pr": 1017,
+      "head": "2daf3152959d7a5c6e2449968e57f1a9912c1e0f",
+      "ci": {
+        "pvgis_temporal_conformance": "success",
+        "repository_check": "success"
+      },
+      "pvgis": {
+        "response": "official_openapi_documentation_example",
+        "raw_api_capture": false,
+        "south_africa_measurement": false,
+        "time_offset_applied": false,
+        "timezone_transform": "not_performed"
+      },
+      "artifacts": [
+        {
+          "path": "tools/pvgis-v6-audit/pvgis_tmy_audit.py",
+          "blob_sha": "b6f3f53a66befd2ef55c5fa7bee6bb535f2209dd"
+        },
+        {
+          "path": "tools/pvgis-v6-audit/fixtures/documentation_fixture_manifest.json",
+          "blob_sha": "411019aea1fc9af83de6e20342ae106f4c95f3f9"
+        },
+        {
+          "path": "tools/pvgis-v6-audit/fixtures/official_openapi_tmy_example_trimmed.json",
+          "blob_sha": "d027d6197a33b7b0da6c678fb66cdfd2df3b20bc"
+        }
+      ]
+    },
+    {
+      "owner": "Symtropy",
+      "repository": "Luminous-Dynamics/symtropy",
+      "physical_envelope_issue": 3603,
+      "mv_pr": 3574,
+      "mv_fix_pr": 8198,
+      "mv_head": "05b18a1caa8093b50d2a01001ffe38bf09770bdd",
+      "forecast_pr": 3595,
+      "forecast_head": "40d6d87cfd4019dc2ac01ec8589100476aed680b",
+      "ci": "no_workflow_run_found",
+      "claim_limits": [
+        "M&V model fit is not causal attribution",
+        "positive savings require conservative lower bound above zero",
+        "forecast interval coverage does not establish a joint distribution",
+        "nominal conformal coverage is conditional on exchangeability",
+        "finite-scenario risk is not a distributionally robust guarantee"
+      ],
+      "artifacts": [
+        {
+          "path": "crates/domains/symtropy-energy-systems/src/measurement_verification.rs",
+          "blob_sha": "d2578609dbe9bd3f14cf9addac43cef4ace8c393"
+        },
+        {
+          "path": "crates/domains/symtropy-energy-systems/src/forecast_calibration.rs",
+          "blob_sha": "1d9dc8b06d6f773354cb28cb5502510bbc893079"
+        }
+      ]
+    }
+  ],
+  "limitations": [
+    "PR branches are not merged mainline dependencies",
+    "artifact hashes pin exact bytes but do not prove factual truth",
+    "no upstream services are executed by this owner-pin file",
+    "public cases are synthetic, not a blind certification set"
+  ],
+  "synthetic_interval_trace": {
+    "path": "docs/research/pv-bess-e2e/synthetic-24h-intervals-v0.1.csv",
+    "blob_sha": "0045e5a1679cf813b9081253a4f596f8f2c0f627",
+    "raw_sha256": "869612515949c19370d7b0b12e400ad1919629196e760c23ab0b931ed4285aca",
+    "intervals": 24,
+    "interval_minutes": 60,
+    "time_basis": "UTC_interval_start_half_open",
+    "synthetic": true,
+    "expected_audit": "PASS_INTERVAL_ENERGY_AND_SOC_AUDIT",
+    "max_identity_residual_mwh": 1.0000036354540498e-9,
+    "tolerance_mwh": 1e-8,
+    "claim_limit": "interval arithmetic and sequential SoC only; not meter authenticity, physical model, POC rights or underwriting"
+  }
+}

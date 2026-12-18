@@ -1,0 +1,102 @@
+{
+  "panel_id": "PV-BESS-E2E-001-hostile-panel-v0.1",
+  "disclosure": "Synthetic adversarial mutations; expected dispositions test semantic boundaries and do not imply a real project assessment.",
+  "cases": [
+    {
+      "id": "regional-capacity-is-not-project-allocation",
+      "mutation": "replace project-specific POC agreement with regional capacity map",
+      "expected": "blocked",
+      "invariant": "regional resource/capacity information cannot satisfy issuer-authorized POC allocation"
+    },
+    {
+      "id": "stale-grid-profile",
+      "mutation": "use superseded or unverified grid-code/profile revision",
+      "expected": "blocked",
+      "invariant": "exact revision and applicability must be current at decision time"
+    },
+    {
+      "id": "allocated-capacity-below-request",
+      "mutation": "signed allocated MW less than requested export MW",
+      "expected": "blocked",
+      "invariant": "requested capacity must not exceed evidenced allocation"
+    },
+    {
+      "id": "wrong-site-or-poc",
+      "mutation": "evidence subject/site/POC differs from project binding",
+      "expected": "blocked",
+      "invariant": "identity and boundary matching are exact"
+    },
+    {
+      "id": "wrong-crs-or-location",
+      "mutation": "coordinates reinterpreted without CRS and transform lineage",
+      "expected": "blocked",
+      "invariant": "location transforms are explicit and provenance-bound"
+    },
+    {
+      "id": "expired-connection-right",
+      "mutation": "agreement validity ends before decision time",
+      "expected": "blocked",
+      "invariant": "valid time must cover decision time for current rights"
+    },
+    {
+      "id": "future-known-evidence",
+      "mutation": "source received_at or known_at after historical decision time",
+      "expected": "blocked",
+      "invariant": "future-known evidence cannot enter historical frontier"
+    },
+    {
+      "id": "unauthorized-signer",
+      "mutation": "valid signature but actor lacks required system-operator authority",
+      "expected": "blocked",
+      "invariant": "signature is not authority"
+    },
+    {
+      "id": "copied-source-family-counted-twice",
+      "mutation": "multiple consultant copies counted as independent corroboration",
+      "expected": "eligible_but_not_independent_corroboration",
+      "invariant": "shared upstream source-family lineage remains shared"
+    },
+    {
+      "id": "energy-conservation-failure",
+      "mutation": "alter one energy-flow term to break AC energy balance",
+      "expected": "blocked",
+      "invariant": "all declared meter boundaries and storage losses reconcile"
+    },
+    {
+      "id": "missing-auxiliary-or-curtailment",
+      "mutation": "omit plant auxiliary loads or curtailment while retaining yield result",
+      "expected": "blocked",
+      "invariant": "no hidden energy sink or export inflation"
+    },
+    {
+      "id": "model-output-promoted-to-meter",
+      "mutation": "validated model output relabelled independently reconciled measurement",
+      "expected": "blocked",
+      "invariant": "model output is not metered output"
+    },
+    {
+      "id": "wrong-p90-convention",
+      "mutation": "P90 exceedance energy exceeds P50",
+      "expected": "blocked",
+      "invariant": "P50 >= P90 >= P95 under exceedance convention"
+    },
+    {
+      "id": "unknown-dependence-called-calibrated",
+      "mutation": "joint dependence unknown but joint CVaR/probability described as calibrated",
+      "expected": "indeterminate",
+      "invariant": "unknown dependence cannot create calibrated joint tail probabilities"
+    },
+    {
+      "id": "stale-or-out-of-domain-model",
+      "mutation": "physical model version/domain does not cover project capacity/site/time",
+      "expected": "blocked",
+      "invariant": "qualification is model-version and domain bounded"
+    },
+    {
+      "id": "provider-unavailable-called-verified",
+      "mutation": "Mycelix/DeSci provider unavailable but UI emits verified",
+      "expected": "indeterminate",
+      "invariant": "service failure never upgrades an evidence claim"
+    }
+  ]
+}
