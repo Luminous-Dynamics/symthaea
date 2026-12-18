@@ -19,9 +19,9 @@ This gives Symthaea a different competitive axis from systems that primarily opt
 Reviewed source snapshot:
 
 - PR: https://github.com/Luminous-Dynamics/symthaea/pull/14569
-- Reviewed PR head before this document update: `a747df02facdb62b7e4f1e4b4551b066eda8f284`
+- Reviewed PR head before this document update: `55c6c3981ae812c9be6182467901ed7623470231`
 - Base: `b07c67d1a72e4d74865b976e884cd264ae4afe52`
-- Runtime source blob: `08b046fa21a9f713adbacaedf69b5117a38f698e`
+- Runtime source blob: `c40f82d3a382a583bb19446c9da1b013fcbbf56f`
 - Canonical skill contract is being developed in PR #14525; its schema is `docs/research/schemas/verified-skill-artifact-v1.schema.json`.
 
 ### 18 December implementation update
@@ -44,7 +44,7 @@ The branch now implements the first security tranche:
 - `QualificationAuthority::verify_input_snapshot_entry` is now a mandatory, no-default trait method. It receives the exact relative path, opened descriptor identity and BLAKE3 digest of the bytes actually read. The runtime requires a response bound to the declared snapshot manifest, validates its manifest-entry and verification-receipt digests, and records them in per-step receipts plus a run-level verification chain. A missing/unlisted or mismatched entry rejects the step before any output bytes are returned.
 - Read grants now cap distinct path prefixes at 64, reject duplicates, and bound scope and principal strings.
 - Evidence-critical recipe, dependency, policy and action digest serialization errors reject execution rather than silently substituting empty strings.
-- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, environment-manifest drift, input-snapshot-manifest drift, and rejection of an unlisted input before output is returned.
+- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, environment-manifest drift, input-snapshot-manifest drift, rejection of an unlisted input, and rejection of a host verification response bound to the wrong snapshot manifest before output is returned.
 
 These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700`. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected. The mandatory input-snapshot verifier closes the software interface gap, but its production implementation is not integrated: the host must load an authenticated immutable manifest, verify the actual opened object and content digest against it, and return an independently checkable verification receipt. The test authorities synthesize receipts and are not production verification. `openat2` and link-count checks do not prove immutable custody against a same-UID writer or an actor able to create/remove a link during the read; production must use a host-controlled read-only snapshot/mount or equivalent immutable object store. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
 
@@ -255,7 +255,7 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 ## 5. Implementation sequence
 
 ### P0 — before any production or multi-tenant claim
-- Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix, private-root and mid-run revocation tests; add rename-race, hardlink, mount-boundary and unsupported-kernel cases.
+- Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix, private-root, hard-link, environment/input-snapshot drift, unlisted-input and wrong-snapshot-attestation tests; add rename-race, mount-boundary and unsupported-kernel cases.
 - Qualify custom `SandboxRoot::at` host-root ownership/immutability and the production read-only snapshot mount/object store.
 - Implement the mandatory `verify_input_snapshot_entry` adapter: authenticate the manifest, compare exact path + opened descriptor identity + observed content digest, and return a signed/digest-bound host verification receipt.
 - Implement the production `QualificationAuthority` using authenticated principal, trusted clock, current resource scope, attested environment/input manifests, canonical artifact verifier and capability ledger.
@@ -289,7 +289,7 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection, environment-manifest drift, input-snapshot-manifest drift and unlisted-input rejection tests are authored but unexecuted.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection, environment-manifest drift, input-snapshot-manifest drift, unlisted-input rejection and wrong-snapshot-attestation tests are authored but unexecuted.
 - Step receipts carry opened-object size and, on Unix, device/inode/link count/UID/mode/mtime. Files with link count other than one are rejected and opened metadata is compared before/after reading. A hard link created and removed during the read, or content changes that evade metadata changes, remain possible without host-enforced immutable/read-only input custody; the host must compare opened identity/content digest against an immutable input snapshot or allowlist.
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
 - The run receipt carries the host-resolved environment-manifest SHA-256 and a distinct immutable input-snapshot manifest SHA-256; either digest changing between steps rejects the later step.
