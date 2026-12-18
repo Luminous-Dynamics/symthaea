@@ -21,6 +21,8 @@ The logistic fit diagnoses top-label correctness:
 logit(P(correct)) = intercept + slope * logit(top_label_confidence).
 It is not applied to forecasts and is not multinomial classwise calibration.
 
+The evaluator checks every forecast against a frozen, explicit action outcome vocabulary; a consistently omitted outcome is rejected even if the submitted row vectors are normalized.
+
 ## Leakage boundary
 
 Evaluation clip IDs are insufficient for split separation: crops and edits can
