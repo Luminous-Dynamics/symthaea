@@ -39,6 +39,9 @@ REQUIRED_TOP_LEVEL = {
     "repository_sources",
     "conditions",
     "primary_efficacy_outcome",
+    "primary_contrast",
+    "secondary_contrasts",
+    "power_design",
     "primary_population_guardrail",
     "candidate_smallest_effect_size_of_interest_sd",
     "candidate_diversity_noninferiority_margin_sd",
@@ -106,6 +109,37 @@ def validate_plan(plan: dict[str, Any]) -> None:
 
     _require(plan["conditions"] == EXPECTED_CONDITIONS, "conditions must contain the four frozen study arms in order")
     _require(plan["primary_efficacy_outcome"] == "delayed_unaided_transfer", "primary efficacy outcome cannot be changed in this template")
+    _require(plan["primary_contrast"] == "LCI_vs_THINK_FIRST_AI", "primary contrast must compare LCI with THINK_FIRST_AI")
+    _require(
+        plan["secondary_contrasts"] == [
+            "THINK_FIRST_AI_vs_OPEN_AI",
+            "LCI_vs_OPEN_AI",
+            "LCI_vs_HUMAN_ONLY",
+        ],
+        "secondary contrasts must preserve the preregistered comparison order",
+    )
+    power_design = plan["power_design"]
+    _require(isinstance(power_design, dict), "power_design must be an object")
+    _require(
+        power_design.get("primary_effect_size_sd") == plan["candidate_smallest_effect_size_of_interest_sd"],
+        "power design SESOI must match the provisional candidate threshold",
+    )
+    _require(power_design.get("target_power") == 0.9, "target power must remain at 90%")
+    _require(power_design.get("primary_alpha_two_sided") == 0.05, "primary alpha must remain explicit")
+    _require(
+        power_design.get("candidate_diversity_noninferiority_margin_sd")
+        == plan["candidate_diversity_noninferiority_margin_sd"],
+        "power design diversity margin must match the provisional candidate threshold",
+    )
+    _require(
+        power_design.get("diversity_noninferiority_formal_claim_requires_separate_power") is True,
+        "diversity non-inferiority claim must require separate power",
+    )
+    _require(
+        power_design.get("final_sample_size_status")
+        == "not_calculated_requires_blinded_pilot_variance_and_prospective_simulation",
+        "final sample size must remain unresolved pending prospective simulation",
+    )
     _require(
         plan["primary_population_guardrail"] == "between_participant_idea_diversity_noninferiority",
         "primary population guardrail cannot be changed in this template",
