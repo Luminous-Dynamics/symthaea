@@ -179,6 +179,20 @@ class OVAVEPredictionEvaluatorTests(unittest.TestCase):
                 splits=["train"], threshold=0.8,
             )
 
+    def test_unpinned_manifests_are_rejected_by_default(self):
+        metadata, annotations, predictions = fixture()
+        with self.assertRaisesRegex(ValueError, "do not match the pinned OV-AVEL snapshot"):
+            evaluate_predictions(metadata, annotations, predictions, threshold=0.8)
+
+    def test_false_foreground_on_all_zero_mask_is_reported(self):
+        metadata, annotations, predictions = fixture()
+        predictions["predictions"][1]["segment_scores"][0] = 0.95
+        report = evaluate_unpinned(metadata, annotations, predictions, threshold=0.8)
+        zero_mask = report["results"]["val"]["zero_mask_analysis"]
+        self.assertEqual(zero_mask["videos_with_all_zero_gold_mask"], 1)
+        self.assertEqual(zero_mask["false_foreground_predictions_on_all_zero_masks"], 1)
+        self.assertEqual(zero_mask["false_foreground_rate_on_all_zero_masks"], 1.0)
+
     def test_threshold_selected_on_validation_is_invariant_to_test_score_changes(self):
         metadata, annotations, predictions = fixture()
         first = evaluate_unpinned(
