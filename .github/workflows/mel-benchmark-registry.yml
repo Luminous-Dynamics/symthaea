@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - name: Check out exact pull request branch
+      - name: Check out exact pull request head
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
@@ -45,8 +45,11 @@ jobs:
           mkdir -p "$staged/src" "$staged/examples" "$staged/fixtures"
           cp tools/mel-benchmark-registry-harness/Cargo.toml "$staged/Cargo.toml"
           cp tools/mel-benchmark-registry-harness/src/lib.rs "$staged/src/lib.rs"
+          cp tools/mel-benchmark-registry-harness/src/benchmark_registry.rs "$staged/src/benchmark_registry.rs"
           cp tools/mel-benchmark-registry-harness/examples/profile_check.rs "$staged/examples/profile_check.rs"
           cp tools/mel-benchmark-registry-harness/fixtures/internal-synthetic-profile-v1.json "$staged/fixtures/internal-synthetic-profile-v1.json"
+          cp tools/mel-benchmark-registry-harness/fixtures/internal-synthetic-run-v1.json "$staged/fixtures/internal-synthetic-run-v1.json"
+          cp tools/mel-benchmark-registry-harness/fixtures/catalog-v1.json "$staged/fixtures/catalog-v1.json"
           echo "MEL_BENCHMARK_REGISTRY_MANIFEST=$staged/Cargo.toml" >> "$GITHUB_ENV"
           echo "MEL_BENCHMARK_REGISTRY_DIR=$staged" >> "$GITHUB_ENV"
       - name: Format isolated registry crate
@@ -55,9 +58,9 @@ jobs:
         run: cargo +1.96.0 generate-lockfile --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST"
       - name: Test exact benchmark registry module
         run: cargo +1.96.0 test --locked --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST"
-      - name: Validate the committed synthetic profile
+      - name: Validate the committed profile and comparator catalog
         run: cargo +1.96.0 run --locked --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST" --example profile_check
-      - name: Record exact source and lock identities
+      - name: Record source and lock identities
         shell: bash
         run: |
           set -euo pipefail
@@ -68,6 +71,7 @@ jobs:
           printf 'registry_module_sha256=%s\n' "$(sha256sum crates/domains/symthaea-muse/src/benchmark_registry.rs | cut -d' ' -f1)" > "$evidence/source-identities.txt"
           printf 'profile_schema_sha256=%s\n' "$(sha256sum benchmarks/mel/schemas/music-benchmark-profile-v1.schema.json | cut -d' ' -f1)" >> "$evidence/source-identities.txt"
           printf 'run_schema_sha256=%s\n' "$(sha256sum benchmarks/mel/schemas/music-benchmark-run-v1.schema.json | cut -d' ' -f1)" >> "$evidence/source-identities.txt"
+          printf 'catalog_schema_sha256=%s\n' "$(sha256sum benchmarks/mel/schemas/music-benchmark-catalog-v1.schema.json | cut -d' ' -f1)" >> "$evidence/source-identities.txt"
       - name: Upload registry evidence
         uses: actions/upload-artifact@v4
         with:
