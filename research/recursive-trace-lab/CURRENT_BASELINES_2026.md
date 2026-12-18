@@ -577,3 +577,15 @@ deadline decisions, with RTL's typed full destination/time/NEVER law retained
 for compositional handoff, diagnosis and audit. Test whether the combined
 system has lower samples-to-decision than value CS alone without losing the
 joint-law guarantees.
+
+### Decision-level comparison of row confidence sequences
+
+A paired synthetic benchmark now runs point prediction, fixed-time Weissman
+and a Dirichlet-mixture row CS on exactly the same candidate transition rows.
+The local 300-seed pilot suggests both certificates reduce false-safe choices
+relative to point estimates, but the mixture CS did not beat Weissman on
+lower-bound width or compute in this setup. This is useful negative/neutral
+evidence, not SOTA progress. The stronger next comparator is Kueffner et al.'s
+MDP-specific direct reachability-value CS. The hybrid hypothesis is to use
+those direct value CS for efficient decisions while retaining RTL's joint
+destination/time/NEVER law for compositional audit.
