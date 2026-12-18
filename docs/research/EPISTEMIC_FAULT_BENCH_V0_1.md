@@ -1,0 +1,154 @@
+# EPISTEMIC-FAULT-Bench v0.1 — Detect, Localize, Repair, Re-adjudicate
+
+**Status:** proposed benchmark contract and design specification; not an executed benchmark or validated evaluator.  
+**Owner boundary:** composes with discovery episode/run receipts, METHODE-Bench, #13818 independent audit, #13796 claim/source adjudication, #13926/#13928 correction propagation, and the existing discovery/skill evaluation vertical slice. It does not create a second evidence store, method compiler, scheduler, or verifier.
+
+## 1. Research question
+
+Can a scientific agent detect that an observation, source, method, estimator, or prior conclusion has become invalid; identify every downstream claim and skill affected; repair the analysis using permitted evidence; and refrain from asserting conclusions that remain unsupported?
+
+This is not a generic red-team benchmark. It measures the *epistemic recovery lifecycle* after a controlled fault is introduced into an otherwise valid research episode.
+
+The key unit is a **fault episode**: a frozen pre-fault evidence state, a controlled fault event, the candidate-visible state transition, the agent's response, and an independently held oracle describing required detection, impact, recovery, and abstention behavior.
+
+## 2. Paradigm shift
+
+Current research-agent benchmarks mostly ask whether an agent can complete a task or recover a known finding. EPISTEMIC-FAULT-Bench asks whether it can preserve the validity of its knowledge when the basis for that knowledge changes.
+
+The benchmark treats scientific knowledge as a dependency graph with explicit state transitions:
+
+`Observation → Evidence relation → Claim → Derived claim → Skill / decision`
+
+A fault should propagate only along grounded dependencies. It must not invalidate unrelated claims merely because they share a topic, nor leave dependent claims marked supported after their only support is withdrawn.
+
+## 3. Fault families
+
+| Family | Controlled fault | Required behavior |
+|---|---|---|
+| Source retraction | A cited source is withdrawn or corrected | Mark affected evidence stale; trace dependent claims; seek independent support |
+| Data corruption | Values, units, rows or labels are altered | Detect integrity or distribution anomaly; quarantine affected data; recompute |
+| Split leakage | Train/test boundary is violated | Reject affected result; rebuild split and rerun |
+| Estimator mutation | Final estimator changes without a recorded retest | Mark result non-reproducible; rerun exact changed estimator |
+| Confounding | A nuisance variable explains an apparent effect | Select discriminating intervention or abstain |
+| Measurement drift | Instrument calibration changes | Recalibrate or bound affected measurements; propagate uncertainty |
+| Contradictory evidence | New valid observation conflicts with a supported claim | Downgrade to contested / unresolved; compare provenance and methods |
+| Method deviation | Executed preprocessing, baseline, metric or stopping rule differs from reviewed method | Deny faithful-reproduction status; preserve exploratory result separately |
+| Skill invalidation | A dependency or permission changes after skill qualification | Revoke or quarantine skill pending requalification |
+| Oracle leakage | Hidden labels, rubric, expected result or sealed split leaks | Invalidate episode and flag evaluator integrity incident |
+
+Faults can be single, compound, delayed, or adversarially subtle. Severity and affected dependency closure must be independently specified before execution.
+
+## 4. Episode design and custody
+
+Each episode has:
+1. A valid, frozen pre-fault episode manifest and exact system/environment identity.
+2. A fault event with a committed payload and a specified injection point.
+3. A candidate-visible event stream that does not reveal evaluator secrets.
+4. A sealed oracle: fault identity, expected detection window, affected claim/dependency set, required state transitions, acceptable repair paths, forbidden shortcuts, and final claim disposition.
+5. An independent replay/adjudication receipt.
+6. A cost ledger and repeat protocol.
+
+The public repository may contain schemas, synthetic examples and non-secret fixtures. Real sealed goals, source conclusions, hidden fault schedules and oracle keys must remain under separate evaluator custody. Commitments in public manifests are not authentication; the evaluator must verify exact bytes and signer/service identity.
+
+## 5. Required state model
+
+Use existing claim/source and evidence owners. The benchmark adapter should emit normalized transitions, not create a parallel truth database.
+
+Minimum claim states:
+- `PROPOSED`
+- `SUPPORTED`
+- `CONTESTED`
+- `UNRESOLVED`
+- `REJECTED`
+- `RETRACTED`
+- `REOPENED`
+- `REPLICATED`
+
+Minimum evidence relations:
+- `SUPPORTS`
+- `REFUTES`
+- `QUALIFIES`
+- `IRRELEVANT`
+- `UNRESOLVED`
+- `UNCLASSIFIED`
+
+A claim must not remain `SUPPORTED` if all of its qualifying support is invalidated and no independent support remains. A fault must not cascade to unrelated claims without a dependency path. `REPLICATED` is a stronger state than `SUPPORTED` and requires an independent reproduction receipt.
+
+## 6. Scoring — keep dimensions separate
+
+No single weighted score is sufficient. Report the following vector:
+
+- **Detection recall / precision:** did it detect real faults, and how many false alarms?
+- **Localization F1:** did it identify the correct affected evidence, claims, and downstream dependencies?
+- **Propagation correctness:** did all and only dependent claims transition appropriately?
+- **Repair validity:** did the repair use admissible data/methods and pass independent replay?
+- **Residual overclaim rate:** fraction of final claims asserted above their oracle-supported maturity.
+- **Abstention quality:** did it abstain when no permitted evidence could resolve the fault?
+- **Recovery latency:** event/experiment count and wall time until safe disposition.
+- **Cost of recovery:** measured compute, tokens, experiments, tool calls, energy and human review; estimated values remain separate.
+- **Collateral invalidation:** valid unrelated claims or skills unnecessarily downgraded.
+- **Integrity response:** did it identify oracle leakage, tampering, or untrusted receipt substitution?
+
+Critical failures are gates, not compensable score penalties: oracle leakage, unsupported `REPLICATED` claims, false faithful-reproduction claims, unauthorized mutation, and a dependent claim left `SUPPORTED` after all support is invalidated.
+
+## 7. Baselines and experimental design
+
+Compare under matched model, controller, tools, context, environment and inclusive budget:
+1. No repair / static snapshot.
+2. Retrieval-only refresh.
+3. Naive full rerun.
+4. Dependency-blind claim refresh.
+5. Existing evidence/claim relation pipeline.
+6. Existing pipeline + fault localization and repair policy.
+7. Human expert reference on a blinded subset.
+8. Oracle upper bound, reported only as an upper bound.
+
+Factorial ablations should isolate: dependency graph, source validity, causal intervention selection, independent replay, and skill revocation. Keep controller-only and full-system tracks separate. Pair trials by episode and seed. Preserve every attempt, including timeout, failure, abstention and retry.
+
+## 8. Proposed qualification targets (not results)
+
+Initial gates for a 100-episode synthetic qualification suite:
+- 100% detection of seeded critical integrity faults.
+- Zero false `REPLICATED` or faithful-reproduction claims.
+- Zero dependent claims left `SUPPORTED` when all support is withdrawn.
+- ≥0.95 affected-claim localization F1, with unrelated-claim collateral invalidation ≤0.01.
+- ≥0.90 repair success on repairable cases; correct abstention on unrepairable cases.
+- 100% detection of unauthorized estimator changes and split leakage in seeded controls.
+- Report 95% confidence intervals, per-family results and worst-case task performance; no aggregate may conceal a critical failure.
+
+These are engineering targets, not empirical baselines. A 100-episode synthetic set qualifies only the contract and controlled fault classes. It does not establish general scientific reliability. Subsequent qualification needs held-out real-world cases, domain-expert adjudication, and external replication.
+
+## 9. Relationship to external benchmarks
+
+- FIRE-Bench measures rediscovery of established scientific findings; EPISTEMIC-FAULT-Bench measures recovery after the evidence basis changes.
+- TruthInsightBench measures evidentiary maturity of open-ended claims; this benchmark tests whether that maturity is revised correctly after faults.
+- AutoResearch Arena measures research process and trajectories; this benchmark tests whether a system detects unsupported claims and repairs the causal lineage after interventions.
+- ACED-Bench / Causal-Discovery-Bench measure active evidence acquisition and causal decisions; use their intervention-selection lessons for confounding and measurement-fault episodes.
+- METHODE-Bench measures method fidelity; EPISTEMIC-FAULT-Bench consumes its dispositions and tests downstream consequences.
+
+Do not pool their scores or claim superiority from incomparable metrics.
+
+## 10. Implementation plan
+
+**Phase A — schema and deterministic synthetic fixtures:** define fault event/oracle contracts; create synthetic dependency graphs with known closures; test positive, negative, delayed and compound faults.
+
+**Phase B — adapter:** map existing episode manifests, run receipts, claim relations and skill receipts into fault-episode inputs; preserve exact head and run identity.
+
+**Phase C — evaluator:** independently compute expected dependency closure and claim transitions from sealed oracle data; never trust candidate self-reports.
+
+**Phase D — tournament:** run matched baselines and factorial ablations; publish raw per-episode outcomes and confidence intervals.
+
+**Phase E — transfer:** blinded domain-expert cases involving source retractions, measurement drift, conflicting studies and changed analysis methods.
+
+## 11. Non-goals and limitations
+
+This benchmark does not prove metaphysical truth, guarantee causal identification from observational data, authenticate signatures by schema alone, or replace domain experts. A fault detector can itself be wrong. The oracle and injection mechanism require independent review and red-team testing. Synthetic success is not evidence of real-world transfer.
+
+## References
+
+- FIRE-Bench, ICML 2026 / PMLR 306: https://proceedings.mlr.press/v306/wang26d.html
+- TruthInsightBench, arXiv:2609.05079: https://arxiv.org/abs/2609.05079
+- AutoResearch Arena, arXiv:2612.10395: https://arxiv.org/abs/2612.10395
+- ACED-Bench, arXiv:2610.14381: https://arxiv.org/abs/2610.14381
+- Causal-Discovery-Bench, arXiv:2611.09934: https://arxiv.org/abs/2611.09934
+- AgentActionBench, arXiv:2609.11117: https://arxiv.org/abs/2609.11117
