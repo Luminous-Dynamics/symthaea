@@ -6,6 +6,41 @@
 use serde::{Deserialize, Serialize};
 use symthaea_core::hdc::ContinuousHV;
 
+/// Stable identity of one consented capture source and its current session epoch.
+///
+/// Increment `source_epoch` whenever a capture session is restarted,
+/// reauthorized, or otherwise loses continuity. Frame sequence numbers may
+/// restart within a new epoch without aliasing observations from the old one.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct CaptureSourceIdentity {
+    /// Opaque stable identifier for the source (for example, a portal source ID).
+    pub source_id: String,
+    /// Monotonically increasing session generation for this source.
+    pub source_epoch: u64,
+}
+
+impl CaptureSourceIdentity {
+    /// Create a validated source identity.
+    pub fn new(source_id: impl Into<String>, source_epoch: u64) -> Result<Self, &'static str> {
+        let source_id = source_id.into();
+        if source_id.trim().is_empty() {
+            return Err("capture source ID must not be empty");
+        }
+        Ok(Self { source_id, source_epoch })
+    }
+
+    /// Compatibility identity used by legacy callers that do not supply capture metadata.
+    ///
+    /// It deliberately does not claim a real portal/device identity. New capture
+    /// adapters should always construct an explicit identity.
+    pub fn legacy_unspecified() -> Self {
+        Self {
+            source_id: "legacy-unspecified".to_string(),
+            source_epoch: 0,
+        }
+    }
+}
+
 /// What the dorsal stream found interesting — a salient region to analyze.
 #[derive(Debug, Clone)]
 pub struct FoveationRequest {
@@ -25,6 +60,8 @@ pub struct FoveationRequest {
     pub grid_col: usize,
     /// Surprise value from the SurpriseMap (priority ordering).
     pub surprise_value: f32,
+    /// Capture source identity, including the source-session epoch.
+    pub source: CaptureSourceIdentity,
     /// Source frame sequence number for temporal binding.
     pub frame_id: u64,
     /// Timestamp (microseconds) when the saliency was detected.
@@ -51,6 +88,8 @@ pub struct FoveationResult {
     pub grid_row: usize,
     /// Original grid col (spatial binding).
     pub grid_col: usize,
+    /// Capture source identity copied from the exact input observation.
+    pub source: CaptureSourceIdentity,
     /// Source frame sequence number (temporal binding anchor).
     pub source_frame_id: u64,
     /// Source timestamp in microseconds (temporal binding anchor).
