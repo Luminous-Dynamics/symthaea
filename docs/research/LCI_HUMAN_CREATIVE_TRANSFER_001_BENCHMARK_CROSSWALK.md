@@ -135,3 +135,63 @@ A responsible LCI result could be:
 - Real-world work: successful independently reviewed prototypes or spatial plans with explicit permissions and evidence.
 
 No SOTA claim should be made until exact model versions, source revisions, dataset licenses, evaluation scripts, compute budgets, human ratings and confidence intervals are published.
+
+
+## 8. Human-learning evidence update (reviewed 2026-12-18)
+
+The human-transfer rationale is no longer speculative, but the evidence is task-dependent and sometimes points in opposite directions. HCT-001 should be designed as a replication/extension programme, not as the first test of whether “think first, AI later” works.
+
+### Direct creative-transfer evidence
+
+Wong and Qiu (published April 2026) randomized 196 university students to human-only, unrestricted ChatGPT, or guided “think first, ChatGPT later” conditions. The guided group first generated its own ideas, then used ChatGPT to improve, develop and evaluate them. On a later unaided creative invention task, the guided group outperformed both human-only and unrestricted-AI groups; the unrestricted-AI group’s independent creativity fell back to around the human-only level. Process analysis associated the guided group’s result with refinement of self-generated ideas rather than asking the model to generate the answers.
+
+- WONG, Sarah Shi Hui, and Sophia Xuefei QIU (2026). *Think first, ChatGPT later: Guiding human-AI collaboration for learning gains in independent human creativity*. Educational Psychology Review 35(1), 1–48. DOI: https://doi.org/10.1007/s10648-026-10118-7
+- Institutional record and abstract: https://ink.library.smu.edu.sg/soss_research/4441
+
+**Design implication:** THINK_FIRST_AI is not an optional weak baseline. It is the strongest directly relevant active comparator and must be implemented faithfully. LCI's incremental claim is whether cross-domain scaffolding, sustained human agency, collaborative diversity and evidence-bearing tool handoffs add measurable value over that method.
+
+### Evidence that over-offloading can impair learning
+
+- Liu et al. (April 2026), *AI Assistance Reduces Persistence and Hurts Independent Performance*, report randomized trials with 1,222 participants across mathematical reasoning and reading-comprehension tasks. AI support improved immediate performance but was followed by worse unaided performance and greater likelihood of giving up when assistance was removed. https://arxiv.org/abs/2604.04721
+- Wu et al. (August 2026), *How AI Assistance Affects Human Skill Development: A Study of Learning with Logic Puzzles*, report that participants requesting more on-demand AI help performed worse after assistance was withdrawn; greater independent reasoning was associated with larger latent-ability gains. https://arxiv.org/abs/2608.23543
+- Ding et al. (2026), *More vs. less cognitive offloading from AI assistants*, compare 130 participants assigned to no-AI, high-offloading recommendations, moderate-offloading analytical support, or low-offloading evaluative feedback. High-offloading improved immediate accuracy/time but reduced later skill growth; moderate- and low-offloading conditions showed positive skill gains. DOI: https://doi.org/10.1016/j.ipm.2026.105046
+
+### Evidence that AI can also support learning
+
+Lira et al. (2025), *Learning not cheating: AI assistance can enhance rather than hinder skill development*, report two preregistered experiments in cover-letter writing where AI-supported practice improved later writing-test performance relative to unaided practice. In the second experiment, merely seeing a high-quality AI example also improved performance, with no additional advantage from editing it. https://arxiv.org/abs/2502.02880
+
+**Interpretation:** The evidence does not support either “AI always deskills” or “AI always teaches.” Outcomes vary with task, intervention, cognitive offloading, examples, scaffolding, practice and the transfer test. HCT must record what kind of help was delivered and how much independent reasoning preceded it.
+
+### Protocol refinements justified by this evidence
+
+1. Preserve the four proposed arms: HUMAN_ONLY, OPEN_AI, THINK_FIRST_AI and LCI.
+2. Implement THINK_FIRST_AI to match the published self-generation-then-AI-development mechanism as closely as possible; otherwise HCT is not a meaningful replication/extension.
+3. In LCI, prefer calibrated questions, contrastive alternatives, critique, analogical prompts and evidence checks before direct answer substitution. Keep direct generation available when the user explicitly requests it, but record it as a different assistance mode.
+4. Log assistance exposure: request count, response type, direct-answer vs. scaffold vs. critique, timing, and whether the human made an independent attempt first. Do not interpret raw usage count as learning or dependency by itself.
+5. Measure persistence, independent effort, confidence calibration and delayed unaided performance in addition to final artifact scores.
+6. Include more than one transfer distance: near transfer within the trained domain, far transfer to a structurally different task, and delayed retention. Keep near/far transfer results separate.
+7. Model baseline skill and change separately. A latent ability approach may be appropriate where task sets contain enough calibrated items; otherwise use a preregistered baseline-adjusted model and report reliability.
+
+### Benchmark counting/version caveats
+
+- The AGC-Bench July 2026 paper reports a first release of **78 datasets** across six domains. The HAI3C project overview currently summarizes **67 benchmarks** and 83 models. These may refer to distinct benchmark/dataset counting units or release snapshots; comparisons must pin the paper, dataset commit and evaluation harness rather than treat the counts as interchangeable.
+  - Paper: https://arxiv.org/abs/2607.01152
+  - HAI3C overview: https://hai3c.org/
+- The HCB paper abstract describes around **15,000 professional judgments**, while the public dataset release page currently enumerates 95 prompts, 380 model outputs, 13 models, 31 evaluators, 3,174 pairwise comparisons, 2,116 scalar-rating rows and 2,247 qualitative-feedback rows. The dataset release notes explicitly say the study is focused, does not control raw model capability or nondeterminism, and uses a modest evaluator pool. Use the row-level published release counts and pin the dataset revision when reproducing a particular analysis; do not repeat a single total without explaining its counting unit.
+  - Paper: https://arxiv.org/abs/2606.30561
+  - Dataset card: https://huggingface.co/datasets/contralabs/HumanCreativityBenchmark
+  - Dataset release notes: https://contralabs.com/research/human-creativity-benchmark-dataset
+
+### HAI3C and industry status
+
+HAI3C describes a closed-beta brainstorm arena and says a public co-creativity benchmark focused on human share of outcome is a next step. It explicitly invites collaboration rather than parallel efforts. Treat it as a potential research collaborator and an evolving comparator, not as an already-public benchmark with fixed leaderboard semantics.
+
+- https://hai3c.org/
+- https://hai3c.org/science/
+- https://hai3c.org/practice/
+
+Adobe's November 10, 2026 announcements describe expanded Creative Agent workflows, model selection and plan approval, Firefly Design/Graph, and local MCP integrations previewed for Creative Cloud tools. These are the relevant current production-workflow comparators. They demonstrate why LCI should not compete on editing convenience alone. HCT must compare end-to-end workflows at matched model/tool/compute budgets, while the distinctive outcome remains human capability after assistance is withdrawn.
+
+- https://news.adobe.com/news/2026/11/adobe-firefly-expands
+- https://news.adobe.com/news/2026/11/adobe-transforms-creative-cloud-tools
+- https://news.adobe.com/news/2026/11/adobe-powers-new-era-of-creativity
