@@ -22,14 +22,25 @@ class QueryDirectedPolicyTests(unittest.TestCase):
     def test_committed_input_and_report_validate_against_draft_2020_12_schemas(self) -> None:
         fixtures = ROOT / "fixtures"
         schemas = ROOT / "schemas"
-        for schema_name, instance_name in (
-            ("policy-input-v0.1.schema.json", "policy-input-v0.1.json"),
-            ("policy-report-v0.1.schema.json", "policy-report-v0.1.json"),
-        ):
-            schema = json.loads((schemas / schema_name).read_text(encoding="utf-8"))
-            instance = json.loads((fixtures / instance_name).read_text(encoding="utf-8"))
-            Draft202012Validator.check_schema(schema)
-            Draft202012Validator(schema).validate(instance)
+        input_schema = json.loads((schemas / "policy-input-v0.1.schema.json").read_text(encoding="utf-8"))
+        report_schema = json.loads((schemas / "policy-report-v0.1.schema.json").read_text(encoding="utf-8"))
+        report = policy.evaluate_input(self.payload)
+        golden = json.loads((fixtures / "golden-assertions-v0.1.json").read_text(encoding="utf-8"))
+        Draft202012Validator.check_schema(input_schema)
+        Draft202012Validator.check_schema(report_schema)
+        Draft202012Validator(input_schema).validate(self.payload)
+        Draft202012Validator(report_schema).validate(report)
+        self.assertEqual(report["case_count"], golden["expected_case_count"])
+        observed = {case["case_id"]: case for case in report["results"]}
+        for case_id, expected in golden["cases"].items():
+            self.assertEqual(observed[case_id]["policy_status"], expected["policy_status"])
+            self.assertEqual(observed[case_id]["selected_action_id"], expected["selected_action_id"])
+            if "generic_entropy_action_id" in expected:
+                self.assertEqual(observed[case_id]["generic_entropy_action_id"], expected["generic_entropy_action_id"])
+            for action_id, metrics in expected.get("actions", {}).items():
+                action = next(a for a in observed[case_id]["candidates"] if a["action_id"] == action_id)
+                for metric, value in metrics.items():
+                    self.assertAlmostEqual(action[metric], value)
 
     def test_query_specific_evsi_beats_global_latent_entropy(self) -> None:
         result = policy.evaluate_case(copy.deepcopy(self.by_id["query-misalignment"]))
