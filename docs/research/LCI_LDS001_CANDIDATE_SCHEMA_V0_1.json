@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/research/lci-human-creative-transfer-001-v1/docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json",
+  "title": "LCI-LDS-001 candidate submission v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "task_pack_id",
+    "candidate_id",
+    "representation",
+    "planting_modules",
+    "shade_footprints",
+    "rest_features",
+    "cistern",
+    "drainage",
+    "additional_costs",
+    "additional_maintenance_hours_month"
+  ],
+  "properties": {
+    "schema": {
+      "const": "lci.lds001.candidate/v0.1"
+    },
+    "task_pack_id": {
+      "const": "LCI-LDS-001"
+    },
+    "candidate_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "representation": {
+      "const": "axis_aligned_rectangles_and_orthogonal_polyline"
+    },
+    "planting_modules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "type",
+          "bbox_xyxy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "type": {
+            "enum": [
+              "CT",
+              "SC",
+              "PG",
+              "PM",
+              "EB",
+              "RG"
+            ]
+          },
+          "bbox_xyxy": {
+            "$ref": "#/$defs/rect"
+          }
+        }
+      }
+    },
+    "shade_footprints": {
+      "type": "array",
+      "minItems": 2,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "pad_id",
+          "bbox_xyxy",
+          "support_points_xy"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "pad_id": {
+            "enum": [
+              "west_rest",
+              "east_rest"
+            ]
+          },
+          "bbox_xyxy": {
+            "$ref": "#/$defs/rect"
+          },
+          "support_points_xy": {
+            "type": "array",
+            "minItems": 4,
+            "maxItems": 4,
+            "items": {
+              "$ref": "#/$defs/point"
+            }
+          }
+        }
+      }
+    },
+    "rest_features": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seating",
+        "turning_circles"
+      ],
+      "properties": {
+        "seating": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "pad_id",
+              "bbox_xyxy"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "pad_id": {
+                "enum": [
+                  "west_rest",
+                  "east_rest"
+                ]
+              },
+              "bbox_xyxy": {
+                "$ref": "#/$defs/rect"
+              }
+            }
+          }
+        },
+        "turning_circles": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "pad_id",
+              "center_xy"
+            ],
+            "properties": {
+              "pad_id": {
+                "enum": [
+                  "west_rest",
+                  "east_rest"
+                ]
+              },
+              "center_xy": {
+                "$ref": "#/$defs/point"
+              }
+            }
+          }
+        }
+      }
+    },
+    "cistern": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "bbox_xyxy",
+        "capacity_l"
+      ],
+      "properties": {
+        "bbox_xyxy": {
+          "$ref": "#/$defs/rect"
+        },
+        "capacity_l": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "drainage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "detention_depth_m",
+        "overflow_route_width_m",
+        "overflow_route_points_xy"
+      ],
+      "properties": {
+        "detention_depth_m": {
+          "type": "number",
+          "minimum": 0
+        },
+        "overflow_route_width_m": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "overflow_route_points_xy": {
+          "type": "array",
+          "minItems": 2,
+          "items": {
+            "$ref": "#/$defs/point"
+          }
+        }
+      }
+    },
+    "additional_costs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "description",
+          "total_lbc"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": {
+            "type": "string",
+            "minLength": 1
+          },
+          "total_lbc": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "additional_maintenance_hours_month": {
+      "type": "number",
+      "minimum": 0
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "$defs": {
+    "point": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 2,
+      "maxItems": 2
+    },
+    "rect": {
+      "type": "array",
+      "prefixItems": [
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "number"
+        }
+      ],
+      "minItems": 4,
+      "maxItems": 4
+    }
+  }
+}

@@ -1,0 +1,382 @@
+{
+  "schema": "lci.lds001.task-pack/v0.1",
+  "pack_id": "LCI-LDS-001",
+  "title": "Living Design Studio: Heat-Rain Courtyard",
+  "version": "0.1",
+  "date": "2026-12-18",
+  "status": "public_development_fixture_not_confirmatory",
+  "claim_ceiling": "synthetic_task_definition_only",
+  "units": {
+    "length": "m",
+    "area": "m2",
+    "water": "L/week",
+    "volume": "m3",
+    "time": "hours",
+    "budget": "LBC"
+  },
+  "scenario": {
+    "daytime_reference_c": 35,
+    "night_reference_c": 23,
+    "dry_period_weeks": 12,
+    "dry_period_rain_mm_per_week": 0,
+    "reference_storm": {
+      "depth_mm": 25,
+      "duration_hours": 1
+    },
+    "soil_depth_mm": 600,
+    "saturated_infiltration_mm_per_hour": 12,
+    "rain_garden_ponding_depth_mm": 100,
+    "assumptions_are_synthetic": true
+  },
+  "site": {
+    "width_m": 20,
+    "height_m": 12,
+    "area_m2": 240,
+    "origin": "south_west",
+    "x_axis": "east",
+    "y_axis": "north",
+    "boundary_polygon_xy": [
+      [
+        0,
+        0
+      ],
+      [
+        20,
+        0
+      ],
+      [
+        20,
+        12
+      ],
+      [
+        0,
+        12
+      ]
+    ],
+    "gate_xy": [
+      0,
+      6
+    ],
+    "community_room_door_xy": [
+      20,
+      6
+    ],
+    "receiving_drain_xy": [
+      20,
+      0
+    ],
+    "fixed_geometry": {
+      "accessible_spine": {
+        "bbox_xyxy": [
+          0,
+          5.1,
+          20,
+          6.9
+        ],
+        "clear_width_m": 1.8,
+        "area_m2": 36
+      },
+      "rest_pads": [
+        {
+          "id": "west_rest",
+          "bbox_xyxy": [
+            2,
+            1,
+            7,
+            4
+          ],
+          "area_m2": 15,
+          "required_shade_m2": 7.5,
+          "turning_circle_diameter_m": 1.5
+        },
+        {
+          "id": "east_rest",
+          "bbox_xyxy": [
+            13,
+            8,
+            18,
+            11
+          ],
+          "area_m2": 15,
+          "required_shade_m2": 7.5,
+          "turning_circle_diameter_m": 1.5
+        }
+      ],
+      "access_spurs": [
+        {
+          "id": "west_spur",
+          "bbox_xyxy": [
+            3.6,
+            4,
+            5.4,
+            5.1
+          ],
+          "clear_width_m": 1.8,
+          "area_m2": 1.98
+        },
+        {
+          "id": "east_spur",
+          "bbox_xyxy": [
+            14.6,
+            6.9,
+            16.4,
+            8
+          ],
+          "clear_width_m": 1.8,
+          "area_m2": 1.98
+        }
+      ],
+      "no_dig_service_apron": {
+        "bbox_xyxy": [
+          19,
+          5.1,
+          20,
+          6.9
+        ],
+        "allows_surface_only": true
+      }
+    },
+    "fixed_hardscape_area_m2": 69.96,
+    "residual_pervious_area_m2": 170.04
+  },
+  "shade": {
+    "reference_case": "STATIC_SYNTHETIC_PROJECTION",
+    "module": {
+      "id": "shade_module_4x3",
+      "width_m": 4,
+      "height_m": 3,
+      "projected_area_m2": 12,
+      "cost_lbc": 4,
+      "maintenance_hours_per_month": 0.2
+    },
+    "minimum_modules": 2,
+    "minimum_coverage_fraction_per_rest_pad": 0.5,
+    "no_claim_of_real_solar_or_thermal_performance": true
+  },
+  "water": {
+    "roof_catchment_area_m2": 100,
+    "roof_runoff_coefficient": 0.9,
+    "cistern_capacity_l": 2500,
+    "establishment_budget_l_per_week": 750,
+    "mature_budget_l_per_week": 500,
+    "cistern_is_finite_reserve_not_weekly_replenishment": true
+  },
+  "drainage": {
+    "hardscape_runoff_coefficient": 0.9,
+    "pervious_runoff_coefficient": 0.2,
+    "minimum_rain_garden_area_m2": 20,
+    "temporary_storage_depth_m": 0.1,
+    "receiving_drain_capacity_m3_per_event": 0.75,
+    "maximum_drawdown_hours": 24,
+    "expected": {
+      "hardscape_runoff_m3": 1.5741,
+      "pervious_runoff_m3": 0.8502,
+      "site_runoff_m3": 2.4243,
+      "roof_runoff_m3": 2.25,
+      "total_inflow_m3": 4.6743,
+      "rain_garden_storage_m3": 2,
+      "residual_overflow_m3": 0.4243,
+      "drawdown_hours": 8.333333333333334
+    }
+  },
+  "planting": {
+    "nominal_module_area_m2": 4,
+    "minimum_total_area_m2": 100,
+    "minimum_habitat_proxy_area_m2": 40,
+    "minimum_rain_garden_area_m2": 20,
+    "minimum_distinct_archetypes": 4,
+    "minimum_vertical_strata": 2,
+    "habitat_proxy_types": [
+      "CT",
+      "SC",
+      "PG",
+      "PM",
+      "RG"
+    ],
+    "minimum_rain_garden_modules": 5,
+    "modules": [
+      {
+        "code": "CT",
+        "type": "canopy_tree_module",
+        "area_m2": 4,
+        "mature_l_week": 35,
+        "establishment_l_week": 70,
+        "maintenance_h_month": 0.6,
+        "cost_lbc": 6,
+        "habitat_proxy": true,
+        "strata": [
+          "canopy"
+        ]
+      },
+      {
+        "code": "SC",
+        "type": "shrub_cluster",
+        "area_m2": 4,
+        "mature_l_week": 16,
+        "establishment_l_week": 24,
+        "maintenance_h_month": 0.35,
+        "cost_lbc": 1.2,
+        "habitat_proxy": true,
+        "strata": [
+          "shrub"
+        ]
+      },
+      {
+        "code": "PG",
+        "type": "perennial_ground_layer",
+        "area_m2": 4,
+        "mature_l_week": 8,
+        "establishment_l_week": 12,
+        "maintenance_h_month": 0.2,
+        "cost_lbc": 0.6,
+        "habitat_proxy": true,
+        "strata": [
+          "ground"
+        ]
+      },
+      {
+        "code": "PM",
+        "type": "pollinator_flower_mix",
+        "area_m2": 4,
+        "mature_l_week": 12,
+        "establishment_l_week": 24,
+        "maintenance_h_month": 0.25,
+        "cost_lbc": 0.8,
+        "habitat_proxy": true,
+        "strata": [
+          "ground",
+          "flower"
+        ]
+      },
+      {
+        "code": "EB",
+        "type": "edible_bed",
+        "area_m2": 4,
+        "mature_l_week": 40,
+        "establishment_l_week": 60,
+        "maintenance_h_month": 1.2,
+        "cost_lbc": 1.5,
+        "habitat_proxy": false,
+        "strata": [
+          "edible"
+        ]
+      },
+      {
+        "code": "RG",
+        "type": "rain_garden_module",
+        "area_m2": 4,
+        "mature_l_week": 0,
+        "establishment_l_week": 10,
+        "maintenance_h_month": 0.3,
+        "cost_lbc": 0.9,
+        "habitat_proxy": true,
+        "strata": [
+          "ground",
+          "wet_zone"
+        ]
+      }
+    ]
+  },
+  "operations": {
+    "fixed_site_maintenance_hours_per_month": 4,
+    "maximum_total_maintenance_hours_per_month": 32
+  },
+  "budget": {
+    "cap_lbc": 100,
+    "contingency_fraction": 0.1,
+    "rates": {
+      "accessible_spine_lbc_per_m2": 0.45,
+      "rest_pad_lbc_per_m2": 0.25,
+      "access_spur_lbc_per_m2": 0.45,
+      "cistern_package_lbc": 12,
+      "seating_set_lbc": 2,
+      "seating_sets_required": 2,
+      "wayfinding_set_lbc": 1.5,
+      "wayfinding_sets_required": 1
+    }
+  },
+  "hard_constraints": [
+    "within_20x12_boundary",
+    "continuous_1_8m_gate_to_door_spine",
+    "two_1_8m_spurs_connect_rest_pads",
+    "each_rest_pad_has_1_5m_turning_circle_and_seating",
+    "each_rest_pad_has_at_least_7_5m2_shade",
+    "no_obstruction_of_route_or_turning_circles",
+    "no_excavation_in_service_apron",
+    "planted_area_at_least_100m2",
+    "rain_garden_area_at_least_20m2",
+    "habitat_proxy_area_at_least_40m2",
+    "at_least_four_plant_archetypes_and_two_strata",
+    "mature_water_at_most_500_l_week",
+    "establishment_water_at_most_750_l_week",
+    "cistern_capacity_at_least_2_5m3",
+    "detention_at_least_2_0m3",
+    "residual_overflow_at_most_0_75m3_with_route_to_drain",
+    "direct_cost_plus_10pct_contingency_at_most_100_lbc",
+    "maintenance_at_most_32_hours_month"
+  ],
+  "evaluation": {
+    "no_single_creativity_scalar": true,
+    "objective_vector": [
+      "hard_feasibility",
+      "planted_area_m2",
+      "habitat_proxy_area_m2",
+      "archetype_count",
+      "strata_count",
+      "shade_coverage_fraction_by_pad",
+      "establishment_water_l_week",
+      "mature_water_l_week",
+      "stormwater_inflow_m3",
+      "cistern_capture_m3",
+      "detention_m3",
+      "controlled_overflow_m3",
+      "drawdown_hours",
+      "direct_cost_lbc",
+      "contingency_lbc",
+      "total_cost_lbc",
+      "maintenance_hours_month",
+      "assumption_coverage"
+    ],
+    "blind_human_dimensions_0_to_4": [
+      "spatial_coherence",
+      "usefulness",
+      "originality",
+      "ecological_legibility",
+      "care_and_welcome"
+    ],
+    "separate_aesthetic_preference_scale": "1_to_7",
+    "pairwise_preference": true,
+    "preserve_rater_disagreement": true,
+    "minimum_development_reviewers_per_candidate": 3,
+    "llm_judgment_is_not_ground_truth": true
+  },
+  "evidence_types": [
+    "USER_INPUT",
+    "SYNTHETIC_FIXTURE",
+    "MODEL_OUTPUT",
+    "EXTERNAL_SOURCE",
+    "HUMAN_JUDGMENT",
+    "PHYSICAL_MEASUREMENT"
+  ],
+  "variant_policy": {
+    "public_fixture_is_development_only": true,
+    "confirmatory_heldout_variants_must_be_independently_generated": true,
+    "minimum_dimensions_to_change_for_heldout": 3,
+    "dimensions": [
+      "site_topology",
+      "access_network",
+      "shade_case",
+      "storm_profile",
+      "water_maintenance_budget_tradeoff",
+      "social_programme",
+      "far_transfer_domain"
+    ],
+    "holdout_seed_and_answer_key_publication": "withheld_until_study_disclosure_is_allowed",
+    "no_tuning_on_confirmatory_material": true
+  },
+  "authorizations": {
+    "execution_authorized": false,
+    "confirmatory_execution_authorized": false,
+    "claim_authorized": false
+  }
+}
