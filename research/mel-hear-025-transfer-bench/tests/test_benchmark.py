@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from generate import generate
-from score import PATHWAYS, RUN_SCHEMA, manifest_digest, score_predictions
+from score import PATHWAYS, RUN_SCHEMA, manifest_digest, maximum_matching_iou, score_predictions
 from attach_estimate import attach
 
 
@@ -178,6 +178,22 @@ class MelHear025Tests(unittest.TestCase):
         metrics = report["by_pathway"]["mixture"]
         self.assertEqual(metrics["false_unique_on_ambiguous_or_not_estimable"], 1)
         self.assertEqual(metrics["high_confidence_false_unique_at_0_90"], 1)
+
+    def test_interval_matching_maximizes_iou_after_cardinality(self) -> None:
+        # Both pairings have cardinality two. The augmenting-path matcher used
+        # to take the crossed assignment (0.75 + 0.75) after visiting P1 first.
+        # The correct secondary objective chooses the direct assignment
+        # (100/110 + 100/110) without changing maximum cardinality.
+        truth = [[0, 100], [20, 120]]
+        predicted = [[0, 110], [10, 120]]
+        matched = maximum_matching_iou(truth, predicted, 0.5)
+        self.assertEqual(len(matched), 2)
+        self.assertAlmostEqual(sum(matched), 2.0 * (100.0 / 110.0))
+        self.assertGreater(sum(matched), 1.5)
+
+    def test_invalid_iou_threshold_rejects(self) -> None:
+        with self.assertRaisesRegex(ValueError, "within"):
+            score_predictions(self.manifest, self.run, self.root, iou_threshold=1.01)
 
 
 if __name__ == "__main__":
