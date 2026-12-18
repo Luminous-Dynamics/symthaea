@@ -26,7 +26,7 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d19d3720a550e7bd9e9c53461c681307fde466f5` (private sandbox roots), and `9dc040603be7bafbcaa96f457cc7e331aeeb2e3f` (host-clocked qualification API and admission regression test).
+Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `9dc040603be7bafbcaa96f457cc7e331aeeb2e3f` (host-clocked qualification API), `600f33fe4270ff7d429341bdace9f319ab0bce89` (environment-manifest continuity test), and `400bdb49fabffcacf00a39ab0368106f62636495` (opened-object identity receipts).
 
 The branch now implements the first security tranche:
 
@@ -38,8 +38,10 @@ The branch now implements the first security tranche:
 - The lower-level string-prefix policy matcher has been changed to component-aware matching.
 - Neither `qualify` nor `invoke` accepts an agent-provided timestamp. Qualification asks the host authority for `current_time_unix_ms()`; invocation resolves authenticated principal, scope, time, dependency state and Phi through the host authority, then resolves that context again and verifies the artifact/authorizes the grant before each read.
 - Each completed read receipt binds principal, authorization time and the host's per-step authorization receipt. The run receipt commits to the ordered authorization receipts using a domain-separated BLAKE3 chain root.
+- The host-resolved environment-manifest SHA-256 is included in the run receipt and must remain unchanged across all read steps.
+- Each step receipt records the opened object size and, on Unix, device, inode, UID and mode from the opened descriptor. These fields enable host comparison with an immutable input allowlist; they do not independently prove trust.
 - Evidence-critical recipe, dependency and policy digest serialization errors now reject the invocation rather than silently substituting empty strings.
-- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, and grant revocation between two reads.
+- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, and environment-manifest drift between reads.
 
 These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is now restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700` before use. This reduces cross-user pre-creation and disclosure risks. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based. The `QualificationAuthority` interface is host-controlled by contract, but no production implementation is yet integrated; until then the new trust-context and revocation behavior is demonstrated only through test authorities.
 
@@ -87,12 +89,12 @@ The current `sandbox_root_digest` hashes the root path string. The same path can
 
 Bind the receipt to:
 - immutable input snapshot or dataset-manifest digest;
-- dependency/environment manifest digest;
-- opened file identity where safely available (device/inode or platform equivalent), plus the content digest;
-- policy, recipe, artifact, grant, principal, and authorization-lease digests;
+- dependency/environment manifest digest (the run receipt now carries the host-resolved environment-manifest SHA-256);
+- opened file identity where safely available (device/inode/UID/mode on Unix), plus the content digest (step receipts now carry opened-object metadata);
+- policy, recipe, artifact, grant, principal, and per-step authorization digests;
 - exact runtime version and platform identity.
 
-A path is a locator, not provenance. A digest is a commitment, not proof of authenticity; signatures and trusted custody remain required.
+The remaining gap is host custody: production must compare the opened object identity and content digest with an immutable input snapshot/allowlist and persist that snapshot identity with the signed receipt. A path is a locator, not provenance. A digest is a commitment, not proof of authenticity; signatures and trusted custody remain required.
 
 ### P1 — separate cognitive metrics from authorization
 
@@ -246,8 +248,8 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission and mid-run grant-revocation tests are authored but unexecuted.
-- Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must provide an immutable, trusted input namespace or verify the opened inode against an allowlist.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation and environment-manifest-drift tests are authored but unexecuted.
+- Step receipts now carry opened-object size and, on Unix, device/inode/UID/mode. Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must compare the opened identity/digest against an immutable input snapshot or allowlist.
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
 - Receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
