@@ -261,5 +261,32 @@ class MelHear025Tests(unittest.TestCase):
 
 
 
+    def test_multi_target_output_set_rejects_mixture_digest_substitution(self) -> None:
+        bad = json.loads(json.dumps(self.manifest))
+        target_cases = [
+            case for case in bad["cases"]
+            if case["case_id"].startswith("MEL025-12T-")
+        ]
+        original_mixture = next(
+            case for case in bad["cases"] if case["case_id"] == "MEL025-001"
+        )["artifacts"]["mixture"]
+        target_cases[1]["artifacts"]["mixture"] = dict(original_mixture)
+        bad["manifest_sha256"] = manifest_digest(bad)
+        with self.assertRaisesRegex(ValueError, "output-set mixture digest mismatch"):
+            score_predictions(bad, self.run, self.root)
+
+    def test_multi_target_output_set_rejects_duplicate_target_role(self) -> None:
+        bad = json.loads(json.dumps(self.manifest))
+        target_cases = [
+            case for case in bad["cases"]
+            if case["case_id"].startswith("MEL025-12T-")
+        ]
+        target_cases[1]["query"]["target_role"] = target_cases[0]["query"]["target_role"]
+        bad["manifest_sha256"] = manifest_digest(bad)
+        with self.assertRaisesRegex(ValueError, "duplicate target role in output set"):
+            score_predictions(bad, self.run, self.root)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
