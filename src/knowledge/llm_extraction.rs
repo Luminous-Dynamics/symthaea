@@ -64,6 +64,7 @@ pub fn parse_llm_response(response: &str) -> LlmExtractionResult {
         if trimmed.starts_with("FACT:") || trimmed == "FACT" {
             // Save previous fact if any
             if in_fact && (!current_entities.is_empty() || !current_relations.is_empty()) {
+                apply_role_assignments(&mut current_relations, &current_roles);
                 facts.push(ExtractedFact {
                     entities: std::mem::take(&mut current_entities),
                     relations: std::mem::take(&mut current_relations),
@@ -100,6 +101,7 @@ pub fn parse_llm_response(response: &str) -> LlmExtractionResult {
 
     // Save last fact
     if in_fact && (!current_entities.is_empty() || !current_relations.is_empty()) {
+        apply_role_assignments(&mut current_relations, &current_roles);
         facts.push(ExtractedFact {
             entities: current_entities,
             relations: current_relations,
@@ -113,6 +115,26 @@ pub fn parse_llm_response(response: &str) -> LlmExtractionResult {
         LlmExtractionResult::ParseError("No facts parsed from LLM response".into())
     } else {
         LlmExtractionResult::Success(facts)
+    }
+}
+
+/// Apply explicit entity-role assignments to relation endpoints.
+///
+/// The parser's relation defaults are only fallbacks. When a fact contains
+/// explicit ROLE records, those assignments must be reflected in the
+/// ExtractedRelation values consumed by downstream reasoning (including the
+/// causal bridge), not only in ExtractedFact::role_map.
+fn apply_role_assignments(
+    relations: &mut [ExtractedRelation],
+    role_map: &HashMap<String, SemanticRole>,
+) {
+    for relation in relations {
+        if let Some(role) = role_map.get(&relation.subject) {
+            relation.subject_role = *role;
+        }
+        if let Some(role) = role_map.get(&relation.object) {
+            relation.object_role = *role;
+        }
     }
 }
 
@@ -269,6 +291,25 @@ FACT:
         match parse_llm_response(response) {
             LlmExtractionResult::Success(facts) => {
                 assert_eq!(facts.len(), 2);
+            }
+            other => panic!("Expected Success, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn explicit_roles_are_applied_to_relation_endpoints() {
+        let response = r#"FACT:
+  ENTITY: downstream | Event | 0.9
+  ENTITY: upstream | Event | 0.9
+  RELATION: downstream | caused_by | upstream | yes | no | 0.9
+  ROLE: downstream = Result
+  ROLE: upstream = Cause
+"#;
+        match parse_llm_response(response) {
+            LlmExtractionResult::Success(facts) => {
+                let relation = &facts[0].relations[0];
+                assert_eq!(relation.subject_role, SemanticRole::Result);
+                assert_eq!(relation.object_role, SemanticRole::Cause);
             }
             other => panic!("Expected Success, got {other:?}"),
         }
