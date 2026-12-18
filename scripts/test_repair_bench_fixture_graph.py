@@ -109,5 +109,15 @@ class RepairBenchGraphContractTests(unittest.TestCase):
             validate_claim_state_contract(document["baseline"], document["events"])
 
 
+    def test_replicated_claim_receipt_must_name_the_claim(self):
+        document = json.loads(FIXTURE.read_text(encoding="utf-8"))
+        event = next(x for x in document["events"] if x["event_id"] == "E03")
+        event["expected"]["claim_states"]["claim_mean_temperature"] = "REPLICATED"
+        event["independent_reproduction_receipts"] = [
+            {"claim_id": "claim_controls_zero", "receipt_ref": "receipt-ref-001"}
+        ]
+        with self.assertRaisesRegex(ValueError, "each REPLICATED claim requires"):
+            validate_claim_state_contract(document["baseline"], document["events"])
+
 if __name__ == "__main__":
     unittest.main()
