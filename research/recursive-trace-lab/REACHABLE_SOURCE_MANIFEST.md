@@ -23,3 +23,7 @@ Run `python3 scripts/verify_reachable_source_manifest.py`.
 This derives graph reachability from the supplied kernel bytes; it does not prove those bytes are the deployed model. The expected kernel/file digests must be anchored by trusted build provenance. Initial-state coverage must also be complete; an omitted deployment initial state can make the derived reachable set unsound. For partially observed, unbounded or learned support models, a finite exact-state graph may be unavailable; use a conservative support abstraction with its own verified contract.
 
 This verifier does not replace signature verification, model attestation or runtime monitoring. It closes one narrower hole: the downstream row-T V receipt can consume a source scope derived by traversing a declared finite kernel rather than trusting a user-supplied list.
+
+## Generated property testing
+
+The companion `scripts/verify_reachability_properties.py` generates 5,000 seeded finite kernels and compares the verifier's BFS result with an independent fixed-point reachability oracle. It includes random cycles, multiple initial states and zero-probability support entries. This is a property test of the finite graph implementation, not a deployment-model attestation.
