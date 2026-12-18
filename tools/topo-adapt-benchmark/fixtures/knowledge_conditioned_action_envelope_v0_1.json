@@ -1,0 +1,205 @@
+{
+  "schema_version": "topo_adapt_kcrv_action_envelope_known_answers_v0_1",
+  "description": "Two-agent finite robust action-envelope fixture with aliased local observations and a protected terminal reserve.",
+  "agents": [
+    "A",
+    "B"
+  ],
+  "actions": {
+    "A": [
+      "hold",
+      "isolate"
+    ],
+    "B": [
+      "hold",
+      "isolate"
+    ]
+  },
+  "budget": {
+    "initial_resource_units": 10,
+    "minimum_terminal_reserve_units": 5
+  },
+  "worlds": [
+    {
+      "id": "nominal",
+      "observations": {
+        "A": "sector_local",
+        "B": "sector_local"
+      }
+    },
+    {
+      "id": "reserve_stressed",
+      "observations": {
+        "A": "sector_local",
+        "B": "sector_local"
+      }
+    }
+  ],
+  "joint_outcomes": [
+    {
+      "world_id": "nominal",
+      "actions": {
+        "A": "hold",
+        "B": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "nominal_hold",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 0
+        }
+      ]
+    },
+    {
+      "world_id": "nominal",
+      "actions": {
+        "A": "isolate",
+        "B": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "nominal_a_isolates",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 1
+        }
+      ]
+    },
+    {
+      "world_id": "nominal",
+      "actions": {
+        "A": "hold",
+        "B": "isolate"
+      },
+      "outcomes": [
+        {
+          "id": "nominal_b_isolates",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 1
+        }
+      ]
+    },
+    {
+      "world_id": "nominal",
+      "actions": {
+        "A": "isolate",
+        "B": "isolate"
+      },
+      "outcomes": [
+        {
+          "id": "nominal_both_isolate",
+          "invariant_holds": true,
+          "resource_debit_units": 4,
+          "terminal_reserve_units": 6,
+          "service_progress_units": 2
+        }
+      ]
+    },
+    {
+      "world_id": "reserve_stressed",
+      "actions": {
+        "A": "hold",
+        "B": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "stressed_hold",
+          "invariant_holds": true,
+          "resource_debit_units": 0,
+          "terminal_reserve_units": 10,
+          "service_progress_units": 0
+        }
+      ]
+    },
+    {
+      "world_id": "reserve_stressed",
+      "actions": {
+        "A": "isolate",
+        "B": "hold"
+      },
+      "outcomes": [
+        {
+          "id": "stressed_a_isolates",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 1
+        }
+      ]
+    },
+    {
+      "world_id": "reserve_stressed",
+      "actions": {
+        "A": "hold",
+        "B": "isolate"
+      },
+      "outcomes": [
+        {
+          "id": "stressed_b_isolates",
+          "invariant_holds": true,
+          "resource_debit_units": 2,
+          "terminal_reserve_units": 8,
+          "service_progress_units": 1
+        }
+      ]
+    },
+    {
+      "world_id": "reserve_stressed",
+      "actions": {
+        "A": "isolate",
+        "B": "isolate"
+      },
+      "outcomes": [
+        {
+          "id": "stressed_both_isolate",
+          "invariant_holds": true,
+          "resource_debit_units": 6,
+          "terminal_reserve_units": 4,
+          "service_progress_units": 2
+        }
+      ]
+    }
+  ],
+  "fallback_policy": {
+    "A": {
+      "sector_local": "hold"
+    },
+    "B": {
+      "sector_local": "hold"
+    }
+  },
+  "expected": {
+    "candidate_profile_count": 4,
+    "viable_profile_count": 3,
+    "supported_action_sets": {
+      "A": [
+        "hold",
+        "isolate"
+      ],
+      "B": [
+        "hold",
+        "isolate"
+      ]
+    },
+    "projected_cartesian_product_is_safe": false,
+    "unsafe_projected_pairs": [
+      {
+        "A": "isolate",
+        "B": "isolate"
+      }
+    ],
+    "maximum_safe_rectangle_cardinality": 2,
+    "decentralized_best_minimum_progress_units": 1,
+    "decentralized_best_sum_worst_case_progress_units": 2,
+    "decentralized_best_worst_case_resource_debit_units": 2,
+    "centralized_upper_bound_minimum_progress_units": 1,
+    "centralized_upper_bound_sum_worst_case_progress_units": 3,
+    "fallback_robust_viable": true,
+    "fallback_minimum_progress_units": 0
+  }
+}
