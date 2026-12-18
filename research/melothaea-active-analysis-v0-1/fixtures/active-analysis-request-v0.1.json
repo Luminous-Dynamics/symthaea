@@ -29,7 +29,6 @@
   "actions": [
     {
       "action_id": "longer-context-window",
-      "likelihood_model_sha256": "abababababababababababababababababababababababababababababababab",
       "cost": 0.1,
       "admissible": true,
       "outcomes": [
@@ -52,7 +51,6 @@
     },
     {
       "action_id": "expensive-stereo-source-probe",
-      "likelihood_model_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
       "cost": 0.8,
       "admissible": true,
       "outcomes": [
