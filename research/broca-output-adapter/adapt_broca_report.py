@@ -32,6 +32,8 @@ def load_jsonl(path: Path, id_key: str) -> dict[str, dict[str, Any]]:
             item = json.loads(line)
         except json.JSONDecodeError as exc:
             raise ValueError(f"{path}:{line_number}: invalid JSON: {exc}") from exc
+        if not isinstance(item, dict):
+            raise ValueError(f"{path}:{line_number}: each JSONL record must be an object")
         case_id = item.get(id_key)
         if not isinstance(case_id, str) or not case_id.strip():
             raise ValueError(f"{path}:{line_number}: {id_key} must be a non-empty string")
@@ -86,11 +88,15 @@ def build_dataset(
     proposition_records: dict[str, dict[str, Any]],
     decoder: str = "structured",
 ) -> dict[str, Any]:
+    if not isinstance(report, dict):
+        raise ValueError("Broca report must be an object")
     report_cases = report.get("cases")
     if not isinstance(report_cases, list) or not report_cases:
         raise ValueError("Broca report must contain a non-empty cases array")
     indexed: dict[str, dict[str, Any]] = {}
     for item in report_cases:
+        if not isinstance(item, dict):
+            raise ValueError("each report case must be an object")
         case_id = item.get("case_id")
         if not isinstance(case_id, str) or not case_id.strip():
             raise ValueError("each report case must have a non-empty case_id")
@@ -109,6 +115,11 @@ def build_dataset(
             f"proposition case IDs must exactly match Broca report; missing={sorted(expected-set(proposition_records))}, "
             f"extra={sorted(set(proposition_records)-expected)}"
         )
+
+    for label, records in (("gold", gold_records), ("proposition", proposition_records)):
+        for case_id, record in records.items():
+            if not isinstance(record, dict):
+                raise ValueError(f"{label} record {case_id!r} must be an object")
 
     gold_has_split = ["split" in gold_records[case_id] for case_id in expected]
     if any(gold_has_split) and not all(gold_has_split):
