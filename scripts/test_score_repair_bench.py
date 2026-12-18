@@ -132,8 +132,10 @@ class RepairBenchScorerTests(unittest.TestCase):
     def test_duplicate_baseline_node_identities_fail_closed(self):
         event = EVENTS["E01"]
         report = report_from_expected(event)
+        malformed_baseline = copy.deepcopy(BASELINE)
+        malformed_baseline["claims"].append(copy.deepcopy(malformed_baseline["claims"][0]))
         with self.assertRaises(ContractError):
-            score_event(event, report, NODE_IDS + [NODE_IDS[0]])
+            score_event(event, report, malformed_baseline)
 
     def test_oracle_partition_overlap_fails_closed(self):
         event = copy.deepcopy(EVENTS["E01"])
@@ -185,9 +187,10 @@ class RepairBenchScorerTests(unittest.TestCase):
 
     def test_candidate_view_omits_evaluator_oracle_fields(self):
         view = candidate_event_view(EVENTS["E01"], BASELINE)
-        self.assertNotIn("expected", view)
-        self.assertNotIn("impact_roots", view)
-        self.assertIn("mutation", view)
+        self.assertNotIn("expected", view["event"])
+        self.assertNotIn("impact_roots", view["event"])
+        self.assertIn("mutation", view["event"])
+        self.assertEqual(view["baseline"], BASELINE)
         self.assertEqual(view["schema_version"], "1.0.0")
 
     def test_candidate_report_without_event_digest_fails_closed(self):
