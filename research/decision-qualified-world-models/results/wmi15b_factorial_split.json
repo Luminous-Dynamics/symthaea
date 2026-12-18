@@ -1,0 +1,54 @@
+{
+  "checks": {
+    "all_test_compositions_unseen": true,
+    "composition_sets_disjoint": true,
+    "every_factor_value_seen_in_train": true,
+    "every_pairwise_combination_seen_in_train": true,
+    "factor_value_coverage": {
+      "actuator": true,
+      "objective": true,
+      "sensor": true,
+      "terrain": true
+    },
+    "pairwise_coverage": {
+      "actuator::objective": true,
+      "actuator::sensor": true,
+      "actuator::terrain": true,
+      "sensor::objective": true,
+      "terrain::objective": true,
+      "terrain::sensor": true
+    }
+  },
+  "claim_boundary": "Deterministic split-integrity fixture only; no model has been trained or evaluated.",
+  "composition_count": 16,
+  "factors": {
+    "actuator": ["direct", "inverted"],
+    "objective": ["reach", "avoid"],
+    "sensor": ["full", "aliased"],
+    "terrain": ["open", "friction"]
+  },
+  "schema": "dqwm.wmi15b.factorial_split.v1",
+  "split_rule": "even_parity_train_odd_parity_test",
+  "test": [
+    {"actuator":"direct","terrain":"open","sensor":"full","objective":"avoid"},
+    {"actuator":"direct","terrain":"open","sensor":"aliased","objective":"reach"},
+    {"actuator":"direct","terrain":"friction","sensor":"full","objective":"reach"},
+    {"actuator":"direct","terrain":"friction","sensor":"aliased","objective":"avoid"},
+    {"actuator":"inverted","terrain":"open","sensor":"full","objective":"reach"},
+    {"actuator":"inverted","terrain":"open","sensor":"aliased","objective":"avoid"},
+    {"actuator":"inverted","terrain":"friction","sensor":"full","objective":"avoid"},
+    {"actuator":"inverted","terrain":"friction","sensor":"aliased","objective":"reach"}
+  ],
+  "test_count": 8,
+  "train": [
+    {"actuator":"direct","terrain":"open","sensor":"full","objective":"reach"},
+    {"actuator":"direct","terrain":"open","sensor":"aliased","objective":"avoid"},
+    {"actuator":"direct","terrain":"friction","sensor":"full","objective":"avoid"},
+    {"actuator":"direct","terrain":"friction","sensor":"aliased","objective":"reach"},
+    {"actuator":"inverted","terrain":"open","sensor":"full","objective":"avoid"},
+    {"actuator":"inverted","terrain":"open","sensor":"aliased","objective":"reach"},
+    {"actuator":"inverted","terrain":"friction","sensor":"full","objective":"reach"},
+    {"actuator":"inverted","terrain":"friction","sensor":"aliased","objective":"avoid"}
+  ],
+  "train_count": 8
+}
