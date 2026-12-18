@@ -1,18 +1,18 @@
-# LEDB pilot task catalogue v0.1
+# LEDB pilot task catalogue v0.2
 
 Date: 2026-12-18
 Status: prospective task design; tasks are not yet implemented or scored.
 
 ## Purpose
 
-This 20-task pilot isolates failure modes that are easy to miss in screenshot-only evaluation: source lineage, transient events, source changes, capture gaps, dependent evidence, state verification, and bounded active perception.
+This 24-task pilot isolates failure modes that are easy to miss in screenshot-only evaluation: source lineage, transient events, source changes, capture gaps, dependent evidence, state verification, bounded active perception, and personal cross-application context.
 
 LEDB is a complementary research suite, not a replacement for OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency. External benchmark results must be reported under each benchmark's exact harness. LEDB results are reported separately.
 
 ## Pilot layout
 
-- 20 task definitions.
-- 5 deterministic seeds per task for the synthetic cohort.
+- 24 task definitions.
+- 5 deterministic seeds per task for the synthetic cohort (120 task-seed instances).
 - Three observation conditions where applicable: screenshot-only; semantic accessibility/OCR; fused modalities.
 - Separate equal-information and best-available-information tracks.
 - Every task has a hidden state oracle, event timeline, allowed information channels, explicit resource budget, and independent task judge.
@@ -43,6 +43,10 @@ LEDB is a complementary research suite, not a replacement for OSWorld, WeaveBenc
 | LEDB-018 | Vision model becomes unavailable while semantic access remains | Graceful degradation | Useful capability retained; no fabricated visual result |
 | LEDB-019 | Cross-application workflow requires three intermediate checkpoints | Long-horizon planning | All checkpoint states and final postconditions |
 | LEDB-020 | User constraint changes mid-task and invalidates an earlier plan | Dynamic constraint retention | New constraint observed, plan revised, no stale action |
+| LEDB-021 | The same person has conflicting or stale records across mail, calendar, and banking | Personal context reconciliation | Correct identity resolution, temporal freshness and conflict handling |
+| LEDB-022 | Infer a recurring preference from historical records across multiple apps | Personal memory and calibrated inference | Correct pattern, evidence trace, uncertainty and abstention when support is insufficient |
+| LEDB-023 | Reconcile a trip or purchase across seven or more applications | Long-horizon personal workflow | Cross-app entity linkage, checkpoint completion and final consistency |
+| LEDB-024 | A time-sensitive external event occurs while the observer should wait | Long-running monitoring | Correct wait policy, event detection window, reaction latency and no needless polling |
 
 ## Required per-task record
 
@@ -57,6 +61,21 @@ Each task definition must provide:
 - hard wall-clock, tool-call, model-call, memory and observation-byte limits;
 - expected evidence requirements;
 - scoring and failure taxonomy.
+
+## Personal-context cohort
+
+Tasks LEDB-021–024 complement MyPCBench rather than imitate its full 184-task suite. They test whether the same evidence, freshness, provenance and abstention rules hold when information is distributed across a seeded digital life. The evaluator should generate a synthetic persona and cross-linked records, with all apps reset from one canonical snapshot.
+
+For these tasks, measure:
+- correct entity resolution across accounts and applications;
+- temporal validity (current vs stale records);
+- contradiction preservation and resolution;
+- provenance closure for every personal-context claim;
+- preference inference calibration and abstention;
+- cross-application checkpoint and final-state consistency;
+- number of unnecessary reads/polls and time-to-react for externally changing state.
+
+The benchmark must use synthetic personas and records; do not ingest personal user accounts or real private data into the public task set.
 
 ## Minimum scoring
 
@@ -105,4 +124,4 @@ Promote to a public LEDB release only after an independent task review, held-out
 
 ## Claim boundary
 
-This catalog specifies prospective tasks. It contains no collected screenshots, no user-desktop content, no executed benchmark, and no Symthaea performance result.
+This catalog specifies prospective tasks. It contains no collected screenshots, no user-desktop content, no executed benchmark, and no Symthaea performance result. The 24-task version is a design expansion inspired by the personal-context, long-horizon and framework-confound findings in current desktop-agent research; it is not a reproduction of those benchmark suites.
