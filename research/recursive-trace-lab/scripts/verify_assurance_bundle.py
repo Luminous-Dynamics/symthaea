@@ -17,6 +17,33 @@ def need(ok,msg):
     if not ok: raise BundleError(msg)
 def canon(obj): return json.dumps(obj,sort_keys=True,separators=(",",":")).encode()
 
+def make_operator_pair_contract(derived,provenance,scope,edge_id,true_law,approx_law):
+    target_digest=hashlib.sha256(
+      b"rtl-target-set-v1\n"+canon(sorted(provenance["target_state_ids"]))).hexdigest()
+    return {
+      "schema":"rtl.operator_pair_contract.v1",
+      "edge_id":edge_id,
+      "true_model_digest":derived["kernel_digest"],
+      "true_law_digest":true_law,
+      "approximation_law_digest":approx_law,
+      "controller_id":provenance["controller_id"],
+      "controller_digest":provenance["controller_digest"],
+      "controller_semantics":provenance["controller_semantics"],
+      "state_schema":provenance["state_schema"],
+      "target_set_digest":target_digest,
+      "source_scope_digest":scope,
+      "clock_id":provenance["clock_id"],
+      "clock_unit":provenance["clock_unit"],
+      "clock_origin":provenance["clock_origin"],
+      "law_schema":"first_hit_destination_elapsed_raw_ticks_never_v1",
+      "duration_semantics":"exact_elapsed_raw_ticks",
+      "censor_semantics":"uncensored_eventual_or_explicit_never",
+      "nonarrival_token":"NEVER",
+    }
+
+def pair_digest(contract):
+    return hashlib.sha256(b"rtl-operator-pair-v1\n"+canon(contract)).hexdigest()
+
 def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
     need(hashlib.sha256(raw_bundle).hexdigest()==expected_bundle_sha256,"bundle SHA-256 mismatch")
     k=bundle.get("kernel"); need(isinstance(k,dict) and isinstance(k.get("manifest"),dict),"missing kernel manifest")
@@ -56,27 +83,9 @@ def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
          "exact-TV receipt must identify true and approximate law digests")
     edge_id=bundle.get("edge_id")
     need(isinstance(edge_id,str) and edge_id.strip(),"missing operator edge ID")
-    pair_contract={
-      "schema":"rtl.operator_pair_contract.v1",
-      "edge_id":edge_id,
-      "true_model_digest":derived["kernel_digest"],
-      "true_law_digest":true_law,
-      "approximation_law_digest":approx_law,
-      "controller_id":provenance["controller_id"],
-      "controller_digest":controller_digest,
-      "controller_semantics":provenance["controller_semantics"],
-      "state_schema":provenance["state_schema"],
-      "target_set_digest":expected_target_digest,
-      "source_scope_digest":scope,
-      "clock_id":provenance["clock_id"],
-      "clock_unit":provenance["clock_unit"],
-      "clock_origin":provenance["clock_origin"],
-      "law_schema":"first_hit_destination_elapsed_raw_ticks_never_v1",
-      "duration_semantics":"exact_elapsed_raw_ticks",
-      "censor_semantics":"uncensored_eventual_or_explicit_never",
-      "nonarrival_token":"NEVER",
-    }
-    computed_pair=hashlib.sha256(b"rtl-operator-pair-v1\\n"+canon(pair_contract)).hexdigest()
+    pair_contract=make_operator_pair_contract(
+      derived,provenance,scope,edge_id,true_law,approx_law)
+    computed_pair=pair_digest(pair_contract)
     need(bundle.get("operator_pair_contract")==pair_contract,
          "operator-pair contract differs from identities derived from kernel and receipts")
     need(bundle.get("operator_pair_digest")==computed_pair,
@@ -118,13 +127,17 @@ def fixture():
     rows=[{"source_state":s,"from_law":{"GOAL@2":"4/5","FAIL@3":"1/10","NEVER":"1/10"},
       "to_law":{"GOAL@2":"3/4","FAIL@3":"1/10","NEVER":"3/20"}} for s in ids]
     p=exact.law_digest(ids,rows,"from_law"); q=exact.law_digest(ids,rows,"to_law")
-    er={"version":exact.VERSION,"metric":"total_variation","scope_mode":exact.SCOPE,"pair_digest":"pair-bundle",
+    edge_id="fixture-handoff-01"
+    derived={"kernel_digest":kernel["expected_kernel_digest"]}
+    pair_contract=make_operator_pair_contract(derived,kernel["provenance"],scope,edge_id,p,q)
+    pair=pair_digest(pair_contract)
+    er={"version":exact.VERSION,"metric":"total_variation","scope_mode":exact.SCOPE,"pair_digest":pair,
       "source_scope_digest":scope,"source_state_ids":ids,"from_law_digest":p,"to_law_digest":q,"rows":rows}
     eraw=canon(er); exact_block={"receipt":er,"expected_sha256":hashlib.sha256(eraw).hexdigest(),
       "expected_from_law_digest":p,"expected_to_law_digest":q,"maximum_radius":"1/20"}
     outcomes=["GOAL@2","FAIL@3","NEVER"]
     sr={"version":weiss.VERSION,"metric":"total_variation","scope_mode":weiss.SCOPE,
-      "sampling_assumption":weiss.SAMPLING,"pair_digest":"pair-bundle","selected_pair_digest":"pair-bundle",
+      "sampling_assumption":weiss.SAMPLING,"pair_digest":pair,"selected_pair_digest":pair,
       "candidate_set_digest":"candidates-1","family_id":"family-1","family_alpha":"0.05","family_size":16,
       "source_scope_digest":scope,"source_state_ids":ids,"outcome_ids":outcomes,
       "rows":[{"source_state":s,"counts":{"GOAL@2":320,"FAIL@3":40,"NEVER":40}} for s in ids]}
@@ -132,7 +145,7 @@ def fixture():
     wb={"receipt":sr,"expected_sha256":hashlib.sha256(srraw).hexdigest(),"family_id":"family-1",
       "candidate_set_digest":"candidates-1","selected_pair_digest":"pair-bundle","family_alpha":"0.05",
       "family_size":16,"declared_radius":str(rho+1e-8)}
-    return {"operator_pair_digest":"pair-bundle","kernel":kernel,"exact_tv":exact_block,"weissman":wb}
+    return {"edge_id":edge_id,"operator_pair_contract":pair_contract,"operator_pair_digest":pair,"kernel":kernel,"exact_tv":exact_block,"weissman":wb}
 
 def self_test():
     good=fixture(); raw=canon(good); sha=hashlib.sha256(raw).hexdigest()
@@ -153,7 +166,9 @@ def self_test():
       ("kernel-target-set",lambda x:x["kernel"]["provenance"].update(target_state_ids=["ghost"]),"unknown or missing"),
       ("kernel-target-digest",lambda x:x["kernel"]["provenance"].update(target_set_digest="bad"),"target-set digest"),
       ("no-provenance",lambda x:x["kernel"].pop("provenance"),"missing controller/kernel provenance"),
-      ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"at least one TV receipt")]
+      ("operator-pair-digest",lambda x:x.update(operator_pair_digest="stale"),"operator-pair digest"),
+      ("operator-pair-clock",lambda x:x["operator_pair_contract"].update(clock_id="wrong-clock"),"contract differs"),
+      ("no-tv-receipt",lambda x:(x.pop("exact_tv"),x.pop("weissman")),"exact-TV receipt block is required")]
     for name,mutate,fragment in cases:
         obj=json.loads(json.dumps(good)); mutate(obj)
         for key in ("exact_tv","weissman"):
