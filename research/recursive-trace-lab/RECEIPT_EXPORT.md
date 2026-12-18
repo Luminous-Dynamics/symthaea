@@ -5,7 +5,7 @@
 ## Data path
 
 1. The isolated Rust crate exports state IDs, initial-state indices, every dense transition entry, shortest-roundtrip decimal probability strings, and corresponding binary64 bit patterns.
-2. The Python importer parses decimal strings as exact rationals and verifies each decimal round-trips to the exported binary64 bits.
+2. The Python importer verifies each decimal round-trips to the exported binary64 bits, then reconstructs the exact dyadic rational represented by those bits using the binary64 integer ratio.
 3. Each rational row is divided by its exact rational sum. The importer reports `half_l1_renormalization_delta` separately; this is not labeled TV because the unnormalized input vector is not itself a probability distribution.
 4. The normalized exact-rational kernel is content-addressed, traversed from all initial states using positive probability edges, and converted into the existing source-scope manifest schema.
 5. The report includes the raw Rust export hash, canonical rational manifest hash, kernel digest, derived scope digest, reachable/unreachable states, and normalization diagnostics.
@@ -28,9 +28,9 @@ The GitHub Actions workflow performs this same export/import bridge after compil
 
 Rust stores transition probabilities as binary64 values and its constructor permits row-sum error up to `STOCHASTIC_TOLERANCE`. The shortest-roundtrip decimal representation exactly identifies a decimal that parses back to the same binary64 value, but the corresponding exact decimal rationals may not sum to one. For instance, the round-trip strings for 1/3 and 2/3 sum to 0.9999999999999999.
 
-The importer therefore constructs a mathematically valid rational kernel by dividing each exact decimal rational by the exact row total. It reports the correction:
+The importer therefore constructs a mathematically valid rational kernel by dividing each exact binary64 rational by the exact row total. It reports the correction:
 `half_l1_renormalization_delta = 1/2 * sum_i |p_i - p_i/sum_j p_j|`.
-This is a normalization diagnostic, not a TV distance or a certified error bound. The manifest's exact rational law is the downstream verifier's explicit semantic interpretation. For a formal link to the raw f64 transition semantics, a future artifact contract should bound this normalization/rounding map against the runtime's actual arithmetic and execution semantics.
+This is a normalization diagnostic, not a TV distance or a certified error bound. The manifest's exact rational law is the exact-real normalization of the binary64 values exported by Rust, and is the downstream verifier's explicit semantic interpretation. For a formal link to the raw f64 transition semantics, a future artifact contract should bound this normalization/rounding map against the runtime's actual arithmetic and execution semantics.
 
 ## Safety and provenance boundary
 
