@@ -241,3 +241,20 @@ It defines a 20 m × 12 m fictional courtyard, a fixed gate-to-door route, two a
 The fixture is public development material, not a held-out task. The validator checks task-pack arithmetic and structural consistency only; it does not validate candidate plans or simulate a real site. Confirmatory variants must be generated and held by an independent custodian, changing at least three task dimensions. The public task must not be used as confirmatory HCT evidence.
 
 All three authorizations remain false. No real-site suitability, species recommendation, physical benefit, accessibility certification, human learning or SOTA improvement is claimed.
+
+
+## 15. Candidate submission and executable feasibility receipts
+
+The first candidate-level evaluator is now part of the public LCI-LDS-001 task pack:
+
+- Candidate submission schema: \`docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json\`
+- Evaluator contract and CLI: \`docs/research/LCI_LDS001_CANDIDATE_EVALUATOR_V0_1.md\`
+- Synthetic example candidate: \`docs/research/LCI_LDS001_CANDIDATE_EXAMPLE_V0_1.json\`
+- Evaluator implementation: \`scripts/evaluate_lci_lds001_candidate.py\`
+- Adversarial test suite: \`scripts/test_evaluate_lci_lds001_candidate.py\`
+
+The evaluator is dependency-free Python and deliberately limits v0.1 geometry to axis-aligned rectangles and finite-width orthogonal overflow routes. It returns machine-readable per-constraint receipts, distinguishing malformed input from valid-but-infeasible proposals. It checks declared module overlap and placement, access/rest clearances, shade coverage and support points, cistern/no-dig clearance, water, storm detention/overflow, cost and maintenance. It does not score creativity or aesthetics.
+
+A synthetic candidate example has also been added as a software fixture. Its quantities were independently cross-checked against the published fixture arithmetic: 100 m² planted, 220 L/week mature demand, 410 L/week establishment demand, 78.6302 LBC including contingency, 10.9 staff-hours/month, and 0.4243 m³ modelled overflow. This independent arithmetic/structure cross-check is not a run of the Python evaluator.
+
+The Python evaluator and its adversarial tests have not been run locally or by CI. GitHub Actions workflows were skipped at the last inspected PR head; no passing check is claimed. All study, confirmatory-execution and scientific-claim authorization flags remain false.
