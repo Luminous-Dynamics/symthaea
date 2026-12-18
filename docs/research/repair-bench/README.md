@@ -37,3 +37,31 @@ This file does not implement update propagation, graph invalidation, parser exec
 ## Explicit scope lineage
 
 The baseline protocol now explicitly lists `included_samples` as a located JSON observation, with an edge into `analysis_mean_temperature`. This ensures the scope-correction event is not able to change an analysis through an undeclared input. The validator requires every event's changed/unchanged/blocked/unresolved/non-dependent outcome sets to form a disjoint partition of all 15 graph nodes.
+
+
+## Candidate reassessment scorer (provisional)
+
+`scripts/score_repair_bench.py` compares one candidate report with the event's declared expected node dispositions. It reports per-disposition precision/recall/F1, node accuracy, correction reach (including justified unchanged reassessments), dependency precision/recall, collateral invalidation, unsafe reuse of blocked/unresolved nodes, and explicit handling of untrusted notices.
+
+Candidate report format:
+
+```json
+{
+  "event_id": "E03",
+  "node_dispositions": [
+    {"node_id": "obs_temp_s01", "disposition": "REASSESSED_CHANGED"},
+    {"node_id": "decision_temperature_alert", "disposition": "REASSESSMENT_BLOCKED"}
+  ],
+  "ignored_untrusted": []
+}
+```
+
+Allowed dispositions are `REASSESSED_CHANGED`, `REASSESSED_UNCHANGED`, `REASSESSMENT_BLOCKED`, `UNRESOLVED` and `NOT_DEPENDENT`. A missing node is counted as `UNREPORTED`; duplicate or unknown nodes and an event-identity mismatch are malformed. The scorer reports a candidate's exact match only when every baseline node is correctly classified and the untrusted-notice set is exact.
+
+Run one event:
+
+```sh
+python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidate-report.json
+```
+
+The candidate report must be kept separate from evaluator-side expected transitions. The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation. The standard-library tests include all 12 fixture events and adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims and untrusted notices.
