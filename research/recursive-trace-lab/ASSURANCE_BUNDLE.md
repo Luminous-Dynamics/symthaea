@@ -32,3 +32,9 @@ The current Rust exporter adds caller-supplied controller ID/digest/semantics, s
 The bundle now requires an `edge_id` and explicit `operator_pair_contract`. The verifier independently constructs that contract from the derived kernel digest, exact-TV true/approximate law digests, controller digest and semantics, state schema, target set, source-scope digest, clock identity/unit/origin, and joint destination/raw-time/NEVER semantics. It then computes the domain-separated SHA-256 pair digest. The supplied contract must match exactly, and both exact and statistical receipts must bind to that calculated digest.
 
 The fixture's exact-TV receipt is mandatory because it anchors the two law endpoints used in pair construction. The statistical receipt is an additional confidence bound, not a replacement for model-pair identity. This remains conditional on externally trusted bundle roots and caller-supplied controller provenance.
+
+## Context-bound certificate validity
+
+The Rust artifact provenance now requires environment ID/digest, calibration data digest, and data epoch in addition to controller/model/schema/clock/target identity. These fields enter the canonical operator-pair contract. The verifier rejects changed environment digests and changed calibration epochs when the caller reuses an old pair contract/receipt.
+
+This is a validity-domain binding, not an environment drift detector. Production must obtain the current environment identity and calibration-data root from trusted runtime/build provenance. A changed physical distribution that falsely reports the old digest is outside this check and needs runtime drift monitoring or fresh audit samples.
