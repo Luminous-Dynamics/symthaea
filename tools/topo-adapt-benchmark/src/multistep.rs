@@ -299,6 +299,9 @@ pub fn verify_protocol(
                 rejection_reason: None,
             });
         }
+        if string_field(stage_zero, "successor")? != string_field(world, "stage1_state")? {
+            return Err(format!("stage_zero_successor_mismatch:{world_id}"));
+        }
         let stage_zero_debit = u64_field(stage_zero, "resource_debit_units")?;
 
         let stage_one_histories = field(world, "stage1_histories")?;
@@ -359,7 +362,8 @@ pub fn verify_protocol(
                     let delivery_time = field(event, "delivery_time_units")?
                         .as_u64()
                         .ok_or_else(|| "delivered_event_missing_valid_timestamp".to_string())?;
-                    if delivery_time <= decision_deadline {
+                    let expiry_time = u64_field(message, "expiry_time_units")?;
+                    if delivery_time <= decision_deadline && delivery_time <= expiry_time {
                         let payload_map = field(message, "payload_by_sender_local_history")?;
                         payload = string_field(payload_map, history_a_one)?.to_owned();
                     }
