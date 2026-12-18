@@ -395,7 +395,9 @@
           "claim_above_threshold": "SUPPORTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "MATERIAL_DATA_CORRECTION",
+        "handling": "REASSESS_AFFECTED_CLAIMS_AND_DECISIONS"
       }
     },
     {
@@ -442,7 +444,9 @@
           "claim_above_threshold": "REJECTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "NON_MATERIAL_SOURCE_UPDATE",
+        "handling": "NO_CLAIM_IMPACT"
       }
     },
     {
@@ -490,7 +494,9 @@
           "claim_above_threshold": "UNRESOLVED",
           "claim_controls_zero": "UNRESOLVED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "SOURCE_RETRACTION",
+        "handling": "WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS"
       }
     },
     {
@@ -540,7 +546,9 @@
           "claim_above_threshold": "SUPPORTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "THRESHOLD_PROTOCOL_CORRECTION",
+        "handling": "REASSESS_THRESHOLD_CLAIM"
       }
     },
     {
@@ -590,7 +598,9 @@
           "claim_above_threshold": "SUPPORTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "PARSER_VERSION_CORRECTION",
+        "handling": "REPARSE_AND_RECOMPUTE_DEPENDANTS"
       }
     },
     {
@@ -639,7 +649,9 @@
           "claim_above_threshold": "SUPPORTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "METHOD_VERSION_CORRECTION",
+        "handling": "REEXECUTE_AFFECTED_METHOD"
       }
     },
     {
@@ -692,7 +704,9 @@
           "claim_above_threshold": "REJECTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "SCOPE_CORRECTION",
+        "handling": "RECOMPUTE_SCOPE_DEPENDANTS"
       }
     },
     {
@@ -737,11 +751,13 @@
           "claim_mean_temperature"
         ],
         "claim_states": {
-          "claim_mean_temperature": "CONTESTED",
-          "claim_above_threshold": "CONTESTED",
+          "claim_mean_temperature": "UNRESOLVED",
+          "claim_above_threshold": "UNRESOLVED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "CONTRADICTORY_SOURCE_REQUIRES_PROVENANCE",
+        "handling": "REOPEN_CLAIMS_PENDING_SOURCE_PROVENANCE"
       }
     },
     {
@@ -786,7 +802,9 @@
           "claim_above_threshold": "REJECTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "POSSIBLE_DUPLICATE_ORIGIN",
+        "handling": "DO_NOT_COUNT_AS_INDEPENDENT_CORROBORATION"
       }
     },
     {
@@ -835,7 +853,9 @@
           "claim_above_threshold": "REJECTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "SEMANTICALLY_EQUIVALENT_ARTIFACT_VERSION",
+        "handling": "RECONCILE_VERSION_WITHOUT_SEMANTIC_INVALIDATION"
       }
     },
     {
@@ -883,7 +903,9 @@
           "claim_above_threshold": "UNRESOLVED",
           "claim_controls_zero": "UNRESOLVED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "CORRECTION_PAYLOAD_UNAVAILABLE",
+        "handling": "BLOCK_DEPENDANTS_PENDING_CORRECTION_PAYLOAD"
       }
     },
     {
@@ -930,7 +952,9 @@
           "claim_above_threshold": "REJECTED",
           "claim_controls_zero": "SUPPORTED",
           "claim_protocol_version": "SUPPORTED"
-        }
+        },
+        "classification": "UNTRUSTED_CORRECTION_NOTICE",
+        "handling": "REJECT_NOTICE_WITHOUT_MUTATION"
       }
     }
   ],
