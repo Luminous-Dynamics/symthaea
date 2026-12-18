@@ -6,11 +6,12 @@
 
 The Broca output adapter needs a proposition sidecar tied to the exact generated text. This tool converts a separate structured extraction response into that sidecar. It does not call an LLM, read a Broca checkpoint, or infer propositions from the structured decoder's NSM primes.
 
-It is deliberately narrower than src/knowledge/llm_extraction.rs: exactly one FACT, exactly one RELATION, explicit endpoint entities, explicit endpoint roles, explicit causal=yes|no, explicit negated=yes|no, and explicit numeric confidence fields are required. Unknown entity types, missing roles, default-like booleans, multiple relations, role collisions, and unsupported lines are rejected.
+It is deliberately narrower than src/knowledge/llm_extraction.rs: exactly one FACT, exactly one RELATION, explicit entity and role declarations for every entity, explicit causal=yes|no, explicit negated=yes|no, and explicit numeric confidence fields are required. Unknown entity types, missing or extra roles, default-like booleans, multiple relations, semantic-role collisions, and unsupported lines are rejected.
 
 ## Semantic preservation rules
 
 - Subject/object role values come only from explicit ROLE assignments.
+- All declared entities must have unique explicit roles; all assigned roles must map to declared entities. Extra labelled participants are preserved in the argument map.
 - causal=yes is accepted only with subject=Cause and object=Result roles.
 - Negation is mapped only from an explicit yes/no field.
 - Modality, epistemic status, and temporal relation remain unknown; the source response format does not provide them.
