@@ -40,7 +40,7 @@ Every case and prediction binds:
 - query-semantics SHA-256;
 - exact half-open sample support.
 
-The evaluator checks that prediction references match the committed case. A prediction with a mismatched audio digest, transform receipt, query semantics digest, or sample support receives no query-value or relation credit. Digests bind declared identifiers/bytes; without trusted signatures or independent transform execution they do not prove origin, authorization, or physical correctness.
+The evaluator checks that prediction references match the committed case. A prediction with a mismatched audio digest, transform receipt, query semantics digest, or sample support receives no query-value or relation credit. **Fixture boundary:** the frozen semantic fixture uses distinct SHA-256 digests of deterministic scenario-label sentinels, not hashes of PCM recordings. Real-audio runs must replace them with hashes of the actual original and transformed PCM bytes and a separately authenticated transform receipt. Digests alone do not prove origin, authorization, or physical correctness.
 
 ## Scoring
 
