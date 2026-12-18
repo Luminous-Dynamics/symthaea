@@ -120,6 +120,8 @@ def load_fixture(path: Path = FIXTURE) -> dict[str, Any]:
         validate_graph_contract(baseline)
         validate_event_classification_contract(events)
         validate_event_impact_partitions(baseline, events)
+        for event in events:
+            candidate_event_view(event, baseline)
         validate_claim_state_contract(baseline, events)
     except (ImportError, KeyError, TypeError, ValueError) as error:
         raise ContractError(f"fixture validation failed: {error}") from error
