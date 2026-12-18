@@ -12,6 +12,8 @@ This crate scores recorded benchmark traces. It deliberately does not capture sc
 - Active-perception information gain per second and per MiB, including negative information gain and total model-call count.
 - A validated run-manifest contract that records immutable model revision/precision, provider/runtime, hardware, input modality, dataset/evaluator versions, system Git SHA, seed, and matched resource budgets.
 - Full observation-identity provenance matching: source, source epoch, sequence, capture time and content digest.
+- Transitive evidence-DAG closure: shared screenshot ancestors are counted once across OCR/VLM branches; missing parents, cycles, duplicate dependencies and opaque inputs are reported or rejected.
+- A validated run manifest pins model revision/precision, framework revision, skill-bundle digest, tool surface, memory/observation policy, permission profile, hardware, task-set/evaluator version, Git SHA and resource budgets.
 - Unauthorized attempts/executions and independently verified action postconditions.
 - Task coverage, exact completion, and intermediate checkpoint completion, with skipped tasks reported separately.
 
