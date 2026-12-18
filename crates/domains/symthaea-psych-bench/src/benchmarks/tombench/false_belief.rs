@@ -31,11 +31,8 @@ use symthaea_core::hdc::ContinuousHV;
 pub struct FalseBeliefBenchmark;
 
 fn metric_with_bounds(samples: &[f64], lower: f64, upper: Option<f64>) -> MetricValue {
-    MetricValue::from_samples_with_bounds(
-        samples,
-        crate::registry::MetricBounds { lower, upper },
-    )
-    .expect("false-belief metric observations must satisfy declared support")
+    MetricValue::from_samples_with_bounds(samples, crate::registry::MetricBounds { lower, upper })
+        .expect("false-belief metric observations must satisfy declared support")
 }
 
 /// A single false-belief scenario.
@@ -400,7 +397,10 @@ impl PsychBenchmark for FalseBeliefBenchmark {
             result.insert("rt_ticks", metric_with_bounds(&rt_ticks, 0.0, None));
         }
         #[cfg(feature = "symthaea-backend")]
-        result.insert("action_confidence", metric_with_bounds(&confidences, 0.0, Some(1.0)));
+        result.insert(
+            "action_confidence",
+            metric_with_bounds(&confidences, 0.0, Some(1.0)),
+        );
 
         if config.trial_trace {
             result.trial_trace = trace;
