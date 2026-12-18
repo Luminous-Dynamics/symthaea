@@ -103,6 +103,39 @@ class AdapterTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "parser.name and parser.version"):
             build_dataset(report, gold, parsed)
 
+    def test_preserves_optional_split_from_independent_gold_metadata(self):
+        report, gold, parsed = make_inputs()
+        gold["case-1"]["split"] = "test"
+        out = build_dataset(report, gold, parsed)
+        self.assertEqual(out["cases"][0]["split"], "test")
+        self.assertEqual(out["cases"][0]["source_group_id"], "source-1")
+
+    def test_rejects_partial_split_metadata(self):
+        report, gold, parsed = make_inputs()
+        report["cases"].append({
+            "case_id": "case-2",
+            "structured": {
+                "readout": {"decoder": "structured", "roles": []},
+                "translation": {"translator": "test", "evidence_level": "synthetic", "text": "Bob helps Alice."},
+            },
+        })
+        gold["case-2"] = {"case_id": "case-2", "source_group_id": "source-2", "gold_frame": frame("bob")}
+        parsed["case-2"] = {
+            "case_id": "case-2",
+            "source_text_sha256": sha256_text("Bob helps Alice."),
+            "parser": {"name": "fixture-parser", "version": "0.1"},
+            "semantic_frame": frame("bob"),
+        }
+        gold["case-1"]["split"] = "train"
+        with self.assertRaisesRegex(ValueError, "split must be supplied for every case or none"):
+            build_dataset(report, gold, parsed)
+
+    def test_rejects_unknown_split_label(self):
+        report, gold, parsed = make_inputs()
+        gold["case-1"]["split"] = "holdout-ish"
+        with self.assertRaisesRegex(ValueError, "gold split must be one of"):
+            build_dataset(report, gold, parsed)
+
     def test_confidence_is_not_promoted_to_probability(self):
         report, gold, parsed = make_inputs()
         out = build_dataset(report, gold, parsed)
