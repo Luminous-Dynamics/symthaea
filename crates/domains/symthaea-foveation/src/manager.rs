@@ -8,11 +8,12 @@
 //! completed results for GWT injection.
 
 use std::collections::{BinaryHeap, VecDeque};
+use std::sync::{mpsc, Arc};
 
-/// Maximum number of source frames retained for delayed foveation requests.
-/// Bounds memory while allowing short inference backlogs to preserve provenance.
-const MAX_RETAINED_SOURCE_FRAMES: usize = 4;
-use std::sync::mpsc;
+/// Default byte budget for immutable source-frame retention (64 MiB).
+/// This bounds pixel payloads rather than assuming every display frame has
+/// the same dimensions or channel count.
+const DEFAULT_MAX_RETAINED_SOURCE_BYTES: usize = 64 * 1024 * 1024;
 
 use crate::channel::FoveationChannel;
 use crate::crop::extract_crop;
@@ -69,12 +70,18 @@ pub struct FoveationManager {
     results: VecDeque<FoveationResult>,
     last_dispatch_us: u64,
     next_id: u64,
-    frame_buffer: Option<FrameBuffer>,
-    /// Recent immutable source frames, keyed by `(frame_id, timestamp_us)`.
-    /// Pending saliency requests must crop from their originating frame, never
-    /// whichever frame happened to be newest when the worker became available.
-    frame_history: VecDeque<FrameBuffer>,
+    /// Key of the newest accepted frame; the pixel allocation lives only in
+    /// `frame_history`, avoiding a second full-resolution copy.
+    latest_frame_key: Option<(u64, u64)>,
+    /// Immutable source frames, bounded by pixel-payload bytes rather than count.
+    frame_history: VecDeque<Arc<FrameBuffer>>,
+    retained_source_bytes: usize,
+    max_retained_source_bytes: usize,
     stale_requests_dropped: u64,
+    source_frame_evictions: u64,
+    oversized_source_frames: u64,
+    invalid_source_frames: u64,
+    frame_identity_collisions: u64,
     patch_size: usize,
     // Neuromodulated effective parameters (updated via modulate())
     effective_surprise_threshold: f32,
@@ -87,8 +94,25 @@ pub struct FoveationManager {
 }
 
 impl FoveationManager {
-    /// Create a new FoveationManager with the given config and patch size.
+    /// Create a new FoveationManager with the default 64 MiB source-frame budget.
     pub fn new(config: FoveationConfig, patch_size: usize) -> Self {
+        Self::new_with_frame_history_budget(
+            config,
+            patch_size,
+            DEFAULT_MAX_RETAINED_SOURCE_BYTES,
+        )
+    }
+
+    /// Create a manager with an explicit byte budget for retained source frames.
+    ///
+    /// The budget counts pixel payload bytes, not allocator metadata. A frame
+    /// larger than the entire budget is rejected for new saliency requests;
+    /// already queued requests may still use their retained source frames.
+    pub fn new_with_frame_history_budget(
+        config: FoveationConfig,
+        patch_size: usize,
+        max_retained_source_bytes: usize,
+    ) -> Self {
         let channel = FoveationChannel::spawn(&config);
         let effective_surprise_threshold = config.min_surprise_threshold;
         let effective_max_concurrent = config.max_concurrent;
@@ -100,9 +124,15 @@ impl FoveationManager {
             results: VecDeque::new(),
             last_dispatch_us: 0,
             next_id: 0,
-            frame_buffer: None,
-            frame_history: VecDeque::with_capacity(MAX_RETAINED_SOURCE_FRAMES),
+            latest_frame_key: None,
+            frame_history: VecDeque::new(),
+            retained_source_bytes: 0,
+            max_retained_source_bytes,
             stale_requests_dropped: 0,
+            source_frame_evictions: 0,
+            oversized_source_frames: 0,
+            invalid_source_frames: 0,
+            frame_identity_collisions: 0,
             patch_size,
             effective_surprise_threshold,
             effective_max_concurrent,
@@ -113,19 +143,79 @@ impl FoveationManager {
         }
     }
 
-    /// Store the latest full-resolution frame for future cropping.
+    /// Store an immutable source frame for future cropping.
+    ///
+    /// Retention is byte-bounded and the frame is stored once behind an Arc.
+    /// Malformed, oversized, or identity-colliding frames cannot become the
+    /// source for new saliency requests.
     pub fn on_frame(&mut self, frame: FrameBuffer) {
-        self.frame_history.push_back(frame.clone());
-        while self.frame_history.len() > MAX_RETAINED_SOURCE_FRAMES {
-            self.frame_history.pop_front();
+        let expected_len = (frame.width as usize)
+            .checked_mul(frame.height as usize)
+            .and_then(|pixels| pixels.checked_mul(frame.channels));
+
+        if frame.width == 0
+            || frame.height == 0
+            || !matches!(frame.channels, 1 | 3)
+            || expected_len != Some(frame.pixels.len())
+        {
+            self.invalid_source_frames += 1;
+            self.latest_frame_key = None;
+            return;
         }
-        self.frame_buffer = Some(frame);
+
+        let key = (frame.frame_id, frame.timestamp_us);
+        let frame_bytes = frame.pixels.len();
+
+        // A repeated identity is acceptable only when it denotes identical
+        // source data. Rebinding an identity to different pixels would make
+        // every downstream semantic claim ambiguous, so invalidate the store.
+        let same_identity = self.frame_history.iter().find(|existing| {
+            existing.frame_id == key.0 && existing.timestamp_us == key.1
+        });
+        if let Some(existing) = same_identity {
+            let identical = existing.width == frame.width
+                && existing.height == frame.height
+                && existing.channels == frame.channels
+                && existing.pixels == frame.pixels;
+            if identical {
+                self.latest_frame_key = Some(key);
+                return;
+            }
+
+            self.frame_history.clear();
+            self.retained_source_bytes = 0;
+            self.latest_frame_key = None;
+            self.frame_identity_collisions += 1;
+            return;
+        }
+
+        if frame_bytes > self.max_retained_source_bytes {
+            self.oversized_source_frames += 1;
+            self.latest_frame_key = None;
+            return;
+        }
+
+        // Evict the oldest frames until the new allocation fits. This
+        // subtraction-first form avoids overflow in byte accounting.
+        let retained_limit = self.max_retained_source_bytes - frame_bytes;
+        while self.retained_source_bytes > retained_limit {
+            let Some(evicted) = self.frame_history.pop_front() else {
+                break;
+            };
+            self.retained_source_bytes =
+                self.retained_source_bytes.saturating_sub(evicted.pixels.len());
+            self.source_frame_evictions += 1;
+        }
+
+        self.retained_source_bytes += frame_bytes;
+        self.frame_history.push_back(Arc::new(frame));
+        self.latest_frame_key = Some(key);
     }
 
     /// Find the exact source frame for a queued request. Matching both fields
     /// prevents frame-counter reuse or timestamp drift from silently rebinding
     /// a saliency observation to different pixels.
-    fn frame_for_request(&self, request: &PrioritizedRequest) -> Option<&FrameBuffer> {
+    fn frame_for_request(&self, request: &PrioritizedRequest) -> Option<&Arc<FrameBuffer>> {
         self.frame_history.iter().find(|frame| {
             frame.frame_id == request.frame_id && frame.timestamp_us == request.timestamp_us
         })
@@ -137,6 +227,36 @@ impl FoveationManager {
         self.stale_requests_dropped
     }
 
+    /// Number of pixel-payload bytes currently retained for source frames.
+    pub fn retained_source_bytes(&self) -> usize {
+        self.retained_source_bytes
+    }
+
+    /// Configured upper bound for retained source-frame pixel payloads.
+    pub fn max_retained_source_bytes(&self) -> usize {
+        self.max_retained_source_bytes
+    }
+
+    /// Number of source frames evicted to stay within the byte budget.
+    pub fn source_frame_evictions(&self) -> u64 {
+        self.source_frame_evictions
+    }
+
+    /// Number of frames rejected because their pixel payload exceeded the budget.
+    pub fn oversized_source_frames(&self) -> u64 {
+        self.oversized_source_frames
+    }
+
+    /// Number of malformed frames rejected before they could be observed.
+    pub fn invalid_source_frames(&self) -> u64 {
+        self.invalid_source_frames
+    }
+
+    /// Number of duplicate frame identities that referred to different pixels.
+    pub fn frame_identity_collisions(&self) -> u64 {
+        self.frame_identity_collisions
+    }
+
     /// Enqueue salient patches from the dorsal stream.
     ///
     /// `patches` is a slice of `(row, col, surprise_value, velocity)` tuples,
@@ -145,9 +265,8 @@ impl FoveationManager {
     /// when the ventral result arrives 100-200ms later, the cognitive loop
     /// compensates for object motion.
     pub fn on_saliency(&mut self, patches: &[(usize, usize, f32, [f32; 2])]) {
-        let (frame_id, timestamp_us) = match &self.frame_buffer {
-            Some(fb) => (fb.frame_id, fb.timestamp_us),
-            None => return, // No frame stored yet
+        let Some((frame_id, timestamp_us)) = self.latest_frame_key else {
+            return; // No valid, retained source frame
         };
 
         for &(row, col, surprise, velocity) in patches {
@@ -405,9 +524,13 @@ mod tests {
     }
 
     #[test]
-    fn source_frame_history_is_bounded_and_old_requests_are_not_rebound() {
-        let mut mgr = default_manager();
-        for frame_id in 0..(MAX_RETAINED_SOURCE_FRAMES as u64 + 1) {
+    fn source_frame_history_is_bounded_by_bytes_and_old_requests_are_not_rebound() {
+        let mut mgr = FoveationManager::new_with_frame_history_budget(
+            FoveationConfig::default(),
+            8,
+            128,
+        );
+        for frame_id in 0..3 {
             mgr.on_frame(FrameBuffer {
                 pixels: vec![frame_id as u8; 8 * 8],
                 width: 8,
@@ -426,7 +549,74 @@ mod tests {
             velocity: [0.0, 0.0],
         };
         assert!(mgr.frame_for_request(&expired).is_none());
-        assert_eq!(mgr.frame_history.len(), MAX_RETAINED_SOURCE_FRAMES);
+        assert_eq!(mgr.frame_history.len(), 2);
+        assert_eq!(mgr.retained_source_bytes(), 128);
+        assert_eq!(mgr.source_frame_evictions(), 1);
+    }
+
+    #[test]
+    fn oversized_frame_is_not_retained_or_used_for_new_saliency() {
+        let mut mgr = FoveationManager::new_with_frame_history_budget(
+            FoveationConfig::default(),
+            8,
+            64,
+        );
+        mgr.on_frame(make_frame(8, 8, 1));
+        mgr.on_frame(FrameBuffer {
+            pixels: vec![2; 16 * 8],
+            width: 16,
+            height: 8,
+            channels: 1,
+            frame_id: 2,
+            timestamp_us: 2_000_000,
+        });
+
+        assert_eq!(mgr.oversized_source_frames(), 1);
+        assert_eq!(mgr.retained_source_bytes(), 64);
+        assert!(mgr.latest_frame_key.is_none());
+        mgr.on_saliency(&[(0, 0, 0.9, [0.0, 0.0])]);
+        assert_eq!(mgr.pending_count(), 0);
+    }
+
+    #[test]
+    fn malformed_frame_layout_is_rejected() {
+        let mut mgr = default_manager();
+        mgr.on_frame(FrameBuffer {
+            pixels: vec![7; 63],
+            width: 8,
+            height: 8,
+            channels: 1,
+            frame_id: 1,
+            timestamp_us: 1_000,
+        });
+
+        assert_eq!(mgr.invalid_source_frames(), 1);
+        assert_eq!(mgr.retained_source_bytes(), 0);
+        assert!(mgr.latest_frame_key.is_none());
+    }
+
+    #[test]
+    fn identical_repeated_frame_identity_does_not_duplicate_storage() {
+        let mut mgr = default_manager();
+        let frame = make_frame(64, 64, 17);
+        mgr.on_frame(frame.clone());
+        mgr.on_frame(frame);
+
+        assert_eq!(mgr.frame_history.len(), 1);
+        assert_eq!(mgr.retained_source_bytes(), 64 * 64);
+        assert_eq!(mgr.frame_identity_collisions(), 0);
+    }
+
+    #[test]
+    fn conflicting_repeated_frame_identity_invalidates_retained_sources() {
+        let mut mgr = default_manager();
+        mgr.on_frame(make_frame(8, 8, 17));
+        mgr.on_frame(make_frame(8, 8, 99));
+
+        assert_eq!(mgr.frame_identity_collisions(), 1);
+        assert_eq!(mgr.retained_source_bytes(), 0);
+        assert!(mgr.frame_history.is_empty());
+        assert!(mgr.latest_frame_key.is_none());
     }
 
     #[test]
@@ -440,10 +630,11 @@ mod tests {
     #[test]
     fn test_on_frame_stores_buffer() {
         let mut mgr = default_manager();
-        assert!(mgr.frame_buffer.is_none());
+        assert!(mgr.latest_frame_key.is_none());
 
         mgr.on_frame(make_frame(64, 64, 128));
-        assert!(mgr.frame_buffer.is_some());
+        assert_eq!(mgr.latest_frame_key, Some((1, 1_000_000)));
+        assert_eq!(mgr.frame_history.len(), 1);
     }
 
     #[test]
@@ -630,12 +821,12 @@ mod tests {
         let mut mgr = default_manager();
 
         mgr.on_frame(make_frame(64, 64, 100));
-        assert_eq!(mgr.frame_buffer.as_ref().unwrap().frame_id, 1);
+        assert_eq!(mgr.latest_frame_key, Some((1, 1_000_000)));
 
         let mut frame2 = make_frame(64, 64, 200);
         frame2.frame_id = 2;
         mgr.on_frame(frame2);
-        assert_eq!(mgr.frame_buffer.as_ref().unwrap().frame_id, 2);
+        assert_eq!(mgr.latest_frame_key, Some((2, 1_000_000)));
     }
 
     #[test]
