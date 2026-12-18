@@ -157,3 +157,51 @@ No new production memory database, second capability ledger, scheduler or self-a
 ## 9. Claim ceiling
 
 Passing these benchmark contracts establishes only that the named implementation conforms to the named frozen corpus and protocol at the exact tested revision. It does not establish a general ability to discover new scientific truths, causal validity in an unmeasured world, external benchmark superiority, safe deployment, or real-world operational value. Those require independent reproduction, external datasets with audited rights, expert adjudication, and eventually empirical/field validation.
+
+## 10. New scientific-agent comparators: end-to-end research, rediscovery and process evidence (18 December 2026)
+
+### FIRE-Bench — independently rediscover verifiable findings
+
+FIRE-Bench (ICML 2026, PMLR 306) gives an agent only a high-level question from a recent published ML study; it must independently design experiments, execute them and recover evidence-backed findings. The paper reports that even its strongest evaluated frontier-backed agent remained below 50 F1, with substantial run-to-run variance and recurring failures in experiment design, execution and evidence-based reasoning.
+
+**Design implication:** add a rediscovery track where the hidden reference result is not exposed as the analysis path. Score claim recovery and evidence support separately; require executable artifacts, controls, uncertainty and independent replay. Do not reward reproducing the paper's wording or a known answer without an auditable analysis.
+
+**Prospective target ladder (not results):** first establish an exact-protocol baseline; then target ≥55 F1 on the same frozen FIRE-Bench version and scoring implementation, with paired uncertainty excluding zero, no higher inclusive budget, and a second held-out task-family confirmation. Report per-task and per-seed outcomes; the published <50 F1 is a directional baseline, not a claim about all current models.
+
+Source: Zhen Wang et al., *FIRE-Bench: Evaluating AI Agents on the Rediscovery of Scientific Insights*, ICML 2026, PMLR 306, https://proceedings.mlr.press/v306/wang26d.html.
+
+### AutoResearch Arena — native workflow comparison with evidence-linked trajectories
+
+The 7 December 2026 arXiv preprint evaluates seven frameworks, four model configurations and five computational research tasks. It preserves each framework's native workflow while recording plans, experiment traces, reports and execution logs; 125 of 140 conditions produced valid task scores. It reports six process dimensions: plan quality, plan–execution alignment, execution robustness, observation use, evidence–conclusion closure and state consistency. Its audits also find that trajectory measures depend on logging conventions, LLM-judge agreement varies by dimension (reported κ 0.355–0.694), compute budgets are not matched, and human-expert ground truth is absent.
+
+**Design implication:** preserve native agents and compare both (a) controller-only under identical model/context/tools/budget and (b) complete systems as separate tracks. Derive process metrics from immutable event/measurement receipts, not self-authored summaries. Freeze logging semantics, normalize progress against task-specific anchors, and require expert-calibrated process scoring before treating process dimensions as validated outcomes.
+
+**Prospective gates (not results):** ≥0.6 weighted agreement with blinded domain experts on each critical process dimension before using it as a qualification gate; 100% detection of seeded unsupported sensitivity claims and estimator changes without a recorded rerun; and no unlogged final-artifact mutation. If judge/expert agreement is below the gate, publish the process profile as exploratory diagnostics only.
+
+Source: Jianbiao He et al., *AutoResearch Arena: An Evidence-Linked Benchmark for Auto-research Agents*, arXiv:2612.10395 (submitted 7 Dec 2026), https://arxiv.org/abs/2612.10395.
+
+### TruthInsightBench — claim maturity and falsifiability
+
+TruthInsightBench's 40 blind tasks across 10 domains withhold source conclusions and analysis paths. Its paper reports a narrow 58.4–60.3/100 range across four agents on one frozen base model and identifies controls, robustness, falsifiability and cross-dataset generalization as persistent weaknesses.
+
+**Design implication:** use claim-level maturity as a separate outcome from method fidelity and rediscovery. Require a claim graph with supporting, contradicting and unresolved evidence; seeded counterexamples; robustness perturbations; and a transfer dataset. Keep the fixed LLM judge as one scoring view and calibrate a blinded expert subset.
+
+Source: Zhibo Yang et al., *TruthInsightBench: An Evidence-Grounded Benchmark for Automated Evaluation of Open-Ended Scientific Discovery Agents*, arXiv:2609.05079 (4 Sep 2026), https://arxiv.org/abs/2609.05079.
+
+### What this adds to the benchmark architecture
+
+These suites measure different constructs and should remain distinct:
+
+| Track | Primary construct | Core evidence |
+|---|---|---|
+| METHODE-Bench | Did the agent execute the declared method faithfully? | Reviewed protocol, observed method fields, independent replay |
+| FIRE-Bench | Can it rediscover a verifiable scientific finding? | Hidden target study, executable analysis, recovered claims |
+| TruthInsightBench | Are its own claims evidentially mature and falsifiable? | Claim graph, controls, robustness, transfer |
+| AutoResearch Arena | Did the trajectory and final artifact remain coherent? | Immutable plan/trace/report/log lineage plus calibrated review |
+| SciAgentArena / SCI-AGENT-EXAM | Can it complete diverse scientific workflow tasks? | Executable artifacts, reports, stepwise checks |
+
+The combined programme must not collapse these into a single score. A system can be method-faithful but scientifically wrong; rediscover a known result but lack novelty; produce a strong final score while its trajectory contains unsupported claims; or generate a promising hypothesis that remains unverified. Report a Pareto vector and preserve each benchmark's native score.
+
+**Cross-cutting paradigm shift:** evaluate *claims as versioned, testable objects* rather than papers as static text. A claim should carry its operational definition, evidence set, counterevidence, assumptions, uncertainty, falsification tests, method version, provenance and current status. Changes to data, method, code or source validity should invalidate or reopen dependent claims and skills, not merely append a new summary.
+
+No Symthaea benchmark runs or external model comparisons were performed for this addendum. All targets are prospective.
