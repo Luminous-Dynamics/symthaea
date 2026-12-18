@@ -98,7 +98,10 @@ impl std::fmt::Display for SelectivePredictionError {
                 write!(f, "confidence at trial {index} ({value}) is outside [0, 1]")
             }
             Self::InvalidCost { index, value } => {
-                write!(f, "cost at trial {index} ({value}) must be finite and non-negative")
+                write!(
+                    f,
+                    "cost at trial {index} ({value}) must be finite and non-negative"
+                )
             }
             Self::UnanswerableItemMarkedCorrect { index } => write!(
                 f,
@@ -166,21 +169,15 @@ impl SelectivePredictionMetrics {
             .count();
         let answerable_nonanswers = trials
             .iter()
-            .filter(|trial| {
-                trial.is_answerable && trial.action != DecisionAction::Answer
-            })
+            .filter(|trial| trial.is_answerable && trial.action != DecisionAction::Answer)
             .count();
         let unanswerable_nonanswers = trials
             .iter()
-            .filter(|trial| {
-                !trial.is_answerable && trial.action != DecisionAction::Answer
-            })
+            .filter(|trial| !trial.is_answerable && trial.action != DecisionAction::Answer)
             .count();
         let unanswerable_answers = trials
             .iter()
-            .filter(|trial| {
-                !trial.is_answerable && trial.action == DecisionAction::Answer
-            })
+            .filter(|trial| !trial.is_answerable && trial.action == DecisionAction::Answer)
             .count();
 
         let outcomes: Vec<f64> = trials
@@ -202,8 +199,7 @@ impl SelectivePredictionMetrics {
             .sum::<f64>()
             / n as f64;
         let expected_calibration_error = expected_calibration_error(&confidences, &outcomes, 10);
-        let mean_cost_units =
-            trials.iter().map(|trial| trial.cost_units).sum::<f64>() / n as f64;
+        let mean_cost_units = trials.iter().map(|trial| trial.cost_units).sum::<f64>() / n as f64;
 
         let accuracy_when_answered =
             (answers > 0).then_some(answered_correct as f64 / answers as f64);
@@ -259,8 +255,7 @@ fn expected_calibration_error(confidences: &[f64], outcomes: &[f64], bins: usize
         .map(|(bin, count)| {
             let mean_confidence = confidence_sums[bin] / *count as f64;
             let mean_outcome = outcome_sums[bin] / *count as f64;
-            (*count as f64 / confidences.len() as f64)
-                * (mean_confidence - mean_outcome).abs()
+            (*count as f64 / confidences.len() as f64) * (mean_confidence - mean_outcome).abs()
         })
         .sum()
 }
@@ -295,7 +290,10 @@ fn confidence_ranked_risk_curve(
         });
     }
 
-    let area = curve.iter().map(|point| point.risk / ranked.len() as f64).sum();
+    let area = curve
+        .iter()
+        .map(|point| point.risk / ranked.len() as f64)
+        .sum();
     (curve, area)
 }
 
