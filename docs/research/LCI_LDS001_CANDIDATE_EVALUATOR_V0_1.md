@@ -50,3 +50,8 @@ Each failed check names its code and includes the observed and required values. 
 - The task's reference runoff, detention and drawdown calculations are synthetic arithmetic, not a calibrated physical model.
 - It does not validate real accessibility codes, shade hours, thermal comfort, structure, species suitability, ecological outcomes or field conditions.
 - Passing is not human-study evidence, scientific efficacy, SOTA superiority or permission to use this public task as a confirmatory held-out fixture.
+
+
+### Shade support geometry
+
+Each submitted shade footprint must include exactly four distinct \`support_points_xy\`. Each support point must lie inside the pad and its shade footprint, and outside the pad's turning circle and seating footprints. The projection rectangle represents shade coverage; it is not treated as a physical obstruction. The evaluator does not certify wind loads, foundations or structural safety.
