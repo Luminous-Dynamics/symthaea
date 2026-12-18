@@ -38,7 +38,12 @@ def validate_frame(frame: Any, label: str) -> dict[str, Any]:
         raise ValueError(f"{label}.arguments must be a non-empty object")
     normalized_args = {}
     for role, entity in args.items():
-        normalized_args[_norm_text(role, f"{label}.argument role").upper()] = _norm_text(entity, f"{label}.argument entity")
+        normalized_role = _norm_text(role, f"{label}.argument role").upper()
+        if normalized_role in normalized_args:
+            raise ValueError(
+                f"{label}.arguments contains duplicate normalized role: {normalized_role}"
+            )
+        normalized_args[normalized_role] = _norm_text(entity, f"{label}.argument entity")
     polarity = _norm_text(frame["polarity"], f"{label}.polarity")
     modality = _norm_text(frame["modality"], f"{label}.modality")
     epistemic = _norm_text(frame["epistemic"], f"{label}.epistemic")
@@ -99,9 +104,63 @@ def _prf(tp: int, fp: int, fn: int) -> dict[str, float | int]:
     return {"tp": tp, "fp": fp, "fn": fn, "precision": precision, "recall": recall, "f1": f1}
 
 
+def validate_source_group_splits(cases: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Reject source-group leakage when split metadata is supplied.
+
+    A source group is indivisible: all paraphrases, crops, transcripts, and
+    other derivatives from it must stay in one split. Legacy/synthetic suites
+    without split metadata return None and are explicitly marked unchecked.
+    """
+    has_split = ["split" in case for case in cases]
+    has_group = ["source_group_id" in case for case in cases]
+    if not any(has_split):
+        if any(has_group) and not all(has_group):
+            raise ValueError("source_group_id must be supplied for every case or none")
+        for index, case in enumerate(cases):
+            if "source_group_id" in case:
+                _norm_text(case["source_group_id"], f"cases[{index}].source_group_id")
+        return None
+    if not all(has_split):
+        raise ValueError("split must be supplied for every case when split metadata is used")
+    if not all(has_group):
+        raise ValueError("source_group_id is required for every split-qualified case")
+
+    allowed_splits = {"train", "dev", "validation", "val", "test"}
+    group_to_split: dict[str, str] = {}
+    split_case_counts: Counter[str] = Counter()
+    split_group_ids: dict[str, set[str]] = defaultdict(set)
+    for index, case in enumerate(cases):
+        split = _norm_text(case["split"], f"cases[{index}].split")
+        if split not in allowed_splits:
+            raise ValueError(f"cases[{index}].split invalid: {split}")
+        group_id = _norm_text(case["source_group_id"], f"cases[{index}].source_group_id")
+        prior = group_to_split.setdefault(group_id, split)
+        if prior != split:
+            raise ValueError(
+                f"source_group_id {group_id!r} leaks across splits {prior!r} and {split!r}"
+            )
+        split_case_counts[split] += 1
+        split_group_ids[split].add(group_id)
+
+    return {
+        "status": "checked",
+        "source_group_count": len(group_to_split),
+        "case_count_by_split": dict(sorted(split_case_counts.items())),
+        "source_group_count_by_split": {
+            split: len(groups) for split, groups in sorted(split_group_ids.items())
+        },
+        "group_disjointness": "each source_group_id appears in exactly one split",
+    }
+
+
 def score_dataset(data: dict[str, Any]) -> dict[str, Any]:
     if data.get("schema_version") != SCHEMA_VERSION or not isinstance(data.get("cases"), list):
         raise ValueError("unsupported fixture schema")
+    if not data["cases"]:
+        raise ValueError("cases must contain at least one example")
+    if any(not isinstance(case, dict) for case in data["cases"]):
+        raise ValueError("every case must be an object")
+    split_integrity = validate_source_group_splits(data["cases"])
     ids: set[str] = set()
     semantic_counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0])
     provenance_counts = [0, 0, 0]
@@ -130,11 +189,16 @@ def score_dataset(data: dict[str, Any]) -> dict[str, Any]:
         provenance_counts[0] += sum((gp & pp).values())
         provenance_counts[1] += sum((pp - gp).values())
         provenance_counts[2] += sum((gp - pp).values())
-        if "critical_role_direction" in case.get("tags", []):
+        tags = case.get("tags", [])
+        if not isinstance(tags, list) or any(not isinstance(tag, str) or not tag.strip() for tag in tags):
+            raise ValueError(f"{case_id}.tags must be an array of non-empty strings")
+        if len(tags) != len(set(tags)):
+            raise ValueError(f"{case_id}.tags must not contain duplicates")
+        if "critical_role_direction" in tags:
             role_direction_cases += 1
             role_direction_correct += gold["arguments"] == pred["arguments"]
         per_case.append({
-            "id": case_id, "tags": case.get("tags", []),
+            "id": case_id, "tags": tags,
             "exact_semantic_match": is_exact,
             "false_asserted_slots": sum(fp_atoms.values()),
             "missed_gold_slots": sum(fn_atoms.values()),
@@ -152,6 +216,10 @@ def score_dataset(data: dict[str, Any]) -> dict[str, Any]:
             "accuracy": role_direction_correct / role_direction_cases if role_direction_cases else None,
         },
         "provenance_ref_match": _prf(*provenance_counts),
+        "source_group_split_integrity": split_integrity or {
+            "status": "not_provided",
+            "message": "No train/dev/test split metadata was supplied; source-group leakage was not checked.",
+        },
         "per_case": per_case,
         "interpretation": "Synthetic scorer fixtures only. False asserted slots are mismatches against this gold frame, not an independent real-world entailment judgment.",
     }
