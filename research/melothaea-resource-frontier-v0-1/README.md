@@ -23,11 +23,14 @@ The v0.1 policy paths are sequential attempt histories. Wall time, CPU time, ene
 
 ## Evaluation model
 
-The upstream planner supplies a bounded list of complete terminal paths for
-each candidate policy. Each path provides its probability, terminal Bayes
-risk, and all attempt receipts that occurred on that path. Probabilities must
-be finite, strictly positive and sum to one. Zero-probability outcomes are
-omitted from the possible-path set.
+The upstream planner supplies a bounded list of terminal paths for each
+candidate policy. Each path provides its probability, terminal Bayes risk,
+and all attempt receipts that occurred on that path. Probabilities must be
+finite, strictly positive and sum to one. Zero-probability outcomes are
+omitted from the possible-path set. If the caller cannot certify that the
+terminal path enumeration is complete, feasibility and expected terminal
+risk are both reported as unknown; a normalized partial subset is not treated
+as an exhaustive risk estimate.
 
 The evaluator computes expected terminal risk, worst-case resource use in each
 dimension, per-path hard-limit feasibility, and exact Pareto dominance over
