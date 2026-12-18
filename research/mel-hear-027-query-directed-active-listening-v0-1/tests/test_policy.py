@@ -118,6 +118,13 @@ class QueryDirectedPolicyTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must not supply a prior"):
             policy.evaluate_case(case)
 
+    def test_calibrated_mode_rejects_zero_prior_for_an_admissible_explanation(self) -> None:
+        case = copy.deepcopy(self.by_id["query-misalignment"])
+        case["prior_by_hypothesis"]["h8"] = 0.0
+        case["prior_by_hypothesis"]["h1"] = 0.25
+        with self.assertRaisesRegex(ValueError, "strictly positive"):
+            policy.evaluate_case(case)
+
     def test_calibrated_mode_requires_explicit_loss_matrix(self) -> None:
         case = copy.deepcopy(self.by_id["query-misalignment"])
         case["decision_loss_matrix"] = None
