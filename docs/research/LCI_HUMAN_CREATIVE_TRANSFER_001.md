@@ -247,11 +247,11 @@ All three authorizations remain false. No real-site suitability, species recomme
 
 The first candidate-level evaluator is now part of the public LCI-LDS-001 task pack:
 
-- Candidate submission schema: \`docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json\`
-- Evaluator contract and CLI: \`docs/research/LCI_LDS001_CANDIDATE_EVALUATOR_V0_1.md\`
-- Synthetic example candidate: \`docs/research/LCI_LDS001_CANDIDATE_EXAMPLE_V0_1.json\`
-- Evaluator implementation: \`scripts/evaluate_lci_lds001_candidate.py\`
-- Adversarial test suite: \`scripts/test_evaluate_lci_lds001_candidate.py\`
+- Candidate submission schema: `docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json`
+- Evaluator contract and CLI: `docs/research/LCI_LDS001_CANDIDATE_EVALUATOR_V0_1.md`
+- Synthetic example candidate: `docs/research/LCI_LDS001_CANDIDATE_EXAMPLE_V0_1.json`
+- Evaluator implementation: `scripts/evaluate_lci_lds001_candidate.py`
+- Adversarial test suite: `scripts/test_evaluate_lci_lds001_candidate.py`
 
 The evaluator is dependency-free Python and deliberately limits v0.1 geometry to axis-aligned rectangles and finite-width orthogonal overflow routes. It returns machine-readable per-constraint receipts, distinguishing malformed input from valid-but-infeasible proposals. It checks declared module overlap and placement, access/rest clearances, shade coverage and support points, cistern/no-dig clearance, water, storm detention/overflow, cost and maintenance. It does not score creativity or aesthetics.
 
