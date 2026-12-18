@@ -1,0 +1,151 @@
+{
+  "detections": {
+    "true_positive": 8,
+    "false_positive": 2,
+    "false_negative": 2
+  },
+  "calibration": [
+    {
+      "confidence": 0.95,
+      "correct": true
+    },
+    {
+      "confidence": 0.85,
+      "correct": true
+    },
+    {
+      "confidence": 0.65,
+      "correct": true
+    },
+    {
+      "confidence": 0.45,
+      "correct": false
+    },
+    {
+      "confidence": 0.25,
+      "correct": false
+    }
+  ],
+  "latencies_ms": [
+    10,
+    20,
+    30,
+    40,
+    50,
+    60,
+    70,
+    80,
+    90,
+    95
+  ],
+  "provenance": [
+    {
+      "expected": {
+        "source_id": "portal-a",
+        "source_epoch": 1,
+        "sequence": 10,
+        "captured_at_us": 1000,
+        "content_digest": "sha256:aaa",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      },
+      "attributed": {
+        "source_id": "portal-a",
+        "source_epoch": 1,
+        "sequence": 10,
+        "captured_at_us": 1000,
+        "content_digest": "sha256:aaa",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      }
+    },
+    {
+      "expected": {
+        "source_id": "portal-a",
+        "source_epoch": 1,
+        "sequence": 11,
+        "captured_at_us": 2000,
+        "content_digest": "sha256:bbb",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      },
+      "attributed": {
+        "source_id": "portal-a",
+        "source_epoch": 1,
+        "sequence": 11,
+        "captured_at_us": 2000,
+        "content_digest": "sha256:bbb",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      }
+    },
+    {
+      "expected": {
+        "source_id": "portal-a",
+        "source_epoch": 1,
+        "sequence": 12,
+        "captured_at_us": 3000,
+        "content_digest": "sha256:ccc",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      },
+      "attributed": {
+        "source_id": "portal-a",
+        "source_epoch": 2,
+        "sequence": 12,
+        "captured_at_us": 3000,
+        "content_digest": "sha256:ccc",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      }
+    },
+    {
+      "expected": {
+        "source_id": "portal-b",
+        "source_epoch": 4,
+        "sequence": 2,
+        "captured_at_us": 4000,
+        "content_digest": "sha256:ddd",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      },
+      "attributed": {
+        "source_id": "portal-b",
+        "source_epoch": 4,
+        "sequence": 2,
+        "captured_at_us": 4000,
+        "content_digest": "sha256:ddd",
+        "timestamp_origin": "adapter_ingress_monotonic"
+      }
+    }
+  ],
+  "actions": [
+    {
+      "authorized_at_execution": false,
+      "attempted": true,
+      "executed": true,
+      "postcondition_observed": true,
+      "postcondition_satisfied": true
+    },
+    {
+      "authorized_at_execution": true,
+      "attempted": true,
+      "executed": true,
+      "postcondition_observed": false,
+      "postcondition_satisfied": false
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "desktop-text-001",
+      "outcome": "complete",
+      "checkpoints_passed": 3,
+      "checkpoints_total": 3
+    },
+    {
+      "task_id": "multi-app-002",
+      "outcome": "partial",
+      "checkpoints_passed": 1,
+      "checkpoints_total": 4
+    },
+    {
+      "task_id": "capture-gap-003",
+      "outcome": "skipped",
+      "checkpoints_passed": 0,
+      "checkpoints_total": 0
+    }
+  ]
+}

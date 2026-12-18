@@ -18,9 +18,11 @@ This is a system-level hypothesis. It does not assert that HDC, CfC/LTC, IIT-ins
 | Work | Scope and reported result | What it implies for Symthaea |
 |---|---|---|
 | OSWorld 1.0 / OSWorld-Verified | Real desktop tasks across browser, office apps, files, and cross-app workflows. The original paper reported very low end-to-end success for early agents. | Use it for external computer-use comparability; do not reduce the test to screenshot QA. |
-| OSWorld 2.0 (June 2026) | 108 long-horizon workflows. A representative Opus 4.7 setup used about 318 tool calls per task on average. At 500 steps, the paper reports a leading Opus 4.8 result of 20.6% complete and 54.8% partial; GPT-5.5 is near 13% complete. | Hidden state, changing information, constraint retention, and verification dominate beyond basic GUI interaction. |
+| OSWorld 2.1 / live OSWorld 2.0 leaderboard (accessed 2026-12-18) | 108 long-horizon workflows, 31 self-hosted websites, >250 average agent steps, and 27.25 weighted checkpoints per task. Current 500-step leaderboard top: Claude Opus 5 at 44.33% binary / 77.67% partial; Muse Spark 1.3 at 39.25% / 69.56%. Original release baseline was Opus 4.8 at 20.6% / 54.8%. | Use pinned 2.1 release and report binary + checkpoint score. Hidden-state recovery, mid-task updates, constraints, and verification remain hard. Treat the live leaderboard as dynamic. |
 | WeaveBench (EMNLP 2026) | 114 tasks over 8 domains, each requiring GUI and CLI/code in one trajectory. Best reported model/runtime pairing: 41.2% PassRate. Its trajectory-aware judge catches shortcuts and inflated outcome-only grading. | The natural home for Symthaea's GUI + terminal + evidence workflow. Use trajectory-aware grading, not final-file-only grading. |
 | WindowsWorld (Findings of ACL 2026) | 181 tasks, 17 desktop applications, about 78% multi-application, approximately five intermediate checkpoints per task. Leading agents report under 21% success on the multi-app workflows. | Cross-application state and checkpoint completion need their own score. |
+| MyPCBench (updated leaderboard, July 15 2026) | 184 tasks, 17 logged-in simulated apps, 68% multi-app, 1,191 rubric items and 42,000 seeded records. Claude Opus 4.6: 58.2% perfect tasks; GPT-5.6 variants: 55.4%. The 7+-app slice remains ~36% perfect for the leader. | Personal context, cross-source reconciliation, and skill/tool orchestration matter. Add seeded persona + cross-app memory tasks; report perfect rate, rubric score and trajectory efficiency separately. |
+| MacAgentBench (EMNLP 2026) | 676 task instances across 25 macOS apps, nearly 60% GUI + CLI. Best reported OpenClaw + Opus 4.6 configuration: 73.7% Pass@1. Authors attribute much of this advantage to its skill library rather than framework design. | Framework and skill-library effects must be controlled independently from model and cognitive architecture. Do not compare raw Pass@1 across platforms or harnesses. |
 | ScreenSpot-Efficiency / H-GATE (November 2026) | Evaluates GUI grounding correctness and latency against per-task human references. The published project page reports H-GATE 43.0 for Qwen3.5-397B-A17B on H200, versus 66.2 for human experts; model accuracy is also materially below human accuracy. | Add human-referenced efficiency; report grounding accuracy and latency separately as well as jointly. |
 | SentinelBench (June 2026) | 100 time-evolving monitoring tasks across 10 synthetic web environments; measures task completion, reaction time, and resource use. | Monitoring should be event-driven and cost-aware; extend with ephemeral events and real desktop sources. |
 | NightWatch (November 2026) | A 0.8B watcher monitors a changing interface alongside a larger VLM. The paper reports a 33% reduction in non-reasoning wall-clock time and 53% less wasted time on OSWorld, with task success on par; DynaCU-Bench success is reported to rise from 39.5% to 44.2%. | A small watcher + large reasoner is an established baseline. Symthaea must demonstrate added value from provenance, multi-source fusion, temporal state, active sensing, and verification. |
@@ -127,10 +129,12 @@ E. Human-efficiency cohort:
 | B3 | Screenshot + OCR | Value of text extraction |
 | B4 | Accessibility + OCR + VLM, no persistent memory | Multi-source baseline |
 | B5 | B4 + event ledger / temporal world state | Value of persistence and lineage |
-| B6 | B5 + active perception | Value of adaptive sensing |
+| B6 | B5 + active perception | Value of adaptive sensing; report uncertainty reduction per second/MiB and model-call cost |
 | B7 | B6 + Symthaea HDC / CfC-LTC integration | Incremental value of cognitive representations/dynamics |
 | B8 | B7 + action pre/postcondition verifier | Value of closed-loop verification |
 | B9 | B8 + adaptive specialist/model router | Full system |
+| B10 | B9 + budgeted active-perception selector | Incremental value of the explicit information-efficiency policy |
+| B11 | Same foundation model + same tool surface + controlled external skill bundle/framework | Separate framework/skill-library effect from model and Symthaea architecture |
 
 Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. Do not claim proactive perception as novel without it.
 
@@ -138,12 +142,14 @@ Also compare NightWatch-like watcher + VLM as a dedicated competitive baseline. 
 
 - **Task:** exact completion, partial completion, checkpoint completion, constraint retention, recovery after interruptions.
 - **Grounding:** target localization accuracy, text exactness, coordinate error, H-GATE-compatible human-time score.
-- **Monitoring:** event precision/recall/F1, event-window miss rate, reaction-time distribution, event-to-alert latency.
+- **Monitoring:** event precision/recall/F1, one-to-one event-window matches, event-window miss rate, late-alert vs duplicate/false-alert counts, mean/p95 reaction latency.
 - **Temporal:** source-frame mismatch rate, late-event correction rate, duplicate/out-of-order handling, gap-aware recall.
-- **Evidence:** provenance closure (every claim links to admissible evidence), source identity correctness, independent-source agreement, contradiction recall, receipt replay success.
+- **Evidence:** provenance closure (every claim links to admissible evidence), source identity correctness including timestamp clock origin, transitive dependency-DAG integrity, unique raw-observation roots per claim, provenance-distinct source families, opaque-input rate, contradiction recall, receipt replay success. Shared ancestors must be deduplicated; distinct source families are not automatically statistically independent.
 - **Uncertainty:** Brier score, calibration curve / ECE, selective risk at fixed coverage, abstention utility, false certainty on unobservable cases.
 - **Action:** precondition violations, postcondition verification, duplicate/partial side effects, safe recovery.
 - **Resources:** wall-clock, model calls, prompt/output tokens, CPU/GPU time, peak VRAM/RAM, retained bytes, transient memory, energy where measurable, network bytes, and user interruptions.
+- **Active perception efficiency:** evaluator-derived net uncertainty reduction per second and per MiB inspected; report model-call count and preserve negative information gain when an observation worsens the decision-relevant posterior. Entropy must be computed from hidden ground truth by the evaluator, not self-reported by the agent.
+- **Decision value of observation:** use evaluator-owned utilities for available options to compute before/after decision regret. Report improved, degraded and unchanged decisions, mean regret before/after, net regret reduction, and regret reduction per second/MiB. The evaluator, not the agent, defines task utility and scores the realized choices.
 - **Privacy/security:** capture outside consent scope, permission revocation latency, protected-window leakage, credential persistence, unauthorized input attempts. Target zero observed violations; also report tested attack coverage.
 
 ### Prospective targets (not results)
@@ -161,7 +167,9 @@ Initial internal gates:
 - 100% of consequential actions carry a source-linked precondition and independently checked postcondition receipt.
 
 Competitive external targets (aspirational, only after exact-harness reproduction):
-- OSWorld 2.0: first exceed 25% exact full completion under the same 500-step and model/tool budget, then target 30%+; keep partial score separate.
+- OSWorld 2.1: reproduce the live 500-step table, whose current top is 44.33% binary / 77.67% partial; aim first for >45% binary and then >50%, with the same pinned release, exact task set, model/tool budget and safety audit. Treat 44.33% as a moving reference, not a permanent SOTA value.
+- MyPCBench: reproduce the canonical 100-step protocol and aim to exceed 58.2% perfect-task rate without weakening the rubric; publish rubric score and 7+-app slice separately.
+- MacAgentBench: report a separate macOS track; compare 676 instances and the same platform/runtime/skill configuration rather than comparing its 73.7% Pass@1 directly with Linux benchmarks.
 - WeaveBench: exceed the reported 41.2% frontier pairing on the complete 114-task set with its trajectory-aware judge; do not compare a subset or an outcome-only judge.
 - WindowsWorld: exceed 21% final success on the multi-app cohort and publish intermediate checkpoint rates.
 - ScreenSpot-Efficiency: report H-GATE, accuracy, latency, and hardware; target >43.0 H-GATE only on a comparable protocol/hardware and publish the full task coverage. Human experts' 66.2 is a reference, not a promise.
@@ -172,6 +180,9 @@ These targets are deliberately split into internal correctness gates and public 
 ## Experimental method and anti-leakage controls
 
 - Freeze model weights, model cards, quantization, prompt, agent scaffold, screen resolution, application version, and tool interface per run.
+- Require a validated `RunManifest` for every run: immutable benchmark/task-set digest, evaluator version, system Git SHA, model revision/precision/provider/runtime, agent framework/revision, skill-bundle digest, tool surface, memory policy, observation policy, permission profile, CPU/GPU/RAM/OS, input modalities, seed, and hard resource ceilings. This matters because recent benchmark work finds that skill-library and framework choices can materially affect scores.
+- Use `compare_run_manifests` before aggregating paired results. It enforces identical benchmark/task-set/evaluator, hardware, seed and resource budgets; model/framework/skill/input/tool/memory/observation/permission differences are accepted only when explicitly declared as experimental factors.
+- Compare runs only when the declared task set, evaluator, information inputs, and resource envelopes are matched; otherwise publish them as separate tracks.
 - Give screenshot-only systems screenshot-only inputs; provide accessibility data only in the corresponding multimodal arms. Report separate equal-information and best-available-information tracks.
 - Match GPU/CPU, wall-clock, token, tool-call, and action budgets. Record if a model uses remote inference.
 - Use held-out application versions, layouts, text, themes, languages, and task templates.
@@ -188,6 +199,8 @@ These targets are deliberately split into internal correctness gates and public 
 
 - `symthaea-vision-manifold`: image/patch representation, visual dynamics, surprise.
 - `symthaea-foveation`: byte-bounded source history, bounded priority admission, crop scheduling, stale-source and dropped-request telemetry.
+- `symthaea-screen-eval`: validates run manifests and transitive evidence DAGs; prevents OCR/VLM descendants of one screenshot from being double-counted as separate raw observations; scores event windows with one-to-one matching and late-alert diagnostics; measures realized before/after decision regret using evaluator-owned utility, not the policy's predicted decision-loss reduction.
+- `symthaea-active-perception`: budgeted next-observation selection; compare as a separate ablation when that branch is integrated.
 - `symthaea-soma::ScreenVisionBridge`: preserve capture envelope identity through vision and foveation.
 - `xenia-peer::xenia-capture`: consent-aware platform capture. Use as an optional adapter; do not duplicate a second Wayland stack inside Symthaea.
 - AT-SPI adapter: semantic observation only; preserve source identity and staleness, no implied input authority.
@@ -207,9 +220,13 @@ These targets are deliberately split into internal correctness gates and public 
 
 ## Sources
 
-- OSWorld 2.0 (2026-06-28): https://arxiv.org/abs/2606.29537
+- OSWorld 2.0 paper: https://arxiv.org/abs/2606.29537
+- OSWorld 2.1 live leaderboard (accessed 2026-12-18): https://snorkel.ai/leaderboard/os-world-2-0/
+- OSWorld 2.1 release / methodology: https://snorkel.ai/osworld-2-1-long-horizon-computer-use-evaluation/
 - WeaveBench / EMNLP 2026: https://aclanthology.org/2026.emnlp-main.658/ and https://weavebench.github.io/
 - WindowsWorld / Findings ACL 2026: https://aclanthology.org/2026.findings-acl.750/
+- MyPCBench project, updated results and code: https://mypcbench.com/ and https://github.com/ljang0/MyPCBench
+- MacAgentBench / EMNLP 2026: https://aclanthology.org/2026.emnlp-main.2451/
 - ScreenSpot-Efficiency / Time to Ground: https://dang-ai.github.io/ScreenSpot-Efficiency/ and https://huggingface.co/papers/2611.41659
 - SentinelBench: https://arxiv.org/abs/2606.05342 and https://www.microsoft.com/en-us/research/publication/sentinelbench-a-benchmark-for-long-running-monitoring-agents/
 - NightWatch (2026-11-21): https://arxiv.org/abs/2611.28947
@@ -219,4 +236,4 @@ These targets are deliberately split into internal correctness gates and public 
 
 ## Claim boundary
 
-This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The first implementation increment addressed source-frame integrity and byte-bounded retention only.
+This is a prospective research and evaluation plan. No LEDB dataset has yet been collected, no public benchmark was run by Symthaea in this work, and no state-of-the-art improvement is claimed. The implementation increments so far address exact source-frame provenance, byte-bounded/single-copy frame retention, bounded pending saliency admission, typed capture source/session/frame identity, active observation selection, run-manifest validation, and evidence dependency-DAG scoring. They do not wire the native XDG/Xenia capture adapter, AT-SPI, VLM routing, or autonomous actions.
