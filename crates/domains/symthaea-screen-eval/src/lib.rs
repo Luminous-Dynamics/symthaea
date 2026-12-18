@@ -719,7 +719,7 @@ pub fn evidence_graph_report(
         if let Some(dependents) = children.get(id) {
             for child in dependents {
                 let degree = indegrees
-                    .get_mut(child)
+                    .get_mut(*child)
                     .expect("child node was inserted into indegrees");
                 *degree -= 1;
                 if *degree == 0 {
