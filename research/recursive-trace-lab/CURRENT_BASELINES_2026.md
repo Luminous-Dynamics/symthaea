@@ -600,3 +600,39 @@ disjoint. This is a simple categorical monitor, not a robust anytime MDP
 controller or a general nonstationary-RL solution. It should be compared
 against robust anytime MDP learning and direct online-MDP value CS, with
 detection latency and false alarm included in task-level metrics.
+
+### Non-stationary RL and change-point detection baselines
+
+The overlap monitor is not the strongest non-stationary RL method. Required
+comparators now include:
+
+- **DARLING** (Gerogiannis, Huang & Veeravalli, arXiv:2604.16684; NeurIPS
+  2026): detection-augmented RL for piecewise-stationary finite-horizon MDPs,
+  designed for unknown change times and with dynamic-regret guarantees under
+  change-point separation/reachability assumptions. It is a direct baseline
+  for adaptation after detection, whereas the RTL monitor currently only
+  invalidates and requests revalidation.
+- **R-BOCPD-UCRL2** (Alami, Mahfoud & Moulines, COLT 2023): Bayesian online
+  change-point detection for multinomial streams integrated with optimistic
+  MDP learning; direct baseline for abrupt transition-row changes.
+- **N-SCORE** (2026): nonparametric sequential policy comparison that controls
+  Type-I error while comparing general performance/robustness measures with
+  sample-efficiency targets. Direct baseline for deciding whether a new model
+  or policy is actually better after a regime change.
+- **Context-aware sim-to-real transfer** (Robotics and Autonomous Systems,
+  Nov 2026): conditions policies on estimates of dynamics parameters and
+  compares supervision strategies in simulation and a real pushing task.
+  This is relevant to the question of whether environment identity should be
+  replaced or supplemented by a learned/observed context state.
+
+The right comparison is not only time to alarm. Measure false alarms, missed
+change rate, detection delay, dynamic regret, recovery time, adaptation cost,
+task success during and after change, and correctness of receipt invalidation.
+Do not claim the RTL monitor adapts optimally; current behavior is fail-closed
+invalidation and revalidation.
+
+Sources:
+- DARLING: https://arxiv.org/abs/2604.16684
+- R-BOCPD-UCRL2: https://proceedings.mlr.press/v232/alami23a.html
+- N-SCORE: https://openreview.net/pdf/5dcd23ed17473073bf386b93e717ee410a306c09.pdf
+- Context-aware sim-to-real: https://doi.org/10.1016/j.robot.2026.105594
