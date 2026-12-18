@@ -45,6 +45,8 @@ The evaluator checks that prediction references match the committed case. A pred
 ## Scoring
 
 The report keeps separate:
+- selective coverage over scored reference cases;
+- per-class invariant, equivariant, and non-invariant accuracy (each denominator includes abstained examples in that class);
 - status decision accuracy (scored, out_of_domain, not_estimable, abstained);
 - paired query-value exact accuracy;
 - relation-class accuracy;
