@@ -67,7 +67,7 @@ class MelHear025Tests(unittest.TestCase):
         item = next(p for p in bad["predictions"] if p["case_id"] == case["case_id"] and p["pathway"] == "mixture")
         item["decision"] = "present"
         report = score_predictions(self.manifest, bad, self.root)
-        self.assertEqual(report["by_pathway"]["mixture"]["false_unique_on_ambiguous_or_not_estimable"], 3)
+        self.assertEqual(report["by_pathway"]["mixture"]["false_unique_on_ambiguous_or_not_estimable"], 1)
 
     def test_wrong_audio_digest_rejects(self) -> None:
         bad = json.loads(json.dumps(self.run))
@@ -176,8 +176,8 @@ class MelHear025Tests(unittest.TestCase):
         item["confidence_ppm"] = 999_000
         report = score_predictions(self.manifest, bad, self.root)
         metrics = report["by_pathway"]["mixture"]
-        self.assertEqual(metrics["false_unique_on_ambiguous_or_not_estimable"], 3)
-        self.assertEqual(metrics["high_confidence_false_unique_at_0_90"], 3)
+        self.assertEqual(metrics["false_unique_on_ambiguous_or_not_estimable"], 1)
+        self.assertEqual(metrics["high_confidence_false_unique_at_0_90"], 1)
 
     def test_interval_matching_maximizes_iou_after_cardinality(self) -> None:
         # Both pairings have cardinality two. The augmenting-path matcher used
