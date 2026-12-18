@@ -634,3 +634,30 @@ online statistical model-checking confidence sequences (Kueffner et al. 2026),
 betting-based confidence sets for categorical probability vectors (Ryu &
 Wornell 2024), and robust anytime MDP learning. Compare set width, samples to
 decision, update cost, coverage and downstream task decisions.
+
+## 22. Time-uniform categorical transition-row confidence sets
+
+Added \`scripts/verify_multinomial_confidence_sequence.py\` and
+\`MULTINOMIAL_CONFIDENCE_SEQUENCE.md\`. A Dirichlet-mixture likelihood-ratio
+e-process gives a confidence sequence for a stationary categorical row,
+valid at arbitrary stopping times via Ville's inequality. Bonferroni across a
+predeclared family covers adaptive selection among those rows.
+
+The script converts the simplex confidence set into a TV radius by maximizing
+the mass of every nontrivial subset of the joint destination/time/NEVER
+alphabet. For small alphabets this is \(O(2^k)\) bisection; it must not be used
+for a large alphabet without an alternative certified optimizer.
+
+Hard tests:
+- exact DP over finite count states verifies anytime true-row exclusion
+  probability on binary and ternary fixtures against per-row alpha;
+- compare confidence-set widths with fixed Weissman and epoch-100
+  alpha-spent Weissman over balanced, skewed and rare-outcome laws;
+- reject an empty confidence region by abstaining with radius 1;
+- demonstrate coverage under optional stopping / adaptive revisit counts
+  only when each row's observations remain conditionally iid and stationary.
+
+The mixture CS is not uniformly tighter than Weissman. Its contribution is
+time-uniform optional-stopping validity and distribution-adaptive widths. The
+mandatory stronger baseline is Kueffner et al.'s 2026 MDP-specific confidence
+sequences/ValueTest, not the generic Dirichlet mixture.
