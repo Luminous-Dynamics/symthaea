@@ -229,7 +229,7 @@ def fixture_result() -> dict:
     states = ("S", "G", "B", "C", "N")
     initial = {s: Fraction(int(s == "S")) for s in states}
     reference = {
-        "S": {"S": Fraction(0), "G": Fraction(94,100), "B": Fraction(3,200), "C": Fraction(0), "N": Fraction(9,200)},
+        "S": {"S": Fraction(0), "G": Fraction(86,100), "B": Fraction(3,200), "C": Fraction(0), "N": Fraction(9,200)},
         "G": {"S": Fraction(0), "G": Fraction(1), "B": Fraction(0), "C": Fraction(0), "N": Fraction(0)},
         "B": {"S": Fraction(0), "G": Fraction(0), "B": Fraction(0), "C": Fraction(1), "N": Fraction(0)},
         "C": {"S": Fraction(0), "G": Fraction(4,5), "B": Fraction(0), "C": Fraction(0), "N": Fraction(1,5)},
