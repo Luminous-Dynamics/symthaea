@@ -43,27 +43,62 @@ def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
          "kernel target set contains unknown or missing state IDs")
     need(len(targets)==len(set(targets)),"duplicate target state ID in kernel provenance")
     expected_target_digest=hashlib.sha256(
-      b"rtl-target-set-v1\n"+canon(sorted(targets))).hexdigest()
+      b"rtl-target-set-v1\\n"+canon(sorted(targets))).hexdigest()
     need(provenance["target_set_digest"]==expected_target_digest,
          "kernel target-set digest mismatch")
-    pair=bundle.get("operator_pair_digest")
-    need(isinstance(pair,str) and pair,"missing operator-pair digest")
-    checks={"kernel_reachability":derived,"kernel_provenance":provenance}
-    e=bundle.get("exact_tv")
-    if e is not None:
-        rec=e.get("receipt"); need(isinstance(rec,dict),"missing exact-TV receipt")
-        need(rec.get("pair_digest")==pair,"exact-TV receipt pair differs from bundle pair")
-        checks["exact_tv"]=exact.verify(rec,canon(rec),e["expected_sha256"],pair,scope,
-          e["expected_from_law_digest"],e["expected_to_law_digest"],e["maximum_radius"])
+
+    exact_block=bundle.get("exact_tv")
+    need(isinstance(exact_block,dict) and isinstance(exact_block.get("receipt"),dict),
+         "an exact-TV receipt block is required to bind the operator pair")
+    true_law=exact_block.get("expected_from_law_digest")
+    approx_law=exact_block.get("expected_to_law_digest")
+    need(isinstance(true_law,str) and true_law and isinstance(approx_law,str) and approx_law,
+         "exact-TV receipt must identify true and approximate law digests")
+    edge_id=bundle.get("edge_id")
+    need(isinstance(edge_id,str) and edge_id.strip(),"missing operator edge ID")
+    pair_contract={
+      "schema":"rtl.operator_pair_contract.v1",
+      "edge_id":edge_id,
+      "true_model_digest":derived["kernel_digest"],
+      "true_law_digest":true_law,
+      "approximation_law_digest":approx_law,
+      "controller_id":provenance["controller_id"],
+      "controller_digest":controller_digest,
+      "controller_semantics":provenance["controller_semantics"],
+      "state_schema":provenance["state_schema"],
+      "target_set_digest":expected_target_digest,
+      "source_scope_digest":scope,
+      "clock_id":provenance["clock_id"],
+      "clock_unit":provenance["clock_unit"],
+      "clock_origin":provenance["clock_origin"],
+      "law_schema":"first_hit_destination_elapsed_raw_ticks_never_v1",
+      "duration_semantics":"exact_elapsed_raw_ticks",
+      "censor_semantics":"uncensored_eventual_or_explicit_never",
+      "nonarrival_token":"NEVER",
+    }
+    computed_pair=hashlib.sha256(b"rtl-operator-pair-v1\\n"+canon(pair_contract)).hexdigest()
+    need(bundle.get("operator_pair_contract")==pair_contract,
+         "operator-pair contract differs from identities derived from kernel and receipts")
+    need(bundle.get("operator_pair_digest")==computed_pair,
+         "operator-pair digest does not match the derived operator contract")
+
+    pair=computed_pair
+    checks={"kernel_reachability":derived,"kernel_provenance":provenance,
+            "operator_pair_contract":pair_contract,"operator_pair_digest":pair}
+    e=exact_block
+    rec=e["receipt"]
+    need(rec.get("pair_digest")==pair,"exact-TV receipt pair differs from computed operator pair")
+    checks["exact_tv"]=exact.verify(rec,canon(rec),e["expected_sha256"],pair,scope,
+      e["expected_from_law_digest"],e["expected_to_law_digest"],e["maximum_radius"])
     w=bundle.get("weissman")
     if w is not None:
         rec=w.get("receipt"); need(isinstance(rec,dict),"missing Weissman receipt")
-        need(rec.get("pair_digest")==pair,"Weissman receipt pair differs from bundle pair")
+        need(rec.get("pair_digest")==pair,"Weissman receipt pair differs from computed operator pair")
         checks["weissman"]=weiss.verify(rec,canon(rec),w["expected_sha256"],pair,scope,
           w["family_id"],w["candidate_set_digest"],w["selected_pair_digest"],
           w["family_alpha"],w["family_size"],w["declared_radius"])
-    need(e is not None or w is not None,"bundle must contain at least one TV receipt")
-    return {"status":"PASS","bundle_sha256":expected_bundle_sha256,"operator_pair_digest":pair,
+    return {"status":"PASS","bundle_sha256":expected_bundle_sha256,
+      "operator_pair_digest":pair,"operator_pair_contract":pair_contract,
       "source_scope_digest":scope,"reachable_state_ids":derived["reachable_state_ids"],
       "receipt_checks":checks}
 
