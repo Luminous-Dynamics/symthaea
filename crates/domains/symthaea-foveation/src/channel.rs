@@ -95,7 +95,7 @@ impl FoveationChannel {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::{CaptureSourceIdentity, FoveationConfig};
+    use crate::types::{CaptureSourceIdentity, CaptureTimestampOrigin, FoveationConfig};
 
     fn make_request(id: u64) -> FoveationRequest {
         FoveationRequest {
@@ -108,6 +108,7 @@ mod tests {
             grid_col: 2,
             surprise_value: 0.7,
             source: CaptureSourceIdentity::legacy_unspecified(),
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
             frame_id: 42,
             timestamp_us: 10_000,
             velocity: [0.0, 0.0],
