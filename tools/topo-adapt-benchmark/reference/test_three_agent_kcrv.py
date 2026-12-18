@@ -1,7 +1,7 @@
 from __future__ import annotations
 import copy,json,unittest,itertools
 from pathlib import Path
-from verify_three_agent_kcrv import ModelError,synthesize,verify_policy
+from verify_three_agent_kcrv import ModelError,minimum_safe_rectangle_cover,synthesize,verify_policy
 FIXTURE=Path(__file__).resolve().parents[1]/'fixtures'/'kcrv_three_agent_multi_observation_v0_1.json'
 class ThreeAgentKCRVTests(unittest.TestCase):
  @classmethod
@@ -52,4 +52,32 @@ class ThreeAgentKCRVTests(unittest.TestCase):
  def test_resource_receipt_mutation_is_rejected(self):
   changed=copy.deepcopy(self.doc); changed['joint_outcomes'][0]['outcomes'][0]['terminal_reserve_units']=99
   with self.assertRaisesRegex(ModelError,'resource_receipt_mismatch'): synthesize(changed)
+ def test_minimum_rectangle_cover_uses_three_modes_and_has_25_optima(self):
+  self.assertEqual(self.report['minimum_safe_rectangle_cover_count'],3)
+  self.assertEqual(self.report['minimum_safe_rectangle_cover_solution_count'],25)
+  self.assertEqual(self.report['minimum_safe_rectangle_cover_safe_rectangle_count'],19)
+  self.assertEqual(self.report['minimum_safe_rectangle_cover_candidate_count'],27)
+  self.assertEqual(self.report['minimum_safe_rectangle_cover_coverage'],1.0)
+ def test_every_minimum_cover_covers_all_safe_joint_actions_without_unsafe_vectors(self):
+  safe={tuple(row[a] for a in ['A','B','C']) for row in self.report['safe_joint_actions']}
+  self.assertEqual(len(self.report['minimum_safe_rectangle_cover']),25)
+  for cover in self.report['minimum_safe_rectangle_cover']:
+   covered=set()
+   for rectangle in cover:
+    vectors={tuple(row[a] for a in ['A','B','C']) for row in rectangle['joint_actions']}
+    self.assertTrue(vectors<=safe)
+    covered|=vectors
+   self.assertEqual(covered,safe)
+ def test_rectangle_cover_cap_returns_unknown_not_incomplete_cover(self):
+  supported=self.report['supported_actions_by_agent']
+  safe={tuple(row[a] for a in ['A','B','C']) for row in self.report['safe_joint_actions']}
+  partial=minimum_safe_rectangle_cover(['A','B','C'],supported,safe,candidate_cap=1)
+  self.assertEqual(partial['status'],'UNKNOWN_RECTANGLE_COVER')
+  self.assertFalse(partial['complete'])
+  self.assertIsNone(partial['minimum_cover_count'])
+ def test_empty_safe_relation_has_zero_rectangle_cover(self):
+  empty=minimum_safe_rectangle_cover(['A','B','C'],{'A':['hold'],'B':['hold'],'C':['hold']},set())
+  self.assertTrue(empty['complete'])
+  self.assertEqual(empty['minimum_cover_count'],0)
+  self.assertEqual(empty['covers'],[[]])
 if __name__=='__main__': unittest.main()
