@@ -336,6 +336,9 @@ mod tests {
         assert!(json.contains("\"controller_digest\""));
         assert!(json.contains("\"state_schema\": \"DemoWorldState.v1\""));
         assert!(json.contains("\"target_state_ids\": [\"goal\"]"));
+        assert!(json.contains("\"environment_id\": \"sim-world-layout-01\""));
+        assert!(json.contains("\"data_epoch\": \"calibration-epoch-2026-12-18-a\""));
+        assert!(json.contains("\"calibration_data_digest\""));
     }
 
     #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -391,6 +394,18 @@ mod tests {
         assert!(matches!(
             export_kernel_json_with_provenance(&kernel, &[0], &provenance),
             Err(ArtifactExportError::InvalidEnvironmentDigest)
+        ));
+        let mut provenance = demo_provenance(&targets);
+        provenance.calibration_data_digest = "bad";
+        assert!(matches!(
+            export_kernel_json_with_provenance(&kernel, &[0], &provenance),
+            Err(ArtifactExportError::InvalidCalibrationDataDigest)
+        ));
+        let mut provenance = demo_provenance(&targets);
+        provenance.data_epoch = "";
+        assert!(matches!(
+            export_kernel_json_with_provenance(&kernel, &[0], &provenance),
+            Err(ArtifactExportError::MissingProvenanceField { field: "data_epoch" })
         ));
     }
 }
