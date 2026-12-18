@@ -376,6 +376,7 @@ pub struct SkillStepReceiptV1 {
     pub file_size_at_open: Option<u64>,
     pub file_device: Option<u64>,
     pub file_inode: Option<u64>,
+    pub file_link_count: Option<u64>,
     pub file_uid: Option<u32>,
     pub file_mode: Option<u32>,
     pub principal_id: Option<String>,
@@ -967,6 +968,25 @@ impl ReadOnlySkillRuntime {
                 }
             };
 
+            // A skill input must be a uniquely-linked file. This blocks
+            // same-filesystem hard-link aliases that would otherwise expose
+            // an inode whose other names may lie outside the sandbox.
+            if matches!(file_identity.link_count, Some(link_count) if link_count != 1) {
+                let message = "skill input has a hard-link count other than one".to_string();
+                let mut step_receipt =
+                    rejected_step(step_index, "read_file", path, &action, message.clone());
+                attach_authorization_receipt(
+                    &mut step_receipt,
+                    &step_invocation,
+                    &authorization_receipt_sha256,
+                );
+                attach_file_identity(&mut step_receipt, &file_identity);
+                result.receipt.steps.push(step_receipt);
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some(message);
+                return result;
+            }
+
             let bytes = match read_file_bounded(opened, step_byte_limit) {
                 Ok(bytes) => bytes,
                 Err(error) => {
@@ -1006,6 +1026,7 @@ impl ReadOnlySkillRuntime {
                 file_size_at_open: Some(file_identity.size),
                 file_device: file_identity.device,
                 file_inode: file_identity.inode,
+                file_link_count: file_identity.link_count,
                 file_uid: file_identity.uid,
                 file_mode: file_identity.mode,
                 principal_id: Some(step_invocation.principal_id.clone()),
@@ -1262,6 +1283,7 @@ fn rejected_step(
         file_size_at_open: None,
         file_device: None,
         file_inode: None,
+        file_link_count: None,
         file_uid: None,
         file_mode: None,
         principal_id: None,
@@ -1289,6 +1311,7 @@ fn failed_step(
         file_size_at_open: None,
         file_device: None,
         file_inode: None,
+        file_link_count: None,
         file_uid: None,
         file_mode: None,
         principal_id: None,
@@ -1304,6 +1327,7 @@ struct OpenedFileIdentity {
     size: u64,
     device: Option<u64>,
     inode: Option<u64>,
+    link_count: Option<u64>,
     uid: Option<u32>,
     mode: Option<u32>,
 }
@@ -1327,6 +1351,7 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
             size: metadata.len(),
             device: Some(metadata.dev()),
             inode: Some(metadata.ino()),
+            link_count: Some(metadata.nlink()),
             uid: Some(metadata.uid()),
             mode: Some(metadata.mode()),
         })
@@ -1338,6 +1363,7 @@ fn opened_file_identity(file: &std::fs::File) -> std::io::Result<OpenedFileIdent
             size: metadata.len(),
             device: None,
             inode: None,
+            link_count: None,
             uid: None,
             mode: None,
         })
@@ -1351,6 +1377,7 @@ fn attach_file_identity(
     receipt.file_size_at_open = Some(identity.size);
     receipt.file_device = identity.device;
     receipt.file_inode = identity.inode;
+    receipt.file_link_count = identity.link_count;
     receipt.file_uid = identity.uid;
     receipt.file_mode = identity.mode;
 }
@@ -1839,6 +1866,7 @@ mod tests {
         {
             assert!(result.receipt.steps[0].file_device.is_some());
             assert!(result.receipt.steps[0].file_inode.is_some());
+            assert_eq!(result.receipt.steps[0].file_link_count, Some(1));
             assert!(result.receipt.steps[0].file_uid.is_some());
             assert!(result.receipt.steps[0].file_mode.is_some());
         }
@@ -1991,6 +2019,46 @@ mod tests {
         );
         assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
         assert!(result.receipt.error.as_deref().unwrap().contains("revoked"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn hard_linked_skill_input_is_rejected() {
+        use std::fs::hard_link;
+
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_hardlink_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+
+        let outside = sandbox
+            .root()
+            .parent()
+            .unwrap()
+            .join(format!("external-input-{}.txt", Uuid::new_v4()));
+        std::fs::write(&outside, b"outside object").unwrap();
+        hard_link(&outside, inputs.join("alias.txt")).unwrap();
+
+        let runtime = runtime(true);
+        let skill = runtime
+            .qualify(recipe("inputs/alias.txt"), qualification_reference())
+            .unwrap();
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 1);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Rejected);
+        assert_eq!(result.receipt.steps[0].file_link_count, Some(2));
+        assert!(result.outputs.is_empty());
+        let _ = std::fs::remove_file(outside);
     }
 
     #[cfg(target_os = "linux")]
