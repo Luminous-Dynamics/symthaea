@@ -251,7 +251,7 @@ mod tests {
             HiddenAction::Move(Action::East),
             HiddenAction::Move(Action::North),
         ] {
-            let actual = real.step(action).expest("production step");
+            let actual = real.step(action).expect("production step");
             let expected = reference.step(action).expect("reference step");
             assert!(transition_matches(actual, expected));
         }
