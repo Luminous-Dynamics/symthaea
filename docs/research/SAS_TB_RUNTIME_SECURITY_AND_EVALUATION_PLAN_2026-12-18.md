@@ -26,7 +26,7 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary), `f678215dda9ef870ec0f1a0043fd6ac5a0213a0f` (runtime admission clock), `d19d3720a550e7bd9e9c53461c681307fde466f5` (private sandbox roots), `9dc040603be7bafbcaa96f457cc7e331aeeb2e3f` (host-time qualification API), and `36592d879f5e8906558a9b68e98e937f3b3cca94` (safe session IDs).
+Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d19d3720a550e7bd9e9c53461c681307fde466f5` (private sandbox roots), and `9dc040603be7bafbcaa96f457cc7e331aeeb2e3f` (host-clocked qualification API and admission regression test).
 
 The branch now implements the first security tranche:
 
