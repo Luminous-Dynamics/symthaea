@@ -26,19 +26,20 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Code snapshot before this documentation update: `7f39bbd635c5c2bce8f2a52bfd762f7e6a55f920`.
+Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary) and `f678215dda9ef870ec0f1a0043fd6ac5a0213a0f` (runtime admission clock).
 
 The branch now implements the first security tranche:
 
-- `SandboxRoot` pins a Linux directory handle only after verifying the opened object is a directory. Shared `SandboxRoot` construction remains compatible when it cannot; the skill-only read API then fails closed.
+- `SandboxRoot::new` accepts only a single bounded session-ID path component, creates the base/session directories with Unix mode `0700`, rejects symlink/non-directory roots and roots owned by another effective UID, then pins the Linux directory handle. Existing shared `SandboxRoot` construction remains compatible if handle pinning fails; the skill-only read API then fails closed.
+- `SandboxRoot::at` remains an explicit host-selected custom root and does not impose the temporary-root ownership/mode policy; callers must ensure that root is trusted and appropriately protected.
 - Skill reads use `openat2` relative to that pinned handle with `RESOLVE_BENEATH | RESOLVE_NO_SYMLINKS | RESOLVE_NO_MAGICLINKS | RESOLVE_NO_XDEV`, plus `O_NOFOLLOW`, `O_NONBLOCK`, and `O_NOCTTY`. No pathname fallback is used by the skill runtime. Non-Linux skill reads return `Unsupported` until an equivalent implementation is qualified.
 - Opened descriptors are checked to be regular files. The stream is read in fixed 8 KiB chunks and never asked for more than `max_bytes + 1`; the extra byte detects overflow or concurrent growth. The host grant is hard-capped at 64 MiB per file and 256 MiB per invocation.
 - The skill runtime still validates `ActionIR` against the active `PolicyBundle`; it does not use the generic `SimpleExecutor` pathname-based `ReadFile` operation for the actual skill read.
 - The lower-level string-prefix policy matcher has been changed to component-aware matching.
-- `invoke` no longer accepts an agent-provided invocation context. A host-supplied `QualificationAuthority` resolves principal, scope, time, dependency state and Phi; the runtime resolves that context again, verifies the artifact and authorizes the grant before each read.
+- Neither `qualify` nor `invoke` accepts an agent-provided timestamp. Qualification asks the host authority for `current_time_unix_ms()`; invocation resolves authenticated principal, scope, time, dependency state and Phi through the host authority, then resolves that context again and verifies the artifact/authorizes the grant before each read.
 - Each completed read receipt binds principal, authorization time and the host's per-step authorization receipt. The run receipt commits to the ordered authorization receipts using a domain-separated BLAKE3 chain root.
 - Evidence-critical recipe, dependency and policy digest serialization errors now reject the invocation rather than silently substituting empty strings.
-- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, a continuously producing stream limited to 11 bytes for a 10-byte budget, exact-limit reads with Interrupted I/O retry, sibling-prefix policy cases, and grant revocation between two reads.
+- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, and grant revocation between two reads.
 
 These are authored source changes and test cases, **not verified results**. The sandbox root path itself is host-supplied at construction and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based. The `QualificationAuthority` interface is host-controlled by contract, but no production implementation is yet integrated; until then the new trust-context and revocation behavior is demonstrated only through test authorities.
 
@@ -64,9 +65,9 @@ The openat2 design follows the existing kernel path-resolution work in [issue #6
 
 ### P0 — move security facts behind host-owned authorities
 
-The first runtime API accepted `SkillInvocationV1` as a caller argument. That has been removed: `invoke` now asks its host-supplied `QualificationAuthority::resolve_invocation_context` for principal, scope, time, dependency state and Phi. The runtime resolves this context again before every read and rejects if the principal changes or scope/dependencies/Phi no longer satisfy the recipe and grant.
+The first runtime API accepted `SkillInvocationV1` as a caller argument and a timestamp for admission. Both paths have been removed: `qualify` obtains admission time through the host authority's `current_time_unix_ms()`, while `invoke` asks `resolve_invocation_context` for principal, scope, time, dependency state and Phi. The runtime resolves invocation context again before every read and rejects if principal changes or scope/dependencies/Phi no longer satisfy recipe and grant.
 
-**Remaining production requirement:** the trait is an interface and the current implementations in this branch are test fixtures. The production host adapter must derive time from a host-owned clock, principal from authenticated session state, scope from the resource/capability registry, and dependency identity from an attested environment manifest / lockfile / store closure / immutable execution image. It must not populate these fields from the agent request or simply echo the grant's claimed fields. The environment manifest digest must be bound to the receipt.
+**Remaining production requirement:** the trait is an interface and current implementations in this branch are test fixtures. The production host adapter must implement `current_time_unix_ms()` from its trusted clock, derive principal from authenticated session state, scope from the resource/capability registry, and dependency identity from an attested environment manifest / lockfile / store closure / immutable execution image. It must not populate these fields from the agent request or simply echo grant-claimed fields. The environment manifest digest must be bound to the receipt.
 
 ### P0 — make revocation semantics explicit within a multi-step run
 
@@ -212,8 +213,8 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 ## 5. Implementation sequence
 
 ### P0 — before any production or multi-tenant claim
-- Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix and mid-run revocation tests; add rename-race, hardlink, mount-boundary and unsupported-kernel cases.
-- Qualify the host-owned sandbox-root creation/immutability contract; add file-object and immutable input-snapshot identity to receipts.
+- Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix, private-root and mid-run revocation tests; add rename-race, hardlink, mount-boundary and unsupported-kernel cases.
+- Qualify custom `SandboxRoot::at` host-root ownership/immutability; add file-object and immutable input-snapshot identity to receipts.
 - Implement the production `QualificationAuthority` using authenticated principal, trusted clock, current resource scope, attested dependency manifest, canonical artifact verifier and capability ledger.
 - Measure host revocation consistency/latency; the runtime stops before the next read step after revocation is observed.
 - Add tests for wrong host principal, stale clock, false dependency manifest, authority context changes and failed authorization.
@@ -245,11 +246,12 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement and mid-run grant-revocation tests are authored but unexecuted.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission and mid-run grant-revocation tests are authored but unexecuted.
 - Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must provide an immutable, trusted input namespace or verify the opened inode against an allowlist.
 - Sandbox-root selection remains host-trusted at construction; receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
-- `invoke` no longer accepts caller-provided principal, time, dependency pins or Phi; the host authority resolves those facts. The production authority adapter remains unimplemented.
+- Neither `qualify` nor `invoke` accepts caller-provided time. `invoke` also no longer accepts caller-provided principal, dependency pins or Phi. The host authority resolves those facts; its production adapter remains unimplemented.
+- Default `SandboxRoot::new` roots are created/reused only for the current effective UID and hardened to Unix mode `0700`; custom `SandboxRoot::at` roots remain host-trusted.
 - Artifact and grant are revalidated before every read step. Revocation takes effect at the next step boundary; production consistency and maximum propagation latency still need qualification.
 - Receipts are locally digestable, not yet host-signed, persisted or independently replayed.
 - Rust tests are authored but were not executed at this head. GitHub checks were skipped, not passed.
