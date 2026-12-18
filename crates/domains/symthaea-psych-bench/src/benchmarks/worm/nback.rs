@@ -21,11 +21,8 @@ use symthaea_core::hdc::ContinuousHV;
 pub struct NBackBenchmark;
 
 fn metric_with_bounds(samples: &[f64], lower: f64, upper: Option<f64>) -> MetricValue {
-    MetricValue::from_samples_with_bounds(
-        samples,
-        crate::registry::MetricBounds { lower, upper },
-    )
-    .expect("N-back metric observations must satisfy declared support")
+    MetricValue::from_samples_with_bounds(samples, crate::registry::MetricBounds { lower, upper })
+        .expect("N-back metric observations must satisfy declared support")
 }
 
 impl NBackBenchmark {
