@@ -66,7 +66,7 @@ python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidat
 
 The candidate report must be kept separate from evaluator-side expected transitions. The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 22 standard-library tests comprise 14 scorer tests and 8 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 25 standard-library tests comprise 14 scorer tests and 11 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
@@ -80,6 +80,7 @@ The graph contract is now independently checked for:
 - parser/artifact and method/analysis identity binding;
 - duplicate-edge and duplicate-node rejection;
 - cycle rejection; and
-- complete, disjoint per-event disposition partitions across all 19 typed nodes.
+- complete, disjoint per-event disposition partitions across all 19 typed nodes; and
+- agreement between each event's changed/unchanged/blocked/unresolved set and the transitive closure of its declared impact roots, with `NOT_DEPENDENT` exactly equal to the graph complement.
 
-These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The 12 event labels remain provisional synthetic gold and need independent review before confirmatory use.
+These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The event impact roots and label partitions are now graph-consistent, but the event semantics themselves remain provisional synthetic gold and need independent domain review before confirmatory use.
