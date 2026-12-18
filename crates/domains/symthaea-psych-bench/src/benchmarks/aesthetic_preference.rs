@@ -521,8 +521,7 @@ fn multiway_pair_features(
         f64::from(item_b.birkhoff),
     ];
     let difference: [f64; 4] = std::array::from_fn(|index| a[index] - b[index]);
-    let absolute_difference: [f64; 4] =
-        std::array::from_fn(|index| difference[index].abs());
+    let absolute_difference: [f64; 4] = std::array::from_fn(|index| difference[index].abs());
     let mean: [f64; 4] = std::array::from_fn(|index| 0.5 * (a[index] + b[index]));
     let symmetric = [
         absolute_difference[0],
