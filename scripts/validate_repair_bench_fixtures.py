@@ -17,6 +17,17 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "docs/research/repair-bench/REPAIR_BENCH_V0_SYNTHETIC_EVENT_FIXTURES.json"
 
+CLAIM_STATES = {
+    "PROPOSED",
+    "SUPPORTED",
+    "CONTESTED",
+    "UNRESOLVED",
+    "REJECTED",
+    "RETRACTED",
+    "REOPENED",
+    "REPLICATED",
+}
+
 
 def require(ok: bool, message: str) -> None:
     if not ok:
@@ -220,6 +231,38 @@ def validate_event_impact_partitions(
         )
 
 
+
+def validate_claim_state_contract(
+    baseline: dict[str, Any], events: list[dict[str, Any]]
+) -> None:
+    """Require complete, canonical final claim-state labels for every event."""
+    claims = baseline["claims"]
+    claim_ids = {item["id"] for item in claims}
+    for claim in claims:
+        require(
+            claim.get("status") in CLAIM_STATES,
+            f"{claim['id']}: baseline claim status is not canonical",
+        )
+
+    for event in events:
+        event_id = event["event_id"]
+        states = event["expected"].get("claim_states")
+        require(
+            isinstance(states, dict) and set(states) == claim_ids,
+            f"{event_id}: expected.claim_states must cover every baseline claim exactly",
+        )
+        require(
+            all(state in CLAIM_STATES for state in states.values()),
+            f"{event_id}: expected.claim_states contains a non-canonical state",
+        )
+        if any(state == "REPLICATED" for state in states.values()):
+            receipts = event.get("independent_reproduction_receipts", [])
+            require(
+                isinstance(receipts, list) and bool(receipts),
+                f"{event_id}: REPLICATED requires independent reproduction receipts",
+            )
+
+
 def validate() -> None:
     document = json.loads(FIXTURE.read_text(encoding="utf-8"))
     require(document["benchmark"] == "REPAIR-Bench", "unexpected benchmark name")
@@ -318,6 +361,7 @@ def validate() -> None:
     require(not (mean > protocol["threshold_C"]), "baseline strict-comparator control should be false")
 
     events = document["events"]
+    validate_claim_state_contract(baseline, events)
     validate_event_impact_partitions(baseline, events)
     ids = [event["event_id"] for event in events]
     require(len(ids) == 12 and len(set(ids)) == len(ids), "expected 12 uniquely identified events")
