@@ -65,6 +65,14 @@ H6 — Far transfer: any capability gain extends to at least one task family tha
 
 All hypotheses remain proposed. They become confirmatory only after the study design, primary contrasts, scoring rubrics, sample size, analysis and stopping rules are frozen and independently reviewed.
 
+### 3.1 Existing empirical evidence and the actual novelty claim
+
+The human-first interaction pattern is supported by relevant prior evidence. Wong and Qiu (2026) randomized 196 university students to human-only, unrestricted ChatGPT, or a “think first, ChatGPT later” condition in which participants generated ideas before using AI to refine them. The guided group later outperformed both comparison groups on an unaided creative invention task. This makes THINK_FIRST_AI a strong active comparator, not a novel LCI invention. DOI: https://doi.org/10.1007/s10648-026-10118-7.
+
+Other controlled studies report that high or frequent cognitive offloading can impair later unaided performance, persistence or skill growth, while a preregistered writing study found that AI examples and AI-supported practice can improve subsequent performance. The overall evidence is conditional on task and assistance design, not a universal benefit or harm. References: https://arxiv.org/abs/2604.04721; https://arxiv.org/abs/2608.23543; https://doi.org/10.1016/j.ipm.2026.105046; https://arxiv.org/abs/2502.02880.
+
+Therefore HCT-001 tests an incremental proposition: whether LCI's cross-domain, agency-preserving scaffolding, idea-branch retention, team-diversity support and evidence-bearing simulation/spatial handoffs add value over a faithful think-first baseline. Assistance exposure and direct-answer/offloading modes must be measured. Do not interpret frequent tool use as a positive outcome. The study must measure persistence, independent effort, confidence calibration, near transfer, far transfer and delayed retention separately.
+
 ## 5. Experimental conditions
 
 Use four parallel randomized arms. The same task brief, time budget, external information allowance and model/backend access must be held constant where the condition permits it.
