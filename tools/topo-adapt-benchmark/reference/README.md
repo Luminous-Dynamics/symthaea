@@ -11,7 +11,7 @@ python3 tools/topo-adapt-benchmark/reference/verify_multistep_fixture.py \
   tools/topo-adapt-benchmark/fixtures/decentralized_multistep_known_answers_v0_1.json
 ```
 
-The v0.1 verifier checks the five authored protocol cases against all listed initial worlds and delivery traces. It enforces local-history-indexed policies, timely delivery, sender/receiver semantics, message debit on send, action debit, terminal admissibility and protected reserve. It rejects explicitly forbidden policy-table fields such as hidden-world-indexed actions.
+The v0.1 verifier checks the six authored protocol cases across two fixtures against all listed initial worlds and delivery traces. It enforces local-history-indexed policies, forbidden hidden-state inputs, complete delivery traces, timely delivery, sender/receiver semantics, message debit on send, action debit, terminal admissibility and protected reserve. The second fixture shows an early transition debit consuming the reserve needed by the otherwise viable timely-message policy. It rejects explicitly forbidden policy-table fields such as hidden-world-indexed actions.
 
 Current scope is intentionally narrow:
 - two agents;
