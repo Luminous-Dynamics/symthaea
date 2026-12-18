@@ -22,8 +22,8 @@ const MAX_CAPTURE_SOURCE_ID_BYTES: usize = 256;
 use crate::channel::FoveationChannel;
 use crate::crop::extract_crop;
 use crate::types::{
-    CaptureSourceIdentity, FoveationConfig, FoveationRequest, FoveationResult,
-    FoveationTelemetry, FrameBuffer,
+    CaptureFrameIdentity, CaptureSourceIdentity, CaptureTimestampOrigin, FoveationConfig,
+    FoveationRequest, FoveationResult, FoveationTelemetry, FrameBuffer,
 };
 
 /// Prioritized request wrapper for the BinaryHeap (highest surprise first).
@@ -34,6 +34,7 @@ struct PrioritizedRequest {
     surprise: f32,
     source_id: String,
     source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
     frame_id: u64,
     timestamp_us: u64,
     velocity: [f32; 2],
@@ -44,6 +45,7 @@ struct PrioritizedRequest {
 struct SourceFrameKey {
     source_id: String,
     source_epoch: u64,
+    timestamp_origin: CaptureTimestampOrigin,
     frame_id: u64,
     timestamp_us: u64,
 }
@@ -52,6 +54,7 @@ struct SourceFrameKey {
 #[derive(Debug, Clone)]
 struct StoredSourceFrame {
     source: CaptureSourceIdentity,
+    timestamp_origin: CaptureTimestampOrigin,
     frame: FrameBuffer,
 }
 
@@ -205,29 +208,50 @@ impl FoveationManager {
         }
     }
 
-    /// Store an immutable source frame for future cropping under the legacy
-    /// unspecified-source identity. New capture adapters should call
-    /// `on_frame_with_source` with the real source/session identity.
+    /// Store an immutable source frame for future cropping under an explicitly
+    /// synthetic legacy source/timestamp identity.
     pub fn on_frame(&mut self, frame: FrameBuffer) {
-        self.on_frame_with_source(frame, CaptureSourceIdentity::legacy_unspecified());
+        let capture = CaptureFrameIdentity::legacy(frame.frame_id, frame.timestamp_us);
+        self.on_frame_with_capture(frame, capture);
     }
 
-    /// Store a source frame with its originating capture source and session epoch.
+    /// Compatibility adapter for callers that know the source but not its clock.
     ///
-    /// Retention is byte-bounded and the frame is stored once behind an Arc.
-    /// Malformed, oversized, or identity-colliding frames cannot become the
-    /// source for new saliency requests.
+    /// This marks the timestamp as backend-monotonic only for callers whose
+    /// contract guarantees that property. New capture integrations should use
+    /// `on_frame_with_capture` and state the timestamp origin explicitly.
     pub fn on_frame_with_source(
         &mut self,
         frame: FrameBuffer,
         source: CaptureSourceIdentity,
     ) {
+        let capture = CaptureFrameIdentity {
+            source,
+            sequence: frame.frame_id,
+            captured_at_us: frame.timestamp_us,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
+        };
+        self.on_frame_with_capture(frame, capture);
+    }
+
+    /// Store a source frame with complete capture/session/clock provenance.
+    ///
+    /// Sequence and timestamp must describe the same source frame as the
+    /// FrameBuffer. Inconsistent metadata is rejected before retention.
+    pub fn on_frame_with_capture(
+        &mut self,
+        frame: FrameBuffer,
+        capture: CaptureFrameIdentity,
+    ) {
+        let source = capture.source.clone();
         let expected_len = (frame.width as usize)
             .checked_mul(frame.height as usize)
             .and_then(|pixels| pixels.checked_mul(frame.channels));
 
         if source.source_id.trim().is_empty()
             || source.source_id.len() > MAX_CAPTURE_SOURCE_ID_BYTES
+            || capture.sequence != frame.frame_id
+            || capture.captured_at_us != frame.timestamp_us
             || frame.width == 0
             || frame.height == 0
             || !matches!(frame.channels, 1 | 3)
@@ -241,6 +265,7 @@ impl FoveationManager {
         let key = SourceFrameKey {
             source_id: source.source_id.clone(),
             source_epoch: source.source_epoch,
+            timestamp_origin: capture.timestamp_origin,
             frame_id: frame.frame_id,
             timestamp_us: frame.timestamp_us,
         };
@@ -253,6 +278,7 @@ impl FoveationManager {
             existing.source == source
                 && existing.frame.frame_id == key.frame_id
                 && existing.frame.timestamp_us == key.timestamp_us
+                && existing.timestamp_origin == key.timestamp_origin
         });
         if let Some(existing) = same_identity {
             let identical = existing.frame.width == frame.width
@@ -335,7 +361,11 @@ impl FoveationManager {
         }
 
         self.retained_source_bytes += frame_bytes;
-        self.frame_history.push_back(Arc::new(StoredSourceFrame { source, frame }));
+        self.frame_history.push_back(Arc::new(StoredSourceFrame {
+            source,
+            timestamp_origin: capture.timestamp_origin,
+            frame,
+        }));
         self.latest_frame_key = Some(key);
     }
 
@@ -350,6 +380,7 @@ impl FoveationManager {
                 && stored.source.source_epoch == request.source_epoch
                 && stored.frame.frame_id == request.frame_id
                 && stored.frame.timestamp_us == request.timestamp_us
+                && stored.timestamp_origin == request.timestamp_origin
         })
     }
 
@@ -468,6 +499,7 @@ impl FoveationManager {
         let source_epoch = frame_key.source_epoch;
         let frame_id = frame_key.frame_id;
         let timestamp_us = frame_key.timestamp_us;
+        let timestamp_origin = frame_key.timestamp_origin;
 
         for &(row, col, surprise, velocity) in patches {
             if surprise >= self.effective_surprise_threshold {
@@ -477,6 +509,7 @@ impl FoveationManager {
                     surprise,
                     source_id: source_id.clone(),
                     source_epoch,
+                    timestamp_origin,
                     frame_id,
                     timestamp_us,
                     velocity,
@@ -541,6 +574,7 @@ impl FoveationManager {
                         source_id: prioritized.source_id.clone(),
                         source_epoch: prioritized.source_epoch,
                     },
+                    timestamp_origin: prioritized.timestamp_origin,
                     frame_id: prioritized.frame_id,
                     timestamp_us: prioritized.timestamp_us,
                     velocity: prioritized.velocity,
@@ -712,6 +746,7 @@ mod tests {
             surprise: 0.9,
             source_id: "legacy-unspecified".into(),
             source_epoch: 0,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
             frame_id: original.frame_id,
             timestamp_us: original.timestamp_us,
             velocity: [0.0, 0.0],
@@ -755,6 +790,7 @@ mod tests {
             surprise: 1.0,
             source_id: "legacy-unspecified".into(),
             source_epoch: 0,
+            timestamp_origin: CaptureTimestampOrigin::Synthetic,
             frame_id: 0,
             timestamp_us: 0,
             velocity: [0.0, 0.0],
@@ -797,6 +833,7 @@ mod tests {
             surprise: 0.9,
             source_id: "portal-A".into(),
             source_epoch: 1,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
             frame_id: 7,
             timestamp_us: 70_000,
             velocity: [0.0, 0.0],
@@ -959,6 +996,7 @@ mod tests {
             surprise: 0.9,
             source_id: "portal-A".into(),
             source_epoch: 1,
+            timestamp_origin: CaptureTimestampOrigin::BackendMonotonic,
             frame_id: 1,
             timestamp_us: 1_000_000,
             velocity: [0.0, 0.0],
