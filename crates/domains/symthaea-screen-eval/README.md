@@ -7,6 +7,7 @@ This crate scores recorded benchmark traces. It deliberately does not capture sc
 ## Metrics
 
 - Event precision, recall and F1 with undefined denominators preserved as Option.
+- Event-window-aware monitoring with one-to-one deadline matching, timely vs late alerts, missed-event rate, mean detection latency and p95.
 - Brier score, equal-width expected calibration error, and selective accuracy/coverage.
 - Nearest-rank latency percentiles (including p95).
 - Active-perception information gain per second and per MiB, including negative information gain and total model-call count.
@@ -29,4 +30,4 @@ The pilot task catalogue is documented in `docs/research/LEDB_PILOT_TASK_CATALOG
 
 ## Claim boundary
 
-The crate's 21 Rust unit tests are authored, not yet executed in this change. It is an evaluation core, not a benchmark dataset and not a reported result on OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
+The crate's 25 Rust unit tests are authored, not yet executed in this change. It is an evaluation core, not a benchmark dataset and not a reported result on OSWorld, WeaveBench, WindowsWorld, SentinelBench, or ScreenSpot-Efficiency.
