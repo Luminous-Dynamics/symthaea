@@ -1,0 +1,12 @@
+[package]
+name = "mel-hear-020-likelihood-calibration"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Held-out conditional likelihood calibration and achieved EVSI evaluator"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
