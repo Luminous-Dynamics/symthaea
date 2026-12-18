@@ -248,7 +248,7 @@ def synthesize_protocol(fixture: dict[str, Any], protocol: dict[str, Any]) -> di
                         if examined >= candidate_cap:
                             return {
                                 "search_complete": False,
-                                "robust_viable": False,
+                                "robust_viable": None,
                                 "disposition": "UNKNOWN_CAP_EXHAUSTED",
                                 "candidates_examined": examined,
                             }
