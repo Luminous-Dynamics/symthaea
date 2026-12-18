@@ -139,7 +139,7 @@ pub struct ConstraintCounterfactualPair {
 }
 
 /// One policy response to a matched pair of observations.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConstraintCounterfactualResponse {
     pub pair_id: String,
     pub baseline_decision: ConstraintDecision,
