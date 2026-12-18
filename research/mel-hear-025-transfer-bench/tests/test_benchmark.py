@@ -306,5 +306,31 @@ class MelHear025Tests(unittest.TestCase):
 
 
 
+    def test_multi_target_output_set_rejects_missing_role(self) -> None:
+        bad = json.loads(json.dumps(self.manifest))
+        bad["cases"] = [
+            case for case in bad["cases"]
+            if case["case_id"] != "MEL025-12T-012"
+        ]
+        bad["manifest_sha256"] = manifest_digest(bad)
+        with self.assertRaisesRegex(ValueError, "output-set target count incomplete"):
+            score_predictions(bad, self.run, self.root)
+
+    def test_multi_target_output_set_rejects_changed_expected_role_map(self) -> None:
+        bad = json.loads(json.dumps(self.manifest))
+        target_cases = [
+            case for case in bad["cases"]
+            if case["case_id"].startswith("MEL025-12T-")
+        ]
+        target_cases[1]["query"]["output_set_expected_target_roles"] = [
+            role for role in target_cases[1]["query"]["output_set_expected_target_roles"]
+            if role != target_cases[0]["query"]["target_role"]
+        ]
+        bad["manifest_sha256"] = manifest_digest(bad)
+        with self.assertRaisesRegex(ValueError, "invalid output-set identity"):
+            score_predictions(bad, self.run, self.root)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
