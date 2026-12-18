@@ -65,7 +65,7 @@ class StrictNormalizerTests(unittest.TestCase):
   RELATION: Alice | helps | Bob | no | no | 0.72
   ROLE: Alice = Agent
 """
-        with self.assertRaisesRegex(ValueError, "lacks an explicit ROLE"):
+        with self.assertRaisesRegex(ValueError, "ROLE assignments must cover exactly.*missing"):
             parse_response(source)
 
     def test_rejects_missing_endpoint_entity(self):
@@ -75,7 +75,7 @@ class StrictNormalizerTests(unittest.TestCase):
   ROLE: Alice = Agent
   ROLE: Bob = Patient
 """
-        with self.assertRaisesRegex(ValueError, "lacks an explicit ENTITY"):
+        with self.assertRaisesRegex(ValueError, "ROLE assignments must cover exactly.*unknown"):
             parse_response(source)
 
     def test_rejects_multiple_relations_in_one_fact(self):
@@ -92,7 +92,7 @@ class StrictNormalizerTests(unittest.TestCase):
             parse_response(response() + "  ROLE: Alice = Agent\n")
 
     def test_rejects_role_collision(self):
-        with self.assertRaisesRegex(ValueError, "roles collide"):
+        with self.assertRaisesRegex(ValueError, "semantic role collision"):
             parse_response(response(subject_role="Agent", object_role="Agent"))
 
     def test_rejects_unknown_entity_type_instead_of_concept_fallback(self):
@@ -108,6 +108,24 @@ class StrictNormalizerTests(unittest.TestCase):
     def test_rejects_unrecognized_lines_instead_of_silently_ignoring_them(self):
         with self.assertRaisesRegex(ValueError, "unsupported response line"):
             parse_response(response() + "  COMMENT: likely true\n")
+
+    def test_preserves_all_explicitly_role_labelled_arguments(self):
+        source = response() + "  ENTITY: Knife | Artifact | 0.91\n  ROLE: Knife = Instrument\n"
+        out = normalize_record(self.record(source))
+        self.assertEqual(out["semantic_frame"]["arguments"], {
+            "AGENT": "Alice", "PATIENT": "Bob", "INSTRUMENT": "Knife"
+        })
+        self.assertEqual(len(out["parser"]["entity_metadata"]), 3)
+
+    def test_rejects_unassigned_declared_entity(self):
+        source = response() + "  ENTITY: Carol | Person | 0.9\n"
+        with self.assertRaisesRegex(ValueError, "ROLE assignments must cover exactly"):
+            parse_response(source)
+
+    def test_rejects_two_entities_collapsing_to_one_role(self):
+        source = response() + "  ENTITY: Carol | Person | 0.9\n  ROLE: Carol = Patient\n"
+        with self.assertRaisesRegex(ValueError, "semantic role collision"):
+            parse_response(source)
 
     def test_cli_emits_jsonl_sidecar(self):
         row = self.record()
