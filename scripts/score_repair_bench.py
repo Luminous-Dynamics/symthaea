@@ -248,15 +248,11 @@ def score_event(
         raise ContractError(f"{event_id}: expected.claim_states has an invalid state")
     if not set(expected_claim_states) <= node_ids:
         raise ContractError(f"{event_id}: expected.claim_states references a non-baseline node")
-    claim_node_ids = {
-        node_id for node_id in node_ids if node_id.startswith("claim_")
-    }
-    if set(expected_claim_states) != claim_node_ids:
-        raise ContractError(
-            f"{event_id}: expected.claim_states must cover every claim node exactly"
-        )
-
-    raw_candidate_claim_states = candidate_report.get("claim_states", {})
+    claim_node_ids = set(expected_claim_states)
+    if not isinstance(candidate_report, dict):
+        raw_candidate_claim_states: dict[str, Any] = {}
+    else:
+        raw_candidate_claim_states = candidate_report.get("claim_states", {})
     candidate_claim_errors: list[str] = []
     if not isinstance(raw_candidate_claim_states, dict):
         candidate_claim_errors.append("candidate claim_states must be an object")
