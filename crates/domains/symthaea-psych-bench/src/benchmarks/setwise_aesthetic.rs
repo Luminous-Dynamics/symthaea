@@ -1439,17 +1439,14 @@ t,pick_best,b,2,false,false\n";
             bottom.task_id = "bottom".to_owned();
             predictions.push(bottom);
 
-            let mut combined =
-                prediction(index as u8, order, Some(order[0]), Some(order[3]));
+            let mut combined = prediction(index as u8, order, Some(order[0]), Some(order[3]));
             combined.task_id = "combined".to_owned();
             predictions.push(combined);
         }
 
-        let metrics = score_setwise_aesthetics(
-            &[top_task, bottom_task, combined_task],
-            &predictions,
-        )
-        .unwrap();
+        let metrics =
+            score_setwise_aesthetics(&[top_task, bottom_task, combined_task], &predictions)
+                .unwrap();
         assert_eq!(metrics.top1_best_position_bias, Some(-0.5));
         assert_eq!(metrics.bottom1_worst_position_bias, Some(0.5));
         assert_eq!(metrics.top_and_bottom_best_position_bias, Some(-0.5));
@@ -1464,8 +1461,7 @@ t,pick_best,b,2,false,false\n";
             prediction(2, &["c", "a", "d", "b"], Some("b"), None),
         ];
         let metrics =
-            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions)
-                .unwrap();
+            score_setwise_aesthetics(&[task(SetwiseEvaluationMode::Top1)], &predictions).unwrap();
         assert_eq!(metrics.top1_best_position_bias, Some(1.0 / 6.0));
         assert_eq!(metrics.bottom1_worst_position_bias, None);
         assert_eq!(metrics.top_and_bottom_best_position_bias, None);
