@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from score_repair_bench import (
     ContractError,
@@ -259,6 +262,20 @@ class RepairBenchScorerTests(unittest.TestCase):
         view = candidate_event_view(EVENTS["E01"], BASELINE)
         self.assertNotIn("expected", view["event"])
         self.assertNotIn("impact_roots", view["event"])
+
+    def test_scorer_load_rejects_fixture_graph_drift_before_scoring(self):
+        document = copy.deepcopy(DOCUMENT)
+        mean = next(
+            item for item in document["baseline"]["analysis_nodes"]
+            if item["id"] == "analysis_mean_temperature"
+        )
+        mean["input_observations"].remove("obs_included_samples")
+        with tempfile.TemporaryDirectory() as temp_dir:
+            path = Path(temp_dir) / "mutated-fixture.json"
+            path.write_text(json.dumps(document), encoding="utf-8")
+            with self.assertRaisesRegex(ContractError, "fixture validation failed"):
+                load_fixture(path)
+
 
 if __name__ == "__main__":
     unittest.main()
