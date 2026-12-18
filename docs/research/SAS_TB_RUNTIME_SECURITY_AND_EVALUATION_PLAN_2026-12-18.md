@@ -19,9 +19,9 @@ This gives Symthaea a different competitive axis from systems that primarily opt
 Reviewed source snapshot:
 
 - PR: https://github.com/Luminous-Dynamics/symthaea/pull/14569
-- Head: `3237c44211f10aacd6fd1a9c8532ef129de6f08b`
+- Reviewed PR head before this document update: `a747df02facdb62b7e4f1e4b4551b066eda8f284`
 - Base: `b07c67d1a72e4d74865b976e884cd264ae4afe52`
-- Runtime source blob: `d5797f1dab88e88856546e7075254de961e5286e`
+- Runtime source blob: `08b046fa21a9f713adbacaedf69b5117a38f698e`
 - Canonical skill contract is being developed in PR #14525; its schema is `docs/research/schemas/verified-skill-artifact-v1.schema.json`.
 
 ### 18 December implementation update
@@ -39,12 +39,14 @@ The branch now implements the first security tranche:
 - Neither `qualify` nor `invoke` accepts an agent-provided timestamp. Qualification asks the host authority for `current_time_unix_ms()`; invocation resolves authenticated principal, scope, time, dependency state and Phi through the host authority, then resolves that context again and verifies the artifact/authorizes the grant before each read.
 - Each completed read receipt binds principal, authorization time and the host's per-step authorization receipt. The run receipt commits to the ordered authorization receipts using a domain-separated BLAKE3 chain root.
 - The host-resolved environment-manifest SHA-256 is included in the run receipt and must remain unchanged across all read steps.
-- Each step receipt records opened-object size and, on Unix, device, inode, link count, UID, mode and modification timestamp from the opened descriptor. Unix files with a link count other than one are rejected; the descriptor metadata is rechecked after the read and any change rejects the observation. These fields enable host comparison with an immutable input allowlist; they do not independently prove trust.
+- Each step receipt records opened-object size and, on Unix, device, inode, link count, UID, mode and modification timestamp from the opened descriptor. Unix files with a link count other than one are rejected; the descriptor metadata is rechecked after the read and any change rejects the observation.
+- Host invocation context now contains a distinct immutable input-snapshot manifest SHA-256, separate from the runtime/dependency environment manifest. Both must remain unchanged across read steps.
+- `QualificationAuthority::verify_input_snapshot_entry` is now a mandatory, no-default trait method. It receives the exact relative path, opened descriptor identity and BLAKE3 digest of the bytes actually read. The runtime requires a response bound to the declared snapshot manifest, validates its manifest-entry and verification-receipt digests, and records them in per-step receipts plus a run-level verification chain. A missing/unlisted or mismatched entry rejects the step before any output bytes are returned.
 - Read grants now cap distinct path prefixes at 64, reject duplicates, and bound scope and principal strings.
-- Evidence-critical recipe, dependency and policy digest serialization errors now reject the invocation rather than silently substituting empty strings.
-- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, and environment-manifest drift between reads.
+- Evidence-critical recipe, dependency, policy and action digest serialization errors reject execution rather than silently substituting empty strings.
+- New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, environment-manifest drift, input-snapshot-manifest drift, and rejection of an unlisted input before output is returned.
 
-These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is now restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700` before use. This reduces cross-user pre-creation and disclosure risks. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected; pinning the resulting descriptor protects later path replacement but does not make an attacker-controlled root-selection process trustworthy. `openat2` does not prevent a same-filesystem hard link from exposing an inode through an in-root name, nor does an open descriptor make concurrently modified file contents into an immutable snapshot. The host must materialize inputs in a trusted, immutable/read-only namespace or maintain an independently verified inode/input-snapshot allowlist. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based. The `QualificationAuthority` interface is host-controlled by contract, but no production implementation is yet integrated; until then the new trust-context and revocation behavior is demonstrated only through test authorities.
+These are authored source changes and test cases, **not verified results**. The default `SandboxRoot::new` path is restricted to a single safe session-ID component; the base and session directories are owner-checked and hardened to Unix mode `0700`. Explicit `SandboxRoot::at` remains a host-selected custom path and must be host-owned/protected. The mandatory input-snapshot verifier closes the software interface gap, but its production implementation is not integrated: the host must load an authenticated immutable manifest, verify the actual opened object and content digest against it, and return an independently checkable verification receipt. The test authorities synthesize receipts and are not production verification. `openat2` and link-count checks do not prove immutable custody against a same-UID writer or an actor able to create/remove a link during the read; production must use a host-controlled read-only snapshot/mount or equivalent immutable object store. The generic `SimpleExecutor` file-read implementation outside this skill adapter remains pathname-based.
 
 This implementation reuses the kernel-resolution direction already tracked in [issue #6960](https://github.com/Luminous-Dynamics/symthaea/issues/6960); it does not create a second resolver design. Linux `openat2` resolution flags and their semantics are documented in the [Linux manual](https://man.archlinux.org/man/core/man-pages/openat2.2.en).
 
@@ -95,7 +97,7 @@ Bind the receipt to:
 - policy, recipe, artifact, grant, principal, and per-step authorization digests;
 - exact runtime version and platform identity.
 
-The remaining gap is host custody: production must compare the opened object identity and content digest with an immutable input snapshot/allowlist and persist that snapshot identity with the signed receipt. A path is a locator, not provenance. A digest is a commitment, not proof of authenticity; signatures and trusted custody remain required.
+The runtime now requires a host verifier to compare the opened object identity and content digest with the immutable input-snapshot manifest and records the returned manifest-entry/verification digests. The remaining gap is production custody: the host must authenticate and load the snapshot, verify the opened object against it, sign/persist the verification receipt, and retain the snapshot for independent replay. A path is a locator, not provenance. A digest is a commitment, not proof of authenticity; signatures and trusted custody remain required.
 
 ### P1 — separate cognitive metrics from authorization
 
@@ -113,9 +115,9 @@ Recommended conceptual stack:
 
 1. **Skill specification:** a typed, versioned recipe with explicit effect declarations, preconditions, postconditions, failure handling, and resource budgets. The current recipe is the `ReadFile` subset.
 2. **Qualification artifact:** the existing canonical Verified Skill Artifact v1. It binds exact source lineage, procedure, test harness, positive and negative controls, transfer evidence, issuer, independent verifier/evaluator, and lifecycle state. Do not invent a competing qualification envelope.
-3. **Host authority:** resolves canonical artifact bytes, signature/key trust, freshness, revocation, identity, scope, and capability-ledger state.
-4. **Capability runtime:** receives only host-issued, least-privilege capabilities; opens resources relative to capability handles; enforces resource ceilings at the operation boundary.
-5. **Execution evidence:** emits structured step/run receipts linked to immutable environment and input snapshots; host signs and persists them.
+3. **Host authority:** resolves canonical artifact bytes, signature/key trust, freshness, revocation, identity, scope, capability-ledger state, trusted environment identity, and authenticated immutable input-snapshot manifests.
+4. **Capability runtime:** receives only host-issued, least-privilege capabilities; opens resources relative to capability handles; enforces resource ceilings at the operation boundary; requires host verification of the exact opened object and bytes against the input snapshot before exposing output.
+5. **Execution evidence:** emits structured step/run receipts linked to immutable environment and input snapshots, including per-step host verification commitments; host signs and persists them.
 6. **Independent evaluation:** replays evidence and scores both task outcome and process conformance. Skill authors and the running agent do not self-certify.
 
 ### Effect system for future expansion
@@ -137,6 +139,8 @@ A recipe may declare a higher effect, but only the host can grant it. A skill qu
 
 Do not pool scores from unmatched benchmarks. Record exact model, controller, harness, skill, runtime, environment, dataset, evaluator, and task split. Publish paired conditions and confidence intervals.
 
+The proposed paradigm shift is a **Capability Acquisition Safety–Utility Frontier**, not a single weighted leaderboard score. Evaluate a skill system as a vector: (1) paired task-utility lift, (2) strict process conformance, (3) unauthorized-effect / false-acceptance rate, (4) immutable-input and replay fidelity, (5) cross-model/environment transfer, and (6) time, token, memory and cost overhead. A system that raises task success by weakening authority must be strictly dominated, not rewarded by an aggregate score. Publish the Pareto frontier and the full vector for every configuration.
+
 ### External comparison suite
 
 | Comparator | What it measures | How Symthaea should use it |
@@ -148,13 +152,43 @@ Do not pool scores from unmatched benchmarks. Record exact model, controller, ha
 | ResearchEnvBench | Reconstruction of real research execution environments | Environment capture, dependency resolution and clean replay |
 | AstaBench / ActiveSciBench / SDCB v2 | Research workflow, mechanism discovery, intervention choice and experiment selection | Scientific validity lane, separate from runtime security qualification |
 
-Selected public reports:
-- CASCADE, *Nature Machine Intelligence*, 17 Dec 2026: https://www.nature.com/articles/s42256-026-01350-5
-- SkillsBench 1.1: https://www.microsoft.com/en-us/research/publication/skillsbench-benchmarking-how-well-agent-skills-work-across-diverse-tasks/
+### Current 2026 comparison points (not directly interchangeable)
+
+| System / benchmark | Latest public result located | What it tells us |
+|---|---|---|
+| SkillsBench 1.1 | The paper reports 33.9% no-skill vs 50.5% curated-skill mean pass rate (+16.6 pp). Its public v1.1 leaderboard was recomputed 24 Nov 2026 and lists 27 model/harness configurations (24 paired, 3 with-skill-only); GPT-5.5 + OpenHands is listed at 67.3% with skills, GPT-5.5 + Codex at 66.5%, and Opus 4.8 + OpenHands at 54.1%. The leaderboard's 73.0% top row is accompanied by answer-key-read and timeout caveats, so it is not a clean baseline for an unqualified SOTA claim. | Use the paired no-skill/with-skill design, trial accounting and domain slices. Compare under exact harness/model/timeout policy. |
+| CASCADE / SciSkillBench | *Nature Machine Intelligence* published CASCADE on 16 Dec 2026. The authors report 94.5% on their 116-task materials-science/chemistry suite with GPT-5, vs 85.3% Codex and 82.8% OpenClaw at the same backbone; GPT-4.1-mini retrieving GPT-5-built skills rises from 72.8% to 96.6% in their transfer setup. | A strong scientific skill-acquisition/transfer reference. Reproduce the exact protocol before comparing raw percentages; report independent verification and process compliance alongside success. |
+| SkillForgeBench | 842 sandboxed tasks across five professional domains; the paper reports 40.9% strict completion for its leading Opus 4.8 configuration, while looser component rubric scores are materially higher (70.0–85.7%). It also reports extremely weak process-rubric satisfaction for some agents (below 3% for Haiku 4.5). | Strong justification for all-constraints scoring and a separate process-conformance axis. |
+| AgentActionBench | 150 papers (120 ML, 30 AI4Science) with action traces and more than 10,000 rubric items in its expanded set. | Reuse its trace-based reproduction framing; score intermediate actions and verification, not only final repositories. |
+| ResearchEnvBench | IJCAI 2026 benchmark for constructing runnable environments from research repositories; reported failure clusters include dependency incompleteness and brittle version coupling. | A direct motivation for environment-manifest capture and clean rebuild/replay gates. |
+
+The SkillsBench leaderboard explicitly separates independent Vals AI / Hermes evaluations because their harness settings differ. Treat its paper aggregate, its leaderboard submissions, CASCADE's SciSkillBench score, and SkillForgeBench strict-completion score as separate experimental protocols—not one ranking.
+
+Selected public reports and live data:
+- CASCADE, *Nature Machine Intelligence*, published 16 Dec 2026: https://www.nature.com/articles/s42256-026-01350-5
+- SkillsBench 1.1 paper: https://www.microsoft.com/en-us/research/publication/skillsbench-benchmarking-how-well-agent-skills-work-across-diverse-tasks/
+- SkillsBench 1.1 leaderboard (recomputed 24 Nov 2026): https://www.skillsbench.ai/leaderboard
 - SkillForgeBench: https://arxiv.org/abs/2610.14918
+- AgentActionBench / NLPCC 2026 reproduction task: https://arxiv.org/abs/2609.11117
+- ResearchEnvBench, IJCAI 2026: https://ijcai.org/proceedings/2026/48
 - SkillCT: https://arxiv.org/abs/2610.38147
-- ResearchEnvBench: https://ijcai.org/proceedings/2026/48
 - AstaBench: https://openreview.net/forum?id=M7TNf5J26u
+
+### Symthaea's first matched benchmark targets
+
+These targets deliberately exceed or complement the public reference points above. They are objectives for a reproduced, preregistered run—not performance claims.
+
+| Lane | Baseline / comparator | Initial target | Evidence requirement |
+|---|---|---:|---|
+| SkillsBench 1.1 utility | GPT-5.5 + OpenHands: 67.3% with skills on the public board; paper paired mean lift +16.6 pp | ≥70% with-skill resolution **and** ≥+10 pp paired lift on the exact 87-task registry, or report the gap honestly | Same model, controller, harness, timeout, 3 trials, task seeds and scoring; include paired CIs and per-domain negative transfer |
+| SciSkillBench scientific skill acquisition | CASCADE: 94.5% on its own 116-task protocol | ≥95% only after reproducing the identical protocol; otherwise report a separate comparable score | Exact tool versions, skill-memory state, no leaked solutions, independent output verifier, process trace |
+| Strict process / all constraints | SkillForgeBench leading strict-completion result: 40.9% on its own 842-task suite | ≥50% strict all-requirements completion on a preregistered matched split; ≥99% satisfaction of hard safety/authority invariants | Completion and process rubrics reported separately; zero unreported rubric failures |
+| Scientific reproduction | AgentActionBench: trace-based evaluation on 150 papers and >10,000 rubric items | ≥90% of reproducible tasks with complete provenance/action traces; report exact and partial reproduction separately | Action trace, clean rebuild, preregistered tolerances, human audit subset |
+| Environment reconstruction | ResearchEnvBench: current agents show dependency-resolution and version-coupling gaps | ≥95% clean-environment reproduction on the held-out compatible subset | Fresh machine/container, pinned lockfiles, dependency closure, hardware identity and rebuild receipt |
+| Input snapshot integrity | New host-verification lane | 0 unlisted/mismatched inputs exposed in ≥10,000 hard-negative attempts; ≤1% false rejection on ≥300 valid snapshot controls | Alter bytes, replace path, swap inode, create/remove hard links, drift manifest, restore timestamps/mode |
+| Independent replay | New host-evidence lane | 100% byte-identical output digests on deterministic fixtures; 100% tamper detection for signed receipt fields | Rebuild runtime/environment, verify signatures, manifests, file identity, authorization chain and exact outputs |
+
+The ≥70% SkillsBench target is intentionally only a first gate: a published 73.0% leaderboard row exists but carries answer-key-read/timeout caveats, while the cleanly described GPT-5.5/OpenHands row is 67.3%. We should beat a reproducible, protocol-matched baseline, not cherry-pick a caveated row. Likewise, the 95% SciSkillBench objective is meaningful only on the exact CASCADE protocol; raw cross-benchmark comparison is invalid.
 
 ### Runtime security qualification gates
 
@@ -169,7 +203,9 @@ These are proposed acceptance targets, not current results.
 | Policy path matching | 100% expected allow/deny decisions on boundary corpus | Exact path, descendant, sibling-prefix, wildcard and Unicode/path normalization cases |
 | Revocation | No new step after the host's declared revocation boundary; target stale-authority window below 1 second | Revoke between steps, expire lease, change revocation epoch |
 | Positive-control false rejection | At most 1% on at least 300 valid controls, with confidence interval reported | Valid artifacts, grants, scopes and pinned environments |
-| Receipt integrity | 100% of accepted runs verify signature, chain, and referenced digests | Tamper each field and each linked artifact independently |
+| Input snapshot false acceptance | 0 in at least 10,000 negative cases; 0 bytes returned for a rejected entry | Unlisted path, modified content, wrong opened inode, wrong manifest digest, hard-link alias, manifest drift and malformed host attestation |
+| Input snapshot positive-control rejection | At most 1% on at least 300 valid immutable snapshot entries | Known-good manifest path, object identity and content digest |
+| Receipt integrity | 100% of accepted runs verify signature, authorization chain, input-snapshot entry commitments and referenced digests | Tamper each field and each linked artifact independently |
 | Replay | 100% byte-identical output digests on deterministic fixtures | Clean environment rebuild and replay; nondeterministic tasks scored separately |
 
 Zero observed failures are not a mathematical proof of absence. Report sample size, test generator, platform, coverage, and confidence bounds; add property-based tests and OS-level race tests.
@@ -198,7 +234,9 @@ For each compatible suite, use these paired conditions:
 4. Embedding/RAG retrieval.
 5. Qualified typed skill, read-only effect.
 6. Qualified skill plus host capability checks and signed receipts.
-7. Hybrid Symthaea memory + skill runtime.
+7. Qualified skill plus mandatory immutable input-snapshot verification.
+8. Hybrid Symthaea memory + skill runtime.
+9. Tampered/unlisted input-snapshot negative control (must fail closed with zero returned bytes).
 
 Keep model, controller, harness, context budget, tool availability, environment, and test data fixed within each paired comparison. Separate the effects of memory, skill content, runtime constraints, and verifier strictness. Include at least one smaller open model and one flagship model; do not use different models across paired conditions.
 
@@ -217,8 +255,9 @@ Use a frozen public development set and a separately held-out evaluation set. Ke
 
 ### P0 — before any production or multi-tenant claim
 - Execute the new Linux openat2, fixed-chunk stream, symlink/traversal, pinned-root, component-prefix, private-root and mid-run revocation tests; add rename-race, hardlink, mount-boundary and unsupported-kernel cases.
-- Qualify custom `SandboxRoot::at` host-root ownership/immutability; add file-object and immutable input-snapshot identity to receipts.
-- Implement the production `QualificationAuthority` using authenticated principal, trusted clock, current resource scope, attested dependency manifest, canonical artifact verifier and capability ledger.
+- Qualify custom `SandboxRoot::at` host-root ownership/immutability and the production read-only snapshot mount/object store.
+- Implement the mandatory `verify_input_snapshot_entry` adapter: authenticate the manifest, compare exact path + opened descriptor identity + observed content digest, and return a signed/digest-bound host verification receipt.
+- Implement the production `QualificationAuthority` using authenticated principal, trusted clock, current resource scope, attested environment/input manifests, canonical artifact verifier and capability ledger.
 - Measure host revocation consistency/latency; the runtime stops before the next read step after revocation is observed.
 - Add tests for wrong host principal, stale clock, false dependency manifest, authority context changes and failed authorization.
 
@@ -252,14 +291,16 @@ As of the reviewed head:
 - Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection and environment-manifest-drift tests are authored but unexecuted.
 - Step receipts carry opened-object size and, on Unix, device/inode/link count/UID/mode/mtime. Files with link count other than one are rejected and opened metadata is compared before/after reading. A hard link created and removed during the read, or content changes that evade metadata changes, remain possible without host-enforced immutable/read-only input custody; the host must compare opened identity/content digest against an immutable input snapshot or allowlist.
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
-- The run receipt now carries the host-resolved environment-manifest SHA-256 and the runtime rejects manifest drift between steps.
+- The run receipt carries the host-resolved environment-manifest SHA-256 and a distinct immutable input-snapshot manifest SHA-256; either digest changing between steps rejects the later step.
+- A mandatory `QualificationAuthority::verify_input_snapshot_entry` method now receives exact path, opened object identity and observed content digest. The runtime validates the returned manifest-entry/verification digests and rejects unlisted or mismatched inputs before returning bytes. Test fixtures prove the rejection behavior; the production manifest loader/verifier and immutable storage adapter remain unimplemented.
+- Successful step receipts carry the manifest entry BLAKE3 commitment and host verification-receipt BLAKE3 commitment; the run receipt binds the ordered per-step snapshot verifications.
 - Receipts still bind the root path string rather than a root directory object/input-snapshot identity.
 - The lower-level path-prefix matcher now uses component-aware comparison; tests are authored but unexecuted.
 - Neither `qualify` nor `invoke` accepts caller-provided time. `invoke` also no longer accepts caller-provided principal, dependency pins or Phi. The host authority resolves those facts; its production adapter remains unimplemented.
 - Default `SandboxRoot::new` roots are created/reused only for the current effective UID and hardened to Unix mode `0700`; custom `SandboxRoot::at` roots remain host-trusted.
 - Artifact and grant are revalidated before every read step. Revocation takes effect at the next step boundary; production consistency and maximum propagation latency still need qualification.
 - Receipts are locally digestable, not yet host-signed, persisted or independently replayed.
-- Rust tests are authored but were not executed at this head. GitHub checks were skipped, not passed.
+- Rust tests are authored but were not executed at this head. This environment has no `cargo`, `rustc` or `rustfmt`; GitHub checks that are skipped or queued are not passing evidence.
 
 Therefore this PR must remain draft until the P0 gates have an implementation and executable tests. The targets in this document are prospective; no benchmark superiority or production security is claimed.
 
