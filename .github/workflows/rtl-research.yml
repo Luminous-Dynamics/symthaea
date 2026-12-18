@@ -35,6 +35,12 @@ jobs:
       - name: Compile and test RTL math
         run: cargo test --all-targets --manifest-path research/recursive-trace-lab/Cargo.toml
 
+      - name: Export Rust kernel and derive evidence manifest
+        run: |
+          cargo run --quiet --example export_kernel --manifest-path research/recursive-trace-lab/Cargo.toml > /tmp/rtl-rust-kernel-export.json
+          python research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py --input /tmp/rtl-rust-kernel-export.json --output-manifest /tmp/rtl-rust-kernel-manifest.json --output-report /tmp/rtl-rust-kernel-report.json --output-bundle-kernel /tmp/rtl-rust-bundle-kernel.json
+
+
       - name: Check Python syntax
         run: python -m py_compile research/recursive-trace-lab/scripts/*.py
 
