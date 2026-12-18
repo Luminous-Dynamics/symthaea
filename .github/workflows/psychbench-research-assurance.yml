@@ -11,6 +11,7 @@ on:
       - "Cargo.lock"
       - ".github/workflows/psychbench-research-assurance.yml"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "crates/domains/symthaea-psych-bench/**"
       - "crates/domains/symthaea-aesthetic/**"
@@ -29,6 +30,7 @@ concurrency:
 jobs:
   psychbench:
     name: PsychBench format, tests and strict Clippy
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:

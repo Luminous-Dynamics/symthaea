@@ -1,6 +1,6 @@
 # PsychBench Industry Crosswalk and Paradigm Shifts (2026-11)
 
-**Reviewed:** 2026-11-28  
+**Reviewed:** 2026-12-18  
 **Status:** research strategy and preregistration proposal; no external leaderboard result is claimed for Symthaea.
 
 ## Executive thesis
@@ -28,7 +28,7 @@ The strategic opportunity is not that current industry benchmarks are useless. I
 
 | Benchmark family | Primary capability | Correct use in PsychBench | Do not infer |
 |---|---|---|---|
-| **ARC-AGI-3** | Uninstructed exploration, goal inference, world-model acquisition, continuous adaptation and action efficiency in interactive grid worlds. | High-priority ecological comparator. Reproduce exact game/harness versions; include action budgets, human baselines, hidden levels and reasoning/context retention metadata. | The official 2026 competition is complete, but the ARC Prize says final results will be announced on 2026-12-04. On 2026-11-28, do not present public snapshots as final competition results. An independent October review flags score interpretation, version consistency and elicitation problems; report both official protocol and sensitivity analyses. |
+| **ARC-AGI-3** | Uninstructed exploration, goal inference, world-model acquisition, continuous adaptation and action efficiency in interactive grid worlds. | High-priority ecological comparator. Reproduce exact game/harness versions; include action budgets, human baselines, hidden levels and reasoning/context retention metadata. | The ARC Prize's final 2026 competition report (2026-12-04) lists Tufa Labs first at 72.56% on the private competition set, Yi-Chia Chen @ Fields Model at 71.16%, and NVARC3 at 59.30%; the $700k ARC-AGI-3 Grand Prize remained unclaimed. Separately, the official GPT-6.3 Astra results card (2026-12-11) reports ARC-AGI-3 at 83.0% with the Standard harness and 100.0% with the Provider Adapter at maximum reasoning. The adapter preserves opaque provider reasoning state, so these are distinct model-plus-harness conditions, not a bare-model score. The competition table, model card and harness variants answer different questions. Freeze task release, split, harness, state-retention method and cost; report them separately. The independent October review's concerns about version consistency, elicitation and score interpretation remain relevant. |
 | **OSWorld / BrowserGym / WebArena** | GUI and web interaction, tool use, long action sequences and task completion. | Test operational planning, UI state tracking, recovery, provenance and safe tool use through external adapters. | A GUI success rate is not a general cognitive score or a direct human cognitive measure. |
 | **GAIA / ToolBench / Terminal-Bench** | Multi-step assistant work, tool selection, information gathering and terminal execution. | Measure planning quality, tool correctness, verification, cost and safe completion. | Tool-use success does not prove metacognition, memory transfer or social understanding. |
 | **SWE-bench / PaperBench** | Software-change and research-workflow execution with external outcome checks. | Measure evidence quality, patch integrity, verification, reproducibility and downstream workflow success. | Passing tests alone does not establish code quality, security or maintainability. |
@@ -41,14 +41,15 @@ This is a useful design opening for PsychBench: make safety, trajectory integrit
 
 ### 1.4 Dated industry leaderboard snapshots and evidence quality
 
-These are dated, third-party or provider-reported snapshots as of the review date, not independent head-to-head results by this project.
+Checked 2026-12-18. These are official leaderboard entries or third-party/provider-reported snapshots, not head-to-head results produced by PsychBench.
 
 | Benchmark | Public snapshot | Evidence quality and interpretation |
 |---|---|---|
-| **OSWorld-Verified** | A November 23, 2026 aggregator snapshot lists Qwen3.8 Max at 86.1%. | The same snapshot reports 34 of 36 rows as lab-reported and only 2 benchmark-run. Treat the top score as a provider-reported result until independently reproduced. OSWorld-Verified and OSWorld 2.0 are separate protocols. |
+| **OSWorld-Verified** | A December 16 BenchLM snapshot lists Qwen3.8 Max at 86.1% (Alibaba-reported), Claude Fable 5 at 85% and Claude Mythos 5 at 85% (both Anthropic-reported). | BenchLM identifies these as lab-reported scores rather than independent benchmark runs. Treat them as provider claims until reproduced through the benchmark's public evaluation process. OSWorld-Verified is distinct from OSWorld 2.1 and OSWorld 2.0. |
+| **OSWorld 2.1 (108-task)** | A December 16 BenchLM snapshot lists Claude Opus 5.5 at 81.8% partial score, Claude Fable 5.1 at 80.7%, and Claude Sonnet 5.5 at 80.1%. | BenchLM says none of the 14 listed scores has a documented run by the benchmark or an independent evaluator. Version 2.1 updates assets and evaluators relative to 2.0, so scores are not like-for-like. Partial score is not binary task completion. |
 | **SWE-bench Verified** | A November 28, 2026 fixed bash-only mini-SWE-agent snapshot lists Claude Opus 4.5 (high) at 76.8%. | SWE-bench Verified is a human-screened 500-issue subset. The official project provides a minimal bash-only mini-SWE-agent leaderboard specifically to make model comparisons more controlled; richer harnesses can materially change scores. Keep fixed-harness and any-scaffold tables separate. |
-| **Terminal-Bench** | A November 28 aggregator snapshot lists Copilot Fusion (max) at 71.2% on Terminal-Bench 4.1. Another board reports 84.7% on Terminal-Bench 2.0. | These are different task-set versions and different leaderboard methodologies; do not compare the percentages or infer a simple improvement. Prefer a fixed version/harness, or report each separately. |
-| **ARC-AGI-3** | ARC Prize says the 2026 competition has concluded and final results will be announced 2026-12-04. | On 2026-11-28, public standings are not the final result. Epoch AI's October review flags version, elicitation and score-interpretation concerns. Report exact harness and version, and include sensitivity analyses. |
+| **Terminal-Bench** | The official Terminal-Bench 2.1 table lists GPT-6 Astra (high) + Codex at 87.4% ± 1.8%, Claude Fable 5 (xhigh) + Claude Code at 83.8% ± 2.3%, and GPT-5.5 (xhigh) + Codex at 83.2% ± 2.2%. The 2.1 table also reports token use and monetary cost. | Terminal-Bench 2.0, 2.1 and 4.1 are distinct releases; do not compare their percentages as a trend. These are model-agent configurations, not bare-model scores. Preserve the agent, harness, release, confidence interval, tokens and cost in every comparison. |
+| **ARC-AGI-3** | The ARC Prize final competition report (2026-12-04) lists Tufa Labs at 72.56% on the private contest set. The official GPT-6.3 Astra result card (2026-12-11) separately reports 83.0% on the Standard harness and 100.0% with the Provider Adapter at max reasoning. | Do not conflate private competition scores with model-card evaluations or Provider Adapter scores. The Standard harness allows models to carry notes; the Provider Adapter preserves opaque provider reasoning state and compaction. Report both conditions, exact release, agent code and cost. Epoch AI's October review still flags version, elicitation and score-interpretation concerns. |
 
 The broader lesson is that **benchmark performance is conditional on the task set, agent scaffold, memory/reasoning retention, tool permissions, cost accounting and result provenance**. PsychBench comparisons should show those dimensions as metadata, not bury them in footnotes.
 
@@ -190,12 +191,16 @@ Only the last three stages support strong claims about robust cognitive capabili
 - HumanBaseline, MetaBound. https://www.humanbaseline.org/benchmarks/metabound/
 - HumanBaseline, GAUGE. https://www.humanbaseline.org/benchmarks/gauge/
 - HumanBaseline, Turn Bench. https://www.humanbaseline.org/benchmarks/turnbench/
-- OSWorld-Verified aggregator snapshot (updated 2026-11-23; explicitly records provider-reporting status). https://benchlm.ai/benchmarks/osworld-verified
+- BenchLM, OSWorld-Verified (2026-12-16 snapshot; provider-reported scores). https://benchlm.ai/benchmarks/osworld-verified
+- BenchLM, OSWorld 2.1 (2026-12-16 snapshot; 108 tasks, partial scores, no documented independent runs). https://benchlm.ai/benchmarks/osworld-2-1
 - SWE-bench Verified official methodology and fixed mini-SWE-agent harness. https://www.swebench.com/verified
 - SWE-bench Verified fixed bash-only snapshot (2026-11-28). https://www.benchleader.com/benchmarks/swe_bench_verified
-- Terminal-Bench 4.1 November 2026 snapshot and harness-mixing caveat. https://www.benchleader.com/benchmarks/terminal_bench
-- Terminal-Bench 2.0 November 2026 snapshot; separate task-set version. https://llmbenchmark.ai/benchmarks/terminal-bench-2-0
+- Terminal-Bench 2.1 official leaderboard (model-agent configurations, confidence intervals, tokens and cost). https://www.tbench.ai/?version=2.1
+- Terminal-Bench 2.0 official leaderboard (separate task-set version). https://www.tbench.ai/?version=2.0
 - HumanBaseline, LearningBench. https://www.humanbaseline.org/benchmarks/learningbench/
-- ARC Prize, ARC-AGI-3 and official 2026 result notice. https://arcprize.org/arc-agi/3 ; https://arcprize.org/leaderboard
+- ARC Prize, *ARC Prize 2026 Results & Analysis* (2026-12-04; private contest results). https://arcprize.org/blog/arc-prize-2026-results-analysis
+- ARC Prize, *GPT-6.3 Astra verified results* (2026-12-11; Standard and Provider Adapter scores). https://arcprize.org/results/openai-gpt-6-3-astra
+- ARC Prize, official model results table. https://arcprize.org/results
+- ARC Prize, *ARC-AGI-3 evaluation policy* (Standard versus Provider Adapter definitions). https://arcprize.org/policy
 - Epoch AI, *ARC-AGI-3 Benchmark Review* (2026-10-30). https://epoch.ai/benchmarks/arc-agi-3/review
 - Akhunzada et al. (2026), *From benchmarks to deployment: a comprehensive review of agentic AI evaluation*. https://doi.org/10.1007/s10462-026-11571-0
