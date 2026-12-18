@@ -165,30 +165,23 @@ pub fn compute_icc(session1: &[f64], session2: &[f64]) -> f64 {
     }
 
     let k = 2.0_f64;
-    let grand_mean = (session1[..n].iter().sum::<f64>()
-        + session2[..n].iter().sum::<f64>())
-        / (n as f64 * k);
+    let grand_mean =
+        (session1[..n].iter().sum::<f64>() + session2[..n].iter().sum::<f64>()) / (n as f64 * k);
 
-    let subject_means: Vec<f64> = (0..n)
-        .map(|i| (session1[i] + session2[i]) / k)
-        .collect();
+    let subject_means: Vec<f64> = (0..n).map(|i| (session1[i] + session2[i]) / k).collect();
     let session_means = [
         session1[..n].iter().sum::<f64>() / n as f64,
         session2[..n].iter().sum::<f64>() / n as f64,
     ];
 
-    let ss_subject = k
-        * subject_means
-            .iter()
-            .map(|mean| (mean - grand_mean).powi(2))
-            .sum::<f64>();
+    let ss_subject = k * subject_means
+        .iter()
+        .map(|mean| (mean - grand_mean).powi(2))
+        .sum::<f64>();
     let ms_subject = ss_subject / (n as f64 - 1.0);
 
     let ss_total = (0..n)
-        .map(|i| {
-            (session1[i] - grand_mean).powi(2)
-                + (session2[i] - grand_mean).powi(2)
-        })
+        .map(|i| (session1[i] - grand_mean).powi(2) + (session2[i] - grand_mean).powi(2))
         .sum::<f64>();
     let ss_session = n as f64
         * session_means
@@ -219,22 +212,18 @@ pub fn compute_icc_2_1(session1: &[f64], session2: &[f64]) -> f64 {
     }
 
     let k = 2.0_f64;
-    let grand_mean = (session1[..n].iter().sum::<f64>()
-        + session2[..n].iter().sum::<f64>())
-        / (n as f64 * k);
-    let subject_means: Vec<f64> = (0..n)
-        .map(|i| (session1[i] + session2[i]) / k)
-        .collect();
+    let grand_mean =
+        (session1[..n].iter().sum::<f64>() + session2[..n].iter().sum::<f64>()) / (n as f64 * k);
+    let subject_means: Vec<f64> = (0..n).map(|i| (session1[i] + session2[i]) / k).collect();
     let session_means = [
         session1[..n].iter().sum::<f64>() / n as f64,
         session2[..n].iter().sum::<f64>() / n as f64,
     ];
 
-    let ss_subject = k
-        * subject_means
-            .iter()
-            .map(|mean| (mean - grand_mean).powi(2))
-            .sum::<f64>();
+    let ss_subject = k * subject_means
+        .iter()
+        .map(|mean| (mean - grand_mean).powi(2))
+        .sum::<f64>();
     let ms_subject = ss_subject / (n as f64 - 1.0);
 
     let ss_session = n as f64
@@ -245,17 +234,12 @@ pub fn compute_icc_2_1(session1: &[f64], session2: &[f64]) -> f64 {
     let ms_session = ss_session / (k - 1.0);
 
     let ss_total = (0..n)
-        .map(|i| {
-            (session1[i] - grand_mean).powi(2)
-                + (session2[i] - grand_mean).powi(2)
-        })
+        .map(|i| (session1[i] - grand_mean).powi(2) + (session2[i] - grand_mean).powi(2))
         .sum::<f64>();
     let ss_error = (ss_total - ss_subject - ss_session).max(0.0);
     let ms_error = ss_error / ((n as f64 - 1.0) * (k - 1.0));
 
-    let denominator = ms_subject
-        + (k - 1.0) * ms_error
-        + (k * (ms_session - ms_error) / n as f64);
+    let denominator = ms_subject + (k - 1.0) * ms_error + (k * (ms_session - ms_error) / n as f64);
     if !denominator.is_finite() || denominator.abs() < 1e-15 {
         return 0.0;
     }
