@@ -244,9 +244,9 @@ fn run() -> Result<i32, String> {
 
     let mut scenario_results = Vec::new();
     let mut counts = BTreeMap::from([
-        ("pass", 0usize),
-        ("fail", 0usize),
-        ("indeterminate", 0usize),
+        ("pass".to_owned(), 0usize),
+        ("fail".to_owned(), 0usize),
+        ("indeterminate".to_owned(), 0usize),
     ]);
     let mut mismatches = 0usize;
 
