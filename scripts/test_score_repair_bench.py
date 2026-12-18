@@ -222,9 +222,10 @@ class RepairBenchScorerTests(unittest.TestCase):
         report["claim_states"]["claim_above_threshold"] = "REPLICATED"
         result = score_event(event, report, BASELINE)
         self.assertEqual(
-            result["claim_state_assessment"]["false_replicated_claims"],
+            result["claim_state_assessment"]["unsupported_replicated_claims"],
             ["claim_above_threshold"],
         )
+        self.assertFalse(result["candidate_well_formed"])
 
     def test_missing_claim_state_is_reported_as_unreported(self):
         event = EVENTS["E03"]
@@ -276,6 +277,27 @@ class RepairBenchScorerTests(unittest.TestCase):
             with self.assertRaisesRegex(ContractError, "fixture validation failed"):
                 load_fixture(path)
 
+
+    def test_replicated_claim_requires_externally_admitted_receipt(self):
+        event = copy.deepcopy(EVENTS["E03"])
+        event["expected"]["claim_states"]["claim_mean_temperature"] = "REPLICATED"
+        event["independent_reproduction_receipts"] = [
+            {"claim_id": "claim_mean_temperature", "receipt_ref": "receipt-ref-001"}
+        ]
+        report = report_from_expected(event)
+        denied = score_event(event, report, BASELINE)
+        self.assertEqual(
+            denied["claim_state_assessment"]["unsupported_replicated_claims"],
+            ["claim_mean_temperature"],
+        )
+        admitted = score_event(
+            event,
+            report,
+            BASELINE,
+            verified_reproduced_claim_ids={"claim_mean_temperature"},
+        )
+        self.assertEqual(admitted["claim_state_assessment"]["unsupported_replicated_claims"], [])
+        self.assertTrue(admitted["claim_state_assessment"]["exact_match"])
 
 if __name__ == "__main__":
     unittest.main()
