@@ -112,6 +112,9 @@ pub mod stratified_risk;
 // Fixed-horizon finite-sample risk control under selective observation
 pub mod sowrc;
 
+// Predictable Bernoulli audit requests and custodian-only receipts
+pub mod predictable_audit;
+
 // Re-exports for ergonomic access
 pub use conjecture_feed::{
     ConjectureFeedError, ConjectureFeeder, ProvenancedConjecture, ResearchNumericDataset,
@@ -128,6 +131,10 @@ pub use knowledge_graph::{
 pub use meta_learning::{
     EpistemicLearner, LearnerConfig, LearnerState, LearnerStats, MetaPhi, SourceCredibility,
     VerificationStrategy,
+};
+pub use predictable_audit::{
+    DyadicInclusionProbability, PredictableAuditDesign, PredictableAuditError,
+    PredictableAuditEvent, PredictableAuditReceipt, build_predictable_audit_receipt,
 };
 pub use researcher::WebResearcher;
 pub use selective_observation::{
