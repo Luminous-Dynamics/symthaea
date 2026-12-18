@@ -1,0 +1,63 @@
+name: MEL-HEAR-025 transfer benchmark
+
+on:
+  pull_request:
+    paths:
+      - "research/mel-hear-025-transfer-bench/**"
+      - ".github/workflows/mel-hear-025-transfer-bench.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  synthetic-transfer-benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "MEL_HEAR_025_REVISION=$actual" >> "$GITHUB_ENV"
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run standard-library unit tests
+        run: python -m unittest discover -s research/mel-hear-025-transfer-bench/tests -v
+      - name: Reproduce and compare the locked synthetic manifest
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/mel-hear-025-generated"
+          python research/mel-hear-025-transfer-bench/generate.py --out "$out"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' \
+            "$out/manifest.json" research/mel-hear-025-transfer-bench/fixtures/reference-manifest-v0.1.json
+      - name: Reproduce and compare the demo score report
+        shell: bash
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/mel-hear-025-generated"
+          python research/mel-hear-025-transfer-bench/score.py \
+            "$out/manifest.json" \
+            research/mel-hear-025-transfer-bench/fixtures/demo-predictions-synthetic-proxy-v0.1.json \
+            --artifact-root "$out" \
+            --out "$RUNNER_TEMP/mel-hear-025-report.json"
+          python -c 'import json,sys; assert json.load(open(sys.argv[1])) == json.load(open(sys.argv[2]))' \
+            "$RUNNER_TEMP/mel-hear-025-report.json" \
+            research/mel-hear-025-transfer-bench/fixtures/demo-score-report-synthetic-proxy-v0.1.json
+      - name: Validate committed JSON syntax
+        shell: bash
+        run: |
+          set -euo pipefail
+          find research/mel-hear-025-transfer-bench -type f -name '*.json' \
+            | while read -r file; do python -m json.tool "$file" >/dev/null; done

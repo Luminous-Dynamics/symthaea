@@ -1,0 +1,95 @@
+{
+  "by_pathway": {
+    "estimated_stem": {
+      "ambiguity_abstention_rate": 1.0,
+      "ambiguous_or_not_estimable_cases": 1,
+      "confidence_evaluated_cases": 3,
+      "coverage": 1.0,
+      "decided_known_cases": 3,
+      "decision_confidence_brier": 0.32676666666666665,
+      "decision_confidence_ece_10_bins": 0.32333333333333325,
+      "event_interval_f1": 0.8,
+      "event_interval_precision": 1.0,
+      "event_interval_recall": 0.6666666666666666,
+      "exact_occurrence_count_cases": 2,
+      "false_unique_on_ambiguous_or_not_estimable": 0,
+      "high_confidence_false_unique_at_0_90": 0,
+      "known_cases": 3,
+      "mean_matched_interval_iou": 1.0,
+      "selective_risk": 0.3333333333333333
+    },
+    "mixture": {
+      "ambiguity_abstention_rate": 1.0,
+      "ambiguous_or_not_estimable_cases": 2,
+      "confidence_evaluated_cases": 2,
+      "coverage": 1.0,
+      "decided_known_cases": 2,
+      "decision_confidence_brier": 0.00010000000000000018,
+      "decision_confidence_ece_10_bins": 0.010000000000000009,
+      "event_interval_f1": 1.0,
+      "event_interval_precision": 1.0,
+      "event_interval_recall": 1.0,
+      "exact_occurrence_count_cases": 2,
+      "false_unique_on_ambiguous_or_not_estimable": 0,
+      "high_confidence_false_unique_at_0_90": 0,
+      "known_cases": 2,
+      "mean_matched_interval_iou": 1.0,
+      "selective_risk": 0.0
+    },
+    "oracle_stem": {
+      "ambiguity_abstention_rate": null,
+      "ambiguous_or_not_estimable_cases": 0,
+      "confidence_evaluated_cases": 4,
+      "coverage": 1.0,
+      "decided_known_cases": 4,
+      "decision_confidence_brier": 0.00010000000000000018,
+      "decision_confidence_ece_10_bins": 0.010000000000000009,
+      "event_interval_f1": 1.0,
+      "event_interval_precision": 1.0,
+      "event_interval_recall": 1.0,
+      "exact_occurrence_count_cases": 4,
+      "false_unique_on_ambiguous_or_not_estimable": 0,
+      "high_confidence_false_unique_at_0_90": 0,
+      "known_cases": 4,
+      "mean_matched_interval_iou": 1.0,
+      "selective_risk": 0.0
+    }
+  },
+  "claim_boundary": "Synthetic benchmark execution only. The estimated-stem path consists of controlled failure-injection proxies, not neural separator outputs. A passing score does not establish real-audio generalization, source authenticity, human perceptual quality, or superiority over an external system.",
+  "estimated_stem_provenance_kinds": ["synthetic_failure_injection_proxy"],
+  "iou_threshold": 0.5,
+  "manifest_sha256": "9ff5f72b27364d5de2ccebcb157e8bbd6dc5f38f6a384d8d1d15b1e96bced635",
+  "schema_version": "mel-hear-025-score-report-v0.1",
+  "separator_signal_metrics": {
+    "estimated_stem_si_sdr_db_by_case": {
+      "MEL025-001": 14.963820189127246,
+      "MEL025-002": null,
+      "MEL025-003": -1.9473012457495862,
+      "MEL025-004": 83.65630520190254
+    },
+    "mean_si_sdr_db_over_non_silent_targets": 32.2242747150934,
+    "valid_si_sdr_cases": 3,
+    "warning": "SI-SDR is a waveform reconstruction metric; it does not establish source identity or musical-claim correctness."
+  },
+  "system_id": "4444444444444444444444444444444444444444444444444444444444444444",
+  "transfer_penalty_vs_oracle": {
+    "estimated_stem": {
+      "candidate_errors_on_jointly_decided": 1,
+      "interpretation": "positive means worse than oracle on the same jointly decided cases; None means not estimable",
+      "joint_decision_coverage": 1.0,
+      "jointly_decided_cases": 3,
+      "matched_known_cases": 3,
+      "oracle_errors_on_jointly_decided": 0,
+      "paired_selective_risk_delta_vs_oracle": 0.3333333333333333
+    },
+    "mixture": {
+      "candidate_errors_on_jointly_decided": 0,
+      "interpretation": "positive means worse than oracle on the same jointly decided cases; None means not estimable",
+      "joint_decision_coverage": 1.0,
+      "jointly_decided_cases": 2,
+      "matched_known_cases": 2,
+      "oracle_errors_on_jointly_decided": 0,
+      "paired_selective_risk_delta_vs_oracle": 0.0
+    }
+  }
+}
