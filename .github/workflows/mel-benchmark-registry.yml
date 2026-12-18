@@ -37,7 +37,7 @@ jobs:
         uses: dtolnay/rust-toolchain@1.96.0
         with:
           components: rustfmt
-      - name: Stage standalone registry crate outside root workspace
+      - name: Stage the exact production registry module
         shell: bash
         run: |
           set -euo pipefail
@@ -45,20 +45,20 @@ jobs:
           mkdir -p "$staged/src" "$staged/examples" "$staged/fixtures"
           cp tools/mel-benchmark-registry-harness/Cargo.toml "$staged/Cargo.toml"
           cp tools/mel-benchmark-registry-harness/src/lib.rs "$staged/src/lib.rs"
-          cp tools/mel-benchmark-registry-harness/src/benchmark_registry.rs "$staged/src/benchmark_registry.rs"
+          cp crates/domains/symthaea-muse/src/benchmark_registry.rs "$staged/src/benchmark_registry.rs"
           cp tools/mel-benchmark-registry-harness/examples/profile_check.rs "$staged/examples/profile_check.rs"
           cp tools/mel-benchmark-registry-harness/fixtures/internal-synthetic-profile-v1.json "$staged/fixtures/internal-synthetic-profile-v1.json"
           cp tools/mel-benchmark-registry-harness/fixtures/internal-synthetic-run-v1.json "$staged/fixtures/internal-synthetic-run-v1.json"
           cp tools/mel-benchmark-registry-harness/fixtures/catalog-v1.json "$staged/fixtures/catalog-v1.json"
           echo "MEL_BENCHMARK_REGISTRY_MANIFEST=$staged/Cargo.toml" >> "$GITHUB_ENV"
           echo "MEL_BENCHMARK_REGISTRY_DIR=$staged" >> "$GITHUB_ENV"
-      - name: Format isolated registry crate
+      - name: Format exact-source registry crate
         run: cargo +1.96.0 fmt --check --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST"
       - name: Resolve and lock standalone dependencies
         run: cargo +1.96.0 generate-lockfile --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST"
-      - name: Test exact benchmark registry module
+      - name: Test exact production source
         run: cargo +1.96.0 test --locked --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST"
-      - name: Validate the committed profile and comparator catalog
+      - name: Validate profile, run and comparator catalog
         run: cargo +1.96.0 run --locked --manifest-path "$MEL_BENCHMARK_REGISTRY_MANIFEST" --example profile_check
       - name: Record source and lock identities
         shell: bash
