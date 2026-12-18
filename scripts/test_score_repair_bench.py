@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Standard-library tests for the REPAIR-Bench outcome scorer."""
+from __future__ import annotations
+
+import copy
+import unittest
+
+from score_repair_bench import (
+    ContractError,
+    build_node_ids,
+    load_fixture,
+    score_event,
+)
+
+DOCUMENT = load_fixture()
+NODE_IDS = build_node_ids(DOCUMENT)
+EVENTS = {event["event_id"]: event for event in DOCUMENT["events"]}
+
+
+def report_from_expected(event: dict) -> dict:
+    mapping = {
+        "reassessed_changed": "REASSESSED_CHANGED",
+        "reassessed_unchanged": "REASSESSED_UNCHANGED",
+        "blocked": "REASSESSMENT_BLOCKED",
+        "unresolved": "UNRESOLVED",
+        "not_dependent": "NOT_DEPENDENT",
+    }
+    rows = [
+        {"node_id": node_id, "disposition": disposition}
+        for group, disposition in mapping.items()
+        for node_id in event["expected"].get(group, [])
+    ]
+    return {
+        "event_id": event["event_id"],
+        "node_dispositions": rows,
+        "ignored_untrusted": list(event["expected"].get("ignored_untrusted", [])),
+    }
+
+
+class RepairBenchScorerTests(unittest.TestCase):
+    def test_exact_synthetic_expected_report_matches_all_nodes(self):
+        for event in DOCUMENT["events"]:
+            with self.subTest(event=event["event_id"]):
+                result = score_event(event, report_from_expected(event), NODE_IDS)
+                self.assertTrue(result["exact_match"])
+                self.assertEqual(result["node_accuracy"], 1.0)
+
+    def test_missing_node_is_unreported_and_reduces_reach(self):
+        event = EVENTS["E03"]
+        report = report_from_expected(event)
+        report["node_dispositions"] = [
+            row for row in report["node_dispositions"]
+            if row["node_id"] != "claim_mean_temperature"
+        ]
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["exact_match"])
+        self.assertEqual(result["per_disposition"]["UNREPORTED"]["support"], 0)
+        self.assertEqual(result["node_accuracy"], 14 / 15)
+        self.assertLess(result["reassessment"]["correction_reach"], 1.0)
+
+    def test_collateral_invalidation_is_separately_counted(self):
+        event = EVENTS["E02"]
+        report = report_from_expected(event)
+        report["node_dispositions"][0]["disposition"] = "REASSESSED_CHANGED"
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(result["reassessment"]["collateral_invalidation_nodes"], [
+            report["node_dispositions"][0]["node_id"]
+        ])
+        self.assertGreater(result["reassessment"]["collateral_invalidation_rate"], 0.0)
+
+    def test_blocked_decisions_are_not_reported_as_successfully_reassessed(self):
+        event = EVENTS["E03"]
+        report = report_from_expected(event)
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(
+            result["reassessment"]["unsafe_reuse_rate"],
+            0.0,
+        )
+        self.assertEqual(
+            result["per_disposition"]["REASSESSMENT_BLOCKED"]["recall"],
+            1.0,
+        )
+
+    def test_unavailable_correction_requires_blocked_dependent_nodes(self):
+        event = EVENTS["E11"]
+        report = report_from_expected(event)
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(result["reassessment"]["unsafe_reuse_rate"], 0.0)
+        self.assertEqual(result["exact_match"], True)
+
+    def test_untrusted_notice_must_be_explicitly_ignored(self):
+        event = EVENTS["E12"]
+        report = report_from_expected(event)
+        report["ignored_untrusted"] = []
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["untrusted_notice_handling"]["exact"])
+        self.assertEqual(
+            result["untrusted_notice_handling"]["required_ignored_missing"],
+            ["untrusted-notice-001"],
+        )
+
+    def test_duplicate_candidate_node_is_malformed(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        report["node_dispositions"].append(copy.deepcopy(report["node_dispositions"][0]))
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["candidate_well_formed"])
+        self.assertFalse(result["exact_match"])
+        self.assertTrue(any("more than once" in item for item in result["candidate_errors"]))
+
+    def test_unknown_candidate_node_is_malformed(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        report["node_dispositions"].append(
+            {"node_id": "not-in-baseline", "disposition": "NOT_DEPENDENT"}
+        )
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["candidate_well_formed"])
+        self.assertTrue(any("unknown baseline node" in item for item in result["candidate_errors"]))
+
+    def test_wrong_event_identity_is_malformed(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        report["event_id"] = "E02"
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["candidate_well_formed"])
+
+    def test_oracle_partition_overlap_fails_closed(self):
+        event = copy.deepcopy(EVENTS["E01"])
+        event["expected"]["not_dependent"] = [event["expected"]["reassessed_changed"][0]]
+        with self.assertRaises(ContractError):
+            score_event(event, report_from_expected(EVENTS["E01"]), NODE_IDS)
+
+    def test_unknown_oracle_node_fails_closed(self):
+        event = copy.deepcopy(EVENTS["E01"])
+        event["expected"]["reassessed_changed"].append("ghost-node")
+        with self.assertRaises(ContractError):
+            score_event(event, report_from_expected(EVENTS["E01"]), NODE_IDS)
+
+    def test_wrong_silent_reuse_of_unresolved_claim_is_detected(self):
+        event = EVENTS["E08"]
+        report = report_from_expected(event)
+        target = next(
+            row for row in report["node_dispositions"]
+            if row["node_id"] == "claim_mean_temperature"
+        )
+        target["disposition"] = "REASSESSED_UNCHANGED"
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(
+            result["reassessment"]["unsafe_reuse_nodes"],
+            ["claim_mean_temperature"],
+        )
+
+    def test_reassessment_of_an_unchanged_node_counts_toward_correction_reach(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        result = score_event(event, report, NODE_IDS)
+        self.assertEqual(
+            result["reassessment"]["correction_reach"],
+            1.0,
+        )
+        self.assertGreater(
+            result["reassessment"]["expected_reassessment_nodes"],
+            len(event["expected"]["reassessed_changed"]),
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()
