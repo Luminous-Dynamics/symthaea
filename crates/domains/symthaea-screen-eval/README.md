@@ -9,6 +9,7 @@ This crate scores recorded benchmark traces. It deliberately does not capture sc
 - Event precision, recall and F1 with undefined denominators preserved as Option.
 - Brier score, equal-width expected calibration error, and selective accuracy/coverage.
 - Nearest-rank latency percentiles (including p95).
+- Active-perception information gain per second and per MiB, including negative information gain and total model-call count.
 - Full observation-identity provenance matching: source, source epoch, sequence, capture time and content digest.
 - Unauthorized attempts/executions and independently verified action postconditions.
 - Task coverage, exact completion, and intermediate checkpoint completion, with skipped tasks reported separately.
