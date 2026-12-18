@@ -58,6 +58,7 @@ python3 scripts/verify_risk_budgeted_frame_selection.py
 python3 scripts/verify_typed_certificate_composition.py
 python3 scripts/verify_exact_tv_receipts.py
 python3 scripts/verify_weissman_tv_receipt.py
+python3 scripts/verify_reachable_source_manifest.py
 python3 scripts/risk_budgeted_frame_selection.py
 python3 scripts/synthetic_switching_frames.py
 python3 scripts/piecewise_stationary_frame_bandits.py
@@ -99,6 +100,7 @@ Use the exact rational color-chain example in the 2026 *Trace Logic and Theory o
 - [RISK_BUDGETED_FRAME_PLANNING.md](RISK_BUDGETED_FRAME_PLANNING.md): chance-constrained frame/operator selection using composable TV-error and compute budgets.
 - [TYPED_CERTIFICATE_COMPOSITION.md](TYPED_CERTIFICATE_COMPOSITION.md): fail-closed typed law/certificate-chain checks for stochastic handoff composition.
 - [RECEIPT_VERIFICATION.md](RECEIPT_VERIFICATION.md): exact finite-kernel TV receipts and family-wise finite-sample confidence receipts.
+- [REACHABLE_SOURCE_MANIFEST.md](REACHABLE_SOURCE_MANIFEST.md): derives complete source-state scopes from finite-kernel positive-probability reachability.
 - [CLOSED_LOOP_FRAME_CONTROL.md](CLOSED_LOOP_FRAME_CONTROL.md): controller-conditioned handoff, competence-gap attribution, and backward reachability.
 - [HANDOFF_SEMANTICS.md](HANDOFF_SEMANTICS.md): first-hit handoff probability, duration, and time-resolved censored distribution.
 - [HANDOFF_COMPOSITION.md](HANDOFF_COMPOSITION.md): sequential handoff composition theorem and error-budget contract.
