@@ -595,3 +595,22 @@ phase must take the same controller and candidate waypoints into OGBench and
 a held-out layout/controller suite, and compare point prediction, ExAbs-AM/PETAL,
 Te-LAWM, ERQDP, conventional robust MDPs and RTL. Use paired seeds, matched
 sample/interaction budgets, and independently powered confidence intervals.
+
+## 20. Certificate validity-domain and context-change testing
+
+Every handoff certificate must bind the environment configuration digest, data
+epoch, calibration dataset digest, controller digest, state schema, target set
+and raw-time clock. Required negative controls change one field at a time and
+prove stale operator-pair receipts are rejected.
+
+Separately stress the runtime validity monitor with gradual and abrupt changes
+that preserve the nominal schema but alter transition probabilities. Report:
+- detection delay and false-alarm rate;
+- missed-drift rate at TV shifts 0.01, 0.025, 0.05 and 0.10;
+- recovery/revalidation compute and time;
+- task success while the monitor is active; and
+- behavior under unseen drift types.
+
+A context hash is not a drift detector. It only prevents cross-context reuse
+when the runtime context identity is trustworthy. Do not claim within-epoch
+stationarity from a matching digest.
