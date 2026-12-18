@@ -100,6 +100,22 @@
     "Null, adverse and failed outcomes must be retained.",
     "The study must report divergent quality, convergent quality, taste, agency, diversity, transfer and resource use separately.",
     "Final sample size must be justified by blinded pilot variance and prospective power simulation.",
-    "Cross-repository source heads are public default-branch snapshots recorded on 2026-12-18; re-resolve exact heads before implementation or preregistration."
-  ]
+    "Cross-repository source heads are public default-branch snapshots recorded on 2026-12-18; re-resolve exact heads before implementation or preregistration.",
+    "Primary confirmatory contrast is LCI versus THINK_FIRST_AI; secondary contrasts require a preregistered multiplicity strategy.",
+    "The 0.10-SD diversity margin is not a powered efficacy claim; no diversity non-inferiority claim unless separately powered."
+  ],
+  "primary_contrast": "LCI_vs_THINK_FIRST_AI",
+  "secondary_contrasts": [
+    "THINK_FIRST_AI_vs_OPEN_AI",
+    "LCI_vs_OPEN_AI",
+    "LCI_vs_HUMAN_ONLY"
+  ],
+  "power_design": {
+    "primary_effect_size_sd": 0.2,
+    "target_power": 0.9,
+    "primary_alpha_two_sided": 0.05,
+    "candidate_diversity_noninferiority_margin_sd": 0.1,
+    "diversity_noninferiority_formal_claim_requires_separate_power": true,
+    "final_sample_size_status": "not_calculated_requires_blinded_pilot_variance_and_prospective_simulation"
+  }
 }
