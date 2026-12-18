@@ -89,7 +89,7 @@ def convert(obj):
         source=frontier.pop()
         for dst in adjacency[source]:
             if dst not in closure: closure.add(dst); frontier.append(dst)
-    reachable=sorted(closure); sh=reach.source_scope_digest(reachable)
+    reachable=sorted(closure); sh=reach.scope_digest(reachable)
     raw_manifest=canonical(manifest); manifest_sha=hashlib.sha256(raw_manifest).hexdigest()
     checked=reach.verify(manifest,raw_manifest,manifest_sha,kh,sh,declared=reachable)
     target_set_digest=hashlib.sha256(
