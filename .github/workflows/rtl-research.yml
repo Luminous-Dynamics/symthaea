@@ -136,6 +136,18 @@ jobs:
           name: rtl-occupancy-weighted-tv-results
           path: /tmp/rtl-occupancy-weighted-tv.json
 
+      - name: Self-test rare-branch occupancy decision benchmark
+        run: python research/recursive-trace-lab/scripts/rare_branch_occupancy_decision_benchmark.py --self-test
+
+      - name: Run rare-branch occupancy decision benchmark
+        run: python research/recursive-trace-lab/scripts/rare_branch_occupancy_decision_benchmark.py --replicates 300 --out /tmp/rtl-rare-branch-occupancy-results.json
+
+      - name: Upload rare-branch occupancy decision results
+        uses: actions/upload-artifact@v4
+        with:
+          name: rtl-rare-branch-occupancy-results
+          path: /tmp/rtl-rare-branch-occupancy-results.json
+
       - name: Self-test decision-value assurance benchmark
         run: python research/recursive-trace-lab/scripts/decision_value_assurance_benchmark.py --self-test
 
