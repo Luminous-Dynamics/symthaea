@@ -687,6 +687,9 @@ impl ReadOnlySkillRuntime {
                             | std::io::ErrorKind::InvalidInput
                             | std::io::ErrorKind::InvalidData
                             | std::io::ErrorKind::Unsupported
+                            | std::io::ErrorKind::FilesystemLoop
+                            | std::io::ErrorKind::CrossesDevices
+                            | std::io::ErrorKind::WouldBlock
                     );
                     let step_receipt = if rejected {
                         rejected_step(step_index, "read_file", path, &action, message.clone())
