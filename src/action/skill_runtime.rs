@@ -681,16 +681,7 @@ impl ReadOnlySkillRuntime {
                 Ok(file) => file,
                 Err(error) => {
                     let message = error.to_string();
-                    let rejected = matches!(
-                        error.kind(),
-                        std::io::ErrorKind::PermissionDenied
-                            | std::io::ErrorKind::InvalidInput
-                            | std::io::ErrorKind::InvalidData
-                            | std::io::ErrorKind::Unsupported
-                            | std::io::ErrorKind::FilesystemLoop
-                            | std::io::ErrorKind::CrossesDevices
-                            | std::io::ErrorKind::WouldBlock
-                    );
+                    let rejected = is_read_policy_rejection(&error);
                     let step_receipt = if rejected {
                         rejected_step(step_index, "read_file", path, &action, message.clone())
                     } else {
@@ -711,12 +702,7 @@ impl ReadOnlySkillRuntime {
                 Ok(bytes) => bytes,
                 Err(error) => {
                     let message = error.to_string();
-                    let rejected = matches!(
-                        error.kind(),
-                        std::io::ErrorKind::InvalidData
-                            | std::io::ErrorKind::InvalidInput
-                            | std::io::ErrorKind::Unsupported
-                    );
+                    let rejected = is_read_policy_rejection(&error);
                     let step_receipt = if rejected {
                         rejected_step(step_index, "read_file", path, &action, message.clone())
                     } else {
@@ -801,6 +787,37 @@ fn validate_verified_claims(
     }
     Ok(())
 }
+/// Classify path-resolution and configured-budget errors as policy rejection.
+///
+/// Linux exposes some resolver denials (notably ELOOP and EXDEV) through raw
+/// errno rather than a stable std::io::ErrorKind. Keep those mappings local
+/// to the Linux implementation instead of depending on nightly ErrorKind APIs.
+fn is_read_policy_rejection(error: &std::io::Error) -> bool {
+    if matches!(
+        error.kind(),
+        std::io::ErrorKind::PermissionDenied
+            | std::io::ErrorKind::InvalidInput
+            | std::io::ErrorKind::InvalidData
+            | std::io::ErrorKind::Unsupported
+            | std::io::ErrorKind::CrossesDevices
+            | std::io::ErrorKind::WouldBlock
+    ) {
+        return true;
+    }
+
+    #[cfg(target_os = "linux")]
+    if let Some(code) = error.raw_os_error() {
+        return code == libc::ELOOP
+            || code == libc::EXDEV
+            || code == libc::EAGAIN
+            || code == libc::ENOSYS
+            || code == libc::EACCES
+            || code == libc::EPERM;
+    }
+
+    false
+}
+
 /// Read no more than max_bytes + 1 bytes from an already-open regular file.
 ///
 /// The extra byte distinguishes an exactly-at-limit file from an oversized
