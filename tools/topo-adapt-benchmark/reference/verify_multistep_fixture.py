@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Any
 
 SCHEMA = "topo_adapt_multistep_decentralized_known_answers_v0_1"
-ALLOWED_DELIVERY = {"delivered", "dropped", "delayed", "duplicated", "reordered", "stale"}
+ALLOWED_DELIVERY = {"delivered", "dropped", "delayed", "stale"}
 
 
 class FixtureError(ValueError):
@@ -186,6 +186,100 @@ def evaluate_protocol(fixture: dict[str, Any], protocol: dict[str, Any]) -> dict
     }
 
 
+
+def synthesize_protocol(fixture: dict[str, Any], protocol: dict[str, Any]) -> dict[str, Any]:
+    """Exhaustively synthesize the bounded two-agent/two-stage policy class.
+
+    The search is restricted to sender A, one declared message template per
+    stage-1 local history, and deterministic local-history policy tables.
+    Every candidate is admitted only by evaluate_protocol(), the separate
+    fixed-policy universal-trace verifier above. This is a tiny-game reference,
+    not a general Dec-POMDP planner or runtime controller.
+    """
+    allowed_message_ids = protocol.get("allowed_message_ids", [])
+    messages = {message["id"]: message for message in fixture["message_templates"]}
+    _require(set(allowed_message_ids).issubset(messages), "synthesis_uses_unknown_message")
+    _require(len(allowed_message_ids) <= 1,
+             "v0.1_synthesis_supports_at_most_one_message_template")
+    for message_id in allowed_message_ids:
+        message = messages[message_id]
+        _require(message["sender"] == "A" and message["recipient"] == "B"
+                 and message["stage"] == 1,
+                 f"unsupported_synthesis_message_route:{message_id}")
+
+    worlds = fixture["worlds"]
+    agents = {agent["id"]: agent for agent in fixture["agents"]}
+    a0_histories = sorted({world["stage0_histories"]["A"] for world in worlds})
+    b0_histories = sorted({world["stage0_histories"]["B"] for world in worlds})
+    a1_histories = sorted({world["stage1_histories"]["A"] for world in worlds})
+    b1_bases = sorted({world["stage1_histories"]["B"] for world in worlds})
+
+    possible_payloads = sorted({
+        payload
+        for message_id in allowed_message_ids
+        for payload in messages[message_id]["payload_by_sender_local_history"].values()
+    })
+    b1_histories = sorted({
+        f"{base}/received:{payload}"
+        for base in b1_bases
+        for payload in ["none", *possible_payloads]
+    })
+
+    a0_actions = agents["A"]["actions_by_stage"]["0"]
+    b0_actions = agents["B"]["actions_by_stage"]["0"]
+    a1_actions = agents["A"]["actions_by_stage"]["1"]
+    b1_actions = agents["B"]["actions_by_stage"]["1"]
+    message_choices = [None, *allowed_message_ids]
+    candidate_cap = int(protocol.get("synthesis_candidate_cap", 5000))
+    _require(candidate_cap > 0, "synthesis_candidate_cap_must_be_positive")
+    examined = 0
+
+    for a0_values in product(a0_actions, repeat=len(a0_histories)):
+        a0_table = dict(zip(a0_histories, a0_values))
+        for b0_values in product(b0_actions, repeat=len(b0_histories)):
+            b0_table = dict(zip(b0_histories, b0_values))
+            for a1_values in product(a1_actions, repeat=len(a1_histories)):
+                a1_table = dict(zip(a1_histories, a1_values))
+                for message_values in product(message_choices, repeat=len(a1_histories)):
+                    message_table = dict(zip(a1_histories, message_values))
+                    for b1_values in product(b1_actions, repeat=len(b1_histories)):
+                        b1_table = dict(zip(b1_histories, b1_values))
+                        if examined >= candidate_cap:
+                            return {
+                                "search_complete": False,
+                                "robust_viable": False,
+                                "disposition": "UNKNOWN_CAP_EXHAUSTED",
+                                "candidates_examined": examined,
+                            }
+                        examined += 1
+                        candidate = dict(protocol)
+                        candidate["local_policy"] = {
+                            "A": {
+                                "action_by_history": {**a0_table, **a1_table},
+                                "message_by_history": message_table,
+                            },
+                            "B": {
+                                "action_by_history": {**b0_table, **b1_table},
+                            },
+                        }
+                        result = evaluate_protocol(fixture, candidate)
+                        if result.get("policy_input_valid") and result.get("robust_viable"):
+                            return {
+                                "search_complete": True,
+                                "robust_viable": True,
+                                "disposition": "VERIFIED_WITNESS_FOUND",
+                                "candidates_examined": examined,
+                                "witness": candidate["local_policy"],
+                                "verification": result,
+                            }
+
+    return {
+        "search_complete": True,
+        "robust_viable": False,
+        "disposition": "NO_POLICY_IN_DECLARED_CLASS",
+        "candidates_examined": examined,
+    }
+
 def verify_document(document: dict[str, Any]) -> list[dict[str, Any]]:
     _require(document.get("schema_version") == SCHEMA, "unsupported_schema_version")
     results: list[dict[str, Any]] = []
@@ -196,12 +290,23 @@ def verify_document(document: dict[str, Any]) -> list[dict[str, Any]]:
             actual = evaluate_protocol(fixture, protocol)
             expected = protocol["expected"]
             for field, expected_value in expected.items():
+                if field == "synthesis_expected_robust_viable":
+                    continue
                 _require(actual.get(field) == expected_value,
                          f"known_answer_mismatch:{fixture['id']}:{protocol['id']}:{field}:"
                          f"expected={expected_value!r}:actual={actual.get(field)!r}")
+            synthesis_result = None
+            if "synthesis_expected_robust_viable" in expected:
+                synthesis_result = synthesize_protocol(fixture, protocol)
+                _require(synthesis_result["search_complete"],
+                         f"synthesis_cap_exhausted:{fixture['id']}:{protocol['id']}")
+                _require(synthesis_result["robust_viable"] == expected["synthesis_expected_robust_viable"],
+                         f"synthesis_known_answer_mismatch:{fixture['id']}:{protocol['id']}")
             results.append({"fixture": fixture["id"], "protocol": protocol["id"],
                             "expected_viable": expected["robust_viable"],
                             "actual_viable": actual["robust_viable"],
+                            "synthesized_viable": (synthesis_result["robust_viable"] if synthesis_result else None),
+                            "synthesis_candidates_examined": (synthesis_result["candidates_examined"] if synthesis_result else None),
                             "policy_input_valid": actual["policy_input_valid"],
                             "match": True})
     return results
