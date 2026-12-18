@@ -614,3 +614,23 @@ that preserve the nominal schema but alter transition probabilities. Report:
 A context hash is not a drift detector. It only prevents cross-context reuse
 when the runtime context identity is trustworthy. Do not claim within-epoch
 stationarity from a matching digest.
+
+## 21. Repeated calibration and optional stopping
+
+Add \`scripts/verify_anytime_epoch_confidence.py\` and
+\`ANYTIME_CONFIDENCE_EPOCHS.md\`. The exact binomial fixture compares 100
+independent calibration epochs under the null event probability 0.5, 50
+samples per epoch, a nine-row candidate family and family alpha 0.05.
+
+Compare nominal fixed-time Weissman receipts reused at every epoch with a
+valid summable alpha-spending allocation
+\`alpha_t = alpha * 6 / (pi^2 * t^2)\`. Require the probability of any
+false acceptance across epochs to remain below the total alpha under the
+assumed independent categorical cohort model.
+
+Do not describe this basic alpha-spending union bound as a new theorem or
+SOTA confidence sequence. The confirmatory baseline must include MDP-specific
+online statistical model-checking confidence sequences (Kueffner et al. 2026),
+betting-based confidence sets for categorical probability vectors (Ryu &
+Wornell 2024), and robust anytime MDP learning. Compare set width, samples to
+decision, update cost, coverage and downstream task decisions.
