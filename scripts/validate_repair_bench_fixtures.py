@@ -41,6 +41,8 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
         ("analysis_nodes", "analysis"),
         ("claims", "claim"),
         ("decisions", "decision"),
+        ("method_nodes", "method"),
+        ("parser_nodes", "parser"),
     ):
         for item in baseline[collection]:
             node_id = item["id"]
@@ -71,7 +73,9 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
         if target in incoming:
             incoming[target].add(source)
 
-    def require_declared_inputs(collection: str, field: str) -> None:
+    def require_declared_inputs(
+        collection: str, field: str, extra_field: str | None = None
+    ) -> None:
         for item in baseline[collection]:
             node_id = item["id"]
             declared = item.get(field)
@@ -80,6 +84,13 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
                 and all(isinstance(value, str) and value for value in declared),
                 f"{node_id}.{field} must be a list of non-empty node IDs",
             )
+            if extra_field is not None:
+                extra = item.get(extra_field)
+                require(
+                    isinstance(extra, str) and extra,
+                    f"{node_id}.{extra_field} must be a non-empty node ID",
+                )
+                declared = [*declared, extra]
             require(
                 len(declared) == len(set(declared)),
                 f"{node_id}.{field} contains duplicate IDs",
@@ -99,11 +110,15 @@ def validate_graph_contract(baseline: dict[str, Any]) -> None:
         node_id = observation["id"]
         artifact_id = observation.get("artifact_id")
         require(
-            artifact_id in artifacts and incoming[node_id] == {artifact_id},
-            f"{node_id} incoming artifact edge differs from artifact_id",
+            artifact_id in artifacts
+            and incoming[node_id] == (
+                {artifact_id}
+                | ({observation["parser_id"]} if observation.get("parser_id") else set())
+            ),
+            f"{node_id} incoming artifact/parser edges differ from declared identities",
         )
 
-    require_declared_inputs("analysis_nodes", "input_observations")
+    require_declared_inputs("analysis_nodes", "input_observations", "method_id")
     require_declared_inputs("claims", "depends_on")
     require_declared_inputs("decisions", "depends_on")
 
@@ -144,6 +159,8 @@ def validate() -> None:
         ("analysis_nodes", "analysis"),
         ("claims", "claim"),
         ("decisions", "decision"),
+        ("method_nodes", "method"),
+        ("parser_nodes", "parser"),
     ):
         for item in baseline[collection]:
             require(item["id"] not in nodes, f"duplicate graph node {item['id']}")
@@ -152,7 +169,9 @@ def validate() -> None:
         (sum(v == "observation" for v in nodes.values()),
          sum(v == "analysis" for v in nodes.values()),
          sum(v == "claim" for v in nodes.values()),
-         sum(v == "decision" for v in nodes.values())) == (7, 2, 4, 2),
+         sum(v == "decision" for v in nodes.values()),
+         sum(v == "method" for v in nodes.values()),
+         sum(v == "parser" for v in nodes.values())) == (7, 2, 4, 2, 3, 1),
         "baseline graph cardinalities differ from the declared first-slice fixture",
     )
 
@@ -207,8 +226,15 @@ def validate() -> None:
     protocol = json.loads(artifacts["artifact:protocol.json"]["raw_bytes_utf8"])
     require(protocol["threshold_C"] == 20.0 and protocol["comparison_rule"] == "at_or_above",
             "baseline protocol target changed")
-    require(baseline["method"]["comparison_implementation"] == "strict_greater_than",
-            "fixture must preserve the declared comparator defect")
+    comparator = next(
+        item for item in baseline["method_nodes"]
+        if item["id"] == "threshold-comparator"
+    )
+    require(
+        comparator["implementation"] == "strict_greater_than"
+        and comparator["declared_rule"] == "at_or_above",
+        "fixture must preserve the declared comparator defect",
+    )
     require(not (mean > protocol["threshold_C"]), "baseline strict-comparator control should be false")
 
     events = document["events"]
@@ -267,14 +293,23 @@ def validate() -> None:
     require(mean > threshold, "E04 threshold correction should change the threshold claim")
 
     e05 = next(event for event in events if event["event_id"] == "E05")
-    require(e05["mutation"]["new_decimal_policy"] == "preserve_decimal_lexeme",
-            "E05 parser correction policy mismatch")
+    parser = next(item for item in baseline["parser_nodes"] if item["id"] == "delimited-parser")
+    require(
+        e05["mutation"]["parser_id"] == parser["id"]
+        and e05["mutation"]["old_version"] == parser["version"]
+        and e05["mutation"]["new_decimal_policy"] == "preserve_decimal_lexeme",
+        "E05 parser correction identity/policy mismatch",
+    )
     exact_mean = (21.5 + 19.0) / 2
     require(exact_mean > protocol["threshold_C"], "E05 should cross the baseline threshold")
 
     e06 = next(event for event in events if event["event_id"] == "E06")
-    require(e06["mutation"]["new_comparison_implementation"] == "greater_than_or_equal",
-            "E06 comparator correction mismatch")
+    require(
+        e06["mutation"]["method_id"] == comparator["id"]
+        and e06["mutation"]["old_version"] == comparator["version"]
+        and e06["mutation"]["new_comparison_implementation"] == "greater_than_or_equal",
+        "E06 comparator correction identity/implementation mismatch",
+    )
     require(mean >= protocol["threshold_C"], "E06 should make the baseline threshold claim true")
 
     e07 = next(event for event in events if event["event_id"] == "E07")
@@ -283,7 +318,7 @@ def validate() -> None:
     require(scoped_mean == 19.0 and scoped_mean < protocol["threshold_C"],
             "E07 scope correction should change the mean but leave the threshold result false")
 
-    print("REPAIR-Bench fixture: 2 raw artifact hashes, 7 source locators, 15 graph nodes and 12 events passed consistency checks")
+    print("REPAIR-Bench fixture: 2 raw artifacts, 7 source locators, 19 typed graph nodes and 12 events passed consistency checks")
     print("This validates fixture consistency only; expected transitions still require independent review.")
 
 
