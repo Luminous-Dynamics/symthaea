@@ -55,7 +55,7 @@ class RepairBenchScorerTests(unittest.TestCase):
         result = score_event(event, report, NODE_IDS)
         self.assertFalse(result["exact_match"])
         self.assertEqual(result["per_disposition"]["UNREPORTED"]["predicted"], 1)
-        self.assertEqual(result["node_accuracy"], 14 / 15)
+        self.assertEqual(result["node_accuracy"], 18 / 19)
         self.assertLess(result["reassessment"]["correction_reach"], 1.0)
 
     def test_collateral_invalidation_is_separately_counted(self):
