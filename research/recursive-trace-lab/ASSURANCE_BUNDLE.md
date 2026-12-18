@@ -12,7 +12,7 @@ The derived source-scope digest is propagated into both receipt checks. The oper
 
 ## Local self-test
 
-Run `python3 scripts/verify_assurance_bundle.py`. The positive fixture passes the complete chain: kernel support BFS → exact TV receipt → statistical confidence receipt, with the derived model digest, controller digest/semantics, state schema, target set and clock identity bound into the bundle. Fifteen negative controls reject stale bundle identity, omitted reachable state, receipt scope/pair mismatch, unsupported sampling, candidate-family mismatch, model/controller/target provenance mismatch, missing provenance/evidence, and forged pair digest or clock contract.
+Run `python3 scripts/verify_assurance_bundle.py`. The positive fixture passes the complete chain: kernel support BFS → exact TV receipt → statistical confidence receipt, with the derived model digest, controller digest/semantics, state schema, target set and clock identity bound into the bundle. Seventeen negative controls reject stale bundle identity, omitted reachable state, receipt scope/pair mismatch, unsupported sampling, candidate-family mismatch, model/controller/target provenance mismatch, missing provenance/evidence, and forged pair digest or clock contract.
 
 ## What is still not proven
 
