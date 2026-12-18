@@ -26,7 +26,7 @@ Reviewed source snapshot:
 
 ### 18 December implementation update
 
-Current code snapshot at this documentation update: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d8dea50547ce0130725a9bd8555bfe2a93629ad0` (environment-manifest receipt binding), `600f33fe4270ff7d429341bdace9f319ab0bce89` (manifest-drift test), `194dac38938fd18b588252bef9e83a356c3a16d9` (opened-object receipt fields), `400bdb49fabffcacf00a39ab0368106f62636495` (descriptor identity attachment), and `dc7a159707d7f592de9af45c3d25b7892d9219f2` (grant-prefix/principal bounds).
+Current implementation snapshots: `36592d879f5e8906558a9b68e98e937f3b3cca94` (action boundary and safe session IDs), `d8dea50547ce0130725a9bd8555bfe2a93629ad0` (environment-manifest receipt binding), `600f33fe4270ff7d429341bdace9f319ab0bce89` (manifest-drift test), `194dac38938fd18b588252bef9e83a356c3a16d9` and `400bdb49fabffcacf00a39ab0368106f62636495` (opened-object receipt fields/attachment), `dc7a159707d7f592de9af45c3d25b7892d9219f2` (grant-prefix/principal bounds), `d89e8b01d51cc627a0f2d3767574f3efff63ac1c` (hard-link rejection), `a11fc64e3fb38263c7c75216553800c1c144a2f4` (post-read metadata comparison), and `1c6a7c290ea1fbb6b59b9511dfd8da083851103a` (bounded host-context/action digest checks).
 
 The branch now implements the first security tranche:
 
@@ -39,7 +39,7 @@ The branch now implements the first security tranche:
 - Neither `qualify` nor `invoke` accepts an agent-provided timestamp. Qualification asks the host authority for `current_time_unix_ms()`; invocation resolves authenticated principal, scope, time, dependency state and Phi through the host authority, then resolves that context again and verifies the artifact/authorizes the grant before each read.
 - Each completed read receipt binds principal, authorization time and the host's per-step authorization receipt. The run receipt commits to the ordered authorization receipts using a domain-separated BLAKE3 chain root.
 - The host-resolved environment-manifest SHA-256 is included in the run receipt and must remain unchanged across all read steps.
-- Each step receipt records the opened object size and, on Unix, device, inode, UID and mode from the opened descriptor. These fields enable host comparison with an immutable input allowlist; they do not independently prove trust.
+- Each step receipt records opened-object size and, on Unix, device, inode, link count, UID, mode and modification timestamp from the opened descriptor. Unix files with a link count other than one are rejected; the descriptor metadata is rechecked after the read and any change rejects the observation. These fields enable host comparison with an immutable input allowlist; they do not independently prove trust.
 - Read grants now cap distinct path prefixes at 64, reject duplicates, and bound scope and principal strings.
 - Evidence-critical recipe, dependency and policy digest serialization errors now reject the invocation rather than silently substituting empty strings.
 - New tests cover final/intermediate symlinks, traversal, a valid open, replacement of the sandbox-root pathname after its handle is pinned, fixed-stream byte limits, exact-limit/Interrupted-I/O behavior, sibling-prefix policy cases, safe session-ID validation, Unix root ownership/mode, rejection of symlink roots, expired host-clock admission, grant revocation between two reads, and environment-manifest drift between reads.
@@ -91,7 +91,7 @@ The current `sandbox_root_digest` hashes the root path string. The same path can
 Bind the receipt to:
 - immutable input snapshot or dataset-manifest digest;
 - dependency/environment manifest digest (the run receipt now carries the host-resolved environment-manifest SHA-256);
-- opened file identity where safely available (device/inode/UID/mode on Unix), plus the content digest (step receipts now carry opened-object metadata);
+- opened file identity where safely available (device/inode/link count/UID/mode/mtime on Unix), plus the content digest (step receipts carry opened-object metadata and compare it before/after reading);
 - policy, recipe, artifact, grant, principal, and per-step authorization digests;
 - exact runtime version and platform identity.
 
@@ -249,8 +249,8 @@ As of the reviewed head:
 - Production artifact verification and capability-ledger integration remain host interfaces, not implemented adapters.
 - Qualified skill reads now use a pinned Linux sandbox-root descriptor plus `openat2` no-symlink/no-magiclink/beneath/no-mount-crossing resolution. Non-Linux skill reads fail closed pending a qualified equivalent.
 - The generic `SimpleExecutor` read path outside this skill adapter remains pathname-based; the hardening claim applies only to this adapter.
-- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation and environment-manifest-drift tests are authored but unexecuted.
-- Step receipts now carry opened-object size and, on Unix, device/inode/UID/mode. Same-filesystem hard links and concurrent mutation of an opened inode remain input-provenance threats; host must compare the opened identity/digest against an immutable input snapshot or allowlist.
+- Skill reads now use fixed 8 KiB chunks and a `max_bytes + 1` stream ceiling, with 64 MiB per-file and 256 MiB aggregate invocation ceilings. Continuous-stream, exact-limit/Interrupted-I/O, symlink, traversal, pinned-root replacement, private-root/session-ID, host-clock admission, mid-run grant-revocation, hard-link rejection and environment-manifest-drift tests are authored but unexecuted.
+- Step receipts carry opened-object size and, on Unix, device/inode/link count/UID/mode/mtime. Files with link count other than one are rejected and opened metadata is compared before/after reading. A hard link created and removed during the read, or content changes that evade metadata changes, remain possible without host-enforced immutable/read-only input custody; the host must compare opened identity/content digest against an immutable input snapshot or allowlist.
 - Default `SandboxRoot::new` session roots enforce a safe single-component session ID, current-effective-UID ownership and Unix mode `0700`; explicit `SandboxRoot::at` roots remain host-trusted.
 - The run receipt now carries the host-resolved environment-manifest SHA-256 and the runtime rejects manifest drift between steps.
 - Receipts still bind the root path string rather than a root directory object/input-snapshot identity.
