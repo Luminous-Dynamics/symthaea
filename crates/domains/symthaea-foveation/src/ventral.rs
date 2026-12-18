@@ -10,7 +10,10 @@
 
 use symthaea_core::hdc::{ContinuousHV, HDC_DIMENSION};
 
-use crate::types::{FoveationRequest, FoveationResult, RecognizedContent, RoutingStrategy};
+use crate::types::{
+    CaptureTimestampOrigin, FoveationRequest, FoveationResult, RecognizedContent,
+    RoutingStrategy,
+};
 
 /// Ventral stream pipeline that converts pixel crops to semantic HDC vectors.
 ///
@@ -366,7 +369,7 @@ mod real {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::types::CaptureSourceIdentity;
+    use crate::types::{CaptureSourceIdentity, CaptureTimestampOrigin};
 
     fn make_request(id: u64, pixels: Vec<u8>) -> FoveationRequest {
         FoveationRequest {
