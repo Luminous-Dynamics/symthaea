@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-026-report-v0.1.schema.json",
+  "title": "MEL-HEAR-026 score report v0.1",
+  "type": "object", "additionalProperties": false,
+  "required": ["schema_version", "system_id_sha256", "case_count", "query_count", "valid_certificate_count", "identified_set_exact_accuracy", "false_singleton_count", "false_abstention_count", "invalid_certificate_count", "outcomes", "claim_boundary"],
+  "properties": {
+    "schema_version": {"const": "mel-hear-026-identifiability-report-v0.1"},
+    "system_id_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "case_count": {"type": "integer", "minimum": 0},
+    "query_count": {"type": "integer", "minimum": 0},
+    "valid_certificate_count": {"type": "integer", "minimum": 0},
+    "identified_set_exact_accuracy": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "false_singleton_count": {"type": "integer", "minimum": 0},
+    "false_abstention_count": {"type": "integer", "minimum": 0},
+    "invalid_certificate_count": {"type": "integer", "minimum": 0},
+    "outcomes": {"type": "array", "items": {"type": "object"}},
+    "claim_boundary": {"type": "string", "minLength": 1}
+  }
+}

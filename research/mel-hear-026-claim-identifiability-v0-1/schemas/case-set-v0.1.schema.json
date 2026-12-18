@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-026-case-set-v0.1.schema.json",
+  "title": "MEL-HEAR-026 finite identifiability case set v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "cases"],
+  "properties": {
+    "schema_version": {"const": "mel-hear-026-case-set-v0.1"},
+    "cases": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/case"}}
+  },
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "scalar": {"type": ["boolean", "string", "number", "integer", "null"]},
+    "query": {
+      "type": "object", "additionalProperties": false,
+      "required": ["query_id", "property", "target_scope", "value_type"],
+      "properties": {
+        "query_id": {"type": "string", "minLength": 1},
+        "property": {"type": "string", "minLength": 1},
+        "target_scope": {"type": "string", "minLength": 1},
+        "value_type": {"enum": ["boolean", "string", "integer", "number"]}
+      }
+    },
+    "hypothesis": {
+      "type": "object", "additionalProperties": false,
+      "required": ["hypothesis_id", "predicted_observation_sha256", "normalized_forward_residual", "parameterization_sha256", "query_values"],
+      "properties": {
+        "hypothesis_id": {"type": "string", "minLength": 1},
+        "predicted_observation_sha256": {"$ref": "#/$defs/sha256"},
+        "normalized_forward_residual": {"type": "number", "minimum": 0},
+        "parameterization_sha256": {"$ref": "#/$defs/sha256"},
+        "query_values": {"type": "object", "additionalProperties": {"$ref": "#/$defs/scalar"}}
+      }
+    },
+    "case": {
+      "type": "object", "additionalProperties": false,
+      "required": ["schema_version", "case_id", "observation", "model_class", "queries", "hypotheses"],
+      "properties": {
+        "schema_version": {"const": "mel-hear-026-identifiability-case-v0.1"},
+        "case_id": {"type": "string", "minLength": 1},
+        "observation": {
+          "type": "object", "additionalProperties": false,
+          "required": ["audio_sha256", "sample_clock_sha256"],
+          "properties": {"audio_sha256": {"$ref": "#/$defs/sha256"}, "sample_clock_sha256": {"$ref": "#/$defs/sha256"}}
+        },
+        "model_class": {
+          "type": "object", "additionalProperties": false,
+          "required": ["model_class_id", "model_class_sha256", "exhaustive", "scope", "completeness_attestation_sha256", "compatibility"],
+          "properties": {
+            "model_class_id": {"type": "string", "minLength": 1},
+            "model_class_sha256": {"$ref": "#/$defs/sha256"},
+            "exhaustive": {"type": "boolean"},
+            "scope": {"type": "string", "minLength": 1},
+            "completeness_attestation_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+            "compatibility": {
+              "type": "object", "additionalProperties": false,
+              "required": ["metric", "threshold"],
+              "properties": {"metric": {"const": "normalized_forward_residual_l2"}, "threshold": {"type": "number", "minimum": 0}}
+            }
+          }
+        },
+        "queries": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/query"}},
+        "hypotheses": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/hypothesis"}}
+      }
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminous-dynamics.github.io/symthaea/mel-hear-026-certificate-v0.1.schema.json",
+  "title": "MEL-HEAR-026 identifiability certificate v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "case_id", "query_id", "observation_audio_sha256", "model_class_sha256", "hypothesis_set_sha256", "admissible_hypothesis_ids", "identified_values", "disposition", "completeness_attestation_sha256", "witness", "scope"],
+  "properties": {
+    "schema_version": {"const": "mel-hear-026-identifiability-certificate-v0.1"},
+    "case_id": {"type": "string", "minLength": 1},
+    "query_id": {"type": "string", "minLength": 1},
+    "observation_audio_sha256": {"$ref": "#/$defs/sha256"},
+    "model_class_sha256": {"$ref": "#/$defs/sha256"},
+    "hypothesis_set_sha256": {"$ref": "#/$defs/sha256"},
+    "admissible_hypothesis_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true},
+    "identified_values": {"type": "array", "items": {"type": ["boolean", "string", "integer", "number", "null"]}},
+    "disposition": {"enum": ["identified_within_declared_class", "non_identified_within_declared_class", "non_identified_within_candidate_set", "unresolved_in_candidate_set", "not_estimable"]},
+    "completeness_attestation_sha256": {"oneOf": [{"$ref": "#/$defs/sha256"}, {"type": "null"}]},
+    "witness": {
+      "oneOf": [
+        {"type": "null"},
+        {"type": "object", "additionalProperties": false, "required": ["hypothesis_ids", "query_values", "normalized_residuals"], "properties": {
+          "hypothesis_ids": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "string"}},
+          "query_values": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": ["boolean", "string", "integer", "number", "null"]}},
+          "normalized_residuals": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0}}
+        }}
+      ]
+    },
+    "scope": {"type": "string", "minLength": 1}
+  },
+  "$defs": {"sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$"}}
+}

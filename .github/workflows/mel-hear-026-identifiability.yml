@@ -1,0 +1,55 @@
+name: MEL-HEAR-026 claim identifiability
+
+on:
+  pull_request:
+    paths:
+      - "research/mel-hear-026-claim-identifiability-v0-1/**"
+      - ".github/workflows/mel-hear-026-identifiability.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  finite-identifiability:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact revision
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "MEL_HEAR_026_REVISION=$actual" >> "$GITHUB_ENV"
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Install pinned schema validator
+        run: python -m pip install --disable-pip-version-check -r research/mel-hear-026-claim-identifiability-v0-1/requirements-ci.txt
+      - name: Run known-answer and mutation tests
+        run: python -m unittest discover -s research/mel-hear-026-claim-identifiability-v0-1/tests -v
+      - name: Reproduce finite-class fixtures and score
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd research/mel-hear-026-claim-identifiability-v0-1
+          tmp="$RUNNER_TEMP/mel-hear-026"
+          mkdir -p "$tmp"
+          python generate_fixtures.py --out "$tmp/generated"
+          python evaluate.py "$tmp/generated/case-set-v0.1.json" "$tmp/generated/reference-run-v0.1.json" --out "$tmp/report.json"
+          python -m json.tool "$tmp/report.json" >/dev/null
+          python -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["valid_certificate_count"] == r["query_count"]; assert r["identified_set_exact_accuracy"] == 1.0; assert r["false_singleton_count"] == 0' "$tmp/report.json"
+      - name: Validate committed JSON files
+        shell: bash
+        run: |
+          set -euo pipefail
+          find research/mel-hear-026-claim-identifiability-v0-1 -type f -name '*.json' \
+            | while read -r file; do python -m json.tool "$file" >/dev/null; done
