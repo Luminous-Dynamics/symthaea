@@ -11,6 +11,7 @@ on:
       - "docs/research/beverage-engineering-scenarios-v1.schema.json"
       - "docs/research/beverage-data-sources-v1.json"
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "crates/domains/symthaea-culinary/**"
       - "tools/beverage-benchmark-harness/**"
