@@ -277,6 +277,8 @@ def property_oracle(cases: int, seed: int = SEED) -> dict:
     max_actual = Fraction(0)
     max_weighted = Fraction(0)
     max_uniform = Fraction(0)
+    envelope_cases = 0
+    max_envelope_bound = Fraction(0)
     for case in range(cases):
         n = rng.randint(2, 4)
         states = tuple(f"s{i}" for i in range(n))
@@ -284,6 +286,7 @@ def property_oracle(cases: int, seed: int = SEED) -> dict:
         initial = {s: Fraction(int(i == initial_index)) for i, s in enumerate(states)}
         p = random_kernel(rng, states)
         q = random_kernel(rng, states)
+        r = random_kernel(rng, states)
         horizon = rng.randint(1, 4)
         result = occupancy_weighted_bound(states, initial, p, q, horizon)
         require(result["weighted_bound_holds"], f"weighted TV inequality failed case {case}")
@@ -292,6 +295,32 @@ def property_oracle(cases: int, seed: int = SEED) -> dict:
         max_weighted = max(max_weighted, result["occupancy_weighted_bound"])
         max_uniform = max(max_uniform, result["uniform_bound"])
         strict += int(result["occupancy_weighted_bound"] < result["uniform_bound"])
+
+        # Model the reference kernel P as unknown. Q is an empirical centre
+        # with a simultaneous exact row-TV radius large enough to contain P.
+        # R is the approximate operator whose local defects must be weighted.
+        reference_row_radii = kernel_row_errors(states, p, q)
+        local_operator_errors = kernel_row_errors(states, p, r)
+        uncertain = occupancy_weighted_bound_with_uncertainty(
+            states, initial, q, reference_row_radii,
+            local_operator_errors, horizon
+        )
+        true_occupancies = occupancy_sequence(states, initial, p, horizon)
+        envelope = uncertain["occupancy_upper_envelope"]
+        require(all(
+            true_occupancies[t][state] <= envelope[t][state]
+            for t in range(horizon) for state in states
+        ), f"occupancy envelope failed case {case}")
+        actual_p_r = tv_distance(
+            enumerate_path_law(states, initial, p, horizon),
+            enumerate_path_law(states, initial, r, horizon)
+        )
+        require(actual_p_r <= uncertain["occupancy_weighted_bound"],
+                f"confidence-weighted occupancy bound failed case {case}")
+        envelope_cases += 1
+        max_envelope_bound = max(
+            max_envelope_bound, uncertain["occupancy_weighted_bound"]
+        )
     return {
         "status": "PASS",
         "cases": cases,
@@ -300,6 +329,8 @@ def property_oracle(cases: int, seed: int = SEED) -> dict:
         "maximum_occupancy_weighted_bound": str(max_weighted),
         "maximum_uniform_bound": str(max_uniform),
         "strict_tightening_cases": strict,
+        "confidence_occupancy_envelope_cases": envelope_cases,
+        "maximum_confidence_occupancy_weighted_bound": str(max_envelope_bound),
     }
 
 def main() -> None:
