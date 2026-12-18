@@ -80,3 +80,13 @@ Local static audit outcome: `PASS_SYNTHETIC_MANIFEST_CONFORMANCE_ONLY_NOT_UNDERW
 7. Add a separately calibrated rolling-horizon policy comparison; do not use perfect foresight as the deployment baseline.
 
 No live capital allocation, dispatch, bidding, trading, settlement, project action, bankability or regulatory conclusion is produced.
+
+## Sequential 24-hour trace
+
+The aggregate known-answer arithmetic is now accompanied by `synthetic-24h-intervals-v0.1.csv`, a deterministic 24-row hourly UTC trace. It carries per-interval PV allocation, BESS charge/discharge and conversion losses, plant auxiliaries, POC import/export, and start/end SoC.
+
+The local reference auditor verifies the exact CSV SHA-256, strict hourly UTC contiguity, per-interval PV allocation, sequential SoC transition, net POC export, whole-plant AC conservation, SoC bounds, and no simultaneous charge/discharge in this fixture. The pinned trace SHA-256 is:
+
+`869612515949c19370d7b0b12e400ad1919629196e760c23ab0b931ed4285aca`
+
+Expected local status: `PASS_INTERVAL_ENERGY_AND_SOC_AUDIT`, 24 intervals, maximum absolute identity residual approximately (1.1\times10^{-9}) MWh (tolerance (10^{-8}) MWh). The trace is synthetic; this is interval arithmetic and SoC continuity validation only, not a physical model, meter, site forecast, grid-feasibility or underwriting result.
