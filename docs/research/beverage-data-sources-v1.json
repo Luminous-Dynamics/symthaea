@@ -1,0 +1,68 @@
+{
+  "schema_version": "1.0.0",
+  "registry_id": "symthaea-beverage-data-sources-v1",
+  "status": "source_triage_only",
+  "claim_limit": "This registry records candidate sources and research gates. It does not assert that a file was downloaded, licensed for redistribution, parsed, used for training, or scientifically validated.",
+  "sources": [
+    {
+      "source_id": "dryad-onetto-wine-fermentation-2026",
+      "citation": "Onetto et al. (2026), Dryad dataset, DOI 10.5061/dryad.cfxpnvxp3",
+      "uri": "https://datadryad.org/dataset/doi:10.5061/dryad.cfxpnvxp3",
+      "license": "CC0",
+      "license_scope": "Dataset record declares CC0; verify the exact downloaded files and README before local ingestion.",
+      "candidate_files": ["Onetto2026_Figure1_raw_data_final.txt", "Onetto2026_Figure2_raw_data_final.txt", "Onetto2026_FigureS1_raw_data_final.txt"],
+      "intended_use": ["time_series_intake", "grouped_biological_response_analysis", "sensor_or_assay_missingness_audit"],
+      "limitations": ["rep is documented as a technical replicate, not an independent fermentation batch", "row count is not independent sample count", "no industrial production generalization is established"],
+      "data_state": "not_downloaded",
+      "local_digest": null
+    },
+    {
+      "source_id": "uci-wine-quality-186",
+      "citation": "Cortez et al. (2009), Wine Quality, UCI Machine Learning Repository, DOI 10.24432/C56S3T",
+      "uri": "https://archive.ics.uci.edu/dataset/186/wine+quality",
+      "license": "CC BY 4.0",
+      "license_scope": "UCI dataset record identifies CC BY 4.0; attribution is required.",
+      "candidate_files": ["winequality-red.csv", "winequality-white.csv"],
+      "intended_use": ["static_chemistry_to_recorded_quality_score_baseline", "source_schema_audit"],
+      "limitations": ["4,898 total samples across red and white data", "no brand, grape, vineyard, vintage or process-time identifiers", "recorded quality score is not a universal sensory or production-quality ground truth"],
+      "data_state": "not_downloaded",
+      "local_digest": null
+    },
+    {
+      "source_id": "schreurs-beer-flavor-zenodo-10653704",
+      "citation": "Schreurs et al. beer flavor data, Zenodo record 10653704",
+      "uri": "https://zenodo.org/records/10653704",
+      "license": "file_level_audit_required",
+      "license_scope": "Do not assume the record-level license covers every file or associated external review corpus. Audit each asset and rights statement before ingestion.",
+      "candidate_files": [],
+      "intended_use": ["chemical_profile_to_trained_panel_replication_candidate"],
+      "limitations": ["associated paper describes 250 beers with chemical and trained-panel descriptors", "consumer review sources have separate restrictions and confounding", "no brewery/site transfer claim from random style-stratified split"],
+      "data_state": "not_downloaded",
+      "local_digest": null
+    },
+    {
+      "source_id": "bier-beverage-resource-benchmark-2025",
+      "citation": "BIER (2025), Water, Energy, and Emissions Benchmarking Summary",
+      "uri": "https://www.bieroundtable.com/2025-water-energy-and-emissions-benchmarking-summary-bier",
+      "license": "report_terms_review_required",
+      "license_scope": "Use as a cited sector-level contextual comparator; do not extract/redistribute underlying participant data without permission.",
+      "candidate_files": [],
+      "intended_use": ["sector_context", "functional_unit_design"],
+      "limitations": ["aggregate sector benchmark is not a matched single-site intervention baseline", "facility types and reporting boundaries must remain separate"],
+      "data_state": "reference_only",
+      "local_digest": null
+    },
+    {
+      "source_id": "synthetic-beverage-corpus-v1",
+      "citation": "Luminous Dynamics synthetic contract corpus v1.0.0",
+      "uri": "docs/research/beverage-engineering-scenarios-v1.json",
+      "license": "repository_license",
+      "license_scope": "Synthetic fixtures only; no claims about real fermentation behavior.",
+      "candidate_files": ["beverage-engineering-scenarios-v1.json", "beverage-engineering-scenarios-v1.schema.json"],
+      "intended_use": ["contract_validation", "negative_control_replay"],
+      "limitations": ["does not qualify prediction accuracy, process safety, sensory outcomes or industrial transfer"],
+      "data_state": "synthetic_fixture",
+      "local_digest": null
+    }
+  ]
+}
