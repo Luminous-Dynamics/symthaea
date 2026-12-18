@@ -1,0 +1,519 @@
+// Copyright (C) 2024-2026 Tristan Stoltz / Luminous Dynamics
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Commercial licensing: see COMMERCIAL_LICENSE.md at repository root
+
+//! Deterministic, budget-aware selection of the next observation.
+//!
+//! This crate chooses among observations that have already been made
+//! available and authorized by their owning adapters. It does not capture
+//! screens, request consent, grant permissions, run models, or execute
+//! desktop actions. The estimated information gain is a policy input; the
+//! evaluator must measure realized information gain independently.
+
+#![forbid(unsafe_code)]
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
+use std::fmt;
+
+/// Observation channel that can acquire additional information.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationModality {
+    /// Refresh the full selected desktop/window frame.
+    Screenshot,
+    /// Acquire a higher-resolution region of an existing frame.
+    ScreenCrop,
+    /// Query the operating-system accessibility tree.
+    AccessibilityTree,
+    /// Run text extraction over a frame or region.
+    Ocr,
+    /// Invoke a vision-language model.
+    VisionLanguageModel,
+    /// Query a structured application state interface.
+    ApplicationState,
+    /// Read a bounded terminal/process result.
+    TerminalOutput,
+}
+
+/// Candidate measurement with estimated benefit, resource cost, and external
+/// permission state.
+///
+/// `expected_information_gain_bits` is a prediction used for scheduling,
+/// not a ground-truth score. It must be evaluated against realized outcomes.
+/// `consent_valid` and `scope_authorized` are supplied by the permission
+/// owner; this policy can only reject candidates, never grant permission.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationCandidate {
+    /// Stable identifier within one decision cycle.
+    pub id: String,
+    /// Observation channel.
+    pub modality: ObservationModality,
+    /// Predicted reduction in decision-relevant uncertainty, in bits.
+    pub expected_information_gain_bits: f64,
+    /// Predicted wall-clock cost in milliseconds.
+    pub expected_latency_ms: f64,
+    /// Maximum expected source bytes read or transferred.
+    pub observation_bytes: u64,
+    /// Number of model calls required by the observation.
+    pub model_calls: u32,
+    /// Estimated privacy exposure in [0, 1].
+    pub privacy_exposure: f64,
+    /// Whether the sensor/provider is currently available.
+    pub available: bool,
+    /// Whether capture/data consent is currently valid.
+    pub consent_valid: bool,
+    /// Whether the requested source and operation are within granted scope.
+    pub scope_authorized: bool,
+}
+
+/// Hard resource ceilings for one observation decision.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationBudget {
+    /// Maximum allowed observation latency in milliseconds.
+    pub max_latency_ms: f64,
+    /// Maximum source bytes to inspect or transfer.
+    pub max_observation_bytes: u64,
+    /// Maximum model calls allowed for the next observation.
+    pub max_model_calls: u32,
+    /// Maximum privacy exposure score in [0, 1].
+    pub max_privacy_exposure: f64,
+    /// Minimum predicted information gain to justify an observation.
+    pub minimum_information_gain_bits: f64,
+}
+
+/// Relative weights for normalizing resource costs against the declared
+/// observation budget. All values must be finite and non-negative; at least
+/// one must be positive.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ObservationCostWeights {
+    /// Weight assigned to latency fraction.
+    pub latency: f64,
+    /// Weight assigned to observation-byte fraction.
+    pub bytes: f64,
+    /// Weight assigned to model-call fraction.
+    pub model_calls: f64,
+    /// Weight assigned to privacy-exposure fraction.
+    pub privacy: f64,
+}
+
+/// Policy settings for one observation decision.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActivePerceptionPolicy {
+    /// Hard ceilings.
+    pub budget: ObservationBudget,
+    /// Relative cost weights.
+    pub weights: ObservationCostWeights,
+}
+
+impl ActivePerceptionPolicy {
+    /// Validate that all hard ceilings and weights are usable.
+    pub fn validate(&self) -> Result<(), PolicyError> {
+        let b = self.budget;
+        let w = self.weights;
+        if !b.max_latency_ms.is_finite()
+            || b.max_latency_ms <= 0.0
+            || b.max_observation_bytes == 0
+            || b.max_model_calls == 0
+            || !b.max_privacy_exposure.is_finite()
+            || !(0.0..=1.0).contains(&b.max_privacy_exposure)
+            || !b.minimum_information_gain_bits.is_finite()
+            || b.minimum_information_gain_bits < 0.0
+            || !w.latency.is_finite()
+            || !w.bytes.is_finite()
+            || !w.model_calls.is_finite()
+            || !w.privacy.is_finite()
+            || w.latency < 0.0
+            || w.bytes < 0.0
+            || w.model_calls < 0.0
+            || w.privacy < 0.0
+            || (w.latency + w.bytes + w.model_calls + w.privacy) <= 0.0
+        {
+            return Err(PolicyError::InvalidBudget);
+        }
+        Ok(())
+    }
+}
+
+/// Why an observation candidate was not selected.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RejectionReason {
+    /// The modality/provider is unavailable.
+    Unavailable,
+    /// The capture/data consent is missing or has been revoked.
+    ConsentInvalid,
+    /// The requested source/action is outside the granted scope.
+    OutOfScope,
+    /// Predicted information gain does not meet the policy threshold.
+    InsufficientExpectedGain,
+    /// One or more resource ceilings would be exceeded.
+    BudgetExceeded,
+    /// Another feasible candidate had a higher deterministic utility score.
+    LowerUtility,
+}
+
+/// Candidate together with the reason it was not selected.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RejectedObservation {
+    /// Candidate identifier.
+    pub candidate_id: String,
+    /// Rejection reason.
+    pub reason: RejectionReason,
+}
+
+/// Selected observation and its predicted efficiency.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ObservationChoice {
+    /// Selected candidate identifier.
+    pub candidate_id: String,
+    /// Selected observation channel.
+    pub modality: ObservationModality,
+    /// Predicted information gain.
+    pub expected_information_gain_bits: f64,
+    /// Weighted normalized resource cost.
+    pub normalized_cost: f64,
+    /// Predicted information gain per normalized cost unit.
+    pub utility_score: f64,
+    /// Resource ceilings used by this selection.
+    pub expected_latency_ms: f64,
+    /// Resource ceilings used by this selection.
+    pub observation_bytes: u64,
+    /// Model calls expected.
+    pub model_calls: u32,
+    /// Estimated privacy exposure.
+    pub privacy_exposure: f64,
+}
+
+/// Result of evaluating all candidates for one observation cycle.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SelectionReport {
+    /// Best feasible observation, or None when the policy should abstain.
+    pub selected: Option<ObservationChoice>,
+    /// Rejected candidates and their reasons.
+    pub rejected: Vec<RejectedObservation>,
+}
+
+/// Invalid policy or candidate data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PolicyError {
+    /// A hard ceiling or cost weight is invalid.
+    InvalidBudget,
+    /// Candidate values are invalid or non-finite.
+    InvalidCandidate,
+    /// Candidate ID is empty or duplicated in the same decision cycle.
+    InvalidCandidateId,
+}
+
+impl fmt::Display for PolicyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidBudget => write!(f, "active-perception budget or weights are invalid"),
+            Self::InvalidCandidate => write!(f, "observation candidate contains invalid values"),
+            Self::InvalidCandidateId => write!(f, "observation candidate IDs must be non-empty and unique"),
+        }
+    }
+}
+
+impl std::error::Error for PolicyError {}
+
+#[derive(Debug)]
+struct ScoredCandidate<'a> {
+    candidate: &'a ObservationCandidate,
+    normalized_cost: f64,
+    utility_score: f64,
+}
+
+/// Choose exactly one next observation using a deterministic, greedy
+/// information-gain-per-normalized-cost policy.
+///
+/// This is an intentionally transparent baseline, not an optimal solution to
+/// the multi-dimensional knapsack problem. The caller should ingest the
+/// observation, update its belief, recompute candidate estimates, and call
+/// this function again. A None selection means stop/abstain for this cycle.
+pub fn select_next_observation(
+    candidates: &[ObservationCandidate],
+    policy: ActivePerceptionPolicy,
+) -> Result<SelectionReport, PolicyError> {
+    policy.validate()?;
+
+    let mut ids = HashSet::with_capacity(candidates.len());
+    let mut rejected = Vec::new();
+    let mut eligible = Vec::new();
+
+    for candidate in candidates {
+        if candidate.id.trim().is_empty() || !ids.insert(candidate.id.as_str()) {
+            return Err(PolicyError::InvalidCandidateId);
+        }
+        if !candidate.expected_information_gain_bits.is_finite()
+            || candidate.expected_information_gain_bits < 0.0
+            || !candidate.expected_latency_ms.is_finite()
+            || candidate.expected_latency_ms < 0.0
+            || !candidate.privacy_exposure.is_finite()
+            || !(0.0..=1.0).contains(&candidate.privacy_exposure)
+        {
+            return Err(PolicyError::InvalidCandidate);
+        }
+
+        let reason = if !candidate.available {
+            Some(RejectionReason::Unavailable)
+        } else if !candidate.consent_valid {
+            Some(RejectionReason::ConsentInvalid)
+        } else if !candidate.scope_authorized {
+            Some(RejectionReason::OutOfScope)
+        } else if candidate.expected_information_gain_bits
+            < policy.budget.minimum_information_gain_bits
+        {
+            Some(RejectionReason::InsufficientExpectedGain)
+        } else if exceeds_budget(candidate, policy.budget) {
+            Some(RejectionReason::BudgetExceeded)
+        } else {
+            None
+        };
+
+        if let Some(reason) = reason {
+            rejected.push(RejectedObservation {
+                candidate_id: candidate.id.clone(),
+                reason,
+            });
+            continue;
+        }
+
+        let normalized_cost = normalized_cost(candidate, policy);
+        let denominator = normalized_cost.max(f64::EPSILON);
+        let utility_score = (candidate.expected_information_gain_bits / denominator)
+            .min(f64::MAX);
+
+        eligible.push(ScoredCandidate {
+            candidate,
+            normalized_cost,
+            utility_score,
+        });
+    }
+
+    eligible.sort_by(|left, right| {
+        right
+            .utility_score
+            .total_cmp(&left.utility_score)
+            .then_with(|| left.candidate.id.cmp(&right.candidate.id))
+    });
+
+    let selected = eligible.first().map(|best| {
+        ObservationChoice {
+            candidate_id: best.candidate.id.clone(),
+            modality: best.candidate.modality,
+            expected_information_gain_bits: best.candidate.expected_information_gain_bits,
+            normalized_cost: best.normalized_cost,
+            utility_score: best.utility_score,
+            expected_latency_ms: best.candidate.expected_latency_ms,
+            observation_bytes: best.candidate.observation_bytes,
+            model_calls: best.candidate.model_calls,
+            privacy_exposure: best.candidate.privacy_exposure,
+        }
+    });
+
+    for lower in eligible.iter().skip(1) {
+        rejected.push(RejectedObservation {
+            candidate_id: lower.candidate.id.clone(),
+            reason: RejectionReason::LowerUtility,
+        });
+    }
+
+    Ok(SelectionReport { selected, rejected })
+}
+
+fn exceeds_budget(candidate: &ObservationCandidate, budget: ObservationBudget) -> bool {
+    candidate.expected_latency_ms > budget.max_latency_ms
+        || candidate.observation_bytes > budget.max_observation_bytes
+        || candidate.model_calls > budget.max_model_calls
+        || candidate.privacy_exposure > budget.max_privacy_exposure
+}
+
+fn normalized_cost(
+    candidate: &ObservationCandidate,
+    policy: ActivePerceptionPolicy,
+) -> f64 {
+    let budget = policy.budget;
+    let weights = policy.weights;
+
+    let latency_cost = weights.latency * candidate.expected_latency_ms / budget.max_latency_ms;
+    let byte_cost = weights.bytes * candidate.observation_bytes as f64
+        / budget.max_observation_bytes as f64;
+    let model_cost = weights.model_calls * candidate.model_calls as f64
+        / budget.max_model_calls as f64;
+    let privacy_cost = if budget.max_privacy_exposure > 0.0 {
+        weights.privacy * candidate.privacy_exposure / budget.max_privacy_exposure
+    } else {
+        0.0
+    };
+
+    latency_cost + byte_cost + model_cost + privacy_cost
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn policy() -> ActivePerceptionPolicy {
+        ActivePerceptionPolicy {
+            budget: ObservationBudget {
+                max_latency_ms: 1_000.0,
+                max_observation_bytes: 10_000_000,
+                max_model_calls: 4,
+                max_privacy_exposure: 1.0,
+                minimum_information_gain_bits: 0.1,
+            },
+            weights: ObservationCostWeights {
+                latency: 1.0,
+                bytes: 1.0,
+                model_calls: 1.0,
+                privacy: 1.0,
+            },
+        }
+    }
+
+    fn candidate(id: &str, modality: ObservationModality, gain: f64) -> ObservationCandidate {
+        ObservationCandidate {
+            id: id.to_string(),
+            modality,
+            expected_information_gain_bits: gain,
+            expected_latency_ms: 100.0,
+            observation_bytes: 100_000,
+            model_calls: 0,
+            privacy_exposure: 0.0,
+            available: true,
+            consent_valid: true,
+            scope_authorized: true,
+        }
+    }
+
+    #[test]
+    fn selects_highest_information_gain_per_normalized_cost() {
+        let mut expensive_vlm = candidate("vlm", ObservationModality::VisionLanguageModel, 2.0);
+        expensive_vlm.expected_latency_ms = 800.0;
+        expensive_vlm.observation_bytes = 4_000_000;
+        expensive_vlm.model_calls = 1;
+
+        let mut cheap_accessibility = candidate("atspi", ObservationModality::AccessibilityTree, 1.2);
+        cheap_accessibility.expected_latency_ms = 40.0;
+        cheap_accessibility.observation_bytes = 20_000;
+
+        let report = select_next_observation(&[expensive_vlm, cheap_accessibility], policy()).unwrap();
+        assert_eq!(report.selected.unwrap().candidate_id, "atspi");
+        assert_eq!(report.rejected[0].candidate_id, "vlm");
+        assert_eq!(report.rejected[0].reason, RejectionReason::LowerUtility);
+    }
+
+    #[test]
+    fn consent_and_scope_are_hard_gates_not_cost_weights() {
+        let mut no_consent = candidate("no-consent", ObservationModality::Screenshot, 10.0);
+        no_consent.consent_valid = false;
+        let mut out_of_scope = candidate("out-of-scope", ObservationModality::Ocr, 10.0);
+        out_of_scope.scope_authorized = false;
+        let allowed = candidate("allowed", ObservationModality::TerminalOutput, 1.0);
+
+        let report = select_next_observation(&[no_consent, out_of_scope, allowed], policy()).unwrap();
+        assert_eq!(report.selected.unwrap().candidate_id, "allowed");
+        assert!(report.rejected.iter().any(|r| r.reason == RejectionReason::ConsentInvalid));
+        assert!(report.rejected.iter().any(|r| r.reason == RejectionReason::OutOfScope));
+    }
+
+    #[test]
+    fn unavailable_sensor_is_not_selected() {
+        let mut candidate = candidate("offline-vlm", ObservationModality::VisionLanguageModel, 9.0);
+        candidate.available = false;
+        let report = select_next_observation(&[candidate], policy()).unwrap();
+        assert_eq!(report.selected, None);
+        assert_eq!(report.rejected[0].reason, RejectionReason::Unavailable);
+    }
+
+    #[test]
+    fn hard_resource_limits_are_enforced_before_utility_ranking() {
+        let mut too_expensive = candidate("huge-screen", ObservationModality::Screenshot, 100.0);
+        too_expensive.observation_bytes = 20_000_000;
+        let feasible = candidate("crop", ObservationModality::ScreenCrop, 0.5);
+
+        let report = select_next_observation(&[too_expensive, feasible], policy()).unwrap();
+        assert_eq!(report.selected.unwrap().candidate_id, "crop");
+        assert_eq!(report.rejected[0].reason, RejectionReason::BudgetExceeded);
+    }
+
+    #[test]
+    fn no_positive_expected_gain_causes_abstention() {
+        let mut no_gain = candidate("no-gain", ObservationModality::Ocr, 0.0);
+        no_gain.expected_information_gain_bits = 0.05;
+        let report = select_next_observation(&[no_gain], policy()).unwrap();
+        assert_eq!(report.selected, None);
+        assert_eq!(report.rejected[0].reason, RejectionReason::InsufficientExpectedGain);
+    }
+
+    #[test]
+    fn candidate_ids_must_be_unique_and_non_empty() {
+        let first = candidate("same", ObservationModality::Ocr, 1.0);
+        let second = candidate("same", ObservationModality::Screenshot, 1.0);
+        assert_eq!(
+            select_next_observation(&[first, second], policy()),
+            Err(PolicyError::InvalidCandidateId)
+        );
+        assert_eq!(
+            select_next_observation(&[candidate(" ", ObservationModality::Ocr, 1.0)], policy()),
+            Err(PolicyError::InvalidCandidateId)
+        );
+    }
+
+    #[test]
+    fn non_finite_candidate_values_fail_closed() {
+        let mut invalid = candidate("nan", ObservationModality::Ocr, 1.0);
+        invalid.expected_information_gain_bits = f64::NAN;
+        assert_eq!(
+            select_next_observation(&[invalid], policy()),
+            Err(PolicyError::InvalidCandidate)
+        );
+    }
+
+    #[test]
+    fn policy_rejects_zero_or_non_finite_resource_weights() {
+        let mut invalid = policy();
+        invalid.weights = ObservationCostWeights {
+            latency: 0.0,
+            bytes: 0.0,
+            model_calls: 0.0,
+            privacy: 0.0,
+        };
+        assert_eq!(select_next_observation(&[], invalid), Err(PolicyError::InvalidBudget));
+
+        let mut invalid_latency = policy();
+        invalid_latency.budget.max_latency_ms = f64::INFINITY;
+        assert_eq!(select_next_observation(&[], invalid_latency), Err(PolicyError::InvalidBudget));
+    }
+
+    #[test]
+    fn deterministic_tie_break_uses_candidate_id() {
+        let mut first = candidate("z-candidate", ObservationModality::Ocr, 1.0);
+        let mut second = candidate("a-candidate", ObservationModality::Screenshot, 1.0);
+        first.expected_latency_ms = 100.0;
+        second.expected_latency_ms = 100.0;
+
+        let report = select_next_observation(&[first, second], policy()).unwrap();
+        assert_eq!(report.selected.unwrap().candidate_id, "a-candidate");
+    }
+
+    #[test]
+    fn selection_respects_model_call_and_privacy_budgets() {
+        let mut expensive = candidate("cloud-vlm", ObservationModality::VisionLanguageModel, 10.0);
+        expensive.model_calls = 5;
+        let mut private = candidate("full-desktop", ObservationModality::Screenshot, 9.0);
+        private.privacy_exposure = 0.8;
+        let mut conservative = policy();
+        conservative.budget.max_privacy_exposure = 0.2;
+
+        let report = select_next_observation(&[expensive, private], conservative).unwrap();
+        assert_eq!(report.selected, None);
+        assert_eq!(report.rejected.len(), 2);
+        assert!(report.rejected.iter().all(|r| r.reason == RejectionReason::BudgetExceeded));
+    }
+}
