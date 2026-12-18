@@ -704,3 +704,27 @@ confirmatory gates:
 
 Context digest mismatch still invalidates immediately. A matching digest does
 not establish stationarity; this monitor addresses that gap probabilistically.
+
+## 25. Non-stationary MDP and policy-recovery comparisons
+
+The drift monitor is only a first-line alarm; it does not adapt a controller.
+The confirmatory benchmark must compare:
+- RTL confidence-ball overlap monitor + fail-closed receipt invalidation;
+- DARLING detection-augmented RL (piecewise-stationary MDPs);
+- R-BOCPD-UCRL2 Bayesian multinomial change-point detection;
+- robust anytime MDP learning / sliding-window robust MDP;
+- context-aware policy adaptation and domain-randomized sim-to-real;
+- N-SCORE or another statistically rigorous sequential policy comparator.
+
+Required measures: false-alarm probability under stationarity; detection power
+at TV shifts 0.01, 0.025, 0.05, 0.10 and 0.20; median/p95 detection delay;
+dynamic regret; revalidation/adaptation cost; task success during recovery;
+time to regain target success; and post-change false-safe choices. Use abrupt
+and gradual drift, recurring regimes, policy-induced visitation shifts, and
+hidden context changes that do not update the declared environment digest.
+
+For an initial target, aim for family-wise false alarm <= 5%, >= 90% power at
+TV shift 0.10 within 1,000 row samples, >= 90% power at TV shift 0.05 within
+10,000 samples, and revalidation/recovery overhead < 10% of episode compute.
+The current pilot does not meet the 0.05 shift target (53% detected by 10k);
+that shortfall is explicitly retained as an open benchmark gap.
