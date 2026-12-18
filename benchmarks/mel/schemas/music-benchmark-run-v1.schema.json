@@ -1,0 +1,12 @@
+{
+ "$schema":"https://json-schema.org/draft/2020-12/schema","$id":"https://luminousdynamics.io/schemas/mel/music-benchmark-run-v1.schema.json","title":"Melothaea benchmark run v1","type":"object","additionalProperties":false,
+ "required":["schema_version","run_id","profile_sha256","benchmark_id","benchmark_version","split_id","split_sha256","scorer_sha256","preprocessing_sha256","prompt_policy_sha256","retry_policy_sha256","model","actual_resources","status","output_artifact_sha256","score_artifact_sha256","failure_code"],
+ "properties":{
+  "schema_version":{"const":"mel-music-benchmark-run-v1"},"run_id":{"type":"string"},"profile_sha256":{"$ref":"#/$defs/sha256"},"benchmark_id":{"type":"string"},"benchmark_version":{"type":"string"},"split_id":{"type":"string"},
+  "split_sha256":{"$ref":"#/$defs/sha256"},"scorer_sha256":{"$ref":"#/$defs/sha256"},"preprocessing_sha256":{"$ref":"#/$defs/sha256"},"prompt_policy_sha256":{"$ref":"#/$defs/sha256"},"retry_policy_sha256":{"$ref":"#/$defs/sha256"},
+  "model":{"type":"object","additionalProperties":false,"required":["provider_class","model_id","model_version","adapter_sha256","configuration_sha256"],"properties":{"provider_class":{"type":"string"},"model_id":{"type":"string"},"model_version":{"type":"string"},"adapter_sha256":{"$ref":"#/$defs/sha256"},"configuration_sha256":{"$ref":"#/$defs/sha256"}}},
+  "actual_resources":{"type":"object","additionalProperties":false,"required":["model_calls","tool_calls","retry_calls","input_audio_ms","output_tokens","wall_time_ms"],"properties":{"model_calls":{"type":["integer","null"],"minimum":0},"tool_calls":{"type":["integer","null"],"minimum":0},"retry_calls":{"type":["integer","null"],"minimum":0},"input_audio_ms":{"type":["integer","null"],"minimum":0},"output_tokens":{"type":["integer","null"],"minimum":0},"wall_time_ms":{"type":["integer","null"],"minimum":0}}},
+  "status":{"enum":["completed","timeout","provider_error","parse_failure","abstained","cancelled"]},"output_artifact_sha256":{"oneOf":[{"$ref":"#/$defs/sha256"},{"type":"null"}]},"score_artifact_sha256":{"oneOf":[{"$ref":"#/$defs/sha256"},{"type":"null"}]},"failure_code":{"type":["string","null"]}
+ },
+ "$defs":{"sha256":{"type":"string","pattern":"^[0-9a-f]{64}$"}}
+}
