@@ -487,3 +487,7 @@ See `RECEIPT_VERIFICATION.md` for the bound, assumptions and test outcomes. No n
 ### Reachability-derived certificate source scopes
 
 The source manifest is now derived from a finite, content-addressed transition kernel by exact-rational support traversal. This moves source-row coverage beyond a self-consistent state-list hash. It is still conditional on trusted kernel bytes and a complete deployment initial-state set. The verifier is an assurance subcomponent, not a new planning algorithm; its contribution must be evaluated through false-safe reduction or success-per-compute against existing controller-conditioned and robust planning baselines.
+
+### Unified artifact verification path
+
+The new `verify_assurance_bundle.py` wires the finite-kernel reachability checker to both exact and statistical TV receipt verifiers. This is useful assurance plumbing, but should be compared with established provenance/attestation and safety-certificate stacks; it is not a policy-learning or planning improvement by itself. The substantive task-level hypothesis remains fewer false-safe frame choices or better success-per-compute under matched conditions.
