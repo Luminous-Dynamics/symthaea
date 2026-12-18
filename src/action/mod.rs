@@ -274,6 +274,7 @@ fn private_sandbox_session_path(session_id: &str) -> std::io::Result<PathBuf> {
         || session_id == ".."
         || session_id.contains('/')
         || session_id.contains('\\')
+        || session_id.contains(':')
         || session_id.as_bytes().contains(&0)
     {
         return Err(std::io::Error::new(
