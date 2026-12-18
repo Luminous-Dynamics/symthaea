@@ -42,3 +42,7 @@ Do not conflate estimated uncertainty with deterministic abstraction error. KL, 
 | Weissman finite-sample TV | radius ≈ 0.093439 ≤ 0.094 | 10 |
 
 These are deterministic self-tests, not a security audit or real-agent coverage guarantee. Next: generate receipts from actual kernel/controller artifacts, anchor them with signed provenance, and run at least 100,000 generated-valid/invalid differential mutations. A local 10,000-call deterministic screen (2,500 valid and 2,500 invalid cases per verifier) recorded zero false accepts and zero false rejects; the 100,000-call hardening target remains open. Use sharper martingale or empirical concentration bounds only after matching their assumptions to the rollout process.
+
+## Reachability-derived source scope
+
+The companion `REACHABLE_SOURCE_MANIFEST.md` verifier derives the reachable finite-state support from all initial states and the positive-probability edges of a content-addressed Markov kernel. It emits the same source-scope digest used by exact and statistical TV receipts. This improves on hashing a caller-supplied list, but still depends on the kernel artifact and initial-state set being the actual deployed model and complete; digest roots require trusted provenance.
