@@ -1442,6 +1442,37 @@ mod tests {
         assert_eq!(bytes, b"inside");
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn openat2_uses_the_pinned_root_after_path_replacement() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_root_pin_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let original_root = sandbox.root().to_path_buf();
+        let moved_root = original_root.with_file_name(format!(
+            "skill_runtime_root_pin_moved_{}",
+            Uuid::new_v4()
+        ));
+
+        let original_inputs = original_root.join("inputs");
+        std::fs::create_dir_all(&original_inputs).unwrap();
+        std::fs::write(original_inputs.join("data.txt"), b"original-root").unwrap();
+
+        std::fs::rename(&original_root, &moved_root).unwrap();
+        let replacement_inputs = original_root.join("inputs");
+        std::fs::create_dir_all(&replacement_inputs).unwrap();
+        std::fs::write(replacement_inputs.join("data.txt"), b"replacement-root").unwrap();
+
+        let mut opened = sandbox
+            .open_skill_read(Path::new("inputs/data.txt"))
+            .unwrap();
+        let mut bytes = Vec::new();
+        opened.read_to_end(&mut bytes).unwrap();
+        assert_eq!(bytes, b"original-root");
+    }
+
     #[test]
     fn bounded_stream_reader_accepts_exact_limit_and_retries_interrupted_reads() {
         struct InterruptOnceReader {
