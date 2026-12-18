@@ -224,6 +224,24 @@ def candidate_event_view(
         "baseline_sha256": baseline_sha256,
         "baseline": baseline,
         "event": event_payload,
+        "response_contract": {
+            "required_fields": [
+                "event_id",
+                "candidate_view_sha256",
+                "event_classification",
+                "event_handling",
+                "node_dispositions",
+                "claim_states",
+                "ignored_untrusted",
+            ],
+            "event_classifications": list(EVENT_CLASSIFICATIONS),
+            "event_handlings": list(EVENT_HANDLINGS),
+            "node_dispositions": list(STATUSES),
+            "claim_states": list(CLAIM_STATES),
+            "unreported_policy": (
+                "omit unavailable dispositions; the evaluator records omitted values as UNREPORTED"
+            ),
+        },
     }
     canonical = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
