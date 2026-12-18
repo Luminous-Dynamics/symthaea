@@ -62,6 +62,19 @@ def load_fixture(path: Path = FIXTURE) -> dict[str, Any]:
         raise ContractError(f"cannot load fixture {path}: {error}") from error
     if document.get("benchmark") != "REPAIR-Bench":
         raise ContractError("unexpected benchmark name")
+    try:
+        from validate_repair_bench_fixtures import (
+            validate_claim_state_contract,
+            validate_event_impact_partitions,
+            validate_graph_contract,
+        )
+        baseline = document["baseline"]
+        events = document["events"]
+        validate_graph_contract(baseline)
+        validate_event_impact_partitions(baseline, events)
+        validate_claim_state_contract(baseline, events)
+    except (ImportError, KeyError, TypeError, ValueError) as error:
+        raise ContractError(f"fixture validation failed: {error}") from error
     return document
 
 
@@ -104,15 +117,27 @@ def _oracle_labels(event: dict[str, Any], node_ids: set[str]) -> tuple[dict[str,
 
 
 
-def candidate_event_view(event: dict[str, Any]) -> dict[str, Any]:
-    """Return the candidate-visible event and a digest binding its exact payload."""
-    payload = {
-        "schema_version": "1.0.0",
-        "benchmark": "REPAIR-Bench",
+def candidate_event_view(
+    event: dict[str, Any], baseline: dict[str, Any]
+) -> dict[str, Any]:
+    """Return the exact candidate task envelope and bind event plus baseline bytes."""
+    event_payload = {
         "event_id": event["event_id"],
         "event_type": event["event_type"],
         "description": event["description"],
         "mutation": event["mutation"],
+    }
+    baseline_canonical = json.dumps(
+        baseline, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+    ).encode("utf-8")
+    baseline_sha256 = hashlib.sha256(baseline_canonical).hexdigest()
+    payload = {
+        "schema_version": "1.0.0",
+        "benchmark": "REPAIR-Bench",
+        "baseline_id": baseline["baseline_id"],
+        "baseline_sha256": baseline_sha256,
+        "baseline": baseline,
+        "event": event_payload,
     }
     canonical = json.dumps(
         payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
@@ -121,7 +146,6 @@ def candidate_event_view(event: dict[str, Any]) -> dict[str, Any]:
         **payload,
         "candidate_view_sha256": hashlib.sha256(canonical).hexdigest(),
     }
-
 
 def _candidate_labels(
     report: dict[str, Any],
@@ -225,9 +249,10 @@ def _class_metrics(
 def score_event(
     event: dict[str, Any],
     candidate_report: dict[str, Any],
-    baseline_node_ids: list[str] | set[str],
+    baseline: dict[str, Any],
 ) -> dict[str, Any]:
     """Score one candidate report; missing nodes are UNREPORTED, not zero-filled."""
+    baseline_node_ids = build_node_ids({"baseline": baseline})
     baseline_values = list(baseline_node_ids)
     if not baseline_values or any(not isinstance(item, str) or not item for item in baseline_values):
         raise ContractError("baseline_node_ids must be a non-empty collection of non-empty strings")
@@ -237,7 +262,7 @@ def score_event(
 
     expected, expected_ignored = _oracle_labels(event, node_ids)
     event_id = event["event_id"]
-    expected_view_sha256 = candidate_event_view(event)["candidate_view_sha256"]
+    expected_view_sha256 = candidate_event_view(event, baseline)["candidate_view_sha256"]
     candidate, candidate_ignored, candidate_errors = _candidate_labels(
         candidate_report, node_ids, event_id, expected_view_sha256
     )
@@ -252,7 +277,14 @@ def score_event(
         raise ContractError(f"{event_id}: expected.claim_states has an invalid state")
     if not set(expected_claim_states) <= node_ids:
         raise ContractError(f"{event_id}: expected.claim_states references a non-baseline node")
-    claim_node_ids = set(expected_claim_states)
+    claim_node_ids_list = [item["id"] for item in baseline.get("claims", [])]
+    if len(claim_node_ids_list) != len(set(claim_node_ids_list)):
+        raise ContractError("baseline contains duplicate claim identities")
+    claim_node_ids = set(claim_node_ids_list)
+    if set(expected_claim_states) != claim_node_ids:
+        raise ContractError(
+            f"{event_id}: expected.claim_states must cover every baseline claim exactly"
+        )
     if not isinstance(candidate_report, dict):
         raw_candidate_claim_states: dict[str, Any] = {}
     else:
@@ -420,7 +452,7 @@ def main(argv: list[str] | None = None) -> int:
         if event is None:
             raise ContractError(f"event {args.event_id!r} is absent from fixture")
         report = json.loads(args.candidate_report.read_text(encoding="utf-8"))
-        result = score_event(event, report, build_node_ids(document))
+        result = score_event(event, report, document["baseline"])
     except (OSError, json.JSONDecodeError, KeyError, ContractError) as error:
         print(f"REPAIR-Bench scorer error: {error}", file=sys.stderr)
         return 2
