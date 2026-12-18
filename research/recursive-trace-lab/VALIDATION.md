@@ -708,3 +708,15 @@ single-stage scalar reach example. The occupancy upper envelope may be
 conservative; continuous/POMDP support and formal outward-rounded numerical
 radii remain open. No new general occupancy inequality or SOTA superiority is
 claimed.
+
+The branching-state property oracle was strengthened to generate a third
+approximate kernel R, an empirical reference centre Q, and exact row-TV radii
+large enough to contain the true P rows. It verifies both:
+1. exact P occupancies are componentwise bounded by the propagated confidence
+   occupancy envelope at every state/time; and
+2. full path-law TV between P and R is no greater than the envelope-weighted
+   local operator-error sum.
+
+The committed CI run uses 2,000 generated 2–4-state graphs with horizons
+1–4. A local 200-case exact smoke check passed all occupancy-envelope and
+path-law inequalities. CI result is pending.
