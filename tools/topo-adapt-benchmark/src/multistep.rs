@@ -636,6 +636,28 @@ mod tests {
     }
 
     #[test]
+    fn a_message_expired_before_delivery_cannot_refine_receiver_history() {
+        let mut document: Value =
+            serde_json::from_str(MULTISTEP_FIXTURE_JSON).expect("fixture json");
+        document["fixtures"][0]["message_templates"][0]["expiry_time_units"] =
+            serde_json::json!(0);
+        document["fixtures"][0]["protocol_cases"][1]["delivery_traces"][0]["events"][0]
+            ["delivery_time_units"] = serde_json::json!(1);
+        let mutated = serde_json::to_string(&document).expect("serialize mutation");
+        assert!(verify_manifest_json(&mutated).is_err());
+    }
+
+    #[test]
+    fn stage_zero_transition_must_match_declared_stage_one_world() {
+        let mut document: Value =
+            serde_json::from_str(MULTISTEP_FIXTURE_JSON).expect("fixture json");
+        document["fixtures"][0]["stage_0_joint_transitions"][0]["successor"] =
+            serde_json::json!("wrong_stage");
+        let mutated = serde_json::to_string(&document).expect("serialize mutation");
+        assert!(verify_manifest_json(&mutated).is_err());
+    }
+
+    #[test]
     fn delivered_message_without_timestamp_is_rejected_as_malformed() {
         let mut document: Value =
             serde_json::from_str(MULTISTEP_FIXTURE_JSON).expect("fixture json");
