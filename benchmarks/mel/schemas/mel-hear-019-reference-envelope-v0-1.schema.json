@@ -1,0 +1,672 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel/mel-hear-019-reference-envelope-v0-1.schema.json",
+  "title": "MEL-HEAR-019 set-valued musical reference envelope",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case",
+    "protocol",
+    "annotations",
+    "reference_envelope",
+    "adjudications"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "mel-hear-019-reference-envelope-v0.1"
+    },
+    "case": {
+      "$ref": "#/$defs/case"
+    },
+    "protocol": {
+      "$ref": "#/$defs/protocol"
+    },
+    "annotations": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "$ref": "#/$defs/annotation"
+      }
+    },
+    "reference_envelope": {
+      "$ref": "#/$defs/envelope"
+    },
+    "adjudications": {
+      "type": "array",
+      "maxItems": 100000,
+      "items": {
+        "$ref": "#/$defs/adjudication"
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "disposition": {
+      "enum": [
+        "resolved",
+        "ambiguous",
+        "not_estimable",
+        "out_of_domain",
+        "missing",
+        "invalid"
+      ]
+    },
+    "target_kind": {
+      "enum": [
+        "component",
+        "event",
+        "source_relation",
+        "event_relation",
+        "musical_property",
+        "identifiability"
+      ]
+    },
+    "support": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "start_sample",
+        "end_sample"
+      ],
+      "properties": {
+        "start_sample": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "end_sample": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "low_frequency_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "high_frequency_hz": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "low_frequency_hz"
+            ]
+          },
+          "then": {
+            "required": [
+              "high_frequency_hz"
+            ]
+          }
+        },
+        {
+          "if": {
+            "required": [
+              "high_frequency_hz"
+            ]
+          },
+          "then": {
+            "required": [
+              "low_frequency_hz"
+            ]
+          }
+        }
+      ]
+    },
+    "case": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "source_audio_sha256",
+        "source_master_lineage_sha256",
+        "sample_rate_hz",
+        "channel_count",
+        "sample_count",
+        "rights_manifest_sha256",
+        "split"
+      ],
+      "properties": {
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "source_master_lineage_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "sample_rate_hz": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 768000
+        },
+        "channel_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 64
+        },
+        "sample_count": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "rights_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "split": {
+          "enum": [
+            "train",
+            "development",
+            "test",
+            "locked_external"
+          ]
+        }
+      }
+    },
+    "protocol": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "protocol_id",
+        "protocol_version",
+        "ontology_manifest_sha256",
+        "instruction_manifest_sha256",
+        "toolchain_manifest_sha256",
+        "task_id",
+        "blinding"
+      ],
+      "properties": {
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ontology_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "instruction_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "toolchain_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blinding": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "model_predictions_visible",
+            "other_annotations_visible",
+            "synthetic_truth_visible",
+            "system_identity_hidden"
+          ],
+          "properties": {
+            "model_predictions_visible": {
+              "const": false
+            },
+            "other_annotations_visible": {
+              "const": false
+            },
+            "synthetic_truth_visible": {
+              "const": false
+            },
+            "system_identity_hidden": {
+              "const": true
+            }
+          }
+        }
+      }
+    },
+    "annotation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "annotation_id",
+        "annotator_id",
+        "qualification_manifest_sha256",
+        "protocol_id",
+        "protocol_version",
+        "case_id",
+        "source_audio_sha256",
+        "target_id",
+        "target_kind",
+        "disposition",
+        "evidence_manifest_sha256"
+      ],
+      "properties": {
+        "annotation_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "annotator_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+        },
+        "qualification_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_kind": {
+          "$ref": "#/$defs/target_kind"
+        },
+        "disposition": {
+          "$ref": "#/$defs/disposition"
+        },
+        "interpretation_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "confidence": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "support": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/support"
+          },
+          "maxItems": 1000
+        },
+        "relation_assertion": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "relation_kind",
+            "subject_id",
+            "object_id"
+          ],
+          "properties": {
+            "relation_kind": {
+              "enum": [
+                "source_contributes_to_component",
+                "component_participates_in_event",
+                "source_contributes_to_event",
+                "event_continues_event",
+                "same_source_as"
+              ]
+            },
+            "subject_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "object_id": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "resolved",
+                  "ambiguous"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "required": [
+              "interpretation_sha256"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "not_estimable",
+                  "out_of_domain",
+                  "missing",
+                  "invalid"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "not": {
+              "required": [
+                "interpretation_sha256"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "envelope_entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "target_id",
+        "target_kind",
+        "disposition",
+        "annotation_ids",
+        "admissible_interpretation_sha256",
+        "revision"
+      ],
+      "properties": {
+        "target_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_kind": {
+          "$ref": "#/$defs/target_kind"
+        },
+        "disposition": {
+          "$ref": "#/$defs/disposition"
+        },
+        "annotation_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "admissible_interpretation_sha256": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "support_envelope": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/support"
+          },
+          "maxItems": 1000
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "adjudication_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "resolved"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "admissible_interpretation_sha256": {
+                "minItems": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "ambiguous"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "admissible_interpretation_sha256": {
+                "minItems": 2
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "enum": [
+                  "not_estimable",
+                  "out_of_domain",
+                  "missing",
+                  "invalid"
+                ]
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "admissible_interpretation_sha256": {
+                "maxItems": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "disposition": {
+                "const": "missing"
+              }
+            },
+            "required": [
+              "disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "annotation_ids": {
+                "maxItems": 0
+              }
+            }
+          }
+        }
+      ]
+    },
+    "envelope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "envelope_id",
+        "envelope_version",
+        "case_id",
+        "source_audio_sha256",
+        "protocol_id",
+        "protocol_version",
+        "predecessor_envelope_sha256",
+        "entries",
+        "envelope_manifest_sha256"
+      ],
+      "properties": {
+        "envelope_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "envelope_version": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "case_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_audio_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "protocol_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "protocol_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "predecessor_envelope_sha256": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/sha256"
+            }
+          ]
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 100000,
+          "items": {
+            "$ref": "#/$defs/envelope_entry"
+          }
+        },
+        "envelope_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    },
+    "adjudication": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "adjudication_id",
+        "target_id",
+        "adjudicator_id",
+        "prior_disposition",
+        "resulting_disposition",
+        "method",
+        "rationale_manifest_sha256",
+        "evidence_added_sha256",
+        "policy_manifest_sha256",
+        "predecessor_envelope_sha256",
+        "resulting_envelope_sha256"
+      ],
+      "properties": {
+        "adjudication_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "target_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "adjudicator_id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9_-]{1,64}$"
+        },
+        "prior_disposition": {
+          "$ref": "#/$defs/disposition"
+        },
+        "resulting_disposition": {
+          "$ref": "#/$defs/disposition"
+        },
+        "method": {
+          "enum": [
+            "new_evidence",
+            "predeclared_rule",
+            "ontology_revision",
+            "label_reconciliation_only"
+          ]
+        },
+        "rationale_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_added_sha256": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "policy_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "predecessor_envelope_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "resulting_envelope_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "prior_disposition": {
+                "const": "ambiguous"
+              },
+              "resulting_disposition": {
+                "const": "resolved"
+              }
+            },
+            "required": [
+              "prior_disposition",
+              "resulting_disposition"
+            ]
+          },
+          "then": {
+            "properties": {
+              "method": {
+                "enum": [
+                  "new_evidence",
+                  "predeclared_rule",
+                  "ontology_revision"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}
