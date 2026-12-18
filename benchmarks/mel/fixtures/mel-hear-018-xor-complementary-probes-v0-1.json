@@ -1,0 +1,176 @@
+{
+  "schema_version": "mel-hear-018-sequential-active-listening-v0.1",
+  "task_id": "xor-complementary-probe-001",
+  "hypotheses": [
+    {
+      "hypothesis_id": "h00",
+      "prior": 0.25
+    },
+    {
+      "hypothesis_id": "h01",
+      "prior": 0.25
+    },
+    {
+      "hypothesis_id": "h10",
+      "prior": 0.25
+    },
+    {
+      "hypothesis_id": "h11",
+      "prior": 0.25
+    }
+  ],
+  "decisions": [
+    {
+      "decision_id": "xor_0"
+    },
+    {
+      "decision_id": "xor_1"
+    }
+  ],
+  "losses": [
+    {
+      "decision_id": "xor_0",
+      "hypothesis_id": "h00",
+      "loss": 0
+    },
+    {
+      "decision_id": "xor_0",
+      "hypothesis_id": "h01",
+      "loss": 1
+    },
+    {
+      "decision_id": "xor_0",
+      "hypothesis_id": "h10",
+      "loss": 1
+    },
+    {
+      "decision_id": "xor_0",
+      "hypothesis_id": "h11",
+      "loss": 0
+    },
+    {
+      "decision_id": "xor_1",
+      "hypothesis_id": "h00",
+      "loss": 1
+    },
+    {
+      "decision_id": "xor_1",
+      "hypothesis_id": "h01",
+      "loss": 0
+    },
+    {
+      "decision_id": "xor_1",
+      "hypothesis_id": "h10",
+      "loss": 0
+    },
+    {
+      "decision_id": "xor_1",
+      "hypothesis_id": "h11",
+      "loss": 1
+    }
+  ],
+  "actions": [
+    {
+      "action_id": "probe_A_bit1",
+      "cost": 1,
+      "likelihood_model_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "outcomes": [
+        {
+          "outcome_id": "bit1_0",
+          "likelihoods": [
+            {
+              "hypothesis_id": "h00",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h01",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h10",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h11",
+              "probability": 0
+            }
+          ]
+        },
+        {
+          "outcome_id": "bit1_1",
+          "likelihoods": [
+            {
+              "hypothesis_id": "h00",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h01",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h10",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h11",
+              "probability": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action_id": "probe_B_bit2",
+      "cost": 1,
+      "likelihood_model_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "outcomes": [
+        {
+          "outcome_id": "bit2_0",
+          "likelihoods": [
+            {
+              "hypothesis_id": "h00",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h01",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h10",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h11",
+              "probability": 0
+            }
+          ]
+        },
+        {
+          "outcome_id": "bit2_1",
+          "likelihoods": [
+            {
+              "hypothesis_id": "h00",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h01",
+              "probability": 1
+            },
+            {
+              "hypothesis_id": "h10",
+              "probability": 0
+            },
+            {
+              "hypothesis_id": "h11",
+              "probability": 1
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cost_penalty": 0.1,
+  "resource_budget": 2,
+  "max_steps": 2,
+  "cost_profile_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc"
+}
