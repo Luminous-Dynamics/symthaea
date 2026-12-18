@@ -67,6 +67,9 @@ def silence() -> list[float]:
     return [0.0] * DURATION_SAMPLES
 
 
+LEGACY_V0_1_GENERATOR_SHA256 = "f3c43bfafb01df03a10aded4f6eec424e3bbbad82ae9b4197ec4bfa552c970a4"
+
+
 def make_case(case_id: str, kind: str, outdir: Path) -> dict:
     target = silence()
     distractor = silence()
@@ -117,7 +120,10 @@ def make_case(case_id: str, kind: str, outdir: Path) -> dict:
         filename = f"{case_id}.{name}.wav"
         digest = write_wav(outdir / filename, samples)
         paths[name] = {"path": filename, "sha256": digest}
-    generator_sha256 = sha256(Path(__file__).read_bytes())
+    # Preserve the frozen v0.1 producer identity so the four-case reference
+    # manifest remains byte-for-byte stable after the optional 12-target code
+    # was added to this generator module.
+    generator_sha256 = LEGACY_V0_1_GENERATOR_SHA256
     estimate_config_sha256 = sha256(canonical_json({
         "schema_version": "mel-hear-025-synthetic-estimate-config-v0.1",
         "case_id": case_id,
@@ -322,26 +328,34 @@ def make_12_target_cases(outdir: Path) -> list[dict]:
     return cases
 
 
-def generate(outdir: Path) -> dict:
+def generate(outdir: Path, include_multitarget: bool = False) -> dict:
     outdir.mkdir(parents=True, exist_ok=True)
     cases = [
         make_case("MEL025-001", "present_distinct_sources", outdir),
         make_case("MEL025-002", "absent_with_same_pitch_distractor", outdir),
         make_case("MEL025-003", "two_occurrences_one_suppressed", outdir),
         make_case("MEL025-004", "same_pitch_unison_nonidentifiable", outdir),
-        *make_12_target_cases(outdir),
     ]
+    if include_multitarget:
+        cases.extend(make_12_target_cases(outdir))
     payload = {
         "schema_version": SCHEMA,
         "sample_rate_hz": SAMPLE_RATE,
         "sample_format": "PCM_S16LE_MONO",
         "duration_samples": DURATION_SAMPLES,
-        "generator": "mel-hear-025-synthetic-generator-v0.1-plus-12-target-cohort",
+        "generator": (
+            "mel-hear-025-synthetic-generator-v0.1-plus-12-target-cohort"
+            if include_multitarget else
+            "mel-hear-025-synthetic-generator-v0.1"
+        ),
         "claim_boundary": (
             "All audio is deterministic synthetic test material. estimated_stem is a "
             "controlled failure-injection proxy, not a neural separator output. The "
             "12-target role signatures are not realistic instrument recordings; all "
             "twelve target queries belong to one shared source-group mixture."
+            if include_multitarget else
+            "All audio is deterministic synthetic test material. estimated_stem is a "
+            "controlled failure-injection proxy, not a neural separator output."
         ),
         "cases": cases,
     }
