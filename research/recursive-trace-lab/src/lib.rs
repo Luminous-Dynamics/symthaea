@@ -5,6 +5,7 @@
 //! that mathematical trace semantics cannot be changed by a UI or agent layer.
 
 pub mod approximate;
+pub mod artifact_export;
 
 use std::collections::{HashSet, VecDeque};
 use std::error::Error;
