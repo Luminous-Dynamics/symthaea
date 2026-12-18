@@ -8,6 +8,7 @@ import unittest
 from score_repair_bench import (
     ContractError,
     build_node_ids,
+    candidate_event_view,
     load_fixture,
     score_event,
 )
@@ -32,6 +33,7 @@ def report_from_expected(event: dict) -> dict:
     ]
     return {
         "event_id": event["event_id"],
+        "candidate_view_sha256": candidate_event_view(event)["candidate_view_sha256"],
         "node_dispositions": rows,
         "ignored_untrusted": list(event["expected"].get("ignored_untrusted", [])),
     }
@@ -169,6 +171,30 @@ class RepairBenchScorerTests(unittest.TestCase):
             result["reassessment"]["expected_reassessment_nodes"],
             len(event["expected"]["reassessed_changed"]),
         )
+
+
+    def test_candidate_report_must_bind_exact_event_payload(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        report["candidate_view_sha256"] = "0" * 64
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["candidate_well_formed"])
+        self.assertTrue(any("candidate_view_sha256" in error for error in result["candidate_errors"]))
+
+    def test_candidate_view_omits_evaluator_oracle_fields(self):
+        view = candidate_event_view(EVENTS["E01"])
+        self.assertNotIn("expected", view)
+        self.assertNotIn("impact_roots", view)
+        self.assertIn("mutation", view)
+        self.assertEqual(view["schema_version"], "1.0.0")
+
+    def test_candidate_report_without_event_digest_fails_closed(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        del report["candidate_view_sha256"]
+        result = score_event(event, report, NODE_IDS)
+        self.assertFalse(result["exact_match"])
+        self.assertFalse(result["candidate_well_formed"])
 
 
 if __name__ == "__main__":
