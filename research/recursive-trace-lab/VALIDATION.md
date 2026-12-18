@@ -498,7 +498,7 @@ The finite-alphabet Weissman bound is conservative and the i.i.d. assumption may
 
 ### Deterministic receipt mutation screen (local)
 
-A seeded local stress run made 10,000 verifier calls: 2,500 generated-valid and 2,500 generated-invalid receipts for each verifier. Both verifiers accepted all valid cases and rejected all invalid cases (zero false accepts / zero false rejects) in 5.22 seconds on the authoring environment. Seed: `0xC3A71F1C`. This was run against the local reference implementations, not a large-scale security proof. The 100,000-case hardening target remains open.
+A seeded local stress run made 10,000 verifier calls: 2,500 generated-valid and 2,500 generated-invalid receipts for each verifier. Both verifiers accepted all valid cases and rejected all invalid cases (zero false accepts / zero false rejects) in 5.46 seconds on the authoring environment. Seed: `0xC3A71F1C`. This was run against the local reference implementations, not a large-scale security proof. The 100,000-case hardening target remains open.
 
 ## 25. Reachability-derived source-state manifest
 
