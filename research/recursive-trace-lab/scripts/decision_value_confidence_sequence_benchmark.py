@@ -6,6 +6,7 @@ import importlib.util
 import json
 import random
 import statistics
+from fractions import Fraction
 from collections import defaultdict
 from pathlib import Path
 
@@ -36,6 +37,10 @@ def summarize(records: list[dict], replicates: int) -> dict:
     false_safe = sum(r["true"] < base.SUCCESS_LCB_REQUIREMENT for r in records)
     mean_true = statistics.mean(r["true"] for r in records)
     mean_cost = statistics.mean(r["compute"] for r in records)
+    operator_counts: defaultdict[str, int] = defaultdict(int)
+    for record in records:
+        for name, count in record["operator_counts"].items():
+            operator_counts[name] += count
     return {
         "selected_count": len(records),
         "abstention_count": replicates - len(records),
@@ -49,9 +54,7 @@ def summarize(records: list[dict], replicates: int) -> dict:
         "mean_success_per_compute": mean_true / mean_cost,
         "minimum_true_deadline_success": min(r["true"] for r in records),
         "minimum_selected_lcb": min(r["lcb"] for r in records),
-        "selected_operator_counts": dict(
-            sum((r["operator_counts"] for r in records), defaultdict(int))
-        ),
+        "selected_operator_counts": dict(operator_counts),
     }
 
 def run(replicates: int) -> dict:
@@ -262,7 +265,7 @@ def self_test() -> None:
     if not require:
         raise AssertionError("Dirichlet-mixture TV radius sanity check failed")
     exact = cs.exact_optional_stopping_error(
-        (base.Fraction(1, 2), base.Fraction(1, 2)),
+        (Fraction(1, 2), Fraction(1, 2)),
         base.FAMILY_ALPHA, base.FAMILY_SIZE, 10
     )
     if float(exact) > base.FAMILY_ALPHA / base.FAMILY_SIZE + 1e-12:
