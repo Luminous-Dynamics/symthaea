@@ -556,7 +556,7 @@ mod tests {
             action_id: format!("action-{id}"),
             disposition,
             receipt_sha256: {
-                let nibble = id.bytes().fold(0u8, u8::wrapping_add) % 16;
+                let nibble = id.bytes().fold(0u8, |sum, byte| sum.wrapping_add(byte)) % 16;
                 (b"0123456789abcdef"[usize::from(nibble)] as char).to_string().repeat(64)
             },
             resource_use,
