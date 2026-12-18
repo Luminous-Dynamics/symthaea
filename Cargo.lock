@@ -19712,6 +19712,7 @@ dependencies = [
  "serde",
  "serde_json",
  "symthaea",
+ "symthaea-aesthetic",
  "symthaea-core",
  "symthaea-evidence-plane",
  "symthaea-fep",
