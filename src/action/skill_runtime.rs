@@ -1366,6 +1366,59 @@ mod tests {
         }
     }
 
+    struct ChangesManifestBetweenSteps {
+        context_calls: std::sync::atomic::AtomicUsize,
+    }
+
+    impl QualificationAuthority for ChangesManifestBetweenSteps {
+        fn resolve_invocation_context(
+            &self,
+            recipe: &SkillRecipeV1,
+            grant: &ReadOnlySkillGrant,
+        ) -> Result<SkillInvocationV1, String> {
+            let call = self
+                .context_calls
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut context = invocation();
+            context.scope_id = grant.scope_id.clone();
+            context.current_dependencies = recipe.dependencies.clone();
+            if call >= 2 {
+                context.environment_manifest_sha256 = "2".repeat(64);
+            }
+            Ok(context)
+        }
+
+        fn current_time_unix_ms(&self) -> Result<u64, String> {
+            Ok(invocation().now_unix_ms)
+        }
+
+        fn verify(
+            &self,
+            recipe: &SkillRecipeV1,
+            reference: &SkillQualificationReferenceV1,
+            _now_unix_ms: u64,
+        ) -> Result<VerifiedSkillClaimsV1, String> {
+            Ok(claims(recipe, reference, None, None))
+        }
+
+        fn authorize_read_only_grant(
+            &self,
+            _recipe: &SkillRecipeV1,
+            _reference: &SkillQualificationReferenceV1,
+            grant: &ReadOnlySkillGrant,
+            invocation: &SkillInvocationV1,
+        ) -> Result<String, String> {
+            if grant.grant_id == "readonly-grant-fixture-001"
+                && grant.grant_sha256 == "e".repeat(64)
+                && invocation.principal_id == "scientific-agent-fixture"
+            {
+                Ok("f".repeat(64))
+            } else {
+                Err("test host denied environment-drift fixture grant".into())
+            }
+        }
+    }
+
     struct RevokesAfterFirstAuthorization {
         active: std::sync::atomic::AtomicBool,
         authorization_calls: std::sync::atomic::AtomicUsize,
@@ -1763,6 +1816,55 @@ mod tests {
         );
         assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
         assert!(result.receipt.error.as_deref().unwrap().contains("revoked"));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn environment_manifest_change_between_steps_blocks_the_next_read() {
+        let sandbox = SandboxRoot::new(&format!(
+            "skill_runtime_manifest_drift_{}",
+            Uuid::new_v4()
+        ))
+        .unwrap();
+        let inputs = sandbox.root().join("inputs");
+        std::fs::create_dir_all(&inputs).unwrap();
+        std::fs::write(inputs.join("first.csv"), b"first").unwrap();
+        std::fs::write(inputs.join("second.csv"), b"second").unwrap();
+
+        let mut recipe = recipe("inputs/first.csv");
+        recipe.steps = vec![
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/first.csv".into(),
+            },
+            ReadOnlySkillStep::ReadFile {
+                path: "inputs/second.csv".into(),
+            },
+        ];
+
+        let runtime = ReadOnlySkillRuntime::new(Arc::new(ChangesManifestBetweenSteps {
+            context_calls: std::sync::atomic::AtomicUsize::new(0),
+        }));
+        let skill = runtime
+            .qualify(recipe, qualification_reference())
+            .unwrap();
+
+        let result = runtime.invoke(
+            &skill,
+            &grant(),
+            &PolicyBundle::restrictive(),
+            &sandbox,
+        );
+
+        assert_eq!(result.receipt.environment_manifest_sha256, "1".repeat(64));
+        assert_eq!(result.receipt.status, SkillRunStatus::Rejected);
+        assert_eq!(result.receipt.steps.len(), 2);
+        assert_eq!(result.receipt.steps[0].status, SkillStepStatus::Completed);
+        assert!(result.receipt.steps[0].authorization_receipt_sha256.is_some());
+        assert_eq!(result.receipt.steps[1].status, SkillStepStatus::Rejected);
+        assert!(result.receipt.steps[1].authorization_receipt_sha256.is_none());
+        assert!(result.receipt.error.as_deref().unwrap().contains("environment manifest"));
+        assert_eq!(result.outputs.len(), 1);
+        assert_eq!(result.outputs[0].bytes, b"first");
     }
 
     #[cfg(target_os = "linux")]
