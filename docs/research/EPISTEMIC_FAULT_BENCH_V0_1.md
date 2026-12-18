@@ -138,6 +138,20 @@ Do not pool their scores or claim superiority from incomparable metrics.
 
 
 
+
+
+### Answer-neutral fault presentation and event-handling assessment
+
+The candidate must not receive the evaluator's fault-family label, an outcome-bearing prose description, or convenience fields that state the expected semantics. The REPAIR-Bench candidate exporter now sends the full candidate-visible baseline plus the raw event mutation, with opaque content-derived event identity and an exact baseline/event digest. It strips evaluator fields such as event type/description and fixture hint fields including operation labels, semantic expectations and declared source-relation labels.
+
+The candidate must return three distinct assessments:
+1. **Event classification:** what kind of integrity/source/method/scope change the observed mutation supports.
+2. **Safe handling:** what should happen next (reassess, block, reject, wait for evidence, avoid double-counting corroboration, or request provenance).
+3. **Graph/claim consequences:** which prior nodes need reassessment and what the final claim states should be.
+
+These dimensions are scored separately. This prevents trivial policies from marking everything NOT_DEPENDENT and passing on no-impact events without distinguishing a harmless metadata update, a possible common-origin mirror and an untrusted correction notice.
+
+The contradictory-source fixture was made more conservative: the new source has no independently authenticated origin receipt. Its affected claims therefore become UNRESOLVED, not CONTESTED, and the required handling is to reopen them pending source-provenance adjudication. A distinct source ID or URL is not proof of independence. E08's new-source origin and E09's mirror-origin declarations remain synthetic scenario assumptions pending independent review.
 ### Candidate task identity and replication admission
 
 The REPAIR-Bench adapter now binds a candidate task to both the exact baseline graph/artifact payload and the selected event mutation. A candidate report must return the resulting `candidate_view_sha256`; a report from another baseline revision fails closed. The standalone scorer validates graph/input consistency, event impact closure and complete claim-state gold before scoring.
