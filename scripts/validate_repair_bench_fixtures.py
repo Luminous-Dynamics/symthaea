@@ -255,12 +255,23 @@ def validate_claim_state_contract(
             all(state in CLAIM_STATES for state in states.values()),
             f"{event_id}: expected.claim_states contains a non-canonical state",
         )
-        if any(state == "REPLICATED" for state in states.values()):
-            receipts = event.get("independent_reproduction_receipts", [])
-            require(
-                isinstance(receipts, list) and bool(receipts),
-                f"{event_id}: REPLICATED requires independent reproduction receipts",
-            )
+        replicated_claim_ids = {
+            claim_id for claim_id, state in states.items() if state == "REPLICATED"
+        }
+        receipts = event.get("independent_reproduction_receipts", [])
+        require(
+            isinstance(receipts, list)
+            and all(isinstance(item, dict) for item in receipts),
+            f"{event_id}: independent_reproduction_receipts must be a list of objects",
+        )
+        receipt_claim_ids = {
+            item.get("claim_id") for item in receipts
+            if isinstance(item.get("claim_id"), str)
+        }
+        require(
+            replicated_claim_ids <= receipt_claim_ids,
+            f"{event_id}: each REPLICATED claim requires an independent reproduction receipt reference",
+        )
 
 
 def validate() -> None:
