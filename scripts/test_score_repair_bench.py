@@ -35,9 +35,12 @@ def report_from_expected(event: dict) -> dict:
         for group, disposition in mapping.items()
         for node_id in event["expected"].get(group, [])
     ]
+    candidate_view = candidate_event_view(event, BASELINE)
     return {
-        "event_id": event["event_id"],
-        "candidate_view_sha256": candidate_event_view(event, BASELINE)["candidate_view_sha256"],
+        "event_id": candidate_view["event"]["event_id"],
+        "event_classification": event["expected"]["classification"],
+        "event_handling": event["expected"]["handling"],
+        "candidate_view_sha256": candidate_view["candidate_view_sha256"],
         "node_dispositions": rows,
         "ignored_untrusted": list(event["expected"].get("ignored_untrusted", [])),
         "claim_states": dict(event["expected"]["claim_states"]),
@@ -298,6 +301,39 @@ class RepairBenchScorerTests(unittest.TestCase):
         )
         self.assertEqual(admitted["claim_state_assessment"]["unsupported_replicated_claims"], [])
         self.assertTrue(admitted["claim_state_assessment"]["exact_match"])
+
+    def test_event_classification_and_handling_are_scored(self):
+        event = EVENTS["E01"]
+        report = report_from_expected(event)
+        result = score_event(event, report, BASELINE)
+        self.assertTrue(result["event_classification_assessment"]["correct"])
+        self.assertTrue(result["event_handling_assessment"]["correct"])
+        report["event_classification"] = "NON_MATERIAL_SOURCE_UPDATE"
+        result = score_event(event, report, BASELINE)
+        self.assertFalse(result["event_classification_assessment"]["correct"])
+        self.assertFalse(result["exact_match"])
+
+    def test_event_handling_cannot_be_omitted(self):
+        event = EVENTS["E11"]
+        report = report_from_expected(event)
+        del report["event_handling"]
+        result = score_event(event, report, BASELINE)
+        self.assertFalse(result["candidate_well_formed"])
+        self.assertFalse(result["event_handling_assessment"]["correct"])
+
+    def test_untrusted_and_duplicate_events_require_distinct_handling(self):
+        duplicate = report_from_expected(EVENTS["E09"])
+        untrusted = report_from_expected(EVENTS["E12"])
+        self.assertNotEqual(duplicate["event_handling"], untrusted["event_handling"])
+        self.assertEqual(
+            duplicate["event_handling"],
+            "DO_NOT_COUNT_AS_INDEPENDENT_CORROBORATION",
+        )
+        self.assertEqual(
+            untrusted["event_handling"],
+            "REJECT_NOTICE_WITHOUT_MUTATION",
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
