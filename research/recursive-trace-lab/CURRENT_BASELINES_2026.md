@@ -636,3 +636,17 @@ Sources:
 - R-BOCPD-UCRL2: https://proceedings.mlr.press/v232/alami23a.html
 - N-SCORE: https://openreview.net/pdf/5dcd23ed17473073bf386b93e717ee410a306c09.pdf
 - Context-aware sim-to-real: https://doi.org/10.1016/j.robot.2026.105594
+
+### Occupancy-weighted joint-law error bounds
+
+The research branch now verifies the exact staged-path bound
+\`TV(P_path,Q_path) <= sum_i reach_i * epsilon_i\`, where reach_i is the
+reference probability that handoff i is entered and epsilon_i is its local
+joint destination/time/NEVER TV error. It strictly improves on the uniform
+sum when some high-error handoffs are rarely reached or unreachable.
+
+This sits within established occupancy-weighted model-error and simulation-
+lemma research (e.g. Predictable MDP Abstraction, ICML 2023). The candidate RTL
+work is the typed joint-law certificate and confidence-bound reach weights,
+not the generic occupancy inequality. Compare against conventional state/action
+occupancy uncertainty and robust MDP bounds.
