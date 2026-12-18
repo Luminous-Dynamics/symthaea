@@ -51,8 +51,8 @@ The pair `(frame_id, timestamp_us)` is still a local identity, not a globally un
 
 ## Known limitations / next increments
 
-1. The pending `BinaryHeap` remains a separate queue and is not yet bounded by a request-count or byte budget. Add a bounded priority admission policy with explicit overflow/drop counters in a separate increment.
-2. In-flight crop buffers and model activations are not included in the retained-frame budget.
+1. The pending `BinaryHeap` now has a separate request-count bound (default: four times the channel depth, minimum one) and priority admission: a higher-surprise arrival can displace the lowest-priority pending item. The limit is independently configurable with `new_with_limits`; rejected/displaced work increments `pending_requests_dropped`.
+2. The retained-frame byte budget does not include transient crop buffers, in-flight crops, result storage, or model activations. Each needs an independent limit and telemetry before claiming a total process-memory bound.
 3. The local identity lacks capture source/session epoch. Add a typed capture envelope before joining multiple monitors, sessions, or processes.
 4. The capture backend is not integrated here. Symthaea's current `WaylandCapture` in `src/swarm/rdp_capture.rs` is a synthetic stub, not a native desktop capture implementation.
 5. The optional `xenia-capture` crate in the sibling `xenia-peer` repository is the preferred reuse candidate. Its `ScapCapture` uses explicit OS consent and a capacity-one sync channel for backpressure. Its Linux policy is Wayland/portal-first and explicitly excludes X11. The adapter must preserve the capture contract, handle pixel-backed and DMA-BUF frames deliberately, and not extend the lifetime of a borrowed/owned DMA-BUF descriptor beyond its valid scope.
