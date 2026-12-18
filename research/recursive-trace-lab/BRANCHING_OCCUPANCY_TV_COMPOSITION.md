@@ -131,3 +131,18 @@ Sources:
   a state-wise confidence-sequence MDP value bound. Measure tightness, compute,
   sample requirement and false-safe decision rate on branching navigation
   tasks with multiple route merges and cycles.
+
+## Confidence-bounded occupancy envelope property test
+
+The generated oracle now draws three kernels:
+- P, the unknown reference transition law;
+- Q, an empirical centre with per-row radii set to the exact \(D_{TV}(P_s,Q_s)\)
+  for this deterministic property test; and
+- R, the approximate operator whose local errors must be weighted.
+
+It propagates a state-wise occupancy upper envelope from Q and the radii,
+then verifies at every state/time that the exact P occupancy is below the
+envelope. It separately verifies that the actual full P-versus-R path TV is
+below the envelope-weighted local error sum. The CI property run exercises
+this at every generated case. In deployment, the radii must instead be valid
+simultaneous statistical bounds and the state manifest must be complete.
