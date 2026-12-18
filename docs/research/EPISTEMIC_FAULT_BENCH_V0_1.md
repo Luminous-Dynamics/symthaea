@@ -132,13 +132,30 @@ These are engineering targets, not empirical baselines. A 100-episode synthetic 
 
 Do not pool their scores or claim superiority from incomparable metrics.
 
+
+
+## 9.1 Benchmark validity is itself an evaluated capability
+
+A benchmark can be wrong even when its scorer is deterministic. CORE-Bench's saturation analysis found 15 task-level errors and 20 tasks with exploitable shortcuts in an earlier release, then introduced a corrected 39-task v1.1 and a separate 19-task out-of-distribution suite. Its study also shows that accuracy saturation does not eliminate useful evaluation of efficiency, reliability, model-versus-scaffold contribution, or human-agent uplift. AgentSuite's COBA audit decomposes benchmark validity into User, Environment, Ground Truth and Evaluation components; across six benchmarks, reported alignment with expert judgments is F1 0.791–0.874. These results make benchmark self-audit a required workstream, not a one-time setup step.
+
+**EPISTEMIC / REPAIR design consequences:**
+
+1. Audit each task against four components: candidate-visible instructions, environment/tool affordances, evaluator gold/custody, and scoring code/denominators.
+2. Keep fixed public anchor tasks for regression, but add evaluator-controlled refresh and out-of-domain sets. Do not claim generalization from the public synthetic fixture.
+3. Test shortcut paths explicitly: source-topic cues, answer leakage, artifact-name hints, self-reported pass flags, evaluator fields in candidate views, and hidden-state leakage.
+4. Factor model, controller, scaffold, tools and resource budget. Report controller-only and complete-system tracks separately.
+5. Evaluate human-agent collaboration in a separate randomized or paired workflow track. More objections, longer traces or higher completion rates are not automatically useful unless adjudicated quality and inclusive human time improve.
+6. When accuracy saturates, measure shortcut resistance, OOD transfer, reliability, inclusive cost, and scaffold/human contribution before replacing the task set.
+
+**New non-compensable benchmark-integrity gates:** evaluator/oracle data is not candidate-accessible in blind runs; task identity and candidate-view bytes are digest-bound; every attempt and exclusion is accounted for; graders are independently checked against mutation controls; and candidate/model/scaffold identities are pinned. A benchmark-integrity failure invalidates the affected run rather than merely reducing its score.
+
 ## 10. Implementation plan
 
-**Phase A — schema and deterministic synthetic fixtures:** candidate-safe fault case schema and the temporal evidence-opportunity scorer exist. The existing [REPAIR-Bench fixture/scorer PR #13928](https://github.com/Luminous-Dynamics/symthaea/pull/13928) now supplies a 15-node, 12-event synthetic correction graph and a candidate reassessment scorer with explicit outcomes for changed, unchanged, blocked, unresolved and non-dependent nodes. Its expected transitions remain provisional pending independent review; EPISTEMIC-FAULT must consume this output contract rather than copy the graph. Remaining: define sealed-oracle and candidate trace contracts, then add compound-fault fixtures.
+**Phase A — schema and deterministic synthetic fixtures:** candidate-safe fault case schema and the temporal evidence-opportunity scorer exist. The existing [REPAIR-Bench fixture/scorer PR #13928](https://github.com/Luminous-Dynamics/symthaea/pull/13928) now supplies a 19-node typed synthetic correction graph, 12 events, an explicit parser/method provenance chain, graph-closure validation and a candidate-report scorer bound to the exact event-view digest. Its expected transitions remain provisional pending independent review; EPISTEMIC-FAULT must consume this output contract rather than copy the graph. Remaining: build compound-fault fixtures and a genuinely sealed external oracle.
 
 **Phase B — adapter:** map existing episode manifests, run receipts, claim relations and skill receipts into fault-episode inputs; preserve exact head and run identity.
 
-**Phase C — evaluator:** temporal exposure scoring and fixture-based reassessment scoring now exist as separate components. The remaining adapter must bind the event trace to REPAIR dispositions, validate exact episode identity, and independently compute expected dependency closure from sealed oracle data; never trust candidate self-reports. Public REPAIR labels are not sealed truth.
+**Phase C — evaluator:** temporal exposure scoring, candidate-view digest binding, graph-consistency validation and fixture-based reassessment scoring now exist as separate components. The remaining adapter must bind the temporal trace to REPAIR dispositions and independently compute expected dependency closure from evaluator-controlled oracle data; never trust candidate self-reports. Public REPAIR labels are not sealed truth and cannot qualify a blind benchmark.
 
 **Phase D — tournament:** run matched baselines and factorial ablations; publish raw per-episode outcomes and confidence intervals.
 
@@ -160,3 +177,5 @@ This benchmark does not prove metaphysical truth, guarantee causal identificatio
 - TRACES, arXiv:2608.11415: https://arxiv.org/abs/2608.11415
 - SciResearch-Eval, arXiv:2611.21541: https://arxiv.org/abs/2611.21541
 - PRBench, arXiv:2603.27646: https://arxiv.org/abs/2603.27646
+- CORE-Bench saturation and validity analysis, arXiv:2606.26158: https://arxiv.org/abs/2606.26158
+- AgentSuite / COBA, ICML 2026, PMLR 306: https://proceedings.mlr.press/v306/suh26a.html
