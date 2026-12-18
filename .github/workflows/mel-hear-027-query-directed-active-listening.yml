@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: mel-hear-027-${{ github.event.pull_request.head.sha || github.sha }}
+  group: mel-hear-027-\${{ github.event.pull_request.head.sha || github.sha }}
   cancel-in-progress: true
 
 jobs:
@@ -24,7 +24,7 @@ jobs:
       - name: Check out exact head
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: \${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
 
       - name: Verify exact revision
@@ -32,7 +32,7 @@ jobs:
         run: |
           set -euo pipefail
           actual="$(git rev-parse HEAD)"
-          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          expected="\${{ github.event.pull_request.head.sha || github.sha }}"
           test "$actual" = "$expected"
           echo "MEL_HEAR_027_REVISION=$actual" >> "$GITHUB_ENV"
 
@@ -54,8 +54,9 @@ jobs:
           root=research/mel-hear-027-query-directed-active-listening-v0-1
           out="$RUNNER_TEMP/mel-hear-027-generated"
           python "$root/generate_fixtures.py" --out "$out"
-          python -c 'import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); assert a == b' \
-            "$out/policy-input-v0.1.json" "$root/fixtures/policy-input-v0.1.json"
+          actual="$(sha256sum "$out/policy-input-v0.1.json" | cut -d ' ' -f1)"
+          expected="$(cut -d ' ' -f1 "$root/fixtures/policy-input-v0.1.sha256")"
+          test "$actual" = "$expected"
 
       - name: Recompute policy and compare frozen result
         shell: bash
@@ -67,25 +68,23 @@ jobs:
           python -c 'import json,sys; a=json.load(open(sys.argv[1])); b=json.load(open(sys.argv[2])); assert a == b' \
             "$out/policy-report-v0.1.json" "$root/fixtures/policy-report-v0.1.json"
 
-      - name: Validate committed JSON files
+      - name: Validate committed schemas and frozen report
         shell: bash
         run: |
           set -euo pipefail
           root=research/mel-hear-027-query-directed-active-listening-v0-1
-          python - "$root" <<'PY'
+          out="$RUNNER_TEMP/mel-hear-027-generated"
+          python - "$root" "$out" <<'PY'
           import json
           import sys
           from pathlib import Path
           from jsonschema import Draft202012Validator
-          root = Path(sys.argv[1])
-          for path in sorted((root / "schemas").glob("*.schema.json")):
-              schema = json.loads(path.read_text(encoding="utf-8"))
-              Draft202012Validator.check_schema(schema)
-          for path in sorted((root / "fixtures").glob("*.json")):
-              json.loads(path.read_text(encoding="utf-8"))
+          root, out = Path(sys.argv[1]), Path(sys.argv[2])
           input_schema = json.loads((root / "schemas/policy-input-v0.1.schema.json").read_text(encoding="utf-8"))
           report_schema = json.loads((root / "schemas/policy-report-v0.1.schema.json").read_text(encoding="utf-8"))
-          Draft202012Validator(input_schema).validate(json.loads((root / "fixtures/policy-input-v0.1.json").read_text(encoding="utf-8")))
+          Draft202012Validator.check_schema(input_schema)
+          Draft202012Validator.check_schema(report_schema)
+          Draft202012Validator(input_schema).validate(json.loads((out / "policy-input-v0.1.json").read_text(encoding="utf-8")))
           Draft202012Validator(report_schema).validate(json.loads((root / "fixtures/policy-report-v0.1.json").read_text(encoding="utf-8")))
-          print("schemas=2; fixtures=2; validation=PASS")
+          print("schemas=2; generated_input=validated; frozen_report=validated")
           PY
