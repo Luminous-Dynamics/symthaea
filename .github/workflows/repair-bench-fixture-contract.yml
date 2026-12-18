@@ -7,6 +7,7 @@ on:
       - "docs/research/repair-bench/**"
       - "scripts/validate_repair_bench_fixtures.py"
       - "scripts/score_repair_bench.py"
+      - "scripts/export_repair_bench_event.py"
       - "scripts/test_score_repair_bench.py"
       - "scripts/test_repair_bench_fixture_graph.py"
       - ".github/workflows/repair-bench-fixture-contract.yml"
