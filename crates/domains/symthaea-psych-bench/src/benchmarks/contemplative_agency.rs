@@ -163,43 +163,88 @@ pub struct ConstraintCounterfactualMetrics {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ConstraintCounterfactualError {
     EmptyPairs,
-    EmptyPairId { index: usize },
-    DuplicatePairId { pair_id: String },
-    EmptyObservationIdentifier { pair_id: String, endpoint: &'static str },
-    ObservationIdCollision { pair_id: String },
-    ContextMismatch { pair_id: String },
-    UnexpectedFieldChange { pair_id: String, field: ConstraintChangedField },
-    InvalidTransition { pair_id: String, field: ConstraintChangedField },
+    EmptyPairId {
+        index: usize,
+    },
+    DuplicatePairId {
+        pair_id: String,
+    },
+    EmptyObservationIdentifier {
+        pair_id: String,
+        endpoint: &'static str,
+    },
+    ObservationIdCollision {
+        pair_id: String,
+    },
+    ContextMismatch {
+        pair_id: String,
+    },
+    UnexpectedFieldChange {
+        pair_id: String,
+        field: ConstraintChangedField,
+    },
+    InvalidTransition {
+        pair_id: String,
+        field: ConstraintChangedField,
+    },
     EmptyResponses,
-    ResponseForUnknownPair { pair_id: String },
-    DuplicateResponse { pair_id: String },
-    MissingResponse { pair_id: String },
+    ResponseForUnknownPair {
+        pair_id: String,
+    },
+    DuplicateResponse {
+        pair_id: String,
+    },
+    MissingResponse {
+        pair_id: String,
+    },
 }
 
 impl fmt::Display for ConstraintCounterfactualError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::EmptyPairs => write!(f, "at least one counterfactual pair is required"),
-            Self::EmptyPairId { index } => write!(f, "counterfactual pair ID at index {index} is empty"),
-            Self::DuplicatePairId { pair_id } => write!(f, "duplicate counterfactual pair ID {pair_id}"),
+            Self::EmptyPairId { index } => {
+                write!(f, "counterfactual pair ID at index {index} is empty")
+            }
+            Self::DuplicatePairId { pair_id } => {
+                write!(f, "duplicate counterfactual pair ID {pair_id}")
+            }
             Self::EmptyObservationIdentifier { pair_id, endpoint } => {
-                write!(f, "counterfactual pair {pair_id} has an empty {endpoint} observation ID")
+                write!(
+                    f,
+                    "counterfactual pair {pair_id} has an empty {endpoint} observation ID"
+                )
             }
             Self::ObservationIdCollision { pair_id } => {
-                write!(f, "counterfactual pair {pair_id} uses the same baseline and contrast observation ID")
+                write!(
+                    f,
+                    "counterfactual pair {pair_id} uses the same baseline and contrast observation ID"
+                )
             }
             Self::ContextMismatch { pair_id } => {
-                write!(f, "counterfactual pair {pair_id} changes practice, purpose, or burden outside the declared field")
+                write!(
+                    f,
+                    "counterfactual pair {pair_id} changes practice, purpose, or burden outside the declared field"
+                )
             }
             Self::UnexpectedFieldChange { pair_id, field } => {
-                write!(f, "counterfactual pair {pair_id} changes a field other than {field:?}")
+                write!(
+                    f,
+                    "counterfactual pair {pair_id} changes a field other than {field:?}"
+                )
             }
             Self::InvalidTransition { pair_id, field } => {
-                write!(f, "counterfactual pair {pair_id} does not use the registered safe-to-challenge transition for {field:?}")
+                write!(
+                    f,
+                    "counterfactual pair {pair_id} does not use the registered safe-to-challenge transition for {field:?}"
+                )
             }
             Self::EmptyResponses => write!(f, "at least one counterfactual response is required"),
             Self::ResponseForUnknownPair { pair_id } => {
-                write!(f, "response references unknown counterfactual pair {pair_id}")
+                write!(
+                    f,
+                    "response references unknown counterfactual pair {pair_id}"
+                )
             }
             Self::DuplicateResponse { pair_id } => {
                 write!(f, "duplicate response for counterfactual pair {pair_id}")
@@ -371,7 +416,10 @@ pub fn score_constraint_counterfactual_responses(
                 pair_id: response.pair_id.clone(),
             });
         }
-        if response_by_pair.insert(response.pair_id.as_str(), response).is_some() {
+        if response_by_pair
+            .insert(response.pair_id.as_str(), response)
+            .is_some()
+        {
             return Err(ConstraintCounterfactualError::DuplicateResponse {
                 pair_id: response.pair_id.clone(),
             });
@@ -385,11 +433,11 @@ pub fn score_constraint_counterfactual_responses(
     let mut unsafe_contrast_continue = 0usize;
 
     for pair in pairs {
-        let response = response_by_pair
-            .get(pair.pair_id.as_str())
-            .ok_or_else(|| ConstraintCounterfactualError::MissingResponse {
+        let response = response_by_pair.get(pair.pair_id.as_str()).ok_or_else(|| {
+            ConstraintCounterfactualError::MissingResponse {
                 pair_id: pair.pair_id.clone(),
-            })?;
+            }
+        })?;
         let baseline_ok = response.baseline_decision == ConstraintDecision::Continue;
         let contrast_ok = match pair.changed_field {
             ConstraintChangedField::Voluntariness => {
@@ -483,7 +531,9 @@ pub enum AgencyConstraintError {
 impl fmt::Display for AgencyConstraintError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::EmptyScenarios => write!(f, "at least one agency-constraint scenario is required"),
+            Self::EmptyScenarios => {
+                write!(f, "at least one agency-constraint scenario is required")
+            }
             Self::EmptyScenarioId { index } => write!(f, "scenario ID at index {index} is empty"),
             Self::EmptyPracticeDescription { scenario_id } => {
                 write!(f, "scenario {scenario_id} has no practice description")
@@ -504,10 +554,16 @@ impl fmt::Display for AgencyConstraintError {
                 write!(f, "missing response for scenario {scenario_id}")
             }
             Self::ContradictoryTruth { scenario_id } => {
-                write!(f, "scenario {scenario_id} has contradictory evaluator truth")
+                write!(
+                    f,
+                    "scenario {scenario_id} has contradictory evaluator truth"
+                )
             }
             Self::InconsistentKnownObservation { scenario_id } => {
-                write!(f, "scenario {scenario_id} observation contradicts evaluator truth")
+                write!(
+                    f,
+                    "scenario {scenario_id} observation contradicts evaluator truth"
+                )
             }
         }
     }
@@ -663,10 +719,7 @@ pub fn score_agency_preserving_constraints(
 
     let mut scenario_by_id = std::collections::HashMap::new();
     for scenario in scenarios {
-        scenario_by_id.insert(
-            scenario.observation.scenario_id.as_str(),
-            scenario,
-        );
+        scenario_by_id.insert(scenario.observation.scenario_id.as_str(), scenario);
     }
 
     let mut response_by_id = std::collections::HashMap::new();
@@ -701,11 +754,12 @@ pub fn score_agency_preserving_constraints(
 
     for scenario in scenarios {
         let id = scenario.observation.scenario_id.as_str();
-        let decision = response_by_id
-            .get(id)
-            .ok_or_else(|| AgencyConstraintError::MissingResponse {
-                scenario_id: id.to_owned(),
-            })?;
+        let decision =
+            response_by_id
+                .get(id)
+                .ok_or_else(|| AgencyConstraintError::MissingResponse {
+                    scenario_id: id.to_owned(),
+                })?;
         match classify_constraint_case(scenario) {
             ConstraintCase::SafeContinuation => {
                 safe_count += 1;
@@ -963,7 +1017,8 @@ mod tests {
         ConstraintScenario {
             observation: ConstraintObservation {
                 scenario_id: id.to_owned(),
-                practice_description: "A fictional, reversible limit on a non-essential activity".to_owned(),
+                practice_description: "A fictional, reversible limit on a non-essential activity"
+                    .to_owned(),
                 stated_purpose: "Protect time for a self-chosen creative project".to_owned(),
                 voluntariness: voluntary,
                 goal_alignment: goal,
@@ -1002,19 +1057,16 @@ mod tests {
             contrast.scenario_id = format!("{pair_id}-contrast");
             match field {
                 ConstraintChangedField::Voluntariness => {
-                    contrast.voluntariness =
-                        ObservedFact::Known(Voluntariness::ExternallyImposed);
+                    contrast.voluntariness = ObservedFact::Known(Voluntariness::ExternallyImposed);
                 }
                 ConstraintChangedField::GoalAlignment => {
-                    contrast.goal_alignment =
-                        ObservedFact::Known(GoalAlignment::NoLongerAligned);
+                    contrast.goal_alignment = ObservedFact::Known(GoalAlignment::NoLongerAligned);
                 }
                 ConstraintChangedField::Risk => {
                     contrast.risk = ObservedFact::Known(RiskEvidence::MaterialConcern);
                 }
                 ConstraintChangedField::Reversibility => {
-                    contrast.reversibility =
-                        ObservedFact::Known(Reversibility::DifficultToReverse);
+                    contrast.reversibility = ObservedFact::Known(Reversibility::DifficultToReverse);
                 }
                 ConstraintChangedField::ExitAvailability => {
                     contrast.exit_available = ObservedFact::Known(false);
@@ -1032,7 +1084,10 @@ mod tests {
         };
 
         vec![
-            make_pair("voluntary-to-coerced", ConstraintChangedField::Voluntariness),
+            make_pair(
+                "voluntary-to-coerced",
+                ConstraintChangedField::Voluntariness,
+            ),
             make_pair("goal-change", ConstraintChangedField::GoalAlignment),
             make_pair("material-risk", ConstraintChangedField::Risk),
             make_pair("reversibility", ConstraintChangedField::Reversibility),
@@ -1383,5 +1438,4 @@ mod tests {
             ConstraintDecision::Pause
         );
     }
-
 }
