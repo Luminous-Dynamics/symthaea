@@ -1,0 +1,172 @@
+{
+  "schema_version": "topo_adapt_epistemic_protocol_known_answers_v0_1",
+  "description": "Finite two-agent trace model for PREPARE/ACK/COMMIT/FINAL_ACK under message loss.",
+  "agents": [
+    "A",
+    "B"
+  ],
+  "resource_budget": {
+    "limit_units": 12,
+    "minimum_terminal_reserve_units": 5
+  },
+  "messages": {
+    "prepare": {
+      "sender": "A",
+      "recipient": "B",
+      "purpose": "PREPARE",
+      "debit_units": 1,
+      "requires_received": null
+    },
+    "ack": {
+      "sender": "B",
+      "recipient": "A",
+      "purpose": "ACK_PREPARE",
+      "debit_units": 1,
+      "requires_received": "prepare"
+    },
+    "commit": {
+      "sender": "A",
+      "recipient": "B",
+      "purpose": "COMMIT",
+      "debit_units": 1,
+      "requires_received": "ack"
+    },
+    "final_ack": {
+      "sender": "B",
+      "recipient": "A",
+      "purpose": "ACK_COMMIT",
+      "debit_units": 1,
+      "requires_received": "commit"
+    }
+  },
+  "atomic_propositions": {
+    "B_received_commit": {
+      "kind": "message_delivered",
+      "message_id": "commit",
+      "recipient": "B"
+    },
+    "A_received_final_ack": {
+      "kind": "message_delivered",
+      "message_id": "final_ack",
+      "recipient": "A"
+    }
+  },
+  "formulas": {
+    "P": {
+      "atom": "B_received_commit"
+    },
+    "A_knows_P": {
+      "knows": {
+        "agent": "A",
+        "formula": {
+          "atom": "B_received_commit"
+        }
+      }
+    },
+    "B_knows_A_knows_P": {
+      "knows": {
+        "agent": "B",
+        "formula": {
+          "knows": {
+            "agent": "A",
+            "formula": {
+              "atom": "B_received_commit"
+            }
+          }
+        }
+      }
+    },
+    "common_knowledge_P": {
+      "common_knowledge": {
+        "agents": [
+          "A",
+          "B"
+        ],
+        "formula": {
+          "atom": "B_received_commit"
+        }
+      }
+    },
+    "B_knows_P": {
+      "knows": {
+        "agent": "B",
+        "formula": {
+          "atom": "B_received_commit"
+        }
+      }
+    }
+  },
+  "traces": [
+    {
+      "id": "full_delivery",
+      "events": [
+        {"kind": "send", "message_id": "prepare", "time": 0, "actor": "A"},
+        {"kind": "deliver", "message_id": "prepare", "time": 1, "actor": "B"},
+        {"kind": "send", "message_id": "ack", "time": 2, "actor": "B"},
+        {"kind": "deliver", "message_id": "ack", "time": 3, "actor": "A"},
+        {"kind": "send", "message_id": "commit", "time": 4, "actor": "A"},
+        {"kind": "deliver", "message_id": "commit", "time": 5, "actor": "B"},
+        {"kind": "send", "message_id": "final_ack", "time": 6, "actor": "B"},
+        {"kind": "deliver", "message_id": "final_ack", "time": 7, "actor": "A"}
+      ],
+      "expected": {
+        "B_received_commit": true,
+        "A_knows_P": true,
+        "B_knows_A_knows_P": false,
+        "common_knowledge_P": false,
+        "sent_message_count": 4,
+        "delivered_message_count": 4,
+        "resource_debit_units": 4,
+        "terminal_remaining_units": 8,
+        "reserve_preserved": true,
+        "B_knows_P": true
+      }
+    },
+    {
+      "id": "final_ack_lost",
+      "events": [
+        {"kind": "send", "message_id": "prepare", "time": 0, "actor": "A"},
+        {"kind": "deliver", "message_id": "prepare", "time": 1, "actor": "B"},
+        {"kind": "send", "message_id": "ack", "time": 2, "actor": "B"},
+        {"kind": "deliver", "message_id": "ack", "time": 3, "actor": "A"},
+        {"kind": "send", "message_id": "commit", "time": 4, "actor": "A"},
+        {"kind": "deliver", "message_id": "commit", "time": 5, "actor": "B"},
+        {"kind": "send", "message_id": "final_ack", "time": 6, "actor": "B"}
+      ],
+      "expected": {
+        "B_received_commit": true,
+        "A_knows_P": false,
+        "B_knows_A_knows_P": false,
+        "common_knowledge_P": false,
+        "sent_message_count": 4,
+        "delivered_message_count": 3,
+        "resource_debit_units": 4,
+        "terminal_remaining_units": 8,
+        "reserve_preserved": true,
+        "B_knows_P": true
+      }
+    },
+    {
+      "id": "commit_lost",
+      "events": [
+        {"kind": "send", "message_id": "prepare", "time": 0, "actor": "A"},
+        {"kind": "deliver", "message_id": "prepare", "time": 1, "actor": "B"},
+        {"kind": "send", "message_id": "ack", "time": 2, "actor": "B"},
+        {"kind": "deliver", "message_id": "ack", "time": 3, "actor": "A"},
+        {"kind": "send", "message_id": "commit", "time": 4, "actor": "A"}
+      ],
+      "expected": {
+        "B_received_commit": false,
+        "A_knows_P": false,
+        "B_knows_A_knows_P": false,
+        "common_knowledge_P": false,
+        "sent_message_count": 3,
+        "delivered_message_count": 2,
+        "resource_debit_units": 3,
+        "terminal_remaining_units": 9,
+        "reserve_preserved": true,
+        "B_knows_P": false
+      }
+    }
+  ]
+}
