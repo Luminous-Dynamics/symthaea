@@ -3,6 +3,8 @@
 This standalone Rust reference evaluator tests the conditional measurement
 likelihoods used by one-step and sequential active-listening policies.
 
+Each source sample may have multiple action forecasts. Forecast identity is the tuple of sample, action and hypothesis; duplicate tuples are rejected, while matched actions on one source sample remain comparable.
+
 ## Structural validity is not calibration
 
 A distribution can be finite, normalized and bound to an action while still
