@@ -91,3 +91,6 @@ jobs:
 
       - name: Verify simultaneous Weissman TV receipts
         run: python research/recursive-trace-lab/scripts/verify_weissman_tv_receipt.py
+
+      - name: Verify reachability-derived source manifests
+        run: python research/recursive-trace-lab/scripts/verify_reachable_source_manifest.py
