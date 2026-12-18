@@ -497,3 +497,7 @@ The new `verify_assurance_bundle.py` wires the finite-kernel reachability checke
 The Rust crate now exports actual finite-kernel transition rows with controller identity/digest/semantics, state schema, target states and clock metadata. A Python importer verifies the binary64 bit bindings, reconstructs exact binary64 rationals, normalizes them for the rational proof model, and derives kernel/model and target-set digests. The unified assurance bundle checks that provenance. This bridges real Rust kernel bytes into the finite-state verification stack but is not yet a cryptographic attestation that the declared controller generated the matrix; that requires a signed build receipt tying controller bytes, kernel bytes and exporter binary together.
 
 The example and small positive/negative fixtures are scaffolding. A production contribution must consume live Symthaea policy/model serialization, not fixture sentinel controller digests.
+
+### Derived model/operator-pair identity
+
+The integrated assurance bundle derives a domain-separated operator-pair digest from kernel, exact-law endpoints, controller, state schema, target set, source scope, timebase and joint outcome semantics, then requires all receipts to bind to it. This avoids accepting a caller-chosen pair string. It still does not prove the controller digest came from the actual policy or that the claimed kernel was induced by the named controller; signed build provenance is required.
