@@ -180,6 +180,7 @@ These targets are deliberately split into internal correctness gates and public 
 
 - Freeze model weights, model cards, quantization, prompt, agent scaffold, screen resolution, application version, and tool interface per run.
 - Require a validated `RunManifest` for every run: immutable benchmark/task-set digest, evaluator version, system Git SHA, model revision/precision/provider/runtime, agent framework/revision, skill-bundle digest, tool surface, memory policy, observation policy, permission profile, CPU/GPU/RAM/OS, input modalities, seed, and hard resource ceilings. This matters because recent benchmark work finds that skill-library and framework choices can materially affect scores.
+- Use `compare_run_manifests` before aggregating paired results. It enforces identical benchmark/task-set/evaluator, hardware, seed and resource budgets; model/framework/skill/input/tool/memory/observation/permission differences are accepted only when explicitly declared as experimental factors.
 - Compare runs only when the declared task set, evaluator, information inputs, and resource envelopes are matched; otherwise publish them as separate tracks.
 - Give screenshot-only systems screenshot-only inputs; provide accessibility data only in the corresponding multimodal arms. Report separate equal-information and best-available-information tracks.
 - Match GPU/CPU, wall-clock, token, tool-call, and action budgets. Record if a model uses remote inference.
