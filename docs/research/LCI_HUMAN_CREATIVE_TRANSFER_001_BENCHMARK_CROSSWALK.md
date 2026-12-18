@@ -195,3 +195,9 @@ Adobe's November 10, 2026 announcements describe expanded Creative Agent workflo
 - https://news.adobe.com/news/2026/11/adobe-firefly-expands
 - https://news.adobe.com/news/2026/11/adobe-transforms-creative-cloud-tools
 - https://news.adobe.com/news/2026/11/adobe-powers-new-era-of-creativity
+
+### Confirmatory power and feasibility
+
+The proposed targets are statistically demanding. Under a simple independent two-group t-test approximation, detecting a standardized difference of d=0.20 with 90% power requires approximately 527 participants per arm at two-sided alpha=.05, or 622 per arm at alpha=.025. Testing a 0.10-SD non-inferiority margin with one-sided alpha=.025 and 90% power requires approximately 2,103 participants per arm when the true group difference is zero. These are illustrative calculations, not a final power analysis; repeated baseline measures may improve precision, while attrition, team clustering, rater/task dependence and measurement error may increase sample needs.
+
+This motivates one primary confirmatory contrast (LCI vs. THINK_FIRST_AI), with a preregistered hierarchical sequence for secondary arms. Keep the 0.10-SD diversity margin provisional and do not claim diversity non-inferiority unless that estimand is adequately powered. A small usability pilot cannot establish small-effect efficacy or population-level diversity preservation.
