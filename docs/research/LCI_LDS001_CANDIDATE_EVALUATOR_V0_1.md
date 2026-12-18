@@ -55,3 +55,8 @@ Each failed check names its code and includes the observed and required values. 
 ### Shade support geometry
 
 Each submitted shade footprint must include exactly four distinct \`support_points_xy\`. Each support point must lie inside the pad and its shade footprint, and outside the pad's turning circle and seating footprints. The projection rectangle represents shade coverage; it is not treated as a physical obstruction. The evaluator does not certify wind loads, foundations or structural safety.
+
+
+## Candidate submission schema
+
+A JSON Schema draft is provided at \`docs/research/LCI_LDS001_CANDIDATE_SCHEMA_V0_1.json\`. It validates the submission envelope and required fields. The Python evaluator remains authoritative for v0.1 fixture semantics such as overlaps, containment, support clearance, budgets and water arithmetic; JSON Schema success alone does not imply feasibility.
