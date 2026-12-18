@@ -38,7 +38,7 @@ Use --decoder direct to adapt the direct-generation branch instead of the struct
 
 ## Local validation receipt
 
-- The original nine unit tests passed locally before this change. Three new split-metadata tests were added in this PR; the revised 12-test suite has not yet been run locally.
+- The original nine unit tests passed before the split-metadata additions. Four split-metadata/input-shape regression tests were added across the follow-up updates; all 16 adapter unit tests now pass locally, including CLI execution.
 - Tests cover exact source-text binding, duplicate IDs, incomplete case sets, missing parser metadata, missing propositions, and preservation of NSM prime roles.
 - The integration fixture is synthetic. No actual Broca model report or proposition parser was run in this environment.
 
