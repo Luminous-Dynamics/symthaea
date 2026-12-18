@@ -8,7 +8,7 @@ These verifiers are a second layer beneath typed certificate composition. They a
 
 For known finite distributions, the script recomputes
 `TV(p,q) = 1/2 * sum_y |p(y)-q(y)|`
-using exact `Fraction` arithmetic. It checks nonnegative, exactly normalized rows; explicit `NEVER`; complete source-manifest coverage; true/approximate law digests; operator-pair digest; receipt SHA-256; and the maximum over all source rows. A claimed uniform radius is accepted only when every listed source row is covered and the recomputed maximum is no larger than the claim.
+using exact `Fraction` arithmetic. It checks nonnegative, exactly normalized rows; explicit `NEVER`; complete source-manifest coverage; canonical true/approximate joint-law digests recomputed from every source row and exact rational outcome mass; operator-pair digest; receipt SHA-256; and the maximum over all source rows. A claimed uniform radius is accepted only when every listed source row is covered and the recomputed maximum is no larger than the claim.
 
 Local fixture: three source rows, observed maximum exactly `1/20`, declared radius `1/20`. Eleven negative controls reject stale/mismatched receipts, incomplete/duplicated/malformed rows, invalid probability laws, missing NEVER, unsupported version and understated radius.
 
@@ -38,7 +38,7 @@ Do not conflate estimated uncertainty with deterministic abstraction error. KL, 
 
 | Verifier | Positive fixture | Negative controls |
 |---|---|---:|
-| Exact finite-kernel TV | maximum row TV = 1/20 | 11 |
+| Exact finite-kernel TV | maximum row TV = 1/20 | 12 |
 | Weissman finite-sample TV | radius ≈ 0.093439 ≤ 0.094 | 10 |
 
-These are deterministic self-tests, not a security audit or real-agent coverage guarantee. Next: generate receipts from actual kernel/controller artifacts, anchor them with signed provenance, and run at least 100,000 generated-valid/invalid differential mutations. Use sharper martingale or empirical concentration bounds only after matching their assumptions to the rollout process.
+These are deterministic self-tests, not a security audit or real-agent coverage guarantee. Next: generate receipts from actual kernel/controller artifacts, anchor them with signed provenance, and run at least 100,000 generated-valid/invalid differential mutations. A local 10,000-call deterministic screen (2,500 valid and 2,500 invalid cases per verifier) recorded zero false accepts and zero false rejects; the 100,000-call hardening target remains open. Use sharper martingale or empirical concentration bounds only after matching their assumptions to the rollout process.
