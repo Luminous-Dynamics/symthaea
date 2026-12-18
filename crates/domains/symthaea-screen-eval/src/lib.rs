@@ -26,6 +26,8 @@ pub enum EvaluationError {
     InvalidLatency,
     /// A task record reported more passed checkpoints than total checkpoints.
     InvalidCheckpointCount,
+    /// An active-perception measurement contained negative or non-finite values.
+    InvalidActivePerceptionSample,
 }
 
 impl fmt::Display for EvaluationError {
@@ -37,6 +39,9 @@ impl fmt::Display for EvaluationError {
             Self::InvalidLatency => write!(f, "latency samples must be finite"),
             Self::InvalidCheckpointCount => {
                 write!(f, "passed checkpoints cannot exceed total checkpoints")
+            }
+            Self::InvalidActivePerceptionSample => {
+                write!(f, "active-perception values must be finite and non-negative")
             }
         }
     }
@@ -238,6 +243,99 @@ pub fn percentile_nearest_rank(
     sorted.sort_by(f64::total_cmp);
     let rank = ((percentile * sorted.len() as f64).ceil() as usize).clamp(1, sorted.len());
     Ok(Some(sorted[rank - 1]))
+}
+
+/// One evaluator-scored active-perception decision.
+///
+/// Entropy values are computed by the evaluator from held-out ground truth,
+/// never supplied by the agent itself. A negative information gain is retained
+/// when an observation increases uncertainty; the metric must not hide it.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ActivePerceptionSample {
+    /// Decision-relevant uncertainty before acquiring the observation, in bits.
+    pub prior_entropy_bits: f64,
+    /// Decision-relevant uncertainty after incorporating the observation, in bits.
+    pub posterior_entropy_bits: f64,
+    /// Wall-clock observation acquisition and processing latency in milliseconds.
+    pub latency_ms: f64,
+    /// Number of source bytes read or transferred to acquire the observation.
+    pub bytes_inspected: u64,
+    /// Number of model calls triggered by this acquisition.
+    pub model_calls: u32,
+}
+
+/// Aggregate utility and resource cost for active perception.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct ActivePerceptionReport {
+    /// Net uncertainty reduction; negative values mean observations worsened uncertainty.
+    pub net_information_gain_bits: f64,
+    /// Total measured observation latency in milliseconds.
+    pub total_latency_ms: f64,
+    /// Net information gain per second of observation latency; None at zero latency.
+    pub information_gain_bits_per_second: Option<f64>,
+    /// Total bytes inspected across observations.
+    pub total_bytes_inspected: u64,
+    /// Net information gain per MiB inspected; None when zero bytes were inspected.
+    pub information_gain_bits_per_mib: Option<f64>,
+    /// Total model calls consumed by observation acquisition.
+    pub total_model_calls: u64,
+    /// Number of observation acquisitions.
+    pub observations: usize,
+}
+
+/// Measure active-perception efficiency from evaluator-derived uncertainty.
+///
+/// This does not reward observation volume by itself: repeated calls that do
+/// not reduce uncertainty increase cost without adding information gain.
+pub fn active_perception_report(
+    samples: &[ActivePerceptionSample],
+) -> Result<Option<ActivePerceptionReport>, EvaluationError> {
+    if samples.is_empty() {
+        return Ok(None);
+    }
+    if samples.iter().any(|sample| {
+        !sample.prior_entropy_bits.is_finite()
+            || !sample.posterior_entropy_bits.is_finite()
+            || !sample.latency_ms.is_finite()
+            || sample.prior_entropy_bits < 0.0
+            || sample.posterior_entropy_bits < 0.0
+            || sample.latency_ms < 0.0
+    }) {
+        return Err(EvaluationError::InvalidActivePerceptionSample);
+    }
+
+    let net_information_gain_bits: f64 = samples
+        .iter()
+        .map(|sample| sample.prior_entropy_bits - sample.posterior_entropy_bits)
+        .sum();
+    let total_latency_ms: f64 = samples.iter().map(|sample| sample.latency_ms).sum();
+    let total_bytes_inspected = samples
+        .iter()
+        .try_fold(0u64, |sum, sample| sum.checked_add(sample.bytes_inspected))
+        .ok_or(EvaluationError::InvalidActivePerceptionSample)?;
+    let total_model_calls: u64 = samples
+        .iter()
+        .map(|sample| u64::from(sample.model_calls))
+        .sum();
+
+    if !net_information_gain_bits.is_finite() || !total_latency_ms.is_finite() {
+        return Err(EvaluationError::InvalidActivePerceptionSample);
+    }
+
+    let total_latency_seconds = total_latency_ms / 1_000.0;
+    let total_mib = total_bytes_inspected as f64 / (1024.0 * 1024.0);
+
+    Ok(Some(ActivePerceptionReport {
+        net_information_gain_bits,
+        total_latency_ms,
+        information_gain_bits_per_second: (total_latency_seconds > 0.0)
+            .then_some(net_information_gain_bits / total_latency_seconds),
+        total_bytes_inspected,
+        information_gain_bits_per_mib: (total_mib > 0.0)
+            .then_some(net_information_gain_bits / total_mib),
+        total_model_calls,
+        observations: samples.len(),
+    }))
 }
 
 /// Identity of one observation from one capture source and session epoch.
@@ -550,6 +648,63 @@ mod tests {
         assert_eq!(
             percentile_nearest_rank(&[f64::NAN], 0.95),
             Err(EvaluationError::InvalidLatency)
+        );
+    }
+
+    #[test]
+    fn active_perception_reports_information_gain_per_resource_cost() {
+        let report = active_perception_report(&[
+            ActivePerceptionSample {
+                prior_entropy_bits: 4.0,
+                posterior_entropy_bits: 2.0,
+                latency_ms: 200.0,
+                bytes_inspected: 1024 * 1024,
+                model_calls: 1,
+            },
+            ActivePerceptionSample {
+                prior_entropy_bits: 3.0,
+                posterior_entropy_bits: 1.0,
+                latency_ms: 300.0,
+                bytes_inspected: 2 * 1024 * 1024,
+                model_calls: 2,
+            },
+        ])
+        .unwrap()
+        .unwrap();
+
+        assert!((report.net_information_gain_bits - 4.0).abs() < 1e-12);
+        assert!((report.information_gain_bits_per_second.unwrap() - 8.0).abs() < 1e-12);
+        assert!((report.information_gain_bits_per_mib.unwrap() - 4.0 / 3.0).abs() < 1e-12);
+        assert_eq!(report.total_model_calls, 3);
+        assert_eq!(report.observations, 2);
+    }
+
+    #[test]
+    fn active_perception_preserves_negative_information_gain() {
+        let report = active_perception_report(&[ActivePerceptionSample {
+            prior_entropy_bits: 1.0,
+            posterior_entropy_bits: 2.0,
+            latency_ms: 100.0,
+            bytes_inspected: 1,
+            model_calls: 1,
+        }])
+        .unwrap()
+        .unwrap();
+        assert_eq!(report.net_information_gain_bits, -1.0);
+    }
+
+    #[test]
+    fn active_perception_rejects_invalid_measurements_and_handles_empty_input() {
+        assert_eq!(active_perception_report(&[]).unwrap(), None);
+        assert_eq!(
+            active_perception_report(&[ActivePerceptionSample {
+                prior_entropy_bits: f64::NAN,
+                posterior_entropy_bits: 0.0,
+                latency_ms: 10.0,
+                bytes_inspected: 10,
+                model_calls: 1,
+            }]),
+            Err(EvaluationError::InvalidActivePerceptionSample)
         );
     }
 
