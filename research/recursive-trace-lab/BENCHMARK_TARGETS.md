@@ -745,3 +745,25 @@ typed handoff law, and existing state/action occupancy-weighted model-error
 methods from model-based RL. Required outcomes: tighter certificates without
 coverage loss, lower samples to decision, and fewer false-safe choices. Do not
 claim the occupancy-weighted inequality itself is new.
+
+## 27. Rare-branch occupancy-weighted decision quality
+
+Added \`scripts/rare_branch_occupancy_decision_benchmark.py\` and
+\`RARE_BRANCH_OCCUPANCY_DECISION_BENCHMARK.md\`, with 300-seed CI artifact.
+The selection objective is now identical for both certificate methods:
+choose the least-compute plan satisfying the same deadline-success LCB and
+TV-risk constraints.
+
+Local paired reference results:
+- uniform TV sum: balanced/verified, mean compute 6, mean true success 95.33%,
+  mean LCB 91.19%, zero false-safe in 300;
+- occupancy weighted: coarse/coarse, mean compute 2, mean true success 95.07%,
+  mean LCB 92.67%, zero false-safe in 300;
+- point prediction: mostly verified/verified, mean compute 7.98 and mean true
+  success 95.41%.
+
+The occupancy-weighted certificate cuts compute by 66.7% relative to the
+uniform-certified selector and increases success per compute in this rare
+branch fixture. This is synthetic and depends on a low branch-entry rate.
+It does not show a new general occupancy theorem or beat the occupancy-aware
+model-based RL literature.
