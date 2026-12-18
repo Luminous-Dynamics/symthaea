@@ -144,6 +144,20 @@ pub struct RunManifest {
     pub evaluator_version: String,
     /// Git commit SHA of the system under test.
     pub system_git_sha: String,
+    /// Agent framework or orchestration stack.
+    pub agent_framework: String,
+    /// Immutable framework revision or commit.
+    pub agent_framework_revision: String,
+    /// Optional digest of the exact skill/tool instruction bundle.
+    pub skill_bundle_digest: Option<String>,
+    /// Declared tool surface, for example computer+bash+accessibility.
+    pub tool_surface: String,
+    /// Persistent-memory policy and configuration identifier.
+    pub memory_policy: String,
+    /// Observation scheduling policy and configuration identifier.
+    pub observation_policy: String,
+    /// Permission profile and granted capability set identifier.
+    pub permission_profile: String,
     /// Model configuration.
     pub model: ModelRunSpec,
     /// Hardware and operating system.
@@ -173,6 +187,12 @@ impl RunManifest {
             self.dataset_digest.as_str(),
             self.evaluator_version.as_str(),
             self.system_git_sha.as_str(),
+            self.agent_framework.as_str(),
+            self.agent_framework_revision.as_str(),
+            self.tool_surface.as_str(),
+            self.memory_policy.as_str(),
+            self.observation_policy.as_str(),
+            self.permission_profile.as_str(),
             self.model.name.as_str(),
             self.model.revision.as_str(),
             self.model.precision.as_str(),
@@ -193,6 +213,7 @@ impl RunManifest {
             || self.hardware.gpu_model.as_ref().is_some_and(|gpu| gpu.trim().is_empty())
             || (self.hardware.gpu_vram_bytes == Some(0))
             || self.model.artifact_digest.as_ref().is_some_and(|digest| digest.trim().is_empty())
+            || self.skill_bundle_digest.as_ref().is_some_and(|digest| digest.trim().is_empty())
         {
             return Err(EvaluationError::InvalidRunManifest);
         }
