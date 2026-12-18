@@ -97,3 +97,6 @@ jobs:
 
       - name: Verify generated reachability properties
         run: python research/recursive-trace-lab/scripts/verify_reachability_properties.py
+
+      - name: Verify integrated assurance bundles
+        run: python research/recursive-trace-lab/scripts/verify_assurance_bundle.py
