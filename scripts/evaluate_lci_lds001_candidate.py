@@ -131,6 +131,10 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         errors.append(f"schema must equal {CANDIDATE_SCHEMA}")
     if candidate.get("task_pack_id") != pack.get("pack_id"):
         errors.append("task_pack_id does not match task pack")
+    if not isinstance(candidate.get("candidate_id"), str) or not candidate.get("candidate_id"):
+        errors.append("candidate_id must be a non-empty string")
+    if candidate.get("representation") != "axis_aligned_rectangles_and_orthogonal_polyline":
+        errors.append("representation must declare the v0.1 axis-aligned/orthogonal geometry contract")
 
     site = pack["site"]
     width = float(site["width_m"])
@@ -147,7 +151,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
     raw_rest = candidate.get("rest_features")
     raw_cistern = candidate.get("cistern")
     raw_drainage = candidate.get("drainage")
-    raw_additional_costs = candidate.get("additional_costs", [])
+    raw_additional_costs = candidate.get("additional_costs")
     raw_additional_maintenance = candidate.get("additional_maintenance_hours_month", 0)
 
     if not isinstance(raw_modules, list):
@@ -161,7 +165,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
     if not isinstance(raw_drainage, dict):
         errors.append("drainage must be an object")
     if not isinstance(raw_additional_costs, list):
-        errors.append("additional_costs must be an array")
+        errors.append("additional_costs must be an explicitly supplied array")
     if errors:
         return _receipt(candidate_id, "INVALID_INPUT", checks, validation_errors=errors)
 
@@ -196,9 +200,11 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         pad_id = item.get("pad_id")
         if pad_id not in pads:
             errors.append(f"{path}.pad_id: unknown rest pad")
+        if not isinstance(item.get("id"), str) or not item.get("id"):
+            errors.append(f"{path}.id: expected non-empty string")
         rect = _rect(item.get("bbox_xyxy"), f"{path}.bbox_xyxy", errors)
         if rect is not None:
-            shades.append({"pad_id": pad_id, "rect": rect})
+            shades.append({"id": item.get("id"), "pad_id": pad_id, "rect": rect})
 
     raw_seating = raw_rest.get("seating")
     raw_turning = raw_rest.get("turning_circles")
@@ -218,9 +224,11 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         pad_id = item.get("pad_id")
         if pad_id not in pads:
             errors.append(f"{path}.pad_id: unknown rest pad")
+        if not isinstance(item.get("id"), str) or not item.get("id"):
+            errors.append(f"{path}.id: expected non-empty string")
         rect = _rect(item.get("bbox_xyxy"), f"{path}.bbox_xyxy", errors)
         if rect is not None:
-            seats.append({"pad_id": pad_id, "rect": rect})
+            seats.append({"id": item.get("id"), "pad_id": pad_id, "rect": rect})
 
     turning: dict[str, list[float]] = {}
     for index, item in enumerate(raw_turning):
@@ -354,10 +362,20 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
 
     shade_errors = []
     shade_area_by_pad = {pad_id: 0.0 for pad_id in pads}
+    shade_spec = pack["shade"]["module"]
+    expected_shade_width = float(shade_spec["width_m"])
+    expected_shade_height = float(shade_spec["height_m"])
+    shade_ids = [shade["id"] for shade in shades]
+    if len(shade_ids) != len(set(shade_ids)):
+        shade_errors.append({"reason": "duplicate_shade_identifier"})
     for shade in shades:
         pad = pads[shade["pad_id"]]
         if not _inside(shade["rect"], pad):
             shade_errors.append({"pad": shade["pad_id"], "reason": "shade_outside_pad"})
+        actual_width = shade["rect"][2] - shade["rect"][0]
+        actual_height = shade["rect"][3] - shade["rect"][1]
+        if abs(actual_width - expected_shade_width) > 1e-6 or abs(actual_height - expected_shade_height) > 1e-6:
+            shade_errors.append({"pad": shade["pad_id"], "reason": "shade_module_dimensions_do_not_match_fixture"})
         shade_area_by_pad[shade["pad_id"]] += _intersection_area(shade["rect"], pad)
     for index, first in enumerate(shades):
         for second in shades[index + 1:]:
@@ -408,7 +426,11 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
 
     drainage_spec = pack["drainage"]
     rg_area = module_counts.get("RG", 0) * module_area
-    detention_storage = rg_area * float(drainage_spec["temporary_storage_depth_m"])
+    detention_depth_matches = abs(float(detention_depth) - float(drainage_spec["temporary_storage_depth_m"])) <= 1e-9
+    add_check("DETENTION_DEPTH_MATCHES_FIXTURE", detention_depth_matches,
+              detention_depth, drainage_spec["temporary_storage_depth_m"],
+              "Candidate must use the task's fixed 100 mm ponding-depth assumption.")
+    detention_storage = rg_area * float(detention_depth)
     reference_depth = float(pack["scenario"]["reference_storm"]["depth_mm"]) / 1000.0
     hardscape_area = float(site["fixed_hardscape_area_m2"])
     pervious_area = float(site["residual_pervious_area_m2"])
@@ -465,7 +487,7 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
         + sum(float(pad["area_m2"]) for pad in fixed["rest_pads"]) * float(rates["rest_pad_lbc_per_m2"])
         + sum(float(spur["area_m2"]) for spur in fixed["access_spurs"]) * float(rates["access_spur_lbc_per_m2"])
         + float(rates["cistern_package_lbc"])
-        + len(shades) * float(next(item["cost_lbc"] for item in pack["shade"]["module"] and [pack["shade"]["module"]]))
+        + len(shades) * float(pack["shade"]["module"]["cost_lbc"])
         + len(seats) * float(rates["seating_set_lbc"])
         + int(rates["wayfinding_sets_required"]) * float(rates["wayfinding_set_lbc"])
         + module_cost
