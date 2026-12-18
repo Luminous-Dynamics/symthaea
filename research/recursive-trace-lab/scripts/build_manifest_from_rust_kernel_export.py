@@ -28,6 +28,21 @@ def convert(obj):
     need(all(isinstance(i,int) and not isinstance(i,bool) for i in indices),"initial indices must be integers")
     need(len(indices)==len(set(indices)),"duplicate initial-state index")
     need(all(0<=i<len(states) for i in indices),"initial-state index out of bounds")
+    provenance=obj.get("provenance")
+    need(isinstance(provenance,dict),"controller/schema/clock provenance is required")
+    for field in ("controller_id","controller_digest","controller_semantics","state_schema",
+                  "clock_id","clock_unit","clock_origin"):
+        need(isinstance(provenance.get(field),str) and provenance[field].strip(),
+             f"missing or empty provenance field: {field}")
+    controller_digest=provenance["controller_digest"]
+    need(len(controller_digest)==64 and all(c in "0123456789abcdef" for c in controller_digest),
+         "controller_digest must be a 64-character lowercase SHA-256 hex string")
+    target_ids=provenance.get("target_state_ids")
+    need(isinstance(target_ids,list) and target_ids,"target_state_ids must be non-empty")
+    need(all(isinstance(x,str) and x in states for x in target_ids),
+         "target_state_ids must refer to declared kernel states")
+    need(len(target_ids)==len(set(target_ids)),"duplicate target state ID")
+    target_ids=sorted(target_ids)
     need(isinstance(rows,list) and len(rows)==len(states),"one transition row is required for every state")
     normalized_rows=[]; diagnostics=[]; seen_sources=set()
     for row_index,row in enumerate(rows):
@@ -59,7 +74,7 @@ def convert(obj):
         need(total>0 and abs(float(total-1))<=TOLERANCE,f"{source}: raw decimal row sum outside Markov tolerance")
         norm={dst:raw[dst]/total for dst in states}
         correction=sum((abs(raw[dst]-norm[dst]) for dst in states),F(0))/2
-        diagnostics.append({"source_state":source,"raw_decimal_row_sum":str(total),
+        diagnostics.append({"source_state":source,"raw_binary64_exact_row_sum":str(total),
           "half_l1_renormalization_delta":str(correction),
           "normalization_delta_is_tv":False})
         normalized_rows.append({"source_state":source,"transitions":[
@@ -77,21 +92,31 @@ def convert(obj):
     reachable=sorted(closure); sh=reach.source_scope_digest(reachable)
     raw_manifest=canonical(manifest); manifest_sha=hashlib.sha256(raw_manifest).hexdigest()
     checked=reach.verify(manifest,raw_manifest,manifest_sha,kh,sh,declared=reachable)
+    target_set_digest=hashlib.sha256(
+      b"rtl-target-set-v1\\n"+canonical(target_ids)).hexdigest()
+    provenance_record={**provenance,"target_state_ids":target_ids,
+      "target_set_digest":target_set_digest,"model_digest":kh}
     report={"status":"PASS","export_format":FORMAT,
       "raw_export_sha256_note":"computed by caller from original input bytes",
       "canonical_manifest_sha256":manifest_sha,"kernel_digest":kh,"source_scope_digest":sh,
       "reachable_state_ids":reachable,"unreachable_state_ids":checked["unreachable_state_ids"],
       "transition_rows":len(states),"normalization_diagnostics":diagnostics,
       "normalization_semantics":"each bit-bound shortest-roundtrip decimal is decoded to the exact binary64 rational, then the row is divided by its exact rational sum",
+      "controller_provenance":provenance_record,
       "warning":"This manifest describes the exact rationally normalized binary64 values; it is not a claim that the raw binary64 entries sum to exactly one as real numbers."}
     bundle_kernel={"manifest":manifest,"expected_sha256":manifest_sha,
-      "expected_kernel_digest":kh,"expected_source_scope_digest":sh,"declared_source_ids":reachable}
+      "expected_kernel_digest":kh,"expected_source_scope_digest":sh,"declared_source_ids":reachable,
+      "provenance":provenance_record}
     return manifest,report,bundle_kernel
 
 def sample_export():
     return {"format":FORMAT,"probability_encoding":"f64_shortest_roundtrip_decimal",
       "state_ids":["start","middle","goal","never"],
       "initial_state_indices":[0],
+      "provenance":{"controller_id":"demo-controller","controller_digest":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "controller_semantics":"state_conditioned_memoryless_policy","state_schema":"DemoWorldState.v1",
+        "clock_id":"demo-clock-v1","clock_unit":"tick","clock_origin":"episode_start_monotonic",
+        "target_state_ids":["goal"]},
       "rows":[
        {"source_state":"start","transitions":[
         {"next_state":"start","probability_decimal":"0.1","f64_bits":"0x3fb999999999999a"},
@@ -132,7 +157,12 @@ def self_test():
       ("negative-probability",lambda x:x["rows"][0]["transitions"][0].update(probability_decimal="-0.1"),"outside [0,1]"),
       ("missing-row",lambda x:x["rows"].pop(),"one transition row"),
       ("duplicate-target",lambda x:x["rows"][0]["transitions"][1].update(next_state="start"),"unknown or duplicate"),
-      ("row-not-stochastic",lambda x:x["rows"][0]["transitions"][0].update(probability_decimal="0.3"),"outside Markov tolerance")]
+      ("row-not-stochastic",lambda x:x["rows"][0]["transitions"][0].update(probability_decimal="0.3",f64_bits="0x3fd3333333333333"),"outside Markov tolerance"),
+      ("missing-controller",lambda x:x["provenance"].pop("controller_id"),"controller_id"),
+      ("bad-controller-digest",lambda x:x["provenance"].update(controller_digest="abc"),"64-character"),
+      ("unknown-target",lambda x:x["provenance"].update(target_state_ids=["ghost"]),"refer to declared"),
+      ("duplicate-target",lambda x:x["provenance"].update(target_state_ids=["goal","goal"]),"duplicate target"),
+      ("missing-clock",lambda x:x["provenance"].update(clock_id=""),"clock_id")]
     for name,mutate,fragment in tests:
         obj=json.loads(json.dumps(sample_export())); mutate(obj)
         try: convert(obj)
