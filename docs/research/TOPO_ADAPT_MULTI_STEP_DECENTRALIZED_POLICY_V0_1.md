@@ -169,6 +169,29 @@ A quotient over local histories must be computable from that agent's local histo
 
 A bounded FSC guarantee is relative to the declared memory-node limit and controller class. It is not a complete solution to arbitrary local policy synthesis. Approximate or learned candidates are never admitted directly: they are independently checked, and an incomplete/unknown check cannot be promoted.
 
+### Counterexample-guided viability synthesis (CEVS)
+
+Investigate a counterexample-guided loop as a research track, not as a new authority runtime:
+
+1. **Candidate generation:** a bounded exact search, FSC/policy-graph optimizer, or learned recurrent policy proposes a local controller. A neural controller is not itself the admitted artifact; extract a finite controller or otherwise produce a finite policy object within the verifier's accepted language.
+2. **Freeze:** bind the candidate to the exact model, support, observation/communication protocol, horizon, authority and resource envelope.
+3. **Independent verification:** the fixed-policy verifier checks the frozen local controller on all admitted branches. Positive means a complete verification receipt; a known violation returns a counterexample; incomplete support or cap exhaustion returns UNKNOWN.
+4. **Counterexample reduction:** minimize the failing trace while retaining its semantic cause. Classify it as local-history aliasing, hidden-state leakage, incompatible joint action, missing/late/stale delivery, acknowledgement uncertainty, common-cause disturbance, reserve breach, deadline failure or unsupported successor.
+5. **Refinement:** update candidate memory states, history partitions, message policy or admissible action restrictions so that the candidate distinguishes the failing local histories only when an agent can actually observe the distinction.
+6. **Reverify:** every revised candidate is frozen and checked from the beginning. A prior certificate does not transfer across a changed controller, model, protocol, support, authority or resource envelope.
+7. **Maintain a Pareto archive:** retain each independently verified candidate together with complete communication/compute/resource costs, option-preservation metrics and model digests. Do not use a weighted sum to hide violations.
+
+The key refinement rule is local and causal: a counterexample may only justify a memory split if the affected agent can distinguish the histories using its own delivered observations/messages. The synthesizer may not repair a false-viable result by exposing evaluator world IDs or hidden disturbance labels.
+
+CEVS should be compared with Cplus-style sampling/automata-learning/model-checking and Lexpop/PIP-style learned-to-FSC synthesis. The proposed research target is the combination of multi-agent private-history consistency, explicit communication-delivery traces, all-declared-disturbance viability, protected reserves and replayable counterexample receipts. CEGIS, FSC extraction and model checking are prior art; this combination is a falsifiable application and integration question, not a claim to have invented those methods.
+
+Falsifiers:
+- the same counterexample repeats after refinement because the refinement changes no policy-visible information;
+- a candidate passes only by using forbidden hidden information;
+- exact verification and candidate generation share logic in a way that allows a common-mode error;
+- counterexample-driven refinement causes an unreported reduction in horizon/support or changes the objective;
+- no verified candidate improves the complete cost/viability frontier over fixed-memory or simpler baselines.
+
 ## 9. Known-answer fixtures and mutation controls
 
 Required fixtures:
