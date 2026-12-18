@@ -18,9 +18,9 @@
 //! trustworthy. Test fixtures and in-memory maps are not production adapters.
 
 use super::skill_runtime::{
-    MAX_SKILL_DEPENDENCIES, QualificationAuthority, ReadOnlySkillGrant, SkillInputSnapshotVerificationV1,
-    SkillInvocationV1, SkillOpenedFileIdentityV1, SkillQualificationReferenceV1, SkillRecipeV1,
-    VerifiedSkillClaimsV1,
+    MAX_SKILL_DEPENDENCIES, MAX_SKILL_FILE_BYTES, QualificationAuthority, ReadOnlySkillGrant,
+    ReadOnlySkillStep, SkillInputSnapshotVerificationV1, SkillInvocationV1,
+    SkillOpenedFileIdentityV1, SkillQualificationReferenceV1, SkillRecipeV1, VerifiedSkillClaimsV1,
 };
 use std::sync::Arc;
 
@@ -148,7 +148,7 @@ impl QualificationAuthority for CompositeSkillQualificationAuthority {
         &self,
         recipe: &SkillRecipeV1,
         reference: &SkillQualificationReferenceV1,
-        now_unix_ms: u64,
+        _now_unix_ms: u64,
     ) -> Result<VerifiedSkillClaimsV1, String> {
         if reference.artifact_id.trim().is_empty()
             || reference.artifact_id.len() > 256
@@ -157,9 +157,12 @@ impl QualificationAuthority for CompositeSkillQualificationAuthority {
             return Err("canonical skill artifact reference is invalid".into());
         }
 
+        // Do not trust the timestamp argument, even from an internal caller.
+        // The canonical artifact verifier receives a fresh host-clock reading.
+        let trusted_now_unix_ms = self.clock.now_unix_ms()?;
         let claims = self
             .artifacts
-            .verify_canonical_artifact(recipe, reference, now_unix_ms)?;
+            .verify_canonical_artifact(recipe, reference, trusted_now_unix_ms)?;
         let expected_recipe_digest = recipe
             .recipe_digest()
             .map_err(|error| error.to_string())?;
@@ -192,8 +195,13 @@ impl QualificationAuthority for CompositeSkillQualificationAuthority {
             || !is_lower_hex_digest(content_digest_blake3)
             || relative_path.trim().is_empty()
             || relative_path.len() > 1024
+            || opened_file.size > MAX_SKILL_FILE_BYTES
+            || matches!(opened_file.link_count, Some(link_count) if link_count != 1)
+            || !recipe.steps.iter().any(|step| match step {
+                ReadOnlySkillStep::ReadFile { path } => path == relative_path,
+            })
         {
-            return Err("input snapshot verification request is malformed".into());
+            return Err("input snapshot verification request is malformed, unrequested or unsafe".into());
         }
 
         let verification = self.snapshots.verify_entry(
@@ -317,8 +325,11 @@ mod tests {
             &self,
             recipe: &SkillRecipeV1,
             reference: &SkillQualificationReferenceV1,
-            _now_unix_ms: u64,
+            now_unix_ms: u64,
         ) -> Result<VerifiedSkillClaimsV1, String> {
+            if now_unix_ms != 42 {
+                return Err("fixture verifier did not receive trusted host time".into());
+            }
             Ok(VerifiedSkillClaimsV1 {
                 artifact_sha256: reference.artifact_sha256.clone(),
                 recipe_digest_blake3: recipe.recipe_digest().map_err(|e| e.to_string())?,
@@ -429,7 +440,9 @@ mod tests {
         assert_eq!(authority.current_time_unix_ms().unwrap(), 42);
         assert_eq!(context.principal_id, "authenticated-principal");
 
-        let claims = authority.verify(&recipe, &reference, 42).unwrap();
+        // A deliberately stale caller timestamp is ignored; the verifier
+        // receives the trusted clock value supplied by the composite adapter.
+        let claims = authority.verify(&recipe, &reference, 1).unwrap();
         assert_eq!(claims.artifact_sha256, reference.artifact_sha256);
         assert_eq!(
             claims.recipe_digest_blake3,
@@ -465,6 +478,48 @@ mod tests {
         );
         assert_eq!(snapshot.manifest_entry_blake3, "f".repeat(64));
         assert_eq!(snapshot.verification_receipt_blake3, "a".repeat(64));
+    }
+
+    #[test]
+    fn snapshot_catalog_is_not_called_for_unrequested_or_hard_linked_objects() {
+        let authority = fixture_authority();
+        let recipe = fixture_recipe();
+        let grant = fixture_grant();
+        let context = authority
+            .resolve_invocation_context(&recipe, &grant)
+            .unwrap();
+        let linked = SkillOpenedFileIdentityV1 {
+            size: 12,
+            device: Some(1),
+            inode: Some(2),
+            link_count: Some(2),
+            uid: Some(1000),
+            mode: Some(0o100400),
+            mtime_seconds: Some(10),
+            mtime_nanoseconds: Some(0),
+        };
+
+        assert!(authority
+            .verify_input_snapshot_entry(
+                &recipe,
+                &context,
+                "inputs/data.csv",
+                &linked,
+                &"5".repeat(64),
+            )
+            .is_err());
+        assert!(authority
+            .verify_input_snapshot_entry(
+                &recipe,
+                &context,
+                "inputs/not-in-recipe.csv",
+                &SkillOpenedFileIdentityV1 {
+                    link_count: Some(1),
+                    ..linked
+                },
+                &"5".repeat(64),
+            )
+            .is_err());
     }
 
     #[test]
