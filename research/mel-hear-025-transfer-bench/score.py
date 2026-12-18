@@ -258,6 +258,10 @@ def maximum_matching_iou(truth: list[list[int]], predicted: list[list[int]], thr
 def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_root: Path,
                       iou_threshold: float = 0.5) -> dict[str, Any]:
     validate_manifest(manifest, artifact_root)
+    has_output_sets = any(
+        case.get("query", {}).get("output_set_id") is not None
+        for case in manifest["cases"]
+    )
     if run.get("schema_version") != RUN_SCHEMA:
         raise ValueError("unsupported prediction-run schema")
     expected_run_fields = {"schema_version", "manifest_sha256", "system_id", "model_sha256", "configuration_sha256", "predictions"}
@@ -466,19 +470,22 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             "paired_selective_risk_delta_vs_oracle": (
                 candidate_errors / n_joint - oracle_errors / n_joint
             ) if n_joint else None,
-            "event_transfer_cases": n_event_pairs,
-            "oracle_event_recall_on_oracle_truth": oracle_event_recall,
-            "candidate_event_recall_on_oracle_truth": candidate_event_recall,
-            "paired_event_recall_delta_vs_oracle": (
-                candidate_event_recall - oracle_event_recall
-            ) if n_event_pairs and oracle_event_recall is not None
-                and candidate_event_recall is not None else None,
-            "interpretation": (
-                "Positive selective-risk delta means worse than oracle. Negative event-recall "
-                "delta means temporal content was lost relative to the oracle source. "
-                "These are paired task-transfer diagnostics, not population estimates."
-            ),
+            "interpretation": "positive means worse than oracle on the same jointly decided cases; None means not estimable",
         }
+        if has_output_sets:
+            transfer[pathway].update({
+                "event_transfer_cases": n_event_pairs,
+                "oracle_event_recall_on_oracle_truth": oracle_event_recall,
+                "candidate_event_recall_on_oracle_truth": candidate_event_recall,
+                "paired_event_recall_delta_vs_oracle": (
+                    candidate_event_recall - oracle_event_recall
+                ) if n_event_pairs and oracle_event_recall is not None
+                    and candidate_event_recall is not None else None,
+                "event_transfer_interpretation": (
+                    "Negative event-recall delta means target events were lost relative "
+                    "to the oracle source; this is a paired diagnostic, not a population estimate."
+                ),
+            })
     sisdr_by_case: dict[str, float | None] = {}
     sisdr_values: list[float] = []
     for case in manifest["cases"]:
@@ -533,11 +540,10 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             "score does not establish real-audio generalization, human perceptual quality, or "
             "superiority over an external system."
         )
-    return {
+    report = {
         "schema_version": "mel-hear-025-score-report-v0.1",
         "manifest_sha256": manifest["manifest_sha256"],
         "system_id": run["system_id"],
-        "cohort_characteristics": cohort_characteristics,
         "iou_threshold": iou_threshold,
         "estimated_stem_provenance_kinds": estimate_kinds,
         "separator_signal_metrics": {
@@ -552,6 +558,9 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
         "transfer_penalty_vs_oracle": transfer,
         "claim_boundary": claim_boundary,
     }
+    if has_output_sets:
+        report["cohort_characteristics"] = cohort_characteristics
+    return report
 
 
 def main() -> None:
