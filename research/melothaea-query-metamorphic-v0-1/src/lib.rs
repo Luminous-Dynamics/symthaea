@@ -123,12 +123,22 @@ pub struct MetamorphicEvaluationReportV1 {
     pub scored_reference_count: usize,
     pub status_correct_count: usize,
     pub status_accuracy: Option<f64>,
+    pub covered_scored_count: usize,
+    pub coverage: Option<f64>,
     pub evidence_bound_scored_count: usize,
     pub query_values_exact_count: usize,
     pub query_value_exact_accuracy: Option<f64>,
     pub relation_correct_count: usize,
     pub relation_accuracy: Option<f64>,
+    pub invariant_reference_count: usize,
+    pub invariant_correct_count: usize,
+    pub invariant_accuracy: Option<f64>,
     pub equivariant_reference_count: usize,
+    pub equivariant_relation_correct_count: usize,
+    pub equivariant_relation_accuracy: Option<f64>,
+    pub non_invariant_reference_count: usize,
+    pub non_invariant_correct_count: usize,
+    pub non_invariant_accuracy: Option<f64>,
     pub equivariant_mapping_correct_count: usize,
     pub equivariant_mapping_accuracy: Option<f64>,
     pub predicted_equivariance_count: usize,
@@ -369,10 +379,16 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
     let mut scores = Vec::with_capacity(input.cases.len());
     let mut status_correct_count = 0usize;
     let mut evidence_bound_scored_count = 0usize;
+    let mut covered_scored_count = 0usize;
     let mut scored_reference_count = 0usize;
     let mut query_values_exact_count = 0usize;
     let mut relation_correct_count = 0usize;
+    let mut invariant_reference_count = 0usize;
+    let mut invariant_correct_count = 0usize;
     let mut equivariant_reference_count = 0usize;
+    let mut equivariant_relation_correct_count = 0usize;
+    let mut non_invariant_reference_count = 0usize;
+    let mut non_invariant_correct_count = 0usize;
     let mut equivariant_mapping_correct_count = 0usize;
     let mut predicted_equivariance_count = 0usize;
     let mut predicted_equivariance_consistent_count = 0usize;
@@ -420,10 +436,10 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
                 if evidence_qualified {
                     evidence_bound_scored_count += 1;
                 }
-                if prediction.status == PredictionStatus::Abstained {
+                if prediction.status != PredictionStatus::Scored {
                     false_abstention_count += 1;
-                }
-                if prediction.status == PredictionStatus::Scored {
+                } else {
+                    covered_scored_count += 1;
                     query_values_exact = evidence_qualified
                         && prediction.original_value == case.original_value
                         && prediction.transformed_value == case.transformed_value;
@@ -434,6 +450,26 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
                     }
                     if relation_correct {
                         relation_correct_count += 1;
+                    }
+                    match case.expected_relation {
+                        Some(RelationKind::Invariant) => {
+                            invariant_reference_count += 1;
+                            if relation_correct {
+                                invariant_correct_count += 1;
+                            }
+                        }
+                        Some(RelationKind::Equivariant) => {
+                            if evidence_qualified && prediction.relation == Some(RelationKind::Equivariant) {
+                                equivariant_relation_correct_count += 1;
+                            }
+                        }
+                        Some(RelationKind::NonInvariant) => {
+                            non_invariant_reference_count += 1;
+                            if relation_correct {
+                                non_invariant_correct_count += 1;
+                            }
+                        }
+                        None => {}
                     }
                     if evidence_qualified
                         && prediction.relation == Some(RelationKind::Invariant)
@@ -513,12 +549,22 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
         scored_reference_count,
         status_correct_count,
         status_accuracy: ratio(status_correct_count, input.cases.len()),
+        covered_scored_count,
+        coverage: ratio(covered_scored_count, scored_reference_count),
         evidence_bound_scored_count,
         query_values_exact_count,
         query_value_exact_accuracy: ratio(query_values_exact_count, scored_reference_count),
         relation_correct_count,
         relation_accuracy: ratio(relation_correct_count, scored_reference_count),
+        invariant_reference_count,
+        invariant_correct_count,
+        invariant_accuracy: ratio(invariant_correct_count, invariant_reference_count),
         equivariant_reference_count,
+        equivariant_relation_correct_count,
+        equivariant_relation_accuracy: ratio(equivariant_relation_correct_count, equivariant_reference_count),
+        non_invariant_reference_count,
+        non_invariant_correct_count,
+        non_invariant_accuracy: ratio(non_invariant_correct_count, non_invariant_reference_count),
         equivariant_mapping_correct_count,
         equivariant_mapping_accuracy: ratio(equivariant_mapping_correct_count, equivariant_reference_count),
         predicted_equivariance_count,
@@ -767,6 +813,13 @@ mod tests {
         let report = evaluate(&fixture).unwrap();
         assert_eq!(report.case_count, 12);
         assert_eq!(report.status_accuracy, Some(1.0));
+        assert_eq!(report.coverage, Some(1.0));
+        assert_eq!(report.invariant_reference_count, 5);
+        assert_eq!(report.invariant_accuracy, Some(1.0));
+        assert_eq!(report.equivariant_reference_count, 4);
+        assert_eq!(report.equivariant_relation_accuracy, Some(1.0));
+        assert_eq!(report.non_invariant_reference_count, 1);
+        assert_eq!(report.non_invariant_accuracy, Some(1.0));
         assert_eq!(report.evidence_bound_scored_count, 10);
         assert_eq!(report.query_value_exact_accuracy, Some(1.0));
         assert_eq!(report.relation_accuracy, Some(1.0));
