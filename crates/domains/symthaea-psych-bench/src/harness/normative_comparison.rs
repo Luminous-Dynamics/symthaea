@@ -624,7 +624,10 @@ mod tests {
         assert!(md.contains("|-----------|"), "Missing table separator");
         assert!(md.contains("mean z ="), "Missing descriptive mean z");
         assert!(md.contains("not a clinical assessment"));
-        assert!(md.contains("percentile transform ="), "Missing overall percentile");
+        assert!(
+            md.contains("percentile transform ="),
+            "Missing overall percentile"
+        );
 
         // If any scores were produced, table should have data rows
         if !normative.scores.is_empty() {
