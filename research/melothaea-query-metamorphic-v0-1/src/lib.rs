@@ -779,6 +779,7 @@ mod tests {
             ],
         )).unwrap();
         assert_eq!(report.false_abstention_count, 1);
+        assert_eq!(report.coverage, Some(0.0));
         assert_eq!(report.false_in_domain_claim_count, 1);
     }
 
