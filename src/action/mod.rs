@@ -267,11 +267,85 @@ pub struct SandboxRoot {
     root_dir: Option<std::sync::Arc<std::fs::File>>,
 }
 
+fn private_sandbox_session_path(session_id: &str) -> std::io::Result<PathBuf> {
+    if session_id.is_empty()
+        || session_id.len() > 128
+        || session_id == "."
+        || session_id == ".."
+        || session_id.contains('/')
+        || session_id.contains('\\')
+        || session_id.as_bytes().contains(&0)
+    {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox session id must be one non-empty path component of at most 128 bytes",
+        ));
+    }
+
+    let base = PathBuf::from("/tmp/symthaea");
+    match std::fs::create_dir(&base) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    harden_private_sandbox_directory(&base)?;
+
+    let session = base.join(session_id);
+    match std::fs::create_dir(&session) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+        Err(error) => return Err(error),
+    }
+    harden_private_sandbox_directory(&session)?;
+    Ok(session)
+}
+
+#[cfg(unix)]
+fn harden_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox path must be a real directory, not a symlink or other file type",
+        ));
+    }
+    if metadata.uid() != unsafe { libc::geteuid() } {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::PermissionDenied,
+            "sandbox directory is not owned by the current effective user",
+        ));
+    }
+
+    if metadata.permissions().mode() & 0o077 != 0 {
+        let mut permissions = metadata.permissions();
+        permissions.set_mode(0o700);
+        std::fs::set_permissions(path, permissions)?;
+    }
+    Ok(())
+}
+
+#[cfg(not(unix))]
+fn harden_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    let metadata = std::fs::symlink_metadata(path)?;
+    if !metadata.is_dir() || metadata.file_type().is_symlink() {
+        return Err(std::io::Error::new(
+            std::io::ErrorKind::InvalidInput,
+            "sandbox path must be a real directory, not a symlink or other file type",
+        ));
+    }
+    Ok(())
+}
+
 impl SandboxRoot {
-    /// Create a sandbox rooted at `/tmp/symthaea/{session}`.
+    /// Create a private sandbox rooted at `/tmp/symthaea/{session}`.
+    ///
+    /// Session IDs are one path component only. On Unix, the base and session
+    /// directories must be owned by the current effective UID and are hardened
+    /// to mode 0700 before the directory handle is pinned.
     pub fn new(session_id: &str) -> std::io::Result<Self> {
-        let path = PathBuf::from(format!("/tmp/symthaea/{session_id}"));
-        std::fs::create_dir_all(&path)?;
+        let path = private_sandbox_session_path(session_id)?;
         let canonical = path.canonicalize()?;
         // Preserve legacy SandboxRoot construction if a directory handle
         // cannot be opened. The skill-specific read API then fails closed.
@@ -2142,6 +2216,54 @@ mod tests {
     }
 }
 
+
+#[cfg(test)]
+mod private_sandbox_root_tests {
+    use super::*;
+
+    #[test]
+    fn session_ids_must_be_single_safe_path_components() {
+        for invalid in ["", ".", "..", "../escape", "a/b", "a\\b"] {
+            assert!(
+                SandboxRoot::new(invalid).is_err(),
+                "session id should be rejected: {invalid:?}"
+            );
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn created_sandbox_root_is_private_and_owned_by_current_user() {
+        use std::os::unix::fs::MetadataExt;
+
+        let sandbox =
+            SandboxRoot::new(&format!("private-root-{}", uuid::Uuid::new_v4())).unwrap();
+        let metadata = std::fs::symlink_metadata(sandbox.root()).unwrap();
+        assert!(metadata.is_dir());
+        assert_eq!(metadata.uid(), unsafe { libc::geteuid() });
+        assert_eq!(metadata.permissions().mode() & 0o077, 0);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn existing_symlink_session_root_is_rejected() {
+        use std::os::unix::fs::symlink;
+
+        let session_id = format!("private-root-link-{}", uuid::Uuid::new_v4());
+        let target_id = format!("private-root-target-{}", uuid::Uuid::new_v4());
+        let base = PathBuf::from("/tmp/symthaea");
+        let target = base.join(&target_id);
+        let link = base.join(&session_id);
+        std::fs::create_dir(&target).unwrap();
+        symlink(&target, &link).unwrap();
+
+        let result = SandboxRoot::new(&session_id);
+        assert!(result.is_err());
+
+        let _ = std::fs::remove_file(&link);
+        let _ = std::fs::remove_dir(&target);
+    }
+}
 
 #[cfg(test)]
 mod policy_path_prefix_regression_tests {
