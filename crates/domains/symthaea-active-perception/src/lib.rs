@@ -223,8 +223,13 @@ pub struct ObservationChoice {
 /// Result of evaluating all candidates for one observation cycle.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct SelectionReport {
-    /// Best feasible observation, or None when the policy should abstain.
+    /// Best feasible observation under the configured weighted-utility policy,
+    /// or None when the policy should abstain.
     pub selected: Option<ObservationChoice>,
+    /// Non-dominated feasible observations across value, latency, bytes,
+    /// model calls, and privacy exposure. These expose trade-offs hidden by
+    /// a single weighted score.
+    pub pareto_frontier: Vec<ObservationChoice>,
     /// Rejected candidates and their reasons.
     pub rejected: Vec<RejectedObservation>,
 }
@@ -261,7 +266,11 @@ struct ScoredCandidate<'a> {
 }
 
 /// Choose exactly one next observation using a deterministic, greedy
-/// information-gain-per-normalized-cost policy.
+/// selected-objective-value-per-normalized-cost policy.
+///
+/// The report also returns the Pareto frontier of feasible candidates across
+/// value and resource dimensions. This makes the trade-offs visible even when
+/// scalar weights select one preferred candidate.
 ///
 /// This is an intentionally transparent baseline, not an optimal solution to
 /// the multi-dimensional knapsack problem. The caller should ingest the
@@ -357,22 +366,18 @@ pub fn select_next_observation(
             .then_with(|| left.candidate.id.cmp(&right.candidate.id))
     });
 
-    let selected = eligible.first().map(|best| {
-        ObservationChoice {
-            candidate_id: best.candidate.id.clone(),
-            modality: best.candidate.modality,
-            expected_information_gain_bits: best.candidate.expected_information_gain_bits,
-            expected_decision_loss_reduction: best.candidate.expected_decision_loss_reduction,
-            objective: policy.objective,
-            predicted_objective_value: best.predicted_objective_value,
-            normalized_cost: best.normalized_cost,
-            utility_score: best.utility_score,
-            expected_latency_ms: best.candidate.expected_latency_ms,
-            observation_bytes: best.candidate.observation_bytes,
-            model_calls: best.candidate.model_calls,
-            privacy_exposure: best.candidate.privacy_exposure,
-        }
-    });
+    let selected = eligible.first().map(|best| observation_choice(best, policy));
+
+    let pareto_frontier = eligible
+        .iter()
+        .enumerate()
+        .filter(|(index, candidate)| {
+            !eligible.iter().enumerate().any(|(other_index, other)| {
+                other_index != *index && dominates(other, candidate)
+            })
+        })
+        .map(|(_, candidate)| observation_choice(candidate, policy))
+        .collect();
 
     for lower in eligible.iter().skip(1) {
         rejected.push(RejectedObservation {
@@ -381,7 +386,71 @@ pub fn select_next_observation(
         });
     }
 
-    Ok(SelectionReport { selected, rejected })
+    Ok(SelectionReport {
+        selected,
+        pareto_frontier,
+        rejected,
+    })
+}
+
+fn observation_choice(
+    candidate: &ScoredCandidate<'_>,
+    policy: ActivePerceptionPolicy,
+) -> ObservationChoice {
+    ObservationChoice {
+        candidate_id: candidate.candidate.id.clone(),
+        modality: candidate.candidate.modality,
+        expected_information_gain_bits: candidate.candidate.expected_information_gain_bits,
+        expected_decision_loss_reduction: candidate.candidate.expected_decision_loss_reduction,
+        objective: policy.objective,
+        predicted_objective_value: candidate.predicted_objective_value,
+        normalized_cost: candidate.normalized_cost,
+        utility_score: candidate.utility_score,
+        expected_latency_ms: candidate.candidate.expected_latency_ms,
+        observation_bytes: candidate.candidate.observation_bytes,
+        model_calls: candidate.candidate.model_calls,
+        privacy_exposure: candidate.candidate.privacy_exposure,
+    }
+}
+
+/// Returns true when left is no worse than right on the selected objective
+/// and every resource dimension, and strictly better on at least one. For
+/// exact ties, the lexicographically smaller candidate ID dominates to keep
+/// the frontier deterministic and free of duplicate-equivalent points.
+fn dominates(left: &ScoredCandidate<'_>, right: &ScoredCandidate<'_>) -> bool {
+    let value_cmp = left
+        .predicted_objective_value
+        .total_cmp(&right.predicted_objective_value);
+    let latency_cmp = left
+        .candidate
+        .expected_latency_ms
+        .total_cmp(&right.candidate.expected_latency_ms);
+    let bytes_cmp = left
+        .candidate
+        .observation_bytes
+        .cmp(&right.candidate.observation_bytes);
+    let calls_cmp = left.candidate.model_calls.cmp(&right.candidate.model_calls);
+    let privacy_cmp = left
+        .candidate
+        .privacy_exposure
+        .total_cmp(&right.candidate.privacy_exposure);
+
+    let no_worse = value_cmp != std::cmp::Ordering::Less
+        && latency_cmp != std::cmp::Ordering::Greater
+        && bytes_cmp != std::cmp::Ordering::Greater
+        && calls_cmp != std::cmp::Ordering::Greater
+        && privacy_cmp != std::cmp::Ordering::Greater;
+    if !no_worse {
+        return false;
+    }
+
+    let strictly_better = value_cmp == std::cmp::Ordering::Greater
+        || latency_cmp == std::cmp::Ordering::Less
+        || bytes_cmp == std::cmp::Ordering::Less
+        || calls_cmp == std::cmp::Ordering::Less
+        || privacy_cmp == std::cmp::Ordering::Less;
+
+    strictly_better || left.candidate.id < right.candidate.id
 }
 
 fn exceeds_budget(candidate: &ObservationCandidate, budget: ObservationBudget) -> bool {
@@ -467,6 +536,57 @@ mod tests {
         assert_eq!(report.selected.unwrap().candidate_id, "atspi");
         assert_eq!(report.rejected[0].candidate_id, "vlm");
         assert_eq!(report.rejected[0].reason, RejectionReason::LowerUtility);
+    }
+
+    #[test]
+    fn pareto_frontier_excludes_candidates_dominated_on_every_dimension() {
+        let mut best = candidate("best", ObservationModality::AccessibilityTree, 2.0);
+        best.expected_latency_ms = 50.0;
+        best.observation_bytes = 50_000;
+        best.model_calls = 0;
+        best.privacy_exposure = 0.0;
+
+        let mut dominated = candidate("dominated", ObservationModality::VisionLanguageModel, 1.0);
+        dominated.expected_latency_ms = 200.0;
+        dominated.observation_bytes = 500_000;
+        dominated.model_calls = 2;
+        dominated.privacy_exposure = 0.5;
+
+        let report = select_next_observation(&[dominated, best], policy()).unwrap();
+        assert_eq!(report.selected.as_ref().unwrap().candidate_id, "best");
+        assert_eq!(report.pareto_frontier.len(), 1);
+        assert_eq!(report.pareto_frontier[0].candidate_id, "best");
+    }
+
+    #[test]
+    fn pareto_frontier_preserves_real_tradeoffs_hidden_by_scalar_weights() {
+        let mut low_latency = candidate("low-latency", ObservationModality::AccessibilityTree, 0.5);
+        low_latency.expected_latency_ms = 20.0;
+        low_latency.observation_bytes = 500_000;
+
+        let mut high_value = candidate("high-value", ObservationModality::VisionLanguageModel, 2.0);
+        high_value.expected_latency_ms = 300.0;
+        high_value.observation_bytes = 100_000;
+        high_value.model_calls = 1;
+
+        let report = select_next_observation(&[low_latency, high_value], policy()).unwrap();
+        assert_eq!(report.pareto_frontier.len(), 2);
+        let ids: BTreeSet<_> = report
+            .pareto_frontier
+            .iter()
+            .map(|choice| choice.candidate_id.as_str())
+            .collect();
+        assert!(ids.contains("low-latency"));
+        assert!(ids.contains("high-value"));
+    }
+
+    #[test]
+    fn pareto_frontier_deduplicates_equivalent_candidates_deterministically() {
+        let first = candidate("a", ObservationModality::Ocr, 1.0);
+        let second = candidate("b", ObservationModality::Screenshot, 1.0);
+        let report = select_next_observation(&[second, first], policy()).unwrap();
+        assert_eq!(report.pareto_frontier.len(), 1);
+        assert_eq!(report.pareto_frontier[0].candidate_id, "a");
     }
 
     #[test]
