@@ -36,6 +36,20 @@ pub enum ObservationModality {
     TerminalOutput,
 }
 
+/// Decision objective used to value the next observation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SelectionObjective {
+    /// Reduce predictive uncertainty measured in bits.
+    InformationGain,
+    /// Reduce expected loss for the current decision, normalized to [0, 1].
+    ///
+    /// This is useful when uncertainty about some facts is irrelevant to the
+    /// action at hand. The planner must estimate expected decision-loss change,
+    /// not simply reuse entropy reduction.
+    DecisionLossReduction,
+}
+
 /// Candidate measurement with estimated benefit, resource cost, and external
 /// permission state.
 ///
@@ -52,6 +66,9 @@ pub struct ObservationCandidate {
     pub modality: ObservationModality,
     /// Predicted reduction in decision-relevant uncertainty, in bits.
     pub expected_information_gain_bits: f64,
+    /// Optional reduction in normalized expected decision loss, in [0, 1].
+    /// Required when the policy objective is DecisionLossReduction.
+    pub expected_decision_loss_reduction: Option<f64>,
     /// Predicted wall-clock cost in milliseconds.
     pub expected_latency_ms: f64,
     /// Maximum expected source bytes read or transferred.
@@ -80,8 +97,10 @@ pub struct ObservationBudget {
     pub max_model_calls: u32,
     /// Maximum privacy exposure score in [0, 1].
     pub max_privacy_exposure: f64,
-    /// Minimum predicted information gain to justify an observation.
+    /// Minimum predicted information gain when objective is InformationGain.
     pub minimum_information_gain_bits: f64,
+    /// Minimum normalized decision-loss reduction when that objective is selected.
+    pub minimum_decision_loss_reduction: f64,
 }
 
 /// Relative weights for normalizing resource costs against the declared
@@ -106,6 +125,8 @@ pub struct ObservationCostWeights {
 pub struct ActivePerceptionPolicy {
     /// Hard ceilings.
     pub budget: ObservationBudget,
+    /// Objective used to rank feasible observations.
+    pub objective: SelectionObjective,
     /// Relative cost weights.
     pub weights: ObservationCostWeights,
 }
@@ -124,6 +145,8 @@ impl ActivePerceptionPolicy {
             || !(0.0..=1.0).contains(&b.max_privacy_exposure)
             || !b.minimum_information_gain_bits.is_finite()
             || b.minimum_information_gain_bits < 0.0
+            || !b.minimum_decision_loss_reduction.is_finite()
+            || !(0.0..=1.0).contains(&b.minimum_decision_loss_reduction)
             || !w.latency.is_finite()
             || !w.bytes.is_finite()
             || !w.model_calls.is_finite()
