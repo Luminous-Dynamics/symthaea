@@ -122,6 +122,7 @@ pub struct MetamorphicEvaluationReportV1 {
     pub scored_reference_count: usize,
     pub status_correct_count: usize,
     pub status_accuracy: Option<f64>,
+    pub evidence_bound_scored_count: usize,
     pub query_values_exact_count: usize,
     pub query_value_exact_accuracy: Option<f64>,
     pub relation_correct_count: usize,
@@ -361,6 +362,7 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
 
     let mut scores = Vec::with_capacity(input.cases.len());
     let mut status_correct_count = 0usize;
+    let mut evidence_bound_scored_count = 0usize;
     let mut scored_reference_count = 0usize;
     let mut query_values_exact_count = 0usize;
     let mut relation_correct_count = 0usize;
@@ -399,6 +401,7 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
         if !sample_support_correct {
             sample_support_failure_count += 1;
         }
+        let evidence_qualified = evidence_binding_correct && sample_support_correct;
 
         let mut query_values_exact = false;
         let mut relation_correct = false;
@@ -408,31 +411,38 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
         match case.status {
             CaseStatus::Scored => {
                 scored_reference_count += 1;
+                if evidence_qualified {
+                    evidence_bound_scored_count += 1;
+                }
                 if prediction.status == PredictionStatus::Abstained {
                     false_abstention_count += 1;
                 }
                 if prediction.status == PredictionStatus::Scored {
-                    query_values_exact =
-                        prediction.original_value == case.original_value
+                    query_values_exact = evidence_qualified
+                        && prediction.original_value == case.original_value
                         && prediction.transformed_value == case.transformed_value;
-                    relation_correct = prediction.relation == case.expected_relation;
+                    relation_correct = evidence_qualified
+                        && prediction.relation == case.expected_relation;
                     if query_values_exact {
                         query_values_exact_count += 1;
                     }
                     if relation_correct {
                         relation_correct_count += 1;
                     }
-                    if prediction.relation == Some(RelationKind::Invariant)
+                    if evidence_qualified
+                        && prediction.relation == Some(RelationKind::Invariant)
                         && case.expected_relation != Some(RelationKind::Invariant)
                     {
                         false_invariance_count += 1;
                     }
-                    if prediction.relation == Some(RelationKind::Equivariant)
+                    if evidence_qualified
+                        && prediction.relation == Some(RelationKind::Equivariant)
                         && case.expected_relation != Some(RelationKind::Equivariant)
                     {
                         false_equivariance_count += 1;
                     }
-                    if prediction.relation == Some(RelationKind::NonInvariant)
+                    if evidence_qualified
+                        && prediction.relation == Some(RelationKind::NonInvariant)
                         && case.expected_relation != Some(RelationKind::NonInvariant)
                     {
                         false_non_invariance_count += 1;
@@ -440,7 +450,8 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
 
                     if case.expected_relation == Some(RelationKind::Equivariant) {
                         equivariant_reference_count += 1;
-                        let correct = prediction.relation == Some(RelationKind::Equivariant)
+                        let correct = evidence_qualified
+                            && prediction.relation == Some(RelationKind::Equivariant)
                             && prediction.mapping == case.expected_mapping;
                         if correct {
                             equivariant_mapping_correct_count += 1;
@@ -496,6 +507,7 @@ pub fn evaluate(input: &MetamorphicEvaluationInputV1) -> Result<MetamorphicEvalu
         scored_reference_count,
         status_correct_count,
         status_accuracy: ratio(status_correct_count, input.cases.len()),
+        evidence_bound_scored_count,
         query_values_exact_count,
         query_value_exact_accuracy: ratio(query_values_exact_count, scored_reference_count),
         relation_correct_count,
@@ -741,4 +753,52 @@ mod tests {
         unknown.case_id = "unknown".to_owned();
         assert!(evaluate(&input(vec![case], vec![unknown])).unwrap_err().contains("unknown case_id"));
     }
+    #[test]
+    fn committed_known_answer_fixture_reproduces_exact_semantics() {
+        let fixture: MetamorphicEvaluationInputV1 =
+            serde_json::from_str(include_str!("../fixtures/known-answer-v0.1.json")).unwrap();
+        let report = evaluate(&fixture).unwrap();
+        assert_eq!(report.case_count, 12);
+        assert_eq!(report.status_accuracy, Some(1.0));
+        assert_eq!(report.evidence_bound_scored_count, 10);
+        assert_eq!(report.query_value_exact_accuracy, Some(1.0));
+        assert_eq!(report.relation_accuracy, Some(1.0));
+        assert_eq!(report.equivariant_mapping_accuracy, Some(1.0));
+        assert_eq!(report.false_invariance_count, 0);
+        assert_eq!(report.false_equivariance_count, 0);
+        assert_eq!(report.false_non_invariance_count, 0);
+        assert_eq!(report.false_in_domain_claim_count, 0);
+        assert_eq!(report.false_abstention_count, 0);
+        assert_eq!(report.evidence_binding_failure_count, 0);
+        assert_eq!(report.sample_support_failure_count, 0);
+    }
+
+    #[test]
+    fn evidence_mismatch_cannot_earn_query_or_relation_credit() {
+        let case = base_case(
+            "bound-scoring",
+            CaseStatus::Scored,
+            Some(RelationKind::Invariant),
+            Some(json!("major")),
+            Some(json!("major")),
+            None,
+        );
+        let mut pred = prediction(
+            &case,
+            Some(RelationKind::Invariant),
+            Some(json!("major")),
+            Some(json!("major")),
+            None,
+            PredictionStatus::Scored,
+        );
+        pred.source_audio_sha256 = "e".repeat(64);
+        let report = evaluate(&input(vec![case], vec![pred])).unwrap();
+        assert_eq!(report.status_correct_count, 1);
+        assert_eq!(report.evidence_bound_scored_count, 0);
+        assert_eq!(report.query_value_exact_count, 0);
+        assert_eq!(report.relation_correct_count, 0);
+        assert_eq!(report.evidence_binding_failure_count, 1);
+    }
+
+
 }
