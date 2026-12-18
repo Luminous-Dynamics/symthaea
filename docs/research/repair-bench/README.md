@@ -74,17 +74,17 @@ Run one event:
 python3 scripts/score_repair_bench.py --event-id E03 --candidate-report candidate-report.json
 ```
 
-The candidate report must include the `candidate_view_sha256` from the exact exported event envelope. The scorer rejects a missing or mismatched digest. Export one event with:
+The candidate report must include the `candidate_view_sha256` from the exact exported event envelope. The scorer rejects a missing or mismatched digest. Its standalone fixture loader also runs the graph-dependency, event-impact-closure and claim-state structural validators before allowing a score. Export one event with:
 
 ```sh
 python3 scripts/export_repair_bench_event.py --event-id E03 --output candidate-event.json
 ```
 
-The exported envelope contains the event metadata and mutation payload, but omits evaluator labels and impact roots. **Important:** this is a public synthetic fixture; the expected labels are still present in the public repository. The exporter is an interface/custody-shape test, not a secrecy boundary. A genuinely blind evaluation must keep oracle preimages and scoring labels in an evaluator-controlled environment inaccessible to the candidate.
+The exported envelope contains the complete candidate-visible baseline graph (including exact artifact bytes, observations, method/parser identities, claims and decisions) plus the selected event and mutation payload. It also includes `baseline_sha256` and `candidate_view_sha256`; the latter binds both the exact baseline and event bytes. Expected dispositions, final claim states and impact roots are omitted from the candidate view. **Important:** this is a public synthetic fixture; the expected labels are still present in the public repository. The exporter is an interface/custody-shape test, not a secrecy boundary. A genuinely blind evaluation must keep oracle preimages and scoring labels in an evaluator-controlled environment inaccessible to the candidate.
 
 The scorer labels its gold status as **provisional synthetic expected transitions not independently adjudicated**. This validates agreement with the fixture contract only; it is not scientific truth, actual agent performance, or evidence of production correction propagation.
 
-Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 34 standard-library tests comprise 20 scorer tests and 14 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
+Temporal exposure is a complementary measure in [EPISTEMIC-FAULT-Bench / discovery-eval PR #14525](https://github.com/Luminous-Dynamics/symthaea/pull/14525): it determines whether counterevidence was visible before first reliance. REPAIR-Bench then evaluates the candidate's graph-wide reassessment. The event scorer does not duplicate or replace the temporal trace scorer. The 38 standard-library tests comprise 24 scorer tests and 14 graph-contract tests. They cover all 12 fixture events plus adversarial controls for missing/duplicate/unknown nodes, collateral invalidation, blocked reuse, unresolved claims, untrusted notices, missing parser/method edges, dependency mismatch and cycles.
 
 
 ## Graph-fidelity review — 18 December 2026
@@ -102,3 +102,12 @@ The graph contract is now independently checked for:
 - agreement between each event's changed/unchanged/blocked/unresolved set and the transitive closure of its declared impact roots, with `NOT_DEPENDENT` exactly equal to the graph complement.
 
 These structural corrections improve fixture consistency; they do not independently validate the domain truth of the expected event outcomes. The event impact roots and label partitions are graph-consistent, and every event now carries explicit final states for the four claims. The event semantics themselves remain provisional synthetic gold and need independent domain review before confirmatory use.
+
+
+## Exact task-envelope binding — 18 December 2026
+
+The candidate digest now binds both the selected event mutation and the complete candidate-visible baseline graph. This prevents a valid event ID/digest from being reused against a different baseline revision. The exported task is self-contained: a candidate receives the exact raw artifacts, provenance locators, parser/method identities, dependency graph, initial claims/decisions and the selected change event. The evaluator-only impact roots, expected per-node transitions and final claim states are omitted.
+
+The standalone scorer now validates graph consistency, event impact-root closures and final claim-state completeness before it accepts a fixture for scoring. The added adversarial test mutates a declared analysis input while leaving the graph unchanged and confirms that standalone scoring fails closed.
+
+This remains a public synthetic interface test, not an isolated blind evaluation. A real blind track still requires a separate evaluator-controlled store and candidate execution boundary.
