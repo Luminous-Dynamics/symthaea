@@ -480,8 +480,11 @@ def evaluate_candidate(candidate: dict[str, Any], pack: dict[str, Any]) -> dict[
     infiltration_m_per_hour = float(pack["scenario"]["saturated_infiltration_mm_per_hour"]) / 1000.0
     drawdown_hours = float(detention_depth) / infiltration_m_per_hour if infiltration_m_per_hour > 0 else math.inf
 
-    add_check("CISTERN_CAPACITY", cistern_m3 + 1e-9 >= 2.5, cistern_m3, 2.5,
-              "Cistern usable capacity must be at least 2.5 m3.")
+    fixed_cistern_capacity_l = float(water["cistern_capacity_l"])
+    add_check("CISTERN_CAPACITY_MATCHES_PACKAGE",
+              abs(float(cistern_capacity) - fixed_cistern_capacity_l) <= 1e-6,
+              cistern_capacity, fixed_cistern_capacity_l,
+              "The v0.1 costed cistern package has a fixed 2,500 L usable capacity; larger capacity is not free.")
     add_check("RAIN_GARDEN_DETENTION", detention_storage + 1e-9 >= 2.0, detention_storage, 2.0,
               "Declared rain-garden area × ponding depth must provide at least 2.0 m3.")
     add_check("CONTROLLED_OVERFLOW_CAPACITY", overflow <= float(drainage_spec["receiving_drain_capacity_m3_per_event"]) + 1e-9,
