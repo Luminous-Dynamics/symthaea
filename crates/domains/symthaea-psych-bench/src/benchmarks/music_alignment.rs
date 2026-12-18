@@ -1581,10 +1581,10 @@ fn kendall_tau_b(left: &[f64], right: &[f64]) -> Option<f64> {
     if left.len() != right.len() || left.len() < 2 {
         return None;
     }
-    let mut concordant = 0.0;
-    let mut discordant = 0.0;
-    let mut ties_left_only = 0.0;
-    let mut ties_right_only = 0.0;
+    let mut concordant: f64 = 0.0;
+    let mut discordant: f64 = 0.0;
+    let mut ties_left_only: f64 = 0.0;
+    let mut ties_right_only: f64 = 0.0;
     for left_index in 0..left.len() {
         for right_index in (left_index + 1)..left.len() {
             let left_order = left[left_index].total_cmp(&left[right_index]);
