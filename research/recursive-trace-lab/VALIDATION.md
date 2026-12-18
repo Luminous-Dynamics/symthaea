@@ -553,3 +553,19 @@ The assurance bundle now computes the operator-pair contract from the independen
 This hardens the identity linkage but still does not authenticate the controller digest or prove that the matrix was produced by that controller. Those identities must be rooted in signed build provenance.
 
 The latest pair-contract self-test adds canonical key-order invariance and negative controls for stale true-law endpoint and wrong edge identity. The full integrated suite now has 17 invalid cases.
+
+## 30. Decision-value assurance benchmark
+
+Added \`scripts/decision_value_assurance_benchmark.py\` and
+\`DECISION_VALUE_ASSURANCE_BENCHMARK.md\`, wired into the Python assurance CI job
+with a 300-replicate run and JSON artifact upload. It compares point-estimate
+sequence selection against post-selection simultaneous row-TV confidence
+bounds and a composed deadline-success lower-bound selector over three
+handoff stages.
+
+It reports false-safe counts with Wilson intervals, true/predicted success,
+compute cost, success per compute, family-wise row coverage, selected option
+mix, and an explicit shift negative control. The benchmark is synthetic and
+uses independent categorical row samples; its CI result is pending. It does
+not establish performance on ExAbs, Te-LAWM, OGBench, physical robots or a
+live Symthaea controller.
