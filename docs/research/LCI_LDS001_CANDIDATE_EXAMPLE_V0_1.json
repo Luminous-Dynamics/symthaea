@@ -1,0 +1,348 @@
+{
+  "schema": "lci.lds001.candidate/v0.1",
+  "task_pack_id": "LCI-LDS-001",
+  "candidate_id": "SYNTHETIC-DEMO-001",
+  "representation": "axis_aligned_rectangles_and_orthogonal_polyline",
+  "planting_modules": [
+    {
+      "id": "south-0",
+      "type": "SC",
+      "bbox_xyxy": [
+        0,
+        0,
+        1,
+        4
+      ]
+    },
+    {
+      "id": "south-1",
+      "type": "SC",
+      "bbox_xyxy": [
+        1,
+        0,
+        2,
+        4
+      ]
+    },
+    {
+      "id": "south-2",
+      "type": "SC",
+      "bbox_xyxy": [
+        7,
+        0,
+        8,
+        4
+      ]
+    },
+    {
+      "id": "south-3",
+      "type": "SC",
+      "bbox_xyxy": [
+        8,
+        0,
+        9,
+        4
+      ]
+    },
+    {
+      "id": "south-4",
+      "type": "SC",
+      "bbox_xyxy": [
+        9,
+        0,
+        10,
+        4
+      ]
+    },
+    {
+      "id": "south-5",
+      "type": "PM",
+      "bbox_xyxy": [
+        10,
+        0,
+        11,
+        4
+      ]
+    },
+    {
+      "id": "south-6",
+      "type": "PM",
+      "bbox_xyxy": [
+        11,
+        0,
+        12,
+        4
+      ]
+    },
+    {
+      "id": "south-7",
+      "type": "PG",
+      "bbox_xyxy": [
+        12,
+        0,
+        13,
+        4
+      ]
+    },
+    {
+      "id": "south-8",
+      "type": "PG",
+      "bbox_xyxy": [
+        13,
+        0,
+        14,
+        4
+      ]
+    },
+    {
+      "id": "south-9",
+      "type": "RG",
+      "bbox_xyxy": [
+        14,
+        0,
+        15,
+        4
+      ]
+    },
+    {
+      "id": "south-10",
+      "type": "RG",
+      "bbox_xyxy": [
+        15,
+        0,
+        16,
+        4
+      ]
+    },
+    {
+      "id": "south-11",
+      "type": "RG",
+      "bbox_xyxy": [
+        16,
+        0,
+        17,
+        4
+      ]
+    },
+    {
+      "id": "south-12",
+      "type": "RG",
+      "bbox_xyxy": [
+        17,
+        0,
+        18,
+        4
+      ]
+    },
+    {
+      "id": "south-13",
+      "type": "RG",
+      "bbox_xyxy": [
+        18,
+        0,
+        19,
+        4
+      ]
+    },
+    {
+      "id": "north-0",
+      "type": "PM",
+      "bbox_xyxy": [
+        0,
+        8,
+        1,
+        12
+      ]
+    },
+    {
+      "id": "north-1",
+      "type": "PM",
+      "bbox_xyxy": [
+        1,
+        8,
+        2,
+        12
+      ]
+    },
+    {
+      "id": "north-2",
+      "type": "PM",
+      "bbox_xyxy": [
+        2,
+        8,
+        3,
+        12
+      ]
+    },
+    {
+      "id": "north-3",
+      "type": "PG",
+      "bbox_xyxy": [
+        3,
+        8,
+        4,
+        12
+      ]
+    },
+    {
+      "id": "north-4",
+      "type": "PG",
+      "bbox_xyxy": [
+        4,
+        8,
+        5,
+        12
+      ]
+    },
+    {
+      "id": "north-5",
+      "type": "PG",
+      "bbox_xyxy": [
+        5,
+        8,
+        6,
+        12
+      ]
+    },
+    {
+      "id": "north-6",
+      "type": "PG",
+      "bbox_xyxy": [
+        6,
+        8,
+        7,
+        12
+      ]
+    },
+    {
+      "id": "north-7",
+      "type": "PG",
+      "bbox_xyxy": [
+        7,
+        8,
+        8,
+        12
+      ]
+    },
+    {
+      "id": "north-8",
+      "type": "PG",
+      "bbox_xyxy": [
+        8,
+        8,
+        9,
+        12
+      ]
+    },
+    {
+      "id": "north-9",
+      "type": "PG",
+      "bbox_xyxy": [
+        9,
+        8,
+        10,
+        12
+      ]
+    },
+    {
+      "id": "north-10",
+      "type": "PG",
+      "bbox_xyxy": [
+        10,
+        8,
+        11,
+        12
+      ]
+    }
+  ],
+  "shade_footprints": [
+    {
+      "pad_id": "west_rest",
+      "bbox_xyxy": [
+        2.5,
+        1,
+        6.5,
+        4
+      ]
+    },
+    {
+      "pad_id": "east_rest",
+      "bbox_xyxy": [
+        13.5,
+        8,
+        17.5,
+        11
+      ]
+    }
+  ],
+  "rest_features": {
+    "seating": [
+      {
+        "id": "west_bench",
+        "pad_id": "west_rest",
+        "bbox_xyxy": [
+          2.2,
+          1.2,
+          3.2,
+          1.7
+        ]
+      },
+      {
+        "id": "east_bench",
+        "pad_id": "east_rest",
+        "bbox_xyxy": [
+          13.2,
+          8.2,
+          14.2,
+          8.7
+        ]
+      }
+    ],
+    "turning_circles": [
+      {
+        "pad_id": "west_rest",
+        "center_xy": [
+          5.8,
+          2.5
+        ]
+      },
+      {
+        "pad_id": "east_rest",
+        "center_xy": [
+          16.8,
+          9.5
+        ]
+      }
+    ]
+  },
+  "cistern": {
+    "bbox_xyxy": [
+      19,
+      4,
+      20,
+      5
+    ],
+    "capacity_l": 2500
+  },
+  "drainage": {
+    "detention_depth_m": 0.1,
+    "overflow_route_width_m": 0.2,
+    "overflow_route_points_xy": [
+      [
+        18.5,
+        0.5
+      ],
+      [
+        20,
+        0.5
+      ],
+      [
+        20,
+        0
+      ]
+    ]
+  },
+  "additional_costs": [],
+  "additional_maintenance_hours_month": 0,
+  "notes": "Synthetic evaluator fixture only; not a designed or recommended real site."
+}
