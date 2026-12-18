@@ -1,0 +1,48 @@
+{
+  "schema_version": "topo_epanet_simulation_proposal_v0_1",
+  "proposal_id": "demo-pump-simulation-001",
+  "scope": "sandbox_simulation_only",
+  "model_binding": {
+    "model_id": "net3-preflight-demo-not-real",
+    "inp_sha256": "3b4e3b025cd54a87f89de9cac44668e3921326675253d93a2f0734938bdcb82a",
+    "epanet_engine": "2.2",
+    "unit_system": "LPS"
+  },
+  "simulation": {
+    "duration_seconds": 3600,
+    "hydraulic_step_seconds": 300,
+    "report_step_seconds": 300,
+    "seed": 7
+  },
+  "operations": [
+    {
+      "operation_id": "op-001",
+      "kind": "set_pump_status",
+      "target_id": "PU1",
+      "effective_time_seconds": 0,
+      "status": "ON"
+    },
+    {
+      "operation_id": "op-002",
+      "kind": "set_valve_status",
+      "target_id": "V1",
+      "effective_time_seconds": 600,
+      "status": "OPEN"
+    },
+    {
+      "operation_id": "op-003",
+      "kind": "set_junction_demand_multiplier",
+      "target_id": "J1",
+      "effective_time_seconds": 900,
+      "value": 1.1,
+      "unit": "ratio"
+    },
+    {
+      "operation_id": "op-004",
+      "kind": "query_node_pressure_head",
+      "target_id": "J1",
+      "effective_time_seconds": 1800,
+      "unit": "m"
+    }
+  ]
+}
