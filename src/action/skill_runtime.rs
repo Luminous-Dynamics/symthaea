@@ -331,6 +331,8 @@ pub struct SkillInvocationV1 {
     pub principal_id: String,
     pub scope_id: String,
     pub current_dependencies: Vec<SkillDependencyPin>,
+    /// SHA-256 of the host-attested runtime/toolchain/data environment manifest.
+    pub environment_manifest_sha256: String,
     pub now_unix_ms: u64,
     pub current_phi: f64,
 }
@@ -391,6 +393,7 @@ pub struct SkillRunReceiptV1 {
     pub scope_id: String,
     pub invoked_at_unix_ms: u64,
     pub dependency_digest: String,
+    pub environment_manifest_sha256: String,
     pub policy_digest: String,
     pub sandbox_root_digest: String,
     pub execution_mode: String,
@@ -504,6 +507,7 @@ impl ReadOnlySkillRuntime {
                     principal_id: String::new(),
                     scope_id: String::new(),
                     current_dependencies: Vec::new(),
+                    environment_manifest_sha256: String::new(),
                     now_unix_ms: 0,
                     current_phi: 0.0,
                 },
@@ -571,6 +575,7 @@ impl ReadOnlySkillRuntime {
                 scope_id: invocation.scope_id.clone(),
                 invoked_at_unix_ms: invocation.now_unix_ms,
                 dependency_digest,
+                environment_manifest_sha256: invocation.environment_manifest_sha256.clone(),
                 policy_digest: policy_digest.clone(),
                 sandbox_root_digest: blake3::hash(
                     sandbox.root().to_string_lossy().as_bytes(),
@@ -599,6 +604,13 @@ impl ReadOnlySkillRuntime {
         }
         if let Some(error) = digest_error {
             reject(&mut result, error);
+            return result;
+        }
+        if !is_digest(&invocation.environment_manifest_sha256) {
+            reject(
+                &mut result,
+                "host environment manifest digest is missing or invalid".into(),
+            );
             return result;
         }
         if let Err(error) = skill.recipe.validate() {
@@ -674,6 +686,20 @@ impl ReadOnlySkillRuntime {
                 }
             };
 
+            if !is_digest(&step_invocation.environment_manifest_sha256)
+                || step_invocation.environment_manifest_sha256 != invocation.environment_manifest_sha256
+            {
+                result.receipt.steps.push(rejected_step(
+                    step_index,
+                    "read_file",
+                    path,
+                    &action,
+                    "attested environment manifest changed or became invalid during invocation".into(),
+                ));
+                result.receipt.status = SkillRunStatus::Rejected;
+                result.receipt.error = Some("attested environment manifest changed during invocation".into());
+                return result;
+            }
             if step_invocation.principal_id != invocation.principal_id {
                 result.receipt.steps.push(rejected_step(
                     step_index,
@@ -1469,6 +1495,7 @@ mod tests {
                 name: "fixture-dataset".into(),
                 digest: "d".repeat(64),
             }],
+            environment_manifest_sha256: "1".repeat(64),
             now_unix_ms: 100,
             current_phi: 0.9,
         }
