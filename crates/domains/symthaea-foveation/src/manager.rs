@@ -732,6 +732,44 @@ mod tests {
     }
 
     #[test]
+    fn capture_source_identity_survives_foveation_dispatch() {
+        let config = FoveationConfig {
+            cooldown_ms: 0,
+            max_concurrent: 1,
+            ..FoveationConfig::default()
+        };
+        let mut mgr = FoveationManager::new(config, 8);
+        let source = CaptureSourceIdentity::new("portal-live-test", 44).unwrap();
+        mgr.on_frame_with_source(
+            FrameBuffer {
+                pixels: vec![128; 64 * 64],
+                width: 64,
+                height: 64,
+                channels: 1,
+                frame_id: 123,
+                timestamp_us: 456_000,
+            },
+            source.clone(),
+        );
+        mgr.on_saliency(&[(0, 0, 0.95, [0.0, 0.0])]);
+        mgr.tick(1_000_000);
+
+        for attempt in 0..50 {
+            if mgr.ready_count() > 0 {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            mgr.tick(1_100_000 + attempt * 100_000);
+        }
+
+        let results = mgr.drain_results();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].source, source);
+        assert_eq!(results[0].source_frame_id, 123);
+        assert_eq!(results[0].source_timestamp_us, 456_000);
+    }
+
+    #[test]
     fn source_epoch_separates_restarted_capture_sessions() {
         let mut mgr = default_manager();
         mgr.on_frame_with_source(
