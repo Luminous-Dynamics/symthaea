@@ -43,4 +43,9 @@ class IntermittentCoordinationTests(unittest.TestCase):
   changed=copy.deepcopy(self.manifest); changed['candidate_sha256']='0'*64
   with self.assertRaisesRegex(ProtocolError,'manifest_candidate_digest_mismatch'):
    verify_protocol(self.model,self.rollout,changed)
+ def test_duplicate_same_profile_install_preserves_received_ack(self):
+  digest=self.manifest['candidate_sha256']
+  trace={'id':'duplicate_install','events':[{'kind':'LINK_UP'},{'kind':'INSTALL','agent':'A','profile_sha256':digest},{'kind':'ACK_RECEIVED','agent':'A','profile_sha256':digest},{'kind':'INSTALL','agent':'A','profile_sha256':digest}]}
+  r=simulate_trace(self.model,self.rollout,trace)
+  self.assertEqual(r['status'],'COMPLETE'); self.assertEqual(r['installed_agents'],['A']); self.assertEqual(r['acknowledged_agents'],['A'])
 if __name__=='__main__': unittest.main()
