@@ -4,9 +4,11 @@
 //! The production crate is used only at the differential-test boundary.
 
 use symthaea_gamebench::{
-    Action, HiddenAction, HiddenMechanicsObservation, HiddenMechanicsState,
-    HiddenMechanicsTransition, Position, SwitchEffect, TerminalStatus,
+    Action, HiddenAction, HiddenMechanicsObservation, Position, SwitchEffect, TerminalStatus,
 };
+
+#[cfg(test)]
+use symthaea_gamebench::{HiddenMechanicsState, HiddenMechanicsTransition};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ReferenceState {
