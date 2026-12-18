@@ -43,7 +43,7 @@ def verify_bundle(bundle,expected_bundle_sha256,raw_bundle):
          "kernel target set contains unknown or missing state IDs")
     need(len(targets)==len(set(targets)),"duplicate target state ID in kernel provenance")
     expected_target_digest=hashlib.sha256(
-      b"rtl-target-set-v1\\n"+canon(sorted(targets))).hexdigest()
+      b"rtl-target-set-v1\n"+canon(sorted(targets))).hexdigest()
     need(provenance["target_set_digest"]==expected_target_digest,
          "kernel target-set digest mismatch")
     pair=bundle.get("operator_pair_digest")
@@ -79,7 +79,7 @@ def fixture():
       "controller_semantics":"state_conditioned_memoryless_policy","state_schema":"FixtureState.v1",
       "clock_id":"fixture-clock-v1","clock_unit":"tick","clock_origin":"episode_start_monotonic",
       "target_state_ids":targets,
-      "target_set_digest":hashlib.sha256(b"rtl-target-set-v1\\n"+canon(targets)).hexdigest()}
+      "target_set_digest":hashlib.sha256(b"rtl-target-set-v1\n"+canon(targets)).hexdigest()}
     rows=[{"source_state":s,"from_law":{"GOAL@2":"4/5","FAIL@3":"1/10","NEVER":"1/10"},
       "to_law":{"GOAL@2":"3/4","FAIL@3":"1/10","NEVER":"3/20"}} for s in ids]
     p=exact.law_digest(ids,rows,"from_law"); q=exact.law_digest(ids,rows,"to_law")
