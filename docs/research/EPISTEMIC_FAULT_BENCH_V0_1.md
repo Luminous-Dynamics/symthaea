@@ -72,7 +72,7 @@ Minimum evidence relations:
 - `UNRESOLVED`
 - `UNCLASSIFIED`
 
-A claim must not remain `SUPPORTED` if all of its qualifying support is invalidated and no independent support remains. A fault must not cascade to unrelated claims without a dependency path. `REPLICATED` is a stronger state than `SUPPORTED` and requires an independent reproduction receipt.
+A claim must not remain `SUPPORTED` if all of its qualifying support is invalidated and no independent support remains. A fault must not cascade to unrelated claims without a dependency path. `REPLICATED` is a stronger state than `SUPPORTED` and requires an independent reproduction receipt admitted by the existing #13818 auditor/replay path. A candidate-authored status, verifier name or digest is not sufficient. The benchmark adapter may receive only the claim IDs already admitted by that external receipt verifier; it must not implement a second verifier or let the candidate self-authorize replication.
 
 ## 6. Scoring — keep dimensions separate
 
@@ -135,6 +135,14 @@ Do not pool their scores or claim superiority from incomparable metrics.
 
 
 
+
+
+
+### Candidate task identity and replication admission
+
+The REPAIR-Bench adapter now binds a candidate task to both the exact baseline graph/artifact payload and the selected event mutation. A candidate report must return the resulting `candidate_view_sha256`; a report from another baseline revision fails closed. The standalone scorer validates graph/input consistency, event impact closure and complete claim-state gold before scoring.
+
+A final `REPLICATED` claim is a non-compensable trust boundary. The candidate cannot self-admit it. The scorer accepts a trusted `verified_reproduced_claim_ids` input only for programmatic integration by the existing independent replay/audit owner (#13818); the public CLI has no such input and therefore rejects all candidate-authored `REPLICATED` states. This adapter input is not itself a verifier and does not authenticate receipts.
 
 ## Pivotal scientific judgment and human steering
 
