@@ -369,8 +369,13 @@ def generate(outdir: Path, include_multitarget: bool = False) -> dict:
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path, default=Path("mel-hear-025-generated"))
+    parser.add_argument(
+        "--include-multitarget",
+        action="store_true",
+        help="include the opt-in 12-target shared-mixture MEL-HEAR-028 cohort",
+    )
     args = parser.parse_args()
-    manifest = generate(args.out)
+    manifest = generate(args.out, include_multitarget=args.include_multitarget)
     print(json.dumps({"manifest_sha256": manifest["manifest_sha256"],
                       "cases": len(manifest["cases"]),
                       "output": str(args.out)}, sort_keys=True))
