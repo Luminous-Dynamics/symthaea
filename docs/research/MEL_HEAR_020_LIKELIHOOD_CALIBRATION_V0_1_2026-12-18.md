@@ -24,6 +24,8 @@ Evaluation source masters must be disjoint from the source-master set used
 for fitting, calibration and model selection. Clip-level separation is not
 sufficient when multiple clips derive from one source master.
 
+The request carries the full sorted outcome vocabulary for every action from the frozen action catalogue. Each forecast must match that exact vocabulary, so a model cannot silently omit a rare class and then normalize the remaining classes.
+
 ## Metrics
 
 1. Multiclass negative log-likelihood; an observed zero-probability event
