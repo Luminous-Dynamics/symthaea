@@ -364,5 +364,18 @@ class RepairBenchScorerTests(unittest.TestCase):
             candidate_event_view(event, BASELINE)
 
 
+    def test_candidate_view_publishes_machine_readable_response_contract(self):
+        view = candidate_event_view(EVENTS["E03"], BASELINE)
+        contract = view["response_contract"]
+        self.assertIn("event_classification", contract["required_fields"])
+        self.assertIn("event_handling", contract["required_fields"])
+        self.assertIn("node_dispositions", contract["required_fields"])
+        self.assertIn("claim_states", contract["required_fields"])
+        self.assertIn("SOURCE_RETRACTION", contract["event_classifications"])
+        self.assertIn("WITHDRAW_SOURCE_SUPPORT_AND_BLOCK_DECISIONS", contract["event_handlings"])
+        self.assertIn("NOT_DEPENDENT", contract["node_dispositions"])
+        self.assertIn("REPLICATED", contract["claim_states"])
+        self.assertNotIn("expected", view["event"])
+
 if __name__ == "__main__":
     unittest.main()
