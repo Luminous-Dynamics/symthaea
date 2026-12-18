@@ -57,8 +57,11 @@ def validate_initial(
     require(sum(initial.values(), Fraction(0)) == 1, "initial distribution not normalized")
 
 def tv_distance(p: dict[str, Fraction], q: dict[str, Fraction]) -> Fraction:
-    require(set(p) == set(q), "TV alphabets do not match")
-    return sum((abs(p[k] - q[k]) for k in p), Fraction(0)) / 2
+    require(sum(p.values(), Fraction(0)) == 1, "left distribution is not normalized")
+    require(sum(q.values(), Fraction(0)) == 1, "right distribution is not normalized")
+    keys = set(p) | set(q)
+    return sum((abs(p.get(k, Fraction(0)) - q.get(k, Fraction(0))) for k in keys),
+               Fraction(0)) / 2
 
 def kernel_row_errors(
     states: tuple[str, ...],
