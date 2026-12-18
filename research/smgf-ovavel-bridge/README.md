@@ -55,17 +55,17 @@ This receipt verifies metadata integrity only. No media were downloaded, no mode
 
 ## Prediction evaluation harness
 
-\`evaluate_ovavel_predictions.py\` scores a frozen prediction bundle against the pinned metadata and annotation files. It does not download media or run inference.
+`evaluate_ovavel_predictions.py` scores a frozen prediction bundle against the pinned metadata and annotation files. It does not download media or run inference.
 
 ### Prediction bundle
 
 The JSON document must contain:
 
-- \`schema_version: 1\` and \`dataset_id: "OV-AVEBench"\`;
-- \`source_git_blob_sha1\` copied from the manifest audit receipt (\`metadata_csv\` and \`annotation_json\`);
-- \`model\` with non-empty \`name\`, \`version\`, and a 64-character hexadecimal \`checkpoint_sha256\`;
-- \`candidate_vocab\`, exactly the complete class vocabulary in the pinned metadata;
-- \`predictions\`, one row for every requested validation/test video, with a unique \`video_id\`, exactly ten \`segment_scores\` in [0, 1], and \`class_scores\` for every class in the vocabulary.
+- `schema_version: 1` and `dataset_id: "OV-AVEBench"`;
+- `source_git_blob_sha1` copied from the manifest audit receipt (`metadata_csv` and `annotation_json`);
+- `model` with non-empty `name`, `version`, and a 64-character hexadecimal `checkpoint_sha256`;
+- `candidate_vocab`, exactly the complete class vocabulary in the pinned metadata;
+- `predictions`, one row for every requested validation/test video, with a unique `video_id`, exactly ten `segment_scores` in [0, 1], and `class_scores` for every class in the vocabulary.
 
 Example of one prediction row:
 
@@ -108,7 +108,7 @@ python3 research/smgf-ovavel-bridge/evaluate_ovavel_predictions.py \
   --out /tmp/ovavel-results.json
 ~~~
 
-The default requires the exact reviewed metadata and annotation Git blob pins. \`--allow-unpinned-snapshot\` exists for controlled tests and deliberately reviewed alternate snapshots; it must not be used for a claimed result on the pinned benchmark.
+The default requires the exact reviewed metadata and annotation Git blob pins. `--allow-unpinned-snapshot` exists for controlled tests and deliberately reviewed alternate snapshots; it must not be used for a claimed result on the pinned benchmark.
 
 ### Reported metrics
 
