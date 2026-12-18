@@ -195,10 +195,24 @@ fn audit_bytes(bytes: &[u8], dataset: &str) -> Result<AuditSummary, String> {
             }
         }
 
-        let mut key_parts = vec![spec.name.to_owned(), format!("{time:.12}"), analyte.to_owned(), unit.to_owned(), replicate.to_string()];
+        let mut group_values = Vec::new();
+        let mut empty_group = false;
         for group_column in spec.group_columns {
-            key_parts.push(field(&record, &positions, group_column)?.to_owned());
+            let group_value = field(&record, &positions, group_column)?.trim();
+            if group_value.is_empty() {
+                empty_group = true;
+                if errors.len() < 100 {
+                    errors.push(format!("row {row_number}: grouping field {group_column} is empty"));
+                }
+            }
+            group_values.push(group_value.to_owned());
         }
+        if empty_group {
+            continue;
+        }
+
+        let mut key_parts = vec![spec.name.to_owned(), format!("{time:.12}"), analyte.to_owned(), unit.to_owned(), replicate.to_string()];
+        key_parts.extend(group_values);
         let key = key_parts.join("\u{1f}");
         if !seen_keys.insert(key) {
             duplicate_observation_keys += 1;
