@@ -31,6 +31,24 @@ exclude = [
     # live modules. Excluded so the workspace stops compiling a dead island;
     # the adopt path (foveation RealVentralPipeline) still works via path dep.
     "crates/domains/symthaea-perception",
+
+    # Workspace-glob audit 2026-12-18: these directories are incomplete source
+    # or research trees, not buildable Cargo packages. Keep their files in Git,
+    # but do not let crates/core/* or crates/domains/* treat them as members
+    # until their package manifests and referenced modules/tests are complete.
+    # The IIT parity file targets a symthaea_iit crate that is not present.
+    "crates/core/symthaea-iit",
+    # These domain trees have source files but incomplete/missing module sets:
+    # architecture-engineering declares absent sibling modules; dishwasher-design
+    # references absent quality/validation modules; marine-geometry references an
+    # absent full_envelope module; rea-compat declares an absent bundle module.
+    "crates/domains/symthaea-architecture-engineering",
+    "crates/domains/symthaea-dishwasher-design",
+    "crates/domains/symthaea-marine-geometry",
+    "crates/domains/symthaea-rea-compat",
+    # Documentation-only staging directories; no src/lib.rs or package manifest.
+    "crates/domains/symthaea-experiment-design",
+    "crates/domains/symthaea-rea-evidence-verifier",
 ]
 default-members = [
     "xtask",
