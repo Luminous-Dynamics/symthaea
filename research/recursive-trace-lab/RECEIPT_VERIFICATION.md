@@ -46,3 +46,7 @@ These are deterministic self-tests, not a security audit or real-agent coverage 
 ## Reachability-derived source scope
 
 The companion `REACHABLE_SOURCE_MANIFEST.md` verifier derives the reachable finite-state support from all initial states and the positive-probability edges of a content-addressed Markov kernel. It emits the same source-scope digest used by exact and statistical TV receipts. This improves on hashing a caller-supplied list, but still depends on the kernel artifact and initial-state set being the actual deployed model and complete; digest roots require trusted provenance.
+
+## End-to-end orchestration
+
+`ASSURANCE_BUNDLE.md` and `scripts/verify_assurance_bundle.py` compose the finite-kernel reachability derivation, exact rational TV receipt and Weissman confidence receipt. The orchestrator enforces one shared derived source-scope digest and one operator-pair digest across the bundle. Its outer bundle SHA-256 binds all expected metadata and receipts, but must be externally trusted.
