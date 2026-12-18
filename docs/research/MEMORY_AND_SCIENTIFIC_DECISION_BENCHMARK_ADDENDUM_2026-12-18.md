@@ -305,3 +305,21 @@ No single target score should be set before the matched baseline is run. The con
 
 For a scientific agent, beating the published leaderboard on one static task split is not enough. Demonstrating better correctness-cost-reliability under a matched protocol, while preserving transfer and auditability, is the stronger claim.
 
+
+
+## 18 December 2026 — pivotal investigator judgment (SciΠvot)
+
+SciΠvot (arXiv:2610.21082, 15 October 2026) evaluates principal-investigator judgment at consequential moments in long-running auto-research projects. The benchmark contains 248 choices derived from six months of research across 26 projects and six fields. On the authors' selected project-context cases, four of five tested frontier models were below chance; the best tested model reached 63.5%, compared with 73.4% for fresh researchers. Medium-effort models also performed worse when given the project record than without it. These are case-set-specific results; they should motivate further evaluation, not be generalized into universal model rankings.
+
+**Luminous design implication:** scientific judgment requires context integration, but providing more context is not enough. Score whether a system identifies the decision-relevant facts, distinguishes a methodological or authority constraint from an empirical claim, and changes its next action appropriately. Build on #13818's checkpointed scientist–auditor workflow and compare:
+- no project context;
+- exact immutable checkpoint/evidence prefix;
+- checkpoint plus ordinary retrieval;
+- checkpoint plus typed evidence/dependency graph;
+- checkpoint plus independent auditor objection;
+- scientist steering with/without independent audit.
+
+Crucially, include both correct and flawed human interventions. Human steering can set authority, permitted scope and research priorities; it does not convert a scientific assertion into truth. The primary metric should be adjudicated decision regret and downstream outcome quality, with justified dissent, abstention, rework avoided and inclusive human review cost reported separately. A model that blindly accepts every human correction should fail the deliberately flawed-intervention controls.
+
+Source: Sun et al., *SciΠvot: Benchmarking Principal-Investigator Judgment at Pivotal Moments of Scientific AutoResearch Agents*, arXiv:2610.21082, https://arxiv.org/abs/2610.21082.
+
