@@ -3,11 +3,10 @@
 from __future__ import annotations
 
 import copy
+import json
 import unittest
-from pathlib import Path
 
 from validate_repair_bench_fixtures import FIXTURE, validate_graph_contract
-import json
 
 
 def baseline_copy() -> dict:
@@ -43,6 +42,19 @@ class RepairBenchGraphContractTests(unittest.TestCase):
         baseline = baseline_copy()
         baseline["edges"].append(["decision_temperature_alert", "analysis_mean_temperature"])
         with self.assertRaisesRegex(ValueError, "contains a cycle"):
+            validate_graph_contract(baseline)
+
+
+    def test_csv_observation_requires_declared_parser_edge(self):
+        baseline = baseline_copy()
+        baseline["edges"].remove(["delimited-parser", "obs_temp_s01"])
+        with self.assertRaisesRegex(ValueError, "incoming artifact/parser edges differ"):
+            validate_graph_contract(baseline)
+
+    def test_threshold_claim_requires_comparator_method_edge(self):
+        baseline = baseline_copy()
+        baseline["edges"].remove(["threshold-comparator", "claim_above_threshold"])
+        with self.assertRaisesRegex(ValueError, "differs from direct graph predecessors"):
             validate_graph_contract(baseline)
 
     def test_observation_cannot_be_rebound_to_another_artifact(self):
