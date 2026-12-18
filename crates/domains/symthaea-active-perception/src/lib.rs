@@ -115,6 +115,7 @@ impl ActivePerceptionPolicy {
     pub fn validate(&self) -> Result<(), PolicyError> {
         let b = self.budget;
         let w = self.weights;
+        let weight_sum = w.latency + w.bytes + w.model_calls + w.privacy;
         if !b.max_latency_ms.is_finite()
             || b.max_latency_ms <= 0.0
             || b.max_observation_bytes == 0
@@ -131,7 +132,8 @@ impl ActivePerceptionPolicy {
             || w.bytes < 0.0
             || w.model_calls < 0.0
             || w.privacy < 0.0
-            || (w.latency + w.bytes + w.model_calls + w.privacy) <= 0.0
+            || !weight_sum.is_finite()
+            || weight_sum <= 0.0
         {
             return Err(PolicyError::InvalidBudget);
         }
