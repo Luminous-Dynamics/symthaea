@@ -263,7 +263,8 @@
         1,
         6.5,
         4
-      ]
+      ],
+      "id": "west_shade"
     },
     {
       "pad_id": "east_rest",
@@ -272,7 +273,8 @@
         8,
         17.5,
         11
-      ]
+      ],
+      "id": "east_shade"
     }
   ],
   "rest_features": {
