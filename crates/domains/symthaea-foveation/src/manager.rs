@@ -68,7 +68,7 @@ struct SourceProgress {
 
 impl PartialEq for PrioritizedRequest {
     fn eq(&self, other: &Self) -> bool {
-        self.surprise == other.surprise
+        self.surprise.total_cmp(&other.surprise) == std::cmp::Ordering::Equal
     }
 }
 
