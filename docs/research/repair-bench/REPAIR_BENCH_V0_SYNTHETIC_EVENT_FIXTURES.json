@@ -132,7 +132,8 @@
         "method_id": "temperature-mean",
         "input_observations": [
           "obs_temp_s01",
-          "obs_temp_s02"
+          "obs_temp_s02",
+          "obs_included_samples"
         ],
         "output": {
           "value": 20,
@@ -167,7 +168,7 @@
         "text": "The mean temperature is at or above the protocol threshold",
         "status": "REFUTED",
         "depends_on": [
-          "analysis_mean_temperature",
+          "claim_mean_temperature",
           "obs_threshold"
         ]
       },
