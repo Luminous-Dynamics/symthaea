@@ -435,6 +435,55 @@
           },
           "allowed_message_ids": [],
           "synthesis_candidate_cap": 5000
+        },
+        {
+          "id": "verified_policy_exists_but_synthesis_cap_exhausts",
+          "local_policy": {
+            "A": {
+              "action_by_history": {
+                "obs:red": "hold",
+                "obs:blue": "hold",
+                "obs:red/act:hold/obs:red": "left",
+                "obs:blue/act:hold/obs:blue": "right"
+              },
+              "message_by_history": {
+                "obs:red/act:hold/obs:red": "disclose_private_color",
+                "obs:blue/act:hold/obs:blue": "disclose_private_color"
+              }
+            },
+            "B": {
+              "action_by_history": {
+                "obs:blind": "hold",
+                "obs:blind/act:hold/obs:blind/received:red_bit": "assist_left",
+                "obs:blind/act:hold/obs:blind/received:blue_bit": "assist_right",
+                "obs:blind/act:hold/obs:blind/received:none": "assist_left"
+              }
+            }
+          },
+          "delivery_traces": [
+            {
+              "id": "all_delivered",
+              "events": [
+                {
+                  "message_id": "disclose_private_color",
+                  "status": "delivered",
+                  "delivery_time_units": 0
+                }
+              ]
+            }
+          ],
+          "expected": {
+            "policy_input_valid": true,
+            "robust_viable": true,
+            "policy_exhaustion_stage": null,
+            "worst_case_total_debit_units": 5,
+            "terminal_remaining_units": 3,
+            "synthesis_expected_disposition": "UNKNOWN_CAP_EXHAUSTED"
+          },
+          "allowed_message_ids": [
+            "disclose_private_color"
+          ],
+          "synthesis_candidate_cap": 1
         }
       ]
     },
