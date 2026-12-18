@@ -12,8 +12,7 @@ use std::collections::BTreeSet;
 use std::fmt;
 
 pub const REGISTRY_SCHEMA_VERSION: u32 = 1;
-pub const PILOT_REGISTRY_JSON: &str =
-    include_str!("../registry/psych_bench_registry_v0.1.json");
+pub const PILOT_REGISTRY_JSON: &str = include_str!("../registry/psych_bench_registry_v0.1.json");
 pub const PILOT_REGISTRY_SCHEMA_JSON: &str =
     include_str!("../registry/psych_bench_registry_v0.1.schema.json");
 pub const EXTENSION_REGISTRY_SCHEMA_VERSION: u32 = 1;
@@ -156,7 +155,6 @@ pub struct ExtensionClaimEligibility {
     pub consciousness: bool,
     pub note: String,
 }
-
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -359,8 +357,9 @@ impl PsychBenchRegistry {
 
 impl PsychBenchExtensionRegistry {
     pub fn from_json(json: &str) -> Result<Self, RegistryValidationError> {
-        let registry: Self = serde_json::from_str(json)
-            .map_err(|error| RegistryValidationError::new(format!("extension registry JSON: {error}")))?;
+        let registry: Self = serde_json::from_str(json).map_err(|error| {
+            RegistryValidationError::new(format!("extension registry JSON: {error}"))
+        })?;
         registry.validate()?;
         Ok(registry)
     }
@@ -427,9 +426,13 @@ impl PsychBenchExtensionRegistry {
                     extension.id
                 )));
             }
-            if !extension.implementation_path.starts_with(
-                "crates/domains/symthaea-psych-bench/"
-            ) || extension.implementation_path.split('/').any(|part| part == "..")
+            if !extension
+                .implementation_path
+                .starts_with("crates/domains/symthaea-psych-bench/")
+                || extension
+                    .implementation_path
+                    .split('/')
+                    .any(|part| part == "..")
             {
                 return Err(RegistryValidationError::new(format!(
                     "extension {} has an unsafe or out-of-crate implementation path",
@@ -488,7 +491,10 @@ impl PsychBenchExtensionRegistry {
                     extension.id
                 )));
             }
-            if extension.evidence_classes.contains(&EvidenceClass::HumanNormed) {
+            if extension
+                .evidence_classes
+                .contains(&EvidenceClass::HumanNormed)
+            {
                 return Err(RegistryValidationError::new(format!(
                     "extension {} cannot claim human_normed evidence in this source-only registry",
                     extension.id
@@ -554,7 +560,11 @@ fn validate_benchmark(
     if benchmark.benchmark_name.trim().is_empty()
         || benchmark.domain.trim().is_empty()
         || benchmark.construct_card.construct.trim().is_empty()
-        || benchmark.construct_card.operationalization.trim().is_empty()
+        || benchmark
+            .construct_card
+            .operationalization
+            .trim()
+            .is_empty()
     {
         return Err(RegistryValidationError::new(format!(
             "benchmark {} has incomplete construct metadata",
@@ -626,9 +636,10 @@ fn validate_benchmark(
             )));
         }
         if !metric.bounds.lower.is_finite()
-            || metric.bounds.upper.is_some_and(|upper| {
-                !upper.is_finite() || upper < metric.bounds.lower
-            })
+            || metric
+                .bounds
+                .upper
+                .is_some_and(|upper| !upper.is_finite() || upper < metric.bounds.lower)
         {
             return Err(RegistryValidationError::new(format!(
                 "metric {} in {} has invalid bounds",
@@ -658,11 +669,9 @@ fn valid_semver(value: &str) -> bool {
 
 fn valid_stable_id(value: &str) -> bool {
     !value.is_empty()
-        && value
-            .bytes()
-            .all(|byte| {
-                byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"._-".contains(&byte)
-            })
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || b"._-".contains(&byte)
+        })
         && value.as_bytes()[0].is_ascii_lowercase()
 }
 
@@ -729,9 +738,7 @@ fn validate_metric_keys_against_source(
 
         for metric in &benchmark.metrics {
             let fragments = metric_source_fragments(metric);
-            if fragments.is_empty()
-                || fragments.iter().any(|fragment| !source.contains(fragment))
-            {
+            if fragments.is_empty() || fragments.iter().any(|fragment| !source.contains(fragment)) {
                 return Err(RegistryValidationError::new(format!(
                     "metric selector for {} / {} does not match implementation source: {:?}",
                     benchmark.id, metric.id, fragments
@@ -748,13 +755,17 @@ mod tests {
 
     #[test]
     fn bundled_extension_registry_is_narrow_and_claim_bounded() {
-        let registry = PsychBenchExtensionRegistry::bundled()
-            .expect("extension registry should validate");
+        let registry =
+            PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         assert_eq!(registry.schema_version, EXTENSION_REGISTRY_SCHEMA_VERSION);
         assert_eq!(registry.maturity, RegistryMaturity::PilotIncomplete);
         assert_eq!(registry.extensions.len(), 4);
         assert_eq!(
-            registry.extensions.iter().map(|entry| entry.source_test_count).sum::<usize>(),
+            registry
+                .extensions
+                .iter()
+                .map(|entry| entry.source_test_count)
+                .sum::<usize>(),
             112
         );
         assert!(registry.extensions.iter().all(|entry| {
@@ -769,23 +780,23 @@ mod tests {
 
     #[test]
     fn extension_registry_schema_is_valid_json_schema_document() {
-        let schema: serde_json::Value =
-            serde_json::from_str(EXTENSION_REGISTRY_SCHEMA_JSON)
-                .expect("extension schema JSON should parse");
+        let schema: serde_json::Value = serde_json::from_str(EXTENSION_REGISTRY_SCHEMA_JSON)
+            .expect("extension schema JSON should parse");
         assert_eq!(
             schema["$schema"].as_str(),
             Some("https://json-schema.org/draft/2020-12/schema")
         );
         assert!(schema["properties"]["extensions"].is_object());
-        assert!(schema["properties"]["extensions"]["items"]["properties"]
-            ["claim_eligibility"]
-            .is_object());
+        assert!(
+            schema["properties"]["extensions"]["items"]["properties"]["claim_eligibility"]
+                .is_object()
+        );
     }
 
     #[test]
     fn extension_registry_source_paths_and_test_counts_match_files() {
-        let registry = PsychBenchExtensionRegistry::bundled()
-            .expect("extension registry should validate");
+        let registry =
+            PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         let crate_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         registry
             .validate_sources(&crate_root)
@@ -794,8 +805,8 @@ mod tests {
 
     #[test]
     fn extension_registry_rejects_sota_eligibility_without_qualification() {
-        let mut registry = PsychBenchExtensionRegistry::bundled()
-            .expect("extension registry should validate");
+        let mut registry =
+            PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         registry.extensions[0].claim_eligibility.sota = true;
         let error = registry
             .validate()
@@ -805,8 +816,8 @@ mod tests {
 
     #[test]
     fn extension_registry_rejects_source_test_count_drift() {
-        let mut registry = PsychBenchExtensionRegistry::bundled()
-            .expect("extension registry should validate");
+        let mut registry =
+            PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         registry.extensions[0].source_test_count += 1;
         let crate_root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
         let error = registry
@@ -817,8 +828,8 @@ mod tests {
 
     #[test]
     fn extension_registry_rejects_claiming_tests_ran_while_unvalidated() {
-        let mut registry = PsychBenchExtensionRegistry::bundled()
-            .expect("extension registry should validate");
+        let mut registry =
+            PsychBenchExtensionRegistry::bundled().expect("extension registry should validate");
         registry.extensions[0].test_execution_status = ExtensionTestExecutionStatus::Passed;
         let error = registry
             .validate()
@@ -832,7 +843,14 @@ mod tests {
         assert_eq!(registry.schema_version, REGISTRY_SCHEMA_VERSION);
         assert_eq!(registry.maturity, RegistryMaturity::PilotIncomplete);
         assert_eq!(registry.benchmarks.len(), 8);
-        assert_eq!(registry.benchmarks.iter().map(|benchmark| benchmark.metrics.len()).sum::<usize>(), 44);
+        assert_eq!(
+            registry
+                .benchmarks
+                .iter()
+                .map(|benchmark| benchmark.metrics.len())
+                .sum::<usize>(),
+            44
+        );
     }
 
     #[test]
@@ -862,14 +880,28 @@ mod tests {
             .find(|benchmark| benchmark.id == "metacognition.selective_control")
             .expect("selective control entry");
 
-        assert_eq!(benchmark.validation_status, BenchmarkValidationStatus::Unvalidated);
-        assert!(benchmark.evidence_classes.contains(&EvidenceClass::SyntheticMechanism));
+        assert_eq!(
+            benchmark.validation_status,
+            BenchmarkValidationStatus::Unvalidated
+        );
+        assert!(
+            benchmark
+                .evidence_classes
+                .contains(&EvidenceClass::SyntheticMechanism)
+        );
         assert_eq!(benchmark.metrics.len(), 10);
-        assert!(benchmark
-            .comparison_eligibility
-            .inter_system_same_protocol
-            .contains("not_eligible"));
-        assert!(benchmark.comparison_eligibility.human_normative.contains("not_eligible"));
+        assert!(
+            benchmark
+                .comparison_eligibility
+                .inter_system_same_protocol
+                .contains("not_eligible")
+        );
+        assert!(
+            benchmark
+                .comparison_eligibility
+                .human_normative
+                .contains("not_eligible")
+        );
     }
 
     #[test]
@@ -903,7 +935,9 @@ mod tests {
         let mut registry = PsychBenchRegistry::pilot().expect("pilot registry");
         let duplicate = registry.benchmarks[0].clone();
         registry.benchmarks.push(duplicate);
-        let error = registry.validate().expect_err("duplicate ID must fail closed");
+        let error = registry
+            .validate()
+            .expect_err("duplicate ID must fail closed");
         assert!(error.message.contains("duplicate benchmark id"));
     }
 
@@ -921,8 +955,9 @@ mod tests {
     #[test]
     fn registry_rejects_human_norm_claim_without_human_evidence() {
         let mut registry = PsychBenchRegistry::pilot().expect("pilot registry");
-        registry.benchmarks[0].comparison_eligibility.human_normative =
-            "eligible".to_string();
+        registry.benchmarks[0]
+            .comparison_eligibility
+            .human_normative = "eligible".to_string();
         let error = registry
             .validate()
             .expect_err("unsupported human-norm claim must fail");
