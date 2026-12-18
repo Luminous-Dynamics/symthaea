@@ -1068,6 +1068,18 @@ pub fn decision_value_report(
     }))
 }
 
+/// Origin of the monotonic clock used for this observation's timestamp.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ObservationTimestampOrigin {
+    /// The capture backend supplied its own monotonic capture timestamp.
+    BackendMonotonic,
+    /// The adapter sampled a monotonic timestamp when it received the frame.
+    AdapterIngressMonotonic,
+    /// Timestamp is synthetic/legacy and is not evidence of a capture clock.
+    Synthetic,
+}
+
 /// Identity of one observation from one capture source and session epoch.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ObservationIdentity {
@@ -1077,8 +1089,10 @@ pub struct ObservationIdentity {
     pub source_epoch: u64,
     /// Monotonic frame or observation sequence within the epoch.
     pub sequence: u64,
-    /// Monotonic time at which the source captured the observation.
+    /// Monotonic time associated with the observation.
     pub captured_at_us: u64,
+    /// Clock-domain provenance for the timestamp; part of exact identity.
+    pub timestamp_origin: ObservationTimestampOrigin,
     /// Digest of the canonical source payload or immutable source object.
     pub content_digest: String,
 }
@@ -1392,14 +1406,14 @@ pub struct ProvenanceReport {
     pub total: usize,
     /// Records whose complete identities match.
     pub matched: usize,
-    /// Records with any source, epoch, sequence, time, or digest mismatch.
+    /// Records with any source, epoch, sequence, time, clock-origin, or digest mismatch.
     pub mismatched: usize,
     /// Matched / total; None when no records were evaluated.
     pub integrity_rate: Option<f64>,
 }
 
 /// Score exact source identity retention. Matching frame numbers alone is not
-/// sufficient: source ID, epoch, capture time, and content digest must match.
+/// sufficient: source ID, epoch, capture time, clock origin, and content digest must match.
 pub fn provenance_report(checks: &[ProvenanceCheck]) -> ProvenanceReport {
     let matched = checks
         .iter()
@@ -1850,6 +1864,7 @@ mod tests {
             source_epoch: 1,
             sequence,
             captured_at_us: sequence * 1_000,
+            timestamp_origin: ObservationTimestampOrigin::AdapterIngressMonotonic,
             content_digest: digest.to_string(),
         }
     }
@@ -2094,6 +2109,21 @@ mod tests {
     }
 
     #[test]
+    fn provenance_detects_timestamp_clock_domain_mismatch() {
+        let expected = evidence_identity("portal-session-1", 42, "sha256:abc");
+        let mut attributed = expected.clone();
+        attributed.timestamp_origin = ObservationTimestampOrigin::Synthetic;
+
+        let report = provenance_report(&[ProvenanceCheck {
+            expected,
+            attributed,
+        }]);
+        assert_eq!(report.matched, 0);
+        assert_eq!(report.mismatched, 1);
+        assert_eq!(report.integrity_rate, Some(0.0));
+    }
+
+    #[test]
     fn evidence_graph_deduplicates_shared_screenshot_ancestors() {
         let nodes = vec![
             EvidenceNode {
@@ -2280,6 +2310,7 @@ mod tests {
             source_epoch: 2,
             sequence: 42,
             captured_at_us: 9_000,
+            timestamp_origin: ObservationTimestampOrigin::BackendMonotonic,
             content_digest: "sha256:abc".into(),
         };
         let mut wrong = id.clone();
@@ -2295,6 +2326,7 @@ mod tests {
                     source_epoch: 2,
                     sequence: 42,
                     captured_at_us: 9_000,
+                    timestamp_origin: ObservationTimestampOrigin::BackendMonotonic,
                     content_digest: "sha256:abc".into(),
                 },
                 attributed: wrong,
