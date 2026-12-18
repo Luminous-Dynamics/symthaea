@@ -74,3 +74,30 @@ The report intentionally does not claim human-perceptual quality, generalization
 Use MUSDB18(-HQ) for the four-stem separation track, Slakh2100 for synthetic MIDI-aligned multi-instrument events, and MoisesDB for beyond-four-stem research where its CC BY-NC-SA 4.0 terms are compatible with the exact intended use. Dataset rights must be independently audited before use. Keep training data, calibration data, and locked source-master test groups disjoint. Compare SAM Audio, DeFormer, Demucs-family models, and transparent no-separation/oracle baselines at matched compute budgets and exact input prompts.
 
 The benchmark deliberately separates source-separation metrics (SI-SDR/cSDR, leakage, completeness, transient preservation) from downstream musical claims (event presence, pitch, temporal support, and property-relative identity). Improving one does not imply improving the other.
+
+
+## 12-target shared-mixture extension (MEL-HEAR-028)
+
+The current synthetic generator also emits a 12-target source-role cohort:
+- twelve target-role queries are derived from one shared PCM mixture and all repeat the same mixture digest;
+- every target view has its own oracle, distractor and estimated output artifact;
+- two role IDs are deliberately co-linear (same frequency, onset, duration, envelope and phase), so source identity is non-identifiable even though the estimated output has very high SI-SDR;
+- one target has a repeated event intentionally suppressed by the estimated-stem proxy;
+- selected estimated outputs contain controlled leakage from a neighboring target.
+
+The twelve roles are deterministic harmonic source signatures, not realistic instrument recordings. Their labels align the test shape to a twelve-output workflow; they do not simulate instrument timbre or prove a DeFormer/SAM Audio capability.
+
+The four-case v0.1 manifest and demo score remain the default frozen output. The expanded cohort is opt-in with `--include-multitarget`, so existing v0.1 reference fixtures remain byte-for-byte comparable.
+
+The score report now includes:
+- cohort characteristics: total case count, unique source-group count, maximum cases per group and target-role case counts;
+- paired decision-risk delta versus the oracle;
+- paired event-interval recall delta versus the oracle on the oracle's target intervals.
+
+**Important statistical boundary:** the twelve target views share one source master and therefore count as one source-group cluster, not twelve independent recordings. This fixture is useful for structural negative controls and exact lineage tests, not population confidence intervals or generalization claims.
+
+The benchmark targets are aligned with the current external separation frontier:
+- SAM Audio (ICML 2026): flexible text/visual/temporal prompting for general audio separation — https://proceedings.mlr.press/v306/shi26u.html
+- DeFormer (2026-12-16): twelve instrument-group targets and reported held-out cSDR — https://arxiv.org/abs/2612.27220
+
+Signal reconstruction, source identity, musical-claim correctness, temporal omission and calibrated abstention remain separate outcomes.

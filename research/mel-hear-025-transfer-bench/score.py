@@ -8,7 +8,7 @@ import json
 import math
 import struct
 import wave
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
 
@@ -41,15 +41,59 @@ def validate_manifest(manifest: dict[str, Any], artifact_root: Path) -> None:
     if not isinstance(manifest.get("cases"), list) or not manifest["cases"]:
         raise ValueError("manifest has no cases")
     seen: set[str] = set()
+    output_sets: dict[str, dict[str, Any]] = {}
     required_artifacts = {"oracle_stem", "distractor_stem", "mixture", "estimated_stem"}
     for case in manifest["cases"]:
         case_id = case.get("case_id")
         if not isinstance(case_id, str) or not case_id or case_id in seen:
             raise ValueError("invalid or duplicate case_id")
         seen.add(case_id)
+        source_group_id = case.get("source_group_id")
+        if not isinstance(source_group_id, str) or not source_group_id:
+            raise ValueError(f"invalid source_group_id: {case_id}")
+        query = case.get("query")
+        if not isinstance(query, dict):
+            raise ValueError(f"query must be an object: {case_id}")
         artifacts = case.get("artifacts")
         if not isinstance(artifacts, dict) or set(artifacts) != required_artifacts:
             raise ValueError(f"artifact role matrix mismatch: {case_id}")
+        output_set_id = query.get("output_set_id")
+        if output_set_id is not None:
+            target_role = query.get("target_role")
+            mixture_ref = artifacts.get("mixture")
+            expected_target_count = query.get("output_set_expected_target_count")
+            expected_roles_value = query.get("output_set_expected_target_roles")
+            if (not isinstance(output_set_id, str) or not output_set_id
+                    or not isinstance(target_role, str) or not target_role
+                    or isinstance(expected_target_count, bool)
+                    or not isinstance(expected_target_count, int) or expected_target_count < 1
+                    or not isinstance(expected_roles_value, list)
+                    or not all(isinstance(role, str) and role for role in expected_roles_value)
+                    or len(expected_roles_value) != expected_target_count
+                    or len(set(expected_roles_value)) != expected_target_count
+                    or target_role not in expected_roles_value
+                    or not isinstance(mixture_ref, dict)
+                    or not isinstance(mixture_ref.get("sha256"), str)):
+                raise ValueError(f"invalid output-set identity: {case_id}")
+            expected_roles = set(expected_roles_value)
+            state = output_sets.setdefault(output_set_id, {
+                "source_group_id": source_group_id,
+                "mixture_sha256": mixture_ref["sha256"],
+                "expected_target_count": expected_target_count,
+                "expected_target_roles": expected_roles,
+                "target_roles": set(),
+            })
+            if state["source_group_id"] != source_group_id:
+                raise ValueError(f"output-set source-group mismatch: {output_set_id}")
+            if state["mixture_sha256"] != mixture_ref["sha256"]:
+                raise ValueError(f"output-set mixture digest mismatch: {output_set_id}")
+            if state["expected_target_count"] != expected_target_count:
+                raise ValueError(f"output-set expected-count mismatch: {output_set_id}")
+            if state["expected_target_roles"] != expected_roles:
+                raise ValueError(f"output-set expected-role map mismatch: {output_set_id}")
+            if target_role in state["target_roles"]:
+                raise ValueError(f"duplicate target role in output set: {output_set_id}/{target_role}")
+            state["target_roles"].add(target_role)
         for role, artifact in artifacts.items():
             if not isinstance(artifact, dict):
                 raise ValueError(f"missing artifact reference: {case_id}/{role}")
@@ -98,6 +142,14 @@ def validate_manifest(manifest: dict[str, Any], artifact_root: Path) -> None:
                         or interval[0] < previous_end):
                     raise ValueError("invalid or overlapping reference interval")
                 previous_end = interval[1]
+
+
+    for output_set_id, state in output_sets.items():
+        if len(state["target_roles"]) != state["expected_target_count"]:
+            raise ValueError(f"output-set target count incomplete: {output_set_id}")
+        if state["target_roles"] != state["expected_target_roles"]:
+            missing = sorted(state["expected_target_roles"] - state["target_roles"])
+            raise ValueError(f"output-set target roles missing: {output_set_id}/{missing}")
 
 
 def read_pcm16_mono(path: Path, manifest: dict[str, Any]) -> list[float]:
@@ -230,6 +282,10 @@ def maximum_matching_iou(truth: list[list[int]], predicted: list[list[int]], thr
 def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_root: Path,
                       iou_threshold: float = 0.5) -> dict[str, Any]:
     validate_manifest(manifest, artifact_root)
+    has_output_sets = any(
+        case.get("query", {}).get("output_set_id") is not None
+        for case in manifest["cases"]
+    )
     if run.get("schema_version") != RUN_SCHEMA:
         raise ValueError("unsupported prediction-run schema")
     expected_run_fields = {"schema_version", "manifest_sha256", "system_id", "model_sha256", "configuration_sha256", "predictions"}
@@ -398,7 +454,37 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             pair[1]["prediction"]["decision"] != pair[1]["case"]["reference"][pathway]["status"]
             for pair in jointly_decided
         )
+        event_recall_pairs: list[tuple[float, float]] = []
+        for oracle_row, candidate_row in jointly_decided:
+            oracle_reference = oracle_row["case"]["reference"]["oracle_stem"]
+            target_intervals = oracle_reference["intervals_samples"]
+            if oracle_reference["status"] != "present" or not target_intervals:
+                continue
+            oracle_matched = maximum_matching_iou(
+                target_intervals,
+                oracle_row["prediction"]["intervals_samples"],
+                iou_threshold,
+            )
+            candidate_matched = maximum_matching_iou(
+                target_intervals,
+                candidate_row["prediction"]["intervals_samples"],
+                iou_threshold,
+            )
+            denominator = len(target_intervals)
+            event_recall_pairs.append((
+                len(oracle_matched) / denominator,
+                len(candidate_matched) / denominator,
+            ))
         n_joint = len(jointly_decided)
+        n_event_pairs = len(event_recall_pairs)
+        oracle_event_recall = (
+            sum(pair[0] for pair in event_recall_pairs) / n_event_pairs
+            if n_event_pairs else None
+        )
+        candidate_event_recall = (
+            sum(pair[1] for pair in event_recall_pairs)
+            / n_event_pairs if n_event_pairs else None
+        )
         transfer[pathway] = {
             "matched_known_cases": len(matched_known),
             "jointly_decided_cases": n_joint,
@@ -410,6 +496,20 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             ) if n_joint else None,
             "interpretation": "positive means worse than oracle on the same jointly decided cases; None means not estimable",
         }
+        if has_output_sets:
+            transfer[pathway].update({
+                "event_transfer_cases": n_event_pairs,
+                "oracle_event_recall_on_oracle_truth": oracle_event_recall,
+                "candidate_event_recall_on_oracle_truth": candidate_event_recall,
+                "paired_event_recall_delta_vs_oracle": (
+                    candidate_event_recall - oracle_event_recall
+                ) if n_event_pairs and oracle_event_recall is not None
+                    and candidate_event_recall is not None else None,
+                "event_transfer_interpretation": (
+                    "Negative event-recall delta means target events were lost relative "
+                    "to the oracle source; this is a paired diagnostic, not a population estimate."
+                ),
+            })
     sisdr_by_case: dict[str, float | None] = {}
     sisdr_values: list[float] = []
     for case in manifest["cases"]:
@@ -428,6 +528,27 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
         case["artifacts"]["estimated_stem"]["provenance_kind"]
         for case in manifest["cases"]
     })
+    source_group_counts = Counter(
+        case.get("source_group_id", case["case_id"])
+        for case in manifest["cases"]
+    )
+    target_role_counts = Counter(
+        case.get("query", {}).get("target_role")
+        for case in manifest["cases"]
+        if case.get("query", {}).get("target_role") is not None
+    )
+    cohort_characteristics = {
+        "case_count": len(manifest["cases"]),
+        "unique_source_group_count": len(source_group_counts),
+        "maximum_cases_per_source_group": max(source_group_counts.values()),
+        "source_group_case_counts": dict(sorted(source_group_counts.items())),
+        "target_role_case_counts": dict(sorted(target_role_counts.items())),
+        "independent_unit": "source_group_id",
+        "claim_boundary": (
+            "Cases that share source_group_id are clustered observations. Target queries, "
+            "stems, windows and repeated events from one mixture are not independent recordings."
+        ),
+    }
     if estimate_kinds == ["synthetic_failure_injection_proxy"]:
         claim_boundary = (
             "Synthetic benchmark execution only. The estimated-stem path consists of controlled "
@@ -443,7 +564,7 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
             "score does not establish real-audio generalization, human perceptual quality, or "
             "superiority over an external system."
         )
-    return {
+    report = {
         "schema_version": "mel-hear-025-score-report-v0.1",
         "manifest_sha256": manifest["manifest_sha256"],
         "system_id": run["system_id"],
@@ -461,6 +582,9 @@ def score_predictions(manifest: dict[str, Any], run: dict[str, Any], artifact_ro
         "transfer_penalty_vs_oracle": transfer,
         "claim_boundary": claim_boundary,
     }
+    if has_output_sets:
+        report["cohort_characteristics"] = cohort_characteristics
+    return report
 
 
 def main() -> None:
