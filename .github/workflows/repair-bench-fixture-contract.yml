@@ -8,6 +8,7 @@ on:
       - "scripts/validate_repair_bench_fixtures.py"
       - "scripts/score_repair_bench.py"
       - "scripts/test_score_repair_bench.py"
+      - "scripts/test_repair_bench_fixture_graph.py"
       - ".github/workflows/repair-bench-fixture-contract.yml"
 
 permissions:
@@ -25,3 +26,5 @@ jobs:
         run: python3 scripts/validate_repair_bench_fixtures.py
       - name: Test candidate reassessment scorer against adversarial controls
         run: python3 scripts/test_score_repair_bench.py
+      - name: Test graph and declared-input consistency against adversarial mutations
+        run: python3 scripts/test_repair_bench_fixture_graph.py
