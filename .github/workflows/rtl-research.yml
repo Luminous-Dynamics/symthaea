@@ -44,6 +44,10 @@ jobs:
           cargo run --quiet --example export_kernel --manifest-path research/recursive-trace-lab/Cargo.toml > /tmp/rtl-rust-kernel-export.json
           python research/recursive-trace-lab/scripts/build_manifest_from_rust_kernel_export.py --input /tmp/rtl-rust-kernel-export.json --output-manifest /tmp/rtl-rust-kernel-manifest.json --output-report /tmp/rtl-rust-kernel-report.json --output-bundle-kernel /tmp/rtl-rust-bundle-kernel.json
 
+      - name: Reopen and independently verify the persisted manifest
+        run: |
+          python -c 'import json,subprocess; r=json.load(open("/tmp/rtl-rust-kernel-report.json")); subprocess.run(["python", "research/recursive-trace-lab/scripts/verify_reachable_source_manifest.py", "--manifest", "/tmp/rtl-rust-kernel-manifest.json", "--expected-sha256", r["canonical_manifest_sha256"], "--expected-kernel-digest", r["kernel_digest"], "--expected-source-scope-digest", r["source_scope_digest"]], check=True)'
+
   assurance:
     name: Python mathematical oracles and evidence checks
     runs-on: ubuntu-latest
