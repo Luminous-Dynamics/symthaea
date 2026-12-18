@@ -11,6 +11,7 @@
 #![forbid(unsafe_code)]
 
 use serde::{Deserialize, Serialize};
+use std::collections::{BTreeSet, HashMap};
 use std::fmt;
 
 /// Invalid benchmark input or scoring configuration.
@@ -503,6 +504,299 @@ pub struct ObservationIdentity {
     pub content_digest: String,
 }
 
+/// Node role in a provenance-aware evidence graph.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum EvidenceNodeKind {
+    /// Raw observation directly acquired from a source.
+    Observation,
+    /// A derived representation such as OCR, a crop, an embedding, or a VLM interpretation.
+    Transformation,
+    /// A decision-relevant claim supported by one or more evidence nodes.
+    Claim,
+    /// Explicitly recorded input whose upstream source was not captured.
+    OpaqueInput,
+}
+
+/// One immutable node in an evidence-dependency graph.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceNode {
+    /// Unique node ID within the graph.
+    pub id: String,
+    /// Role of this node.
+    pub kind: EvidenceNodeKind,
+    /// Source family for raw observations, such as pixels, accessibility, terminal, or app API.
+    pub source_family: Option<String>,
+    /// Exact source identity for raw observations.
+    pub source_identity: Option<ObservationIdentity>,
+    /// Direct evidence dependencies. Shared ancestors are deduplicated during scoring.
+    pub parent_ids: Vec<String>,
+}
+
+/// Invalid evidence graph structure.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EvidenceGraphError {
+    /// A node ID is empty.
+    EmptyNodeId,
+    /// A node ID appears more than once.
+    DuplicateNodeId(String),
+    /// A node violates the source/parent rules for its declared kind.
+    InvalidNodeShape(String),
+    /// A parent reference is duplicated on a node.
+    DuplicateParentReference { node_id: String, parent_id: String },
+    /// A parent reference does not exist in the graph.
+    MissingParent { node_id: String, parent_id: String },
+    /// The dependency graph contains a cycle.
+    CycleDetected,
+}
+
+impl fmt::Display for EvidenceGraphError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::EmptyNodeId => write!(f, "evidence node IDs must not be empty"),
+            Self::DuplicateNodeId(id) => write!(f, "duplicate evidence node ID: {id}"),
+            Self::InvalidNodeShape(id) => write!(f, "invalid evidence node shape: {id}"),
+            Self::DuplicateParentReference { node_id, parent_id } => {
+                write!(f, "node {node_id} repeats parent reference {parent_id}")
+            }
+            Self::MissingParent { node_id, parent_id } => {
+                write!(f, "node {node_id} references missing parent {parent_id}")
+            }
+            Self::CycleDetected => write!(f, "evidence dependency graph contains a cycle"),
+        }
+    }
+}
+
+impl std::error::Error for EvidenceGraphError {}
+
+/// Provenance closure for one claim.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ClaimLineageSummary {
+    /// Claim node ID.
+    pub claim_id: String,
+    /// Number of unique ancestor nodes reachable from this claim.
+    pub ancestor_node_count: usize,
+    /// Number of unique raw observation nodes in the transitive dependency closure.
+    pub source_observation_count: usize,
+    /// Provenance-distinct source families among raw observations.
+    ///
+    /// This is a lineage count, not proof of statistical independence.
+    pub distinct_source_families: Vec<String>,
+    /// IDs of unique root observations. Shared screenshot ancestors are counted once.
+    pub root_observation_ids: Vec<String>,
+    /// IDs of explicit opaque inputs whose upstream lineage is unavailable.
+    pub opaque_input_ids: Vec<String>,
+    /// True only when the claim has at least one raw observation and no opaque inputs.
+    pub provenance_complete: bool,
+}
+
+/// Aggregate source-lineage completeness across all claims in a graph.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvidenceGraphReport {
+    /// Number of unique nodes in the graph.
+    pub total_nodes: usize,
+    /// Number of raw observation nodes.
+    pub observation_nodes: usize,
+    /// Number of transformation nodes.
+    pub transformation_nodes: usize,
+    /// Number of claim nodes.
+    pub claim_nodes: usize,
+    /// Number of opaque/unattributed input nodes.
+    pub opaque_input_nodes: usize,
+    /// Claims with complete raw-observation lineage.
+    pub claims_with_complete_lineage: usize,
+    /// Claims with missing or opaque lineage.
+    pub claims_with_incomplete_lineage: usize,
+    /// Complete / total claims; None when no claims were evaluated.
+    pub lineage_completeness_rate: Option<f64>,
+    /// Per-claim transitive lineage summaries.
+    pub claims: Vec<ClaimLineageSummary>,
+}
+
+/// Validate a provenance graph and compute transitive evidence dependencies.
+///
+/// Derived nodes that share the same raw observation do not count that
+/// observation multiple times. For example, OCR and a VLM interpretation
+/// derived from one screenshot produce one root observation, not two
+/// independent observations. Source-family counts describe provenance
+/// diversity only; they do not assert statistical independence.
+pub fn evidence_graph_report(
+    nodes: &[EvidenceNode],
+) -> Result<EvidenceGraphReport, EvidenceGraphError> {
+    let mut by_id: HashMap<&str, &EvidenceNode> = HashMap::with_capacity(nodes.len());
+
+    for node in nodes {
+        if node.id.trim().is_empty() {
+            return Err(EvidenceGraphError::EmptyNodeId);
+        }
+        if by_id.insert(node.id.as_str(), node).is_some() {
+            return Err(EvidenceGraphError::DuplicateNodeId(node.id.clone()));
+        }
+
+        let valid_shape = match node.kind {
+            EvidenceNodeKind::Observation => {
+                node.parent_ids.is_empty()
+                    && node.source_identity.as_ref().is_some_and(|identity| {
+                        !identity.source_id.trim().is_empty()
+                            && !identity.content_digest.trim().is_empty()
+                    })
+                    && node.source_family.as_ref().is_some_and(|family| !family.trim().is_empty())
+            }
+            EvidenceNodeKind::Transformation | EvidenceNodeKind::Claim => {
+                !node.parent_ids.is_empty()
+                    && node.source_identity.is_none()
+                    && node.source_family.is_none()
+            }
+            EvidenceNodeKind::OpaqueInput => {
+                node.parent_ids.is_empty()
+                    && node.source_identity.is_none()
+                    && node.source_family.is_none()
+            }
+        };
+        if !valid_shape {
+            return Err(EvidenceGraphError::InvalidNodeShape(node.id.clone()));
+        }
+
+        let mut parents = BTreeSet::new();
+        for parent_id in &node.parent_ids {
+            if !parents.insert(parent_id.as_str()) {
+                return Err(EvidenceGraphError::DuplicateParentReference {
+                    node_id: node.id.clone(),
+                    parent_id: parent_id.clone(),
+                });
+            }
+        }
+    }
+
+    // Validate references and construct a Kahn topological traversal.
+    let mut indegrees: HashMap<&str, usize> = HashMap::with_capacity(nodes.len());
+    let mut children: HashMap<&str, Vec<&str>> = HashMap::with_capacity(nodes.len());
+    for node in nodes {
+        indegrees.insert(node.id.as_str(), node.parent_ids.len());
+        for parent_id in &node.parent_ids {
+            if !by_id.contains_key(parent_id.as_str()) {
+                return Err(EvidenceGraphError::MissingParent {
+                    node_id: node.id.clone(),
+                    parent_id: parent_id.clone(),
+                });
+            }
+            children
+                .entry(parent_id.as_str())
+                .or_default()
+                .push(node.id.as_str());
+        }
+    }
+
+    let mut ready: Vec<&str> = indegrees
+        .iter()
+        .filter_map(|(id, degree)| (*degree == 0).then_some(*id))
+        .collect();
+    let mut visited_count = 0usize;
+    while let Some(id) = ready.pop() {
+        visited_count += 1;
+        if let Some(dependents) = children.get(id) {
+            for child in dependents {
+                let degree = indegrees
+                    .get_mut(child)
+                    .expect("child node was inserted into indegrees");
+                *degree -= 1;
+                if *degree == 0 {
+                    ready.push(child);
+                }
+            }
+        }
+    }
+    if visited_count != nodes.len() {
+        return Err(EvidenceGraphError::CycleDetected);
+    }
+
+    let mut claims = Vec::new();
+    let mut observation_nodes = 0usize;
+    let mut transformation_nodes = 0usize;
+    let mut claim_nodes = 0usize;
+    let mut opaque_input_nodes = 0usize;
+
+    for node in nodes {
+        match node.kind {
+            EvidenceNodeKind::Observation => observation_nodes += 1,
+            EvidenceNodeKind::Transformation => transformation_nodes += 1,
+            EvidenceNodeKind::Claim => claim_nodes += 1,
+            EvidenceNodeKind::OpaqueInput => opaque_input_nodes += 1,
+        }
+
+        if node.kind != EvidenceNodeKind::Claim {
+            continue;
+        }
+
+        let mut stack = node.parent_ids.clone();
+        let mut ancestors = BTreeSet::new();
+        let mut root_observations = BTreeSet::new();
+        let mut opaque_inputs = BTreeSet::new();
+
+        while let Some(ancestor_id) = stack.pop() {
+            if !ancestors.insert(ancestor_id.clone()) {
+                continue;
+            }
+            let ancestor = by_id
+                .get(ancestor_id.as_str())
+                .expect("all dependency references were validated");
+
+            match ancestor.kind {
+                EvidenceNodeKind::Observation => {
+                    root_observations.insert(ancestor.id.clone());
+                }
+                EvidenceNodeKind::OpaqueInput => {
+                    opaque_inputs.insert(ancestor.id.clone());
+                }
+                EvidenceNodeKind::Transformation | EvidenceNodeKind::Claim => {
+                    stack.extend(ancestor.parent_ids.iter().cloned());
+                }
+            }
+        }
+
+        let mut families = BTreeSet::new();
+        for observation_id in &root_observations {
+            let observation = by_id
+                .get(observation_id.as_str())
+                .expect("root observation was validated");
+            if let Some(family) = &observation.source_family {
+                families.insert(family.clone());
+            }
+        }
+
+        let provenance_complete = !root_observations.is_empty() && opaque_inputs.is_empty();
+        claims.push(ClaimLineageSummary {
+            claim_id: node.id.clone(),
+            ancestor_node_count: ancestors.len(),
+            source_observation_count: root_observations.len(),
+            distinct_source_families: families.into_iter().collect(),
+            root_observation_ids: root_observations.into_iter().collect(),
+            opaque_input_ids: opaque_inputs.into_iter().collect(),
+            provenance_complete,
+        });
+    }
+
+    let claims_with_complete_lineage = claims
+        .iter()
+        .filter(|claim| claim.provenance_complete)
+        .count();
+    let claims_with_incomplete_lineage = claims.len() - claims_with_complete_lineage;
+
+    Ok(EvidenceGraphReport {
+        total_nodes: nodes.len(),
+        observation_nodes,
+        transformation_nodes,
+        claim_nodes,
+        opaque_input_nodes,
+        claims_with_complete_lineage,
+        claims_with_incomplete_lineage,
+        lineage_completeness_rate: (!claims.is_empty())
+            .then_some(claims_with_complete_lineage as f64 / claims.len() as f64),
+        claims,
+    })
+}
+
 /// Expected versus attributed observation identity for one semantic result.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProvenanceCheck {
@@ -880,6 +1174,196 @@ mod tests {
                 model_calls: 1,
             }]),
             Err(EvaluationError::InvalidActivePerceptionSample)
+        );
+    }
+
+    fn evidence_identity(source_id: &str, sequence: u64, digest: &str) -> ObservationIdentity {
+        ObservationIdentity {
+            source_id: source_id.to_string(),
+            source_epoch: 1,
+            sequence,
+            captured_at_us: sequence * 1_000,
+            content_digest: digest.to_string(),
+        }
+    }
+
+    #[test]
+    fn evidence_graph_deduplicates_shared_screenshot_ancestors() {
+        let nodes = vec![
+            EvidenceNode {
+                id: "screen-1".into(),
+                kind: EvidenceNodeKind::Observation,
+                source_family: Some("pixels".into()),
+                source_identity: Some(evidence_identity("portal-1", 1, "sha256:screen")),
+                parent_ids: vec![],
+            },
+            EvidenceNode {
+                id: "ocr-1".into(),
+                kind: EvidenceNodeKind::Transformation,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["screen-1".into()],
+            },
+            EvidenceNode {
+                id: "vlm-1".into(),
+                kind: EvidenceNodeKind::Transformation,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["screen-1".into()],
+            },
+            EvidenceNode {
+                id: "claim-1".into(),
+                kind: EvidenceNodeKind::Claim,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["ocr-1".into(), "vlm-1".into()],
+            },
+        ];
+
+        let report = evidence_graph_report(&nodes).unwrap();
+        assert_eq!(report.claim_nodes, 1);
+        assert_eq!(report.claims_with_complete_lineage, 1);
+        assert_eq!(report.claims[0].ancestor_node_count, 3);
+        assert_eq!(report.claims[0].source_observation_count, 1);
+        assert_eq!(report.claims[0].root_observation_ids, vec!["screen-1"]);
+        assert_eq!(report.claims[0].distinct_source_families, vec!["pixels"]);
+    }
+
+    #[test]
+    fn evidence_graph_counts_only_distinct_raw_source_families() {
+        let nodes = vec![
+            EvidenceNode {
+                id: "screen-1".into(),
+                kind: EvidenceNodeKind::Observation,
+                source_family: Some("pixels".into()),
+                source_identity: Some(evidence_identity("portal-1", 1, "sha256:screen")),
+                parent_ids: vec![],
+            },
+            EvidenceNode {
+                id: "atspi-1".into(),
+                kind: EvidenceNodeKind::Observation,
+                source_family: Some("accessibility".into()),
+                source_identity: Some(evidence_identity("atspi-1", 8, "sha256:tree")),
+                parent_ids: vec![],
+            },
+            EvidenceNode {
+                id: "ocr-1".into(),
+                kind: EvidenceNodeKind::Transformation,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["screen-1".into()],
+            },
+            EvidenceNode {
+                id: "claim-1".into(),
+                kind: EvidenceNodeKind::Claim,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["ocr-1".into(), "atspi-1".into()],
+            },
+        ];
+
+        let report = evidence_graph_report(&nodes).unwrap();
+        let claim = &report.claims[0];
+        assert_eq!(claim.source_observation_count, 2);
+        assert_eq!(claim.distinct_source_families, vec!["accessibility", "pixels"]);
+        assert!(claim.provenance_complete);
+    }
+
+    #[test]
+    fn evidence_graph_marks_opaque_inputs_as_incomplete_lineage() {
+        let nodes = vec![
+            EvidenceNode {
+                id: "opaque-1".into(),
+                kind: EvidenceNodeKind::OpaqueInput,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec![],
+            },
+            EvidenceNode {
+                id: "claim-1".into(),
+                kind: EvidenceNodeKind::Claim,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["opaque-1".into()],
+            },
+        ];
+
+        let report = evidence_graph_report(&nodes).unwrap();
+        assert_eq!(report.claims_with_incomplete_lineage, 1);
+        assert_eq!(report.lineage_completeness_rate, Some(0.0));
+        assert_eq!(report.claims[0].opaque_input_ids, vec!["opaque-1"]);
+        assert!(!report.claims[0].provenance_complete);
+    }
+
+    #[test]
+    fn evidence_graph_rejects_missing_parents_and_cycles() {
+        let missing = vec![EvidenceNode {
+            id: "claim-1".into(),
+            kind: EvidenceNodeKind::Claim,
+            source_family: None,
+            source_identity: None,
+            parent_ids: vec!["missing".into()],
+        }];
+        assert!(matches!(
+            evidence_graph_report(&missing),
+            Err(EvidenceGraphError::MissingParent { .. })
+        ));
+
+        let cycle = vec![
+            EvidenceNode {
+                id: "a".into(),
+                kind: EvidenceNodeKind::Transformation,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["b".into()],
+            },
+            EvidenceNode {
+                id: "b".into(),
+                kind: EvidenceNodeKind::Transformation,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["a".into()],
+            },
+        ];
+        assert_eq!(
+            evidence_graph_report(&cycle),
+            Err(EvidenceGraphError::CycleDetected)
+        );
+    }
+
+    #[test]
+    fn evidence_graph_rejects_duplicate_parent_and_invalid_node_shapes() {
+        let duplicate_parent = vec![
+            EvidenceNode {
+                id: "screen".into(),
+                kind: EvidenceNodeKind::Observation,
+                source_family: Some("pixels".into()),
+                source_identity: Some(evidence_identity("portal", 1, "sha256:x")),
+                parent_ids: vec![],
+            },
+            EvidenceNode {
+                id: "claim".into(),
+                kind: EvidenceNodeKind::Claim,
+                source_family: None,
+                source_identity: None,
+                parent_ids: vec!["screen".into(), "screen".into()],
+            },
+        ];
+        assert!(matches!(
+            evidence_graph_report(&duplicate_parent),
+            Err(EvidenceGraphError::DuplicateParentReference { .. })
+        ));
+
+        let invalid_observation = vec![EvidenceNode {
+            id: "screen".into(),
+            kind: EvidenceNodeKind::Observation,
+            source_family: None,
+            source_identity: None,
+            parent_ids: vec![],
+        }];
+        assert_eq!(
+            evidence_graph_report(&invalid_observation),
+            Err(EvidenceGraphError::InvalidNodeShape("screen".into()))
         );
     }
 
