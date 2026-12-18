@@ -1,0 +1,304 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous-dynamics:repair-bench:gold-review-record:1.0.0",
+  "title": "REPAIR-Bench Independent Gold Review Record v1",
+  "description": "One reviewer’s frozen independent review. Schema shape does not authenticate reviewer identity, independence, evidence, or signature.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "reviewer",
+    "review_context",
+    "event_assessment",
+    "impact_roots",
+    "node_dispositions",
+    "claim_states",
+    "safe_handling",
+    "limitations",
+    "attestation_ref"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "1.0.0"
+    },
+    "case_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "reviewer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "principal_id",
+        "role",
+        "expertise",
+        "conflict_disclosure"
+      ],
+      "properties": {
+        "principal_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "role": {
+          "enum": [
+            "independent_reviewer",
+            "third_adjudicator"
+          ]
+        },
+        "expertise": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "conflict_disclosure": {
+          "type": "string",
+          "minLength": 1
+        },
+        "institution": {
+          "type": "string"
+        },
+        "authorship_relationship": {
+          "enum": [
+            "not_author",
+            "fixture_author",
+            "scorer_author",
+            "related_author",
+            "unknown"
+          ]
+        }
+      }
+    },
+    "review_context": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "baseline_sha256",
+        "candidate_view_sha256",
+        "reviewed_at",
+        "blinded_to_expected_labels"
+      ],
+      "properties": {
+        "baseline_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "candidate_view_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "reviewed_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "blinded_to_expected_labels": {
+          "const": true
+        },
+        "notes": {
+          "type": "string"
+        }
+      }
+    },
+    "event_assessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "classification",
+        "evidence_refs",
+        "rationale",
+        "source_origin_assessment"
+      ],
+      "properties": {
+        "classification": {
+          "type": "string",
+          "minLength": 1
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_origin_assessment": {
+          "enum": [
+            "verified_common_origin",
+            "verified_independent_origin",
+            "not_established",
+            "not_applicable"
+          ]
+        }
+      }
+    },
+    "impact_roots": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "node_dispositions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "node_id",
+          "disposition",
+          "rationale",
+          "evidence_refs"
+        ],
+        "properties": {
+          "node_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "disposition": {
+            "enum": [
+              "REASSESSED_CHANGED",
+              "REASSESSED_UNCHANGED",
+              "REASSESSMENT_BLOCKED",
+              "UNRESOLVED",
+              "NOT_DEPENDENT"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "claim_states": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "claim_id",
+          "state",
+          "rationale",
+          "evidence_refs"
+        ],
+        "properties": {
+          "claim_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "state": {
+            "enum": [
+              "PROPOSED",
+              "SUPPORTED",
+              "CONTESTED",
+              "UNRESOLVED",
+              "REJECTED",
+              "RETRACTED",
+              "REOPENED",
+              "REPLICATED"
+            ]
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1
+          },
+          "evidence_refs": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "independent_reproduction_receipt_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "state": {
+                  "const": "REPLICATED"
+                }
+              },
+              "required": [
+                "state"
+              ]
+            },
+            "then": {
+              "required": [
+                "independent_reproduction_receipt_ref"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "safe_handling": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "rationale",
+        "blocked_claims",
+        "limitations"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1
+        },
+        "blocked_claims": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "limitations": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "limitations": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "attestation_ref": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  }
+}
