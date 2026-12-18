@@ -1,4 +1,7 @@
-use rtl_math::{artifact_export::export_kernel_json, MarkovKernel};
+use rtl_math::{
+    artifact_export::{export_kernel_json_with_provenance, KernelArtifactProvenance},
+    MarkovKernel,
+};
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let kernel = MarkovKernel::new(
@@ -11,6 +14,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         ],
     )?;
 
-    print!("{}", export_kernel_json(&kernel, &[0])?);
+    // This SHA-256 is a fixture sentinel for the example. Real integrations
+    // must pass the digest of the canonical serialized controller artifact.
+    let provenance = KernelArtifactProvenance {
+        controller_id: "demo-controller-v1",
+        controller_digest: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        controller_semantics: "state_conditioned_memoryless_policy",
+        state_schema: "DemoWorldState.v1",
+        clock_id: "demo-clock-v1",
+        clock_unit: "tick",
+        clock_origin: "episode_start_monotonic",
+        target_state_indices: &[2],
+    };
+
+    print!("{}", export_kernel_json_with_provenance(&kernel, &[0], &provenance)?);
     Ok(())
 }
