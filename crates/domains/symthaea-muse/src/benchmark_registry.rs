@@ -30,7 +30,7 @@ pub enum RightsStatusV1 {
     InternalSyntheticOnly,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum UsagePurposeV1 {
     Evaluation,
@@ -222,6 +222,7 @@ pub enum RegistryErrorV1 {
     MissingResource(&'static str),
     ResourceOverrun(&'static str),
     InvalidRunDisposition,
+    DuplicateUsagePurpose,
 }
 
 impl std::fmt::Display for RegistryErrorV1 {
@@ -306,7 +307,10 @@ pub fn validate_profile_v1(profile: &BenchmarkProfileV1) -> Result<(), RegistryE
         nonempty(value, field)?;
     }
     check_date(&profile.source.retrieved_on, "source.retrieved_on")?;
-    if profile.protocol_class == ProtocolClassV1::OfficialExternal {
+    if matches!(
+        profile.protocol_class,
+        ProtocolClassV1::OfficialExternal | ProtocolClassV1::ExternalExtension
+    ) {
         nonempty(
             profile.source.canonical_url.as_deref().unwrap_or(""),
             "source.canonical_url",
@@ -321,6 +325,12 @@ pub fn validate_profile_v1(profile: &BenchmarkProfileV1) -> Result<(), RegistryE
         &profile.dataset.rights.manifest_sha256,
         "rights.manifest_sha256",
     )?;
+    let mut purposes = BTreeSet::new();
+    for purpose in &profile.dataset.rights.permitted_purposes {
+        if !purposes.insert(*purpose) {
+            return Err(RegistryErrorV1::DuplicateUsagePurpose);
+        }
+    }
     check_digest(
         &profile.scorer.implementation_sha256,
         "scorer.implementation_sha256",
@@ -388,6 +398,11 @@ fn enforce_resource(
     Ok(())
 }
 
+/// Validate a run against a profile and the SHA-256 of the exact profile bytes.
+///
+/// The caller must calculate `expected_profile_sha256` from the exact canonical
+/// profile artifact that was loaded. This validator checks that the run repeats
+/// that commitment; it does not reconstruct or authenticate the original file bytes.
 pub fn validate_run_v1(
     profile: &BenchmarkProfileV1,
     expected_profile_sha256: &str,
@@ -566,6 +581,8 @@ pub struct PublishedMetricV1 {
     pub value: f64,
     pub unit: String,
     pub evidence_status: PublishedEvidenceStatusV1,
+    /// Number of evaluated examples/independent units when reported, not the
+    /// number of models/baselines participating in a leaderboard comparison.
     pub sample_size: Option<u64>,
     pub note: String,
 }
