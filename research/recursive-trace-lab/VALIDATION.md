@@ -689,3 +689,22 @@ branch entry probability is about 1.5%. In this fixture it reduces compute by
 66.7% relative to the uniform certified selector. It is not a SOTA claim or a
 general MDP experiment. General branching models require state-conditioned
 occupancy upper bounds from the full reference kernel.
+
+## 38. General branching-state occupancy-weighted path-law bound
+
+Added \`scripts/verify_branching_occupancy_composition.py\` and
+\`BRANCHING_OCCUPANCY_TV_COMPOSITION.md\`, wired into CI with a 2,000-case
+exact-rational generated graph oracle.
+
+The finite-state result uses
+\`sum_t sum_s d_t^P(s) * TV(P_s,Q_s)\` and verifies it against exact full
+trajectory distributions. Its five-state rare-branch fixture gives actual
+path-law TV \(3/200=0.015\), occupancy-weighted bound \(39/2000=0.0195\),
+and uniform bound 1. It also verifies a conservative componentwise occupancy
+envelope propagated from empirical transition rows plus per-row TV radii.
+
+This supports branching graphs, cycles and merges beyond the earlier
+single-stage scalar reach example. The occupancy upper envelope may be
+conservative; continuous/POMDP support and formal outward-rounded numerical
+radii remain open. No new general occupancy inequality or SOTA superiority is
+claimed.
