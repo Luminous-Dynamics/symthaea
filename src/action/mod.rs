@@ -283,7 +283,7 @@ fn private_sandbox_session_path(session_id: &str) -> std::io::Result<PathBuf> {
     }
 
     let base = PathBuf::from("/tmp/symthaea");
-    match std::fs::create_dir(&base) {
+    match create_private_sandbox_directory(&base) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(error) => return Err(error),
@@ -291,13 +291,27 @@ fn private_sandbox_session_path(session_id: &str) -> std::io::Result<PathBuf> {
     harden_private_sandbox_directory(&base)?;
 
     let session = base.join(session_id);
-    match std::fs::create_dir(&session) {
+    match create_private_sandbox_directory(&session) {
         Ok(()) => {}
         Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
         Err(error) => return Err(error),
     }
     harden_private_sandbox_directory(&session)?;
     Ok(session)
+}
+
+#[cfg(unix)]
+fn create_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    use std::os::unix::fs::DirBuilderExt;
+
+    let mut builder = std::fs::DirBuilder::new();
+    builder.mode(0o700);
+    builder.create(path)
+}
+
+#[cfg(not(unix))]
+fn create_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
+    std::fs::create_dir(path)
 }
 
 #[cfg(unix)]
@@ -318,7 +332,7 @@ fn harden_private_sandbox_directory(path: &Path) -> std::io::Result<()> {
         ));
     }
 
-    if metadata.permissions().mode() & 0o077 != 0 {
+    if metadata.permissions().mode() & 0o777 != 0o700 {
         let mut permissions = metadata.permissions();
         permissions.set_mode(0o700);
         std::fs::set_permissions(path, permissions)?;
@@ -2234,14 +2248,14 @@ mod private_sandbox_root_tests {
     #[cfg(unix)]
     #[test]
     fn created_sandbox_root_is_private_and_owned_by_current_user() {
-        use std::os::unix::fs::MetadataExt;
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
 
         let sandbox =
             SandboxRoot::new(&format!("private-root-{}", uuid::Uuid::new_v4())).unwrap();
         let metadata = std::fs::symlink_metadata(sandbox.root()).unwrap();
         assert!(metadata.is_dir());
         assert_eq!(metadata.uid(), unsafe { libc::geteuid() });
-        assert_eq!(metadata.permissions().mode() & 0o077, 0);
+        assert_eq!(metadata.permissions().mode() & 0o777, 0o700);
     }
 
     #[cfg(unix)]
