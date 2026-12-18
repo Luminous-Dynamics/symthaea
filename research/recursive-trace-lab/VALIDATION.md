@@ -575,3 +575,18 @@ live Symthaea controller.
 The Rust kernel provenance API and JSON importer now require environment ID/digest, calibration data digest and data epoch. The canonical operator-pair digest includes all four fields; the integrated verifier rejects an environment digest change or calibration epoch change when the prior pair contract/receipts are reused. The integrated assurance negative-control suite has grown by two cases beyond the prior 17, covering context and calibration epoch invalidation.
 
 This closes accidental cross-context certificate reuse when the runtime supplies correctly attested identities. It does not detect physical drift while the runtime continues to report a stale context digest. The latter needs a separate monitor or fresh audit sample process. The exporter and digest metadata remain caller-provided until connected to trusted deployment attestation.
+
+## 32. Sequential calibration-epoch confidence
+
+Added \`scripts/verify_anytime_epoch_confidence.py\` and
+\`ANYTIME_CONFIDENCE_EPOCHS.md\`, wired into the Python assurance job with a
+published JSON artifact. The script computes exact binomial repeated-epoch
+false-accept probabilities under a fixed null and compares reusing a nominal
+fixed-time bound against a summable alpha-spending schedule. It is a transparent
+reference calculation, not an MDP confidence-sequence implementation.
+
+The direct next baseline is Kueffner et al. 2026 (arXiv:2606.25797), whose
+online MDP-specific confidence sequences report substantial sample-efficiency
+improvements over union-bound approaches, plus Ryu-Wornell betting confidence
+sets for categorical probability vectors. No SOTA claim is made for the
+alpha-spending baseline.
