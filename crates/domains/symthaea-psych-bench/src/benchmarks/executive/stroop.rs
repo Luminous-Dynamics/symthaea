@@ -34,11 +34,8 @@ use symthaea_core::hdc::ContinuousHV;
 pub struct StroopBenchmark;
 
 fn metric_with_bounds(samples: &[f64], lower: f64, upper: Option<f64>) -> MetricValue {
-    MetricValue::from_samples_with_bounds(
-        samples,
-        crate::registry::MetricBounds { lower, upper },
-    )
-    .expect("Stroop metric observations must satisfy declared support")
+    MetricValue::from_samples_with_bounds(samples, crate::registry::MetricBounds { lower, upper })
+        .expect("Stroop metric observations must satisfy declared support")
 }
 
 #[derive(Clone, Copy)]
@@ -312,10 +309,22 @@ impl PsychBenchmark for StroopBenchmark {
             all_neut_rt.extend_from_slice(&r.neutral_rt);
         }
 
-        result.insert("congruent_accuracy", metric_with_bounds(&cong, 0.0, Some(1.0)));
-        result.insert("incongruent_accuracy", metric_with_bounds(&incong, 0.0, Some(1.0)));
-        result.insert("neutral_accuracy", metric_with_bounds(&neutral, 0.0, Some(1.0)));
-        result.insert("stroop_effect", metric_with_bounds(&effect, -1.0, Some(1.0)));
+        result.insert(
+            "congruent_accuracy",
+            metric_with_bounds(&cong, 0.0, Some(1.0)),
+        );
+        result.insert(
+            "incongruent_accuracy",
+            metric_with_bounds(&incong, 0.0, Some(1.0)),
+        );
+        result.insert(
+            "neutral_accuracy",
+            metric_with_bounds(&neutral, 0.0, Some(1.0)),
+        );
+        result.insert(
+            "stroop_effect",
+            metric_with_bounds(&effect, -1.0, Some(1.0)),
+        );
 
         // RT metrics (tick-based)
         result.insert(
@@ -326,7 +335,10 @@ impl PsychBenchmark for StroopBenchmark {
             "incongruent::rt_ticks",
             metric_with_bounds(&all_incong_rt, 8.0, Some(20.0)),
         );
-        result.insert("neutral::rt_ticks", metric_with_bounds(&all_neut_rt, 8.0, Some(20.0)));
+        result.insert(
+            "neutral::rt_ticks",
+            metric_with_bounds(&all_neut_rt, 8.0, Some(20.0)),
+        );
 
         if config.trial_trace {
             result.trial_trace = trace;
@@ -382,7 +394,8 @@ mod tests {
                 "{key} interval escaped [8, 20]: [{}, {}]",
                 metric.ci_lower,
                 metric.ci_upper
-            );            assert!(
+            );
+            assert!(
                 metric.mean <= 20.0,
                 "{key} mean above proxy ceiling: {}",
                 metric.mean
