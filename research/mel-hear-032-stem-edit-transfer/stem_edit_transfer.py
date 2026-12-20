@@ -213,7 +213,11 @@ def build_synthetic_fixture(
         source_path = _safe_artifact(base_root, source_ref, f"pre_edit_stem/{role}")
         samples = _read_pcm16(source_path, sample_rate, duration)
         pre_samples[role] = samples
-        pre_refs.append({"role": role, **source_ref})
+        pre_refs.append({
+            "role": role,
+            "path": source_ref["path"],
+            "sha256": source_ref["sha256"],
+        })
         separator_receipts.append({
             "role": role,
             "provenance_kind": source_ref["provenance_kind"],
@@ -234,7 +238,11 @@ def build_synthetic_fixture(
             post_refs.append(edit_ref)
         else:
             post_samples[role] = samples
-            post_refs.append({"role": role, **source_ref})
+            post_refs.append({
+                "role": role,
+                "path": source_ref["path"],
+                "sha256": source_ref["sha256"],
+            })
 
     remix = [
         sum(post_samples[role][index] for role in roles)
@@ -271,7 +279,7 @@ def build_synthetic_fixture(
             "protected_roles": [role for role in roles if role != target_role],
         })),
         "post_edit_stems": post_refs,
-        "post_edit_remix": {"path": remix_name, "sha256": remix_digest},
+        "post_edit_remix": {"role": "remix", "path": remix_name, "sha256": remix_digest},
         "edit_engine": {
             "kind": "synthetic_known_answer",
             "engine_sha256": sha256_bytes(b"mel-hear-032-gain-edit-engine-v0.1"),
