@@ -1,4 +1,4 @@
-use mel_hear_030_modality_parity::{audit_sidecar, Sidecar};
+use mel_hear_030_modality_parity::{Sidecar, audit_sidecar};
 use std::env;
 use std::fs;
 use std::process::ExitCode;
@@ -12,8 +12,8 @@ fn run() -> Result<(), String> {
                 "benchmarks/mel/registry/mel-hear-030-modality-parity-synthetic-v0.json",
             )
         });
-    let bytes = fs::read(&path)
-        .map_err(|error| format!("could not read {}: {error}", path.display()))?;
+    let bytes =
+        fs::read(&path).map_err(|error| format!("could not read {}: {error}", path.display()))?;
     let sidecar: Sidecar = serde_json::from_slice(&bytes)
         .map_err(|error| format!("sidecar JSON is invalid: {error}"))?;
     let report = audit_sidecar(&sidecar)?;
