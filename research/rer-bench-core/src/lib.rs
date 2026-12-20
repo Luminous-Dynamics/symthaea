@@ -5,6 +5,7 @@
 //! or policy engine.
 
 pub mod metrics;
+pub mod run;
 
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
