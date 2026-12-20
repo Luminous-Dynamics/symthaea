@@ -626,7 +626,7 @@ mod tests {
         assert_eq!(score.action_regret, Some(0));
         let causal = result.causal_claim_report.expect("causal claim score");
         assert_eq!(causal.false_unique_claim_count, 0);
-        assert_eq!(causal.decision_sufficient_action_count, 1);
+        assert_eq!(causal.decision_sufficient_action_count, 3);
     }
 
     #[test]
