@@ -229,12 +229,28 @@ fn validate_evidence(
             "source URI must use HTTP(S)",
         );
     }
-    for key in ["published_at", "captured_at"] {
-        if let Some(time) = string(map, key, &path, issues)
-            && !valid_time(time)
-        {
-            issue(issues, format!("{path}.{key}"), "invalid RFC3339 timestamp");
-        }
+    match map.get("published_at") {
+        Some(Value::Null) => {}
+        Some(Value::String(time)) if valid_time(time) => {}
+        Some(Value::String(_)) => issue(
+            issues,
+            format!("{path}.published_at"),
+            "invalid RFC3339 timestamp",
+        ),
+        _ => issue(
+            issues,
+            format!("{path}.published_at"),
+            "expected RFC3339 timestamp or null when publication time is unknown",
+        ),
+    }
+    if let Some(captured_at) = string(map, "captured_at", &path, issues)
+        && !valid_time(captured_at)
+    {
+        issue(
+            issues,
+            format!("{path}.captured_at"),
+            "invalid RFC3339 timestamp",
+        );
     }
 
     let mut family = None;
@@ -1262,6 +1278,29 @@ mod tests {
         let mut state = first_state();
         state["evidence"][0]["artifact_ref"] =
             Value::String("urn:synthetic:artifact:tampered".to_owned());
+        assert!(validate_state(&state.to_string()).is_err());
+    }
+
+    #[test]
+    fn unknown_publication_time_is_explicit_and_does_not_get_fabricated() {
+        let mut state = first_state();
+        state["evidence"][0]["published_at"] = Value::Null;
+        let evidence = state["evidence"].as_array().unwrap();
+        let prefix_sha256 = evidence_prefix_sha256("synthetic-episode", 1, evidence);
+        state["evidence_prefix"]["prefix_sha256"] = Value::String(prefix_sha256);
+
+        assert!(validate_state(&state.to_string()).is_ok());
+    }
+
+    #[test]
+    fn malformed_known_publication_time_is_rejected() {
+        let mut state = first_state();
+        state["evidence"][0]["published_at"] =
+            Value::String("2026-02-31T00:00:00Z".to_owned());
+        let evidence = state["evidence"].as_array().unwrap();
+        let prefix_sha256 = evidence_prefix_sha256("synthetic-episode", 1, evidence);
+        state["evidence_prefix"]["prefix_sha256"] = Value::String(prefix_sha256);
+
         assert!(validate_state(&state.to_string()).is_err());
     }
 
