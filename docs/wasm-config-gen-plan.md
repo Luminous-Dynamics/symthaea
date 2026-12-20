@@ -1,5 +1,8 @@
 # Symthaea WASM Config Generation — Architecture Plan
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## The Insight
 
 Symthaea already runs in the browser as a 1.1MB WASM kernel (symthaea-spore). She can think, reason, generate text, and analyze consciousness — all client-side.
@@ -20,7 +23,7 @@ The `SovereignConfigGenerator` and `SovereignConversation` use only:
 
 **Mode 1: Browser-Only (installing on THIS machine)**
 ```
-User visits install.nixforhumanity.org
+User visits the former installer hostname (retired; no public endpoint is configured)
   ↓
 WASM detects hardware via browser APIs:
   - WebGL → GPU vendor + model (e.g., "NVIDIA GeForce RTX 2070")
@@ -43,7 +46,7 @@ No relay. No SSH. No server. Everything happens in the browser.
 
 **Mode 2: Remote Install (installing on ANOTHER machine)**
 ```
-User visits install.nixforhumanity.org
+User visits the former installer hostname (retired; no public endpoint is configured)
   ↓
 Connects to target via SSH relay (existing flow)
   ↓
@@ -58,7 +61,7 @@ The config generation STILL runs in WASM — only the hardware probe and install
 
 ### The User Experience
 
-**Visiting install.nixforhumanity.org on any device:**
+**Visiting the former installer hostname (retired; no public endpoint is configured) on any device:**
 
 1. Page loads. WASM initializes (~1s).
 2. Symthaea immediately detects the browser's hardware via WebGL/WebGPU.
@@ -191,7 +194,7 @@ function downloadConfig(config) {
     // 3. nixos-install
 
     // Or: generate a nixos-install one-liner they can paste
-    const oneLiner = `curl -sL https://install.nixforhumanity.org/config/${configId} | tar xz -C /mnt/etc/nixos/ && nixos-install`;
+    const oneLiner = `curl -sL https://the former installer hostname (retired; no public endpoint is configured)/config/${configId} | tar xz -C /mnt/etc/nixos/ && nixos-install`;
 }
 ```
 
