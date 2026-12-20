@@ -33,11 +33,11 @@ From the repository root:
 cargo run --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --example run_f6_symthaea_cohort
 ```
 
-The example generates a deterministic 12-task F6 cohort (including the sealed no-gate OOD schedule), regenerates/audits its sealed evaluator artifacts, then executes four candidate systems per task. It prints task-level CSV. The evaluator's hidden truth and signing key are not passed through CandidateInput or CandidateFeedback.
+The example generates a deterministic 6-task balanced F6 smoke cohort (including the sealed no-gate OOD schedule), regenerates/audits its sealed evaluator artifacts, then executes four candidate systems per task. It prints task-level CSV. The evaluator's hidden truth and signing key are not passed through CandidateInput or CandidateFeedback.
 
 ## Determinism and limits
 
-The CognitiveLoopBuilder receives a fixed genesis phrase per item and uses the CfC temporal backend. Async training is disabled by the genesis builder path. The adapter is still stateful within an episode, then reconstructed on reset. Its action readout thresholds must be frozen before any benchmark comparison.
+The adapter depends on Symthaea with its normal default-mind feature bundle enabled. The CognitiveLoopBuilder receives a fixed genesis phrase per item and uses the CfC temporal backend. Async training is disabled by the genesis builder path. The adapter is still stateful within an episode, then reconstructed on reset. Its action readout thresholds must be frozen before any benchmark comparison.
 
 The current F6 environment has only one small map, two known switch effects and one OOD no-gate control. Twelve tasks are a smoke cohort, not a confirmatory benchmark. This adapter demonstrates a real executable integration, not general intelligence, consciousness, SOTA performance or causal-discovery superiority.
 
