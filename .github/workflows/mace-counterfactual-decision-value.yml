@@ -9,6 +9,9 @@ on:
   push:
     branches:
       - "research/mace-counterfactual-decision-value-v0-1"
+concurrency:
+  group: mace-counterfactual-decision-value-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   decision-value:
     runs-on: ubuntu-latest
