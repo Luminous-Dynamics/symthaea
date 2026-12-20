@@ -1034,7 +1034,7 @@ EOF
             echo "    ./scripts/test-vm-win11.sh                # Windows 11 + TPM"
             echo "    ./scripts/automated-demo.sh               # Full E2E demo"
             echo ""
-            echo "  Portal: https://install.nixforhumanity.org"
+            echo "  Public installer: DISABLED (former host is unowned; local build only)"
             echo ""
           '';
 
