@@ -368,6 +368,12 @@ def verify_mode_library_codesign(
         "component_count_histogram": dict(sorted(component_hist.items(), key=lambda item: int(item[0]))),
         "direct_edge_count_histogram": dict(sorted(edge_hist.items(), key=lambda item: int(item[0]))),
         "connected_diameter_histogram": dict(sorted(diameter_hist.items(), key=lambda item: int(item[0]))),
+        "best_cover_anchor_agents": sorted({
+            agent
+            for mode in (selected["modes"] if selected else [])
+            for agent, actions in mode["action_sets"].items()
+            if actions == ["hold"]
+        }),
         "selected_library": selected,
         "oracle_cache_entry_count": len(oracle._cache),
     }
@@ -390,6 +396,8 @@ def verify_mode_library_codesign(
             actual = selected["maximum_pair_projection_installs"] if selected else None
         elif key == "best_cover_all_partial_states_safe":
             actual = selected["all_partial_states_safe"] if selected else None
+        elif key == "best_cover_anchor_agents":
+            actual = result["best_cover_anchor_agents"]
         else:
             actual = result.get(key)
         require(actual == value,
