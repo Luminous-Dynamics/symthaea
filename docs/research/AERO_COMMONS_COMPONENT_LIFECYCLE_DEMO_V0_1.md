@@ -112,7 +112,7 @@ In this demo, `verification.state=verified` means only that the synthetic record
 - an aircraft is airworthy;
 - an authorised maintenance organisation has issued a release.
 
-The final evidence claim remains at `claim_level=research`. Its authority scope explicitly excludes maintenance-release and regulatory authority. There is no external-approval record.
+The final evidence claim remains at `claim_level=research`. Its authority scope explicitly excludes maintenance-release and regulatory authority. There is no external-approval record. The v0.1 validator independently refuses any `SUPPORTED` claim above research level and refuses all external-approval records until cryptographic signature, signer trust, delegation/revocation and regulatory-authority resolution are implemented.
 
 ## 6. Required adversarial mutations
 
