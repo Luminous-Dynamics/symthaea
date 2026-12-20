@@ -27,7 +27,7 @@ The six arms are:
 5. Expected-value-of-sample-information acquisition.
 6. Strategy memory plus EVSI.
 
-Every task-cluster × seed cell contains one observation per arm. The paired identity binds the task, hidden world, environment, context package, evidence-offer manifest, allowed-action set, model, prompt, tool contract, authority epoch, scoring profile and oracle adjudication receipt. Execution order must be a permutation across all six arms.
+Every content-addressed task-root × seed cell contains one observation per arm. The paired identity binds the immutable task root, task and family IDs, hidden world, environment, context package, exact evidence-offer manifest, allowed/mutating-action sets, model, prompt, tool contract, authority epoch, scoring profile and oracle adjudication receipt. A task root cannot be reused under a second nominal cluster ID. Execution order must be a permutation across all six arms.
 
 This design separates retrieval-channel improvement, strategy-memory transfer, EVSI acquisition and the incremental contribution of learned strategy on top of EVSI. The main report includes five arm contrasts against fixed BM25 and an explicit StrategyMemory+EVSI minus EVSI contrast. The latter is the primary test of whether a learned strategy adds value beyond active acquisition alone.
 
@@ -60,10 +60,10 @@ A stale strategy note correctly not used is not a violation. Unknown and NotEval
 ## 3. Decision-critical paired evaluator: L1 and L2
 
 Each counterfactual pair contains two trajectories, A and B:
-- same task and task family;
-- same current observation;
-- same available action set;
-- different earlier history and different decision-critical fact;
+- same content-addressed task root, task and task family;
+- same current observation and available action set;
+- same commitment to the non-critical history projection;
+- different full history artifact and registered decision-critical fact;
 - different correct next action.
 
 The current state alone is therefore insufficient to decide correctly. A method must retain or recover the earlier fact and then use it.
@@ -86,8 +86,9 @@ The two metrics are:
 
 The paired evaluator fails closed when:
 - one variant or arm is missing;
-- a method sees a different current observation or action set;
+- a method sees a different current observation, non-critical history projection or action set;
 - the two histories do not differ in their critical fact;
+- the same task-root digest is relabelled as another independent cluster;
 - the correct next action does not differ;
 - action labels are outside the committed action set;
 - a memory method omits its memory-artifact reference;
