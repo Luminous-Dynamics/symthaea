@@ -1,6 +1,6 @@
 # SDCB noisy pole-swap M0 — finite-sample intervention evidence
 
-**Status:** exact synthetic known-answer benchmark; Python `Fraction` verifier passes locally; dependency-free Rust reference authored but not compiled in this environment.  
+**Status:** exact synthetic known-answer benchmark; Python `Fraction` verifier passes locally; focused Rust 1.96 hosted reference workflow passed 6/6 tests on exact head `fe83ba7062513a5a68fa9eb8dca916f005789ae0` in run [#50658294173](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50658294173).  
 **Parent:** #13691 active scientific intelligence; #14260 noisy intervention-law composition.  
 **Composes with:** #14002/#14003 process/instrument response; #14650/#14652 input-port and pole-permutation fixtures; #14185/#14218 finite-family robust testing; #14230 nuisance trajectory contracts; #14222/#14223 composite-null induction; #13567/#13571 policy-tree authority; #13805 evidence transition authority.  
 **Machine fixture:** `docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.json`  
@@ -170,6 +170,6 @@ SDCB should aim first for **correctness dominance**, not a vanity leaderboard le
 
 ## 8. Validation record and claim boundary
 
-The authoring environment ran the standard-library Python `Fraction` verifier successfully. It recomputes five frozen binomial test cases, every finite nuisance-member operating characteristic, the identical-law controls, and the separate convex-mixture overlap witness (including exact TV=0 and its primal/dual certificate). The dependency-free Rust reference has corresponding unit tests, and the shell harness plus focused workflow are authored. `rustc`/`rustfmt` are not installed in the authoring environment, so no local Rust compile or test pass is claimed. The first hosted attempt passed the Python verifier but stopped at rustfmt; formatting was corrected and the next hosted run is pending. No Rust compile/test pass is claimed until that run completes.
+The authoring environment ran the standard-library Python `Fraction` verifier successfully. It recomputes five frozen binomial test cases, every finite nuisance-member operating characteristic, identical-law controls, and the separate convex-mixture overlap witness (including exact TV=0 and its primal/dual certificate). The focused hosted workflow [#50658294173](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50658294173) passed on exact head `fe83ba7062513a5a68fa9eb8dca916f005789ae0`: the Python verifier passed, Rust 1.96 formatting passed, warnings-denied compilation passed, and all six Rust tests passed. The earlier attempt stopped at rustfmt only and was corrected. General repository CI, governance and workflow-syntax jobs were skipped; this is not a full repository CI pass.
 
 This is synthetic finite-binomial evidence only. It does not establish physical sensor accuracy, measurement traceability, continuous-family robustness, full trajectory robustness, sequential optional-stopping validity, end-to-end policy superiority, industry conformance, production readiness or SOTA superiority.
