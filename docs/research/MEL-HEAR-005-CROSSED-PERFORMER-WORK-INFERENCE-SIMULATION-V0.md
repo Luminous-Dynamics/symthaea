@@ -124,3 +124,45 @@ This sweep shows that the source-work-only interval remains badly under-covering
 For this simulated variance structure, 15 or more performers is a useful region to investigate, not a validated universal cutoff: the 15/20/30/50 results are near 95%, but each has nontrivial Monte Carlo uncertainty and only one balanced Gaussian DGP. Other variance ratios, imbalance, leverage and missingness can change the support requirements.
 
 The supplementary source and retained output are simulate_performer_axis_sweep.py and performer-axis-sweep-v0.json. Reproduction uses the pinned Python 3.13.5 / NumPy 2.3.5 environment.
+
+
+## Unbalanced, small-axis and finite-sample stress suite — supplementary v0
+
+This supplement compares three intervals for an intercept-only paired-effect estimand: (1) the existing one-way source-work pairs bootstrap; (2) row/column pigeonhole bootstrap with product multiplicities and a realized observed-cell denominator; and (3) a research-only two-way cluster-sandwich inclusion-exclusion diagnostic with finite cluster factors and a Student-t reference using the smaller-axis degrees of freedom.
+
+### Results
+
+All rows use 1,000 simulated datasets and 399 bootstrap replicates. Nominal coverage is 95%; Monte Carlo standard errors are retained in the machine-readable output.
+
+| Design | Work-only | Two-way pigeonhole | Two-way sandwich diagnostic |
+|---|---:|---:|---:|
+| 30 works × 5 performers | 40.3% | 86.6% | 94.3% |
+| 30 works × 8 performers | 48.1% | 91.2% | 95.6% |
+| 30 × 20, 30% MCAR cells missing | 62.6% | 92.6% | 93.8% |
+| 30 × 20, heterogeneous edge incidence | 66.9% | 95.3% | 95.4% |
+| 30 × 20, heavy-tailed t(3) work/performer effects | 59.1% | 93.0% | 95.8% |
+| 30 × 20, balanced zero-sum high-leverage clusters | 81.7% | 99.9% | 99.9% |
+| 30 × 20, nested heteroskedastic session noise + 30% MCAR | 65.9% | 95.6% | 95.3% |
+
+The one-way work bootstrap severely undercovers whenever the shared performer axis matters. The two-way pigeonhole interval is close to nominal in the larger-axis incomplete and nested-session designs but materially low with five and eight performers. The sandwich diagnostic reaches 94–96% in these Gaussian small-axis and incomplete-panel scenarios, but its intervals are substantially wider for the five-performer panel (mean width 0.728 versus 0.481 for pigeonhole and 0.154 for work-only). The balanced high-leverage stress case produces 99.9% coverage for both two-way methods; this indicates conservatism for that DGP, not superiority.
+
+### Mathematical boundary
+
+The sandwich diagnostic is specialized to the mean of paired cell differences. Let the observed-cell residual be e[w,p] = d[w,p] − mean(d). Define work and performer score sums S[w] = Σp e[w,p] and T[p] = Σw e[w,p]. The implemented finite-sample variance diagnostic is:
+
+    V = ( W/(W−1) Σw S[w]^2
+        + P/(P−1) Σp T[p]^2
+        − N/(N−1) Σobserved e[w,p]^2 ) / N^2
+
+where N is the number of observed work-performer cells. A two-sided Student-t interval uses df = min(W−1, P−1). This is an intercept-only CGM-style inclusion-exclusion diagnostic; it is not a general CRVE implementation and is not CR2. It is not a wild-cluster bootstrap. The frozen t critical values are limited to the tested design degrees of freedom (4, 7 and 19).
+
+### Interpretation and next method-selection step
+
+- The two-way resampling denominator must be the sum of product multiplicities over observed cells. Dividing by W×P is only valid for a complete balanced panel.
+- Pigeonhole and sandwich results are candidate evidence for the simulated estimand, not a universal ranking. The five-performer sandwich interval is much wider, and the high-leverage scenario is highly conservative.
+- The simulated missingness mechanisms are outcome-independent. Informative missingness, nonignorable recruitment, and identity-dependent selection require explicit design weights or descriptive-only disposition.
+- The nested-session DGP is collapsed to cell means with heteroskedastic session contributions. It does not qualify direct session-level resampling or arbitrary session/work/performer multiway dependence.
+- Ensemble trials remain set-valued observations. They must not be duplicated once per performer and treated as independent cells. Until an ensemble estimand is preregistered, classify them as descriptive-only.
+- The next inferential research comparison is a design-appropriate multiway wild-cluster bootstrap and CR2/CR3-style small-sample methods, checked against an independently implemented oracle. Do not simply add a lint-suppressed or loosely named implementation.
+
+The exact research source is research/mel-hear-005/simulate_unbalanced_small_axis.py; retained output is research/mel-hear-005/unbalanced-small-axis-v0.json. Local version: Python 3.13.5 / NumPy 2.3.5. Exact repository replay is a separate workflow check.
