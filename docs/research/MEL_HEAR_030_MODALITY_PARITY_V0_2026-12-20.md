@@ -49,7 +49,7 @@ The validator rejects:
 - exposed reference labels or missing evaluation-purpose permission declaration;
 - duplicate/missing modality arms.
 
-The report retains the validated #14147 base report and emits the modality outcomes and contrasts. It does not produce a unified score.
+The report retains the validated #14147 base report and emits the modality outcomes and contrasts. Each arm receipt carries the model/runtime/prompt/adapter/decoding, question/budget, execution, input-context, transcript/source-work, provenance/format, rights-purpose, reference-visibility and audio-manifest digests. It does not produce a unified score.
 
 ## Competitive benchmark plan
 
@@ -69,4 +69,4 @@ The report retains the validated #14147 base report and emits the modality outco
 
 ## Claim ceiling
 
-The initial sidecar is a deterministic synthetic contract fixture. It does not show that the model hears music, that transcript input is a fair substitute for audio, that an external model improves, or that PianoBench results reproduce here.
+The initial sidecar is a deterministic synthetic contract fixture. Its SHA-256 fields bind declared identities, not authenticated provider execution or legal rights. The validator does not inspect transcript bytes, verify external rights/visibility documents, or prove the absence of hidden provider context leakage; those require independent materialization, custody and observation receipts. It does not show that the model hears music, that transcript input is a fair substitute for audio, that an external model improves, or that PianoBench results reproduce here.
