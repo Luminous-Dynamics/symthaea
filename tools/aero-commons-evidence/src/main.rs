@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-use aero_commons_evidence::audit_fixture_directory;
+use aero_commons_evidence::{audit_bundle_directory, audit_fixture_directory};
 use std::env;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -29,6 +29,7 @@ fn run() -> Result<bool, String> {
 
     let mut schema_path = repo_root.join("schemas/aero-commons/evidence-record-0.1.schema.json");
     let mut fixtures_path = repo_root.join("schemas/aero-commons/fixtures");
+    let mut bundle_path: Option<PathBuf> = None;
 
     let mut args = env::args().skip(1);
     while let Some(argument) = args.next() {
@@ -45,9 +46,16 @@ fn run() -> Result<bool, String> {
                         .ok_or_else(|| "--fixtures requires a directory".to_owned())?,
                 );
             }
+            "--bundle" => {
+                bundle_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or_else(|| "--bundle requires a directory".to_owned())?,
+                ));
+            }
             "--help" | "-h" => {
                 println!(
                     "Usage: aero-commons-evidence [--schema PATH] [--fixtures DIRECTORY]\n\
+                     or: aero-commons-evidence [--schema PATH] --bundle DIRECTORY\n\
                      Defaults point to schemas/aero-commons in the repository root."
                 );
                 return Ok(true);
@@ -56,11 +64,21 @@ fn run() -> Result<bool, String> {
         }
     }
 
-    let report = audit_fixture_directory(&schema_path, &fixtures_path)?;
-    println!(
-        "{}",
-        serde_json::to_string_pretty(&report)
-            .map_err(|error| format!("serialize audit report: {error}"))?
-    );
-    Ok(report.all_passed)
+    if let Some(bundle_path) = bundle_path {
+        let report = audit_bundle_directory(&schema_path, &bundle_path)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report)
+                .map_err(|error| format!("serialize bundle report: {error}"))?
+        );
+        Ok(report.all_passed)
+    } else {
+        let report = audit_fixture_directory(&schema_path, &fixtures_path)?;
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&report)
+                .map_err(|error| format!("serialize audit report: {error}"))?
+        );
+        Ok(report.all_passed)
+    }
 }
