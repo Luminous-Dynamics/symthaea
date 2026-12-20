@@ -190,9 +190,9 @@ fn evaluate_state(bundle:&Value,state:&str,support:&BTreeSet<String>,budget:&BTr
     let tied=candidates.iter().filter(|p|(p.loss-best_loss).abs()<=EPS).collect::<Vec<_>>();
     let frontier=tied.iter().filter(|candidate|!tied.iter().any(|other|
         !std::ptr::eq(*candidate,*other)&&dominates(&other.worst_cost,&candidate.worst_cost))).copied().collect::<Vec<_>>();
-    let selected=if frontier.len()==1{frontier[0].clone()}
+    let selected=if frontier.len()==1{(*frontier[0]).clone()}
     else if frontier.iter().all(|p|p.worst_cost==frontier[0].worst_cost){
-        frontier.into_iter().min_by_key(|p|p.action.as_deref().unwrap_or("stop")).expect("nonempty").clone()
+        (*frontier.into_iter().min_by_key(|p|p.action.as_deref().unwrap_or("stop")).expect("nonempty")).clone()
     }else{let mut p=stop.clone();p.abstention=Some("equal-risk plans have incomparable resource vectors; no scalar trade-off was declared".to_owned());p};
     Ok((selected,candidates))
 }
@@ -262,7 +262,6 @@ pub fn evaluate_fixture_bytes(bundle_bytes:&[u8],manifest_bytes:&[u8],state_byte
         if digest_json(&payload)?!=field(offer,"payload_sha256","offer")?{return Err(err(format!("action payload hash mismatch: {action}")));}
     }
     let hypotheses=set(&bundle["hypothesis_set"],"hypothesis_set")?;
-    let zero=budget.keys().map(|k|(k.clone(),0)).collect::<BTreeMap<_,_>>();
     let (selected,alternatives)=evaluate_state(&bundle,"root",&hypotheses,&budget,0)?;
     let chosen=if selected.action.is_none(){vec!["stop".to_owned()]}else{let mut out=BTreeSet::new();collect_policy(&selected,None,&mut out);out.into_iter().collect()};
     let alternatives_json=alternatives.iter().map(|p|{
