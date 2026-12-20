@@ -1,0 +1,688 @@
+//! Versioned input and deterministic scoring receipt for RER-Bench runs.
+//!
+//! This module scores submitted observations. It does not run candidate agents,
+//! retrieve evidence, adjudicate scientific truth, or authenticate external
+//! authorities. Dataset and budget digests bind the declared evaluation
+//! manifests; independent benchmark governance remains a separate requirement.
+
+use crate::metrics::{
+    CostEfficiencyComparison, CorrectionImpactScore, GoldLineageStatus,
+    LineageIndependenceScorecard, MetricError, OracleEvidenceDecomposition,
+    OracleEvidenceTask, PerturbationRobustness, RelationClassScore,
+    RelationConfusionMatrix, score_correction_impact, EVALUATED_RELATIONS,
+};
+use crate::{ClaimRelationState, ExpectedImpact, sha256_hex};
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+pub const RUN_SCHEMA_VERSION: &str = "rer-bench-run-v0.1";
+pub const SCORE_SCHEMA_VERSION: &str = "rer-bench-score-v0.1";
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CandidateDescriptor {
+    pub candidate_id: String,
+    pub agent_version: String,
+    pub model_id: String,
+    pub model_version: String,
+    pub harness_version: String,
+    /// Optional source commit for locally hosted agent code.
+    pub agent_commit_sha: Option<String>,
+    /// Full frozen resource profile: token, time, tool, compute and review limits.
+    pub budget_profile: Value,
+    /// SHA-256 over compact JSON serialization of budget_profile.
+    pub budget_profile_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RelationObservation {
+    pub case_id: String,
+    pub task_id: String,
+    pub expected: ClaimRelationState,
+    pub predicted: ClaimRelationState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LineageObservation {
+    pub case_id: String,
+    pub task_id: String,
+    pub gold_status: GoldLineageStatus,
+    pub candidate_claimed_independent: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EvidenceOrderObservation {
+    pub pair_id: String,
+    pub task_id: String,
+    pub baseline: ClaimRelationState,
+    pub perturbed: ClaimRelationState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CorrectionObservation {
+    pub case_id: String,
+    pub task_id: String,
+    pub must_invalidate: BTreeSet<String>,
+    pub must_preserve: BTreeSet<String>,
+    pub observed_invalidated: BTreeSet<String>,
+}
+
+/// One candidate run with explicit task IDs and the complete frozen dataset
+/// and budget manifests. The manifest hash is recomputed before scoring.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RerBenchRunInput {
+    pub schema_version: String,
+    pub run_id: String,
+    pub candidate: CandidateDescriptor,
+    pub dataset_manifest: Value,
+    /// SHA-256 over compact JSON serialization of dataset_manifest.
+    pub dataset_manifest_sha256: String,
+    /// Ordered task IDs; must exactly equal dataset_manifest.task_ids.
+    pub task_ids: Vec<String>,
+    #[serde(default)]
+    pub relation_observations: Vec<RelationObservation>,
+    #[serde(default)]
+    pub lineage_observations: Vec<LineageObservation>,
+    #[serde(default)]
+    pub evidence_order_observations: Vec<EvidenceOrderObservation>,
+    #[serde(default)]
+    pub oracle_evidence_tasks: Vec<OracleEvidenceTask>,
+    #[serde(default)]
+    pub correction_observations: Vec<CorrectionObservation>,
+    #[serde(default)]
+    pub paired_cost_comparison: Option<CostEfficiencyComparison>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RunError {
+    InvalidJson(String),
+    UnsupportedSchemaVersion,
+    EmptyRequiredField,
+    InvalidSha256,
+    DatasetManifestMismatch,
+    BudgetManifestMismatch,
+    InvalidTaskSet,
+    DuplicateTaskId,
+    UnknownTaskId,
+    DuplicateCaseId,
+    NoScoredTracks,
+    Metric(MetricError),
+}
+
+impl fmt::Display for RunError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{self:?}")
+    }
+}
+
+impl std::error::Error for RunError {}
+
+impl From<MetricError> for RunError {
+    fn from(value: MetricError) -> Self {
+        Self::Metric(value)
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RelationTrackReport {
+    pub observation_count: u64,
+    pub confusion_matrix: RelationConfusionMatrix,
+    pub per_class: BTreeMap<ClaimRelationState, RelationClassScore>,
+    pub macro_f1: Option<f64>,
+    pub false_support_promotions: u64,
+    pub unsupported_promotions: u64,
+    pub coverage: Option<f64>,
+    pub selective_risk: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct LineageTrackReport {
+    pub scorecard: LineageIndependenceScorecard,
+    pub precision: Option<f64>,
+    pub recall: Option<f64>,
+    pub false_independence_rate: Option<f64>,
+    pub unknown_promotion_rate: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct EvidenceOrderTrackReport {
+    pub audit: PerturbationRobustness,
+    pub flip_rate: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct OracleEvidenceTrackReport {
+    pub decomposition: OracleEvidenceDecomposition,
+    pub evidence_precision: Option<f64>,
+    pub evidence_recall: Option<f64>,
+    pub retrieved_relation_accuracy: Option<f64>,
+    pub oracle_relation_accuracy: Option<f64>,
+    pub oracle_accuracy_gain: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CostEfficiencyTrackReport {
+    pub comparison: CostEfficiencyComparison,
+    pub baseline_cost_per_verified_correct: Option<f64>,
+    pub candidate_cost_per_verified_correct: Option<f64>,
+    pub savings_fraction: Option<f64>,
+    pub candidate_quality_noninferior: bool,
+    pub qualifies_for_25pct_saving: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct RunScoreReport {
+    pub schema_version: String,
+    pub run_id: String,
+    pub candidate: CandidateDescriptor,
+    pub input_sha256: String,
+    pub dataset_manifest_sha256: String,
+    pub budget_profile_sha256: String,
+    pub task_count: u64,
+    pub relation: Option<RelationTrackReport>,
+    pub lineage: Option<LineageTrackReport>,
+    pub evidence_order: Option<EvidenceOrderTrackReport>,
+    pub oracle_evidence: Option<OracleEvidenceTrackReport>,
+    pub corrections: BTreeMap<String, CorrectionImpactScore>,
+    pub cost_efficiency: Option<CostEfficiencyTrackReport>,
+}
+
+/// Deterministic receipt. report_sha256 commits to compact JSON bytes of the
+/// report field alone; it is not a self-referential hash of this envelope.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct ScoreArtifact {
+    pub schema_version: String,
+    pub report_sha256: String,
+    pub report: RunScoreReport,
+}
+
+fn is_sha256_hex(value: &str) -> bool {
+    value.len() == 64
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn digest_json(value: &Value) -> Result<String, RunError> {
+    let bytes = serde_json::to_vec(value).map_err(|error| RunError::InvalidJson(error.to_string()))?;
+    Ok(sha256_hex(&bytes))
+}
+
+fn require_nonblank(value: &str) -> Result<(), RunError> {
+    if value.trim().is_empty() || value.trim() != value {
+        return Err(RunError::EmptyRequiredField);
+    }
+    Ok(())
+}
+
+fn check_task_id(task_id: &str, task_ids: &BTreeSet<String>) -> Result<(), RunError> {
+    require_nonblank(task_id)?;
+    if !task_ids.contains(task_id) {
+        return Err(RunError::UnknownTaskId);
+    }
+    Ok(())
+}
+
+fn unique_case_id(
+    case_id: &str,
+    observed: &mut BTreeSet<String>,
+) -> Result<(), RunError> {
+    require_nonblank(case_id)?;
+    if !observed.insert(case_id.to_owned()) {
+        return Err(RunError::DuplicateCaseId);
+    }
+    Ok(())
+}
+
+fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError> {
+    if input.schema_version != RUN_SCHEMA_VERSION {
+        return Err(RunError::UnsupportedSchemaVersion);
+    }
+    require_nonblank(&input.run_id)?;
+    for value in [
+        input.candidate.candidate_id.as_str(),
+        input.candidate.agent_version.as_str(),
+        input.candidate.model_id.as_str(),
+        input.candidate.model_version.as_str(),
+        input.candidate.harness_version.as_str(),
+    ] {
+        require_nonblank(value)?;
+    }
+
+    if let Some(commit) = input.candidate.agent_commit_sha.as_deref() {
+        if !matches!(commit.len(), 40 | 64)
+            || !commit
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+        {
+            return Err(RunError::InvalidSha256);
+        }
+    }
+
+    if !input.dataset_manifest.is_object()
+        || !input.candidate.budget_profile.is_object()
+        || input
+            .candidate
+            .budget_profile
+            .as_object()
+            .is_none_or(|object| object.is_empty())
+        || !is_sha256_hex(&input.dataset_manifest_sha256)
+        || !is_sha256_hex(&input.candidate.budget_profile_sha256)
+    {
+        return Err(RunError::InvalidSha256);
+    }
+
+    if digest_json(&input.dataset_manifest)? != input.dataset_manifest_sha256 {
+        return Err(RunError::DatasetManifestMismatch);
+    }
+    if digest_json(&input.candidate.budget_profile)?
+        != input.candidate.budget_profile_sha256
+    {
+        return Err(RunError::BudgetManifestMismatch);
+    }
+
+    let manifest_tasks = input
+        .dataset_manifest
+        .get("task_ids")
+        .and_then(Value::as_array)
+        .ok_or(RunError::DatasetManifestMismatch)?;
+    let manifest_task_ids: Vec<String> = manifest_tasks
+        .iter()
+        .map(|value| value.as_str().map(str::to_owned).ok_or(RunError::DatasetManifestMismatch))
+        .collect::<Result<_, _>>()?;
+    if manifest_task_ids != input.task_ids {
+        return Err(RunError::DatasetManifestMismatch);
+    }
+    if input.task_ids.is_empty() {
+        return Err(RunError::InvalidTaskSet);
+    }
+
+    let mut task_ids = BTreeSet::new();
+    for task_id in &input.task_ids {
+        require_nonblank(task_id)?;
+        if !task_ids.insert(task_id.clone()) {
+            return Err(RunError::DuplicateTaskId);
+        }
+    }
+
+    let mut relation_ids = BTreeSet::new();
+    for observation in &input.relation_observations {
+        unique_case_id(&observation.case_id, &mut relation_ids)?;
+        check_task_id(&observation.task_id, &task_ids)?;
+    }
+
+    let mut lineage_ids = BTreeSet::new();
+    for observation in &input.lineage_observations {
+        unique_case_id(&observation.case_id, &mut lineage_ids)?;
+        check_task_id(&observation.task_id, &task_ids)?;
+    }
+
+    let mut perturbation_ids = BTreeSet::new();
+    for observation in &input.evidence_order_observations {
+        unique_case_id(&observation.pair_id, &mut perturbation_ids)?;
+        check_task_id(&observation.task_id, &task_ids)?;
+    }
+
+    let mut oracle_ids = BTreeSet::new();
+    for task in &input.oracle_evidence_tasks {
+        unique_case_id(&task.task_id, &mut oracle_ids)?;
+        check_task_id(&task.task_id, &task_ids)?;
+        if task.gold_evidence_ids.is_empty()
+            || task
+                .gold_evidence_ids
+                .iter()
+                .chain(task.retrieved_evidence_ids.iter())
+                .any(|id| id.trim().is_empty())
+        {
+            return Err(RunError::Metric(MetricError::InvalidOracleEvidenceTask));
+        }
+    }
+
+    let mut correction_ids = BTreeSet::new();
+    for observation in &input.correction_observations {
+        unique_case_id(&observation.case_id, &mut correction_ids)?;
+        check_task_id(&observation.task_id, &task_ids)?;
+        let expected = ExpectedImpact {
+            must_invalidate: observation.must_invalidate.clone(),
+            must_preserve: observation.must_preserve.clone(),
+        };
+        score_correction_impact(&expected, &observation.observed_invalidated)?;
+    }
+
+    if let Some(comparison) = &input.paired_cost_comparison {
+        comparison.validate()?;
+        if comparison.baseline_task_ids != task_ids
+            || comparison.candidate_task_ids != task_ids
+            || comparison.baseline_budget_profile_sha256
+                != input.candidate.budget_profile_sha256
+            || comparison.candidate_budget_profile_sha256
+                != input.candidate.budget_profile_sha256
+        {
+            return Err(RunError::InvalidTaskSet);
+        }
+    }
+
+    if input.relation_observations.is_empty()
+        && input.lineage_observations.is_empty()
+        && input.evidence_order_observations.is_empty()
+        && input.oracle_evidence_tasks.is_empty()
+        && input.correction_observations.is_empty()
+        && input.paired_cost_comparison.is_none()
+    {
+        return Err(RunError::NoScoredTracks);
+    }
+
+    Ok(task_ids)
+}
+
+/// Parse, validate, score and produce a deterministic report/receipt from exact
+/// submission JSON bytes. No network or candidate execution is performed.
+pub fn evaluate_run(input_bytes: &[u8]) -> Result<ScoreArtifact, RunError> {
+    let input: RerBenchRunInput = serde_json::from_slice(input_bytes)
+        .map_err(|error| RunError::InvalidJson(error.to_string()))?;
+    let task_ids = validate_input(&input)?;
+
+    let relation = if input.relation_observations.is_empty() {
+        None
+    } else {
+        let mut matrix = RelationConfusionMatrix::default();
+        for observation in &input.relation_observations {
+            matrix.record(observation.expected, observation.predicted)?;
+        }
+        let mut per_class = BTreeMap::new();
+        for relation in EVALUATED_RELATIONS {
+            per_class.insert(relation, matrix.class_score(relation)?);
+        }
+        Some(RelationTrackReport {
+            observation_count: matrix.total,
+            macro_f1: matrix.macro_f1(),
+            false_support_promotions: matrix.false_support_promotions()?,
+            unsupported_promotions: matrix.unsupported_promotions()?,
+            coverage: matrix.coverage(),
+            selective_risk: matrix.selective_risk(),
+            confusion_matrix: matrix,
+            per_class,
+        })
+    };
+
+    let lineage = if input.lineage_observations.is_empty() {
+        None
+    } else {
+        let mut scorecard = LineageIndependenceScorecard::default();
+        for observation in &input.lineage_observations {
+            scorecard.record_case(
+                observation.case_id.clone(),
+                observation.gold_status,
+                observation.candidate_claimed_independent,
+            )?;
+        }
+        scorecard.validate()?;
+        Some(LineageTrackReport {
+            precision: scorecard.precision(),
+            recall: scorecard.recall(),
+            false_independence_rate: scorecard.false_independence_rate(),
+            unknown_promotion_rate: scorecard.unknown_promotion_rate(),
+            scorecard,
+        })
+    };
+
+    let evidence_order = if input.evidence_order_observations.is_empty() {
+        None
+    } else {
+        let mut audit = PerturbationRobustness::default();
+        for observation in &input.evidence_order_observations {
+            audit.record_pair(
+                observation.pair_id.clone(),
+                observation.baseline,
+                observation.perturbed,
+            )?;
+        }
+        audit.validate()?;
+        Some(EvidenceOrderTrackReport {
+            flip_rate: audit.flip_rate(),
+            audit,
+        })
+    };
+
+    let oracle_evidence = if input.oracle_evidence_tasks.is_empty() {
+        None
+    } else {
+        let mut decomposition = OracleEvidenceDecomposition::default();
+        for task in &input.oracle_evidence_tasks {
+            decomposition.record_task(task.clone())?;
+        }
+        decomposition.validate()?;
+        Some(OracleEvidenceTrackReport {
+            evidence_precision: decomposition.evidence_precision(),
+            evidence_recall: decomposition.evidence_recall(),
+            retrieved_relation_accuracy: decomposition.retrieved_relation_accuracy(),
+            oracle_relation_accuracy: decomposition.oracle_relation_accuracy(),
+            oracle_accuracy_gain: decomposition.oracle_accuracy_gain(),
+            decomposition,
+        })
+    };
+
+    let mut corrections = BTreeMap::new();
+    for observation in &input.correction_observations {
+        let expected = ExpectedImpact {
+            must_invalidate: observation.must_invalidate.clone(),
+            must_preserve: observation.must_preserve.clone(),
+        };
+        let score = score_correction_impact(&expected, &observation.observed_invalidated)?;
+        corrections.insert(observation.case_id.clone(), score);
+    }
+
+    let cost_efficiency = input.paired_cost_comparison.map(|comparison| {
+        CostEfficiencyTrackReport {
+            baseline_cost_per_verified_correct: comparison
+                .baseline_cost_per_verified_correct(),
+            candidate_cost_per_verified_correct: comparison
+                .candidate_cost_per_verified_correct(),
+            savings_fraction: comparison.savings_fraction(),
+            candidate_quality_noninferior: comparison.candidate_quality_noninferior(),
+            qualifies_for_25pct_saving: comparison.qualifies_for_25pct_saving(),
+            comparison,
+        }
+    });
+
+    let report = RunScoreReport {
+        schema_version: SCORE_SCHEMA_VERSION.to_owned(),
+        run_id: input.run_id,
+        candidate: input.candidate,
+        input_sha256: sha256_hex(input_bytes),
+        dataset_manifest_sha256: input.dataset_manifest_sha256,
+        budget_profile_sha256: input.candidate.budget_profile_sha256.clone(),
+        task_count: task_ids.len() as u64,
+        relation,
+        lineage,
+        evidence_order,
+        oracle_evidence,
+        corrections,
+        cost_efficiency,
+    };
+    let report_bytes = serde_json::to_vec(&report)
+        .map_err(|error| RunError::InvalidJson(error.to_string()))?;
+
+    Ok(ScoreArtifact {
+        schema_version: SCORE_SCHEMA_VERSION.to_owned(),
+        report_sha256: sha256_hex(&report_bytes),
+        report,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn example_input() -> RerBenchRunInput {
+        let task_ids = vec!["task-1".to_owned(), "task-2".to_owned()];
+        let dataset_manifest = serde_json::json!({
+            "dataset_id": "synthetic-rer-fixture",
+            "version": "0.1",
+            "split": "public-synthetic",
+            "task_ids": task_ids
+        });
+        let budget_profile = serde_json::json!({
+            "max_wall_time_ms": 10_000,
+            "max_tool_calls": 8,
+            "max_tokens": 16_000,
+            "max_cost_microusd": 500_000
+        });
+        let dataset_manifest_sha256 = digest_json(&dataset_manifest).unwrap();
+        let budget_profile_sha256 = digest_json(&budget_profile).unwrap();
+
+        RerBenchRunInput {
+            schema_version: RUN_SCHEMA_VERSION.to_owned(),
+            run_id: "run-synthetic-001".to_owned(),
+            candidate: CandidateDescriptor {
+                candidate_id: "candidate-test".to_owned(),
+                agent_version: "0.1-test".to_owned(),
+                model_id: "model-fixture".to_owned(),
+                model_version: "model-fixture-1".to_owned(),
+                harness_version: "rer-harness-0.1".to_owned(),
+                agent_commit_sha: None,
+                budget_profile,
+                budget_profile_sha256,
+            },
+            dataset_manifest,
+            dataset_manifest_sha256,
+            task_ids: vec!["task-1".to_owned(), "task-2".to_owned()],
+            relation_observations: vec![
+                RelationObservation {
+                    case_id: "rel-1".to_owned(),
+                    task_id: "task-1".to_owned(),
+                    expected: ClaimRelationState::Supports,
+                    predicted: ClaimRelationState::Supports,
+                },
+                RelationObservation {
+                    case_id: "rel-2".to_owned(),
+                    task_id: "task-2".to_owned(),
+                    expected: ClaimRelationState::Unclassified,
+                    predicted: ClaimRelationState::Supports,
+                },
+            ],
+            lineage_observations: vec![LineageObservation {
+                case_id: "lin-1".to_owned(),
+                task_id: "task-1".to_owned(),
+                gold_status: GoldLineageStatus::Unknown,
+                candidate_claimed_independent: true,
+            }],
+            evidence_order_observations: vec![EvidenceOrderObservation {
+                pair_id: "order-1".to_owned(),
+                task_id: "task-2".to_owned(),
+                baseline: ClaimRelationState::Supports,
+                perturbed: ClaimRelationState::Refutes,
+            }],
+            oracle_evidence_tasks: vec![OracleEvidenceTask {
+                task_id: "task-1".to_owned(),
+                gold_evidence_ids: BTreeSet::from(["source-a".to_owned()]),
+                retrieved_evidence_ids: BTreeSet::from(["source-a".to_owned()]),
+                expected_relation: ClaimRelationState::Supports,
+                retrieved_relation: ClaimRelationState::Supports,
+                oracle_relation: ClaimRelationState::Supports,
+            }],
+            correction_observations: vec![CorrectionObservation {
+                case_id: "corr-1".to_owned(),
+                task_id: "task-2".to_owned(),
+                must_invalidate: BTreeSet::from(["claim-a".to_owned()]),
+                must_preserve: BTreeSet::from(["claim-b".to_owned()]),
+                observed_invalidated: BTreeSet::from(["claim-a".to_owned()]),
+            }],
+            paired_cost_comparison: None,
+        }
+    }
+
+    #[test]
+    fn scoring_emits_deterministic_machine_readable_receipt() {
+        let input = serde_json::to_vec(&example_input()).unwrap();
+        let first = evaluate_run(&input).unwrap();
+        let second = evaluate_run(&input).unwrap();
+        assert_eq!(first, second);
+        assert_eq!(first.report.input_sha256, sha256_hex(&input));
+        let report_bytes = serde_json::to_vec(&first.report).unwrap();
+        assert_eq!(first.report_sha256, sha256_hex(&report_bytes));
+        assert_eq!(
+            first.report.relation.as_ref().unwrap().false_support_promotions,
+            1
+        );
+        assert_eq!(
+            first
+                .report
+                .lineage
+                .as_ref()
+                .unwrap()
+                .unknown_promotion_rate,
+            Some(1.0)
+        );
+        assert_eq!(
+            first.report.evidence_order.as_ref().unwrap().flip_rate,
+            Some(1.0)
+        );
+        assert!(
+            first
+                .report
+                .corrections
+                .get("corr-1")
+                .unwrap()
+                .exact
+        );
+    }
+
+    #[test]
+    fn dataset_manifest_and_budget_profile_hashes_are_recomputed() {
+        let mut input = example_input();
+        input.dataset_manifest_sha256 = "0".repeat(64);
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::DatasetManifestMismatch)
+        );
+
+        let mut input = example_input();
+        input.candidate.budget_profile_sha256 = "0".repeat(64);
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::BudgetManifestMismatch)
+        );
+    }
+
+    #[test]
+    fn task_ids_must_be_unique_and_match_the_frozen_manifest() {
+        let mut input = example_input();
+        input.task_ids.push("task-1".to_owned());
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::DuplicateTaskId));
+
+        let mut input = example_input();
+        input.task_ids[1] = "task-other".to_owned();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::DatasetManifestMismatch));
+    }
+
+    #[test]
+    fn observations_cannot_reference_tasks_outside_the_frozen_dataset() {
+        let mut input = example_input();
+        input.relation_observations[0].task_id = "task-outside".to_owned();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::UnknownTaskId));
+    }
+
+    #[test]
+    fn unknown_json_fields_are_rejected() {
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["unexpected"] = Value::Bool(true);
+        let bytes = serde_json::to_vec(&value).unwrap();
+        assert!(matches!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidJson(_))
+        ));
+    }
+}
