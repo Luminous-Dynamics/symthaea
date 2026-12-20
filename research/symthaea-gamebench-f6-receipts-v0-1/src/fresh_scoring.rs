@@ -9,10 +9,12 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{
-    Action, CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput,
-    CandidateTaskOntology, HiddenAction, HiddenMechanicsGame, InteractiveCandidate, SwitchEffect,
-    TerminalStatus,
+    Action, CandidateEpistemicClaim, CandidateTaskOntology, HiddenAction, HiddenMechanicsGame,
+    InteractiveCandidate, SwitchEffect, TerminalStatus,
 };
+
+#[cfg(test)]
+use symthaea_gamebench::{CandidateDecision, CandidateFeedback, CandidateInput};
 use symthaea_gamebench_transition_bridge::{
     ActionEquivalence, CandidateClaim, CausalTwinManifest, CausalTwinScore,
     ProtocolError as BridgeProtocolError, TransitionReceipt, TwinWorld, score_candidate_claim,
@@ -461,7 +463,7 @@ pub fn evaluate_f6_fresh_task(
         .ok_or_else(|| F6FreshScoreError::UnknownItem(item_id.to_owned()))?;
     let sealed_truth = audited_batch
         .truth(item_id)
-        .ok_or_else(|| F6FreshScoreError::TaskOracleMismatch)?;
+        .ok_or(F6FreshScoreError::TaskOracleMismatch)?;
     if task.item_id != sealed_truth.item_id
         || sealed_truth.selected_hidden_effect == sealed_truth.counterfactual_twin_effect
     {
