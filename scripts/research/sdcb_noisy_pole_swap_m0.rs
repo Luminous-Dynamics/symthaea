@@ -193,15 +193,12 @@ fn monotone_lrt(n: usize, p0_twentieths: u128, p1_twentieths: u128) -> TestResul
         let remaining = size_numerator
             .checked_sub(null_tail)
             .expect("size budget was exceeded");
-        if null[k] <= remaining {
+        if null[k] < remaining {
             null_tail += null[k];
             alternative_tail += alternative[k];
-            if null_tail == size_numerator {
-                boundary = Some(k);
-                randomization = Rational::one();
-                break;
-            }
         } else {
+            // Keep the boundary mass out of the strict tail. It is added
+            // exactly once below through the boundary randomization.
             boundary = Some(k);
             randomization = Rational::new(remaining, null[k]);
             break;
