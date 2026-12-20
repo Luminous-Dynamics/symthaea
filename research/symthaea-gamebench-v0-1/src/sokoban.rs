@@ -387,7 +387,9 @@ mod tests {
         )
         .expect("valid blocked-push fixture");
         let mut game = SokobanGame::new(spec);
-        let transition = game.step(Action::East).expect("blocked push still consumes action");
+        let transition = game
+            .step(Action::East)
+            .expect("blocked push still consumes action");
         assert!(!transition.player_moved);
         assert!(!transition.crate_pushed);
         assert_eq!(transition.state.player, Position::new(2, 1));
