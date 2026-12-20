@@ -41,9 +41,9 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 - Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
 - Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
 - A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned. The frozen manifest includes gold artifact digests; integrity observations carry only case/task/layer IDs and hex-encoded submitted bytes.
-- Candidate and optional baseline runs identify agent/model/harness versions and the full resource-budget profile. A paired cost comparison requires explicit baseline identity and matching SHA-256 commitments to the exact same budget-profile object.
+- Candidate runs identify the agent/model/harness and its resource-budget profile. Paired baseline/cost totals and verified-correct task IDs are not accepted from candidate JSON; they require a separately trusted evaluator-side receipt.
 - Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
-- The CLI reads local JSON only; it does not execute an agent or access the network.
+- The CLI reads local JSON only; it does not execute an agent, access the network, or certify cost/performance claims.
 - A complete synthetic input covering the scorer tracks is provided at `examples/rer-bench-run-synthetic-v0.1.json`; its data and budget commitments are verified by the Rust test suite.
 
 Example:
