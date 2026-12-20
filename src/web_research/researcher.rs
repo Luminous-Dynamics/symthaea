@@ -2187,6 +2187,39 @@ mod tests {
         let source_a = source_extraction_record(&candidate_a, &receipt_a, &extraction);
         let source_b = source_extraction_record(&candidate_b, &receipt_b, &extraction);
 
+        source_a.validate_against_receipt(&receipt_a).unwrap();
+        source_b.validate_against_receipt(&receipt_b).unwrap();
+
+        let mut wrong_receipt = receipt_a.clone();
+        wrong_receipt.attempt_id = "different-attempt".to_string();
+        assert_eq!(
+            source_a.validate_against_receipt(&wrong_receipt),
+            Err(super::types::SourceExtractionValidationError::ReceiptIdentityMismatch)
+        );
+
+        let mut missing_raw_digest = receipt_a.clone();
+        missing_raw_digest.content_sha256 = None;
+        let mut record_without_raw_digest = source_a.clone();
+        record_without_raw_digest.raw_response_sha256 = None;
+        assert_eq!(
+            record_without_raw_digest.validate_against_receipt(&missing_raw_digest),
+            Err(super::types::SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)
+        );
+
+        let mut changed_body = source_a.clone();
+        changed_body.normalized_body_text.push('!');
+        assert_eq!(
+            changed_body.validate_against_receipt(&receipt_a),
+            Err(super::types::SourceExtractionValidationError::NormalizedBodyDigestMismatch)
+        );
+
+        let mut changed_span = source_a.clone();
+        changed_span.claim_spans[0].byte_end += 1;
+        assert_eq!(
+            changed_span.validate_against_receipt(&receipt_a),
+            Err(super::types::SourceExtractionValidationError::InvalidClaimSpan)
+        );
+
         assert_ne!(source_a.source_record_id, source_b.source_record_id);
         assert_ne!(
             source_a.acquisition_attempt_id,
