@@ -152,20 +152,36 @@ def classify_panel(panel):
             "do not duplicate an ensemble record once per performer as independent observations",
         ]
         profile = "descriptive-only until an ensemble/set-membership estimand is preregistered and qualified"
-    elif any(len(works) > 1 for works in performer_works.values()):
-        design = "CrossedWorkPerformer"
-        reasons = [
-            "at least one pseudonymous performer locator appears in multiple source works",
-            "source-work-only resampling does not represent both declared dependence axes",
-        ]
-        profile = "crossed work-performer research profile only; no confirmatory population interval from this classifier"
-    elif any(len(works) > 1 for works in session_works.values()):
-        design = "CrossedAdditionalSessionAxis"
-        reasons = [
-            "at least one recording session locator spans multiple source works",
-            "a work-performer two-way profile does not account for the additional shared session axis",
-        ]
-        profile = "descriptive-only pending an explicit multiway work-performer-session design"
+    else:
+        performer_crossed = any(
+            len(works) > 1 for works in performer_works.values()
+        )
+        session_crossed = any(
+            len(works) > 1 for works in session_works.values()
+        )
+        if performer_crossed and session_crossed:
+            design = "CrossedWorkPerformerAndSession"
+            reasons = [
+                "at least one performer locator appears in multiple source works",
+                "at least one session locator spans multiple source works",
+                "the declared panel has more than two shared dependence axes",
+            ]
+            profile = "descriptive-only pending an explicit work-performer-session multiway profile"
+        elif performer_crossed:
+            design = "CrossedWorkPerformer"
+            reasons = [
+                "at least one pseudonymous performer locator appears in multiple source works",
+                "source-work-only resampling does not represent both declared dependence axes",
+            ]
+            profile = "crossed work-performer research profile only; no confirmatory population interval from this classifier"
+        elif session_crossed:
+            design = "CrossedAdditionalSessionAxis"
+            reasons = [
+                "at least one recording session locator spans multiple source works",
+                "a work-performer two-way profile does not account for the additional shared session axis",
+            ]
+            profile = "descriptive-only pending an explicit multiway work-performer-session design"
+        else:
     else:
         repeated_nested_sessions = False
         for session, cells in session_cells.items():
