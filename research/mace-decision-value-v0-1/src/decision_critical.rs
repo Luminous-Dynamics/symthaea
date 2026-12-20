@@ -775,12 +775,10 @@ pub fn analyze_decision_critical_v1(
                 &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 301),
             ),
-            ),
             l2_single_trajectory_accuracy: hierarchical_metric(
                 &cluster_l2_single,
                 &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 401),
-            ),
             ),
             mean_cost_per_trajectory_micros: hierarchical_metric(
                 &cluster_cost,
