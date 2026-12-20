@@ -828,6 +828,22 @@ mod tests {
         assert!(cost.qualifies_for_25pct_saving);
         assert_eq!(cost.savings_fraction, Some(0.25));
 
+        let mut missing_baseline = input.clone();
+        missing_baseline.paired_baseline = None;
+        let bytes = serde_json::to_vec(&missing_baseline).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::MissingBaselineDescriptor)
+        );
+
+        let mut unexpected_baseline = input.clone();
+        unexpected_baseline.paired_cost_comparison = None;
+        let bytes = serde_json::to_vec(&unexpected_baseline).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::UnexpectedBaselineDescriptor)
+        );
+
         let mut mismatched = input;
         let other_budget_hash = "a".repeat(64);
         let cost = mismatched.paired_cost_comparison.as_mut().unwrap();
@@ -905,6 +921,10 @@ mod tests {
         );
         assert_eq!(
             schema["properties"]["candidate"]["$ref"],
+            "#/$defs/candidate"
+        );
+        assert_eq!(
+            schema["properties"]["paired_baseline"]["oneOf"][1]["$ref"],
             "#/$defs/candidate"
         );
     }
