@@ -95,13 +95,11 @@ def enumerate_safe_modes(
     parsed = validate_model(model)
     agents = list(parsed["agents"])
     catalogs = parsed["catalogs"]
-    subsets = {agent: nonempty_subsets(catalogs[agent]) for agent in agents}
-    candidate_count = 1
-    for agent in agents:
-        candidate_count *= len(subsets[agent])
-
     require(isinstance(candidate_cap, int) and not isinstance(candidate_cap, bool) and candidate_cap > 0,
             "candidate_cap_invalid")
+    candidate_count = 1
+    for agent in agents:
+        candidate_count *= (1 << len(catalogs[agent])) - 1
     if candidate_count > candidate_cap:
         return {
             "search_status": "UNKNOWN_MODE_ENUMERATION",
@@ -112,6 +110,8 @@ def enumerate_safe_modes(
             "cache_entry_count": 0,
         }
 
+    # Materialize subsets only after the bound proves enumeration is tractable.
+    subsets = {agent: nonempty_subsets(catalogs[agent]) for agent in agents}
     oracle = SafetyOracle(model)
     safe_modes = []
     unsafe_count = 0
