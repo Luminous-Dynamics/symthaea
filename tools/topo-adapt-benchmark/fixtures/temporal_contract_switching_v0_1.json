@@ -1,0 +1,19 @@
+{
+  "model": {
+    "schema_version": "topo_adapt_temporal_contract_switching_v0_1",
+    "description": "Finite-state synthetic shared-capacity resource with rotating-priority temporal contracts.",
+    "agents": ["A", "B", "C"],
+    "resource_capacity": 1,
+    "actions": ["wait", "enter", "hold", "exit"],
+    "contracts": [
+      {"contract_id": "ABC", "priority_order": ["A", "B", "C"]},
+      {"contract_id": "BCA", "priority_order": ["B", "C", "A"]},
+      {"contract_id": "CAB", "priority_order": ["C", "A", "B"]}
+    ],
+    "state_semantics": {
+      "free": "The cursor agent may enter; all other agents must wait.",
+      "occupied": "Only the holder may hold or exit; all other agents must wait.",
+      "rotation": "After exit, the cursor advances to the next agent in the selected contract order."
+    }
+  }
+}

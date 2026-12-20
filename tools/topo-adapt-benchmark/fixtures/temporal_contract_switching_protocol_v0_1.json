@@ -1,0 +1,41 @@
+{
+  "schema_version": "topo_adapt_temporal_contract_switching_protocol_v0_1",
+  "model_binding": {
+    "model_sha256": "6a7105054c75d1cd904747b16ab589963961bf6656478507c4c24d394227223a"
+  },
+  "protocol": {
+    "epoch": 1,
+    "max_events_per_transaction": 1000
+  },
+  "limits": {
+    "max_events_per_transaction": 1000
+  },
+  "expected": {
+    "agent_count": 3,
+    "contract_count": 3,
+    "directed_contract_transitions": 6,
+    "reachable_contract_states_per_transition": 6,
+    "stateful_transactions": 36,
+    "naive_direct_update_schedule_count": 216,
+    "naive_direct_update_safe_schedule_count": 162,
+    "naive_direct_update_unsafe_schedule_count": 54,
+    "bridge_install_order_schedule_count": 432,
+    "bridge_intermediate_prefixes_checked": 1296,
+    "bridge_unsafe_prefixes": 0,
+    "protocol_control_events": 432,
+    "protocol_event_prefixes_checked": 432,
+    "protocol_unsafe_prefixes": 0,
+    "maximum_events_per_transaction": 12,
+    "ack_loss_trials": 216,
+    "ack_loss_recovered": 216,
+    "ack_loss_recovery_control_events": 2808,
+    "ack_loss_extra_control_events": 216,
+    "restart_prefix_participant_trials": 1188,
+    "restart_recovered": 1188,
+    "restart_recovery_control_events": 19872,
+    "maximum_restart_recovery_control_events": 19,
+    "temporal_liveness_checks": 9,
+    "temporal_liveness_failures": 0,
+    "messages_per_transaction": 12
+  }
+}
