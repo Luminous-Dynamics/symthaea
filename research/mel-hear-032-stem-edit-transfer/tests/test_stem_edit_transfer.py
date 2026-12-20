@@ -209,6 +209,18 @@ class MelHear032Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contract digest mismatch"):
             audit_sidecar(self.sidecar, self.root)
 
+    def test_engine_configuration_digest_must_bind_operation(self) -> None:
+        self.sidecar["edit_engine"]["configuration_sha256"] = "f" * 64
+        reseal(self.sidecar)
+        with self.assertRaisesRegex(ValueError, "edit engine configuration"):
+            audit_sidecar(self.sidecar, self.root)
+
+    def test_query_identifiability_declaration_must_match_parent_reference(self) -> None:
+        self.sidecar["query_identifiability"] = "non_identified_in_declared_fixture"
+        reseal(self.sidecar)
+        with self.assertRaisesRegex(ValueError, "query-identifiability state"):
+            audit_sidecar(self.sidecar, self.root)
+
     def test_report_never_claims_real_model_or_human_validation(self) -> None:
         report = audit_sidecar(self.sidecar, self.root)
         self.assertEqual(report["claim_boundary"].split(";")[0], "synthetic contract fixture only")
