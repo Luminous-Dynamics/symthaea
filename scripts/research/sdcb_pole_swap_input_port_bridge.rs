@@ -41,27 +41,38 @@ fn resource(query_units: u32, experiment_units: u32, measurement_units: u32) -> 
 }
 
 pub fn pole_swap_port_episode(port: InjectionPort) -> PortEpisode {
-    let a_fast_process =
+    let a_fast_upstream =
         Matrix::new(vec![vec![0.5, 0.0], vec![0.75, 0.25]]).expect("fixed matrix is valid");
-    let a_slow_process =
+    let a_slow_upstream =
         Matrix::new(vec![vec![0.25, 0.0], vec![0.5, 0.5]]).expect("fixed matrix is valid");
+    // The inlet port disconnects the unknown process output from the sensor.
+    // The process state still evolves, but it cannot drive the measured state.
+    let a_fast_sensor_inlet =
+        Matrix::new(vec![vec![0.5, 0.0], vec![0.0, 0.25]]).expect("fixed matrix is valid");
+    let a_slow_sensor_inlet =
+        Matrix::new(vec![vec![0.25, 0.0], vec![0.0, 0.5]]).expect("fixed matrix is valid");
     let output_sensor =
         Matrix::new(vec![vec![0.0, 1.0]]).expect("fixed output sensor is valid");
 
-    let (b_fast_process, b_slow_process, episode_id, probe_id) = match port {
-        InjectionPort::UpstreamMeasurand => (
-            vec![0.5, 0.0],
-            vec![0.75, 0.0],
-            "pole-swap-upstream-v1",
-            "upstream-test-pulse",
-        ),
-        InjectionPort::SensorInletCalibration => (
-            vec![0.0, 0.75],
-            vec![0.0, 0.5],
-            "pole-swap-sensor-inlet-v1",
-            "sensor-inlet-step",
-        ),
-    };
+    let (a_fast_process, a_slow_process, b_fast_process, b_slow_process, episode_id, probe_id) =
+        match port {
+            InjectionPort::UpstreamMeasurand => (
+                a_fast_upstream,
+                a_slow_upstream,
+                vec![0.5, 0.0],
+                vec![0.75, 0.0],
+                "pole-swap-upstream-v1",
+                "upstream-test-pulse",
+            ),
+            InjectionPort::SensorInletCalibration => (
+                a_fast_sensor_inlet,
+                a_slow_sensor_inlet,
+                vec![0.0, 0.75],
+                vec![0.0, 0.5],
+                "pole-swap-sensor-inlet-v1",
+                "sensor-inlet-step",
+            ),
+        };
 
     let hypotheses = vec![
         LinearHypothesis {
@@ -228,6 +239,26 @@ mod tests {
 
         assert_eq!(fast, vec![0.0, 0.75, 0.1875, 0.046875]);
         assert_eq!(slow, vec![0.0, 0.5, 0.25, 0.125]);
+        // An arbitrary nonzero process state must not leak through the
+        // calibration-port model; the sensor response depends only on d.
+        let nonzero_process_fast = active::predict_trace(
+            &episode.hypotheses[0],
+            &[1.0, 0.0],
+            inlet_probe.sensor_index,
+            &inlet_probe.input_sequence,
+        )
+        .unwrap();
+        let nonzero_process_slow = active::predict_trace(
+            &episode.hypotheses[1],
+            &[1.0, 0.0],
+            inlet_probe.sensor_index,
+            &inlet_probe.input_sequence,
+        )
+        .unwrap();
+        assert_eq!(nonzero_process_fast, fast);
+        assert_eq!(nonzero_process_slow, slow);
+        assert_eq!(active::observability_rank(&episode.hypotheses[0], 0).unwrap(), 1);
+        assert_eq!(active::observability_rank(&episode.hypotheses[1], 0).unwrap(), 1);
         assert_eq!(
             active::minimum_pairwise_margin(episode, inlet_probe).unwrap(),
             7.0 / 32.0

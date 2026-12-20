@@ -18,11 +18,16 @@ def matvec(matrix: list[list[Fraction]], vector: list[Fraction]) -> list[Fractio
     return [sum((entry * value for entry, value in zip(row, vector)), Fraction(0)) for row in matrix]
 
 
-def trace(world: dict[str, Any], port: str, inputs: list[Fraction]) -> list[Fraction]:
-    matrix = [[rational(value) for value in row] for row in world["A"]]
+def trace(
+    world: dict[str, Any],
+    port: str,
+    inputs: list[Fraction],
+    initial_state: list[Fraction] | None = None,
+) -> list[Fraction]:
+    matrix = [[rational(value) for value in row] for row in world[f"A_{port}"]]
     control = [rational(value) for value in world[f"B_{port}"]]
     output = [rational(value) for value in world["C"]]
-    state = [Fraction(0) for _ in control]
+    state = list(initial_state) if initial_state is not None else [Fraction(0) for _ in control]
     values = [sum((c * x for c, x in zip(output, state)), Fraction(0))]
     for input_value in inputs:
         next_state = matvec(matrix, state)
@@ -58,8 +63,8 @@ def rank(matrix: list[list[Fraction]]) -> int:
     return pivot_row
 
 
-def observability_rank(world: dict[str, Any]) -> int:
-    a = [[rational(value) for value in row] for row in world["A"]]
+def observability_rank(world: dict[str, Any], port: str = "upstream") -> int:
+    a = [[rational(value) for value in row] for row in world[f"A_{port}"]]
     c = [rational(value) for value in world["C"]]
     ca = [
         sum((c[k] * a[k][column] for k in range(len(c))), Fraction(0))
@@ -82,8 +87,10 @@ def verify(path: Path) -> dict[str, Any]:
         a = rational(world["process_retention"])
         d = rational(world["sensor_retention"])
         coefficients.append(((1 - a) * (1 - d), a + d, a * d))
-        if observability_rank(world) != 2:
-            raise AssertionError(f"expected full state observability for {world['id']}")
+        if observability_rank(world, "upstream") != 2:
+            raise AssertionError(f"expected upstream full state observability for {world['id']}")
+        if observability_rank(world, "sensor_inlet") != 1:
+            raise AssertionError(f"expected sensor-only rank one at inlet for {world['id']}")
     if coefficients[0] != coefficients[1]:
         raise AssertionError("upstream transfer-function coefficients differ")
     if coefficients[0] != (Fraction(3, 8), Fraction(3, 4), Fraction(1, 8)):
@@ -103,6 +110,11 @@ def verify(path: Path) -> dict[str, Any]:
         raise AssertionError("upstream impulse known answer mismatch")
     if inlet != expected_inlet:
         raise AssertionError("sensor-inlet step known answer mismatch")
+    for world, expected in zip(worlds, expected_inlet):
+        # Nonzero hidden process state must not leak into sensor-inlet observations.
+        nonzero_process = trace(world, "sensor_inlet", impulse, [Fraction(1), Fraction(0)])
+        if nonzero_process != expected:
+            raise AssertionError("sensor-inlet port did not isolate the process state")
 
     upstream_separation = max(abs(x - y) for x, y in zip(*upstream))
     inlet_separation = max(abs(x - y) for x, y in zip(*inlet))
@@ -179,7 +191,8 @@ def verify(path: Path) -> dict[str, Any]:
             "numerator": str(coefficients[0][0]),
             "denominator": ["1", f"-{coefficients[0][1]}", str(coefficients[0][2])],
         },
-        "observability_rank_each_world": 2,
+        "upstream_observability_rank_each_world": 2,
+        "sensor_inlet_observability_rank_each_world": 1,
         "upstream_impulse": [str(x) for x in upstream[0]],
         "sensor_inlet_step_world_a": [str(x) for x in inlet[0]],
         "sensor_inlet_step_world_b": [str(x) for x in inlet[1]],

@@ -51,9 +51,18 @@ H_{\mathrm{up}}(q)=
 
 The expression is invariant under exchanging \(a\) and \(d\). Thus no upstream command waveform, however rich, can identify which pole belongs to the process and which belongs to the sensor in this declared model.
 
-The two-state realizations are nevertheless individually observable from the output: each has observability rank 2. This is the intended negative control: **state observability is not parameter or mechanism identifiability**.
+The two-state upstream realizations are individually observable from the output: each has observability rank 2. This is the intended negative control: **state observability is not parameter or mechanism identifiability**. Under the inlet-only experiment the process state is deliberately disconnected, so the two-state observability rank falls to 1; the calibration experiment is meant to identify the sensor response, not recover the isolated process state.
 
-For the sensor-inlet calibration port, the process state is not driven and
+For the sensor-inlet calibration port, the process-to-sensor coupling is removed. Its matrix is block diagonal:
+
+\[
+A_{\mathrm{inlet}}=\begin{bmatrix}a&0\\0&d\end{bmatrix},
+\qquad
+B_{\mathrm{inlet}}=\begin{bmatrix}0\\1-d\end{bmatrix},
+\qquad C=\begin{bmatrix}0&1\end{bmatrix}.
+\]
+
+The process state may still evolve autonomously, but it cannot influence the sensor output. In particular, the sensor-inlet trace is invariant to a nonzero initial process state. The sensor dynamics are
 
 \[
 z_{k+1}=d z_k+(1-d)v_k,
@@ -100,7 +109,7 @@ The eight new Rust tests cover:
 1. 128 bounded dyadic upstream input sequences with exactly matching output traces after pole swap;
 2. full state observability in both worlds despite upstream non-identification;
 3. both worlds remaining compatible under bounded-noise upstream receipts across 128 world/seed cases;
-4. exact sensor-inlet traces and the 7/32 robust separation margin;
+4. exact sensor-inlet traces and the 7/32 robust separation margin, including a nonzero initial process-state control that must not leak through the inlet port;
 5. correct unique model recovery across 256 sensor-inlet world/seed cases;
 6. componentwise measurement-budget enforcement and abstention;
 7. rejection of a receipt rebound between input-port campaigns;

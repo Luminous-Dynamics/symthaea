@@ -162,7 +162,9 @@
     ],
     "sensor_inlet_candidate_set_world_b": [
       "physical-slow-sensor-fast"
-    ]
+    ],
+    "observability_rank_inlet_world_a": 1,
+    "observability_rank_inlet_world_b": 1
   },
   "claim_limits": [
     "No physical sensor or calibration data are included.",
