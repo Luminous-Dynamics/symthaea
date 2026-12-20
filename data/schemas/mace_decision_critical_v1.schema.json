@@ -431,7 +431,9 @@
         "contrasts_vs_dc_ledger",
         "hard_gate_violation_count",
         "hard_gates_passed",
-        "canonical_sha256"
+        "canonical_sha256",
+        "confirmatory_min_roots_per_family_floor",
+        "observed_min_roots_per_family"
       ],
       "properties": {
         "schema_version": {
@@ -524,6 +526,14 @@
         },
         "canonical_sha256": {
           "$ref": "#/$defs/digest"
+        },
+        "confirmatory_min_roots_per_family_floor": {
+          "type": "integer",
+          "minimum": 6
+        },
+        "observed_min_roots_per_family": {
+          "type": "integer",
+          "minimum": 1
         }
       }
     }
