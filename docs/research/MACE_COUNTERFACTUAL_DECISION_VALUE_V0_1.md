@@ -94,7 +94,7 @@ The paired evaluator fails closed when:
 - task/seed pair manifests are incomplete;
 - execution-order assignment is duplicated or missing.
 
-The report bootstraps task clusters, with pair IDs and seeds nested. Repeated trajectory variants, arms or seeds do not inflate the count of independent tasks.
+The inferential hierarchy is task family → content-addressed task root → counterfactual pair and seed. Per-root metrics average all pairs and seeds; point estimates macro-average roots within a family, then weight families equally. Confidence intervals resample families and then task roots within each sampled family (2,000 replicates). Counterfactual variants, arms, pairs and seeds do not inflate the independent root count.
 
 ## 4. External benchmarks and current frontier
 
