@@ -122,9 +122,6 @@ in
     iw
     wirelesstools
 
-    # QR code display on console
-    qrencode
-
     # System tools
     htop
     vim
@@ -144,11 +141,12 @@ in
     ║                                                                ║
     ║   NixForHumanity — NixOS Installer                             ║
     ║                                                                ║
-    ║   Scan the QR code below with your phone, or open:             ║
-    ║     https://install.nixforhumanity.org                        ║
+    ║   Browser pairing is temporarily disabled.                    ║
+    ║   No trusted public installer page is configured yet.         ║
+    ║   Do not scan or use QR codes from former domains.             ║
     ║                                                                ║
-    ║   Password: see console output (random each boot)              ║
-    ║   No other tools needed.                                       ║
+    ║   Local relay details are shown below.                         ║
+    ║   Password is random each boot.                                ║
     ║                                                                ║
     ╚══════════════════════════════════════════════════════════════════╝
 
@@ -174,24 +172,20 @@ in
         IP="$(${pkgs.iproute2}/bin/ip -4 route get 1 2>/dev/null | ${pkgs.gawk}/bin/awk '{print $7}' | ${pkgs.coreutils}/bin/head -1)"
         TOKEN="$(${pkgs.coreutils}/bin/cat /run/sovereign/token 2>/dev/null || echo 'TOKEN_UNAVAILABLE')"
         ROOT_PASS="$(${pkgs.coreutils}/bin/cat /run/sovereign/root-password 2>/dev/null || echo 'PASS_UNAVAILABLE')"
-        URL="https://install.nixforhumanity.org/?target=''${IP}&token=''${TOKEN}"
-
-        # Generate a short pairing code from the IP (deterministic, memorable)
-        CODE=$(echo "$IP" | ${pkgs.coreutils}/bin/md5sum | ${pkgs.coreutils}/bin/tr -dc 'A-Z0-9' | ${pkgs.coreutils}/bin/head -c 6)
+        # Public browser pairing is intentionally disabled until a verified
+        # installer frontend is deployed on a domain controlled by Luminous
+        # Dynamics and its token handoff is redesigned to avoid URL leakage.
 
         echo ""
         echo "════════════════════════════════════════════════════"
         echo "  NixForHumanity ready!"
         echo ""
-        echo "  Scan this QR code with your phone:"
-        echo ""
-        ${pkgs.qrencode}/bin/qrencode -t ANSIUTF8 "$URL" 2>/dev/null || echo "  (qrencode not available)"
-        echo ""
-        echo "  Or open: https://install.nixforhumanity.org"
-        echo "  Target:  $IP"
-        echo "  Token:   $TOKEN"
-        echo "  Code:    $CODE"
-        echo "  Root pw: $ROOT_PASS"
+        echo "  Public browser pairing: DISABLED"
+        echo "  No controlled installer portal is configured."
+        echo "  Local relay: ws://$IP:8094"
+        echo "  Relay token (local console only): $TOKEN"
+        echo "  Root password (local console only): $ROOT_PASS"
+        echo "  Do not share these values with untrusted pages or devices."
         echo "  mDNS:    sovereign-inoculation.local"
         echo "════════════════════════════════════════════════════"
         echo ""
