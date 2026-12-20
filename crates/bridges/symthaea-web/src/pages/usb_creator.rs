@@ -416,8 +416,8 @@ pub fn UsbCreatorPage() -> impl IntoView {
                                     <p>"1. Remove the USB drive"</p>
                                     <p>"2. Plug it into the computer you want to install NixOS on"</p>
                                     <p>"3. Boot from USB (usually F12 or F2 at startup)"</p>
-                                    <p>"4. Open "<a href="https://install.nixforhumanity.org" target="_blank">"install.nixforhumanity.org"</a>" on any device"</p>
-                                    <p>"5. Follow the wizard to configure and install"</p>
+                                    <p>"4. The public browser installer is currently unavailable; the former installer domain is no longer controlled by Luminous Dynamics."</p>
+                                    <p>"5. Use the locally reviewed installation instructions supplied with the current source. Do not enter relay tokens on pages hosted by former domains."</p>
                                 </div>
                                 <button
                                     class="usb-flash-btn usb-btn-secondary"
