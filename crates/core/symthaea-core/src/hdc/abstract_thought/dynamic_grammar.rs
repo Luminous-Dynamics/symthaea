@@ -634,11 +634,10 @@ fn is_verified(status: &ConjectureStatus) -> bool {
 /// Numerical fits may still promote through the recurrence path, but never
 /// through singleton fast-track promotion.
 fn is_strongly_verified(status: &ConjectureStatus) -> bool {
-    match status {
-        ConjectureStatus::FormallyVerified { .. } => true,
-        ConjectureStatus::SymbolicallyChecked => true,
-        _ => false,
-    }
+    matches!(
+        status,
+        ConjectureStatus::FormallyVerified { .. } | ConjectureStatus::SymbolicallyChecked
+    )
 }
 
 fn conjecture_supports_fast_track(conjecture: &crate::hdc::conjecture_engine::Conjecture) -> bool {
