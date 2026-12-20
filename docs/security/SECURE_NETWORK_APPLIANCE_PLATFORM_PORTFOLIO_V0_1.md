@@ -86,7 +86,8 @@ The manufacturer's published 8X configuration lists:
 - one 10G SFP+ WAN and one 10G RJ45 WAN combo interface;
 - one 10G SFP+ LAN and one 10G RJ45 LAN combo interface;
 - four 2.5G RJ45 LAN ports;
-- additional 1G and expansion interfaces.
+- one 1G RJ45 LAN port and one 1G FPC LAN connector;
+- two mini-PCIe slots for Wi-Fi NICs, two M.2 M-key NVMe slots, three M.2 B-key cellular slots, plus USB and GPIO expansion.
 
 The 4E and 8X variants are distinct board configurations. Current upstream OpenWrt source contains device definitions for both BPI-R4 Pro 4E and BPI-R4 Pro 8X. This establishes that device support is represented in the current upstream source tree; it does not establish that every release image, PHY configuration, switch-firmware path, or feature works identically.
 
