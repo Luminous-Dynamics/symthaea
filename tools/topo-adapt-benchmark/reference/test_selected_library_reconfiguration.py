@@ -129,6 +129,14 @@ def protocol_fixture(model):
             "full_lattice_directed_mode_pairs": 342,
             "full_lattice_total_projection_installs": 1076,
             "selected_library_install_reduction_percent": 98.88475836431227,
+            "naive_agent_order_schedule_count": 36,
+            "naive_agent_order_safe_schedule_count": 18,
+            "naive_agent_order_unsafe_schedule_count": 18,
+            "naive_pairs_with_unsafe_order": 6,
+            "naive_unsafe_order_histogram_by_pair": {"3": 6},
+            "full_lattice_average_installs_per_route": 1076 / 342,
+            "selected_library_average_installs_per_route": 2,
+            "per_route_install_reduction_percent": 36.431226765799266,
         },
     }
 
