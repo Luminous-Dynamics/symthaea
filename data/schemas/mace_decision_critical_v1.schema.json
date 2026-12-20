@@ -494,7 +494,7 @@
         },
         "confirmatory_task_family_floor": {
           "type": "integer",
-          "minimum": 2
+          "minimum": 16
         },
         "confirmatory_design_floors_met": {
           "type": "boolean"
