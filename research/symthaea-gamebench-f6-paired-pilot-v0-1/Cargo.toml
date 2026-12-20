@@ -1,0 +1,23 @@
+[package]
+name = "symthaea-gamebench-f6-paired-pilot"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Paired F6 intervention, transition-receipt, and forecast-calibration pilot"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[lib]
+path = "src/lib.rs"
+
+[[example]]
+name = "paired_f6_pilot"
+path = "examples/paired_f6_pilot.rs"
+
+[dependencies]
+symthaea-gamebench = { path = "../symthaea-gamebench-v0-1", version = "0.1.0" }
+symthaea-gamebench-f6-transition-adapter = { path = "../symthaea-gamebench-f6-transition-adapter-v0-1", version = "0.1.0" }
+symthaea-gamebench-transition-bridge = { path = "../symthaea-gamebench-transition-bridge-v0-1", version = "0.1.0" }

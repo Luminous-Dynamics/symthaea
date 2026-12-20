@@ -1,0 +1,7 @@
+aggregate_arm,episodes,successes,success_rate,interventions,intervention_rate,accepted_receipts,mean_actions,mean_brier,cost_per_success
+no-probe-north,32,0,0.000000,0,0.000000,0,8.000000,,
+no-probe-east,32,0,0.000000,0,0.000000,0,8.000000,,
+seeded-random-probe,32,16,0.500000,16,0.500000,16,5.500000,0.500000,1.000000
+entropy-greedy,32,32,1.000000,32,1.000000,32,3.000000,0.500000,1.000000
+decision-sensitive,32,32,1.000000,32,1.000000,32,3.000000,0.500000,1.000000
+overconfident-north,32,32,1.000000,32,1.000000,32,3.000000,0.980200,1.000000

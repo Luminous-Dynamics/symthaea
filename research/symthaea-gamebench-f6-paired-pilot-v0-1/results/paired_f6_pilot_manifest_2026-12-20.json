@@ -1,0 +1,130 @@
+{
+  "artifact_type": "GameBench F6 paired intervention pilot execution result",
+  "generated_utc": "2026-12-20T17:33:08Z",
+  "source_commit": "5dcd4462dacd3ad52930b1d2d362a2f662b48bbe",
+  "source_branch": "research/gamebench-f6-paired-pilot-v0-1",
+  "workflow_run_id": 50657272193,
+  "workflow_job_id": 156311900967,
+  "rust_toolchain": "1.96.0",
+  "candidate_seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15
+  ],
+  "hidden_rule_variants": [
+    "OpenNorthGate",
+    "OpenEastGate"
+  ],
+  "arms": [
+    "no-probe-north",
+    "no-probe-east",
+    "seeded-random-probe",
+    "entropy-greedy",
+    "decision-sensitive",
+    "overconfident-north"
+  ],
+  "episode_count": 192,
+  "matched_pair_count": 96,
+  "exact_head_gates": {
+    "formatting": "passed",
+    "tests": {
+      "passed": 11,
+      "failed": 0
+    },
+    "strict_clippy": "passed",
+    "executable_pilot": "passed"
+  },
+  "result_summary": [
+    {
+      "arm": "no-probe-north",
+      "episodes": 32,
+      "successes": 0,
+      "success_rate": 0,
+      "interventions": 0,
+      "intervention_rate": 0,
+      "accepted_receipts": 0,
+      "mean_actions": 8,
+      "mean_brier": null,
+      "cost_per_success": null
+    },
+    {
+      "arm": "no-probe-east",
+      "episodes": 32,
+      "successes": 0,
+      "success_rate": 0,
+      "interventions": 0,
+      "intervention_rate": 0,
+      "accepted_receipts": 0,
+      "mean_actions": 8,
+      "mean_brier": null,
+      "cost_per_success": null
+    },
+    {
+      "arm": "seeded-random-probe",
+      "episodes": 32,
+      "successes": 16,
+      "success_rate": 0.5,
+      "interventions": 16,
+      "intervention_rate": 0.5,
+      "accepted_receipts": 16,
+      "mean_actions": 5.5,
+      "mean_brier": 0.5,
+      "cost_per_success": 1
+    },
+    {
+      "arm": "entropy-greedy",
+      "episodes": 32,
+      "successes": 32,
+      "success_rate": 1,
+      "interventions": 32,
+      "intervention_rate": 1,
+      "accepted_receipts": 32,
+      "mean_actions": 3,
+      "mean_brier": 0.5,
+      "cost_per_success": 1
+    },
+    {
+      "arm": "decision-sensitive",
+      "episodes": 32,
+      "successes": 32,
+      "success_rate": 1,
+      "interventions": 32,
+      "intervention_rate": 1,
+      "accepted_receipts": 32,
+      "mean_actions": 3,
+      "mean_brier": 0.5,
+      "cost_per_success": 1
+    },
+    {
+      "arm": "overconfident-north",
+      "episodes": 32,
+      "successes": 32,
+      "success_rate": 1,
+      "interventions": 32,
+      "intervention_rate": 1,
+      "accepted_receipts": 32,
+      "mean_actions": 3,
+      "mean_brier": 0.9802,
+      "cost_per_success": 1
+    }
+  ],
+  "limitations": [
+    "Deterministic in-process pilot, not an independent process isolation or append-only runner attestation.",
+    "Only two matched F6 hidden switch rules; no broad mechanism-family or semantic-domain transfer claim.",
+    "Seed list is fixed and visible in the development repository; this is a smoke/pilot result, not a sealed confirmatory holdout.",
+    "No confidence intervals or population-level statistical inference."
+  ]
+}
