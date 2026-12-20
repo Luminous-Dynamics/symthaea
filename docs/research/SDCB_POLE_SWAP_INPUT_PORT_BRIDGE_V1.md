@@ -189,3 +189,48 @@ For a first-order sensor inlet step, the maximum separation across the step-resp
 This changes the benchmark from a single easy positive control into a small practical-identifiability frontier. It makes the decision boundary explicit: a zero margin is not a successful separation. The frontier is analytic for this declared first-order family; it is not a stochastic confidence interval or a universal sensor-response bound.
 
 The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. An independent authoring-runtime Fraction replay of the same exact cases passed. The committed standard-library checker is wired as the first focused CI step; its checked-out execution and the Rust toolchain remain pending.
+
+
+## 10. Industry comparison and conformance strategy
+
+SDCB should compare against standards and industry practice without claiming that a synthetic identifiability benchmark replaces a regulatory or metrology qualification.
+
+### Established baselines
+
+| Reference | Scope and current practice | What it does not establish by itself | SDCB use |
+|---|---|---|---|
+| US EPA air-sensor protocols | Voluntary base field testing and enhanced laboratory testing for non-regulatory supplemental/informational monitoring; recommends at least three identical sensors tested together, at least 30 consecutive field days, and 20–30 laboratory data points or three consecutive hours per test; recommends FRM/FEM reference monitors and explicit siting conditions | EPA says the protocols are not certification or endorsement and do not authorize regulatory use without applicable regulatory requirements | Reproduce the protocol-native metrics as a matched sensor track; retain unit-level and site-level results, missingness, maintenance and adverse-event records |
+| CEN/TS 17660-2:2024 | Performance classification for low-cost PM10/PM2.5 sensor systems at fixed ambient-air sites under prescribed test conditions | The scope states that classification does not guarantee performance at different locations or meteorological climates, does not assess long-term stability by itself, and applies to individual systems rather than network-wide behavior | Add cross-site, climate, aging and network-transfer holdouts instead of treating fixed-site classification as universal qualification |
+| NIST metrological traceability policy / VIM definition | Traceability is a property of a measurement result connected to a reference by a documented, unbroken chain of calibrations, each contributing uncertainty | A calibrated instrument or calibration certificate alone does not automatically make every downstream measurement result traceable | Make calibration ancestry, uncertainty at each link, reference identity, epoch, method and measurand part of physical-evidence admission |
+
+Primary references:
+
+- EPA FAQ and protocol scope: https://www.epa.gov/air-sensor-toolbox/frequently-asked-questions-reports-air-sensor-performance-testing-protocols
+- EPA performance targets and testing protocols: https://www.epa.gov/air-sensor-toolbox/air-sensor-performance-targets-and-testing-protocols
+- BSI listing / scope for PD CEN/TS 17660-2:2024: https://knowledge.bsigroup.com/products/air-quality-performance-evaluation-of-air-quality-sensor-systems-particulate-matter-in-ambient-air
+- NIST, Metrological Traceability: Frequently Asked Questions and NIST Policy: https://www.nist.gov/metrology/metrological-traceability
+
+### The defensible SDCB advantage
+
+The competitive claim should not be “we have a stricter single accuracy number.” Existing programmes already provide useful application-specific test recipes and classification. The SDCB opportunity is to add an auditable *causal and epistemic layer* around those measurements:
+
+1. **Identify what cannot be identified.** Separate state observability, parameter identifiability, practical separability at finite noise, and decision sufficiency. Exact pole-swap twins are mandatory negative controls.
+2. **Choose the intervention that resolves the ambiguity.** Distinguish upstream excitation, sensor-inlet calibration, independent measurand reference and passive observation. Record why each offer can or cannot separate surviving hypotheses.
+3. **Prove transfer rather than assume it.** Hold out whole sites, devices, climates, seasons, response families and calibration epochs. Report worst-site/device coverage and lower-tail error, not only pooled averages.
+4. **Treat dependence as an experimental variable.** Shared reference instruments, standards, operators, firmware and environmental exposures can make nominally separate observations dependent. Record their ancestry and common-cause domains.
+5. **Keep live decisions temporally honest.** Preserve the exact data cutoff and evidence set available when a decision was made. Retrospective recalibration may improve future estimates, but must not silently rewrite the historical information set or the action justified at that time.
+6. **Account for total acquisition cost.** Report query, experiment, measurement, reference-lab, compute, energy, wall-clock and reviewer effort separately. Compare equal-measurement-budget and equal-total-cost tracks; do not convert all costs into a scalar without owner-approved weights.
+7. **Make every physical claim reproducible.** Bind raw observations, calibration certificates, uncertainty budgets, reference ancestry, maintenance, invalidation reasons, processing code and final decision to immutable evidence receipts.
+
+### Proposed benchmark targets beyond conformance
+
+These are SDCB project targets, not EPA/CEN/NIST requirements and not achieved results:
+
+- Reproduce the applicable standard-native protocol and report every denominator before claiming improvement.
+- Zero false-unique mechanism assignments on exact-equivalence and pole-swap controls.
+- For nominal 95% held-out coverage tracks, target 93–97% coverage **at each preregistered site/device stratum**, with worst-stratum results and task-family confidence intervals; pooled coverage alone is insufficient.
+- On identifiable held-out episodes, target at least 95% selective mechanism accuracy at at least 80% claim coverage, while publishing the full risk–coverage curve and abstention reasons.
+- At matched terminal decision loss, target at least 10% fewer reference measurements than the strongest admissible non-adaptive baseline, with paired task-family uncertainty.
+- Require zero accepted stale, misbound, unauthorized or non-traceable physical evidence transitions, and zero state mutation when evidence is rejected.
+
+The ordering matters: reproduce the existing industry baseline first; add causal identifiability and evidence provenance second; claim superiority only after paired, held-out and independently reproducible evaluations. SDCB should be positioned as a qualification and decision-evidence layer that complements domain standards, not as a substitute for them.
