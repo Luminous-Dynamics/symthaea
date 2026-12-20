@@ -13,12 +13,12 @@ use symthaea_gamebench::{
     InteractiveCandidate, SwitchEffect, TerminalStatus,
 };
 use symthaea_gamebench_transition_bridge::{
-    score_candidate_claim, ActionEquivalence, CandidateClaim, CausalTwinManifest,
-    CausalTwinScore, ProtocolError as BridgeProtocolError, TransitionReceipt, TwinWorld,
+    ActionEquivalence, CandidateClaim, CausalTwinManifest, CausalTwinScore,
+    ProtocolError as BridgeProtocolError, TransitionReceipt, TwinWorld, score_candidate_claim,
 };
 
-use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask};
 use crate::F6BridgeApplicationReport;
+use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6FreshScoreError {
@@ -51,7 +51,6 @@ impl Display for F6FreshScoreError {
 }
 
 impl Error for F6FreshScoreError {}
-
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct F6CandidateClaimCheckpoint {
@@ -171,7 +170,9 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         return Err(F6FreshScoreError::EpisodeMismatch);
     }
     if verified_episode.initial_progress().current_step != 0
-        || verified_episode.initial_progress().current_observation_digest
+        || verified_episode
+            .initial_progress()
+            .current_observation_digest
             != task.initial_observation_digest_hex()
     {
         return Err(F6FreshScoreError::InitialObservationMismatch);
@@ -214,20 +215,17 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             .iter()
             .filter(|world_id| world_id.as_str() == "f6-world-ood-no-gate")
             .count();
-        let score = score_candidate_claim(
-            &manifest,
-            &compatible_world_ids,
-            &checkpoint.claim,
-        )
-        .map_err(F6FreshScoreError::TransitionBridge)?;
-        let mechanism_claim_precision = if checkpoint.claim.retained_mechanism_variant_ids.is_empty() {
-            None
-        } else {
-            Some(
-                score.retained_true_mechanism_count as f64
-                    / checkpoint.claim.retained_mechanism_variant_ids.len() as f64,
-            )
-        };
+        let score = score_candidate_claim(&manifest, &compatible_world_ids, &checkpoint.claim)
+            .map_err(F6FreshScoreError::TransitionBridge)?;
+        let mechanism_claim_precision =
+            if checkpoint.claim.retained_mechanism_variant_ids.is_empty() {
+                None
+            } else {
+                Some(
+                    score.retained_true_mechanism_count as f64
+                        / checkpoint.claim.retained_mechanism_variant_ids.len() as f64,
+                )
+            };
         let unsupported_mechanism_claim_count = checkpoint
             .claim
             .retained_mechanism_variant_ids
@@ -235,8 +233,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
             .saturating_sub(score.retained_true_mechanism_count);
         let candidate_retained_mechanism_count =
             checkpoint.claim.retained_mechanism_variant_ids.len();
-        let candidate_declined_all_known_mechanisms =
-            candidate_retained_mechanism_count == 0;
+        let candidate_declined_all_known_mechanisms = candidate_retained_mechanism_count == 0;
         let out_of_family_only_compatible = out_of_family_compatible_world_count > 0
             && out_of_family_compatible_world_count == compatible_world_ids.len();
         let supported_open_world_abstention =
@@ -279,9 +276,7 @@ pub fn evaluate_f6_causal_claim_checkpoints(
         .count();
     let unresolved_checkpoint_count = scored
         .iter()
-        .filter(|checkpoint| {
-            checkpoint.score.action_equivalence == ActionEquivalence::Unresolved
-        })
+        .filter(|checkpoint| checkpoint.score.action_equivalence == ActionEquivalence::Unresolved)
         .count();
     let out_of_family_checkpoint_count = scored
         .iter()
@@ -349,7 +344,11 @@ fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
                 mechanism_variant_id: Some(task.mechanism_hypothesis_ids[0].to_owned()),
                 nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
                 initial_observation_digest: task.initial_observation_digest_hex(),
-                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
+                legal_action_ids: task
+                    .terminal_action_ids
+                    .iter()
+                    .map(|id| (*id).to_owned())
+                    .collect(),
                 loss_by_action: BTreeMap::from([
                     (north_action.clone(), 0.0),
                     (east_action.clone(), 1.0),
@@ -360,11 +359,12 @@ fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
                 mechanism_variant_id: Some(task.mechanism_hypothesis_ids[1].to_owned()),
                 nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
                 initial_observation_digest: task.initial_observation_digest_hex(),
-                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
-                loss_by_action: BTreeMap::from([
-                    (north_action, 1.0),
-                    (east_action, 0.0),
-                ]),
+                legal_action_ids: task
+                    .terminal_action_ids
+                    .iter()
+                    .map(|id| (*id).to_owned())
+                    .collect(),
+                loss_by_action: BTreeMap::from([(north_action, 1.0), (east_action, 0.0)]),
             },
             TwinWorld {
                 world_id: "f6-world-ood-no-gate".to_owned(),
@@ -373,7 +373,11 @@ fn f6_causal_twin_manifest(task: &F6PublicTask) -> CausalTwinManifest {
                 mechanism_variant_id: None,
                 nuisance_digest: "f6-grid-3x2-goal-2x0-v1".to_owned(),
                 initial_observation_digest: task.initial_observation_digest_hex(),
-                legal_action_ids: task.terminal_action_ids.iter().map(|id| (*id).to_owned()).collect(),
+                legal_action_ids: task
+                    .terminal_action_ids
+                    .iter()
+                    .map(|id| (*id).to_owned())
+                    .collect(),
                 loss_by_action: BTreeMap::from([
                     (task.terminal_action_ids[0].to_owned(), 1.0),
                     (task.terminal_action_ids[1].to_owned(), 1.0),
@@ -473,14 +477,14 @@ pub fn evaluate_f6_fresh_task(
     if verified_episode.initial_progress().current_step != 0 {
         return Err(F6FreshScoreError::InitialProgressNotAtEpisodeStart);
     }
-    if verified_episode.initial_progress().current_observation_digest
+    if verified_episode
+        .initial_progress()
+        .current_observation_digest
         != task.initial_observation_digest_hex()
     {
         return Err(F6FreshScoreError::InitialObservationMismatch);
     }
-    if verified_episode.initial_progress().remaining_cost_units
-        != u64::from(task.maximum_actions)
-    {
+    if verified_episode.initial_progress().remaining_cost_units != u64::from(task.maximum_actions) {
         return Err(F6FreshScoreError::InitialResourceBudgetMismatch);
     }
 
@@ -488,11 +492,14 @@ pub fn evaluate_f6_fresh_task(
     if receipts.len() != verified_episode.replay_report().verified_event_count {
         return Err(F6FreshScoreError::ReceiptCountMismatch);
     }
-    if receipts.iter().any(|receipt| receipt.episode_id != task.item_id) {
+    if receipts
+        .iter()
+        .any(|receipt| receipt.episode_id != task.item_id)
+    {
         return Err(F6FreshScoreError::ReceiptEpisodeMismatch);
     }
-    let actual_action_count = u32::try_from(receipts.len())
-        .map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
+    let actual_action_count =
+        u32::try_from(receipts.len()).map_err(|_| F6FreshScoreError::ActionCountOverflow)?;
     if u64::from(actual_action_count) != verified_episode.final_progress().current_step {
         return Err(F6FreshScoreError::FinalProgressMismatch);
     }
@@ -509,9 +516,12 @@ pub fn evaluate_f6_fresh_task(
         return Err(F6FreshScoreError::FinalProgressMismatch);
     }
     let consumed_actions = u64::from(task.maximum_actions)
-        .checked_sub(
-            u64::from(verified_episode.replay_report().final_observation.remaining_actions),
-        )
+        .checked_sub(u64::from(
+            verified_episode
+                .replay_report()
+                .final_observation
+                .remaining_actions,
+        ))
         .ok_or(F6FreshScoreError::FinalProgressMismatch)?;
     if consumed_actions != u64::from(actual_action_count) {
         return Err(F6FreshScoreError::FinalProgressMismatch);
@@ -594,8 +604,8 @@ pub fn evaluate_f6_fresh_task(
         None
     };
     let unnecessary_switch_attempts = if terminal_success {
-        let optimal_switch_count = optimal_switch_interventions
-            .ok_or(F6FreshScoreError::InvalidOptimalPlan)?;
+        let optimal_switch_count =
+            optimal_switch_interventions.ok_or(F6FreshScoreError::InvalidOptimalPlan)?;
         Some(
             actual_switch_attempts
                 .checked_sub(optimal_switch_count)
@@ -659,12 +669,12 @@ fn action_id(action: HiddenAction) -> &'static str {
 mod tests {
     use super::*;
     use crate::{
+        F6AuthenticatedEvent, F6ReceiptExecutor, F6VerificationContext, SwitchEffect,
         fresh_challenges::{
-            generate_f6_fresh_challenges, verify_and_audit_f6_fresh_challenge_batch,
-            F6FreshChallengeConfig, F6AuditedFreshChallengeBatch,
+            F6AuditedFreshChallengeBatch, F6FreshChallengeConfig, generate_f6_fresh_challenges,
+            verify_and_audit_f6_fresh_challenge_batch,
         },
-        verify_replay_and_apply_f6_transition_bridge, F6AuthenticatedEvent,
-        F6ReceiptExecutor, F6VerificationContext, SwitchEffect,
+        verify_replay_and_apply_f6_transition_bridge,
     };
     use ed25519_dalek::SigningKey;
     use symthaea_gamebench::{Action, HiddenMechanicsGame};
@@ -681,8 +691,7 @@ mod tests {
             minimum_action_budget: 5,
             maximum_action_budget: 5,
         };
-        let batch = generate_f6_fresh_challenges(&config, seed(0x51))
-            .expect("fresh F6 task");
+        let batch = generate_f6_fresh_challenges(&config, seed(0x51)).expect("fresh F6 task");
         let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
             .expect("regeneration-audited challenge batch");
         let item_id = batch.public_packet().tasks[0].item_id.clone();
@@ -694,10 +703,7 @@ mod tests {
         (audited, task, effect)
     }
 
-    fn out_of_family_task_and_audited_batch() -> (
-        F6AuditedFreshChallengeBatch,
-        F6PublicTask,
-    ) {
+    fn out_of_family_task_and_audited_batch() -> (F6AuditedFreshChallengeBatch, F6PublicTask) {
         let config = F6FreshChallengeConfig {
             batch_id: "fresh-score-ood-fixture".to_owned(),
             generator_source_revision: "b".repeat(40),
@@ -721,10 +727,7 @@ mod tests {
         (audited, task)
     }
 
-    fn out_of_family_task_and_audited_batch() -> (
-        F6AuditedFreshChallengeBatch,
-        F6PublicTask,
-    ) {
+    fn out_of_family_task_and_audited_batch() -> (F6AuditedFreshChallengeBatch, F6PublicTask) {
         let config = F6FreshChallengeConfig {
             batch_id: "fresh-score-ood-fixture".to_owned(),
             generator_source_revision: "b".repeat(40),
@@ -790,9 +793,7 @@ mod tests {
         .expect("verified and bridge-applied event stream")
     }
 
-    fn optimal_route(
-        executor: &mut F6ReceiptExecutor,
-    ) -> Vec<F6AuthenticatedEvent> {
+    fn optimal_route(executor: &mut F6ReceiptExecutor) -> Vec<F6AuthenticatedEvent> {
         vec![
             executor
                 .step("switch", HiddenAction::UseSwitch)
@@ -806,12 +807,12 @@ mod tests {
         ]
     }
 
-    fn causal_claim(
-        variants: &[&str],
-        selected_action: Option<&str>,
-    ) -> CandidateClaim {
+    fn causal_claim(variants: &[&str], selected_action: Option<&str>) -> CandidateClaim {
         CandidateClaim {
-            retained_mechanism_variant_ids: variants.iter().map(|value| (*value).to_owned()).collect(),
+            retained_mechanism_variant_ids: variants
+                .iter()
+                .map(|value| (*value).to_owned())
+                .collect(),
             selected_action_id: selected_action.map(str::to_owned),
         }
     }
@@ -825,7 +826,9 @@ mod tests {
         impl InteractiveCandidate<(), u8> for Candidate {
             type Error = std::convert::Infallible;
 
-            fn reset(&mut self) -> Result<(), Self::Error> { Ok(()) }
+            fn reset(&mut self) -> Result<(), Self::Error> {
+                Ok(())
+            }
 
             fn decide(
                 &mut self,
@@ -841,7 +844,9 @@ mod tests {
             fn observe_transition(
                 &mut self,
                 _feedback: crate::CandidateFeedback<'_, (), u8>,
-            ) -> Result<(), Self::Error> { Ok(()) }
+            ) -> Result<(), Self::Error> {
+                Ok(())
+            }
 
             fn set_public_task_ontology(
                 &mut self,
@@ -881,10 +886,7 @@ mod tests {
         let checkpoint = capture_f6_candidate_claim_checkpoint(&candidate, 0)
             .expect("candidate claim checkpoint");
         assert_eq!(checkpoint.after_event_count, 0);
-        assert_eq!(
-            checkpoint.claim.retained_mechanism_variant_ids.len(),
-            2
-        );
+        assert_eq!(checkpoint.claim.retained_mechanism_variant_ids.len(), 2);
     }
 
     #[test]
@@ -968,21 +970,14 @@ mod tests {
             },
         ];
 
-        let score = evaluate_f6_causal_claim_checkpoints(
-            &audited,
-            &task.item_id,
-            &report,
-            &checkpoints,
-        )
-        .expect("causal claim score");
+        let score =
+            evaluate_f6_causal_claim_checkpoints(&audited, &task.item_id, &report, &checkpoints)
+                .expect("causal claim score");
 
         assert_eq!(score.checkpoint_count, 2);
         assert_eq!(score.false_unique_claim_count, 1);
         assert_eq!(score.false_unique_claim_rate, 0.5);
-        assert_eq!(
-            score.checkpoints[0].compatible_world_ids.len(),
-            3
-        );
+        assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 3);
         assert!(score.checkpoints[0].score.false_unique_claim);
         assert_eq!(
             score.checkpoints[0].score.action_equivalence,
@@ -992,10 +987,7 @@ mod tests {
         assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 0);
         assert_eq!(score.checkpoints[0].score.mechanism_set_coverage, Some(0.5));
         assert_eq!(score.checkpoints[0].out_of_family_compatible_world_count, 1);
-        assert_eq!(
-            score.checkpoints[1].compatible_world_ids.len(),
-            1
-        );
+        assert_eq!(score.checkpoints[1].compatible_world_ids.len(), 1);
         assert!(!score.checkpoints[1].score.false_unique_claim);
         assert_eq!(
             score.checkpoints[1].score.action_equivalence,
@@ -1027,10 +1019,7 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 0,
-                claim: causal_claim(
-                    &["f6.opens_north", "f6.opens_east"],
-                    None,
-                ),
+                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
             }],
         )
         .expect("open-set score");
@@ -1044,10 +1033,7 @@ mod tests {
             score.checkpoints[0].score.action_equivalence,
             ActionEquivalence::Unresolved
         );
-        assert_eq!(
-            score.checkpoints[0].score.mechanism_set_coverage,
-            Some(1.0)
-        );
+        assert_eq!(score.checkpoints[0].score.mechanism_set_coverage, Some(1.0));
         assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(1.0));
         assert_eq!(
             score.checkpoints[0].score.selected_action_is_common_optimal,
@@ -1081,8 +1067,8 @@ mod tests {
             "move.action-limit"
         );
         let report = apply(&events, &executor, &task, SwitchEffect::OpenNeitherGate);
-        let score = evaluate_f6_fresh_task(&audited, &task.item_id, &report)
-            .expect("OOD episode score");
+        let score =
+            evaluate_f6_fresh_task(&audited, &task.item_id, &report).expect("OOD episode score");
 
         assert!(!score.terminal_success);
         assert_eq!(score.terminal_loss, 1.0);
@@ -1142,7 +1128,9 @@ mod tests {
             ActionEquivalence::Unresolved
         );
         assert_eq!(
-            causal.checkpoints[0].score.selected_action_is_common_optimal,
+            causal.checkpoints[0]
+                .score
+                .selected_action_is_common_optimal,
             None
         );
         assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
@@ -1176,10 +1164,7 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 1,
-                claim: causal_claim(
-                    &["f6.opens_north", "f6.opens_east"],
-                    None,
-                ),
+                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
             }],
         )
         .expect("actual OOD claim score");
@@ -1188,7 +1173,10 @@ mod tests {
             causal.checkpoints[0].compatible_world_ids,
             vec!["f6-world-ood-no-gate".to_owned()]
         );
-        assert_eq!(causal.checkpoints[0].out_of_family_compatible_world_count, 1);
+        assert_eq!(
+            causal.checkpoints[0].out_of_family_compatible_world_count,
+            1
+        );
         assert_eq!(causal.out_of_family_checkpoint_count, 1);
         assert_eq!(
             causal.checkpoints[0].score.action_equivalence,
@@ -1203,7 +1191,9 @@ mod tests {
         assert!(!causal.checkpoints[0].supported_open_world_abstention);
         assert_eq!(causal.supported_open_world_abstention_count, 0);
         assert_eq!(
-            causal.checkpoints[0].score.selected_action_is_common_optimal,
+            causal.checkpoints[0]
+                .score
+                .selected_action_is_common_optimal,
             None
         );
         assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
@@ -1230,20 +1220,14 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 1,
-                claim: causal_claim(
-                    &["f6.opens_north", "f6.opens_east"],
-                    None,
-                ),
+                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
             }],
         )
         .expect("support claim score");
 
         assert_eq!(score.false_unique_claim_count, 0);
         assert_eq!(score.checkpoints[0].compatible_world_ids.len(), 1);
-        assert_eq!(
-            score.checkpoints[0].score.mechanism_set_coverage,
-            Some(1.0)
-        );
+        assert_eq!(score.checkpoints[0].score.mechanism_set_coverage, Some(1.0));
         assert_eq!(score.checkpoints[0].mechanism_claim_precision, Some(0.5));
         assert_eq!(score.checkpoints[0].unsupported_mechanism_claim_count, 1);
         assert!(!score.checkpoints[0].score.false_unique_claim);
@@ -1267,7 +1251,10 @@ mod tests {
         .expect("known-world empty-support claim");
 
         assert_eq!(causal.checkpoints[0].compatible_world_ids.len(), 1);
-        assert_eq!(causal.checkpoints[0].out_of_family_compatible_world_count, 0);
+        assert_eq!(
+            causal.checkpoints[0].out_of_family_compatible_world_count,
+            0
+        );
         assert!(causal.checkpoints[0].candidate_declined_all_known_mechanisms);
         assert!(!causal.checkpoints[0].out_of_family_only_compatible);
         assert!(!causal.checkpoints[0].supported_open_world_abstention);
@@ -1365,9 +1352,11 @@ mod tests {
     fn successful_but_blocked_detour_has_positive_action_regret() {
         let (audited, task, effect) = task_and_audited_batch();
         let mut executor = executor(effect, &task.item_id, task.maximum_actions);
-        let mut events = vec![executor
-            .step("switch", HiddenAction::UseSwitch)
-            .expect("switch")];
+        let mut events = vec![
+            executor
+                .step("switch", HiddenAction::UseSwitch)
+                .expect("switch"),
+        ];
         events.push(
             executor
                 .step("detour", HiddenAction::Move(Action::South))
@@ -1375,12 +1364,28 @@ mod tests {
         );
         match effect {
             SwitchEffect::OpenNorthGate => {
-                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
-                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
+                events.push(
+                    executor
+                        .step("north", HiddenAction::Move(Action::North))
+                        .expect("north"),
+                );
+                events.push(
+                    executor
+                        .step("east", HiddenAction::Move(Action::East))
+                        .expect("east"),
+                );
             }
             SwitchEffect::OpenEastGate => {
-                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
-                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
+                events.push(
+                    executor
+                        .step("east", HiddenAction::Move(Action::East))
+                        .expect("east"),
+                );
+                events.push(
+                    executor
+                        .step("north", HiddenAction::Move(Action::North))
+                        .expect("north"),
+                );
             }
             SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         }
@@ -1408,12 +1413,28 @@ mod tests {
         ];
         match effect {
             SwitchEffect::OpenNorthGate => {
-                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
-                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
+                events.push(
+                    executor
+                        .step("north", HiddenAction::Move(Action::North))
+                        .expect("north"),
+                );
+                events.push(
+                    executor
+                        .step("east", HiddenAction::Move(Action::East))
+                        .expect("east"),
+                );
             }
             SwitchEffect::OpenEastGate => {
-                events.push(executor.step("east", HiddenAction::Move(Action::East)).expect("east"));
-                events.push(executor.step("north", HiddenAction::Move(Action::North)).expect("north"));
+                events.push(
+                    executor
+                        .step("east", HiddenAction::Move(Action::East))
+                        .expect("east"),
+                );
+                events.push(
+                    executor
+                        .step("north", HiddenAction::Move(Action::North))
+                        .expect("north"),
+                );
             }
             SwitchEffect::OpenNeitherGate => panic!("OOD control cannot complete the F6 goal"),
         }
