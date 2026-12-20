@@ -229,7 +229,7 @@ impl RelationConfusionMatrix {
 /// Paired efficiency comparison on the exact same task set. Costs must
 /// include the full declared budget (model, tools, compute and human review),
 /// while correctness must be independently adjudicated.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct CostEfficiencyComparison {
     pub matched_task_count: u64,
     /// Exact, canonical task IDs evaluated by the baseline.
