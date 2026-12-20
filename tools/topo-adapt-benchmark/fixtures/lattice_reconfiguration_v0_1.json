@@ -32,6 +32,17 @@
     "ack_loss_trials": 2248,
     "ack_loss_recovered": 2248,
     "restart_trials": 9972,
-    "restart_recovered": 9972
+    "restart_recovered": 9972,
+    "naive_agent_order_schedule_count": 2052,
+    "naive_agent_order_safe_schedule_count": 1668,
+    "naive_agent_order_unsafe_schedule_count": 384,
+    "naive_pairs_with_unsafe_agent_order": 144,
+    "naive_pairs_safe_under_all_agent_orders": 198,
+    "naive_pairs_unsafe_under_all_agent_orders": 0,
+    "naive_unsafe_order_histogram_by_pair": {
+      "0": 198,
+      "2": 48,
+      "3": 96
+    }
   }
 }
