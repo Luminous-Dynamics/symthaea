@@ -8,7 +8,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Byte-span resolution with UTF-8 boundary validation and a location-bound span identity using the versioned, length-prefixed RER span digest.
 - Claim/source relations defaulting to UNCLASSIFIED; an unclassified ResearchState relation rejects classifier provenance and quote-span fields, even when a separate extracted span is byte-valid. Classified relations require classifier identity, claim digest, evidence-prefix binding and the exact classifier-bound quote span.
 - Explicit separation of quote-byte identity from semantic relation.
-- A separate truth-adjudication receipt type bound to claim and evidence-prefix digests, with a same-classifier self-certification checks for both adjudicator and authority identity. External authority authenticity and organizational independence remain upstream responsibilities.
+- A separate truth-adjudication receipt type bound to claim and evidence-prefix digests, with same-classifier self-certification checks for both adjudicator and authority identity. External authority authenticity and organizational independence remain upstream responsibilities.
 - Decision usability scoped to a concrete decision ID, policy ID and evidence-prefix digest; no context-free global usability flag.
 - Source-lineage comparison with explicit UNKNOWN, SAME_ORIGIN and SHARED_KNOWN_DEPENDENCY outcomes. Different known families are not asserted to be statistically independent; shared datasets and other common-cause links remain visible.
 - Acyclic dependency graph and correction invalidation closure.
@@ -16,7 +16,9 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
 - Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
-- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES and duplicate-pair rejection.
+- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES, duplicate-pair rejection, and post-deserialization counter validation.
+
+Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
 The current reference suite contains 23 deterministic unit tests, including a deserialized empty-span negative control.
 
