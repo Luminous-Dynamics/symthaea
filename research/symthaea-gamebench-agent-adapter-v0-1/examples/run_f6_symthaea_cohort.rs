@@ -1,15 +1,14 @@
 use std::error::Error;
 
 use ed25519_dalek::SigningKey;
+use symthaea_gamebench_agent_adapter::SymthaeaF6Candidate;
 use symthaea_gamebench_f6_receipts::f6_runner::{
     F6InterventionRouteCandidate, F6NoExperimentCandidate, F6RandomLegalCandidate,
     evaluate_f6_candidate_episode,
 };
 use symthaea_gamebench_f6_receipts::fresh_challenges::{
-    F6FreshChallengeConfig, generate_f6_fresh_challenges,
-    verify_and_audit_f6_fresh_challenge_batch,
+    F6FreshChallengeConfig, generate_f6_fresh_challenges, verify_and_audit_f6_fresh_challenge_batch,
 };
-use symthaea_gamebench_agent_adapter::SymthaeaF6Candidate;
 
 const F6_ENVIRONMENT_REVISION: &str = "ecf22d17d11cd4f62885359ff378380ddbfc050b";
 
@@ -36,9 +35,8 @@ fn main() -> Result<(), Box<dyn Error>> {
     for task in &generated.public_packet.tasks {
         let item_id = &task.item_id;
 
-        let mut symthaea = SymthaeaF6Candidate::new(format!(
-            "symthaea-gamebench-f6-v0-1:{item_id}"
-        ))?;
+        let mut symthaea =
+            SymthaeaF6Candidate::new(format!("symthaea-gamebench-f6-v0-1:{item_id}"))?;
         let symthaea_result = evaluate_f6_candidate_episode(
             &audited,
             item_id,
@@ -116,7 +114,9 @@ fn print_result(
             "{system},{item_id},{},{},{},{},{},{cognitive_cycles},{probe_sources}",
             score.terminal_success,
             score.terminal_loss,
-            score.action_regret.map_or_else(String::new, |value| value.to_string()),
+            score
+                .action_regret
+                .map_or_else(String::new, |value| value.to_string()),
             score.actual_action_count,
             result.run.candidate_protocol_valid,
         ),
