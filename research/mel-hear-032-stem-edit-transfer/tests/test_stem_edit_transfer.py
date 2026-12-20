@@ -184,6 +184,17 @@ class MelHear032Tests(unittest.TestCase):
         self.assertEqual(report["query_identifiability"]["decision"], "ABSTAIN")
         self.assertEqual(report["decision"], "ABSTAIN")
 
+    def test_separator_checkpoint_or_configuration_substitution_rejects(self) -> None:
+        self.sidecar["separator_receipts"][0]["configuration_sha256"] = "f" * 64
+        reseal(self.sidecar)
+        with self.assertRaisesRegex(ValueError, "separator receipt does not match"):
+            audit_sidecar(self.sidecar, self.root)
+
+    def test_edit_request_digest_mismatch_rejects(self) -> None:
+        self.sidecar["edit_operation"]["gain_factor"] = 0.25
+        with self.assertRaisesRegex(ValueError, "edit request digest"):
+            audit_sidecar(self.sidecar, self.root)
+
     def test_contract_mutation_requires_reseal_and_source_identity(self) -> None:
         self.sidecar["output_set_id"] = "other-output-set"
         with self.assertRaisesRegex(ValueError, "contract digest mismatch"):
