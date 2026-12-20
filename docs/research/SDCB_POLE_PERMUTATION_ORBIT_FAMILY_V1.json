@@ -1,0 +1,74 @@
+{
+  "schema_version": "sdcb-pole-permutation-orbit-family-v1",
+  "created_on": "2026-12-20",
+  "status": "synthetic_exact_known_answer",
+  "parent_issue": 13691,
+  "structural_owners": [14002, 14003, 14133, 14161],
+  "noisy_policy_composition_owner": 14260,
+  "sensor_noise_bound": "1/256",
+  "port_semantics": {
+    "upstream": "A is lower-bidiagonal; input enters process stage zero; output is final instrument stage",
+    "sensor_inlet": "A is diagonal; calibration input enters final instrument stage; output is final instrument stage; process states are autonomous"
+  },
+  "transfer_function_contract": "H(z) = product_i((1-p_i) z^-1 / (1-p_i z^-1)); numerator and denominator are invariant under every pole permutation",
+  "cases": [
+    {
+      "state_count": 2,
+      "poles": ["1/2", "1/4"],
+      "permutation_count": 2,
+      "inlet_equivalence_class_size": 1,
+      "upstream_observability_rank": 2,
+      "inlet_observability_rank": 1,
+      "minimum_sensor_pole_gap": "1/4",
+      "target_projection_margin": "31/128",
+      "upstream_numerator": "3/8",
+      "upstream_denominator": ["1", "-3/4", "1/8"]
+    },
+    {
+      "state_count": 3,
+      "poles": ["1/2", "1/4", "1/8"],
+      "permutation_count": 6,
+      "inlet_equivalence_class_size": 2,
+      "upstream_observability_rank": 3,
+      "inlet_observability_rank": 1,
+      "minimum_sensor_pole_gap": "1/8",
+      "target_projection_margin": "15/128",
+      "upstream_numerator": "21/64",
+      "upstream_denominator": ["1", "-7/8", "7/32", "-1/64"]
+    },
+    {
+      "state_count": 4,
+      "poles": ["1/2", "1/4", "1/8", "1/16"],
+      "permutation_count": 24,
+      "inlet_equivalence_class_size": 6,
+      "upstream_observability_rank": 4,
+      "inlet_observability_rank": 1,
+      "minimum_sensor_pole_gap": "1/16",
+      "target_projection_margin": "7/128",
+      "upstream_numerator": "315/1024",
+      "upstream_denominator": ["1", "-15/16", "35/128", "-15/512", "1/1024"]
+    }
+  ],
+  "near_equivalence": {
+    "poles": ["1/2", "255/512"],
+    "sensor_noise_bound": "1/256",
+    "pole_gap": "1/512",
+    "target_projection_margin": "-3/512",
+    "midpoint_observation_support_size": 2,
+    "expected_disposition": "OVERLAP"
+  },
+  "boundary": {
+    "poles": ["1/2", "63/128"],
+    "sensor_noise_bound": "1/256",
+    "pole_gap": "1/128",
+    "target_projection_margin": "0",
+    "expected_disposition": "BOUNDARY_NOT_UNIQUE"
+  },
+  "claim_limits": [
+    "The family is a finite-dimensional discrete-time cascade with exact dyadic poles.",
+    "The sensor-inlet port identifies the instrument pole, not the ordering of the process poles.",
+    "A zero target-projection margin is not a unique identification result.",
+    "The fixture is synthetic and does not establish physical sensor traceability or continuous-time stochastic power."
+  ]
+}
+

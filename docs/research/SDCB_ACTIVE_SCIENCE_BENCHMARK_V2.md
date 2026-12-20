@@ -152,3 +152,19 @@ The benchmark freezes two cascade models with process/sensor retentions (1/2, 1/
 The bridge reuses the Active Science v2 validator, maximin selector, budget gate and receipt consistency logic. Eight additional tests cover arbitrary bounded upstream sequences, full-state-observability versus mechanism-identifiability, upstream receipt abstention, sensor-inlet resolution across both worlds and 128 noise seeds, no-op rejection, budget enforcement and cross-port receipt binding. The focused Rust 1.96 workflow now includes the bridge source and its tests.
 
 **Validation status:** the exact transfer/margin verifier, Rust 1.96 formatting, warnings-denied compilation, 30 base tests and 38 combined bridge-binary tests passed in hosted run #50639805702 on implementation head `d93b1e1b4ee2b4acc7021e132a3feec2851de4d7`. This is a synthetic exact-known-answer bridge, not a physical sensor qualification or SOTA result.
+
+
+## 8. Multi-pole symmetry quotient family — 20 December 2026
+
+A finite structural benchmark now expands the two-pole input-port case into n=2,3,4 first-order cascades with n! ordered model hypotheses. Their complete upstream transfer function is invariant to every pole permutation. A direct sensor-inlet calibration identifies the instrument pole, but leaves (n-1)! process-order assignments in the compatible full-model set.
+
+Frozen orbit sizes are 2, 6 and 24; inlet class sizes are 1, 2 and 6. Under noise bound 1/256, the target sensor-pole margins are 31/128, 15/128 and 7/128. Negative-margin and zero-margin midpoint controls must preserve multiple sensor-pole candidates.
+
+This is a benchmark-only target projection over the existing Active Science v2 receipt/equivalence set. The whole-model maximin selector correctly continues to abstain when process ordering remains unresolved. See:
+
+- docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.md
+- docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.json
+- scripts/research/sdcb_pole_permutation_family.rs
+- scripts/research/validate_sdcb_pole_permutation_orbit_family.py
+
+The literature comparators include symmetry discovery (Tahmasebi & Weber, ICML 2026), causal disentanglement up to permutation/diffeomorphism (Baumgartner et al., CLeaR 2026), robust OMSE optimal experiment design, and constrained plant-friendly multisine design. No novelty claim is made for symmetry discovery or robust OED. The family passed focused hosted qualification in run #50644043400 on exact head `ab3cd10574a9cba52d482bb46c9f91e9e9e73916`: independent verifiers, Rust 1.96 formatting, warnings-denied compilation, 30 base tests, 38 input-port bridge tests and 36 permutation-family tests.

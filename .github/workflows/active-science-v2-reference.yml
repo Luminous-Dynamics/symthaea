@@ -6,6 +6,11 @@ on:
     paths:
       - "scripts/research/sdcb_active_science_v2.rs"
       - "scripts/research/sdcb_pole_swap_input_port_bridge.rs"
+      - "scripts/research/sdcb_pole_permutation_family.rs"
+      - "scripts/research/validate_sdcb_pole_permutation_orbit_family.py"
+      - "scripts/research/run_sdcb_pole_permutation_family_tests.sh"
+      - "docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.md"
+      - "docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.json"
       - "scripts/research/validate_sdcb_pole_swap_input_port_bridge.py"
       - "scripts/research/run_sdcb_pole_swap_input_port_bridge_tests.sh"
       - "docs/research/SDCB_ACTIVE_SCIENCE_BENCHMARK_V2.md"
@@ -18,6 +23,11 @@ on:
     paths:
       - "scripts/research/sdcb_active_science_v2.rs"
       - "scripts/research/sdcb_pole_swap_input_port_bridge.rs"
+      - "scripts/research/sdcb_pole_permutation_family.rs"
+      - "scripts/research/validate_sdcb_pole_permutation_orbit_family.py"
+      - "scripts/research/run_sdcb_pole_permutation_family_tests.sh"
+      - "docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.md"
+      - "docs/research/SDCB_POLE_PERMUTATION_ORBIT_FAMILY_V1.json"
       - "scripts/research/validate_sdcb_pole_swap_input_port_bridge.py"
       - "scripts/research/run_sdcb_pole_swap_input_port_bridge_tests.sh"
       - "docs/research/SDCB_ACTIVE_SCIENCE_BENCHMARK_V2.md"
@@ -42,8 +52,10 @@ jobs:
           components: rustfmt
       - name: Verify exact pole-swap fixture independently
         run: python3 scripts/research/validate_sdcb_pole_swap_input_port_bridge.py
+      - name: Verify pole permutation orbit family independently
+        run: python3 scripts/research/validate_sdcb_pole_permutation_orbit_family.py
       - name: Check formatting
-        run: rustfmt +1.96.0 --edition 2024 --check scripts/research/sdcb_active_science_v2.rs scripts/research/sdcb_pole_swap_input_port_bridge.rs
+        run: rustfmt +1.96.0 --edition 2024 --check scripts/research/sdcb_active_science_v2.rs scripts/research/sdcb_pole_swap_input_port_bridge.rs scripts/research/sdcb_pole_permutation_family.rs
       - name: Compile with warnings denied
         run: rustc +1.96.0 --edition=2024 --deny warnings --test scripts/research/sdcb_active_science_v2.rs -o /tmp/sdcb-active-science-v2
       - name: Run deterministic reference tests
@@ -52,3 +64,7 @@ jobs:
         run: rustc +1.96.0 --edition=2024 --deny warnings --test scripts/research/sdcb_pole_swap_input_port_bridge.rs -o /tmp/sdcb-pole-swap-input-port-bridge
       - name: Run pole-swap input-port bridge tests
         run: /tmp/sdcb-pole-swap-input-port-bridge --test-threads=1
+      - name: Compile pole permutation family with warnings denied
+        run: rustc +1.96.0 --edition=2024 --deny warnings --test scripts/research/sdcb_pole_permutation_family.rs -o /tmp/sdcb-pole-permutation-family
+      - name: Run pole permutation family tests
+        run: /tmp/sdcb-pole-permutation-family --test-threads=1
