@@ -17,7 +17,7 @@
     "claim_id": "urn:uuid:018f0000-0000-7000-8000-000000000002",
     "statement": "Synthetic fixture: analysis completed for the stated model and operating point.",
     "status": "supported",
-    "claim_level": "software_in_loop",
+    "claim_level": "research",
     "applicability": {
       "operating_domain": "synthetic-fixture-v0.1",
       "exclusions": [
