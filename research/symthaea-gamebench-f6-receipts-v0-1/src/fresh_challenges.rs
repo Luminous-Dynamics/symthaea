@@ -136,6 +136,11 @@ impl F6FreshChallengeBatch {
     pub fn manifest(&self) -> &F6FreshGenerationManifest {
         &self.manifest
     }
+
+    #[cfg(test)]
+    pub(crate) fn sealed_oracle(&self) -> &F6SealedOracle {
+        &self.sealed_oracle
+    }
 }
 
 /// A challenge bundle whose public packet, sealed oracle and manifest have
