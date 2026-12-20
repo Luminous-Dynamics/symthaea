@@ -232,8 +232,14 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         ] {
             require_sha256(value, name)?;
         }
-        require_nonempty(&condition.transcript_source_item_id, "transcript_source_item_id")?;
-        require_nonempty(&condition.transcript_length_band_id, "transcript_length_band_id")?;
+        require_nonempty(
+            &condition.transcript_source_item_id,
+            "transcript_source_item_id",
+        )?;
+        require_nonempty(
+            &condition.transcript_length_band_id,
+            "transcript_length_band_id",
+        )?;
         if condition.question_sha256 != base_panel.question_sha256 {
             return Err("modality arm question differs from the base panel question".to_owned());
         }
@@ -241,7 +247,9 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
             return Err("modality arm budget differs from the base panel budget".to_owned());
         }
         if !condition.evaluation_permitted {
-            return Err("transcript rights manifest does not declare evaluation permitted".to_owned());
+            return Err(
+                "transcript rights manifest does not declare evaluation permitted".to_owned(),
+            );
         }
         if condition.answer_label_exposed {
             return Err("reference answer/label exposure is forbidden".to_owned());
@@ -285,12 +293,16 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         || target_text.transcript_source_work_lineage_sha256
             != base_panel.source_work_lineage_sha256
     {
-        return Err("music_text_only transcript must bind to the target item and source work".to_owned());
+        return Err(
+            "music_text_only transcript must bind to the target item and source work".to_owned(),
+        );
     }
     if yoked_text.transcript_source_item_id == base_panel.item_id
         || yoked_text.transcript_source_work_lineage_sha256 == base_panel.source_work_lineage_sha256
     {
-        return Err("yoked transcript must come from a distinct item and source-work lineage".to_owned());
+        return Err(
+            "yoked transcript must come from a distinct item and source-work lineage".to_owned(),
+        );
     }
     if yoked_text.transcript_sha256 == target_text.transcript_sha256 {
         return Err("yoked transcript must not reuse the target transcript bytes".to_owned());
@@ -303,14 +315,19 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
     if audio_plus_text.audio_evidence_manifest_sha256.as_deref()
         != Some(base_panel.audio_evidence_manifest_sha256.as_str())
     {
-        return Err("audio_plus_music_text must bind the exact base-panel audio evidence".to_owned());
+        return Err(
+            "audio_plus_music_text must bind the exact base-panel audio evidence".to_owned(),
+        );
     }
     if audio_plus_text.transcript_sha256 != target_text.transcript_sha256
         || audio_plus_text.transcript_source_item_id != target_text.transcript_source_item_id
         || audio_plus_text.transcript_source_work_lineage_sha256
             != target_text.transcript_source_work_lineage_sha256
     {
-        return Err("audio-plus-text must use the exact target-item transcript from music_text_only".to_owned());
+        return Err(
+            "audio-plus-text must use the exact target-item transcript from music_text_only"
+                .to_owned(),
+        );
     }
 
     if target_text.transcript_provenance_class != yoked_text.transcript_provenance_class
@@ -320,12 +337,19 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         || target_text.transcript_length_band_id != yoked_text.transcript_length_band_id
         || target_text.transcript_length_band_id != audio_plus_text.transcript_length_band_id
     {
-        return Err("target, yoked and fused transcripts must share provenance, format and length band".to_owned());
+        return Err(
+            "target, yoked and fused transcripts must share provenance, format and length band"
+                .to_owned(),
+        );
     }
-    if target_text.transcript_token_count.abs_diff(yoked_text.transcript_token_count)
+    if target_text
+        .transcript_token_count
+        .abs_diff(yoked_text.transcript_token_count)
         > sidecar.max_yoked_token_count_delta
     {
-        return Err("yoked transcript token count is outside the frozen matching tolerance".to_owned());
+        return Err(
+            "yoked transcript token count is outside the frozen matching tolerance".to_owned(),
+        );
     }
     if target_text.transcript_token_count != audio_plus_text.transcript_token_count {
         return Err("audio-plus-text must use the same target transcript token count".to_owned());
@@ -352,7 +376,8 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
     );
     let text_correct = prediction_correct(target_text.prediction, base_panel.reference_disposition);
     let yoked_correct = prediction_correct(yoked_text.prediction, base_panel.reference_disposition);
-    let fusion_correct = prediction_correct(audio_plus_text.prediction, base_panel.reference_disposition);
+    let fusion_correct =
+        prediction_correct(audio_plus_text.prediction, base_panel.reference_disposition);
     let base_correct = |kind| {
         let prediction = base_panel
             .conditions
@@ -360,7 +385,10 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
             .find(|condition| condition.kind == kind)
             .map(|condition| condition.prediction)
             .ok_or_else(|| format!("base panel lacks {kind:?}"))?;
-        Ok::<Option<bool>, String>(prediction_correct(prediction, base_panel.reference_disposition))
+        Ok::<Option<bool>, String>(prediction_correct(
+            prediction,
+            base_panel.reference_disposition,
+        ))
     };
     let raw_correct = base_correct(ConditionKind::RawAudio)?;
     let no_evidence_correct = base_correct(ConditionKind::NoEvidenceControl)?;
@@ -371,7 +399,10 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         .map(|condition| ModalityArmOutcome {
             kind: condition.kind,
             prediction: condition.prediction,
-            prediction_correct: prediction_correct(condition.prediction, base_panel.reference_disposition),
+            prediction_correct: prediction_correct(
+                condition.prediction,
+                base_panel.reference_disposition,
+            ),
             prediction_confidence: condition.prediction_confidence,
             transcript_provenance_class: condition.transcript_provenance_class,
             transcript_token_count: condition.transcript_token_count,
@@ -456,8 +487,7 @@ mod tests {
     #[test]
     fn text_only_audio_leakage_rejects() {
         let mut sidecar = fixture();
-        sidecar.conditions[0].audio_evidence_manifest_sha256 =
-            Some("a".repeat(64));
+        sidecar.conditions[0].audio_evidence_manifest_sha256 = Some("a".repeat(64));
         assert!(audit_sidecar(&sidecar).is_err());
     }
 
@@ -483,8 +513,11 @@ mod tests {
         assert!(audit_sidecar(&sidecar).is_err());
 
         let mut sidecar = fixture();
-        sidecar.conditions[1].transcript_source_work_lineage_sha256 =
-            sidecar.base_panel["source_work_lineage_sha256"].as_str().unwrap().to_owned();
+        sidecar.conditions[1].transcript_source_work_lineage_sha256 = sidecar.base_panel
+            ["source_work_lineage_sha256"]
+            .as_str()
+            .unwrap()
+            .to_owned();
         assert!(audit_sidecar(&sidecar).is_err());
     }
 
@@ -535,9 +568,7 @@ mod tests {
     fn ambiguous_base_reference_has_no_binary_contrasts() {
         let mut sidecar = fixture();
         sidecar.base_panel["reference_disposition"] = Value::String("Ambiguous".to_owned());
-        sidecar.base_panel_sha256 = sha256(
-            &serde_json::to_vec(&sidecar.base_panel).unwrap()
-        );
+        sidecar.base_panel_sha256 = sha256(&serde_json::to_vec(&sidecar.base_panel).unwrap());
         let report = audit_sidecar(&sidecar).unwrap();
         assert!(!report.reference_scorable);
         assert_eq!(report.contrasts.symbolic_text_increment, None);
