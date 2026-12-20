@@ -156,9 +156,7 @@ fn binomial_mass_numerators(n: usize, probability_numerator: u128) -> Vec<u128> 
         .map(|k| {
             binomial_coefficient(n, k)
                 .checked_mul(checked_pow(probability_numerator, k))
-                .and_then(|value| {
-                    value.checked_mul(checked_pow(20 - probability_numerator, n - k))
-                })
+                .and_then(|value| value.checked_mul(checked_pow(20 - probability_numerator, n - k)))
                 .expect("binomial mass numerator overflow")
         })
         .collect()
@@ -206,12 +204,10 @@ fn monotone_lrt(n: usize, p0_twentieths: u128, p1_twentieths: u128) -> TestResul
     }
 
     let boundary_k = boundary.expect("a finite LRT boundary must exist");
-    let size = Rational::new(null_tail, denominator).add(
-        randomization.mul(Rational::new(null[boundary_k], denominator)),
-    );
-    let power = Rational::new(alternative_tail, denominator).add(
-        randomization.mul(Rational::new(alternative[boundary_k], denominator)),
-    );
+    let size = Rational::new(null_tail, denominator)
+        .add(randomization.mul(Rational::new(null[boundary_k], denominator)));
+    let power = Rational::new(alternative_tail, denominator)
+        .add(randomization.mul(Rational::new(alternative[boundary_k], denominator)));
     let dual_weight = Rational::new(alternative[boundary_k], null[boundary_k]);
 
     // Analytic dual objective for the MLR threshold test:
@@ -273,7 +269,9 @@ fn assert_family_bounds(
         result.size
     );
     assert_eq!(
-        *alternative_powers.first().expect("alternative family is nonempty"),
+        *alternative_powers
+            .first()
+            .expect("alternative family is nonempty"),
         result.power
     );
 }
@@ -342,10 +340,7 @@ mod tests {
         assert_eq!(result.size, Rational::new(1, 20));
         assert_eq!(
             result.power,
-            Rational::new(
-                26970925961320844321117619,
-                40182711099927547607421875
-            )
+            Rational::new(26970925961320844321117619, 40182711099927547607421875)
         );
         assert!(result.power.le(Rational::new(4, 5)));
         assert_eq!(result.dual_upper, result.power);
@@ -373,9 +368,7 @@ mod tests {
         let phi = [alpha, alpha];
         let low_size = phi[0].mul(low[0]).add(phi[1].mul(low[1]));
         let high_size = phi[0].mul(high[0]).add(phi[1].mul(high[1]));
-        let alternative_power = phi[0]
-            .mul(alternative[0])
-            .add(phi[1].mul(alternative[1]));
+        let alternative_power = phi[0].mul(alternative[0]).add(phi[1].mul(alternative[1]));
         assert_eq!(low_size, alpha);
         assert_eq!(high_size, alpha);
         assert_eq!(alternative_power, alpha);
@@ -402,3 +395,4 @@ mod tests {
         assert!(power.le(alpha));
     }
 }
+
