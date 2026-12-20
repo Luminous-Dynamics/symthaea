@@ -67,6 +67,7 @@ pub enum MetricError {
     PerturbationCountMismatch,
     ConflictingImpactContract,
     LineageCountMismatch,
+    InvalidCostComparison,
 }
 
 /// Confusion matrix with gold labels on rows and candidate outputs on columns.
@@ -219,6 +220,71 @@ impl RelationConfusionMatrix {
                 }),
         );
         Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
+    }
+}
+
+/// Paired efficiency comparison on the exact same task set. Costs must
+/// include the full declared budget (model, tools, compute and human review),
+/// while correctness must be independently adjudicated.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct CostEfficiencyComparison {
+    pub matched_task_count: u64,
+    pub baseline_total_cost_microusd: u64,
+    pub candidate_total_cost_microusd: u64,
+    pub baseline_verified_correct: u64,
+    pub candidate_verified_correct: u64,
+}
+
+impl CostEfficiencyComparison {
+    pub fn validate(&self) -> Result<(), MetricError> {
+        if self.matched_task_count == 0
+            || self.baseline_total_cost_microusd == 0
+            || self.candidate_total_cost_microusd == 0
+            || self.baseline_verified_correct == 0
+            || self.baseline_verified_correct > self.matched_task_count
+            || self.candidate_verified_correct > self.matched_task_count
+        {
+            return Err(MetricError::InvalidCostComparison);
+        }
+        Ok(())
+    }
+
+    pub fn candidate_quality_noninferior(&self) -> bool {
+        self.validate().is_ok()
+            && self.candidate_verified_correct >= self.baseline_verified_correct
+    }
+
+    pub fn baseline_cost_per_verified_correct(&self) -> Option<f64> {
+        self.validate().ok()?;
+        Some(
+            self.baseline_total_cost_microusd as f64
+                / self.baseline_verified_correct as f64,
+        )
+    }
+
+    pub fn candidate_cost_per_verified_correct(&self) -> Option<f64> {
+        self.validate().ok()?;
+        if self.candidate_verified_correct == 0 {
+            return None;
+        }
+        Some(
+            self.candidate_total_cost_microusd as f64
+                / self.candidate_verified_correct as f64,
+        )
+    }
+
+    /// Relative reduction in cost per independently verified correct result.
+    pub fn savings_fraction(&self) -> Option<f64> {
+        let baseline = self.baseline_cost_per_verified_correct()?;
+        let candidate = self.candidate_cost_per_verified_correct()?;
+        Some(1.0 - candidate / baseline)
+    }
+
+    /// The 25% target is only met when quality is non-inferior on the same
+    /// paired tasks and cost per verified-correct decision falls by >=25%.
+    pub fn qualifies_for_25pct_saving(&self) -> bool {
+        self.candidate_quality_noninferior()
+            && self.savings_fraction().is_some_and(|saving| saving >= 0.25)
     }
 }
 
@@ -488,6 +554,57 @@ impl PerturbationRobustness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cost_efficiency_requires_noninferior_quality_and_twenty_five_percent_saving() {
+        let comparison = CostEfficiencyComparison {
+            matched_task_count: 100,
+            baseline_total_cost_microusd: 100_000_000,
+            candidate_total_cost_microusd: 75_000_000,
+            baseline_verified_correct: 50,
+            candidate_verified_correct: 50,
+        };
+        assert_eq!(
+            comparison.baseline_cost_per_verified_correct(),
+            Some(2_000_000.0)
+        );
+        assert_eq!(
+            comparison.candidate_cost_per_verified_correct(),
+            Some(1_500_000.0)
+        );
+        assert_eq!(comparison.savings_fraction(), Some(0.25));
+        assert!(comparison.qualifies_for_25pct_saving());
+    }
+
+    #[test]
+    fn lower_quality_candidate_cannot_pass_efficiency_gate_even_when_cheaper() {
+        let comparison = CostEfficiencyComparison {
+            matched_task_count: 100,
+            baseline_total_cost_microusd: 100_000_000,
+            candidate_total_cost_microusd: 50_000_000,
+            baseline_verified_correct: 50,
+            candidate_verified_correct: 49,
+        };
+        assert!(comparison.savings_fraction().unwrap() > 0.25);
+        assert!(!comparison.candidate_quality_noninferior());
+        assert!(!comparison.qualifies_for_25pct_saving());
+    }
+
+    #[test]
+    fn cost_efficiency_rejects_unmatched_or_unmeasurable_comparisons() {
+        let comparison = CostEfficiencyComparison {
+            matched_task_count: 0,
+            baseline_total_cost_microusd: 100,
+            candidate_total_cost_microusd: 50,
+            baseline_verified_correct: 1,
+            candidate_verified_correct: 1,
+        };
+        assert_eq!(
+            comparison.validate(),
+            Err(MetricError::InvalidCostComparison)
+        );
+        assert!(!comparison.qualifies_for_25pct_saving());
+    }
 
     #[test]
     fn lineage_scorecard_separates_false_independence_from_missed_independence() {
