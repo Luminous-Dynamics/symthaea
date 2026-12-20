@@ -28,7 +28,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     };
     let seed = [0x6d; 32];
     let generated = generate_f6_fresh_challenges(&config, seed)?;
-    let audited = verify_and_audit_f6_fresh_challenges(&config, &generated)?;
+    let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &generated)?;
 
     println!(
         "system,item_id,success,terminal_loss,action_regret,actions,protocol_valid,cognitive_cycles,probe_sources"
