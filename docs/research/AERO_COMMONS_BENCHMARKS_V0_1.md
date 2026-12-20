@@ -235,6 +235,35 @@ Extend the AIRROAD contract to cover propulsion-source, DC bus, storage, cooling
 - Every supported claim can be replayed from an immutable manifest and exact input digests.
 - Independence is supported by an explicit organisational and technical dependency model, not merely by different tool names or nominal reviewer IDs.
 
+### AC-LIFECYCLE — end-to-end digital-thread replay
+
+This benchmark is distinct from CFD, structural, manufacturing and maintenance domain benchmarks. It measures whether evidence and identity remain coherent across adapters and lifecycle transitions.
+
+**Initial ladder**
+1. Definition → material specification → material lot → manufacturing plan → process execution.
+2. Serialised part → calibrated measurement → independent inspection → part acceptance.
+3. Part acceptance → exact aircraft configuration → installation position → maintenance event.
+4. Maintenance event → closed work order → required functional test → evidence-completeness review.
+5. Supersession/invalidation drill: change a design, material, calibration, toolchain, supplier credential or authority snapshot and calculate the exact downstream claims that must become incomplete or contradicted.
+6. Offline export/import: transfer one complete bundle to a disconnected verifier and re-run schema, payload, artifact and dependency checks without mutable network dependencies.
+
+**Targets**
+- 100% of mandatory nodes in the frozen lifecycle fixture have typed identities and explicit source-system ownership.
+- 0 duplicate active serials, ambiguous part-definition/part-instance substitutions, or unbound installed positions.
+- 100% detection of frozen configuration, genealogy, stale-calibration, artifact-tamper and authority-scope negative controls.
+- 100% of affected downstream claims are invalidated after a mandatory dependency changes; no unaffected claim is silently rewritten.
+- 100% of bundle artifact bytes and sizes reproduce from the content-addressed offline package.
+- No loss of native source status, issue codes, units, coordinate frames, uncertainty or claim ceilings during round-trip adapter mapping.
+- Report export/import time, verifier effort, storage overhead, number of manual re-entry steps, and unresolved references separately.
+
+**Fair SOTA comparison**
+Compare an equivalent multi-system lifecycle workflow with established PLM/MES/QMS/MRO practices only after obtaining a representative, authorised reference process. Compare manual data re-entry, configuration mismatches found, evidence retrieval time, audit effort, change-impact completeness, traceability coverage and total integration/operating cost. A synthetic bundle is a software plumbing benchmark, not proof of industrial time or cost savings.
+
+**Standards applicability registry sub-track**
+- Map each project requirement to the applicable jurisdiction, product category, regulation/standard revision, accepted means of compliance, authority decision/effective date, scope, deviations and source digest.
+- Exercise stale-edition, wrong-jurisdiction, out-of-scope product, withdrawn authority decision and missing project certification-basis negative controls.
+- Require a competent human authority for applicability determinations. The registry preserves the determination and its basis; it does not autonomously select the certification basis.
+
 ## 5. Cross-domain lifecycle metrics
 
 Do not optimize one dimension while externalizing cost or risk to another.
@@ -340,6 +369,11 @@ Canonical outcome semantics: `PASS`, `FAIL`, `INCOMPLETE`, `NOT_APPLICABLE`, `RE
 - [ ] Physical validation campaigns only under approved test plans and responsible organisations.
 
 ## 9. Source register
+
+- Existing subsystem integration boundaries: [AERO_COMMONS_EXISTING_SYSTEM_INTEGRATION_V0_1.md](AERO_COMMONS_EXISTING_SYSTEM_INTEGRATION_V0_1.md)
+- Synthetic component lifecycle demonstration: [AERO_COMMONS_COMPONENT_LIFECYCLE_DEMO_V0_1.md](AERO_COMMONS_COMPONENT_LIFECYCLE_DEMO_V0_1.md)
+- Current dated tools, standards and DPW8 baselines: [AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md)
+
 
 - Current dated tool and benchmark availability snapshot: [`AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md`](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md)
 - NASA Langley DPW8 (2026) grid directory: https://dpw.larc.nasa.gov/DPW8/
