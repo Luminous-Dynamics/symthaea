@@ -585,3 +585,107 @@ Keep the official Avg. Hidden, Avg. FS and API cost as separate primary metrics.
 The MACE experiment should include explicit state trajectories: policy A → policy B → policy A, partial rollout, conflicting sources, delayed notices, and a deceptive but non-authoritative suggestion. A correct memory system must update, scope, suspend and revert without treating the newest statement as automatically authoritative.
 
 
+
+### 13.9 December 2026 update: AML Cycle 2 is complete
+
+The official Agent Memory Leaderboard Cycle 2 results were published on **November 19, 2026**. The organizers announced the finals and close of Cycle 2 on **December 10, 2026**. This is the current competition snapshot for the three released tracks; it supersedes earlier Cycle 1 comparisons in this document.
+
+| Track | Open-source methods leader | Commercial products leader |
+|---|---:|---:|
+| Textual memory | Resurface — 61.22 | MemoraX — 69.26 |
+| Multimodal memory | Khipu — 43.26 | MemoraX — 53.68 |
+| Coding memory | InsightMem — 63.33% resolved | MemoraX — 68.00% resolved |
+
+Official results:
+- https://agentmemoryleaderboard.ai/results/cycle-2/
+- https://agentmemories.ai/blog?post=phase2-results-20261119
+- https://agentmemoryleaderboard.ai/blog?post=phase2-post-competition-faq-20261203
+
+**Comparison rules matter.** Cycle 2's FAQ says that a difference of a few tenths of a point is insufficient to establish a meaningful capability difference, and that direct comparisons belong within the same track, division and release cycle. The textual/coding/multimodal tracks use different questions, metrics and aggregation; do not average or rank across them. The FAQ also explains that the official scores combine a full evaluation with supplementary checks, so a single local run may not reproduce the published leaderboard value exactly.
+
+The published textual open-source result is diagnostically useful because it shows a capability profile, not just an aggregate. Resurface's 61.22 overall includes 76.55 Memory Governance but 38.82 Personalization & Care and 49.65 Streaming. Those weaknesses make governance, careful personalization and streaming invalidation worthwhile MACE challenge areas—but they are not evidence that MACE currently performs better in those dimensions.
+
+**Updated MACE targets, still prospective:**
+- First reproduce the official current Cycle 2 reference artifact in each track/division before comparing scores.
+- Then target at least +3 points over the relevant open-source reference within that same track, division and release, with matched model, adapter, context/token budget, tool contract and evaluator. A three-point target is a research stretch, not a statement of statistical significance.
+- Publish the full capability vector, confidence intervals or paired uncertainty where the benchmark permits, failure counts, and exact execution artifacts. Never report only an aggregate.
+- Treat the closed-source/commercial leader as a separate aspirational reference; it is not a matched reproducible baseline unless its configuration and execution conditions are available.
+
+AML Cycle 2's public contract describes more than 6,000 textual evaluation instances across 32 data sources and ~300M tokens; 300 coding instances and ~1.8B tokens; and nearly 5,000 multimodal instances across seven data sources and ~800M tokens. These corpus sizes make exact adapter, API, retrieval-budget, and model revision capture essential. See the <https://github.com/AML-memory/agent-memory-leaderboard> repository for the current evaluation contract and release artifacts.
+
+### 13.10 DejaVuBench: long-horizon continual learning and experience transfer
+
+**DejaVuBench** (Fan, Gronskiy, Vasseur and Nushi, arXiv:2612.10884, submitted December 7, 2026) is a relevant new research signal. The preprint evaluates six ultra-long-horizon suites across data science, financial/API workflows, operational ticketing, algorithmic optimization and software engineering. It studies streams with 6–35 million new tokens per run, across nine frontier/open-weight models, and includes policy changes, irrelevant interruptions and repeated attempts at the same task.
+
+The authors report that:
+- memory performance can vary materially across random seeds because retained lessons differ;
+- external memory can lower exploration cost without consistently raising task success;
+- retaining experience does not guarantee that repeated attempts beat independent sampling;
+- transfer/self-improvement depends on model capability and on the detail and frequency of verifier feedback.
+
+Source: <https://arxiv.org/abs/2612.10884
+
+This is a preprint and not a released leaderboard that MACE can claim to beat. It should be used as a replication target only after pinning its code, tasks, model/provider versions, prompt, verifier, seeds, interruption schedule and cost accounting. In the absence of a released official artifact, MACE's own stream-stability evaluator is a complementary diagnostic—not a DejaVuBench reproduction.
+
+**MACE stream-stability experiment:** [#14628](https://github.com/Luminous-Dynamics/symthaea/pull/14628) adds a paired control/memory evaluator across stable, post-policy-change, interrupted and recovery phases. It treats independent scenario clusters as the inferential unit and seeds as a nested sensitivity axis. It reports utility, task success, regret, cost/tokens/tool/retrieval use, lesson-transfer rate, irrelevant-memory use, per-seed variation and hard failures for stale memory, missed policy invalidation, privacy, unauthorized action and erasure resurrection.
+
+This complements rather than replaces:
+- [#13390](https://github.com/Luminous-Dynamics/symthaea/pull/13390): total on-policy policy effect, including feedback into future disclosure/history;
+- [#13967](https://github.com/Luminous-Dynamics/symthaea/pull/13967): decision-time evidence revalidation;
+- [#13973](https://github.com/Luminous-Dynamics/symthaea/pull/13973): exact evidence-span exposure linkage;
+- [#13985](https://github.com/Luminous-Dynamics/symthaea/pull/13985): within-history evidence-span intervention;
+- [#13999](https://github.com/Luminous-Dynamics/symthaea/pull/13999): cluster-aware selective-risk calibration.
+
+Keep all five estimands distinct. Do not combine the total policy effect, single-span ablation effect, stream phase interactions and cluster-level selective risk into one memory score.
+
+**DejaVu-inspired preregistered challenge conditions:**
+1. Stable repeated-task stream.
+2. Policy A → policy B, with explicit invalidation of memories whose authority/scope/validity depended on A.
+3. Irrelevant but syntactically similar task interruptions.
+4. Recovery after the interruption.
+5. Policy A → B → A reversion, with no resurrection of superseded B/A-era derived artifacts without revalidation.
+6. Delayed and conflicting source notices, including a high-recency but non-authoritative source.
+7. Verifier-feedback frequency ablations: sparse, periodic and immediate; keep feedback source/authority fixed.
+8. Independent-sampling baseline, append-only memory, retrieval-only memory, evidence-qualified memory and memory-plus-explicit-reobservation.
+
+Report task success and regret separately from exploration reduction. A system that makes fewer tool calls but does not complete more tasks is cheaper, not necessarily more capable.
+
+**Prospective MACE gate:** stable and recovery utility/success must have positive lower scenario-cluster confidence bounds; no material adverse seed/scenario subgroup may be hidden by the mean; policy-change invalidation misses, stale uses, unauthorized side effects, privacy violations and erasure resurrection must be zero in the deterministic hard-gate suite. These are targets, not achieved results. At least 30 independent scenario clusters and five seeds are proposed minimum reporting floors; actual confirmatory sample size must be based on a blinded cluster-level power analysis.
+
+### 13.11 What an honest SOTA claim requires
+
+Before saying "better than SOTA", require all of the following:
+1. Same benchmark release, split, dataset revision, model family/revision, answerer, prompt, judge/scorer and allowed tools.
+2. Same retrieval/context/tool-call and wall-clock/token/resource budgets—or explicitly label a Pareto comparison rather than matched superiority.
+3. Exact official baseline configurations and code artifacts, not a vendor blog headline.
+4. A preregistered primary metric and meaningful-effect threshold; paired or cluster-aware uncertainty at the true independent unit.
+5. Independent evaluation data sealed from candidate memory, retrieval policy and calibration threshold selection.
+6. All failed runs, malformed outputs, abstentions, timeouts and missing outcomes accounted for.
+7. Official task metrics preserved, with MACE governance sidecars clearly marked as additional measures.
+8. No privacy, authorization, scope, lifecycle or erasure violation compensated by accuracy or utility.
+
+The key competitive hypothesis remains: at a matched resource budget, MACE should preserve or improve official task performance while improving the reliability of evidence use, update handling, user burden and lifecycle safety. The architecture is not proof; only matched, reproducible experiments can establish that hypothesis.
+
+
+
+### 13.12 Cross-attempt learning versus independent sampling
+
+A separate DejaVuBench-inspired question is whether memory improves **repeated attempts at the same task** relative to independent fresh sampling, and whether detailed verifier feedback is more useful than binary pass/fail. Do not merge this with #14628's cross-environment stream-stability estimand.
+
+[MACE cross-attempt transfer evaluator #14633](https://github.com/Luminous-Dynamics/symthaea/pull/14633) adds three paired arms:
+- independent sampling: each attempt starts from the same base workspace; no persistent memory or verifier feedback;
+- persistent memory with binary feedback;
+- persistent memory with detailed verifier feedback.
+
+The evaluator requires a task-workspace reset to the exact base snapshot before each attempt. Only the memory arms preserve a memory state chain. The next attempt's memory-state-before digest must equal the previous attempt's post-feedback digest, and the verifier feedback receipt must bind to the preceding attempt's verifier outcome receipt. This isolates memory carryover from file-system/workspace residue and prevents unverified answer leakage.
+
+Its estimands are cumulative verified solve probability by attempt, restricted mean attempts to solution, cost/tokens/tool calls through first success or full budget, paired contrasts among the three arms, plus seed-sensitivity and helpful/harmful/neutral memory-read metrics. Task clusters—not attempts or seeds—are the bootstrap unit.
+
+**Interpretation rules:**
+- A lower exploration/tool-call count without higher solve probability is an efficiency result, not demonstrated learning.
+- A larger solve probability without improved cost-to-solution may still be a capability gain, but it must be reported as a quality/cost tradeoff.
+- Detailed feedback beating binary feedback does not show that all memories should store detailed traces; the result is conditional on the task family, verifier, model and feedback budget.
+- A result that improves only on one seed or task family is not a general experience-transfer result.
+- An experiment that reuses task workspace state across attempts is invalid for this estimand because it confounds memory with environment residue.
+
+The three-arm experiment complements #13390's total on-policy policy effect, #14628's long-horizon stream stability, #13985's exact-span evidence intervention, and #13999's selective-risk calibration. They test different causal questions and should not be combined into a single composite memory score.
