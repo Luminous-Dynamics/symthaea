@@ -22,7 +22,6 @@ use symthaea_gamebench_transition_bridge::{
     SideEffectClass, initial_trace_head_sha256,
 };
 
-
 /// Convert a candidate-visible F6 observation into the existing GameBench
 /// full-map navigation contract. Closed gates are represented as walls and
 /// opened gates as floor; evaluator-only switch rules are never consulted.
@@ -486,7 +485,6 @@ fn opaque_episode_id(arm: CandidateArm, candidate_seed: u64, hidden_rule: &str) 
 mod tests {
     use super::*;
 
-
     fn f6_observation(north_open: bool, east_open: bool) -> HiddenMechanicsObservation {
         HiddenMechanicsObservation {
             position: Position::new(1, 1),
@@ -497,10 +495,7 @@ mod tests {
         }
     }
 
-    fn projected_cell(
-        observation: &NavigationObservation,
-        position: Position,
-    ) -> Cell {
+    fn projected_cell(observation: &NavigationObservation, position: Position) -> Cell {
         observation
             .visible_cells
             .iter()
