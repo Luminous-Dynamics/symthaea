@@ -181,7 +181,7 @@ A draft may lack verification or external authority, but it must say so explicit
 
 - Hash file bytes independently of the record payload.
 - Construct the signed payload by removing the complete top-level `integrity` member from the record. Canonicalize the remaining object with RFC 8785.
-- Compute `payload_digest` as SHA-256 over `UTF-8("AERO-COMMONS-EVIDENCE-V0.1\\0") || canonical_payload_bytes`.
+- Compute `payload_digest` as SHA-256 over `UTF-8("AERO-COMMONS-EVIDENCE-V0.1") || 0x00 || canonical_payload_bytes`.
 - Sign those same domain-separated payload bytes. The digest and signature list are stored in `integrity`, but the `integrity` member is never included in the payload being hashed or signed; this avoids self-reference.
 - Verify the stored digest against the reconstructed payload before checking signatures. Verify each signature against the exact domain-separated payload bytes and a key whose scope, validity, delegation and revocation state are independently resolved.
 - Use a maintained cryptographic implementation; do not implement signature or hashing primitives ad hoc.
