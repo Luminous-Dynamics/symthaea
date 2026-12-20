@@ -90,3 +90,12 @@ The correct deployment boundary is a supervisory coordination layer above indepe
 A serious industrial evaluation must add: hazard analysis and safety-function allocation; required PLr/SIL and the corresponding safety case; response-time and worst-case execution-time bounds; fault-detection and diagnostic coverage; FMEA/FMECA and fault-tree analysis; common-cause and independence analysis; safe-state and restart validation; cybersecurity threat modelling and IEC 62443 zone/conduit controls; signed versioned updates and rollback; and hardware-in-the-loop fault injection. A larger simulation benchmark cannot replace these artifacts.
 
 The current maximal-bridge result is a structural prototype: 18 additional local action permissions across the enumerated initial cases, including 18 safe holder-exit cases, with zero unsafe profiles in the finite paired-state exploration. It is not a measured throughput gain, latency improvement, PL/SIL rating, or production readiness claim.
+
+
+### Liveness caveat: safety intersection can deliberately deadlock
+
+For a free resource whose source and target cursors disagree, the common intersection contains only \`wait\` for every agent. That is safe, but it is a stuttering state: the bridge-only transition relation cannot align the cursors by itself. This experiment therefore establishes a greatest **safety-compatible** local intersection for the fixed state pairing, not a greatest liveness-preserving controller.
+
+A deployable protocol must add a separately certified cutover rule. One candidate is: once every participant has acknowledged the exact common-state digest and the resource is confirmed free, advance the transaction epoch and install the target contract's designated initial cursor. No action may be enabled during that boundary. The distributed protocol must prove that all participants agree on the same free-state observation and target epoch before the target mask is expanded. If that common commit cannot be established, remain in the certified wait state or return \`UNKNOWN\`; do not silently choose a target cursor.
+
+This adds a required next benchmark: bounded progress to commit under an explicit fairness and delivery assumption, plus a timeout policy that cannot weaken safety. Report deadlock/stuttering separately from unsafe behavior.
