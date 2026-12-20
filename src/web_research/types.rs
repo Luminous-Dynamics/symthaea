@@ -331,7 +331,10 @@ impl SourceExtractionRecord {
             }
         }
 
-        Ok(ValidatedSourceExtraction { record: self, receipt })
+        Ok(ValidatedSourceExtraction {
+            record: self,
+            receipt,
+        })
     }
 }
 
