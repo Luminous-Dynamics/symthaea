@@ -180,6 +180,6 @@ Added a dependency-free structural classifier and standard-library tests:
 
 The classifier recommends a candidate profile but always sets population-interval eligibility to false. Work-disjoint or nested-session structure is only a candidate for #14019's source-work profile when independent-work sampling is established externally. Crossed performers map to the still-research-only crossed profile; shared session axes and ensemble membership remain descriptive-only until their estimands and inferential methods are separately qualified.
 
-Nine standard-library tests cover work-disjoint, nested, crossed performer, crossed session, ensemble membership, missing session, duplicate record ID, row-order invariance, and the digest-versus-authentication boundary.
+Twelve standard-library tests cover work-disjoint, nested, crossed performer, crossed session, ensemble membership, missing session, duplicate record ID, row-order invariance, and the digest-versus-authentication boundary.
 
 This is a research intake tool, not a production identity or consent verifier.
