@@ -242,8 +242,8 @@ def check_minimum_sample_frontier(
         # minimality claim independently of the monotonicity argument.
         all_prior_below = True
         for n in range(1, minimum_n):
-            _, power = monotone_lrt(n, p0, p1, alpha)
-            if power >= target_power:
+            prior_result = monotone_lrt(n, p0, p1, alpha)
+            if prior_result["power"] >= target_power:
                 all_prior_below = False
                 raise AssertionError(f"frontier p1={p1}: n={n} already reaches target")
         verified.append({
