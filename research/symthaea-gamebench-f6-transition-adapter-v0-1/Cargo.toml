@@ -1,0 +1,18 @@
+[package]
+name = "symthaea-gamebench-f6-transition-adapter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Typed adapter from real GameBench F6 evidence events to transition receipts"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+symthaea-gamebench = { path = "../symthaea-gamebench-v0-1", version = "0.1.0" }
+symthaea-gamebench-transition-bridge = { path = "../symthaea-gamebench-transition-bridge-v0-1", version = "0.1.0" }
