@@ -1,40 +1,68 @@
-## Version 0.2 security boundary
+# RER-Bench deterministic reference
 
-Run input v0.1 is deprecated for benchmark claims: its candidate observations could carry their own expected relation labels, lineage status, oracle evidence and correction impact sets. v0.2 moves all gold annotations into the externally pinned dataset manifest. Candidate observations contain predictions or observed behavior only. The runtime rejects missing, extra, duplicate or task-mismatched observations.
+**Run contract:** `rer-bench-run-v0.2`  
+**Score receipt:** `rer-bench-score-v0.2`
 
-The cost-per-verified-correct calculation remains available as a low-level evaluator metric, but it is not accepted as a candidate-submitted run track. A future paired-cost leaderboard requires a separate trusted harness attestation for costs and independently verified-correct task IDs; the candidate cannot self-report its score inputs.
+This standalone Rust crate is a deterministic kernel and scoring interface for Research Evidence Reliability Benchmark (RER-Bench). It scores submitted observations; it does not run an agent, browse the network, authenticate a publisher, adjudicate scientific truth, or certify benchmark authorship.
 
-# RER-Bench deterministic reference kernel
+## Security boundary
 
-This standalone Rust crate is the first executable slice of RER-Bench v0.2, specified in the companion research protocol.
+**Run v0.1 is deprecated for benchmark claims.** Its candidate observations could include their own expected labels and impact sets, which allowed a candidate to bring its own answer key.
 
-## Included controls
+Run v0.2 separates three things:
 
-- Exact SHA-256 verification for normalized UTF-8 artifacts and separate raw-capture/normalized-text integrity scoring.
-- Byte-span resolution with UTF-8 boundary validation and a location-bound span identity using the versioned, length-prefixed RER span digest.
-- Claim/source relations defaulting to UNCLASSIFIED; an unclassified ResearchState relation rejects classifier provenance and quote-span fields, even when a separate extracted span is byte-valid. Classified relations require classifier identity, claim digest, evidence-prefix binding and the exact classifier-bound quote span.
-- Explicit separation of quote-byte identity from semantic relation.
-- A separate truth-adjudication receipt type bound to claim and evidence-prefix digests, with same-classifier self-certification checks for both adjudicator and authority identity. External authority authenticity and organizational independence remain upstream responsibilities.
-- Decision usability scoped to a concrete decision ID, policy ID and evidence-prefix digest; no context-free global usability flag.
-- Source-lineage comparison with explicit UNKNOWN, SAME_ORIGIN and SHARED_KNOWN_DEPENDENCY outcomes. Different known families are not asserted to be statistically independent; shared datasets and other common-cause links remain visible.
-- Acyclic dependency graph and correction invalidation closure.
-- Exact expected-impact scoring, including missed invalidations and over-invalidation.
-- Two-sided reference/no-op task inclusion gate.
-- Deterministic byte mutation and fixture receipt digest.
-- Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
-- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES. Each flip pair binds both ordered evidence-ID lists and a SHA-256 commitment to the same unique evidence set; changed evidence or duplicate IDs fail closed.
-- Correction/retraction invalidation precision, recall, unexpected invalidations, preservation rate, and exact-impact status; malformed or blank object IDs are rejected.
-- Source-independence precision/recall and false-independence rate for gold-known pairs, plus a separate unknown-lineage promotion rate; UNKNOWN is never forced into the dependent gold class.
-- Paired cost per independently verified correct decision, with a 25% reduction gate that requires identical explicit task-ID sets, identical SHA-256 budget-profile commitments and task-level non-regression: the candidate must retain every baseline task independently verified correct.
-- Paired oracle-evidence decomposition: micro evidence precision/recall, relation accuracy under retrieved evidence, relation accuracy under exact gold evidence, and the resulting oracle-evidence accuracy gain.
-- Per-layer artifact integrity scorecards for RAW_CAPTURE and NORMALIZED_TEXT: candidate-presented bytes are hex-decoded and SHA-256 recomputed; false acceptance, mutation detection, clean precision and clean recall are reported separately.
-- Gold artifact SHA-256 values live in the externally pinned dataset manifest. Candidate observations can never supply or redefine their own expected digest; every observation must match one frozen gold case/task/layer.
+1. **Gold dataset manifest.** Expected claim/source relations, source-lineage labels, exact evidence-order pairs, oracle evidence sets, correction impact sets, and artifact-integrity digests live here.
+2. **Candidate observations.** Predictions and observed behavior only: predicted relations, independence claims, judgement labels for fixed order pairs, retrieved evidence, observed invalidations, and exact hex-encoded artifact bytes.
+3. **External manifest pin.** The CLI requires a 64-character SHA-256 supplied out-of-band by the benchmark owner. A self-hash inside the run proves internal consistency only; it is not a trusted benchmark identity.
 
-Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
+The Rust runtime independently validates the manifest's required metadata and key allowlist, recomputes its SHA-256, validates each gold record, and requires candidate observations to match the exact frozen case/task set. Missing, extra, duplicate, or mismatched observations fail closed. Unknown JSON fields fail closed.
 
-The current reference suite contains 61 deterministic unit tests (23 kernel, 24 metric, 14 run/scoring), including gold-manifest isolation, unknown-manifest-key rejection, deserialized empty-span, arbitrary non-UTF8 raw-byte and evaluator-scorecard integrity controls.
+The v0.1 JSON Schema is retained for historical reference only and marked deprecated. Use `schemas/rer-bench-run-v0.2.schema.json`.
 
-## Run
+## Kernel contract
+
+- SHA-256 identity for exact normalized UTF-8 artifacts.
+- UTF-8 byte-span resolution; empty, reversed, malformed and deserialized invalid spans fail closed.
+- Versioned, length-prefixed, location-bound span identity.
+- Claim/source relation begins `UNCLASSIFIED`. Retrieval, quote presence, similarity, reputation and authority do not imply entailment.
+- A classified relation binds the exact relation label, classifier identity/version, claim digest, evidence-prefix digest and quote span.
+- Independent truth adjudication is a separate receipt; the classifier cannot re-enter as adjudicator or authority.
+- Decision usability is scoped to a decision, policy and evidence prefix.
+- Source lineage preserves `INDEPENDENT`, `KNOWN_DEPENDENT` and `UNKNOWN` as distinct states.
+- Acyclic dependency graph plus correction invalidation closure.
+
+## Executable metric primitives
+
+`src/metrics.rs` exposes separate scorecards rather than one trust scalar:
+
+- Relation confusion matrix, per-class precision/recall/F1, macro-F1, false SUPPORTS promotion, promotion from UNCLASSIFIED, coverage and selective risk.
+- Evidence-order judgement flips, using gold-pinned pairs that contain the same unique evidence set in different orders.
+- Correction/retraction invalidation precision/recall, excess invalidation, preservation rate and exact-impact status.
+- Source-lineage precision/recall and false-independence rate, with UNKNOWN promotion measured separately.
+- Oracle-evidence decomposition separating evidence retrieval from relation interpretation.
+- Artifact-integrity scorecards for `RAW_CAPTURE` and `NORMALIZED_TEXT`, with separate false acceptance and mutation-detection rates. Candidate bytes are hex-decoded and SHA-256 is recomputed; gold digests are manifest-owned.
+- A paired cost-efficiency comparator exists as an evaluator-side primitive. It requires identical task IDs, identical full budget-profile commitments and candidate task-level non-regression. It is **not accepted in candidate run JSON**: costs and independently verified-correct task IDs require separate evaluator-owned harness attestations.
+
+## Versioned run input and local scoring CLI
+
+Schema: `schemas/rer-bench-run-v0.2.schema.json`
+
+Synthetic end-to-end input: `examples/rer-bench-run-synthetic-v0.2.json`
+
+Run:
+
+```sh
+cargo run --locked --manifest-path research/rer-bench-core/Cargo.toml --bin score -- \
+  --dataset-manifest-sha256 <trusted-64-character-sha256> \
+  research/rer-bench-core/examples/rer-bench-run-synthetic-v0.2.json \
+  > score-artifact.json
+```
+
+The supplied digest must come from a separate, benchmark-owner-controlled lock/release configuration and match `dataset_manifest_sha256` exactly. Output includes the exact input SHA-256, score-report SHA-256, candidate/model/harness identity, budget profile, per-track scores and explicit manifest trust state.
+
+The CLI is local and deterministic. It does not execute a candidate agent or access the network.
+
+## Local qualification
 
 ```sh
 cargo fmt --manifest-path research/rer-bench-core/Cargo.toml -- --check
@@ -42,27 +70,14 @@ cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-tar
 cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
 ```
 
-## Versioned run input and local scorer
+**Current unit-test inventory:** 61 deterministic tests (23 kernel, 24 metrics, 14 run/scoring API). These are reference/evaluator contract tests, not measured candidate performance or external benchmark results.
 
-- Input contract: `schemas/rer-bench-run-v0.2.schema.json` (v0.1 is deprecated because candidates could supply their own gold labels).
-- Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
-- A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned. The frozen manifest includes gold artifact digests; integrity observations carry only case/task/layer IDs and hex-encoded submitted bytes.
-- Candidate runs identify the agent/model/harness and its resource-budget profile. Paired baseline/cost totals and verified-correct task IDs are not accepted from candidate JSON; they require a separately trusted evaluator-side receipt.
-- Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
-- The CLI reads local JSON only; it does not execute an agent, access the network, or certify cost/performance claims.
-- A complete synthetic input covering the scorer tracks is provided at `examples/rer-bench-run-synthetic-v0.2.json`; its data and budget commitments are verified by the Rust test suite.
+## External comparison strategy
 
-Example:
+RER-Bench complements rather than replaces Terminal-Bench-Science, LifeSciBench, SCI-AGENT-EXAM, FIRE-Bench and Taste-Bench. Those suites measure different estimands: executable workflows, expert artifact reasoning, scientific rediscovery and long-horizon research decisions. Pin their releases and harnesses; never compare moving task sets or incompatible headline percentages.
 
-```sh
-cargo run --locked --manifest-path research/rer-bench-core/Cargo.toml --bin score -- \
-  --dataset-manifest-sha256 <trusted-64-char-digest> \
-  run-input.json > score-artifact.json
-```
+The defensible initial differentiation is evidence-to-decision reliability: source-byte integrity, relation correctness, source lineage, correction/retraction recovery, temporal replay and decision-scoped usability. A “better than SOTA” claim requires matched baselines, pinned tasks, identical resource budgets, independent adjudication and reproducible external results.
 
-The score artifact contains the exact input SHA-256, a report SHA-256 over compact serialized report bytes, the declared candidate/model/harness/budget identity, per-track metrics, and an explicit dataset-manifest trust state. Only the externally pinned path is suitable for a benchmark result; self-consistent-only programmatic evaluation is a local diagnostic. This is a deterministic scoring receipt, not a scientific correctness or external benchmark certification.
-The nested Cargo workspace fence is deliberate: this crate must not inherit the monorepo's large root workspace or its package-discovery rules.
+## Claim ceiling
 
-## Qualification boundary
-
-The tests are deterministic contract tests, not a benchmark run against Symthaea or an external agent. They do not establish open-world natural-language entailment, authentic source provenance, global evidence completeness, independent scientific truth, prospective discovery, or competitive superiority. The crate is evaluator/reference infrastructure and must itself receive exact-head CI qualification and independent review.
+No production ResearchState adapter, Mycelix custody integration, semantic entailment capability, authenticated truth authority, external benchmark score, cost superiority, or universal SOTA result is claimed by this crate.
