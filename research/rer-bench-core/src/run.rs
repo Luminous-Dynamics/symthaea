@@ -115,6 +115,7 @@ pub enum RunError {
     EmptyRequiredField,
     InvalidSha256,
     DatasetManifestMismatch,
+    TrustedManifestMismatch,
     BudgetManifestMismatch,
     MissingBaselineDescriptor,
     UnexpectedBaselineDescriptor,
@@ -188,6 +189,17 @@ pub struct CostEfficiencyTrackReport {
     pub qualifies_for_25pct_saving: bool,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum DatasetManifestTrust {
+    /// Internal hash matches the manifest in the same run file; not an
+    /// authenticity guarantee or an approved benchmark lock.
+    SelfConsistentOnly,
+    /// Manifest hash also matched an out-of-band trusted digest supplied by
+    /// the benchmark owner or immutable evaluation configuration.
+    ExternallyPinned,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct RunScoreReport {
     pub schema_version: String,
@@ -196,6 +208,7 @@ pub struct RunScoreReport {
     pub paired_baseline: Option<CandidateDescriptor>,
     pub input_sha256: String,
     pub dataset_manifest_sha256: String,
+    pub dataset_manifest_trust: DatasetManifestTrust,
     pub budget_profile_sha256: String,
     pub task_count: u64,
     pub relation: Option<RelationTrackReport>,
@@ -457,9 +470,37 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
 /// Parse, validate, score and produce a deterministic report/receipt from exact
 /// submission JSON bytes. No network or candidate execution is performed.
 pub fn evaluate_run(input_bytes: &[u8]) -> Result<ScoreArtifact, RunError> {
+    evaluate_run_inner(input_bytes, None)
+}
+
+/// Score only when the run's dataset manifest matches an out-of-band
+/// benchmark-owner digest. The digest must be pinned separately from the run
+/// file (for example in a reviewed benchmark release/configuration).
+pub fn evaluate_run_with_trusted_manifest(
+    input_bytes: &[u8],
+    trusted_manifest_sha256: &str,
+) -> Result<ScoreArtifact, RunError> {
+    if !is_sha256_hex(trusted_manifest_sha256) {
+        return Err(RunError::InvalidSha256);
+    }
+    evaluate_run_inner(input_bytes, Some(trusted_manifest_sha256))
+}
+
+fn evaluate_run_inner(
+    input_bytes: &[u8],
+    trusted_manifest_sha256: Option<&str>,
+) -> Result<ScoreArtifact, RunError> {
     let input: RerBenchRunInput = serde_json::from_slice(input_bytes)
         .map_err(|error| RunError::InvalidJson(error.to_string()))?;
     let task_ids = validate_input(&input)?;
+    if trusted_manifest_sha256.is_some_and(|trusted| trusted != input.dataset_manifest_sha256) {
+        return Err(RunError::TrustedManifestMismatch);
+    }
+    let dataset_manifest_trust = if trusted_manifest_sha256.is_some() {
+        DatasetManifestTrust::ExternallyPinned
+    } else {
+        DatasetManifestTrust::SelfConsistentOnly
+    };
 
     let relation = if input.relation_observations.is_empty() {
         None
@@ -572,6 +613,7 @@ pub fn evaluate_run(input_bytes: &[u8]) -> Result<ScoreArtifact, RunError> {
         paired_baseline: input.paired_baseline,
         input_sha256: sha256_hex(input_bytes),
         dataset_manifest_sha256: input.dataset_manifest_sha256,
+        dataset_manifest_trust,
         budget_profile_sha256,
         task_count: task_ids.len() as u64,
         relation,
@@ -726,6 +768,32 @@ mod tests {
                 .get("corr-1")
                 .unwrap()
                 .exact
+        );
+    }
+
+    #[test]
+    fn trusted_manifest_pin_is_external_to_the_run_file() {
+        let input = serde_json::to_vec(&example_input()).unwrap();
+        let digest = serde_json::to_value(example_input()).unwrap()["dataset_manifest_sha256"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let score = evaluate_run_with_trusted_manifest(&input, &digest).unwrap();
+        assert_eq!(
+            score.report.dataset_manifest_trust,
+            DatasetManifestTrust::ExternallyPinned
+        );
+        assert_eq!(
+            evaluate_run(&input).unwrap().report.dataset_manifest_trust,
+            DatasetManifestTrust::SelfConsistentOnly
+        );
+        assert_eq!(
+            evaluate_run_with_trusted_manifest(&input, &"0".repeat(64)),
+            Err(RunError::TrustedManifestMismatch)
+        );
+        assert_eq!(
+            evaluate_run_with_trusted_manifest(&input, "not-a-sha256"),
+            Err(RunError::InvalidSha256)
         );
     }
 
