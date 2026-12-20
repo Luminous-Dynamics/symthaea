@@ -1406,6 +1406,7 @@ mod tests {
             .expect("move");
 
         second.invocation_id = first.invocation_id.clone();
+        second.transition_trace_digest = hash_transition_trace(&second);
         second.event_hash = hash_event(&second);
         second.signature = executor.signing_key.sign(&second.event_hash).to_bytes();
         let duplicate_events = vec![first.clone(), second.clone()];
@@ -1425,6 +1426,7 @@ mod tests {
         second.after_observation.remaining_actions = 5;
         second.remaining_resource_after = 5;
         second.after_observation_digest = observation_digest(second.after_observation);
+        second.transition_trace_digest = hash_transition_trace(&second);
         second.event_hash = hash_event(&second);
         second.signature = executor.signing_key.sign(&second.event_hash).to_bytes();
         let discontinuous_events = vec![first, second];
