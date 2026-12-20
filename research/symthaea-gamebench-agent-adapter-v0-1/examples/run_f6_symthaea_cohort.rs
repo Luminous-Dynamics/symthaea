@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     println!(
         "system,item_id,success,terminal_loss,action_regret,actions,protocol_valid,cognitive_cycles,probe_sources"
     );
-    for task in &generated.public_packet.tasks {
+    for task in &generated.public_packet().tasks {
         let item_id = &task.item_id;
 
         let mut symthaea =
