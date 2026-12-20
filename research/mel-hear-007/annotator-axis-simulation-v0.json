@@ -1,0 +1,132 @@
+{
+  "claim_limits": [
+    "Synthetic Gaussian random-effects calibration only; no real human annotations or model predictions.",
+    "Balanced complete crossed panel only; no missingness, unbalanced cells, nested sessions, ensemble membership or informative sampling.",
+    "Paired annotation-relative concordance measures agreement with sampled raters, not correctness against universal musical truth.",
+    "A rater-disjoint holdout remains necessary to protect evaluation from rubric/model-development leakage.",
+    "No method is selected for production from this simulation alone."
+  ],
+  "protocol": {
+    "annotator_clusters": [4, 8, 16],
+    "bootstrap_replicates": 199,
+    "estimand": "Population-expected paired annotation-relative concordance difference for candidate minus baseline, averaged over new source works, performers and qualified annotators. This is not latent musical truth, label validity or human-level capability.",
+    "intervals": {
+      "iid_normal_naive": "Normal interval using individual-rating standard error; deliberately ignores repeated-factor dependence.",
+      "work_only_percentile": "Resamples works; holds performer and annotator identities fixed.",
+      "work_performer_annotator_percentile": "Three-way pigeonhole bootstrap over works, performers and annotators; axis multiplicities multiply.",
+      "work_performer_annotator_t_reference": "Research-only symmetric interval using the three-way bootstrap SD and Student-t critical value with df=min(G_work,G_performer,G_annotator)-1. Not CR2, not a general multiway cluster-robust variance estimator, and not a wild-cluster bootstrap.",
+      "work_performer_percentile": "Two-way pigeonhole bootstrap over works and performers; holds annotators fixed."
+    },
+    "nominal_confidence": 0.95,
+    "performer_clusters": 12,
+    "replications_per_condition": 400,
+    "response": "D=+1 when latent candidate advantage exceeds +cutoff; D=-1 when below -cutoff; otherwise D=0. Additive normal work, performer, annotator and within-cell effects.",
+    "seed": 20261220,
+    "work_clusters": 24
+  },
+  "results": [
+    {
+      "annotators": 4,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.1275, "coverage_mcse": 0.0167, "mean_interval_width": 0.0907, "method": "iid_normal_naive"},
+        {"coverage": 0.32, "coverage_mcse": 0.0233, "mean_interval_width": 0.202, "method": "work_only_percentile"},
+        {"coverage": 0.6, "coverage_mcse": 0.0245, "mean_interval_width": 0.3945, "method": "work_performer_percentile"},
+        {"coverage": 0.86, "coverage_mcse": 0.0173, "mean_interval_width": 0.7758, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.975, "coverage_mcse": 0.0078, "mean_interval_width": 1.3015, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.0,
+      "population_expected_delta": 0.0,
+      "replications": 400,
+      "scenario": "null",
+      "t_reference_critical_975": 3.18244631,
+      "t_reference_df": 3
+    },
+    {
+      "annotators": 8,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.1525, "coverage_mcse": 0.018, "mean_interval_width": 0.0654, "method": "iid_normal_naive"},
+        {"coverage": 0.435, "coverage_mcse": 0.0248, "mean_interval_width": 0.1983, "method": "work_only_percentile"},
+        {"coverage": 0.72, "coverage_mcse": 0.0224, "mean_interval_width": 0.3866, "method": "work_performer_percentile"},
+        {"coverage": 0.91, "coverage_mcse": 0.0143, "mean_interval_width": 0.6568, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.9525, "coverage_mcse": 0.0106, "mean_interval_width": 0.8137, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.0,
+      "population_expected_delta": 0.0,
+      "replications": 400,
+      "scenario": "null",
+      "t_reference_critical_975": 2.36462425,
+      "t_reference_df": 7
+    },
+    {
+      "annotators": 16,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.15, "coverage_mcse": 0.0179, "mean_interval_width": 0.0466, "method": "iid_normal_naive"},
+        {"coverage": 0.4675, "coverage_mcse": 0.0249, "mean_interval_width": 0.1908, "method": "work_only_percentile"},
+        {"coverage": 0.7625, "coverage_mcse": 0.0213, "mean_interval_width": 0.3736, "method": "work_performer_percentile"},
+        {"coverage": 0.9225, "coverage_mcse": 0.0134, "mean_interval_width": 0.5474, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.96, "coverage_mcse": 0.0098, "mean_interval_width": 0.631, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.0,
+      "population_expected_delta": 0.0,
+      "replications": 400,
+      "scenario": "null",
+      "t_reference_critical_975": 2.20098516,
+      "t_reference_df": 11
+    },
+    {
+      "annotators": 4,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.1825, "coverage_mcse": 0.0193, "mean_interval_width": 0.0908, "method": "iid_normal_naive"},
+        {"coverage": 0.3425, "coverage_mcse": 0.0237, "mean_interval_width": 0.1998, "method": "work_only_percentile"},
+        {"coverage": 0.61, "coverage_mcse": 0.0244, "mean_interval_width": 0.3858, "method": "work_performer_percentile"},
+        {"coverage": 0.895, "coverage_mcse": 0.0153, "mean_interval_width": 0.8015, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.9625, "coverage_mcse": 0.0095, "mean_interval_width": 1.3405, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.12,
+      "population_expected_delta": 0.06698371,
+      "replications": 400,
+      "scenario": "positive_shift",
+      "t_reference_critical_975": 3.18244631,
+      "t_reference_df": 3
+    },
+    {
+      "annotators": 8,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.1325, "coverage_mcse": 0.017, "mean_interval_width": 0.0651, "method": "iid_normal_naive"},
+        {"coverage": 0.3625, "coverage_mcse": 0.024, "mean_interval_width": 0.1938, "method": "work_only_percentile"},
+        {"coverage": 0.7, "coverage_mcse": 0.0229, "mean_interval_width": 0.3832, "method": "work_performer_percentile"},
+        {"coverage": 0.905, "coverage_mcse": 0.0147, "mean_interval_width": 0.649, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.9475, "coverage_mcse": 0.0112, "mean_interval_width": 0.8068, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.12,
+      "population_expected_delta": 0.06698371,
+      "replications": 400,
+      "scenario": "positive_shift",
+      "t_reference_critical_975": 2.36462425,
+      "t_reference_df": 7
+    },
+    {
+      "annotators": 16,
+      "bootstrap_replicates": 199,
+      "methods": [
+        {"coverage": 0.1075, "coverage_mcse": 0.0155, "mean_interval_width": 0.0465, "method": "iid_normal_naive"},
+        {"coverage": 0.4475, "coverage_mcse": 0.0249, "mean_interval_width": 0.1924, "method": "work_only_percentile"},
+        {"coverage": 0.7975, "coverage_mcse": 0.0201, "mean_interval_width": 0.3783, "method": "work_performer_percentile"},
+        {"coverage": 0.9225, "coverage_mcse": 0.0134, "mean_interval_width": 0.5463, "method": "work_performer_annotator_percentile"},
+        {"coverage": 0.9425, "coverage_mcse": 0.0116, "mean_interval_width": 0.6279, "method": "work_performer_annotator_t_reference"}
+      ],
+      "mu": 0.12,
+      "population_expected_delta": 0.06698371,
+      "replications": 400,
+      "scenario": "positive_shift",
+      "t_reference_critical_975": 2.20098516,
+      "t_reference_df": 11
+    }
+  ],
+  "schema_version": "mel-hear-007-annotator-axis-simulation-v0"
+}
