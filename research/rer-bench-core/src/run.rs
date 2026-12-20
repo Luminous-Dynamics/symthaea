@@ -1274,15 +1274,6 @@ mod tests {
             "synthetic-candidate"
         );
         assert_eq!(
-            score
-                .report
-                .paired_baseline
-                .as_ref()
-                .unwrap()
-                .candidate_id,
-            "synthetic-baseline"
-        );
-        assert_eq!(
             score.report.relation.as_ref().unwrap().false_support_promotions,
             1
         );
@@ -1345,10 +1336,8 @@ mod tests {
             schema["properties"]["candidate"]["$ref"],
             "#/$defs/candidate"
         );
-        assert_eq!(
-            schema["properties"]["paired_baseline"]["oneOf"][1]["$ref"],
-            "#/$defs/candidate"
-        );
+        assert!(schema["properties"].get("paired_baseline").is_none());
+        assert!(schema["properties"].get("paired_cost_comparison").is_none());
     }
 
     #[test]
