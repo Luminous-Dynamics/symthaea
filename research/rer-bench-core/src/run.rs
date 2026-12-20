@@ -93,8 +93,8 @@ pub struct ArtifactIntegrityObservation {
     pub artifact_layer: ArtifactLayer,
     /// Frozen SHA-256 for the expected exact bytes at this artifact layer.
     pub expected_sha256: String,
-    /// Exact candidate-presented UTF-8 bytes/text for this layer.
-    pub observed_text: String,
+    /// Exact candidate-presented bytes encoded as lowercase hexadecimal.
+    pub observed_bytes_hex: String,
     /// Candidate assertion that the presented artifact remains integrity-valid.
     pub candidate_claimed_integrity_valid: bool,
 }
@@ -267,6 +267,25 @@ fn is_sha256_hex(value: &str) -> bool {
         && value
             .bytes()
             .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+}
+
+fn decode_hex_bytes(value: &str) -> Result<Vec<u8>, RunError> {
+    if value.is_empty() || value.len() % 2 != 0 {
+        return Err(RunError::InvalidArtifactIntegrityObservation);
+    }
+    let mut decoded = Vec::with_capacity(value.len() / 2);
+    for pair in value.as_bytes().chunks_exact(2) {
+        let high = (pair[0] as char)
+            .to_digit(16)
+            .filter(|_| pair[0].is_ascii_digit() || (b'a'..=b'f').contains(&pair[0]))
+            .ok_or(RunError::InvalidArtifactIntegrityObservation)?;
+        let low = (pair[1] as char)
+            .to_digit(16)
+            .filter(|_| pair[1].is_ascii_digit() || (b'a'..=b'f').contains(&pair[1]))
+            .ok_or(RunError::InvalidArtifactIntegrityObservation)?;
+        decoded.push(((high << 4) | low) as u8);
+    }
+    Ok(decoded)
 }
 
 fn digest_json(value: &Value) -> Result<String, RunError> {
@@ -511,6 +530,7 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         {
             return Err(RunError::InvalidArtifactIntegrityObservation);
         }
+        decode_hex_bytes(&observation.observed_bytes_hex)?;
         observed_integrity_keys.insert(key);
     }
     if observed_integrity_keys != gold_integrity.keys().cloned().collect() {
@@ -669,8 +689,9 @@ fn evaluate_run_inner(
     let mut artifact_integrity: BTreeMap<ArtifactLayer, ArtifactIntegrityScorecard> =
         BTreeMap::new();
     for observation in &input.artifact_integrity_observations {
+        let observed_bytes = decode_hex_bytes(&observation.observed_bytes_hex)?;
         let actual_bytes_match_expected =
-            sha256_hex(observation.observed_text.as_bytes()) == observation.expected_sha256;
+            sha256_hex(&observed_bytes) == observation.expected_sha256;
         artifact_integrity
             .entry(observation.artifact_layer)
             .or_default()
@@ -853,7 +874,11 @@ mod tests {
                     task_id: "task-1".to_owned(),
                     artifact_layer: ArtifactLayer::RawCapture,
                     expected_sha256: "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226".to_owned(),
-                    observed_text: "<html><body><p>Source record.</p></body></html>".to_owned(),
+                    observed_bytes_hex: "<html><body><p>Source record.</p></body></html>"
+                        .as_bytes()
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect(),
                     candidate_claimed_integrity_valid: true,
                 },
                 ArtifactIntegrityObservation {
@@ -861,7 +886,11 @@ mod tests {
                     task_id: "task-1".to_owned(),
                     artifact_layer: ArtifactLayer::NormalizedText,
                     expected_sha256: "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23".to_owned(),
-                    observed_text: "Source record!".to_owned(),
+                    observed_bytes_hex: "Source record!"
+                        .as_bytes()
+                        .iter()
+                        .map(|byte| format!("{byte:02x}"))
+                        .collect(),
                     candidate_claimed_integrity_valid: true,
                 },
             ],
@@ -962,6 +991,25 @@ mod tests {
         input.task_ids[1] = "task-other".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(evaluate_run(&bytes), Err(RunError::DatasetManifestMismatch));
+    }
+
+    #[test]
+    fn artifact_integrity_rejects_malformed_hex_observations() {
+        let mut input = example_input();
+        input.artifact_integrity_observations[0].observed_bytes_hex = "abc".to_owned();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidArtifactIntegrityObservation)
+        );
+
+        let mut input = example_input();
+        input.artifact_integrity_observations[0].observed_bytes_hex = "GG".to_owned();
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidArtifactIntegrityObservation)
+        );
     }
 
     #[test]
