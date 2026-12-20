@@ -513,11 +513,11 @@ mod tests {
         assert!(audit_sidecar(&sidecar).is_err());
 
         let mut sidecar = fixture();
-        sidecar.conditions[1].transcript_source_work_lineage_sha256 = sidecar.base_panel
-            ["source_work_lineage_sha256"]
-            .as_str()
-            .unwrap()
-            .to_owned();
+        sidecar.conditions[1].transcript_source_work_lineage_sha256 =
+            sidecar.base_panel["source_work_lineage_sha256"]
+                .as_str()
+                .unwrap()
+                .to_owned();
         assert!(audit_sidecar(&sidecar).is_err());
     }
 
