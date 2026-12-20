@@ -13,6 +13,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const DIALECT: &str = "https://json-schema.org/draft/2020-12/schema";
+const PAYLOAD_DOMAIN: &[u8] = b"AERO-COMMONS-EVIDENCE-V0.1\0";
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FixtureReport {
@@ -114,10 +115,62 @@ pub fn canonical_json_bytes(raw_json: &str) -> Result<Vec<u8>, String> {
         .map_err(|error| format!("RFC 8785 canonicalization failed: {error}"))
 }
 
-/// SHA-256 over RFC 8785 canonical envelope bytes.
-pub fn canonical_envelope_sha256(raw_json: &str) -> Result<String, String> {
+/// SHA-256 over an arbitrary RFC 8785 canonical JSON document.
+pub fn canonical_json_sha256(raw_json: &str) -> Result<String, String> {
     let canonical = canonical_json_bytes(raw_json)?;
     Ok(sha256_hex(&canonical))
+}
+
+/// SHA-256 over the domain-separated canonical payload of an evidence record.
+///
+/// The top-level integrity member is removed before canonicalization so the
+/// digest and signature list cannot create a circular self-reference.
+pub fn canonical_payload_sha256(raw_json: &str) -> Result<String, String> {
+    // Validate raw input first: this rejects duplicate keys, trailing data,
+    // malformed Unicode and non-I-JSON numeric representations.
+    canonical_json_bytes(raw_json)?;
+
+    let mut record: Value = serde_json::from_str(raw_json)
+        .map_err(|error| format!("evidence record JSON parse failed: {error}"))?;
+    let object = record
+        .as_object_mut()
+        .ok_or_else(|| "evidence record must be a JSON object".to_owned())?;
+    object
+        .remove("integrity")
+        .ok_or_else(|| "evidence record is missing its integrity member".to_owned())?;
+
+    let payload_json = serde_json::to_string(&record)
+        .map_err(|error| format!("serialize evidence payload view: {error}"))?;
+    let canonical_payload = canonical_json_bytes(&payload_json)?;
+
+    let mut signing_input = Vec::with_capacity(PAYLOAD_DOMAIN.len() + canonical_payload.len());
+    signing_input.extend_from_slice(PAYLOAD_DOMAIN);
+    signing_input.extend_from_slice(&canonical_payload);
+    Ok(sha256_hex(&signing_input))
+}
+
+/// Verify the stored SHA-256 payload digest. This does not verify signatures,
+/// resolve authority keys, or establish the authority of the record issuer.
+pub fn verify_payload_digest(raw_json: &str) -> Result<bool, String> {
+    canonical_json_bytes(raw_json)?;
+    let record: Value = serde_json::from_str(raw_json)
+        .map_err(|error| format!("evidence record JSON parse failed: {error}"))?;
+    let digest = record
+        .pointer("/integrity/payload_digest")
+        .ok_or_else(|| "record is missing integrity.payload_digest".to_owned())?;
+    let algorithm = digest
+        .get("algorithm")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "payload digest algorithm is missing".to_owned())?;
+    if algorithm != "sha-256" {
+        return Err(format!("unsupported payload digest algorithm: {algorithm}"));
+    }
+    let expected = digest
+        .get("value")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "payload digest value is missing".to_owned())?;
+    let actual = canonical_payload_sha256(raw_json)?;
+    Ok(expected == actual)
 }
 
 fn semantic_issues(instance: &Value) -> Vec<String> {
@@ -252,6 +305,21 @@ pub fn audit_fixture(
         .map(|error| format!("{}: {error}", error.instance_path()))
         .collect::<Vec<_>>();
     errors.extend(semantic_issues(&instance));
+    let claim_status = instance
+        .pointer("/assertion/status")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let record_kind = instance
+        .get("record_kind")
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    if claim_status == "supported" || record_kind == "external_approval" {
+        match verify_payload_digest(raw_json) {
+            Ok(true) => {}
+            Ok(false) => errors.push("integrity.payload_digest does not match the canonical payload".to_owned()),
+            Err(error) => errors.push(error),
+        }
+    }
     let actual_valid = errors.is_empty();
 
     FixtureReport {
@@ -273,7 +341,7 @@ pub fn audit_fixture_directory(
     let schema_text = fs::read_to_string(schema_path)
         .map_err(|error| format!("read schema {}: {error}", schema_path.display()))?;
     let validator = compile_schema(&schema_text)?;
-    let schema_canonical_sha256 = canonical_envelope_sha256(&schema_text)?;
+    let schema_canonical_sha256 = canonical_json_sha256(&schema_text)?;
 
     let mut paths = Vec::<PathBuf>::new();
     for entry in fs::read_dir(fixture_directory).map_err(|error| {
@@ -389,6 +457,58 @@ mod tests {
     fn jcs_rejects_integer_tokens_outside_i_json_safe_range() {
         assert!(canonicalize_json_text("9007199254740992").is_err());
         assert_eq!(canonicalize_json_text("-0").unwrap(), "0");
+    }
+
+    #[test]
+    fn payload_digest_excludes_integrity_and_binds_the_record() {
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut record: Value = serde_json::from_str(&raw).expect("fixture JSON");
+
+        let digest = canonical_payload_sha256(&raw).expect("payload digest");
+        record["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        let with_digest = serde_json::to_string(&record).expect("serialize record");
+        assert!(verify_payload_digest(&with_digest).expect("verify payload digest"));
+
+        record["integrity"]["signatures"] = serde_json::json!([{
+            "algorithm": "test-only-placeholder",
+            "key_id": "test-key",
+            "signed_at": "2026-12-20T00:00:00Z",
+            "signature_value": "not-a-real-signature"
+        }]);
+        let with_signature_metadata =
+            serde_json::to_string(&record).expect("serialize record with signature metadata");
+        assert!(verify_payload_digest(&with_signature_metadata)
+            .expect("integrity metadata is excluded from payload"));
+
+        record["assertion"]["statement"] =
+            Value::String("tampered statement".to_owned());
+        let tampered = serde_json::to_string(&record).expect("serialize tampered record");
+        assert!(!verify_payload_digest(&tampered).expect("compute tampered payload"));
+    }
+
+    #[test]
+    fn supported_claim_requires_a_matching_payload_digest() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        instance["assertion"]["status"] = Value::String("supported".to_owned());
+        instance["verification"]["state"] = Value::String("verified".to_owned());
+
+        let before_digest = serde_json::to_string(&instance).expect("serialize without new digest");
+        let digest = canonical_payload_sha256(&before_digest).expect("payload digest");
+        instance["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        let complete = serde_json::to_string(&instance).expect("serialize complete record");
+        let report = audit_fixture(
+            "evidence-record-positive-supported-payload-digest.json",
+            &complete,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(report.actual_valid);
     }
 
     #[test]
