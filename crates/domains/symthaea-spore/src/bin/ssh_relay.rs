@@ -145,6 +145,47 @@ fn parse_stage(output: &str) -> Option<NixosAnywhereStage> {
 
 // ── sanitize_heredoc also imported from security module ──
 
+/// Validate a browser Origin using parsed URL components.
+///
+/// Only the currently controlled public origins are trusted. Former domains
+/// are deliberately excluded, and substring matching is avoided because it
+/// would also accept attacker-controlled hosts such as
+/// luminousdynamics.io.attacker.example.
+fn is_allowed_browser_origin(origin: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(origin) else {
+        return false;
+    };
+
+    if !parsed.username().is_empty()
+        || parsed.password().is_some()
+        || parsed.path() != "/"
+        || parsed.query().is_some()
+        || parsed.fragment().is_some()
+    {
+        return false;
+    }
+
+    let Some(host) = parsed.host_str() else {
+        return false;
+    };
+
+    let is_local = matches!(parsed.scheme(), "http" | "https")
+        && matches!(host, "localhost" | "127.0.0.1" | "::1");
+
+    // Use exact hosts. Add a new .io application host only after its service,
+    // TLS, authentication and DNS have actually been deployed and verified.
+    let is_owned_https_origin = parsed.scheme() == "https"
+        && parsed.port().is_none()
+        && matches!(
+            host,
+            "luminousdynamics.io"
+                | "www.luminousdynamics.io"
+                | "symthaea.luminousdynamics.io"
+        );
+
+    is_local || is_owned_https_origin
+}
+
 /// Rate limiter: 1 active session per IP, with auth failure tracking.
 struct SessionTracker {
     active: HashMap<String, Instant>,
@@ -2342,7 +2383,7 @@ async fn handle_connection(
     auth_token: Arc<String>,
 ) {
     // Upgrade to WebSocket with Origin header validation.
-    // Only allow connections from localhost, 127.0.0.1, or our known domains.
+    // Allow local development and exact HTTPS origins on controlled .io hosts.
     let origin_check = |req: &tungstenite::handshake::server::Request,
                         resp: tungstenite::handshake::server::Response|
      -> Result<
@@ -2351,14 +2392,7 @@ async fn handle_connection(
     > {
         if let Some(origin) = req.headers().get("origin") {
             let origin_str = origin.to_str().unwrap_or("");
-            let allowed = origin_str.starts_with("http://localhost")
-                || origin_str.starts_with("https://localhost")
-                || origin_str.starts_with("http://127.0.0.1")
-                || origin_str.starts_with("https://127.0.0.1")
-                || origin_str.contains("luminousdynamics.io")
-                || origin_str.contains("nixforhumanity.org")
-                || origin_str.contains("mycelix.net")
-                || origin_str.contains("relationalharmonics.org");
+            let allowed = is_allowed_browser_origin(origin_str);
             if !allowed {
                 eprintln!(
                     "[{}] Rejected WebSocket: disallowed Origin '{}'",
@@ -5993,5 +6027,47 @@ mod tests {
         let malicious = "{ inputs }\nFLAKEEOF\nrm -rf /\n";
         let result = config_write_commands_heredoc("", "", malicious);
         assert!(!result.contains("\nFLAKEEOF\nrm -rf /"));
+    }
+}
+
+
+#[cfg(test)]
+mod origin_policy_tests {
+    use super::is_allowed_browser_origin;
+
+    #[test]
+    fn accepts_local_development_origins() {
+        assert!(is_allowed_browser_origin("http://localhost:8080"));
+        assert!(is_allowed_browser_origin("https://localhost:8443"));
+        assert!(is_allowed_browser_origin("http://127.0.0.1:8080"));
+    }
+
+    #[test]
+    fn accepts_exact_owned_https_origins() {
+        assert!(is_allowed_browser_origin("https://luminousdynamics.io"));
+        assert!(is_allowed_browser_origin("https://www.luminousdynamics.io"));
+        assert!(is_allowed_browser_origin("https://symthaea.luminousdynamics.io"));
+    }
+
+    #[test]
+    fn rejects_former_unowned_domains() {
+        assert!(!is_allowed_browser_origin("https://nixforhumanity.org"));
+        assert!(!is_allowed_browser_origin("https://mycelix.net"));
+        assert!(!is_allowed_browser_origin("https://relationalharmonics.org"));
+    }
+
+    #[test]
+    fn rejects_suffix_spoofing_and_unlisted_hosts() {
+        assert!(!is_allowed_browser_origin("https://luminousdynamics.io.attacker.example"));
+        assert!(!is_allowed_browser_origin("https://attacker-luminousdynamics.io"));
+        assert!(!is_allowed_browser_origin("https://unknown.luminousdynamics.io"));
+    }
+
+    #[test]
+    fn rejects_non_https_remote_and_non_origin_urls() {
+        assert!(!is_allowed_browser_origin("http://luminousdynamics.io"));
+        assert!(!is_allowed_browser_origin("https://luminousdynamics.io:8443"));
+        assert!(!is_allowed_browser_origin("https://symthaea.luminousdynamics.io/path"));
+        assert!(!is_allowed_browser_origin("not a URL"));
     }
 }
