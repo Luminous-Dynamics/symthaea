@@ -234,6 +234,10 @@ pub struct CostEfficiencyComparison {
     pub baseline_task_ids: BTreeSet<String>,
     /// Must equal baseline_task_ids; equal counts alone do not prove pairing.
     pub candidate_task_ids: BTreeSet<String>,
+    /// Exact task IDs the baseline independently passed.
+    pub baseline_verified_correct_task_ids: BTreeSet<String>,
+    /// Exact task IDs the candidate independently passed.
+    pub candidate_verified_correct_task_ids: BTreeSet<String>,
     pub baseline_total_cost_microusd: u64,
     pub candidate_total_cost_microusd: u64,
     pub baseline_verified_correct: u64,
@@ -251,6 +255,16 @@ impl CostEfficiencyComparison {
                 .candidate_task_ids
                 .iter()
                 .any(|id| id.trim().is_empty())
+            || !self
+                .baseline_verified_correct_task_ids
+                .is_subset(&self.baseline_task_ids)
+            || !self
+                .candidate_verified_correct_task_ids
+                .is_subset(&self.candidate_task_ids)
+            || self.baseline_verified_correct_task_ids.len() as u64
+                != self.baseline_verified_correct
+            || self.candidate_verified_correct_task_ids.len() as u64
+                != self.candidate_verified_correct
             || self.baseline_total_cost_microusd == 0
             || self.candidate_total_cost_microusd == 0
             || self.baseline_verified_correct == 0
@@ -262,8 +276,14 @@ impl CostEfficiencyComparison {
         Ok(())
     }
 
+    /// Strict paired non-inferiority: the candidate must retain every
+    /// independently verified correct task from the baseline. Equal aggregate
+    /// counts with different task outcomes do not pass.
     pub fn candidate_quality_noninferior(&self) -> bool {
-        self.validate().is_ok() && self.candidate_verified_correct >= self.baseline_verified_correct
+        self.validate().is_ok()
+            && self
+                .candidate_verified_correct_task_ids
+                .is_superset(&self.baseline_verified_correct_task_ids)
     }
 
     pub fn baseline_cost_per_verified_correct(&self) -> Option<f64> {
@@ -578,6 +598,12 @@ mod tests {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
             candidate_task_ids: task_ids,
+            baseline_verified_correct_task_ids: (0..50)
+                .map(|index| format!("task-{index:03}"))
+                .collect(),
+            candidate_verified_correct_task_ids: (0..50)
+                .map(|index| format!("task-{index:03}"))
+                .collect(),
             baseline_total_cost_microusd: 100_000_000,
             candidate_total_cost_microusd: 75_000_000,
             baseline_verified_correct: 50,
@@ -603,6 +629,8 @@ mod tests {
             matched_task_count: 2,
             baseline_task_ids,
             candidate_task_ids,
+            baseline_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-b".into()]),
+            candidate_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-c".into()]),
             baseline_total_cost_microusd: 100,
             candidate_total_cost_microusd: 50,
             baseline_verified_correct: 2,
@@ -616,6 +644,26 @@ mod tests {
     }
 
     #[test]
+    fn equal_correct_counts_with_different_paired_outcomes_fail_noninferiority() {
+        let task_ids = BTreeSet::from(["task-a".into(), "task-b".into(), "task-c".into()]);
+        let comparison = CostEfficiencyComparison {
+            matched_task_count: 3,
+            baseline_task_ids: task_ids.clone(),
+            candidate_task_ids: task_ids,
+            baseline_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-b".into()]),
+            candidate_verified_correct_task_ids: BTreeSet::from(["task-a".into(), "task-c".into()]),
+            baseline_total_cost_microusd: 300,
+            candidate_total_cost_microusd: 100,
+            baseline_verified_correct: 2,
+            candidate_verified_correct: 2,
+        };
+        assert_eq!(comparison.validate(), Ok(()));
+        assert_eq!(comparison.savings_fraction(), Some(2.0 / 3.0));
+        assert!(!comparison.candidate_quality_noninferior());
+        assert!(!comparison.qualifies_for_25pct_saving());
+    }
+
+    #[test]
     fn lower_quality_candidate_cannot_pass_efficiency_gate_even_when_cheaper() {
         let task_ids: BTreeSet<String> =
             (0..100).map(|index| format!("task-{index:03}")).collect();
@@ -623,6 +671,12 @@ mod tests {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
             candidate_task_ids: task_ids,
+            baseline_verified_correct_task_ids: (0..50)
+                .map(|index| format!("task-{index:03}"))
+                .collect(),
+            candidate_verified_correct_task_ids: (0..49)
+                .map(|index| format!("task-{index:03}"))
+                .collect(),
             baseline_total_cost_microusd: 100_000_000,
             candidate_total_cost_microusd: 50_000_000,
             baseline_verified_correct: 50,
@@ -639,6 +693,8 @@ mod tests {
             matched_task_count: 0,
             baseline_task_ids: BTreeSet::new(),
             candidate_task_ids: BTreeSet::new(),
+            baseline_verified_correct_task_ids: BTreeSet::from(["task-1".into()]),
+            candidate_verified_correct_task_ids: BTreeSet::from(["task-1".into()]),
             baseline_total_cost_microusd: 100,
             candidate_total_cost_microusd: 50,
             baseline_verified_correct: 1,
