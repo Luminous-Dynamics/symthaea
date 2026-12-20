@@ -504,6 +504,10 @@ fn semantic_issues(instance: &Value) -> Vec<String> {
         );
     }
 
+    if verification_state == "verified" && artifact_count == 0 {
+        issues.push("verified record requires at least one evidence artifact".to_owned());
+    }
+
     if claim_status == "supported" {
         if verification_state != "verified" {
             issues.push(
@@ -759,6 +763,31 @@ mod tests {
     fn jcs_rejects_integer_tokens_outside_i_json_safe_range() {
         assert!(canonicalize_json_text("9007199254740992").is_err());
         assert_eq!(canonicalize_json_text("-0").unwrap(), "0");
+    }
+
+    #[test]
+    fn verified_record_requires_at_least_one_artifact() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut record: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        record["verification"]["state"] = Value::String("verified".to_owned());
+        record["artifacts"] = Value::Array(Vec::new());
+        let provisional = serde_json::to_string(&record).expect("serialize provisional record");
+        let digest = canonical_payload_sha256(&provisional).expect("payload digest");
+        record["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        let complete = serde_json::to_string(&record).expect("serialize complete record");
+        let report = audit_fixture(
+            "evidence-record-negative-verified-without-artifact.json",
+            &complete,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| {
+            error.contains("verified record requires at least one evidence artifact")
+        }));
     }
 
     #[test]
