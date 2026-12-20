@@ -368,7 +368,7 @@ fn evaluate_state(
         }
         let offer = arr(&bundle["action_offers"], "action_offers")?
             .iter()
-            .find(|o| o["action_id"].as_str() == Some(action.as_str()))
+            .find(|o| o["action_id"].as_str() == Some(action))
             .ok_or_else(|| err(format!("missing action offer {action}")))?;
         let enabled = offer
             .get("enabled_only_after")
@@ -594,7 +594,7 @@ pub fn evaluate_fixture_bytes(
                     let offer = arr(&bundle["action_offers"], "action_offers")
                         .expect("array")
                         .iter()
-                        .find(|o| o["action_id"] == action)
+                        .find(|o| o["action_id"].as_str() == Some(&**action))
                         .expect("offer");
                     map.insert(
                         "information_diagnostic".to_owned(),
