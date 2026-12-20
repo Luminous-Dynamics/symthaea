@@ -1,0 +1,35 @@
+{
+  "schema_version": "topo_adapt_maximal_common_bridge_v0_1",
+  "model_binding": {
+    "model_sha256": "6a7105054c75d1cd904747b16ab589963961bf6656478507c4c24d394227223a"
+  },
+  "expected": {
+    "agent_count": 3,
+    "contract_count": 3,
+    "directed_contract_transitions": 6,
+    "paired_contract_state_cases": 36,
+    "source_safe_cases": 36,
+    "target_safe_cases": 36,
+    "common_intermediate_profiles_checked": 36,
+    "common_profiles_safe_under_both": 36,
+    "unsafe_common_profiles": 0,
+    "quiescent_bridge_total_action_permissions": 108,
+    "maximal_common_bridge_total_action_permissions": 126,
+    "additional_action_permissions": 18,
+    "current_quiescent_bridge_is_subset_cases": 36,
+    "common_bridge_enter_enabled_cases": 0,
+    "additional_active_exit_cases": 18,
+    "additional_active_exit_permissions": 18,
+    "safe_drain_exit_successors": 18,
+    "aligned_free_successors_with_one_entry": 18,
+    "paired_successor_states_checked": 18,
+    "reachable_paired_automaton_states": 54,
+    "common_joint_action_profiles_checked": 90,
+    "safe_common_joint_action_profiles": 90,
+    "common_bridge_state_transition_edges": 90,
+    "active_holder_exit_edges": 18,
+    "common_bridge_new_entry_edges": 18,
+    "aligned_idle_state_pairs": 18,
+    "misaligned_idle_state_pairs": 18
+  }
+}
