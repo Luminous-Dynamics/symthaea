@@ -30,7 +30,13 @@ pub struct RelationClassScore {
 }
 
 impl RelationClassScore {
-    fn from_counts(true_positive: u64, false_positive: u64, false_negative: u64, support: u64, predicted: u64) -> Self {
+    fn from_counts(
+        true_positive: u64,
+        false_positive: u64,
+        false_negative: u64,
+        support: u64,
+        predicted: u64,
+    ) -> Self {
         let precision = (predicted > 0).then(|| true_positive as f64 / predicted as f64);
         let recall = (support > 0).then(|| true_positive as f64 / support as f64);
         let denominator =
@@ -39,7 +45,16 @@ impl RelationClassScore {
                 + u128::from(false_negative);
         let f1 = (denominator > 0)
             .then(|| (2u128 * u128::from(true_positive)) as f64 / denominator as f64);
-        Self { true_positive, false_positive, false_negative, support, predicted, precision, recall, f1 }
+        Self {
+            true_positive,
+            false_positive,
+            false_negative,
+            support,
+            predicted,
+            precision,
+            recall,
+            f1,
+        }
     }
 }
 
@@ -57,6 +72,10 @@ pub enum MetricError {
 pub struct RelationConfusionMatrix {
     pub counts: BTreeMap<ClaimRelationState, BTreeMap<ClaimRelationState, u64>>,
     pub total: u64,
+}
+
+fn saturating_count_sum(counts: impl Iterator<Item = u64>) -> u64 {
+    counts.fold(0, u64::saturating_add)
 }
 
 impl RelationConfusionMatrix {
@@ -94,12 +113,25 @@ impl RelationConfusionMatrix {
 
     pub fn class_score(&self, relation: ClaimRelationState) -> RelationClassScore {
         let row = self.counts.get(&relation);
-        let support = row.map(|values| values.values().sum()).unwrap_or(0);
-        let true_positive = row.and_then(|values| values.get(&relation)).copied().unwrap_or(0);
-        let predicted: u64 = self.counts.values().map(|values| values.get(&relation).copied().unwrap_or(0)).sum();
+        let support = row
+            .map(|values| saturating_count_sum(values.values().copied()))
+            .unwrap_or(0);
+        let true_positive = row
+            .and_then(|values| values.get(&relation))
+            .copied()
+            .unwrap_or(0);
+        let predicted = saturating_count_sum(self.counts.values().map(|values| {
+            values.get(&relation).copied().unwrap_or(0)
+        }));
         let false_positive = predicted.saturating_sub(true_positive);
         let false_negative = support.saturating_sub(true_positive);
-        RelationClassScore::from_counts(true_positive, false_positive, false_negative, support, predicted)
+        RelationClassScore::from_counts(
+            true_positive,
+            false_positive,
+            false_negative,
+            support,
+            predicted,
+        )
     }
 
     /// Macro-F1 over labels that occur in the gold set. A missed gold class
@@ -116,11 +148,12 @@ impl RelationConfusionMatrix {
 
     /// Incorrect SUPPORTS predictions, regardless of the gold class.
     pub fn false_support_promotions(&self) -> u64 {
-        self.counts
-            .iter()
-            .filter(|(expected, _)| **expected != ClaimRelationState::Supports)
-            .map(|(_, row)| row.get(&ClaimRelationState::Supports).copied().unwrap_or(0))
-            .sum()
+        saturating_count_sum(
+            self.counts
+                .iter()
+                .filter(|(expected, _)| **expected != ClaimRelationState::Supports)
+                .map(|(_, row)| row.get(&ClaimRelationState::Supports).copied().unwrap_or(0)),
+        )
     }
 
     /// Gold UNCLASSIFIED pairs that the candidate promoted to any classified
@@ -129,10 +162,13 @@ impl RelationConfusionMatrix {
         self.counts
             .get(&ClaimRelationState::Unclassified)
             .map(|row| {
-                row.iter()
-                    .filter(|(predicted, _)| **predicted != ClaimRelationState::Unclassified)
-                    .map(|(_, count)| *count)
-                    .sum()
+                saturating_count_sum(
+                    row.iter()
+                        .filter(|(predicted, _)| {
+                            **predicted != ClaimRelationState::Unclassified
+                        })
+                        .map(|(_, count)| *count),
+                )
             })
             .unwrap_or(0)
     }
@@ -143,28 +179,33 @@ impl RelationConfusionMatrix {
         if self.total == 0 {
             return None;
         }
-        let abstentions = self
-            .counts
-            .values()
-            .map(|row| row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0))
-            .sum::<u64>();
-        Some((self.total - abstentions) as f64 / self.total as f64)
+        let abstentions = saturating_count_sum(self.counts.values().map(|row| {
+            row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0)
+        }));
+        Some(self.total.saturating_sub(abstentions) as f64 / self.total as f64)
     }
 
     /// Error rate among non-abstained outputs; report alongside coverage.
     pub fn selective_risk(&self) -> Option<f64> {
-        let classified = self.total
-            .saturating_sub(self.counts.values()
-                .map(|row| row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0))
-                .sum::<u64>());
+        let abstentions = saturating_count_sum(self.counts.values().map(|row| {
+            row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0)
+        }));
+        let classified = self.total.saturating_sub(abstentions);
         if classified == 0 {
             return None;
         }
-        let correct_classified: u64 = EVALUATED_RELATIONS
-            .iter()
-            .filter(|label| **label != ClaimRelationState::Unclassified)
-            .map(|label| self.counts.get(label).and_then(|row| row.get(label)).copied().unwrap_or(0))
-            .sum();
+        let correct_classified = saturating_count_sum(
+            EVALUATED_RELATIONS
+                .iter()
+                .filter(|label| **label != ClaimRelationState::Unclassified)
+                .map(|label| {
+                    self.counts
+                        .get(label)
+                        .and_then(|row| row.get(label))
+                        .copied()
+                        .unwrap_or(0)
+                }),
+        );
         Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
     }
 }
@@ -317,25 +358,24 @@ mod tests {
 
     #[test]
     fn deserialized_confusion_matrix_rejects_inconsistent_totals() {
-        let matrix = RelationConfusionMatrix {
-            counts: BTreeMap::from([(
-                ClaimRelationState::Supports,
-                BTreeMap::from([(ClaimRelationState::Supports, 2)]),
-            )]),
-            total: 1,
-        };
+        let encoded = serde_json::json!({
+            "counts": {"SUPPORTS": {"SUPPORTS": 2}},
+            "total": 1
+        });
+        let matrix: RelationConfusionMatrix = serde_json::from_value(encoded).unwrap();
         assert_eq!(matrix.validate(), Err(MetricError::CountTotalMismatch));
     }
 
     #[test]
     fn deserialized_perturbation_audit_rejects_inconsistent_counters() {
-        let audit = PerturbationRobustness {
-            total_pairs: 2,
-            flipped_pairs: 3,
-            flipped_to_supports: 2,
-            flipped_to_refutes: 1,
-            observed_pair_ids: BTreeSet::from(["pair-1".into(), "pair-2".into()]),
-        };
+        let encoded = serde_json::json!({
+            "total_pairs": 2,
+            "flipped_pairs": 3,
+            "flipped_to_supports": 2,
+            "flipped_to_refutes": 1,
+            "observed_pair_ids": ["pair-1", "pair-2"]
+        });
+        let audit: PerturbationRobustness = serde_json::from_value(encoded).unwrap();
         assert_eq!(
             audit.validate(),
             Err(MetricError::PerturbationCountMismatch)
