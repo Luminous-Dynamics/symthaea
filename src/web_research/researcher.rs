@@ -2193,7 +2193,10 @@ mod tests {
             source_b.acquisition_attempt_id
         );
         assert_eq!(source_a.normalized_body_text_sha256, normalized_sha256);
-        assert_eq!(source_a.raw_response_sha256.as_deref(), Some(raw_sha256.as_str()));
+        assert_eq!(
+            source_a.raw_response_sha256.as_deref(),
+            Some(raw_sha256.as_str())
+        );
         assert_ne!(
             source_a.raw_response_sha256.as_deref(),
             Some(source_a.normalized_body_text_sha256.as_str())
@@ -2235,10 +2238,7 @@ mod tests {
             assert_eq!(record.acquisition_attempt_id, receipt.attempt_id);
             assert_eq!(record.query_rank, receipt.query_rank);
             assert_eq!(Some(record.source_rank), receipt.source_rank);
-            assert_eq!(
-                record.parse_disposition,
-                SourceParseDisposition::Extracted
-            );
+            assert_eq!(record.parse_disposition, SourceParseDisposition::Extracted);
             assert_eq!(
                 record.normalized_body_text_sha256,
                 sha256_hex(record.normalized_body_text.as_bytes())
