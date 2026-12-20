@@ -58,7 +58,7 @@ pub struct F6InteractiveCandidateTrace {
 /// the boundary. A transition is signed only after decision validation passes.
 pub fn run_f6_interactive_candidate<C>(
     candidate: &mut C,
-    executor: F6ReceiptExecutor,
+    mut executor: F6ReceiptExecutor,
     task: &F6PublicTask,
 ) -> F6InteractiveCandidateTrace
 where
