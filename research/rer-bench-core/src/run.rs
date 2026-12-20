@@ -533,7 +533,8 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
         decode_hex_bytes(&observation.observed_bytes_hex)?;
         observed_integrity_keys.insert(key);
     }
-    if observed_integrity_keys != gold_integrity.keys().cloned().collect() {
+    let expected_integrity_keys: BTreeSet<_> = gold_integrity.keys().cloned().collect();
+    if observed_integrity_keys != expected_integrity_keys {
         return Err(RunError::InvalidArtifactIntegrityObservation);
     }
 
@@ -997,6 +998,18 @@ mod tests {
         input.task_ids[1] = "task-other".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(evaluate_run(&bytes), Err(RunError::DatasetManifestMismatch));
+    }
+
+    #[test]
+    fn artifact_hex_decoder_preserves_non_utf8_raw_bytes_and_rejects_uppercase() {
+        assert_eq!(
+            decode_hex_bytes("00ff80"),
+            Ok(vec![0x00, 0xff, 0x80])
+        );
+        assert_eq!(
+            decode_hex_bytes("00FF80"),
+            Err(RunError::InvalidArtifactIntegrityObservation)
+        );
     }
 
     #[test]
