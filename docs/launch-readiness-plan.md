@@ -1,5 +1,8 @@
 # Sovereign Inoculation — Launch Readiness Plan
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## Philosophy
 
 **No error messages. Solutions with permission.**
