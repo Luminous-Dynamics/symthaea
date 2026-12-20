@@ -16,7 +16,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
-const LOSS_TOLERANCE: f64 = 1.0e-9;
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TwinWorld {
@@ -866,6 +865,7 @@ pub fn validate_and_apply_transition(
 
 #[cfg(test)]
 mod tests {
+    const LOSS_TOLERANCE: f64 = 1.0e-9;
     use super::*;
 
     fn world(world_id: &str, variant: Option<&str>, north_loss: f64, east_loss: f64) -> TwinWorld {
