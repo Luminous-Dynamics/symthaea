@@ -19,7 +19,7 @@ After the intervention, a separately declared visible-state router selects movem
 
 The runnable cohort example compares, on the same generated task IDs:
 - symthaea_cognitive_gated: CognitiveLoopService signals gate the decision to use the switch; visible-state routing handles movement after a gate is observed.
-- symthaea_cognitive_signals_ablated: the same CognitiveLoopService and route readout, but all exploration/seek-input/surprise/untrusted-prediction triggers are disabled and the exploration threshold is set to `f32::MAX`.
+- symthaea_cognitive_signals_ablated: the same CognitiveLoopService and route readout, but all exploration/seek-input/surprise/untrusted-prediction triggers are disabled and the exploration threshold is set to `f32::MAX`. Its fallback attempts blocked North, matching the no-experiment baseline's action trace while preserving the switch tile for later cycles.
 - always_probe_visible_route: same evaluator interface and route readout, but always performs the switch.
 - no_experiment: never probes.
 - random_legal_seeded: reproducible random legal actions.
