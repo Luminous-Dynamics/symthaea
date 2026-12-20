@@ -1,0 +1,60 @@
+# Aero-commons Evidence Validator
+
+Standalone Rust tool for the structural and selected semantic checks of Aero-commons lifecycle evidence.
+
+This tool is intentionally an isolated Cargo workspace. It does not require Cargo to enumerate the main Symthaea workspace.
+
+## Run
+
+From the repository root, with Rust 1.94 or newer:
+
+```bash
+cargo test --manifest-path tools/aero-commons-evidence/Cargo.toml
+cargo run --manifest-path tools/aero-commons-evidence/Cargo.toml -- \
+  --schema schemas/aero-commons/evidence-record-0.1.schema.json \
+  --fixtures schemas/aero-commons/fixtures
+```
+
+The CLI prints a JSON report and exits:
+- `0` when all positive and negative fixtures match their expected outcome;
+- `1` when one or more fixtures do not match their expected outcome;
+- `2` for invocation, file, schema-compilation or I/O errors.
+
+The schema is compiled offline. External `$ref`, `$dynamicRef` and `$recursiveRef` targets are refused. Draft 2020-12 `format` checks are enabled so `date-time` is an assertion rather than annotation-only.
+
+## What it checks
+
+1. Draft 2020-12 schema compilation.
+2. Offline-only schema references.
+3. RFC 8785 canonicalization of untrusted JSON text, including duplicate-key and trailing-data rejection.
+4. I-JSON-compatible numeric constraints.
+5. Schema validation of each positive and negative fixture.
+6. Initial semantic checks:
+   - `supported` assertions require verified evidence and at least one artifact;
+   - `regulatory_approval` claim level requires an `external_approval` record;
+   - `external_approval` requires the regulatory-authority type, regulatory claim level, verified artifact integrity and the original approval artifact;
+   - supported and external-approval records must have a matching domain-separated payload digest.
+
+## Digest contract
+
+The canonical payload is the record object with the complete top-level `integrity` member removed.
+
+```text
+canonical_payload = JCS(record_without_integrity)
+signing_input = UTF8("AERO-COMMONS-EVIDENCE-V0.1\\0") || canonical_payload
+payload_digest = SHA-256(signing_input)
+```
+
+The `payload_digest` and signature list are stored in `integrity`, but are not part of their own digest/signature payload. This avoids self-reference. Artifact-byte digests are calculated separately over exact artifact bytes.
+
+The Rust helper verifies the SHA-256 payload digest only. It does **not** verify digital signatures, resolve signing keys, evaluate key revocation/delegation, prove reviewer independence, or authenticate regulatory authority. Those are separate implementation boundaries.
+
+## Deliberate limitations
+
+This is evidence-envelope infrastructure, not an aircraft engineering solver, an airworthiness tool, a certification tool, a production-quality approval system, or a maintenance release system. Passing these fixtures does not establish physical truth, safety, model validity, or regulatory compliance.
+
+Fixture names encode expected outcomes:
+- `evidence-record-positive*.json` must validate;
+- `evidence-record-negative*.json` must not validate.
+
+All repository fixtures are synthetic. They must never be presented as measurements or aircraft test results.
