@@ -1,0 +1,53 @@
+{
+  "schema_version": "topo_adapt_mode_library_codesign_v0_1",
+  "model_binding": {
+    "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c"
+  },
+  "limits": {
+    "max_rectangle_candidates": 10000,
+    "max_optimal_covers": 10000
+  },
+  "selection_objective": [
+    "minimum_safe_cover_cardinality",
+    "connected_bridge_graph",
+    "minimum_all_pairs_projection_install_cost",
+    "minimum_bridge_diameter",
+    "minimum_undirected_edge_count",
+    "stable_cover_digest"
+  ],
+  "expected": {
+    "candidate_rectangle_count": 27,
+    "safe_joint_action_count": 7,
+    "safe_rectangle_count": 19,
+    "minimum_cover_size": 3,
+    "optimal_cover_count": 25,
+    "connected_optimal_cover_count": 7,
+    "disconnected_optimal_cover_count": 18,
+    "component_count_histogram": {
+      "1": 7,
+      "2": 12,
+      "3": 6
+    },
+    "direct_edge_count_histogram": {
+      "0": 6,
+      "1": 12,
+      "2": 6,
+      "3": 1
+    },
+    "connected_diameter_histogram": {
+      "1": 1,
+      "2": 6
+    },
+    "best_cover_mode_count": 3,
+    "best_cover_undirected_edge_count": 3,
+    "best_cover_diameter": 1,
+    "best_cover_directed_pair_count": 6,
+    "best_cover_route_edge_histogram": {
+      "1": 6
+    },
+    "best_cover_total_projection_installs": 12,
+    "best_cover_max_projection_installs_per_route": 2,
+    "best_cover_all_partial_states_safe": true
+  }
+}
