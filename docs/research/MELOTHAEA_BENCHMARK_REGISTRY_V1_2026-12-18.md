@@ -77,3 +77,21 @@ The external catalog now records three additional independent comparators:
 - **MUSE** (arXiv:2510.19055; ICASSP 2026): ten fundamental music-perception and auditory-relational tasks, with a reported human baseline of 200 participants. Preserve native task strata; do not treat the participant count as benchmark-item count. Its stimuli are separately licensed for non-commercial evaluation/research and not for model training. [Paper](https://arxiv.org/abs/2510.19055) · [Dataset/code and license](https://github.com/brandoncarone/MUSE_music_benchmark)
 
 These comparisons strengthen the MEL-HEAR-030 design: report acoustic contribution, symbolic-text reasoning, wrong-item yoking and audio+text fusion separately. A modality gap is not one metric, and symbolic reasoning is not evidence of listening.
+
+
+### DeFormer release checkpoint detail (20 December 2026)
+
+The catalog now carries the distinct official v1.0.0 checkpoint table from the [DeFormer release README](https://github.com/facebookresearch/DeFormer), rather than leaving the 6.59 dB abstract result as the only number.
+
+| Checkpoint | Internal artist-disjoint held-out cSDR | MoisesDB test cSDR |
+|---|---:|---:|
+| DeFormer paper | 6.56 dB | 4.40 dB |
+| Paper + adversarial fine-tuning | 6.96 dB | 4.62 dB |
+| DeFormer-S | 7.36 dB | 4.93 dB |
+| DeFormer-M | 7.88 dB | 5.29 dB |
+
+The MoisesDB result averages **11 scoreable targets** because the split contains no sitar. The release README defines cSDR using museval one-second chunks, the median per stem and mean across scoreable stems. It reports an H100 80GB evaluation environment with Ubuntu 24.04.3, Python 3.12.16, PyTorch 2.15.0+cu132 and CUDA 13.2.
+
+The paper abstract separately reports 6.59 dB and +1.06 dB over its closest same-target-count retrained baseline. We retain the abstract and release README figures as separate source-level claims rather than silently selecting one. These source separation metrics do not score musical-claim correctness or stem-edit preservation. The official repository is CC-BY-NC 4.0; do not treat the checkpoint as cleared for commercial use absent a separate license.
+
+This detail makes the comparison requirements for #14620 explicit: report source separation cSDR, source/role identifiability, downstream edit adherence, protected-stem preservation and final musical-query correctness as separate outcomes under their own resource and rights contracts.
