@@ -378,7 +378,7 @@ impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for Symthaea
             prediction_confidence: snapshot.prediction_confidence,
             predictions_trustworthy: snapshot.predictions_trustworthy,
             exploration_urge: snapshot.exploration_urge,
-            action_hint: snapshot.action_hint.as_str().to_owned(),
+            action_hint: format!("{:?}", snapshot.action_hint),
             adapter_action_source: action_source,
             emitted_action: action,
             decision_latency_ns: started.elapsed().as_nanos(),
