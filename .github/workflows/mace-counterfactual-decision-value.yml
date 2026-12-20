@@ -1,0 +1,29 @@
+name: MACE Counterfactual Decision Value
+on:
+  pull_request:
+    paths:
+      - "research/mace-decision-value-v0-1/**"
+      - "data/schemas/mace_decision_value_v1.schema.json"
+      - "data/schemas/mace_decision_critical_v1.schema.json"
+      - ".github/workflows/mace-counterfactual-decision-value.yml"
+  push:
+    branches:
+      - "research/mace-counterfactual-decision-value-v0-1"
+jobs:
+  decision-value:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Format standalone Rust evaluator
+        run: cargo fmt --manifest-path research/mace-decision-value-v0-1/Cargo.toml -- --check
+      - name: Run decision-value and decision-critical tests
+        run: cargo test --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+      - name: Strict Clippy
+        run: cargo clippy --manifest-path research/mace-decision-value-v0-1/Cargo.toml --all-targets -- -D warnings
+      - name: Parse JSON schemas and independent expected outcomes
+        run: |
+          python3 -m json.tool data/schemas/mace_decision_value_v1.schema.json >/dev/null
+          python3 -m json.tool data/schemas/mace_decision_critical_v1.schema.json >/dev/null
+          python3 -m json.tool research/mace-decision-value-v0-1/fixtures/expected-arm-outcomes-v1.json >/dev/null
+          python3 -m json.tool research/mace-decision-value-v0-1/fixtures/expected-decision-critical-v1.json >/dev/null
