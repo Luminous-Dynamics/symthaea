@@ -117,13 +117,13 @@ Reference: https://arxiv.org/abs/2612.10884
 
 ### AML Cycle 2 — broad retrieval and memory coverage
 
-The official November 19, 2026 results publish independent Textual, Coding and Multimodal tracks and separate open-source, closed-source and commercial divisions. Open-source leaders include Resurface 61.22 (Textual), InsightMem 63.33% resolved (Coding), and Khipu 43.26 (Multimodal). The scores have different task and scoring definitions and are not directly compared across tracks.
+The official November 19, 2026 results publish separate Textual, Coding and Multimodal tracks and open-source, closed-source and commercial divisions. Open-source leaders include Resurface 61.22 (Textual), InsightMem 63.33% resolved (Coding), and Khipu 43.26 (Multimodal); commercial leaders include MemoraX at 69.26, 68.00% resolved and 53.68, respectively. Scores and scoring definitions are track-specific and must not be compared across tracks or divisions as though they were one common metric.
 
 Reference: https://agentmemoryleaderboard.ai/results/cycle-2/
 
 ### STATE-Bench — repeated task success, UX and cost
 
-STATE-Bench v0.8.0 reports pass@1, pass^5, user experience and cost per task. Its displayed main-track rows include GPT-5.5 high at 58.9±0.6 pass@1, 44.2 pass^5, UX 3.62 and $0.18/task; GPT-5.4 high at 58.6±0.5, 41.8, UX 3.67 and $0.09/task. It is an adjacent stateful-workflow comparison, not a direct memory-regret or paired-history score.
+STATE-Bench v0.8.0 reports pass@1, pass^5, user experience and cost per task. Its main-track rows include GPT-5.5 high at 58.9±0.6 pass@1, 44.2 pass^5, UX 3.62 and $0.18/task; GPT-5.4 high at 58.6±0.5, 41.8, UX 3.67 and $0.09/task. Its Agent Learning Track lists GPT-5.4 + Foundry Memory at 54.5±3.0 pass@1 and 33.6 pass^5 versus GPT-5.4 default at 51.3±3.0 and 29.9, with UX 3.75 vs 3.31; cost is not listed for these rows. This is a useful memory-augmentation signal but not a randomized, matched memory-only ablation. Reproduce the same base agent with/without memory under matched reader, prompt, tool and budget before attributing the difference to memory. STATE-Bench remains an adjacent stateful-workflow comparison, not a direct memory-regret or paired-history score.
 
 Reference: https://microsoft.github.io/STATE-Bench/leaderboard/
 
