@@ -121,7 +121,10 @@ where
         };
 
         if let Err(error) = validate_decision(&decision, &LEGAL_ACTIONS) {
-            trace.decisions.push(F6CandidateDecisionRecord { episode_step, decision });
+            trace.decisions.push(F6CandidateDecisionRecord {
+                episode_step,
+                decision,
+            });
             trace.status = F6InteractiveCandidateStatus::InvalidDecision(error.to_string());
             break;
         }
@@ -158,7 +161,9 @@ where
                 trace.final_status = Some(next_status);
                 break;
             };
-            trace.claim_checkpoints.push(to_checkpoint(claim, after_event_count));
+            trace
+                .claim_checkpoints
+                .push(to_checkpoint(claim, after_event_count));
         }
 
         observation = next_observation;
@@ -189,16 +194,17 @@ fn finalize(
     mut trace: F6InteractiveCandidateTrace,
     task: &F6PublicTask,
 ) -> F6InteractiveCandidateTrace {
-    trace.verification_context = trace.events.first().zip(trace.events.last()).map(|(first, last)| {
-        F6VerificationContext {
-            expected_run_id: first.run_id.clone(),
-            expected_episode_id: first.episode_id.clone(),
-            expected_environment_source_revision: first.environment_source_revision.clone(),
-            expected_initial_observation_digest: task.initial_observation_digest_hex(),
-            expected_event_count: Some(trace.events.len()),
-            expected_final_event_hash: Some(last.event_hash),
-        }
-    });
+    trace.verification_context =
+        trace.events.first().zip(trace.events.last()).map(|(first, last)| {
+            F6VerificationContext {
+                expected_run_id: first.run_id.clone(),
+                expected_episode_id: first.episode_id.clone(),
+                expected_environment_source_revision: first.environment_source_revision.clone(),
+                expected_initial_observation_digest: task.initial_observation_digest_hex(),
+                expected_event_count: Some(trace.events.len()),
+                expected_final_event_hash: Some(last.event_hash),
+            }
+        });
     trace
 }
 
@@ -269,9 +275,15 @@ mod tests {
         ) -> Result<(), Self::Error> {
             self.feedback_count += 1;
             let (variants, action) = if feedback.next_observation.north_gate_open {
-                (vec!["f6.opens_north".to_owned()], Some("route.north".to_owned()))
+                (
+                    vec!["f6.opens_north".to_owned()],
+                    Some("route.north".to_owned()),
+                )
             } else if feedback.next_observation.east_gate_open {
-                (vec!["f6.opens_east".to_owned()], Some("route.east".to_owned()))
+                (
+                    vec!["f6.opens_east".to_owned()],
+                    Some("route.east".to_owned()),
+                )
             } else if !feedback.next_observation.switch_available {
                 (Vec::new(), None)
             } else {
@@ -321,9 +333,10 @@ mod tests {
     }
 
     fn task(maximum_actions: u32) -> F6PublicTask {
-        let initial_observation = HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, maximum_actions)
-            .expect("fixture game")
-            .observe();
+        let initial_observation =
+            HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, maximum_actions)
+                .expect("fixture game")
+                .observe();
         F6PublicTask {
             item_id: "interactive-runner-test-task".into(),
             grid_width: 3,
@@ -371,12 +384,17 @@ mod tests {
         assert_eq!(trace.claim_checkpoints.len(), 3);
         assert_eq!(trace.claim_checkpoints[0].after_event_count, 1);
         assert_eq!(
-            trace.claim_checkpoints[0].claim.retained_mechanism_variant_ids,
+            trace.claim_checkpoints[0]
+                .claim
+                .retained_mechanism_variant_ids,
             vec!["f6.opens_north".to_owned()]
         );
         assert_eq!(candidate.feedback_count, 3);
         assert_eq!(
-            candidate.ontology.as_ref().map(|ontology| &ontology.terminal_action_ids),
+            candidate
+                .ontology
+                .as_ref()
+                .map(|ontology| &ontology.terminal_action_ids),
             Some(&vec!["route.north".to_owned(), "route.east".to_owned()])
         );
 
@@ -406,7 +424,12 @@ mod tests {
         assert_eq!(trace.status, F6InteractiveCandidateStatus::Completed);
         assert_eq!(trace.final_status, Some(TerminalStatus::ActionLimit));
         assert_eq!(trace.events.len(), 5);
-        assert!(trace.claim_checkpoints[0].claim.retained_mechanism_variant_ids.is_empty());
+        assert!(
+            trace.claim_checkpoints[0]
+                .claim
+                .retained_mechanism_variant_ids
+                .is_empty()
+        );
         assert_eq!(trace.claim_checkpoints[0].claim.selected_action_id, None);
         let context = trace.verification_context.as_ref().expect("context");
         let key = VerifyingKey::from_bytes(&trace.verifying_key_bytes).expect("public key");
@@ -419,7 +442,10 @@ mod tests {
             u64::from(task.maximum_actions),
         )
         .expect("out-of-family replay and bridge");
-        assert_eq!(report.replay_report().final_status, TerminalStatus::ActionLimit);
+        assert_eq!(
+            report.replay_report().final_status,
+            TerminalStatus::ActionLimit
+        );
     }
 
     #[test]
