@@ -1576,6 +1576,56 @@ mod tests {
     }
 
     #[test]
+    fn synthetic_component_lifecycle_demo_is_closed_and_tamper_evident() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock after epoch")
+            .as_nanos();
+        let bundle = std::env::temp_dir().join(format!(
+            "aero-commons-lifecycle-demo-test-{}-{nonce}",
+            std::process::id()
+        ));
+        let schema = repo_root().join("schemas/aero-commons/evidence-record-0.1.schema.json");
+
+        let report = write_synthetic_component_lifecycle_demo(&bundle, &schema)
+            .expect("generate and audit synthetic component lifecycle bundle");
+        assert!(report.all_passed, "{:#?}", report);
+        assert_eq!(report.record_count, 15);
+        assert_eq!(report.individually_valid_count, 15);
+        assert_eq!(report.artifact_issue_count, 0);
+        assert_eq!(report.dependency_issue_count, 0);
+
+        let record_path = fs::read_dir(&bundle)
+            .expect("read bundle")
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|path| {
+                path.extension().and_then(|extension| extension.to_str()) == Some("json")
+            })
+            .expect("at least one demo record");
+        let record: Value = serde_json::from_slice(
+            &fs::read(&record_path).expect("read demo record"),
+        )
+        .expect("parse demo record");
+        let artifact_digest = record
+            .pointer("/artifacts/0/content_digest/value")
+            .and_then(Value::as_str)
+            .expect("artifact digest");
+        let artifact_path = bundle.join("artifacts/sha256").join(artifact_digest);
+        fs::write(&artifact_path, b"tampered evidence bytes")
+            .expect("tamper with demo artifact");
+
+        let failed = audit_bundle_directory(&schema, &bundle)
+            .expect("audit tampered demo bundle");
+        assert!(!failed.all_passed);
+        assert_eq!(failed.artifact_issue_count, 1);
+
+        let _ = fs::remove_dir_all(bundle);
+    }
+
+    #[test]
     fn content_addressed_artifact_store_detects_tampering() {
         use std::time::{SystemTime, UNIX_EPOCH};
 
