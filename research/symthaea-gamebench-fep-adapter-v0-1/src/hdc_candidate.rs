@@ -336,14 +336,26 @@ mod tests {
     fn hdc_candidate_rejects_partial_map() {
         let spec = GridSpec::new(
             3,
-            1,
-            vec![Cell::Floor, Cell::Floor, Cell::Goal],
-            Position::new(0, 0),
-            Position::new(2, 0),
+            3,
+            vec![
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+            ],
+            Position::new(1, 1),
+            Position::new(2, 1),
             4,
         )
         .expect("valid map");
-        let observation = Game::new(spec).observe(ObservationMode::ManhattanRadius(0));
+        // The goal is visible, but five of nine cells are still unknown.
+        // This reaches the incomplete-map guard rather than MissingGoal.
+        let observation = Game::new(spec).observe(ObservationMode::ManhattanRadius(1));
         let actions = [Action::East, Action::West];
         let mut candidate = HdcSpatialCandidate::new(3, 1, 5).expect("candidate");
         assert!(matches!(
