@@ -389,8 +389,7 @@ fn seal_report_v1(
     Ok(report)
 }
 
-fn make_report_v1(
-    input: &MeubMomentAmbiguityInputV1,
+struct MeubMomentAmbiguityReportFieldsV1 {
     status: MeubMomentAmbiguityStatusV1,
     canonical_support: Vec<RationalV1>,
     lower_bound: Option<RationalV1>,
@@ -400,7 +399,23 @@ fn make_report_v1(
     lower_dual_certificate: Option<MeubMomentDualCertificateV1>,
     upper_dual_certificate: Option<MeubMomentDualCertificateV1>,
     reasons: Vec<String>,
+}
+
+fn make_report_v1(
+    input: &MeubMomentAmbiguityInputV1,
+    fields: MeubMomentAmbiguityReportFieldsV1,
 ) -> Result<MeubMomentAmbiguityReportV1, MeubMomentAmbiguityErrorV1> {
+    let MeubMomentAmbiguityReportFieldsV1 {
+        status,
+        canonical_support,
+        lower_bound,
+        upper_bound,
+        lower_witness_masses,
+        upper_witness_masses,
+        lower_dual_certificate,
+        upper_dual_certificate,
+        reasons,
+    } = fields;
     let input_sha256 =
         digest_serializable_v1("symthaea.semi.meub-moment-ambiguity-input.v1", input)?;
     seal_report_v1(MeubMomentAmbiguityReportV1 {
@@ -632,15 +647,17 @@ pub fn solve_meub_moment_ambiguity_v1(
         if !support.iter().any(|point| point.value == *outcome) {
             return make_report_v1(
                 input,
-                MeubMomentAmbiguityStatusV1::OutOfEnvelope,
-                support.iter().map(|point| point.value).collect(),
-                None,
-                None,
-                Vec::new(),
-                Vec::new(),
-                None,
-                None,
-                vec!["OBSERVED_OUTCOME_OUTSIDE_DECLARED_FINITE_SUPPORT".into()],
+                MeubMomentAmbiguityReportFieldsV1 {
+                    status: MeubMomentAmbiguityStatusV1::OutOfEnvelope,
+                    canonical_support: support.iter().map(|point| point.value).collect(),
+                    lower_bound: None,
+                    upper_bound: None,
+                    lower_witness_masses: Vec::new(),
+                    upper_witness_masses: Vec::new(),
+                    lower_dual_certificate: None,
+                    upper_dual_certificate: None,
+                    reasons: vec!["OBSERVED_OUTCOME_OUTSIDE_DECLARED_FINITE_SUPPORT".into()],
+                },
             );
         }
     }
@@ -725,15 +742,17 @@ pub fn solve_meub_moment_ambiguity_v1(
     if !feasible_basis_found {
         return make_report_v1(
             input,
-            MeubMomentAmbiguityStatusV1::InfeasibleInput,
-            support.iter().map(|point| point.value).collect(),
-            None,
-            None,
-            Vec::new(),
-            Vec::new(),
-            None,
-            None,
-            vec!["NO_NONNEGATIVE_MOMENT_CLOSING_BASIS_EXISTS".into()],
+            MeubMomentAmbiguityReportFieldsV1 {
+                status: MeubMomentAmbiguityStatusV1::InfeasibleInput,
+                canonical_support: support.iter().map(|point| point.value).collect(),
+                lower_bound: None,
+                upper_bound: None,
+                lower_witness_masses: Vec::new(),
+                upper_witness_masses: Vec::new(),
+                lower_dual_certificate: None,
+                upper_dual_certificate: None,
+                reasons: vec!["NO_NONNEGATIVE_MOMENT_CLOSING_BASIS_EXISTS".into()],
+            },
         );
     }
 
@@ -743,15 +762,17 @@ pub fn solve_meub_moment_ambiguity_v1(
             Some((upper, upper_witness, upper_certificate)),
         ) => make_report_v1(
             input,
-            MeubMomentAmbiguityStatusV1::FeasibleExact,
-            support.iter().map(|point| point.value).collect(),
-            Some(lower),
-            Some(upper),
-            lower_witness,
-            upper_witness,
-            Some(lower_certificate),
-            Some(upper_certificate),
-            Vec::new(),
+            MeubMomentAmbiguityReportFieldsV1 {
+                status: MeubMomentAmbiguityStatusV1::FeasibleExact,
+                canonical_support: support.iter().map(|point| point.value).collect(),
+                lower_bound: Some(lower),
+                upper_bound: Some(upper),
+                lower_witness_masses: lower_witness,
+                upper_witness_masses: upper_witness,
+                lower_dual_certificate: Some(lower_certificate),
+                upper_dual_certificate: Some(upper_certificate),
+                reasons: Vec::new(),
+            },
         ),
         _ => Err(MeubMomentAmbiguityErrorV1::CertificateFailure),
     }
@@ -803,15 +824,17 @@ pub fn evaluate_meub_moment_ambiguity_v1(
     if !support_qualified || !moments_qualified || !input.source_inventory_complete {
         return make_report_v1(
             input,
-            MeubMomentAmbiguityStatusV1::Indeterminate,
-            support,
-            None,
-            None,
-            Vec::new(),
-            Vec::new(),
-            None,
-            None,
-            reasons,
+            MeubMomentAmbiguityReportFieldsV1 {
+                status: MeubMomentAmbiguityStatusV1::Indeterminate,
+                canonical_support: support,
+                lower_bound: None,
+                upper_bound: None,
+                lower_witness_masses: Vec::new(),
+                upper_witness_masses: Vec::new(),
+                lower_dual_certificate: None,
+                upper_dual_certificate: None,
+                reasons,
+            },
         );
     }
     solve_meub_moment_ambiguity_v1(input)
