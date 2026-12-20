@@ -117,15 +117,16 @@ The official DPW8 overview lists the Joukowski airfoil, ONERA OAT15a, DPW-III W1
 
 **AERO-A2 — DPW8 Scatter / Wind-Tunnel Environment Test Case 2a: steady CRM wing/body**
 - NASA CRM wing/body cruise, steady CFD verification.
-- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); angle of attack 2.50°; dynamic pressure 1,384 psf; static temperature 120.0 °F (322.04 K).
+- Published point (current Scatter WG v3): Mach 0.85; chord Reynolds number 5.0 million (LoQ); angle of attack 2.50°; static temperature 100 °F (559.67 °R / 310.928 K).
 - Geometry: committee-supplied NASA CRM configuration with deformed-wing matching condition.
+- Working-group RANS prescription: French Vanilla Spalart–Allmaras negative (SA-neg), all terms; adiabatic wall; residual convergence to approximately 1e-10. The case also specifies gamma=1.4, Pr=0.72, Pr_t=0.90 and farfield nu-tilde/nu=3; pin the case-sheet revision and exact solver options.
 - Grid family: `DPW8/Scatter/Test_Case_2`; six levels (Tiny, Coarse, Medium, Fine, Extra-fine, Ultra-fine), four required and six desirable.
 - Case-description reference values: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the workshop's exact coordinate and coefficient conventions.
 - Compare force/moment coefficients, sectional pressure coefficients, residuals and grid sensitivity separately. Audit exact files, source rights/access, units, grid identity and configuration before computing.
 
 **AERO-A3 — DPW8 Static Deformation Test Case 2a(E): coupled CFD/FEM**
 - Separate working-group campaign starting from unloaded (jig / wind-off) geometry and grid.
-- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); dynamic pressure 1,384 psf; target lift coefficient 0.5000 ± 0.0001 (angle of attack approximately 2.75°).
+- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); dynamic pressure 1,384 psf; static temperature 120.0 °F (322.04 K); target lift coefficient 0.5000 ± 0.0001 (angle of attack approximately 2.75°).
 - Use the distinct `DPW8/Static_Deformation/Test_Case_2` grid family and committee-supplied NASA CRM FEM model.
 - Bind unloaded, rigid pre-deformed and elastic deformed geometry identities, FEM/CFD model revisions, transfer operators, loads, constraints, span stations, displacements, residuals and experimental references in one manifest.
 
@@ -381,6 +382,8 @@ Canonical outcome semantics: `PASS`, `FAIL`, `INCOMPLETE`, `NOT_APPLICABLE`, `RE
 - NASA Langley DPW8 (2026) grid directory: https://dpw.larc.nasa.gov/DPW8/
 - DPW8 test-case overview: https://www.aiaa-dpw.org/TestCases/overview.html
 - DPW8 detailed case definitions: https://www.aiaa-dpw.org/TestCases/testcases.html
+- DPW8 Scatter WG Test Case 2a v3 (100°F, SA-neg all terms, adiabatic wall): https://www.aiaa-dpw.org/WorkingGroups/Group1/TestCases/scatter-case2a-v1.pdf
+- DPW8 Static Deformation Test Cases 2a(E)/2b(E): https://www.aiaa-dpw.org/WorkingGroups/Group2/TestCases/staticdeformation-case2aE-2bE-v1.pdf
 - DPW8 test-case overview and verification activity: https://www.aiaa-dpw.org/TestCases/overview.html
 - DPW8 Test Case 2a case-description slide: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - OpenVSP 3.57.0 (2026-11-22): https://openvsp.org/blogs/announcements/2026/11/22/openvsp-3-57-0-released
