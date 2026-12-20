@@ -20,9 +20,17 @@ const LEGAL_ACTIONS: [HiddenAction; 5] = [
     HiddenAction::Move(Action::West),
 ];
 
+/// Evaluator-supplied run identity loaded from the trusted run manifest.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct F6InteractiveRunIdentity {
+    pub run_id: String,
+    pub environment_source_revision: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6InteractiveCandidateStatus {
     Completed,
+    InvalidRunIdentity,
     InitialObservationMismatch,
     ResetFailed(String),
     OntologyFailed(String),
@@ -60,6 +68,7 @@ pub fn run_f6_interactive_candidate<C>(
     candidate: &mut C,
     mut executor: F6ReceiptExecutor,
     task: &F6PublicTask,
+    run_identity: &F6InteractiveRunIdentity,
 ) -> F6InteractiveCandidateTrace
 where
     C: InteractiveCandidate<HiddenMechanicsObservation, HiddenAction>,
@@ -78,13 +87,20 @@ where
         verification_context: None,
     };
 
+    if run_identity.run_id.trim().is_empty()
+        || run_identity.environment_source_revision.trim().is_empty()
+    {
+        trace.status = F6InteractiveCandidateStatus::InvalidRunIdentity;
+        return finalize(trace, task, run_identity);
+    }
+
     if initial != task.initial_observation || initial.remaining_actions != task.maximum_actions {
         trace.status = F6InteractiveCandidateStatus::InitialObservationMismatch;
-        return finalize(trace, task);
+        return finalize(trace, task, run_identity);
     }
     if let Err(error) = candidate.reset() {
         trace.status = F6InteractiveCandidateStatus::ResetFailed(error.to_string());
-        return finalize(trace, task);
+        return finalize(trace, task, run_identity);
     }
 
     let ontology = CandidateTaskOntology {
@@ -101,7 +117,7 @@ where
     };
     if let Err(error) = candidate.set_public_task_ontology(&ontology) {
         trace.status = F6InteractiveCandidateStatus::OntologyFailed(error.to_string());
-        return finalize(trace, task);
+        return finalize(trace, task, run_identity);
     }
 
     let mut observation = initial;
@@ -177,7 +193,7 @@ where
         }
     }
 
-    finalize(trace, task)
+    finalize(trace, task, run_identity)
 }
 
 fn to_checkpoint(
@@ -196,21 +212,21 @@ fn to_checkpoint(
 fn finalize(
     mut trace: F6InteractiveCandidateTrace,
     task: &F6PublicTask,
+    run_identity: &F6InteractiveRunIdentity,
 ) -> F6InteractiveCandidateTrace {
     trace.verification_context =
         trace
             .events
             .first()
             .zip(trace.events.last())
-            .map(|(first, last)| F6VerificationContext {
-                expected_run_id: first.run_id.clone(),
-                expected_episode_id: first.episode_id.clone(),
-                expected_environment_source_revision: first.environment_source_revision.clone(),
+            .map(|(_, last)| F6VerificationContext {
+                expected_run_id: run_identity.run_id.clone(),
+                expected_episode_id: task.item_id.clone(),
+                expected_environment_source_revision: run_identity.environment_source_revision.clone(),
                 expected_initial_observation_digest: task.initial_observation_digest_hex(),
                 expected_event_count: Some(trace.events.len()),
                 expected_final_event_hash: Some(last.event_hash),
-            }
-        });
+            });
     trace
 }
 
@@ -374,6 +390,13 @@ mod tests {
         .expect("receipt executor")
     }
 
+    fn run_identity() -> F6InteractiveRunIdentity {
+        F6InteractiveRunIdentity {
+            run_id: "interactive-runner-test-run".to_owned(),
+            environment_source_revision: "interactive-runner-test-source-revision".to_owned(),
+        }
+    }
+
     #[test]
     fn typed_candidate_produces_replayable_north_route() {
         let task = task(5);
@@ -382,6 +405,7 @@ mod tests {
             &mut candidate,
             executor(SwitchEffect::OpenNorthGate, &task),
             &task,
+            &run_identity(),
         );
         assert_eq!(trace.status, F6InteractiveCandidateStatus::Completed);
         assert_eq!(trace.final_status, Some(TerminalStatus::Success));
@@ -426,6 +450,7 @@ mod tests {
             &mut candidate,
             executor(SwitchEffect::OpenNeitherGate, &task),
             &task,
+            &run_identity(),
         );
         assert_eq!(trace.status, F6InteractiveCandidateStatus::Completed);
         assert_eq!(trace.final_status, Some(TerminalStatus::ActionLimit));
@@ -461,6 +486,7 @@ mod tests {
             &mut InvalidCandidate,
             executor(SwitchEffect::OpenNorthGate, &task),
             &task,
+            &run_identity(),
         );
         assert!(matches!(
             trace.status,
