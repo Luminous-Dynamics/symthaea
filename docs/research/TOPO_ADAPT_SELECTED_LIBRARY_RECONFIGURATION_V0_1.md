@@ -61,9 +61,9 @@ The known-answer fixture pins:
 
 The full 19-mode lattice baseline has 342 ordered mode-pair routes, 1,076 projection installs, and 2,248 ACKs in the shortest-hop schedule. The selected three-mode library has fewer *operational modes* and therefore fewer mode-pair migrations; it is not a drop-in replacement when an application needs all 19 rectangles as independently addressable modes.
 
-On the selected library, the naive direct update baseline checks 36 endpoint-update orders. It is unsafe in 18 of them: the old anchor can be relaxed before the new anchor becomes restrictive. The bridge protocol checks all 48 event prefixes and expects zero unsafe prefixes.
+On the selected library, the naive direct update baseline checks 36 endpoint-update orders (six agent permutations for each of six directed mode pairs). It is unsafe in 18 of them: the old anchor can be relaxed before the new anchor becomes restrictive. All six pairs have three unsafe direct-update orders. The bridge protocol checks all 48 event prefixes and expects zero unsafe prefixes.
 
-The 98.9% aggregate install reduction against the 19-mode graph should therefore be interpreted as **library compression**, not an isolated algorithm speedup. Per selected migration, the library uses two projection installs. The full lattice averages approximately 3.15 installs per route. The selected library also reduces the number of independently selectable mode pairs from 342 to 6.
+The 98.9% aggregate install reduction against the 19-mode graph should therefore be interpreted as **library compression**, not an isolated algorithm speedup. Separately, average installs per migration fall from 1,076 / 342 = approximately 3.15 to 12 / 6 = 2.00, a 36.4% reduction per selected mode-pair route. The selected library also reduces the number of independently selectable mode pairs from 342 to 6.
 
 ## Paradigm implications
 
