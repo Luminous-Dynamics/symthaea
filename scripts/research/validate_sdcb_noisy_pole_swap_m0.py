@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+"""Independent exact verifier for the SDCB noisy pole-swap M0 fixture.
+
+Uses only the Python standard library and fractions.Fraction. This is a
+closed-form monotone-likelihood-ratio reference for the frozen binomial
+families, not a general minimax LP solver or a continuous-family guarantee.
+"""
+from __future__ import annotations
+
+import json
+import math
+import sys
+from fractions import Fraction
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+FIXTURE = ROOT / "docs/research/SDCB_NOISY_POLE_SWAP_M0_V1.json"
+
+
+def frac(value: str) -> Fraction:
+    return Fraction(value)
+
+
+def binomial_masses(n: int, p: Fraction) -> list[Fraction]:
+    return [Fraction(math.comb(n, k)) * p**k * (1 - p) ** (n - k) for k in range(n + 1)]
+
+
+def monotone_lrt(n: int, p0: Fraction, p1: Fraction, alpha: Fraction) -> dict[str, Any]:
+    if not (0 < p0 < p1 < 1):
+        raise ValueError("the frozen one-sided LRT requires 0 < p0 < p1 < 1")
+    null = binomial_masses(n, p0)
+    alt = binomial_masses(n, p1)
+    phi = [Fraction(0) for _ in range(n + 1)]
+    remaining = alpha
+    boundary = None
+
+    # The binomial likelihood ratio is strictly increasing in the count k.
+    for k in range(n, -1, -1):
+        if remaining <= 0:
+            break
+        take = min(Fraction(1), remaining / null[k])
+        phi[k] = take
+        remaining -= take * null[k]
+        if 0 < take < 1:
+            boundary = k
+            break
+        if take == 1 and remaining == 0:
+            # Exact size may be attained without randomization. Use the
+            # lowest fully included count as the dual threshold.
+            boundary = k
+            break
+
+    if remaining != 0:
+        raise AssertionError("failed to spend the exact size budget")
+    if boundary is None:
+        raise AssertionError("no rejection boundary found")
+
+    size = sum(phi[k] * null[k] for k in range(n + 1))
+    power = sum(phi[k] * alt[k] for k in range(n + 1))
+    dual_weight = alt[boundary] / null[boundary]
+    # Exact one-null/one-alternative dual. At the boundary p1-w*q1=0;
+    # above it the positive part is active and below it the negative part.
+    dual_upper = alpha * dual_weight + sum(
+        max(Fraction(0), alt[k] - dual_weight * null[k]) for k in range(n + 1)
+    )
+    return {
+        "n": n,
+        "p0": p0,
+        "p1": p1,
+        "alpha": alpha,
+        "phi": phi,
+        "boundary_k": boundary,
+        "boundary_randomization": phi[boundary],
+        "size": size,
+        "power": power,
+        "dual_weight": dual_weight,
+        "dual_upper": dual_upper,
+        "gap": dual_upper - power,
+    }
+
+
+def eval_test(n: int, phi: list[Fraction], p: Fraction) -> Fraction:
+    return sum(phi[k] * mass for k, mass in enumerate(binomial_masses(n, p)))
+
+
+def s(value: Fraction) -> str:
+    return str(value.numerator) if value.denominator == 1 else f"{value.numerator}/{value.denominator}"
+
+
+def check_case(case: dict[str, Any]) -> dict[str, Any]:
+    result = monotone_lrt(
+        int(case["n"]), frac(case["p0"]), frac(case["p1"]), frac(case["alpha"])
+    )
+    expected = {
+        "boundary_k": int(case["expected"]["boundary_k"]),
+        "boundary_randomization": frac(case["expected"]["boundary_randomization"]),
+        "size": frac(case["expected"]["size"]),
+        "power": frac(case["expected"]["power"]),
+        "dual_weight": frac(case["expected"]["dual_weight"]),
+        "dual_upper": frac(case["expected"]["dual_upper"]),
+        "gap": frac(case["expected"]["gap"]),
+    }
+    for key, expected_value in expected.items():
+        if result[key] != expected_value:
+            raise AssertionError(f"{case['id']}: {key}: {result[key]} != {expected_value}")
+
+    # The finite nuisance sets are monotone in p. A nondecreasing rejection
+    # function therefore has maximal null size at max(p0) and minimal
+    # alternative power at min(p1).
+    null_members = [frac(x) for x in case.get("null_family", [case["p0"]])]
+    alt_members = [frac(x) for x in case.get("alternative_family", [case["p1"]])]
+    member_sizes = {s(p): eval_test(result["n"], result["phi"], p) for p in null_members}
+    member_powers = {s(p): eval_test(result["n"], result["phi"], p) for p in alt_members}
+    if max(member_sizes.values()) > result["alpha"]:
+        raise AssertionError(f"{case['id']}: a null member violates size")
+    if min(member_powers.values()) != result["power"]:
+        raise AssertionError(f"{case['id']}: alternative least-favourable member mismatch")
+    if result["gap"] != 0:
+        raise AssertionError(f"{case['id']}: nonzero exact primal-dual gap")
+
+    return {
+        "id": case["id"],
+        "n": result["n"],
+        "worst_null_size": s(max(member_sizes.values())),
+        "worst_alternative_power": s(min(member_powers.values())),
+        "power_decimal": float(result["power"]),
+        "boundary_k": result["boundary_k"],
+        "boundary_randomization": s(result["boundary_randomization"]),
+        "dual_weight": s(result["dual_weight"]),
+        "dual_upper": s(result["dual_upper"]),
+        "gap": s(result["gap"]),
+        "null_member_sizes": {key: s(value) for key, value in member_sizes.items()},
+        "alternative_member_powers": {key: s(value) for key, value in member_powers.items()},
+    }
+
+
+def main() -> int:
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else FIXTURE
+    fixture = json.loads(path.read_text(encoding="utf-8"))
+    if fixture.get("schema_version") != "sdcb-noisy-pole-swap-m0-v1":
+        raise AssertionError("unexpected schema version")
+
+    cases = [check_case(case) for case in fixture["test_cases"]]
+    alpha = frac(fixture["model"]["alpha"])
+    target_power = frac(fixture["model"]["target_power"])
+    sensor16 = next(x for x in cases if x["id"] == "sensor-inlet-n16")
+    sensor17 = next(x for x in cases if x["id"] == "sensor-inlet-n17")
+    reference3 = next(x for x in cases if x["id"] == "independent-reference-n3")
+    reference4 = next(x for x in cases if x["id"] == "independent-reference-n4")
+    expanded = next(x for x in cases if x["id"] == "sensor-inlet-expanded-alt-n17")
+
+    assert frac(sensor16["worst_null_size"]) == alpha
+    assert frac(sensor16["worst_alternative_power"]) < target_power
+    assert frac(sensor17["worst_null_size"]) == alpha
+    assert frac(sensor17["worst_alternative_power"]) >= target_power
+    assert frac(reference3["worst_alternative_power"]) < target_power
+    assert frac(reference4["worst_alternative_power"]) >= target_power
+    assert frac(expanded["worst_alternative_power"]) < target_power
+
+    upstream = fixture["model"]["channels"]["upstream"]
+    nuisance = fixture["model"]["channels"]["nuisance_only"]
+    assert upstream["world_a_probability"] == upstream["world_b_probability"]
+    assert nuisance["world_a_probability"] == nuisance["world_b_probability"]
+    assert frac(upstream["best_power_upper_bound"]) == alpha
+    assert frac(nuisance["best_power_upper_bound"]) == alpha
+
+    output = {
+        "status": "PASS_EXACT_SYNTHETIC_M0",
+        "fixture": path.name,
+        "cases": cases,
+        "assertions": {
+            "sensor_n16_underpowered": True,
+            "sensor_n17_meets_80_percent": True,
+            "reference_n3_underpowered": True,
+            "reference_n4_meets_80_percent": True,
+            "expanded_alternative_n17_underpowered": True,
+            "all_primal_dual_gaps_zero": True,
+            "all_declared_nuisance_members_checked": True,
+            "identical_law_controls_bounded_by_alpha": True,
+        },
+        "claim_boundary": "finite binomial known-answer fixture only; no physical, traceability, continuous-family, policy-oracle, or SOTA qualification",
+    }
+    print(json.dumps(output, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
