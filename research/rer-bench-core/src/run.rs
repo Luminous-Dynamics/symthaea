@@ -942,13 +942,12 @@ fn evaluate_run_inner(
 mod tests {
     use super::*;
 
-    fn example_input() -> RerBenchRunInput {
-        let task_ids = vec!["task-1".to_owned(), "task-2".to_owned()];
-        let dataset_manifest = serde_json::json!({
+    fn example_manifest() -> Value {
+        serde_json::json!({
             "dataset_id": "synthetic-rer-fixture",
-            "version": "0.2",
+            "version": "0.3",
             "split": "public-synthetic",
-            "task_ids": task_ids,
+            "task_ids": ["task-1", "task-2"],
             "relation_gold": [
                 {"case_id": "rel-1", "task_id": "task-1", "expected": "SUPPORTS"},
                 {"case_id": "rel-2", "task_id": "task-2", "expected": "UNCLASSIFIED"}
@@ -994,7 +993,13 @@ mod tests {
                     "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23"
                 }
             ]
-        });
+        })
+    }
+
+    fn example_input() -> RerBenchRunInput {
+        let task_ids = vec!["task-1".to_owned(), "task-2".to_owned()];
+        let dataset_manifest = example_manifest();
+
         let budget_profile = serde_json::json!({
             "max_wall_time_ms": 10_000,
             "max_tool_calls": 8,
@@ -1017,7 +1022,9 @@ mod tests {
                 budget_profile,
                 budget_profile_sha256,
             },
-            dataset_manifest,
+            dataset_id: "synthetic-rer-fixture".to_owned(),
+            dataset_version: "0.3".to_owned(),
+            dataset_split: "public-synthetic".to_owned(),
             dataset_manifest_sha256,
             task_ids: vec!["task-1".to_owned(), "task-2".to_owned()],
             relation_observations: vec![
