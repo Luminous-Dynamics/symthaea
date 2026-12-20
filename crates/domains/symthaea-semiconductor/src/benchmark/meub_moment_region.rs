@@ -285,8 +285,7 @@ fn validate_and_canonicalize_v1(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn make_report_v1(
-    input: &MeubMomentRegionInputV1,
+struct MeubMomentRegionReportFieldsV1 {
     status: MeubMomentRegionStatusV1,
     canonical_support: Vec<RationalV1>,
     lower_bound: Option<RationalV1>,
@@ -297,7 +296,24 @@ fn make_report_v1(
     upper_dual_certificate: Option<MeubMomentRegionDualCertificateV1>,
     feasible_vertex_count: usize,
     reasons: Vec<String>,
+}
+
+fn make_report_v1(
+    input: &MeubMomentRegionInputV1,
+    fields: MeubMomentRegionReportFieldsV1,
 ) -> Result<MeubMomentRegionReportV1, MeubMomentRegionErrorV1> {
+    let MeubMomentRegionReportFieldsV1 {
+        status,
+        canonical_support,
+        lower_bound,
+        upper_bound,
+        lower_witness,
+        upper_witness,
+        lower_dual_certificate,
+        upper_dual_certificate,
+        feasible_vertex_count,
+        reasons,
+    } = fields;
     let input_sha256 = digest_serializable_v1("symthaea.semi.meub-moment-region-input.v1", input)?;
     let mut report = MeubMomentRegionReportV1 {
         schema: MEUB_MOMENT_REGION_REPORT_SCHEMA_V1.into(),
@@ -806,16 +822,18 @@ pub fn solve_meub_moment_region_v1(
         if !support.iter().any(|point| point.value == *outcome) {
             return make_report_v1(
                 input,
-                MeubMomentRegionStatusV1::OutOfEnvelope,
-                support_values,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                0,
-                vec!["OBSERVED_OUTCOME_OUTSIDE_DECLARED_FINITE_SUPPORT".into()],
+                MeubMomentRegionReportFieldsV1 {
+                    status: MeubMomentRegionStatusV1::OutOfEnvelope,
+                    canonical_support: support_values,
+                    lower_bound: None,
+                    upper_bound: None,
+                    lower_witness: None,
+                    upper_witness: None,
+                    lower_dual_certificate: None,
+                    upper_dual_certificate: None,
+                    feasible_vertex_count: 0,
+                    reasons: vec!["OBSERVED_OUTCOME_OUTSIDE_DECLARED_FINITE_SUPPORT".into()],
+                },
             );
         }
     }
@@ -824,16 +842,18 @@ pub fn solve_meub_moment_region_v1(
     if vertices.is_empty() {
         return make_report_v1(
             input,
-            MeubMomentRegionStatusV1::InfeasibleInput,
-            support_values,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            0,
-            vec!["NO_FEASIBLE_FINITE_SUPPORT_DISTRIBUTION_EXISTS".into()],
+            MeubMomentRegionReportFieldsV1 {
+                status: MeubMomentRegionStatusV1::InfeasibleInput,
+                canonical_support: support_values,
+                lower_bound: None,
+                upper_bound: None,
+                lower_witness: None,
+                upper_witness: None,
+                lower_dual_certificate: None,
+                upper_dual_certificate: None,
+                feasible_vertex_count: 0,
+                reasons: vec!["NO_FEASIBLE_FINITE_SUPPORT_DISTRIBUTION_EXISTS".into()],
+            },
         );
     }
 
@@ -874,16 +894,18 @@ pub fn solve_meub_moment_region_v1(
 
     let report = make_report_v1(
         input,
-        MeubMomentRegionStatusV1::FeasibleExact,
-        support_values,
-        Some(lower_vertex.objective),
-        Some(upper_vertex.objective),
-        Some(lower_witness),
-        Some(upper_witness),
-        Some(lower_dual),
-        Some(upper_dual),
-        vertices.len(),
-        Vec::new(),
+        MeubMomentRegionReportFieldsV1 {
+            status: MeubMomentRegionStatusV1::FeasibleExact,
+            canonical_support: support_values,
+            lower_bound: Some(lower_vertex.objective),
+            upper_bound: Some(upper_vertex.objective),
+            lower_witness: Some(lower_witness),
+            upper_witness: Some(upper_witness),
+            lower_dual_certificate: Some(lower_dual),
+            upper_dual_certificate: Some(upper_dual),
+            feasible_vertex_count: vertices.len(),
+            reasons: Vec::new(),
+        },
     )?;
 
     if !verify_optimality_certificates_v1(input, &report)? {
@@ -927,16 +949,18 @@ pub fn evaluate_meub_moment_region_v1(
     {
         return make_report_v1(
             input,
-            MeubMomentRegionStatusV1::Indeterminate,
-            support,
-            None,
-            None,
-            None,
-            None,
-            None,
-            None,
-            0,
-            reasons,
+            MeubMomentRegionReportFieldsV1 {
+                status: MeubMomentRegionStatusV1::Indeterminate,
+                canonical_support: support,
+                lower_bound: None,
+                upper_bound: None,
+                lower_witness: None,
+                upper_witness: None,
+                lower_dual_certificate: None,
+                upper_dual_certificate: None,
+                feasible_vertex_count: 0,
+                reasons,
+            },
         );
     }
     solve_meub_moment_region_v1(input)
