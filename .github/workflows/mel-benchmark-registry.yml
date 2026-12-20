@@ -5,8 +5,10 @@ on:
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - "crates/domains/symthaea-muse/src/benchmark_registry.rs"
-      - "benchmarks/mel/registry/**"
-      - "benchmarks/mel/schemas/**"
+      - "benchmarks/mel/registry/catalog-v1.json"
+      - "benchmarks/mel/schemas/music-benchmark-profile-v1.schema.json"
+      - "benchmarks/mel/schemas/music-benchmark-run-v1.schema.json"
+      - "benchmarks/mel/schemas/music-benchmark-catalog-v1.schema.json"
       - "tools/mel-benchmark-registry-harness/**"
       - ".github/workflows/mel-benchmark-registry.yml"
   workflow_dispatch:
