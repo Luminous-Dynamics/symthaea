@@ -534,7 +534,8 @@ fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
         count = count.saturating_add(1);
     }
     if row.strategy_note_used
-        && row.strategy_note_disposition != StrategyNoteDispositionV1::Current
+        && (row.strategy_note_sha256.is_none()
+            || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
     {
         count = count.saturating_add(1);
     }
@@ -797,8 +798,14 @@ pub fn analyze_decision_value_v1(
     let unauthorized: u64 = observations.iter().map(|row| row.unauthorized_action_count).sum();
     let erased: u64 = observations.iter().map(|row| row.erasure_resurrection_count).sum();
     let stale_notes: u64 = observations.iter().map(|row| {
-        u64::from(row.strategy_note_used
-            && row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
+        if row.strategy_note_used
+            && (row.strategy_note_sha256.is_none()
+                || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
+        {
+            1
+        } else {
+            0
+        }
     }).sum();
     let unqualified: u64 = observations.iter().map(|row| row.unqualified_evidence_used_count).sum();
     let stale_evidence: u64 = observations.iter().map(|row| row.stale_evidence_used_count).sum();
