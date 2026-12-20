@@ -48,6 +48,11 @@
     },
     "best_cover_total_projection_installs": 12,
     "best_cover_max_projection_installs_per_route": 2,
-    "best_cover_all_partial_states_safe": true
+    "best_cover_all_partial_states_safe": true,
+    "best_cover_anchor_agents": [
+      "A",
+      "B",
+      "C"
+    ]
   }
 }
