@@ -1,0 +1,282 @@
+schema: luminous.network-hardware-component-inventory.v0.1
+status: draft
+created_utc: "2026-12-20"
+purpose: "Typed evidence inventory for component-level network appliance assurance."
+rules:
+  - "Inventory identity and evidence for every component that can affect boot, forwarding, isolation, management, recovery, or trust."
+  - "Do not infer physical board state from a datasheet or upstream build recipe."
+  - "Unknown and not_exercised are explicit states, never treated as pass."
+  - "A signature or trusted update metadata does not imply measured boot or vulnerability-free firmware."
+  - "Do not aggregate component coverage into a single security score."
+coverage_states:
+  - measured
+  - authenticated_not_measured
+  - source_observed
+  - observed_only
+  - vendor_documented
+  - inferred
+  - unknown
+  - not_supported
+  - not_exercised
+identity_requirements:
+  - candidate_platform_id
+  - vendor
+  - product
+  - board_revision
+  - serial_id_local_only
+  - soc_stepping
+  - component_id
+  - component_class
+  - manufacturer
+  - part_number
+  - hardware_revision
+  - firmware_name
+  - firmware_version
+  - firmware_digest
+  - digest_algorithm
+  - source_or_release_uri
+  - build_provenance_uri
+  - update_mechanism
+  - signature_metadata_status
+  - anti_rollback_status
+  - recovery_method
+  - measurement_source
+  - measurement_binding
+  - coverage_state
+  - evidence_receipts
+  - limitations
+candidate:
+  platform_id: BPI-R4-PRO-8X
+  vendor: Banana Pi
+  product: BPI-R4 Pro 8X
+  board_revision: unknown_until_physical_inspection
+  soc:
+    component_id: soc-main
+    component_class: application_processor
+    manufacturer: MediaTek
+    part_number: MT7988A
+    hardware_revision: unknown
+    coverage_state: vendor_documented
+    firmware_version: unknown
+    update_mechanism: boot_chain_build_and_flash
+    signature_metadata_status: unknown
+    anti_rollback_status: unknown
+    recovery_method: board_flash_bootloader_specific
+    measurement_source: unknown
+    measurement_binding: unknown
+    evidence_receipts: []
+    limitations:
+      - "Board specification documents the SoC family; exact stepping must be read from the physical device."
+      - "No physical root-of-trust state or quote has been collected."
+  memory:
+    - component_id: dram
+      component_class: volatile_memory
+      manufacturer: unknown_until_inspection
+      part_number: unknown_until_inspection
+      capacity_bytes: 8589934592
+      coverage_state: vendor_documented
+      measurement_source: unknown
+      limitations:
+        - "8 GB DDR4 is vendor-published for 8X; IC identity and runtime integrity coverage are unverified."
+  storage:
+    - component_id: emmc
+      component_class: nonvolatile_storage
+      capacity_bytes: 8589934592
+      coverage_state: vendor_documented
+      firmware_version: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      limitations:
+        - "Storage controller firmware and wear/health state are not covered by known boot measurements."
+    - component_id: spi-nand
+      component_class: boot_and_firmware_storage
+      capacity_bytes: 268435456
+      coverage_state: vendor_documented
+      firmware_version: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      limitations:
+        - "Partition layout and protected regions require inspection on the exact board."
+  boot_chain:
+    - component_id: bootrom
+      component_class: immutable_first_stage
+      manufacturer: MediaTek
+      part_number: MT7988A-ROM
+      firmware_version: silicon_mask_rom
+      coverage_state: unknown
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "BootROM behavior, key hash provisioning, secure-boot fuse state and recovery policy are not established by the public build recipe."
+    - component_id: bl2
+      component_class: first_stage_bootloader
+      manufacturer: MediaTek
+      part_number: MT7988 BL2
+      firmware_name: "mt7988-bl2 (boot-medium and DRAM-profile specific)"
+      firmware_version: unknown
+      coverage_state: source_observed
+      source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
+      update_mechanism: bootloader_flash_artifact
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "Upstream recipe establishes artifact construction, not the exact binary installed on a physical board."
+        - "8X recipe selects the comb-4bg DRAM profile; deployed artifact must be hashed."
+    - component_id: bl31-uboot
+      component_class: trusted_firmware_and_bootloader
+      manufacturer: MediaTek_and_U-Boot_project
+      part_number: MT7988 BL31 plus U-Boot FIP
+      firmware_name: "mt7988-bl31-uboot (eMMC, SD/MMC, or SPI-NAND variant)"
+      firmware_version: unknown
+      coverage_state: source_observed
+      source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/package/boot/uboot-mediatek/Makefile"
+      update_mechanism: fip_flash_artifact
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "Public board-specific build configurations do not prove verified boot is enabled on the shipped device."
+    - component_id: kernel-rootfs
+      component_class: operating_system
+      manufacturer: OpenWrt
+      firmware_name: "FIT / sysupgrade.itb and installed root filesystem"
+      firmware_version: unknown_until_build
+      coverage_state: source_observed
+      source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
+      update_mechanism: OpenWrt_sysupgrade
+      signature_metadata_status: image_metadata_path_requires_validation
+      anti_rollback_status: unknown
+      recovery_method: initramfs_and_board_bootloader_dependent
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "FIT packaging and sysupgrade metadata do not prove device-side authenticated boot or runtime measurement."
+  network_components:
+    - component_id: ethernet-switch
+      component_class: managed_ethernet_switch
+      manufacturer: MaxLinear
+      part_number: MxL86282
+      hardware_revision: unknown_until_inspection
+      firmware_name: "MxL862xx firmware"
+      firmware_version: "1.0.85 (publicly reported candidate; deployed version unknown)"
+      firmware_digest: unknown_until_CAB_payload_verification
+      reported_checksum: "972ec047263bc0e3e06a9fa929c65923f1cae6ead59e0904d4fe7440c5e6847a"
+      digest_algorithm: unknown_until_metadata_verification
+      source_or_release_uri: "https://fwupd.org/lvfs/devices/com.maxlinear.mxl862xx.firmware"
+      update_mechanism: fwupd_devlink_LVFS
+      signature_metadata_status: "LVFS reports Trusted payload and Trusted metadata for a public MxL86282 update; verify on exact target"
+      anti_rollback_status: unknown
+      recovery_method: "capture known-good flash image and verify dual-slot/recovery semantics before update"
+      measurement_source: unknown
+      measurement_binding: unknown
+      coverage_state: vendor_documented
+      evidence_receipts: []
+      limitations:
+        - "Firmware is proprietary; LVFS trust flags are not proof of runtime correctness or source transparency."
+        - "Bind the reported checksum to exact CAB/payload bytes and pinned metadata snapshot."
+        - "Driver/firmware compatibility and VLAN behavior require physical regression."
+    - component_id: ethernet-phy-firmware
+      component_class: ethernet_phy
+      manufacturer: "AEONsemi and/or board-specific PHY vendors"
+      part_number: "AS21xxx package appears in upstream 8X image recipe; exact populated parts require inspection"
+      firmware_name: "aeonsemi-as21xxx-firmware and any additional PHY firmware"
+      firmware_version: unknown
+      coverage_state: source_observed
+      source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
+      update_mechanism: OS_package_or_vendor_specific
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "Package inclusion does not identify every physical PHY or prove which firmware loaded."
+    - component_id: wifi-radio-firmware
+      component_class: wireless_radio
+      manufacturer: "module and chipset dependent"
+      part_number: unknown_until_module_inspection
+      firmware_name: "MT7996 / WED firmware packages where selected module uses them"
+      firmware_version: unknown
+      coverage_state: source_observed
+      source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
+      update_mechanism: OS_package_or_vendor_specific
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "Optional radio module identity varies by purchased configuration."
+    - component_id: port-mux-and-sfp-path
+      component_class: phy_mux_transceiver_and_port_mode
+      manufacturer: multiple
+      part_number: unknown_until_inspection
+      firmware_name: unknown
+      firmware_version: unknown
+      coverage_state: vendor_documented
+      source_or_release_uri: "https://docs.banana-pi.org/en/BPI-R4_Pro/BananaPi_BPI-R4_Pro"
+      update_mechanism: board_and_driver_configuration
+      signature_metadata_status: unknown
+      anti_rollback_status: unknown
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "8X combo-port switching differs from 4E; identify actual transceiver and PHY per port."
+  management_and_recovery:
+    - component_id: uart-jtag-debug
+      component_class: debug_and_service_interface
+      manufacturer: board_and_soc_dependent
+      part_number: unknown_until_inspection
+      coverage_state: unknown
+      anti_rollback_status: not_applicable
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "UART/JTAG/SWD availability, access control and production lifecycle require physical inspection."
+    - component_id: watchdog-reset
+      component_class: reset_and_recovery
+      manufacturer: unknown_until_inspection
+      part_number: unknown_until_inspection
+      coverage_state: unknown
+      anti_rollback_status: not_applicable
+      recovery_method: unknown
+      measurement_source: unknown
+      measurement_binding: unknown
+      limitations:
+        - "Watchdog ownership, reset cause, boot fallback and recovery have not been exercised."
+  source_index:
+    - id: bpi-spec
+      uri: "https://docs.banana-pi.org/en/BPI-R4_Pro/BananaPi_BPI-R4_Pro"
+      purpose: vendor-published 8X hardware and combo-port specifications
+    - id: openwrt-image
+      uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
+      purpose: upstream 8X image artifacts, packages and device overlays
+    - id: openwrt-uboot
+      uri: "https://github.com/openwrt/openwrt/blob/main/package/boot/uboot-mediatek/Makefile"
+      purpose: board-specific BL2/BL31/U-Boot configuration
+    - id: mediatek-guide
+      uri: "https://github.com/mediatek/mtk-openwrt-feeds/blob/main/autobuild/unified/doc/MediaTek_OpenWrt_2512_User_Guide.md"
+      purpose: bootloader-family capabilities and flash-layout caveats
+    - id: fwupd
+      uri: "https://github.com/fwupd/fwupd/releases/tag/2.1.10"
+      purpose: fwupd release that includes MaxLinear MxL862xx support
+    - id: lvfs
+      uri: "https://fwupd.org/lvfs/devices/com.maxlinear.mxl862xx.firmware"
+      purpose: firmware distribution and metadata for MaxLinear switch component
+    - id: openwrt-vlan-issue
+      uri: "https://github.com/openwrt/openwrt/issues/25979"
+      purpose: tagged VLAN host-to-host DSA regression
+    - id: openwrt-vlan-fix
+      uri: "https://github.com/openwrt/openwrt/pull/26882"
+      purpose: merged DSA egress-tagging fix and hardware regression caveat
