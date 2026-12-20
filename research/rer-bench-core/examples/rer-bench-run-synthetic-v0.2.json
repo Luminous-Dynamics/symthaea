@@ -114,31 +114,5 @@
       "candidate_claimed_integrity_valid": true
     }
   ],
-  "paired_baseline": {
-    "candidate_id": "synthetic-baseline",
-    "agent_version": "0.1-baseline",
-    "model_id": "synthetic-baseline-model",
-    "model_version": "synthetic-baseline-model-1",
-    "harness_version": "rer-bench-harness-0.2",
-    "budget_profile": {
-      "max_wall_time_ms": 10000,
-      "max_tool_calls": 8,
-      "max_tokens": 16000,
-      "max_cost_microusd": 500000
-    },
-    "budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a"
-  },
-  "paired_cost_comparison": {
-    "matched_task_count": 2,
-    "baseline_task_ids": ["task-1", "task-2"],
-    "candidate_task_ids": ["task-1", "task-2"],
-    "baseline_budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a",
-    "candidate_budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a",
-    "baseline_verified_correct_task_ids": ["task-1"],
-    "candidate_verified_correct_task_ids": ["task-1"],
-    "baseline_total_cost_microusd": 1000000,
-    "candidate_total_cost_microusd": 750000,
-    "baseline_verified_correct": 1,
-    "candidate_verified_correct": 1
-  }
+
 }
