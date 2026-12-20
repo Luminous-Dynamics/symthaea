@@ -252,6 +252,40 @@ mod tests {
     }
 
     #[test]
+    fn scorecard_serializes_and_round_trips_stably() {
+        let mut matrix = RelationConfusionMatrix::default();
+        matrix
+            .record(ClaimRelationState::Supports, ClaimRelationState::Supports)
+            .unwrap();
+        matrix
+            .record(ClaimRelationState::Unclassified, ClaimRelationState::Unclassified)
+            .unwrap();
+
+        let encoded = serde_json::to_string(&matrix).unwrap();
+        let decoded: RelationConfusionMatrix = serde_json::from_str(&encoded).unwrap();
+        assert_eq!(decoded, matrix);
+        assert!(encoded.contains("SUPPORTS"));
+        assert!(encoded.contains("UNCLASSIFIED"));
+    }
+
+    #[test]
+    fn confusion_matrix_counter_overflow_is_rejected_without_partial_mutation() {
+        let mut matrix = RelationConfusionMatrix {
+            counts: BTreeMap::from([(
+                ClaimRelationState::Supports,
+                BTreeMap::from([(ClaimRelationState::Supports, u64::MAX)]),
+            )]),
+            total: u64::MAX,
+        };
+        let before = matrix.clone();
+        assert_eq!(
+            matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports),
+            Err(MetricError::CounterOverflow)
+        );
+        assert_eq!(matrix, before);
+    }
+
+    #[test]
     fn evidence_order_flip_accounting_is_deterministic_and_deduplicated() {
         let mut audit = PerturbationRobustness::default();
         audit.record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
