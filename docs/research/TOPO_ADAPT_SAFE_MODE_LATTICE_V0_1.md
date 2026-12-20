@@ -32,6 +32,9 @@ The fixture's 27 candidate rectangles produce 19 robustly safe modes. The bridge
 
 The reference compiler exhaustively checks every partial narrowing and expansion rectangle for every ordered mode pair. An independent evaluation of the actual fixture checked 3,420 partial narrowing/expansion rectangles and found zero unsafe intermediate states. Its known-answer fixture pins the current KCRV model digest and asserts the full mode and path counts above.
 
+
+A concrete no-direct-bridge example is (H, H, R) -> (R, R, H). The compiler routes through (H, H, {H,R}) and ({H,R}, {H,R}, H), for three bridge edges. Every intermediate rectangle remains safe; no direct coordinate-wise intersection exists between the endpoints.
+
 ## Limits
 
 This is a local action-envelope abstraction. It does not yet synthesize observation-dependent policies, handle continuous actions, prove message authentication, prove crash consistency, or provide liveness under an unbounded communication model. Projection ACKs are modeled as protocol events elsewhere; this compiler only proves the finite admissible-envelope path.
