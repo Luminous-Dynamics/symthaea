@@ -120,6 +120,74 @@ pub fn canonical_envelope_sha256(raw_json: &str) -> Result<String, String> {
     Ok(sha256_hex(&canonical))
 }
 
+fn semantic_issues(instance: &Value) -> Vec<String> {
+    let mut issues = Vec::new();
+    let record_kind = instance.get("record_kind").and_then(Value::as_str).unwrap_or("");
+    let assertion = instance.get("assertion");
+    let claim_level = assertion
+        .and_then(|value| value.get("claim_level"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let claim_status = assertion
+        .and_then(|value| value.get("status"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let verification_state = instance
+        .get("verification")
+        .and_then(|value| value.get("state"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let authority_type = instance
+        .get("authority")
+        .and_then(|value| value.get("authority_type"))
+        .and_then(Value::as_str)
+        .unwrap_or("");
+    let artifact_count = instance
+        .get("artifacts")
+        .and_then(Value::as_array)
+        .map_or(0, Vec::len);
+
+    if claim_level == "regulatory_approval" && record_kind != "external_approval" {
+        issues.push(
+            "regulatory_approval claim level requires an external_approval record".to_owned(),
+        );
+    }
+
+    if claim_status == "supported" {
+        if verification_state != "verified" {
+            issues.push(
+                "supported assertion requires verification.state=verified".to_owned(),
+            );
+        }
+        if artifact_count == 0 {
+            issues.push("supported assertion requires at least one evidence artifact".to_owned());
+        }
+    }
+
+    if record_kind == "external_approval" {
+        if claim_level != "regulatory_approval" {
+            issues.push(
+                "external_approval record requires claim_level=regulatory_approval".to_owned(),
+            );
+        }
+        if authority_type != "regulatory_authority" {
+            issues.push(
+                "external_approval record requires authority_type=regulatory_authority".to_owned(),
+            );
+        }
+        if verification_state != "verified" {
+            issues.push(
+                "external_approval record requires verified approval-artifact integrity".to_owned(),
+            );
+        }
+        if artifact_count == 0 {
+            issues.push("external_approval record requires the original approval artifact".to_owned());
+        }
+    }
+
+    issues
+}
+
 /// Validate a named fixture. Fixture names encode expected outcomes:
 /// `evidence-record-positive-*.json` must validate and
 /// `evidence-record-negative-*.json` must not validate.
@@ -179,10 +247,11 @@ pub fn audit_fixture(
         }
     };
 
-    let errors = validator
+    let mut errors = validator
         .iter_errors(&instance)
         .map(|error| format!("{}: {error}", error.instance_path()))
         .collect::<Vec<_>>();
+    errors.extend(semantic_issues(&instance));
     let actual_valid = errors.is_empty();
 
     FixtureReport {
@@ -339,6 +408,44 @@ mod tests {
         let report = audit_fixture_directory(&schema_path, &fixtures).expect("fixtures audit");
         assert!(report.all_passed, "{:#?}", report.fixtures);
         assert!(report.fixture_count >= 3);
+    }
+
+    #[test]
+    fn semantic_gate_prevents_claim_level_promotion() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        instance["assertion"]["claim_level"] = Value::String("regulatory_approval".to_owned());
+        let mutated = serde_json::to_string(&instance).expect("serialize mutated fixture");
+        let report = audit_fixture(
+            "evidence-record-negative-regulatory-claim-promotion.json",
+            &mutated,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| error.contains("requires an external_approval")));
+    }
+
+    #[test]
+    fn supported_claim_requires_verified_evidence() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        instance["assertion"]["status"] = Value::String("supported".to_owned());
+        let mutated = serde_json::to_string(&instance).expect("serialize mutated fixture");
+        let report = audit_fixture(
+            "evidence-record-negative-supported-without-verification.json",
+            &mutated,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| error.contains("verification.state=verified")));
     }
 
     #[test]
