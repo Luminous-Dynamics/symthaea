@@ -118,7 +118,10 @@ pub struct LinearUncertaintyReportV1 {
 #[error("{0}")]
 pub struct ManufacturingUncertaintyBudgetErrorV1(pub String);
 
-pub(super) fn require_text(value: &str, field: &str) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
+pub(super) fn require_text(
+    value: &str,
+    field: &str,
+) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
     if value.trim().is_empty() {
         return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
             "{field}: expected non-empty text"
