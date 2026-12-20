@@ -84,22 +84,31 @@ Qualification must use the official LVFS/fwupd trust path where supported, recor
 
 ## 5. A concrete upstream networking regression to benchmark
 
-OpenWrt issue #25979, filed 2026-10-18, documented failed host-to-host ARP between MxL862xx DSA user ports on tagged VLANs on a BPI-R4 Pro 8X, while each host could still reach the router's VLAN interface. The reported behavior remained after updating switch firmware from 1.0.70 to 1.0.85.
+OpenWrt issue #25979, filed 2026-10-18, documented failed host-to-host ARP between MxL862xx DSA user ports on tagged VLANs on a BPI-R4 Pro 8X, while each host could still reach the router's VLAN interface. The issue report covers VLAN 70 and VLAN 250, three distinct Linux hosts and separate DSA user ports; firmware 1.0.70 and 1.0.85 were both reported affected.
 
-The investigation isolated an egress rule that could strip a customer VLAN tag from frames switched directly between user ports. OpenWrt PR #26882 merged a fix on 2026-11-25. The PR says its final revision was compiled for a BPI-R4 Pro 4E, while full hardware regression of that revision—including mixed-tag behavior—was still pending. Treat this as a regression target, not blanket qualification of every 8X firmware/driver combination.
+The issue history contains useful but revision-scoped evidence:
+- On 2026-10-26, the issue author reported physically testing an **earlier proposed patch variant** on a Pro 8X. That reported subset included bidirectional VLAN 70, tagged VLAN 50, untagged LAN 10/10, and inspected ASIC VLAN configuration on three ports. It is evidence for that patch snapshot and those cases only.
+- PR #26882 merged on 2026-11-25 a narrower management-tag fix: constrain management-tag removal to the intended management VID. The PR description says the final integrated revision was built for a BPI-R4 Pro 4E.
+- The PR description listed shared VLAN-aware egress and mixed-tag behavior as a separate follow-on patch at that time. Later discussion identified outer 802.1Q + inner 802.1ad QinQ egress handling that needed a follow-on patch revision; physical hardware testing of this specific mixed-tag case was still pending in the cited discussion.
+
+Therefore, PR #26882 should not be described as a blanket fix for all tagged/untagged, 802.1Q/802.1ad, QinQ or LAG behavior. The earlier Pro 8X patch report must not be substituted for a test of the final merged commit. The qualification matrix must pin the exact current OpenWrt commit, DSA driver/tagger, switch firmware, board revision and VLAN stack.
 
 ### Required DSA regression matrix
 
 | Test | Positive expectation | Negative/control expectation |
 |---|---|---|
-| Same-VLAN L2 reachability | Hosts on separate DSA ports resolve ARP and exchange frames | Router-local reachability alone is not a pass |
-| Tagged customer VLAN | VID is preserved end-to-end on egress | No customer VID silently stripped or rewritten |
-| Multiple tagged VLANs | Each VLAN forwards only to configured members | No cross-VLAN leakage |
-| Untagged/PVID path | PVID traffic is untagged only where configured | Tagged VLANs are not emitted untagged |
-| 802.1Q / 802.1ad | Declared stacked-tag behavior is preserved | No unintended inner/outer tag stripping |
-| Port isolation | Same-VLAN hosts communicate only when policy permits | Isolation tests fail closed |
-| Reboot persistence | Effective hardware VLAN rules match declarative config after reboot | Manual transient ASIC state is not accepted as durable |
-| Firmware/driver pair | Exact firmware + driver combination passes all tests | A version label alone is insufficient |
+| Same-VLAN L2 reachability | Hosts on separate DSA ports resolve ARP and exchange frames on VLANs with and without a router SVI | Router-local reachability alone is not a pass; preserve original #25979 symptom as a negative control |
+| Tagged/tagged forwarding | Tag and VID survive ingress-to-egress on all declared paths | No VID strip/rewrite |
+| Tagged/untagged and PVID | Native/untagged behavior follows explicit per-port PVID contract | No unexpected customer tag strip or untagged leak |
+| 802.1Q single tag | 802.1Q frame forwards as declared | No unexpected tag removal/rewrite |
+| 802.1ad single tag | 802.1ad frame forwards only where supported | Unsupported is explicit; no silent PASS |
+| QinQ: 802.1Q outer + 802.1ad inner | Both tag layers survive egress on supported exact stack | Detect outer/inner tag loss; known follow-on behavior must be retested |
+| Runtime protocol changes | Reconfigure tag protocol and verify resulting switch/DSA state | No stale old tag rules or unexpected management-tag rewrite |
+| LAG/member transitions | VLAN/isolation behavior persists across member down/up and failover where LAG is supported | No cross-VLAN leak or unintended untagged path |
+| Port isolation | Same-VLAN hosts communicate only where policy permits | Isolation tests fail closed |
+| Reboot persistence | Hardware VLAN rules match declarative config after reboot | Manual transient ASIC state is not durable proof |
+| Firmware/driver pair | Exact firmware + driver combination passes all declared cases | A version label alone is insufficient |
+| Evidence/revision binding | Receipt names exact kernel commit, DSA patch/revision, switch firmware and board revision | Earlier patch test cannot satisfy final-patch qualification |
 
 Use a passive Ethernet TAP or validated mirror path to inspect actual wire tags. Host packet captures can be affected by NIC VLAN offload and are not alone definitive. Capture switch counters, DSA state, bridge FDB, VLAN tables, kernel logs and packet observations together.
 
