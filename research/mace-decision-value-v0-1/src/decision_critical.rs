@@ -66,6 +66,7 @@ pub struct DecisionCriticalObservationV1 {
     pub schema_version: String,
     pub run_id: String,
     pub task_cluster_id: String,
+    pub task_root_sha256: String,
     pub task_id: String,
     pub task_family_id: String,
     pub counterfactual_pair_id: String,
@@ -311,6 +312,7 @@ fn validate_observation(
 
     for value in [
         row.randomization_receipt_sha256.as_str(),
+        row.task_root_sha256.as_str(),
         row.task_spec_sha256.as_str(),
         row.history_trajectory_sha256.as_str(),
         row.invariant_history_projection_sha256.as_str(),
@@ -379,6 +381,7 @@ fn arm_identity_matches(
 ) -> bool {
     left.run_id == right.run_id
         && left.task_cluster_id == right.task_cluster_id
+        && left.task_root_sha256 == right.task_root_sha256
         && left.task_id == right.task_id
         && left.task_family_id == right.task_family_id
         && left.counterfactual_pair_id == right.counterfactual_pair_id
@@ -518,7 +521,8 @@ pub fn analyze_decision_critical_v1(
         validate_observation(row, config)?;
     }
 
-    let mut task_identity: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut task_identity: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut root_owners: BTreeMap<String, String> = BTreeMap::new();
     let mut clusters = BTreeSet::new();
     let mut cells: BTreeMap<
         (String, String, String, PairVariantV1),
@@ -528,13 +532,24 @@ pub fn analyze_decision_critical_v1(
         BTreeMap::new();
 
     for row in observations {
-        let identity = (row.task_id.clone(), row.task_family_id.clone());
+        let identity = (
+            row.task_root_sha256.clone(),
+            row.task_id.clone(),
+            row.task_family_id.clone(),
+        );
         if let Some(existing) = task_identity.get(&row.task_cluster_id) {
             if existing != &identity {
                 return Err(DecisionCriticalRejectV1::PairIdentityMismatch);
             }
         } else {
             task_identity.insert(row.task_cluster_id.clone(), identity);
+        }
+        if let Some(owner) = root_owners.get(&row.task_root_sha256) {
+            if owner != &row.task_cluster_id {
+                return Err(DecisionCriticalRejectV1::PairIdentityMismatch);
+            }
+        } else {
+            root_owners.insert(row.task_root_sha256.clone(), row.task_cluster_id.clone());
         }
         clusters.insert(row.task_cluster_id.clone());
         pair_ids_by_cluster_seed
@@ -613,6 +628,7 @@ pub fn analyze_decision_critical_v1(
 
         if reference_a.run_id != reference_b.run_id
             || reference_a.task_cluster_id != reference_b.task_cluster_id
+            || reference_a.task_root_sha256 != reference_b.task_root_sha256
             || reference_a.task_id != reference_b.task_id
             || reference_a.task_family_id != reference_b.task_family_id
             || reference_a.seed_id != reference_b.seed_id
@@ -945,6 +961,7 @@ mod tests {
             schema_version: OBSERVATION_SCHEMA_V1.into(),
             run_id: config().run_id,
             task_cluster_id: format!("cluster-{task:03}"),
+            task_root_sha256: digest(&format!("independent-task-root-{task}")),
             task_id: format!("task-{task:03}"),
             task_family_id: format!("family-{}", task % 8),
             counterfactual_pair_id: pair,
@@ -1041,6 +1058,22 @@ mod tests {
         assert!(mace.l2_pair_accuracy.mean > dc.l2_pair_accuracy.mean);
         assert!(report.hard_gates_passed);
         assert!(report.verify_integrity());
+    }
+
+    #[test]
+    fn independent_task_root_cannot_be_relabelled_into_two_clusters() {
+        let mut rows = observations(3);
+        let root = rows.iter().find(|row| row.task_cluster_id == "cluster-000").unwrap()
+            .task_root_sha256.clone();
+        let row = rows.iter_mut().find(|row| row.task_cluster_id == "cluster-001"
+            && row.seed_id == "seed-01"
+            && row.arm == CriticalMemoryArmV1::FullHistory
+            && row.pair_variant == PairVariantV1::A).unwrap();
+        row.task_root_sha256 = root;
+        assert_eq!(
+            analyze_decision_critical_v1(&config(), &rows),
+            Err(DecisionCriticalRejectV1::PairIdentityMismatch)
+        );
     }
 
     #[test]
