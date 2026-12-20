@@ -19,9 +19,23 @@
     "dataset_id": "synthetic-rer-fixture",
     "version": "0.1",
     "split": "public-synthetic",
-    "task_ids": ["task-1", "task-2"]
+    "task_ids": ["task-1", "task-2"],
+    "artifact_integrity_gold": [
+      {
+        "case_id": "raw-response-1",
+        "task_id": "task-1",
+        "artifact_layer": "RAW_CAPTURE",
+        "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226"
+      },
+      {
+        "case_id": "normalized-text-1",
+        "task_id": "task-1",
+        "artifact_layer": "NORMALIZED_TEXT",
+        "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23"
+      }
+    ]
   },
-  "dataset_manifest_sha256": "9a195271a41513ee03fa4545b707956545b1716bac7bf7b46fe8a675ae4b941a",
+  "dataset_manifest_sha256": "5bfb85e672754369d14324cdbe6f0ad2173aa3ade0c139179adcf2976081d38e",
   "task_ids": ["task-1", "task-2"],
   "relation_observations": [
     {
