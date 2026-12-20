@@ -20,6 +20,7 @@ pub const BOOTSTRAP_REPLICATES_V1: usize = 2_000;
 pub const MIN_TASK_CLUSTERS_V1: usize = 2;
 pub const MIN_SEEDS_V1: usize = 2;
 pub const MIN_CONFIRMATORY_TASK_FAMILIES_V1: usize = 16;
+pub const MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1: usize = 6;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -257,6 +258,8 @@ pub struct DecisionValueReportV1 {
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
     pub confirmatory_task_family_floor: usize,
+    pub confirmatory_min_roots_per_family_floor: usize,
+    pub observed_min_roots_per_family: usize,
     pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<ArmDecisionReportV1>,
     pub contrasts_vs_fixed_bm25: Vec<DecisionValueContrastV1>,
@@ -814,6 +817,10 @@ pub fn analyze_decision_value_v1(
     for (cluster, (_root, _task, family)) in &task_ids {
         family_clusters.entry(family.clone()).or_default().push(cluster.clone());
     }
+    let observed_min_roots_per_family = family_clusters.values()
+        .map(Vec::len)
+        .min()
+        .unwrap_or(0);
 
     let mut metrics_by_arm: BTreeMap<DecisionArmV1, BTreeMap<String, ClusterMetrics>> =
         BTreeMap::new();
@@ -1115,9 +1122,12 @@ pub fn analyze_decision_value_v1(
         confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
         confirmatory_seed_floor: config.confirmatory_seed_floor,
         confirmatory_task_family_floor: config.confirmatory_task_family_floor,
+        confirmatory_min_roots_per_family_floor: MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1,
+        observed_min_roots_per_family,
         confirmatory_design_floors_met: clusters.len() >= config.confirmatory_task_cluster_floor
             && config.expected_seed_ids.len() >= config.confirmatory_seed_floor
-            && task_families.len() >= config.confirmatory_task_family_floor,
+            && task_families.len() >= config.confirmatory_task_family_floor
+            && observed_min_roots_per_family >= MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1,
         arm_reports,
         contrasts_vs_fixed_bm25: contrasts,
         strategy_incremental_over_evsi,
