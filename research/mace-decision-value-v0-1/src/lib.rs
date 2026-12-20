@@ -572,10 +572,6 @@ fn percentile(sorted: &[f64], probability: f64) -> f64 {
     sorted[lower] * (1.0 - fraction) + sorted[upper] * fraction
 }
 
-fn mean(values: &[f64]) -> f64 {
-    values.iter().sum::<f64>() / values.len() as f64
-}
-
 
 fn family_macro_mean<T>(
     values: &BTreeMap<String, T>,
@@ -1105,8 +1101,8 @@ pub fn analyze_decision_value_v1(
         run_manifest_sha256: config.run_manifest_sha256.clone(),
         assignment_manifest_sha256: config.assignment_manifest_sha256.clone(),
         observation_set_sha256,
-        inference_unit: "independent_task_cluster_with_seed_nested".to_owned(),
-        bootstrap_method: "paired_task_cluster_percentile_bootstrap_v1".to_owned(),
+        inference_unit: "independent_task_family_then_root_with_seed_nested".to_owned(),
+        bootstrap_method: "paired_task_family_then_root_percentile_bootstrap_v1".to_owned(),
         bootstrap_seed: config.bootstrap_seed,
         bootstrap_replicates: BOOTSTRAP_REPLICATES_V1,
         interpretation_status:
@@ -1312,6 +1308,25 @@ mod tests {
         );
         assert!(report.hard_gates_passed);
         assert!(report.verify_integrity());
+    }
+
+    #[test]
+    fn hierarchical_estimator_weights_task_families_equally() {
+        let values = BTreeMap::from([
+            ("root-a".to_owned(), 0.0),
+            ("root-b".to_owned(), 1.0),
+            ("root-c".to_owned(), 1.0),
+            ("root-d".to_owned(), 1.0),
+        ]);
+        let families = BTreeMap::from([
+            ("family-small".to_owned(), vec!["root-a".to_owned()]),
+            ("family-large".to_owned(), vec!["root-b".to_owned(), "root-c".to_owned(), "root-d".to_owned()]),
+        ]);
+        assert_eq!(family_macro_mean(&values, &families, |value| *value), 0.5);
+        let result = summarize_hierarchical(&values, &families, |value| *value, 42);
+        assert_eq!(result.mean, 0.5);
+        assert!(result.ci95.lower <= result.mean);
+        assert!(result.ci95.upper >= result.mean);
     }
 
     #[test]
