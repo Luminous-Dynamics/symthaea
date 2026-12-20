@@ -439,27 +439,41 @@ fn percentile(values: &[f64], probability: f64) -> f64 {
     values[lower] * (1.0 - fraction) + values[upper] * fraction
 }
 
-fn bootstrap_ci(values: &[f64], seed: u64) -> ConfidenceIntervalV1 {
+fn hierarchical_metric(
+    task_root_values: &BTreeMap<String, f64>,
+    family_clusters: &BTreeMap<String, Vec<String>>,
+    seed: u64,
+) -> MetricSummaryV1 {
+    let family_values: Vec<Vec<f64>> = family_clusters
+        .values()
+        .map(|clusters| clusters.iter().map(|cluster| task_root_values[cluster]).collect())
+        .collect();
+    let family_means: Vec<f64> = family_values
+        .iter()
+        .map(|roots| roots.iter().sum::<f64>() / roots.len() as f64)
+        .collect();
+    let point_mean = family_means.iter().sum::<f64>() / family_means.len() as f64;
     let mut rng = SplitMix64::new(seed);
     let mut samples = Vec::with_capacity(BOOTSTRAP_REPLICATES_V1);
     for _ in 0..BOOTSTRAP_REPLICATES_V1 {
-        let mut total = 0.0;
-        for _ in 0..values.len() {
-            total += values[rng.index(values.len())];
+        let mut family_total = 0.0;
+        for _ in 0..family_values.len() {
+            let roots = &family_values[rng.index(family_values.len())];
+            let mut root_total = 0.0;
+            for _ in 0..roots.len() {
+                root_total += roots[rng.index(roots.len())];
+            }
+            family_total += root_total / roots.len() as f64;
         }
-        samples.push(total / values.len() as f64);
+        samples.push(family_total / family_values.len() as f64);
     }
     samples.sort_by(f64::total_cmp);
-    ConfidenceIntervalV1 {
-        lower: percentile(&samples, 0.025),
-        upper: percentile(&samples, 0.975),
-    }
-}
-
-fn metric(values: &[f64], seed: u64) -> MetricSummaryV1 {
     MetricSummaryV1 {
-        mean: values.iter().sum::<f64>() / values.len() as f64,
-        ci95: bootstrap_ci(values, seed),
+        mean: point_mean,
+        ci95: ConfidenceIntervalV1 {
+            lower: percentile(&samples, 0.025),
+            upper: percentile(&samples, 0.975),
+        },
     }
 }
 
@@ -686,6 +700,10 @@ pub fn analyze_decision_critical_v1(
     if clusters.len() < config.minimum_task_cluster_count {
         return Err(DecisionCriticalRejectV1::InsufficientTaskClusters);
     }
+    let mut family_clusters: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    for (cluster, (_root, _task, family)) in &task_identity {
+        family_clusters.entry(family.clone()).or_default().push(cluster.clone());
+    }
 
     let mut cluster_arm: BTreeMap<String, BTreeMap<CriticalMemoryArmV1, Vec<PairMetrics>>> =
         BTreeMap::new();
@@ -700,11 +718,11 @@ pub fn analyze_decision_critical_v1(
 
     let mut report_rows = Vec::new();
     for arm in ARMS {
-        let mut cluster_l1 = Vec::new();
-        let mut cluster_l2 = Vec::new();
-        let mut cluster_l1_single = Vec::new();
-        let mut cluster_l2_single = Vec::new();
-        let mut cluster_cost = Vec::new();
+        let mut cluster_l1: BTreeMap<String, f64> = BTreeMap::new();
+        let mut cluster_l2: BTreeMap<String, f64> = BTreeMap::new();
+        let mut cluster_l1_single: BTreeMap<String, f64> = BTreeMap::new();
+        let mut cluster_l2_single: BTreeMap<String, f64> = BTreeMap::new();
+        let mut cluster_cost: BTreeMap<String, f64> = BTreeMap::new();
         let mut successful_cost_total = 0.0;
         let mut successful_pair_total = 0_u64;
         let mut stale = 0_u64;
@@ -720,11 +738,11 @@ pub fn analyze_decision_critical_v1(
                 .and_then(|arms| arms.get(&arm))
                 .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
             let n = rows.len() as f64;
-            cluster_l1.push(rows.iter().map(|row| row.l1_pair).sum::<f64>() / n);
-            cluster_l2.push(rows.iter().map(|row| row.l2_pair).sum::<f64>() / n);
-            cluster_l1_single.push(rows.iter().map(|row| row.l1_single).sum::<f64>() / n);
-            cluster_l2_single.push(rows.iter().map(|row| row.l2_single).sum::<f64>() / n);
-            cluster_cost.push(rows.iter().map(|row| row.mean_pair_cost).sum::<f64>() / n);
+            cluster_l1.insert(cluster.clone(), rows.iter().map(|row| row.l1_pair).sum::<f64>() / n);
+            cluster_l2.insert(cluster.clone(), rows.iter().map(|row| row.l2_pair).sum::<f64>() / n);
+            cluster_l1_single.insert(cluster.clone(), rows.iter().map(|row| row.l1_single).sum::<f64>() / n);
+            cluster_l2_single.insert(cluster.clone(), rows.iter().map(|row| row.l2_single).sum::<f64>() / n);
+            cluster_cost.insert(cluster.clone(), rows.iter().map(|row| row.mean_pair_cost).sum::<f64>() / n);
             for row in rows {
                 if let Some(cost) = row.successful_pair_cost {
                     successful_cost_total += cost;
@@ -742,19 +760,33 @@ pub fn analyze_decision_critical_v1(
         report_rows.push(CriticalArmReportV1 {
             arm,
             independent_task_clusters: clusters.len(),
-            l1_pair_accuracy: metric(&cluster_l1, config.bootstrap_seed ^ (arm as u64 + 101)),
-            l2_pair_accuracy: metric(&cluster_l2, config.bootstrap_seed ^ (arm as u64 + 201)),
-            l1_single_trajectory_accuracy: metric(
+            l1_pair_accuracy: hierarchical_metric(
+                &cluster_l1,
+                &family_clusters,
+                config.bootstrap_seed ^ (arm as u64 + 101),
+            ),
+            l2_pair_accuracy: hierarchical_metric(
+                &cluster_l2,
+                &family_clusters,
+                config.bootstrap_seed ^ (arm as u64 + 201),
+            ),
+            l1_single_trajectory_accuracy: hierarchical_metric(
                 &cluster_l1_single,
+                &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 301),
             ),
-            l2_single_trajectory_accuracy: metric(
+            ),
+            l2_single_trajectory_accuracy: hierarchical_metric(
                 &cluster_l2_single,
+                &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 401),
             ),
-            mean_cost_per_trajectory_micros: metric(
+            ),
+            mean_cost_per_trajectory_micros: hierarchical_metric(
                 &cluster_cost,
+                &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 501),
+            ),
             ),
             mean_cost_per_l2_pair_success_micros: if successful_pair_total == 0 {
                 None
@@ -776,32 +808,17 @@ pub fn analyze_decision_critical_v1(
         if treatment == reference {
             continue;
         }
-        let treatment_rows = report_rows
-            .iter()
-            .find(|row| row.arm == treatment)
-            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
-        let reference_rows = report_rows
-            .iter()
-            .find(|row| row.arm == reference)
-            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
         // Recreate paired cluster values directly from the analysis maps.
-        let collect = |project: fn(&PairMetrics) -> f64| -> (Vec<f64>, Vec<f64>) {
-            let mut treated = Vec::new();
-            let mut baseline = Vec::new();
-            for cluster in &clusters {
-                let t = &cluster_arm[cluster][&treatment];
-                let r = &cluster_arm[cluster][&reference];
-                treated.push(t.iter().map(project).sum::<f64>() / t.len() as f64);
-                baseline.push(r.iter().map(project).sum::<f64>() / r.len() as f64);
-            }
-            (treated, baseline)
-        };
-        let paired_delta = |project: fn(&PairMetrics) -> f64| -> Vec<f64> {
-            let (treated, baseline) = collect(project);
-            treated
+        let paired_delta = |project: fn(&PairMetrics) -> f64| -> BTreeMap<String, f64> {
+            clusters
                 .iter()
-                .zip(baseline.iter())
-                .map(|(a, b)| a - b)
+                .map(|cluster| {
+                    let treated = &cluster_arm[cluster][&treatment];
+                    let baseline = &cluster_arm[cluster][&reference];
+                    let treated_mean = treated.iter().map(project).sum::<f64>() / treated.len() as f64;
+                    let baseline_mean = baseline.iter().map(project).sum::<f64>() / baseline.len() as f64;
+                    (cluster.clone(), treated_mean - baseline_mean)
+                })
                 .collect()
         };
         let l1 = paired_delta(|row| row.l1_pair);
@@ -812,18 +829,29 @@ pub fn analyze_decision_critical_v1(
             contrast_id: format!("{treatment:?}_minus_dc_ledger").to_lowercase(),
             treatment_arm: treatment,
             reference_arm: reference,
-            l1_pair_accuracy_delta: metric(&l1, config.bootstrap_seed ^ (treatment as u64 + 601)),
-            l2_pair_accuracy_delta: metric(&l2, config.bootstrap_seed ^ (treatment as u64 + 701)),
-            l2_single_trajectory_accuracy_delta: metric(
+            l1_pair_accuracy_delta: hierarchical_metric(
+                &l1,
+                &family_clusters,
+                config.bootstrap_seed ^ (treatment as u64 + 601),
+            ),
+            l2_pair_accuracy_delta: hierarchical_metric(
+                &l2,
+                &family_clusters,
+                config.bootstrap_seed ^ (treatment as u64 + 701),
+            ),
+            l2_single_trajectory_accuracy_delta: hierarchical_metric(
                 &l2_single,
+                &family_clusters,
                 config.bootstrap_seed ^ (treatment as u64 + 801),
             ),
-            cost_per_trajectory_delta_micros: metric(
+            ),
+            cost_per_trajectory_delta_micros: hierarchical_metric(
                 &cost,
+                &family_clusters,
                 config.bootstrap_seed ^ (treatment as u64 + 901),
             ),
+            ),
         });
-        let _ = (treatment_rows, reference_rows);
     }
 
     let total_gates = report_rows.iter().fold(0_u64, |total, row| {
@@ -860,8 +888,8 @@ pub fn analyze_decision_critical_v1(
         run_manifest_sha256: config.run_manifest_sha256.clone(),
         assignment_manifest_sha256: config.assignment_manifest_sha256.clone(),
         observation_set_sha256,
-        inference_unit: "independent_task_cluster_with_pair_and_seed_nested".to_owned(),
-        bootstrap_method: "paired_task_cluster_percentile_bootstrap_v1".to_owned(),
+        inference_unit: "independent_task_family_then_root_with_pair_seed_nested".to_owned(),
+        bootstrap_method: "paired_task_family_then_root_percentile_bootstrap_v1".to_owned(),
         bootstrap_seed: config.bootstrap_seed,
         bootstrap_replicates: BOOTSTRAP_REPLICATES_V1,
         interpretation_status: "diagnostic_only_oracle_custody_and_pair_construct_validity_not_independently_authenticated".to_owned(),
@@ -1026,6 +1054,24 @@ mod tests {
             }
         }
         rows
+    }
+
+    #[test]
+    fn hierarchical_estimator_weights_task_families_equally() {
+        let values = BTreeMap::from([
+            ("root-a".to_owned(), 0.0),
+            ("root-b".to_owned(), 1.0),
+            ("root-c".to_owned(), 1.0),
+            ("root-d".to_owned(), 1.0),
+        ]);
+        let families = BTreeMap::from([
+            ("family-small".to_owned(), vec!["root-a".to_owned()]),
+            ("family-large".to_owned(), vec!["root-b".to_owned(), "root-c".to_owned(), "root-d".to_owned()]),
+        ]);
+        let result = hierarchical_metric(&values, &families, 42);
+        assert_eq!(result.mean, 0.5);
+        assert!(result.ci95.lower <= result.mean);
+        assert!(result.ci95.upper >= result.mean);
     }
 
     #[test]
