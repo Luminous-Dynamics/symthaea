@@ -188,4 +188,4 @@ For a first-order sensor inlet step, the maximum separation across the step-resp
 
 This changes the benchmark from a single easy positive control into a small practical-identifiability frontier. It makes the decision boundary explicit: a zero margin is not a successful separation. The frontier is analytic for this declared first-order family; it is not a stochastic confidence interval or a universal sensor-response bound.
 
-The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. The standard-library checker passed locally against the frozen known answers; the Rust toolchain and hosted workflow remain pending.
+The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. An independent authoring-runtime Fraction replay of the same exact cases passed. The committed standard-library checker is wired as the first focused CI step; its checked-out execution and the Rust toolchain remain pending.

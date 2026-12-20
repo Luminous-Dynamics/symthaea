@@ -169,6 +169,8 @@ def verify(path: Path) -> dict[str, Any]:
     expected_dispositions = ["SEPARATED", "SEPARATED", "BOUNDARY", "OVERLAP"]
     if [row["disposition"] for row in frontier] != expected_dispositions:
         raise AssertionError("near-equivalence frontier disposition mismatch")
+    if fixture.get("pole_gap_frontier") != frontier:
+        raise AssertionError("machine-readable pole-gap frontier does not match exact replay")
 
     return {
         "status": "PASS",
