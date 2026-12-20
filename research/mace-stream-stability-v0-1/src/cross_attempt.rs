@@ -994,6 +994,10 @@ mod tests {
             } else {
                 let before = if attempt == 1 {
                     digest("initial-empty-memory")
+                } else if attempt == 2 {
+                    // Attempt one has no feedback, so its after-feedback digest
+                    // is identical to its after-attempt digest.
+                    digest(&format!("attempt-state-{arm_seed}-1"))
                 } else {
                     digest(&format!("feedback-state-{arm_seed}-{}", attempt - 1))
                 };
