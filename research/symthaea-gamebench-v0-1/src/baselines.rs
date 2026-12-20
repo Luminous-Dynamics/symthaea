@@ -322,15 +322,24 @@ mod tests {
     #[test]
     fn greedy_baseline_refuses_partial_map_instead_of_assuming_unknown_is_floor() {
         let spec = GridSpec::new(
-            3,
-            1,
-            vec![Cell::Floor, Cell::Floor, Cell::Goal],
+            4,
+            2,
+            vec![
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+            ],
             Position::new(0, 0),
-            Position::new(2, 0),
+            Position::new(0, 1),
             4,
         )
         .expect("valid grid");
-        let observation = Game::new(spec).observe(ObservationMode::ManhattanRadius(0));
+        let observation = Game::new(spec).observe(ObservationMode::ManhattanRadius(1));
         let actions = [Action::East, Action::West];
         let mut candidate = GreedyManhattanCandidate;
         assert_eq!(
