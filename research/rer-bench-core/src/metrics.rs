@@ -202,7 +202,9 @@ impl RelationConfusionMatrix {
     pub fn selective_risk(&self) -> Option<f64> {
         self.validate().ok()?;
         let abstentions = saturating_count_sum(self.counts.values().map(|row| {
-            row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0)
+            row.get(&ClaimRelationState::Unclassified)
+                .copied()
+                .unwrap_or(0)
         }));
         let classified = self.total.saturating_sub(abstentions);
         if classified == 0 {
@@ -665,8 +667,7 @@ mod tests {
 
     #[test]
     fn lower_quality_candidate_cannot_pass_efficiency_gate_even_when_cheaper() {
-        let task_ids: BTreeSet<String> =
-            (0..100).map(|index| format!("task-{index:03}")).collect();
+        let task_ids: BTreeSet<String> = (0..100).map(|index| format!("task-{index:03}")).collect();
         let comparison = CostEfficiencyComparison {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
