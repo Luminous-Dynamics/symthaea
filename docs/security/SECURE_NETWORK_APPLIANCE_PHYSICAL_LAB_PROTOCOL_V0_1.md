@@ -36,7 +36,7 @@ Before testing, run generator-to-generator bypass calibration. Verify generator,
 Every result includes:
 
 - vendor, model, PCB revision, serial reference (local-only), SoC stepping, DRAM/storage;
-- port mapping, PHY, switch, radio and transceiver part numbers;
+- port mapping for the two 10G combo pairs, four 2.5G RJ45, 1G RJ45 and 1G FPC LAN path; PHY, switch, radio and transceiver part numbers;
 - boot ROM/BL2/TF-A/U-Boot versions and digests where available;
 - kernel, device tree, rootfs, driver, package and configuration digests;
 - switch, PHY, Wi-Fi, WED and peripheral firmware versions/digests;
@@ -55,7 +55,8 @@ Changing a relevant component creates a new test identity. Never merge results f
 
 Required suite:
 
-- same-VLAN unicast, broadcast, multicast and ARP between every relevant pair of user ports;
+- same-VLAN unicast, broadcast, multicast and ARP between every relevant pair of user ports, including the 1G RJ45 path where externally accessible;
+- identify and electrically qualify the 1G FPC interface before using it as a traffic port; until then, record it as vendor-documented and not exercised;
 - tagged customer VLANs and untagged/PVID behavior;
 - multiple concurrent VLANs, including a VLAN without a router L3 interface;
 - inter-VLAN isolation and explicit routed inter-VLAN policy;
