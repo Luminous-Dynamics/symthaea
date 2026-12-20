@@ -261,7 +261,9 @@ A regulator, approved design organisation, approved production organisation, app
 
 ## 7. Dependency and invalidation model
 
-Claims declare exact dependencies. A dependency edge has:
+Claims declare exact dependencies. A dependency's `required_digest` is the canonical payload digest of the referenced record, encoded as `sha256:<64 lowercase hexadecimal characters>`. It is not an artifact-byte digest and does not include the referenced record's `integrity` member.
+
+A dependency edge has:
 - target record ID;
 - required content digest;
 - relationship (for example `uses_input`, `verifies`, `measures`, `manufactured_from`, `installed_at`, `supersedes`);
