@@ -137,16 +137,15 @@ impl MemoryFrontierCandidate {
             .iter()
             .find_map(|(position, cell)| (*cell == crate::Cell::Goal).then_some(*position));
 
-        if let Some(goal_position) = goal {
-            if let Some(path) = self.path_to(current, goal_position) {
-                if let Some(first) = path.first() {
-                    let action = ExploreAction::Move(*first);
-                    if offered.contains(&action) {
-                        return Ok(action);
-                    }
-                    return Err(MemoryExplorerError::InvalidDecision);
-                }
+        if let Some(goal_position) = goal
+            && let Some(path) = self.path_to(current, goal_position)
+            && let Some(first) = path.first()
+        {
+            let action = ExploreAction::Move(*first);
+            if offered.contains(&action) {
+                return Ok(action);
             }
+            return Err(MemoryExplorerError::InvalidDecision);
         }
 
         // Scan when currently standing at a frontier, unless this exact
@@ -171,12 +170,12 @@ impl MemoryFrontierCandidate {
             .collect();
         choices.sort_by_key(|(distance, position, _)| (*distance, *position));
 
-        if let Some((_, _, path)) = choices.into_iter().next() {
-            if let Some(first) = path.first() {
-                let action = ExploreAction::Move(*first);
-                if offered.contains(&action) {
-                    return Ok(action);
-                }
+        if let Some((_, _, path)) = choices.into_iter().next()
+            && let Some(first) = path.first()
+        {
+            let action = ExploreAction::Move(*first);
+            if offered.contains(&action) {
+                return Ok(action);
             }
         }
 
