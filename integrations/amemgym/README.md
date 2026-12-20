@@ -36,7 +36,14 @@ Each request/response envelope uses `protocol_version: mace_amemgym_jsonl_v1`, a
 
 ## Registering with AMemGym
 
-Install this adapter into the AMemGym environment (or add the path to `PYTHONPATH`) and add a single case to `amemgym/assistants/__init__.py`:
+Install this adapter into the AMemGym environment (or add the Symthaea repository root to `PYTHONPATH`). From the pinned AMemGym checkout, apply the included patch:
+
+```bash
+git apply /path/to/symthaea/integrations/amemgym/patches/0001-register-mace-bridge.patch
+export PYTHONPATH="/path/to/symthaea:${PYTHONPATH:-}"
+```
+
+The patch adds the import and one `mace-bridge` factory case to the pinned `amemgym/assistants/__init__.py`. The equivalent minimal registration is:
 
 ```python
 from integrations.amemgym.mace_bridge_agent import MaceAmemGymBridgeAgent
