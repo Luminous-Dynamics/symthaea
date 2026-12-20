@@ -996,7 +996,7 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 0,
-                claim: causal_claim(&[], None),
+                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
             }],
         )
         .expect("open-set score");
@@ -1141,7 +1141,7 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 1,
-                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
+                claim: causal_claim(&[], None),
             }],
         )
         .expect("actual OOD claim score");
