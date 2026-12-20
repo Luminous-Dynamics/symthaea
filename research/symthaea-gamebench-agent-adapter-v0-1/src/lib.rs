@@ -152,9 +152,7 @@ impl SymthaeaF6Candidate {
             .ontology
             .as_ref()
             .map(|ontology| ontology.mechanism_hypothesis_ids.clone())
-            .unwrap_or_else(|| {
-                vec!["f6.opens_north".to_owned(), "f6.opens_east".to_owned()]
-            });
+            .unwrap_or_else(|| vec!["f6.opens_north".to_owned(), "f6.opens_east".to_owned()]);
         let terminal = self
             .ontology
             .as_ref()
@@ -292,12 +290,7 @@ fn shortest_first_action(observation: &HiddenMechanicsObservation) -> Option<Act
 
     let mut queue = VecDeque::from([(start, None)]);
     let mut visited = HashSet::from([start]);
-    let neighbors = [
-        Action::North,
-        Action::East,
-        Action::South,
-        Action::West,
-    ];
+    let neighbors = [Action::North, Action::East, Action::South, Action::West];
 
     while let Some((position, first_action)) = queue.pop_front() {
         for action in neighbors {
@@ -354,11 +347,8 @@ impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for Symthaea
         let started = Instant::now();
         let cycle = self.service.cycle(&cognitive_input);
         let snapshot = self.service.consciousness_snapshot();
-        let (preferred_action, action_source) = self.choose_action(
-            &observation,
-            &snapshot,
-            cycle.metadata.surprise_triggered,
-        );
+        let (preferred_action, action_source) =
+            self.choose_action(&observation, &snapshot, cycle.metadata.surprise_triggered);
         let action = if input.legal_actions.contains(&preferred_action) {
             preferred_action
         } else {
@@ -408,9 +398,7 @@ impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for Symthaea
         &mut self,
         ontology: &CandidateTaskOntology,
     ) -> Result<(), Self::Error> {
-        if ontology.mechanism_hypothesis_ids.len() != 2
-            || ontology.terminal_action_ids.len() != 2
-        {
+        if ontology.mechanism_hypothesis_ids.len() != 2 || ontology.terminal_action_ids.len() != 2 {
             return Err(SymthaeaF6CandidateError::InvalidPublicOntology);
         }
         self.ontology = Some(ontology.clone());
