@@ -1,0 +1,14 @@
+[package]
+name = "symthaea-gamebench-f6-semantics-reference"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Independent executable semantic reference and exhaustive differential checks for GameBench F6"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
+symthaea-gamebench = { path = "../symthaea-gamebench-v0-1" }
