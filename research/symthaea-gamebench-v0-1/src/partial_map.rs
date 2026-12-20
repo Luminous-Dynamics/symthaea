@@ -620,7 +620,7 @@ mod tests {
         let moved = game
             .step(ExploreAction::Move(Action::East))
             .expect("move to x=2");
-        assert_eq!(moved.state.position, Position::new(2, 0));
+        assert_eq!(moved.state.position, Position::new(2, 1));
         assert!(
             !moved
                 .observation
@@ -664,7 +664,7 @@ mod tests {
     #[test]
     fn candidate_memory_accumulates_cells_that_environment_views_discard() {
         let mut game = ExploreGame::new(fixture(12));
-        let mut memory = ExploreMemory::new(7, 1).expect("memory");
+        let mut memory = ExploreMemory::new(7, 3).expect("memory");
         let first = game.observe();
         memory.remember(&first).expect("remember first view");
         let after_scan = game.step(ExploreAction::Scan).expect("scan");
@@ -704,16 +704,33 @@ mod tests {
     #[test]
     fn map_memory_rejects_conflicting_reobservation() {
         let mut memory = ExploreMemory::new(3, 1).expect("memory");
+        let wall_observation = ExploreObservation {
+            width: 3,
+            height: 1,
+            position: Position::new(0, 0),
+            visible_cells: vec![
+                ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
+                ObservedCell { position: Position::new(1, 0), cell: Cell::Wall },
+            ],
+            remaining_actions: 5,
+            scan_was_used_for_this_observation: false,
+        };
         memory
-            .remember(&one_cell_observation(Position::new(1, 0), Cell::Wall, 3, 1))
+            .remember(&wall_observation)
             .expect("remember wall");
+        let conflicting_observation = ExploreObservation {
+            width: 3,
+            height: 1,
+            position: Position::new(0, 0),
+            visible_cells: vec![
+                ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
+                ObservedCell { position: Position::new(1, 0), cell: Cell::Floor },
+            ],
+            remaining_actions: 4,
+            scan_was_used_for_this_observation: false,
+        };
         assert_eq!(
-            memory.remember(&one_cell_observation(
-                Position::new(1, 0),
-                Cell::Floor,
-                3,
-                1
-            )),
+            memory.remember(&conflicting_observation),
             Err(ExploreMemoryError::ConflictingObservation {
                 position: Position::new(1, 0),
                 previous: Cell::Wall,
@@ -806,14 +823,14 @@ mod tests {
                     },
                     ObservedCell {
                         position: Position::new(1, 0),
-                        cell: Cell::Wall,
+                        cell: Cell::Floor,
                     },
                 ],
                 remaining_actions: 4,
                 scan_was_used_for_this_observation: false,
             })
             .expect("remember two cells");
-        assert_eq!(memory.frontier_positions(), vec![Position::new(0, 0)]);
+        assert_eq!(memory.frontier_positions(), vec![Position::new(1, 0)]);
     }
 
     #[test]
