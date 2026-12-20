@@ -330,3 +330,9 @@ Open an issue on GitHub for research discussions.
 ---
 
 *"The study of consciousness is the study of what makes us us."*
+
+
+## Scientific-agent evaluation
+
+- [Scientific-agent benchmark strategy](SYMTHAEA_SCIENTIFIC_AGENT_BENCHMARK_STRATEGY_2026-11-27.md): benchmark portfolio, matched-comparison discipline, and initial target ladder.
+- [Research-agent benchmark refresh (2026-12-20)](SYMTHAEA_RESEARCH_AGENT_BENCHMARK_REFRESH_2026-12-20.md): current external benchmark snapshot, Evidence-to-Decision Integrity (EDI) suite, quantitative targets, and implementation priorities.
