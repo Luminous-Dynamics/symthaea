@@ -427,7 +427,7 @@ pub fn ManagePage() -> impl IntoView {
             </Show>
 
             <footer class="install-footer">
-                <a href="https://install.nixforhumanity.org">"Install NixOS"</a>
+                <a href="https://luminousdynamics.io/projects/">"Current project information"</a>
                 " · "
                 <a href="https://github.com/Luminous-Dynamics/nixforhumanity">"Source Code"</a>
                 " · No tracking · No data collection"
