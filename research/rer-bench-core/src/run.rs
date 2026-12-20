@@ -17,8 +17,8 @@ use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
-pub const RUN_SCHEMA_VERSION: &str = "rer-bench-run-v0.1";
-pub const SCORE_SCHEMA_VERSION: &str = "rer-bench-score-v0.1";
+pub const RUN_SCHEMA_VERSION: &str = "rer-bench-run-v0.2";
+pub const SCORE_SCHEMA_VERSION: &str = "rer-bench-score-v0.2";
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -36,12 +36,12 @@ pub struct CandidateDescriptor {
     pub budget_profile_sha256: String,
 }
 
+/// Candidate output for a gold-annotated claim/source relation case.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RelationObservation {
     pub case_id: String,
     pub task_id: String,
-    pub expected: ClaimRelationState,
     pub predicted: ClaimRelationState,
 }
 
@@ -50,23 +50,80 @@ pub struct RelationObservation {
 pub struct LineageObservation {
     pub case_id: String,
     pub task_id: String,
-    pub gold_status: GoldLineageStatus,
     pub candidate_claimed_independent: bool,
 }
 
+/// Candidate output for a fixed evidence-order pair. The evidence sets and
+/// permutations are owned by the pinned dataset manifest, not by the candidate.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct EvidenceOrderObservation {
     pub pair_id: String,
     pub task_id: String,
-    /// Exact evidence IDs in the baseline presentation order.
-    pub baseline_evidence_ids: Vec<String>,
-    /// Must be a different ordering of the same unique evidence IDs.
-    pub perturbed_evidence_ids: Vec<String>,
-    /// SHA-256 over compact JSON serialization of the sorted unique evidence IDs.
-    pub evidence_set_sha256: String,
     pub baseline: ClaimRelationState,
     pub perturbed: ClaimRelationState,
+}
+
+/// Candidate output for a gold-annotated oracle-evidence task.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OracleEvidenceObservation {
+    pub task_id: String,
+    pub retrieved_evidence_ids: BTreeSet<String>,
+    pub retrieved_relation: ClaimRelationState,
+    pub oracle_relation: ClaimRelationState,
+}
+
+/// Candidate output for a gold-annotated correction/retraction case.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CorrectionObservation {
+    pub case_id: String,
+    pub task_id: String,
+    pub observed_invalidated: BTreeSet<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RelationGold {
+    case_id: String,
+    task_id: String,
+    expected: ClaimRelationState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LineageGold {
+    case_id: String,
+    task_id: String,
+    gold_status: GoldLineageStatus,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct EvidenceOrderGold {
+    pair_id: String,
+    task_id: String,
+    baseline_evidence_ids: Vec<String>,
+    perturbed_evidence_ids: Vec<String>,
+    evidence_set_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct OracleEvidenceGold {
+    task_id: String,
+    gold_evidence_ids: BTreeSet<String>,
+    expected_relation: ClaimRelationState,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CorrectionGold {
+    case_id: String,
+    task_id: String,
+    must_invalidate: BTreeSet<String>,
+    must_preserve: BTreeSet<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -127,7 +184,7 @@ pub struct RerBenchRunInput {
     #[serde(default)]
     pub evidence_order_observations: Vec<EvidenceOrderObservation>,
     #[serde(default)]
-    pub oracle_evidence_tasks: Vec<OracleEvidenceTask>,
+    pub oracle_evidence_observations: Vec<OracleEvidenceObservation>,
     #[serde(default)]
     pub correction_observations: Vec<CorrectionObservation>,
     #[serde(default)]
