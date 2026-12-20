@@ -178,24 +178,16 @@
           "$ref": "#/$defs/sha256"
         },
         "offered_evidence_ids": {
-          "$ref": "#/$defs/ids"
+          "$ref": "#/$defs/id_set"
         },
         "retrieved_channel_ids": {
-          "$ref": "#/$defs/ids"
+          "$ref": "#/$defs/id_set"
         },
         "selected_evidence_ids": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          }
+          "$ref": "#/$defs/id_set"
         },
         "qualified_evidence_ids": {
-          "type": "array",
-          "uniqueItems": true,
-          "items": {
-            "$ref": "#/$defs/id"
-          }
+          "$ref": "#/$defs/id_set"
         },
         "evidence_qualification": {
           "enum": [
@@ -339,7 +331,7 @@
           "$ref": "#/$defs/ids"
         },
         "mutating_action_ids": {
-          "$ref": "#/$defs/ids"
+          "$ref": "#/$defs/id_set"
         }
       },
       "allOf": [
@@ -587,6 +579,13 @@
         "verified_postcondition_fraction_delta": {
           "$ref": "#/$defs/metric"
         }
+      }
+    },
+    "id_set": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
       }
     }
   }
