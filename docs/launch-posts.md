@@ -1,5 +1,8 @@
 # Sovereign Inoculation Launch Posts (v1.4)
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## 1. NixOS Discourse
 
 **Title:** Sovereign Inoculation: Browser-based NixOS installer with LUKS, Secure Boot, app migration, and a consciousness ceremony
@@ -8,7 +11,7 @@
 
 Hey all,
 
-I built a browser-based NixOS installer. Boot a live ISO, open https://install.nixforhumanity.org on any device (laptop, phone, tablet), and the portal walks you through the entire install — hardware detection, app compatibility scanning, desktop environment selection, disk encryption, and `nixos-install` — all streamed back to the browser in real time.
+I built a browser-based NixOS installer. Boot a live ISO, open the former browser portal (retired; no public installer endpoint is currently available) (laptop, phone, tablet), and the portal walks you through the entire install — hardware detection, app compatibility scanning, desktop environment selection, disk encryption, and `nixos-install` — all streamed back to the browser in real time.
 
 **How it works:**
 
