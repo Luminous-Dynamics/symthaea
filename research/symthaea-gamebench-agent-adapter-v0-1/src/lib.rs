@@ -8,6 +8,7 @@
 use std::collections::{HashSet, VecDeque};
 use std::error::Error;
 use std::fmt::{Display, Formatter};
+use std::time::Instant;
 
 use symthaea::cognitive_loop::{
     ActionHint, CognitiveLoopBuilder, CognitiveLoopService, TemporalBackend,
