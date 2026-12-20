@@ -41,9 +41,11 @@ The canonical payload is the record object with the complete top-level `integrit
 
 ```text
 canonical_payload = JCS(record_without_integrity)
-signing_input = UTF8("AERO-COMMONS-EVIDENCE-V0.1\\0") || canonical_payload
+signing_input = UTF8("AERO-COMMONS-EVIDENCE-V0.1") || 0x00 || canonical_payload
 payload_digest = SHA-256(signing_input)
 ```
+
+The standalone manifest pins `reallyme-codec-jcs = 0.4.9`, `jsonschema = 0.66.1`, `serde_json = 1.0.150`, and `sha2 = 0.10.9`. The JCS raw-text path is used before materializing a Serde JSON value so duplicate names and unsafe integer tokens are rejected before information can be lost. Keep the standalone workspace free of dependency feature unification that enables `serde_json/arbitrary_precision` unless that combination is separately qualified.
 
 The `payload_digest` and signature list are stored in `integrity`, but are not part of their own digest/signature payload. This avoids self-reference. Artifact-byte digests are calculated separately over exact artifact bytes.
 
