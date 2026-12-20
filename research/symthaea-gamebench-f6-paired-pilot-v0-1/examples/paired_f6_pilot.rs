@@ -27,7 +27,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         );
     }
 
-    eprintln!("aggregate_arm,episodes,successes,success_rate,interventions,intervention_rate,accepted_receipts,mean_actions,mean_brier,cost_per_success");
+    eprintln!(
+        "aggregate_arm,episodes,successes,success_rate,interventions,intervention_rate,accepted_receipts,mean_actions,mean_brier,cost_per_success"
+    );
     for metrics in &report.metrics {
         eprintln!(
             "{},{},{},{:.6},{},{:.6},{},{:.6},{},{}",
