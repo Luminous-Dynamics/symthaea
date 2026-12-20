@@ -19,7 +19,7 @@ use symthaea_gamebench_transition_bridge::{
 };
 
 use crate::F6BridgeApplicationReport;
-use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask};
+use crate::fresh_challenges::{F6AuditedFreshChallengeBatch, F6PublicTask, bytes_to_hex};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum F6FreshScoreError {
