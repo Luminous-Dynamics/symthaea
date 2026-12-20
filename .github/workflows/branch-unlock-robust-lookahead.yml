@@ -1,0 +1,89 @@
+name: Branch-unlock Robust Lookahead Reference
+
+on:
+  push:
+    branches: [main, "research/**"]
+    paths:
+      - "research/branch-unlock-robust-lookahead/**"
+      - "docs/research/discovery-assurance/fixtures/branch-unlock-v1/**"
+      - "tools/discovery-eval-contract/tests/test_branch_unlock_fixture.py"
+      - ".github/workflows/branch-unlock-robust-lookahead.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths:
+      - "research/branch-unlock-robust-lookahead/**"
+      - "docs/research/discovery-assurance/fixtures/branch-unlock-v1/**"
+      - "tools/discovery-eval-contract/tests/test_branch_unlock_fixture.py"
+      - ".github/workflows/branch-unlock-robust-lookahead.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: branch-unlock-robust-lookahead-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  format_preview:
+    name: Generate canonical Rust formatting preview
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt
+      - name: Format Rust files for preview only
+        run: rustfmt --edition 2024 research/branch-unlock-robust-lookahead/src/lib.rs research/branch-unlock-robust-lookahead/src/main.rs
+      - name: Generate canonical Cargo lockfile preview
+        run: cargo generate-lockfile --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml
+      - name: Upload canonical formatting preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: branch-unlock-rustfmt-preview
+          path: |
+            research/branch-unlock-robust-lookahead/src/lib.rs
+            research/branch-unlock-robust-lookahead/src/main.rs
+            research/branch-unlock-robust-lookahead/Cargo.lock
+
+  qualify:
+    name: Rust 1.96 reference tests, replay and schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check committed formatting
+        run: cargo fmt --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml -- --check
+      - name: Run locked Rust tests
+        run: cargo test --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml --locked --all-targets
+      - name: Run fixture reference policy
+        run: |
+          cargo run --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml --locked -- docs/research/discovery-assurance/fixtures/branch-unlock-v1 > "$RUNNER_TEMP/branch-unlock-policy.json"
+          jq -e '.policy_id == "branch-unlock-robust-lookahead-reference" and .terminal_loss == 0 and (.chosen_policy | index("probe_branch") != null)' "$RUNNER_TEMP/branch-unlock-policy.json"
+          jq -e 'any(.prospective_outcomes[]; .action_id == "probe_nuisance" and .information_diagnostic.conditional_outcome_entropy_bits == 2 and .information_diagnostic.mutual_information_bits == 0)' "$RUNNER_TEMP/branch-unlock-policy.json"
+          jq -e '(.resource_path_receipts | length) == 4 and all(.resource_path_receipts[]; .resource_cost.experiments == 2 and .resource_cost.compute == 2 and .resource_cost.tool_calls == 2)' "$RUNNER_TEMP/branch-unlock-policy.json"
+      - name: Validate strict policy result schema
+        run: |
+          python -m pip install -r tools/discovery-eval-contract/requirements.txt
+          python - <<'PY'
+          import json, os
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          schema = json.loads(Path("docs/research/discovery-assurance/fixtures/branch-unlock-v1/output_schema.json").read_text())
+          result = json.loads((Path(os.environ["RUNNER_TEMP"]) / "branch-unlock-policy.json").read_text())
+          Draft202012Validator.check_schema(schema)
+          errors = sorted(Draft202012Validator(schema).iter_errors(result), key=lambda e: tuple(map(str, e.absolute_path)))
+          if errors:
+              raise SystemExit("\n".join(f"{list(e.absolute_path)}: {e.message}" for e in errors))
+          print("branch-unlock result schema: PASS")
+          PY
+      - name: Run fixture contract tests
+        run: python -m unittest discover -s tools/discovery-eval-contract/tests -p test_branch_unlock_fixture.py -v
+      - name: Run strict Clippy
+        run: cargo clippy --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml --locked --all-targets -- -D warnings

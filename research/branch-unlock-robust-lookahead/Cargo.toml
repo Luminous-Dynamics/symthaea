@@ -1,0 +1,14 @@
+[package]
+name = "branch-unlock-robust-lookahead"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.96"
+license = "AGPL-3.0-or-later"
+publish = false
+description = "Prior-free finite-horizon decision-lookahead reference for a synthetic discovery fixture"
+
+[workspace]
+
+[dependencies]
+serde_json = { version = "=1.0.150", features = ["preserve_order"] }
+sha2 = "=0.10.9"
