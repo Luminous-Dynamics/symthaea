@@ -263,6 +263,24 @@ def verify_selected_library_migration(
             )
             if lattice_report["total_projection_installs"] else 0.0
         ),
+        "full_lattice_average_installs_per_route": (
+            lattice_report["total_projection_installs"] /
+            lattice_report["directed_pair_count"]
+            if lattice_report["directed_pair_count"] else 0.0
+        ),
+        "selected_library_average_installs_per_route": (
+            install_events / expected_pairs if expected_pairs else 0.0
+        ),
+        "per_route_install_reduction_percent": (
+            100.0 * (
+                1.0 -
+                (install_events / expected_pairs) /
+                (lattice_report["total_projection_installs"] /
+                 lattice_report["directed_pair_count"])
+            )
+            if expected_pairs and lattice_report["directed_pair_count"] and
+               lattice_report["total_projection_installs"] else 0.0
+        ),
         "route_receipts": route_reports,
     }
 
