@@ -387,33 +387,29 @@ fn simulate(
                 if let (Some(remaining), Some(quantity)) = (
                     piles.get_mut(index),
                     next.inventory[kind.index()].checked_add(1),
-                ) {
-                    if *remaining > 0 {
-                        *remaining -= 1;
-                        next.inventory[kind.index()] = quantity;
-                        gathered = Some(kind);
-                    }
+                ) && *remaining > 0
+                {
+                    *remaining -= 1;
+                    next.inventory[kind.index()] = quantity;
+                    gathered = Some(kind);
                 }
             }
         }
         CraftingAction::Craft(output) => {
-            if state.position == spec.workbench {
-                if let Some(recipe) = spec.recipes.get(&output) {
-                    let enough = recipe.inputs.iter().all(|ingredient| {
-                        next.inventory[ingredient.kind.index()] >= u64::from(ingredient.amount)
-                    });
-                    let next_amount =
-                        next.inventory[output.index()].checked_add(u64::from(recipe.output_amount));
-                    if enough {
-                        if let Some(next_amount) = next_amount {
-                            for ingredient in &recipe.inputs {
-                                next.inventory[ingredient.kind.index()] -=
-                                    u64::from(ingredient.amount);
-                            }
-                            next.inventory[output.index()] = next_amount;
-                            crafted = Some(output);
-                        }
+            if state.position == spec.workbench
+                && let Some(recipe) = spec.recipes.get(&output)
+            {
+                let enough = recipe.inputs.iter().all(|ingredient| {
+                    next.inventory[ingredient.kind.index()] >= u64::from(ingredient.amount)
+                });
+                let next_amount =
+                    next.inventory[output.index()].checked_add(u64::from(recipe.output_amount));
+                if enough && let Some(next_amount) = next_amount {
+                    for ingredient in &recipe.inputs {
+                        next.inventory[ingredient.kind.index()] -= u64::from(ingredient.amount);
                     }
+                    next.inventory[output.index()] = next_amount;
+                    crafted = Some(output);
                 }
             }
         }
@@ -466,10 +462,9 @@ pub(crate) fn optimal_crafting_plan(spec: &CraftingSpec) -> Option<Vec<CraftingA
             .map(|pile| pile.amount)
             .collect::<Vec<_>>(),
     )]);
-    let mut parents: HashMap<
-        (CraftingState, Vec<u32>),
-        ((CraftingState, Vec<u32>), CraftingAction),
-    > = HashMap::new();
+    type SearchKey = (CraftingState, Vec<u32>);
+    type SearchParent = (SearchKey, CraftingAction);
+    let mut parents: HashMap<SearchKey, SearchParent> = HashMap::new();
     let mut goal = None;
 
     const MOVES: [Action; 4] = [Action::North, Action::East, Action::South, Action::West];
