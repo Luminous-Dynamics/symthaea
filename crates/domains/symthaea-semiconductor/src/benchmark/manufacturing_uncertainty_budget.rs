@@ -118,7 +118,10 @@ pub struct LinearUncertaintyReportV1 {
 #[error("{0}")]
 pub struct ManufacturingUncertaintyBudgetErrorV1(pub String);
 
-pub(super) fn require_text(value: &str, field: &str) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
+pub(super) fn require_text(
+    value: &str,
+    field: &str,
+) -> Result<(), ManufacturingUncertaintyBudgetErrorV1> {
     if value.trim().is_empty() {
         return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
             "{field}: expected non-empty text"
@@ -237,21 +240,25 @@ fn validate_dependence_evidence(
     Ok(())
 }
 
+#[derive(Clone, Debug)]
+pub(super) struct CovarianceResolutionV1 {
+    pub covariance: Vec<Vec<f64>>,
+    pub dependence_kind: MeubDependenceKindV1,
+    pub indeterminate_reason: Option<String>,
+}
+
 pub(super) fn covariance_from_dependence(
     input: &LinearUncertaintyInputV1,
-) -> Result<
-    (Vec<Vec<f64>>, MeubDependenceKindV1, Option<String>),
-    ManufacturingUncertaintyBudgetErrorV1,
-> {
+) -> Result<CovarianceResolutionV1, ManufacturingUncertaintyBudgetErrorV1> {
     let count = input.source_ids.len();
     match &input.dependence {
         MeubDependenceModelV1::Unknown { reason } => {
             require_text(reason, "dependence.reason")?;
-            Ok((
-                Vec::new(),
-                MeubDependenceKindV1::Unknown,
-                Some(reason.clone()),
-            ))
+            Ok(CovarianceResolutionV1 {
+                covariance: Vec::new(),
+                dependence_kind: MeubDependenceKindV1::Unknown,
+                indeterminate_reason: Some(reason.clone()),
+            })
         }
         MeubDependenceModelV1::FullCovariance {
             covariance,
@@ -265,11 +272,11 @@ pub(super) fn covariance_from_dependence(
                         .into(),
                 ));
             }
-            Ok((
-                covariance.clone(),
-                MeubDependenceKindV1::FullCovariance,
-                None,
-            ))
+            Ok(CovarianceResolutionV1 {
+                covariance: covariance.clone(),
+                dependence_kind: MeubDependenceKindV1::FullCovariance,
+                indeterminate_reason: None,
+            })
         }
         MeubDependenceModelV1::ExplicitIndependence {
             variances,
@@ -291,7 +298,11 @@ pub(super) fn covariance_from_dependence(
                 }
                 covariance[index][index] = *variance;
             }
-            Ok((covariance, MeubDependenceKindV1::ExplicitIndependence, None))
+            Ok(CovarianceResolutionV1 {
+                covariance,
+                dependence_kind: MeubDependenceKindV1::ExplicitIndependence,
+                indeterminate_reason: None,
+            })
         }
     }
 }
@@ -373,9 +384,9 @@ pub(super) fn validate_positive_semidefinite(
             // For a PSD matrix, a zero-variance residual direction must have
             // zero covariance with every remaining direction. Anything larger
             // than the declared tolerance is an invalid residual block.
-            for row in pivot..count {
-                for column in pivot..count {
-                    if !schur[row][column].is_finite() || schur[row][column].abs() > tolerance {
+            for residual_row in schur.iter().skip(pivot) {
+                for value in residual_row.iter().skip(pivot) {
+                    if !value.is_finite() || value.abs() > tolerance {
                         return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
                             "covariance has a non-zero residual after semidefinite pivot {pivot}"
                         )));
@@ -436,7 +447,11 @@ pub fn evaluate_linear_uncertainty_v1(
 ) -> Result<LinearUncertaintyReportV1, ManufacturingUncertaintyBudgetErrorV1> {
     validate_input_shape(input)?;
     let input_sha256 = input_digest(input)?;
-    let (covariance, dependence_kind, indeterminate_reason) = covariance_from_dependence(input)?;
+    let CovarianceResolutionV1 {
+        covariance,
+        dependence_kind,
+        indeterminate_reason,
+    } = covariance_from_dependence(input)?;
 
     let mut report = LinearUncertaintyReportV1 {
         schema: MEUB_LINEAR_REPORT_SCHEMA_V1.into(),
@@ -541,12 +556,12 @@ pub fn verify_linear_uncertainty_report_v1(
     Ok(())
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub const MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1: &str =
     "luminous.semi-bench.meub-multi-output-input.v1";
 pub const MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1: &str =
     "luminous.semi-bench.meub-multi-output-report.v1";
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinearMultiOutputUncertaintyInputV1 {
     pub schema: String,
     pub input_id: String,
@@ -696,18 +711,21 @@ pub fn evaluate_multi_output_uncertainty_v1(
 ) -> Result<MultiOutputUncertaintyReportV1, ManufacturingUncertaintyBudgetErrorV1> {
     validate_multi_output_input_shape(input)?;
     let input_sha256 = json_sha256(input)?;
-    let (covariance, dependence_kind, indeterminate_reason) =
-        covariance_from_dependence(&LinearUncertaintyInputV1 {
-            schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
-            input_id: input.input_id.clone(),
-            output_measurand_id: input.output_measurand_ids[0].clone(),
-            output_unit: input.output_unit.clone(),
-            source_ids: input.source_ids.clone(),
-            source_units: input.source_units.clone(),
-            source_common_cause_ids: input.source_common_cause_ids.clone(),
-            output_loadings: input.output_loadings[0].clone(),
-            dependence: input.dependence.clone(),
-        })?;
+    let CovarianceResolutionV1 {
+        covariance,
+        dependence_kind,
+        indeterminate_reason,
+    } = covariance_from_dependence(&LinearUncertaintyInputV1 {
+        schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
+        input_id: input.input_id.clone(),
+        output_measurand_id: input.output_measurand_ids[0].clone(),
+        output_unit: input.output_unit.clone(),
+        source_ids: input.source_ids.clone(),
+        source_units: input.source_units.clone(),
+        source_common_cause_ids: input.source_common_cause_ids.clone(),
+        output_loadings: input.output_loadings[0].clone(),
+        dependence: input.dependence.clone(),
+    })?;
 
     let mut report = MultiOutputUncertaintyReportV1 {
         schema: MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1.into(),
@@ -760,9 +778,9 @@ pub fn evaluate_multi_output_uncertainty_v1(
 
     let mut output_covariance = vec![vec![0.0; output_count]; output_count];
     let mut covariance_scale = 1.0_f64;
-    for row in 0..output_count {
-        for column in row..output_count {
-            let value = input.output_loadings[column]
+    for (row, _row_loading) in input.output_loadings.iter().enumerate() {
+        for (column, column_loading) in input.output_loadings.iter().enumerate().skip(row) {
+            let value = column_loading
                 .iter()
                 .zip(covariance_times_loading[row].iter())
                 .map(|(loading, covariance_value)| loading * covariance_value)
@@ -1145,17 +1163,15 @@ mod tests {
         );
         let correlation = covariance[0][1] / (covariance[0][0] * covariance[1][1]).sqrt();
         assert!((correlation - 0.8).abs() < 1.0e-12);
-        for output_index in 0..2 {
+        for (output_index, output_measurand_id) in input.output_measurand_ids.iter().enumerate() {
             let contribution_sum = report
                 .source_contributions
                 .iter()
-                .filter(|item| {
-                    item.output_measurand_id.as_str()
-                        == input.output_measurand_ids[output_index].as_str()
-                })
+                .filter(|item| item.output_measurand_id == *output_measurand_id)
                 .map(|item| item.output_variance_contribution)
                 .sum::<f64>();
-            assert!((contribution_sum - covariance[output_index][output_index]).abs() < 1.0e-12);
+            let marginal_variance = covariance[output_index][output_index];
+            assert!((contribution_sum - marginal_variance).abs() < 1.0e-12);
         }
         let variance_of_difference = covariance[0][0] + covariance[1][1] - 2.0 * covariance[0][1];
         assert!((variance_of_difference - 2.0).abs() < 1.0e-12);

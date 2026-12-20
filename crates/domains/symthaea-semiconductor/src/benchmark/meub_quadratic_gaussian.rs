@@ -12,11 +12,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
 use super::manufacturing_uncertainty_budget::{
-    covariance_from_dependence, json_sha256, require_text,
+    LinearUncertaintyInputV1, MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1,
+    ManufacturingUncertaintyBudgetErrorV1, MeubDependenceKindV1, MeubDependenceModelV1,
+    MeubEvaluationStatusV1, covariance_from_dependence, json_sha256, require_text,
     validate_and_symmetrize_covariance, validate_positive_semidefinite,
-    LinearUncertaintyInputV1, ManufacturingUncertaintyBudgetErrorV1,
-    MeubDependenceKindV1, MeubDependenceModelV1, MeubEvaluationStatusV1,
-    MEUB_COVARIANCE_REL_TOLERANCE_V1, MEUB_LINEAR_INPUT_SCHEMA_V1,
 };
 
 pub const MEUB_QUADRATIC_GAUSSIAN_INPUT_SCHEMA_V1: &str =
@@ -148,7 +147,9 @@ fn validate_quadratic_input_shape(
         || input
             .output_quadratic_hessians_per_unit
             .iter()
-            .any(|matrix| matrix.len() != source_count || matrix.iter().any(|row| row.len() != source_count))
+            .any(|matrix| {
+                matrix.len() != source_count || matrix.iter().any(|row| row.len() != source_count)
+            })
     {
         return Err(ManufacturingUncertaintyBudgetErrorV1(
             "quadratic Gaussian source/output manifests or coefficient dimensions are inconsistent"
@@ -187,7 +188,10 @@ fn validate_quadratic_input_shape(
             )));
         }
         if let Some(common_cause_id) = common_cause_id {
-            require_text(common_cause_id, &format!("source_common_cause_ids[{index}]"))?;
+            require_text(
+                common_cause_id,
+                &format!("source_common_cause_ids[{index}]"),
+            )?;
         }
     }
 
@@ -256,9 +260,7 @@ fn matrix_product(
         ));
     }
     let mut result = vec![vec![0.0; dimension]; dimension];
-    for (row_index, (left_row, result_row)) in
-        left.iter().zip(result.iter_mut()).enumerate()
-    {
+    for (row_index, (left_row, result_row)) in left.iter().zip(result.iter_mut()).enumerate() {
         for (column_index, result_value) in result_row.iter_mut().enumerate() {
             let value = left_row
                 .iter()
@@ -355,11 +357,13 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
     let mut status = MeubEvaluationStatusV1::Evaluated;
     if dependence_kind == MeubDependenceKindV1::Unknown {
         status = MeubEvaluationStatusV1::Indeterminate;
-        indeterminate_reason = indeterminate_reason.or_else(|| {
-            Some("source covariance/dependence model is unknown".into())
-        });
+        indeterminate_reason = indeterminate_reason
+            .or_else(|| Some("source covariance/dependence model is unknown".into()));
     }
-    if matches!(&input.distribution_assumption, MeubDistributionAssumptionV1::Unknown { .. }) {
+    if matches!(
+        &input.distribution_assumption,
+        MeubDistributionAssumptionV1::Unknown { .. }
+    ) {
         status = MeubEvaluationStatusV1::Indeterminate;
         if let MeubDistributionAssumptionV1::Unknown { reason } = &input.distribution_assumption {
             indeterminate_reason = Some(reason.clone());
@@ -401,8 +405,8 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
         let mut symmetric_hessian = vec![vec![0.0; source_count]; source_count];
         for (row_index, symmetric_row) in symmetric_hessian.iter_mut().enumerate() {
             for (column_index, value) in symmetric_row.iter_mut().enumerate() {
-                *value = 0.5 * hessian[row_index][column_index]
-                    + 0.5 * hessian[column_index][row_index];
+                *value =
+                    0.5 * hessian[row_index][column_index] + 0.5 * hessian[column_index][row_index];
             }
         }
         hessians.push(symmetric_hessian);
@@ -454,10 +458,11 @@ pub fn evaluate_quadratic_gaussian_multi_output_v1(
                 .zip(sigma_linear_column.iter())
                 .map(|(left, right)| left * right)
                 .sum::<f64>();
-            let quadratic = 0.5 * trace_product(
-                &hessian_times_covariance[row],
-                &hessian_times_covariance[column],
-            )?;
+            let quadratic = 0.5
+                * trace_product(
+                    &hessian_times_covariance[row],
+                    &hessian_times_covariance[column],
+                )?;
             let total = linear + quadratic;
             if !linear.is_finite() || !quadratic.is_finite() || !total.is_finite() {
                 return Err(ManufacturingUncertaintyBudgetErrorV1(format!(
@@ -522,7 +527,7 @@ pub fn verify_quadratic_gaussian_multi_output_report_v1(
 mod tests {
     use super::*;
     use crate::benchmark::manufacturing_uncertainty_budget::{
-        evaluate_multi_output_uncertainty_v1, LinearMultiOutputUncertaintyInputV1,
+        LinearMultiOutputUncertaintyInputV1, evaluate_multi_output_uncertainty_v1,
     };
 
     const GAUSSIAN_MODEL_REF: &str = "fixture://meub/gaussian-model-v1";
@@ -599,7 +604,10 @@ mod tests {
         assert!((linear - 16.0).abs() < 1.0e-12);
         assert!((quadratic - 2.0).abs() < 1.0e-12);
         assert!((report.output_covariance.as_ref().unwrap()[0][0] - 18.0).abs() < 1.0e-12);
-        assert!((report.output_standard_uncertainties.as_ref().unwrap()[0] - 18.0_f64.sqrt()).abs() < 1.0e-12);
+        assert!(
+            (report.output_standard_uncertainties.as_ref().unwrap()[0] - 18.0_f64.sqrt()).abs()
+                < 1.0e-12
+        );
     }
 
     #[test]
@@ -607,7 +615,10 @@ mod tests {
         let input = two_dimensional_input();
         let report = evaluate_quadratic_gaussian_multi_output_v1(&input).unwrap();
         assert_eq!(report.source_ids, input.source_ids);
-        assert_eq!(report.source_common_cause_ids, input.source_common_cause_ids);
+        assert_eq!(
+            report.source_common_cause_ids,
+            input.source_common_cause_ids
+        );
         let means = report.output_means.as_ref().unwrap();
         assert!((means[0] - 3.315).abs() < 1.0e-12);
         assert!((means[1] - 5.644).abs() < 1.0e-12);
@@ -626,11 +637,12 @@ mod tests {
                 row.fill(0.0);
             }
         }
-        let nonlinear_report =
-            evaluate_quadratic_gaussian_multi_output_v1(&nonlinear).unwrap();
+        let nonlinear_report = evaluate_quadratic_gaussian_multi_output_v1(&nonlinear).unwrap();
 
         let linear = LinearMultiOutputUncertaintyInputV1 {
-            schema: super::super::manufacturing_uncertainty_budget::MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1.into(),
+            schema:
+                super::super::manufacturing_uncertainty_budget::MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1
+                    .into(),
             input_id: nonlinear.input_id.clone(),
             output_measurand_ids: nonlinear.output_measurand_ids.clone(),
             output_unit: nonlinear.unit.clone(),
@@ -654,12 +666,10 @@ mod tests {
     #[test]
     fn unknown_distribution_or_dependence_is_indeterminate() {
         let mut unknown_distribution = one_dimensional_input();
-        unknown_distribution.distribution_assumption =
-            MeubDistributionAssumptionV1::Unknown {
-                reason: "Gaussianity is not established".into(),
-            };
-        let report =
-            evaluate_quadratic_gaussian_multi_output_v1(&unknown_distribution).unwrap();
+        unknown_distribution.distribution_assumption = MeubDistributionAssumptionV1::Unknown {
+            reason: "Gaussianity is not established".into(),
+        };
+        let report = evaluate_quadratic_gaussian_multi_output_v1(&unknown_distribution).unwrap();
         assert_eq!(report.status, MeubEvaluationStatusV1::Indeterminate);
         assert_eq!(report.output_covariance, None);
 
@@ -667,8 +677,7 @@ mod tests {
         unknown_dependence.dependence = MeubDependenceModelV1::Unknown {
             reason: "reference correlation inventory is incomplete".into(),
         };
-        let report =
-            evaluate_quadratic_gaussian_multi_output_v1(&unknown_dependence).unwrap();
+        let report = evaluate_quadratic_gaussian_multi_output_v1(&unknown_dependence).unwrap();
         assert_eq!(report.status, MeubEvaluationStatusV1::Indeterminate);
         assert_eq!(report.output_means, None);
     }
@@ -725,13 +734,18 @@ mod tests {
         let source_permuted_report =
             evaluate_quadratic_gaussian_multi_output_v1(&source_permuted).unwrap();
         assert_eq!(report.output_means, source_permuted_report.output_means);
-        assert_eq!(report.output_covariance, source_permuted_report.output_covariance);
+        assert_eq!(
+            report.output_covariance,
+            source_permuted_report.output_covariance
+        );
 
         let mut output_permuted = input;
         output_permuted.output_measurand_ids.swap(0, 1);
         output_permuted.output_constants.swap(0, 1);
         output_permuted.output_linear_coefficients.swap(0, 1);
-        output_permuted.output_quadratic_hessians_per_unit.swap(0, 1);
+        output_permuted
+            .output_quadratic_hessians_per_unit
+            .swap(0, 1);
         let output_permuted_report =
             evaluate_quadratic_gaussian_multi_output_v1(&output_permuted).unwrap();
         let expected = report.output_covariance.unwrap();

@@ -385,10 +385,7 @@ pub fn register_delayed_aci_prediction_v1(
     Ok(receipt)
 }
 
-fn build_update_receipt(
-    engine: &DelayedAciEngineV1,
-    delivery: &DelayedAciLabelDeliveryV1,
-    prediction: Option<&DelayedAciPredictionReceiptV1>,
+struct DelayedAciUpdateReceiptContextV1 {
     disposition: DelayedAciDispositionV1,
     reasons: Vec<DelayedAciReasonV1>,
     coverage_error: Option<bool>,
@@ -396,7 +393,23 @@ fn build_update_receipt(
     guarantee_before: DelayedAciGuaranteeStateV1,
     guarantee_after: DelayedAciGuaranteeStateV1,
     mutated: bool,
+}
+
+fn build_update_receipt(
+    engine: &DelayedAciEngineV1,
+    delivery: &DelayedAciLabelDeliveryV1,
+    prediction: Option<&DelayedAciPredictionReceiptV1>,
+    context: DelayedAciUpdateReceiptContextV1,
 ) -> Result<DelayedAciUpdateReceiptV1, DelayedAciErrorV1> {
+    let DelayedAciUpdateReceiptContextV1 {
+        disposition,
+        reasons,
+        coverage_error,
+        alpha,
+        guarantee_before,
+        guarantee_after,
+        mutated,
+    } = context;
     let mut receipt = DelayedAciUpdateReceiptV1 {
         schema: DELAYED_ACI_UPDATE_RECEIPT_SCHEMA_V1.into(),
         engine_id: engine.engine_id.clone(),
@@ -458,13 +471,15 @@ pub fn deliver_delayed_aci_label_v1(
             engine,
             delivery,
             prediction.as_ref(),
-            DelayedAciDispositionV1::Duplicate,
-            vec![DelayedAciReasonV1::DuplicateAcceptedRevision],
-            None,
-            None,
-            guarantee_before,
-            engine.guarantee_state,
-            false,
+            DelayedAciUpdateReceiptContextV1 {
+                disposition: DelayedAciDispositionV1::Duplicate,
+                reasons: vec![DelayedAciReasonV1::DuplicateAcceptedRevision],
+                coverage_error: None,
+                alpha: None,
+                guarantee_before,
+                guarantee_after: engine.guarantee_state,
+                mutated: false,
+            },
         );
     }
     let Some(prediction) = prediction else {
@@ -473,13 +488,15 @@ pub fn deliver_delayed_aci_label_v1(
             engine,
             delivery,
             None,
-            DelayedAciDispositionV1::MissingPrediction,
-            vec![DelayedAciReasonV1::PendingPredictionMissing],
-            None,
-            None,
-            guarantee_before,
-            engine.guarantee_state,
-            false,
+            DelayedAciUpdateReceiptContextV1 {
+                disposition: DelayedAciDispositionV1::MissingPrediction,
+                reasons: vec![DelayedAciReasonV1::PendingPredictionMissing],
+                coverage_error: None,
+                alpha: None,
+                guarantee_before,
+                guarantee_after: engine.guarantee_state,
+                mutated: false,
+            },
         );
     };
 
@@ -507,8 +524,7 @@ pub fn deliver_delayed_aci_label_v1(
         || delivery.delivery_round
             != engine
                 .next_feedback_prediction_round
-                .checked_add(engine.policy.fixed_delay_rounds)
-                .unwrap_or(u64::MAX)
+                .saturating_add(engine.policy.fixed_delay_rounds)
     {
         reasons.push(DelayedAciReasonV1::FixedDelayRoundMismatch);
     }
@@ -599,13 +615,15 @@ pub fn deliver_delayed_aci_label_v1(
             engine,
             delivery,
             Some(&prediction),
-            disposition,
-            reasons,
-            None,
-            None,
-            guarantee_before,
-            engine.guarantee_state,
-            false,
+            DelayedAciUpdateReceiptContextV1 {
+                disposition,
+                reasons,
+                coverage_error: None,
+                alpha: None,
+                guarantee_before,
+                guarantee_after: engine.guarantee_state,
+                mutated: false,
+            },
         );
     }
     if engine.guarantee_state != DelayedAciGuaranteeStateV1::ActiveUnderDeclaredFixedDelay {
@@ -613,13 +631,15 @@ pub fn deliver_delayed_aci_label_v1(
             engine,
             delivery,
             Some(&prediction),
-            DelayedAciDispositionV1::GuaranteeSuspended,
-            vec![DelayedAciReasonV1::FeedbackOrderMismatch],
-            None,
-            None,
-            guarantee_before,
-            engine.guarantee_state,
-            false,
+            DelayedAciUpdateReceiptContextV1 {
+                disposition: DelayedAciDispositionV1::GuaranteeSuspended,
+                reasons: vec![DelayedAciReasonV1::FeedbackOrderMismatch],
+                coverage_error: None,
+                alpha: None,
+                guarantee_before,
+                guarantee_after: engine.guarantee_state,
+                mutated: false,
+            },
         );
     }
 
@@ -634,17 +654,19 @@ pub fn deliver_delayed_aci_label_v1(
         engine,
         delivery,
         Some(&prediction),
-        if coverage_error {
-            DelayedAciDispositionV1::UpdatedMissed
-        } else {
-            DelayedAciDispositionV1::UpdatedCovered
+        DelayedAciUpdateReceiptContextV1 {
+            disposition: if coverage_error {
+                DelayedAciDispositionV1::UpdatedMissed
+            } else {
+                DelayedAciDispositionV1::UpdatedCovered
+            },
+            reasons: Vec::new(),
+            coverage_error: Some(coverage_error),
+            alpha: Some((alpha_before, alpha_after)),
+            guarantee_before,
+            guarantee_after: guarantee_before,
+            mutated: true,
         },
-        Vec::new(),
-        Some(coverage_error),
-        Some((alpha_before, alpha_after)),
-        guarantee_before,
-        guarantee_before,
-        true,
     )?;
 
     let phase = prediction.delay_phase as usize;

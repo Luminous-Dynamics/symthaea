@@ -210,16 +210,25 @@ fn validate_policy(policy: &ConformalScorePolicyV1) -> Result<(), ConformalSetBu
     Ok(())
 }
 
+struct CalibrationScoreTrackingV1<'a> {
+    used_labels: &'a mut BTreeSet<String>,
+    used_revisions: &'a mut BTreeSet<String>,
+    used_events: &'a mut BTreeSet<String>,
+    used_samples: &'a mut BTreeSet<String>,
+    expected_policy_sha256: &'a str,
+}
+
 fn calibration_score(
     policy: &ConformalScorePolicyV1,
     sample: &ConformalCalibrationSampleV1,
     prediction: &ConformalIntervalInputV1,
-    used_labels: &mut BTreeSet<String>,
-    used_revisions: &mut BTreeSet<String>,
-    used_events: &mut BTreeSet<String>,
-    used_samples: &mut BTreeSet<String>,
-    expected_policy_sha256: &str,
+    tracking: &mut CalibrationScoreTrackingV1<'_>,
 ) -> Result<ConformalCalibrationScoreV1, ConformalSetBuildReasonV1> {
+    let used_labels = &mut *tracking.used_labels;
+    let used_revisions = &mut *tracking.used_revisions;
+    let used_events = &mut *tracking.used_events;
+    let used_samples = &mut *tracking.used_samples;
+    let expected_policy_sha256 = tracking.expected_policy_sha256;
     let report = &sample.eligibility_report;
     if sample.schema != CONFORMAL_CALIBRATION_SAMPLE_SCHEMA_V1
         || report.schema != "luminous.semi-bench.label-consumption-report.v1"
@@ -396,16 +405,14 @@ pub fn build_conformal_interval_v1(
     let mut scores = Vec::with_capacity(samples.len());
     let mut reasons = Vec::new();
     for sample in &samples {
-        match calibration_score(
-            policy,
-            sample,
-            input,
-            &mut used_labels,
-            &mut used_revisions,
-            &mut used_events,
-            &mut used_samples,
-            &policy_sha256,
-        ) {
+        let mut tracking = CalibrationScoreTrackingV1 {
+            used_labels: &mut used_labels,
+            used_revisions: &mut used_revisions,
+            used_events: &mut used_events,
+            used_samples: &mut used_samples,
+            expected_policy_sha256: &policy_sha256,
+        };
+        match calibration_score(policy, sample, input, &mut tracking) {
             Ok(score) => scores.push(score),
             Err(reason) => reasons.push(reason),
         }
