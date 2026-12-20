@@ -1,20 +1,19 @@
 {
   "type": "mace-bridge",
-  "name": "mace-rust-sidecar",
+  "name": "mace-ollama-transcript-baseline",
   "bridge_command": [
-    "/replace/with/mace-amemgym-bridge"
+    "/replace/with/target/release/mace-amemgym-ollama-sidecar"
   ],
   "bridge_timeout_seconds": 60,
-  "memory_policy_sha256": null,
   "llm_config": {
-    "llm_model": "gpt-4.1-mini",
+    "llm_model": "gemma4:e2b",
     "temperature": 0,
     "max_tokens": 8192,
-    "source": "agent:interaction"
+    "source": "ollama"
   },
   "agent_config": {
-    "memory_mode": "evidence_qualified",
-    "retrieval_budget": 30,
-    "write_policy": "verified_only"
+    "memory_mode": "transcript_only",
+    "retrieval_budget": 8,
+    "write_policy": "raw_transcript_only"
   }
 }
