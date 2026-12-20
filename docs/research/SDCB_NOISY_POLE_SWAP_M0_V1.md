@@ -115,17 +115,32 @@ All exact fractions, including per-member sizes and powers, are frozen in the JS
 
 ## 6. Benchmark targets
 
-These are targets, not demonstrated field performance:
+These are preregisterable targets, not demonstrated field performance. Keep synthetic theorem checks and empirical deployment claims in separate scorecards.
 
-- 100% exact equivalence classification on pole-swap controls.
-- Zero false singleton/full-mechanism claims on overlapping or boundary distributions.
-- Family-wise type-I error no greater than 0.05 under every declared null member.
-- At least 80% worst-case power for every application-defined material alternative at its declared budget; otherwise report `UNDERPOWERED` and the sample/resource frontier.
-- Exact primal-dual gap zero on frozen finite rational fixtures; unresolved status on overflow, unsupported uncertainty geometry or unbounded numerical error.
+### Exact / synthetic gates
+
+- 100% exact equivalence classification on pole-swap and multi-pole permutation controls.
+- Zero false singleton/full-mechanism claims on pairwise-identical, convex-mixture-overlap, boundary and no-sensor-coupling controls.
+- Family-wise type-I error no greater than 0.05 under every declared null member and every supported nuisance transition law.
+- At least 80% worst-case power for each application-defined material alternative at its declared resource budget; otherwise report `UNDERPOWERED` and the sample/reference/resource frontier.
+- Exact primal-dual gap zero on frozen finite rational fixtures; unresolved status on overflow, unsupported uncertainty geometry, incomplete family definition or unbounded numerical error.
 - Zero entropy-only world information or decision value on identical-law controls.
 - Zero accepted stale, duplicate, wrong-channel or wrong-ancestry reference receipts.
 - Zero action authorization from the statistical test evaluator.
-- No superiority claim without held-out mechanisms/devices, matched resources, paired uncertainty intervals and independent replay.
+
+### Empirical / transfer gates
+
+- For nominal 95% measurement or prediction intervals, 93–97% empirical coverage **within each preregistered held-out device × site × season × concentration stratum**, not only pooled. Publish interval width and the denominator; underpowered strata remain unresolved.
+- At least 95% selective mechanism/decision accuracy at at least 80% claim coverage on labelled held-out campaigns. Publish the full risk–coverage curve, out-of-family recall and every abstention reason.
+- No more than 5% normalized terminal decision regret against the strongest admissible reference on held-out campaigns; retain a stricter 2% gate against the exact #13567 oracle on tiny finite cases.
+- Target at least 10% lower terminal decision loss per matched total resource cost than the strongest preregistered admissible baseline, with paired uncertainty intervals excluding zero. This is an ambition, not a current result.
+- At matched terminal loss and coverage, target at least 10% fewer reference measurements or collocation-days than a fixed/adaptive conventional baseline. Do not count simulated or untraceable references as physical savings.
+- Zero false `GUARANTEED`-style claims outside the measured/calibrated validity envelope; zero silent fallback to pooled or in-domain performance when a held-out stratum is unsupported.
+
+### Comparative integrity
+
+- No superiority claim without held-out mechanisms, devices, sites, seasons and nuisance families; identical measurement definitions, resource vectors, deadlines and safety constraints; paired uncertainty intervals; independent replay; and complete failure/abstention denominators.
+- Report cost in separate dimensions (sensor samples, reference operations, calibration time, compute, energy and elapsed time). A single scalar cost is allowed only when its exchange rates are justified and preregistered.
 
 ## 7. Industry and research boundary
 
