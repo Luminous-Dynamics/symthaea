@@ -75,7 +75,7 @@ cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-tar
 cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
 ```
 
-**Current deterministic unit-test inventory:** 63 tests (23 kernel, 24 metrics, 16 run/scoring API). These are evaluator contract tests, not measured candidate performance or an external benchmark result.
+**Current deterministic unit-test inventory:** 62 tests (23 kernel, 24 metrics, 16 run/scoring API). These are evaluator contract tests, not measured candidate performance or an external benchmark result.
 
 ## External comparison strategy
 
