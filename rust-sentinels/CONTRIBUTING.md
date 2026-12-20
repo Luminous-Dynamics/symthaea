@@ -163,7 +163,7 @@ If you're a researcher:
 
 - Open a GitHub Discussion for general questions
 - Open an Issue for specific problems
-- Email: research@luminousdynamics.org
+- Email: https://github.com/orgs/Luminous-Dynamics/discussions
 
 ## License
 
