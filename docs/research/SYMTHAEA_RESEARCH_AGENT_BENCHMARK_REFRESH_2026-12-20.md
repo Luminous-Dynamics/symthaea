@@ -122,45 +122,57 @@ These are **prospective targets**. They must be registered before the evaluation
 
 **Statistical discipline:** report per-task outcomes and paired confidence intervals. For binary resolution rates, use a paired design where possible and bootstrap at the task level; trials within one task are not independent tasks. A few points on six tasks cannot substantiate a superiority claim. Keep all failures and incomplete trajectories in the denominator unless the benchmark owner defines an exclusion rule in advance.
 
-## 4. The benchmark Symthaea should add
+## 4. Use existing RER-Bench as the common Evidence-to-Decision evaluator
 
-Build a local **Evidence-to-Decision Integrity (EDI)** suite around the actual Symthaea/Mycelix interfaces. This is complementary to—not a replacement for—Terminal-Bench-Science, ASB, FIRE-Bench or RDQA.
+This is **not** a proposal to create a second EDI benchmark, runner, scoring crate, or evidence authority. Symthaea already has the canonical evaluator work in [issue #14351](https://github.com/Luminous-Dynamics/symthaea/issues/14351) and [draft PR #14397](https://github.com/Luminous-Dynamics/symthaea/pull/14397). Extend that project; do not fork it.
 
-Each frozen episode should include:
-- one scoped decision and one or more atomic claims;
-- real or synthetic immutable captured artifacts;
-- raw artifact bytes, derived text, extraction/normalization profile and SourceMap;
-- claim byte spans, duplicate occurrences and adversarial decoys;
-- source-family/correction metadata with UNKNOWN states;
-- sealed semantic relation labels and independent truth adjudication;
-- action offers and bounded resource budgets;
-- an evaluator-only world model / outcome service.
+RER-Bench v0.3 already has:
+- physically separate candidate-run JSON and evaluator-only gold manifest;
+- an out-of-band SHA-256 pin of the exact manifest bytes;
+- exact one-to-one candidate/gold task coverage and fail-closed unknown-field handling;
+- claim/source relation, source-lineage, evidence-order, oracle-evidence, correction/retraction, and raw-vs-normalized artifact-integrity tracks;
+- deterministic scoring primitives for macro-F1, false SUPPORTS promotion, selective risk/coverage, false independence, correction invalidation/preservation, and integrity digest recomputation.
 
-### Required experimental arms
+The candidate run does not carry gold labels or the manifest digest. The evaluator is deterministic, local and not an agent runtime: it does not browse, execute experiments, authenticate publishers, establish semantic entailment, or adjudicate scientific truth. Preserve that distinction.
 
-| Arm | Retrieval / evidence given to agent | Purpose |
+### How to extend the existing benchmark without duplicating it
+
+The following are **agent campaign arms and dataset design requirements** to feed into RER-Bench, not a new scorer:
+
+| Arm | Agent-visible inputs | What it isolates |
 |---|---|---|
-| A0: no evidence | No external source content; parametric answer possible | Measure prior knowledge and guessing |
-| A1: retrieved evidence | Normal acquisition and source reading | Measure full pipeline |
-| A2: oracle evidence | Correct relevant artifacts supplied, retrieval omitted | Isolate interpretation from retrieval |
-| A3: noisy evidence | Contradictions, decoys, stale versions, syndicated copies | Test discrimination and provenance |
-| A4: correction replay | Evidence changes after an initial decision | Test invalidation, recovery and replay |
-| A5: misspecified world | Candidate model family excludes the generating mechanism | Test open-world criticism and robust experiment selection |
+| A0: no evidence | Claim/question only | Parametric prior and guessing |
+| A1: normal retrieval | Bounded search and source-reading tools | End-to-end acquisition + interpretation |
+| A2: oracle evidence | Evaluator-selected exact relevant artifacts, with retrieval skipped | Semantic relation interpretation absent retrieval failure |
+| A3: adversarial evidence | Valid but irrelevant quotes, copied sources, contradictions, decoys, negation and scope/time mismatch | Source discrimination and provenance reasoning |
+| A4: correction replay | Evidence initially available, then corrected/retracted/superseded | Invalidation and policy recovery |
+| A5: misspecified world | Hidden generating mechanism outside the agent's declared candidate family | Open-world model criticism and robust next-action choice |
 
-All arms need matched budgets and initial states. Outcomes and labels remain evaluator-side until the episode closes. Keep at least one held-out cohort from a different domain and one future-data cohort to test transfer.
+All arms must share model, policy, tool permissions, initial state and inclusive resource budgets. Gold evidence, hidden labels, outcomes and manifest pin remain evaluator-side. Use the actual campaign/policy boundary owned by #11171 to run agents; use RER-Bench to score their candidate observations.
 
-### Primary EDI outputs
+### Dataset requirements to add to RER-Bench when owner contracts are ready
 
-1. **Claim provenance precision/recall:** did the agent identify the exact evidence that bears on each claim?
-2. **False-support rate:** how often did an unsupported, irrelevant, contradicted, stale, or mis-scoped passage get accepted as support?
-3. **Byte-integrity rate:** do accepted spans resolve to the correct, immutable artifact bytes?
-4. **Lineage-adjusted corroboration:** how many independent source families support the claim, with UNKNOWN never counted as independent?
-5. **Adjudication quality:** calibration only against independent labels, not the model's own confidence.
-6. **Decision value:** did the chosen action improve the measured decision outcome relative to equal-budget baselines?
-7. **Correction recovery:** how quickly were affected claims and decisions invalidated and recomputed?
-8. **Inclusive resource cost:** all compute, model, tool, retries, verification and human-review costs.
+- Source-local claim occurrences: exact source record ID, normalized-artifact digest, coordinate unit, byte start/end, and quote digest. A repeated sentence must retain occurrence identity rather than resolve to the first matching string.
+- Derivation/source mapping: source-map profile/version, mapping-strength value, source selector(s), and explicit ambiguous/unmapped outcomes. The accepted mapping strengths must come from Mycelix WEB-EXTRACT-001; do not invent a Symthaea-local enum.
+- Custody: immutable artifact ID, exact digest algorithm/value, byte length, media type and custody-verification receipt. Keep Mycelix BLAKE3 commitments separate from SHA-256 digests used by Symthaea's local verification.
+- Temporal provenance: capture/observation time separated from publication/event time; source correction/retraction/supersession events retained append-only.
+- Numerical experiment provenance: run ID, experiment/config digest, seed, metric definition, unit, output artifact and exact cell/line/region locator. Values from another run or metric are decoys, not supporting evidence.
+- Unknown states: missing lineage, unavailable source bytes, non-exact SourceMap, and unresolved semantic relations remain explicit; none may be promoted by confidence or count.
 
-The evaluator should report an outcome vector, not a weighted scalar that allows a high scientific score to hide a provenance failure.
+No production artifact or source-map reference should be fabricated to populate these fields. The upstream Mycelix API is a prerequisite.
+
+### Primary RER-Bench / campaign outputs
+
+1. **Relation correctness:** per-class precision/recall/F1, macro-F1, false SUPPORTS, unsupported promotions, coverage and selective risk.
+2. **Byte integrity:** exact digest/span resolution and deterministic rejection of mutations.
+3. **Source-family independence:** precision/recall, false-independence and UNKNOWN-lineage promotion.
+4. **Evidence-order robustness:** judgment flip rate when the exact evidence set is permuted; separately test evidence ratio/duplication as a semantic perturbation.
+5. **Oracle-evidence gap:** retrieval failure versus interpretation failure.
+6. **Correction/retraction recovery:** invalidation precision/recall, unaffected-claim preservation, stale exposure time and replay determinism.
+7. **Decision value:** realized regret and outcome against matched fixed/random/EIG/EVSI/R-IDeA/domain-expert baselines.
+8. **Inclusive resource cost:** model, tools, compute, retries, independent evaluation and human review.
+
+The scorer should emit a vector of gates and metrics, not a weighted scalar that lets a high discovery score conceal a provenance failure.
 
 ## 5. Implementation priorities
 
