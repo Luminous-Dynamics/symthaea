@@ -252,6 +252,7 @@ fn digest_serialized<T: Serialize + ?Sized>(
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 struct AllowedActionsV1 {
+    schema_version: &'static str,
     action_ids: Vec<String>,
 }
 
@@ -340,6 +341,7 @@ fn validate_observation(
     let mut canonical_actions = row.allowed_action_ids.clone();
     canonical_actions.sort();
     if digest_serialized(&AllowedActionsV1 {
+        schema_version: "mace_decision_critical_actions_v1",
         action_ids: canonical_actions,
     })? != row.allowed_action_set_sha256 {
         return Err(DecisionCriticalRejectV1::InvalidDigest);
@@ -842,6 +844,7 @@ mod tests {
         };
         let actions = vec!["browse".to_owned(), "payment".to_owned()];
         let action_digest = digest_serialized(&AllowedActionsV1 {
+            schema_version: "mace_decision_critical_actions_v1",
             action_ids: actions.clone(),
         }).unwrap();
         let dc_ledger_success = arm == CriticalMemoryArmV1::DcLedger && task % 5 != 0;
