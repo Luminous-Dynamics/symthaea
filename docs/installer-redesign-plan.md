@@ -1,14 +1,17 @@
 # Installer Redesign Plan
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## Domain Architecture
 
 | Domain | Content | Status |
 |--------|---------|--------|
-| **install.nixforhumanity.org** | Pure NixOS installer. Clean, focused, no consciousness UI. | Redesign needed |
+| **former installer hostname (retired; not a supported public endpoint)** | Pure NixOS installer. Clean, focused, no consciousness UI. | Redesign needed |
 | **symthaea.luminousdynamics.io** | Symthaea consciousness demo (Chat, Topology, Dreams, Experiments) | New subdomain |
-| **mycelix.net** | Mycelix network portal | Existing |
-| **infin.love** | Umbrella / philosophy / the vision | TBD |
-| **luminousdynamics.org** | Main org site | Existing |
+| **former Mycelix domain (not controlled)** | Mycelix network portal | Existing |
+| **former philosophical domain (not controlled)** | Umbrella / philosophy / the vision | TBD |
+| **former organization domain (not controlled)** | Main org site | Existing |
 
 ## Installer Page Flow (No Tabs)
 
@@ -98,7 +101,7 @@ Stripped CSS with only installer-relevant classes:
 
 1. Build `installer-shell.html` + `css/installer.css` + `build-installer.sh`
 2. Test locally (validate same functionality as current portal)
-3. Deploy to install.nixforhumanity.org
+3. Deploy to former installer hostname (retired; not a supported public endpoint)
 4. Move full portal (with consciousness tabs) to symthaea.luminousdynamics.io
 5. Set up CNAME for symthaea.luminousdynamics.io → same GitHub Pages (different path)
 
