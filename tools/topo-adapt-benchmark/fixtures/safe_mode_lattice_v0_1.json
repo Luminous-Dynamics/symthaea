@@ -1,0 +1,53 @@
+{
+  "schema_version": "topo_adapt_safe_mode_lattice_v0_1",
+  "model_binding": {
+    "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c"
+  },
+  "enumeration": {
+    "max_candidate_rectangles": 10000,
+    "max_directed_pairs": 50000
+  },
+  "expected": {
+    "candidate_rectangle_count": 27,
+    "safe_mode_count": 19,
+    "unsafe_rectangle_count": 8,
+    "directed_pair_count": 342,
+    "direct_bridge_pair_count": 138,
+    "no_direct_bridge_pair_count": 204,
+    "reachable_pair_count": 342,
+    "disconnected_pair_count": 0,
+    "maximum_shortest_path_edges": 3,
+    "path_length_histogram": {
+      "1": 138,
+      "2": 180,
+      "3": 24
+    },
+    "all_transition_partials_safe": true
+  },
+  "selected_transition": {
+    "source_action_sets": {
+      "A": [
+        "hold"
+      ],
+      "B": [
+        "hold"
+      ],
+      "C": [
+        "repair"
+      ]
+    },
+    "target_action_sets": {
+      "A": [
+        "repair"
+      ],
+      "B": [
+        "repair"
+      ],
+      "C": [
+        "hold"
+      ]
+    },
+    "expected_shortest_path_edges": 3
+  }
+}
