@@ -17,10 +17,11 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Deterministic byte mutation and fixture receipt digest.
 - Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
 - Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES, duplicate-pair rejection, and post-deserialization counter validation.
+- Correction/retraction invalidation precision, recall, unexpected invalidations, preservation rate, and exact-impact status.
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 30 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
+The current reference suite contains 33 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
