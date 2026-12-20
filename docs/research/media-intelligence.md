@@ -208,3 +208,11 @@ These systems provide useful integration precedents. They do not provide univers
 6. Add local profile learning only after deletion, isolation and export semantics are tested.
 
 **Non-claim:** this proposal does not assert that Symthaea is conscious, that HDC is superior to conventional retrieval, or that an unmeasured recommender is state of the art.
+
+## 11. Executable baseline now present in Luminous Media
+
+The coordinating Rust prototype now has two independent conventional baselines: a deterministic lexical matcher and a field-aware BM25 ranker with frozen caller-supplied corpus inputs. It also has evidence-aware exact external identifier resolution.
+
+Symthaea experiments should compare against both baselines on the same frozen catalog snapshot and held-out query set. Do not tune BM25 parameters or Symthaea ranking weights on the final test split. Preserve query tokenization, index version, source snapshot and code commit in every evaluation receipt.
+
+The HDC representation experiment should be downstream of the conventional baselines: compare retrieval quality, memory, latency, update stability, deletion semantics and privacy leakage. An HDC vector by itself is not evidence of better search or user satisfaction.
