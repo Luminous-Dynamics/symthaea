@@ -424,7 +424,10 @@
         "stale_evidence_uses",
         "hard_gate_violation_count",
         "hard_gates_passed",
-        "canonical_sha256"
+        "canonical_sha256",
+        "confirmatory_task_cluster_floor",
+        "confirmatory_seed_floor",
+        "confirmatory_design_floors_met"
       ],
       "properties": {
         "schema_version": {
@@ -516,6 +519,17 @@
         },
         "canonical_sha256": {
           "$ref": "#/$defs/sha256"
+        },
+        "confirmatory_task_cluster_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_seed_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_design_floors_met": {
+          "type": "boolean"
         }
       }
     }
