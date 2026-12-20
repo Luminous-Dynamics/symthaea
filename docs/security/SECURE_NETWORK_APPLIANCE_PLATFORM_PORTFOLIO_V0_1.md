@@ -84,15 +84,31 @@ The platform vendor advertises an overall 36 Gbit/s Wi-Fi 7 platform capability.
 - hardware offload comparisons;
 - energy and throughput-per-watt studies at higher network rates.
 
+**Important boot-chain finding**
+
+MediaTek's official U-Boot/ATF build documentation for the Filogic platform explicitly lists dual-FIP, dual-boot, secure boot, and image verification as features of its official U-Boot path. The MediaTek OpenWrt 25.12 user guide separately instructs builders to select that bootloader with the bootloader=1 build option. This is materially different from the OpenWrt community bootloader path, which the same guide describes as using a different recovery/boot-menu approach.
+
+This means the BPI-R4 should be classified as **secure-boot-capable in a specific vendor bootloader configuration**, not as a board with no secure-boot path. It does not yet qualify as a physically secure-booted appliance.
+
+The documentation does not, by itself, demonstrate:
+- whether a particular retail board has secure-boot enforcement enabled in its immutable boot stage or fuse state;
+- which signing keys are enrolled, where private keys are held, or how ownership/key rotation works;
+- whether every boot stage and recovery path is authenticated under a hardware-protected trust anchor;
+- anti-rollback enforcement and monotonic version state;
+- measured boot, TPM/TEE quote generation, or remote-verifiable component measurements;
+- secure update and downgrade resistance across all boot and recovery modes.
+
+The MediaTek guide also warns that its bootloader and OpenWrt community bootloader have different flash/partition layouts, and that switching between them can damage the bootloader or render the board unbootable. Therefore a qualification must freeze the exact bootloader family, build revision, flash layout, board revision, and update procedure.
+
 **What it does not establish**
 
 - TPM 2.0 or externally verifiable hardware attestation;
-- measured boot across the SoC, bootloader, switch, PHY and radio;
-- secure key provisioning and anti-rollback properties;
+- remote-verifiable measured boot across the SoC, bootloader, switch, PHY and radio;
+- the production key-provisioning, fuse-lock, anti-rollback and lifecycle state of a retail board;
 - published component-level firmware provenance for every device;
 - independent production security qualification.
 
-**Qualification note:** before treating this as an assurance platform, investigate the SoC boot ROM, trusted boot support, bootloader chain, available hardware key storage, TrustZone/TEE properties, debug lifecycle, switch/PHY/Wi-Fi firmware update path, and exact firmware source/provenance. Until independently verified, mark missing properties unknown.
+**Qualification note:** inspect the SoC boot ROM trust chain, MediaTek official BL2/ATF/U-Boot source and config, secure-boot key provisioning, fuse/OTP lock state, image-verification behavior, downgrade tests, recovery behavior, TrustZone/TEE capabilities, debug lifecycle, switch/PHY/Wi-Fi firmware path, and exact board/release provenance. Until independently tested, classify the secure-boot feature as vendor-documented capability, with enforcement and measurements unknown.
 
 ### Platform C — x86-64 multi-NIC appliance with physical TPM 2.0
 
@@ -201,6 +217,8 @@ A custom integrated root of trust is a later possibility, not a prerequisite for
 - OpenWrt One official board documentation: https://docs.banana-pi.org/en/OpenWRT-One/BananaPi_OpenWRT-One
 - OpenWrt One manufacturer information: https://www.banana-pi.com/en/bananapi-router/173.html
 - BPI-R4 official hardware documentation: https://docs.banana-pi.org/en/BPI-R4/BananaPi_BPI-R4
+- MediaTek BPI-R4 U-Boot/ATF flashing guide: https://github.com/mediatek/mtk-openwrt-feeds/blob/main/autobuild/unified/doc/Flash_BananaPi_BPI-R4.md
+- MediaTek OpenWrt 25.12 platform/bootloader guide: https://github.com/mediatek/mtk-openwrt-feeds/blob/main/autobuild/unified/doc/MediaTek_OpenWrt_2512_User_Guide.md
 - BPI-R4 getting started: https://docs.banana-pi.org/en/BPI-R4/GettingStarted_BPI-R4
 - OpenTitan current availability and product information: https://lowrisc.org/opentitan/
 - OpenTitan roadmap: https://opentitan.org/roadmap/
