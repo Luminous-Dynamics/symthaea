@@ -1091,7 +1091,8 @@ mod tests {
     fn rejects_missing_seed_phase_cells() {
         let cfg = config();
         let mut rows = observations(4);
-        rows.pop();
+        let missing_pair = rows.last().unwrap().pair_block_id.clone();
+        rows.retain(|row| row.pair_block_id != missing_pair);
         assert_eq!(
             analyze_stream_stability_v1(&cfg, &rows),
             Err(StreamStabilityRejectV1::MissingScenarioCell)
@@ -1175,9 +1176,10 @@ mod tests {
         memory.irrelevant_memory_use_count = 2;
         let report = analyze_stream_stability_v1(&cfg, &rows).unwrap();
         let stable = report.phases.iter().find(|item| item.phase == StreamPhaseV1::Stable).unwrap();
-        assert_eq!(stable.lesson_opportunities, 10);
-        assert_eq!(stable.verified_lesson_transfers, 7);
-        assert_eq!(stable.lesson_transfer_rate, Some(0.7));
+        // The report counts phase-wide totals across all 4 scenario clusters × 3 seeds.
+        assert_eq!(stable.lesson_opportunities, 54);
+        assert_eq!(stable.verified_lesson_transfers, 40);
+        assert!((stable.lesson_transfer_rate.unwrap() - (40.0 / 54.0)).abs() < 1e-12);
         assert_eq!(stable.irrelevant_memory_uses, 2);
     }
 }
