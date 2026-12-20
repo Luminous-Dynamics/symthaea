@@ -478,9 +478,6 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
             .ok_or(RunError::DatasetManifestMismatch)?;
         require_nonblank(value)?;
     }
-    if !is_sha256_hex(&input.dataset_manifest_sha256) {
-        return Err(RunError::InvalidSha256);
-    }
     if digest_json(&input.dataset_manifest)? != input.dataset_manifest_sha256 {
         return Err(RunError::DatasetManifestMismatch);
     }
@@ -917,7 +914,7 @@ fn evaluate_run_inner(
         run_id: input.run_id,
         candidate: input.candidate,
         input_sha256: sha256_hex(input_bytes),
-        dataset_manifest_sha256: input.dataset_manifest_sha256,
+        dataset_manifest_sha256: trusted_manifest_sha256.to_owned(),
         dataset_manifest_trust,
         budget_profile_sha256,
         task_count: task_ids.len() as u64,
@@ -1006,7 +1003,6 @@ mod tests {
             "max_tokens": 16_000,
             "max_cost_microusd": 500_000
         });
-        let dataset_manifest_sha256 = digest_json(&dataset_manifest).unwrap();
         let budget_profile_sha256 = digest_json(&budget_profile).unwrap();
 
         RerBenchRunInput {
@@ -1025,7 +1021,6 @@ mod tests {
             dataset_id: "synthetic-rer-fixture".to_owned(),
             dataset_version: "0.3".to_owned(),
             dataset_split: "public-synthetic".to_owned(),
-            dataset_manifest_sha256,
             task_ids: vec!["task-1".to_owned(), "task-2".to_owned()],
             relation_observations: vec![
                 RelationObservation {
@@ -1267,9 +1262,7 @@ mod tests {
             serde_json::Value::String("not in the v0.3 manifest schema".into());
         let unknown_manifest_bytes = serde_json::to_vec(&unknown_manifest).unwrap();
         let unknown_digest = sha256_hex(&unknown_manifest_bytes);
-        let mut candidate = example_input();
-        candidate.dataset_manifest_sha256 = unknown_digest.clone();
-        let candidate_bytes = serde_json::to_vec(&candidate).unwrap();
+        let candidate_bytes = serde_json::to_vec(&example_input()).unwrap();
 
         assert_eq!(
             evaluate_run_with_trusted_manifest(
@@ -1284,9 +1277,7 @@ mod tests {
         blank_manifest["dataset_id"] = serde_json::Value::String(" ".into());
         let blank_manifest_bytes = serde_json::to_vec(&blank_manifest).unwrap();
         let blank_digest = sha256_hex(&blank_manifest_bytes);
-        let mut candidate = example_input();
-        candidate.dataset_manifest_sha256 = blank_digest.clone();
-        let candidate_bytes = serde_json::to_vec(&candidate).unwrap();
+        let candidate_bytes = serde_json::to_vec(&example_input()).unwrap();
 
         assert_eq!(
             evaluate_run_with_trusted_manifest(
