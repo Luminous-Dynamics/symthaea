@@ -831,7 +831,7 @@ pub fn analyze_decision_critical_v1(
     });
     let task_families: BTreeSet<&str> = task_identity
         .values()
-        .map(|(_task, family)| family.as_str())
+        .map(|(_root, _task, family)| family.as_str())
         .collect();
     let mut ordered = observations.to_vec();
     ordered.sort_by(|a, b| {
