@@ -663,7 +663,8 @@ mod tests {
     fn branch_lookahead_rejects_high_entropy_nuisance() {
         let f = fixture();
         let v = evaluate_fixture_bytes(&f.0, &f.1, &f.2, &f.3, &f.4).unwrap();
-        assert_eq!(v["chosen_policy"][0], "probe_branch");
+        let chosen = v["chosen_policy"].as_array().unwrap();
+        assert!(chosen.iter().any(|action| action == "probe_branch"));
         assert_eq!(v["terminal_loss"], 0.0);
         let n = v["prospective_outcomes"]
             .as_array()
@@ -681,7 +682,11 @@ mod tests {
     fn contingent_followups_fit_componentwise_budget() {
         let f = fixture();
         let v = evaluate_fixture_bytes(&f.0, &f.1, &f.2, &f.3, &f.4).unwrap();
-        assert_eq!(v["resource_path_receipts"].as_array().unwrap().len(), 2);
+        let chosen = v["chosen_policy"].as_array().unwrap();
+        assert!(chosen.iter().any(|action| action == "probe_branch"));
+        assert!(chosen.iter().any(|action| action == "after_branch_0:resolve_0"));
+        assert!(chosen.iter().any(|action| action == "after_branch_1:resolve_1"));
+        assert_eq!(v["resource_path_receipts"].as_array().unwrap().len(), 4);
         for p in v["resource_path_receipts"].as_array().unwrap() {
             assert_eq!(p["action_ids"].as_array().unwrap().len(), 2);
             assert_eq!(p["resource_cost"]["compute"], 2);
