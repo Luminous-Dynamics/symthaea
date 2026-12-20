@@ -80,6 +80,8 @@ pub struct DecisionValueConfigV1 {
     pub expected_seed_ids: Vec<String>,
     pub bootstrap_seed: u64,
     pub minimum_task_cluster_count: usize,
+    pub confirmatory_task_cluster_floor: usize,
+    pub confirmatory_seed_floor: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -243,6 +245,9 @@ pub struct DecisionValueReportV1 {
     pub interpretation_status: String,
     pub independent_task_clusters: usize,
     pub seed_count: usize,
+    pub confirmatory_task_cluster_floor: usize,
+    pub confirmatory_seed_floor: usize,
+    pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<ArmDecisionReportV1>,
     pub contrasts_vs_fixed_bm25: Vec<DecisionValueContrastV1>,
     pub policy_invalidation_misses: u64,
@@ -307,6 +312,8 @@ fn validate_config(config: &DecisionValueConfigV1) -> Result<(), DecisionValueRe
         || !valid_sha256(&config.assignment_manifest_sha256)
         || config.expected_seed_ids.len() < MIN_SEEDS_V1
         || config.minimum_task_cluster_count < MIN_TASK_CLUSTERS_V1
+        || config.confirmatory_task_cluster_floor < config.minimum_task_cluster_count
+        || config.confirmatory_seed_floor < MIN_SEEDS_V1
     {
         return Err(DecisionValueRejectV1::InvalidConfig);
     }
@@ -846,6 +853,10 @@ pub fn analyze_decision_value_v1(
         interpretation_status: "diagnostic_only_oracle_custody_and_randomization_not_independently_authenticated".to_owned(),
         independent_task_clusters: clusters.len(),
         seed_count: config.expected_seed_ids.len(),
+        confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
+        confirmatory_seed_floor: config.confirmatory_seed_floor,
+        confirmatory_design_floors_met: clusters.len() >= config.confirmatory_task_cluster_floor
+            && config.expected_seed_ids.len() >= config.confirmatory_seed_floor,
         arm_reports,
         contrasts_vs_fixed_bm25: contrasts,
         policy_invalidation_misses: policy_invalidations,
@@ -889,7 +900,9 @@ mod tests {
             assignment_manifest_sha256: digest("assignment"),
             expected_seed_ids: vec!["seed-01".into(), "seed-02".into(), "seed-03".into()],
             bootstrap_seed: 77,
-            minimum_task_cluster_count: 30,
+            minimum_task_cluster_count: 2,
+            confirmatory_task_cluster_floor: 30,
+            confirmatory_seed_floor: 5,
         }
     }
 
@@ -1054,6 +1067,7 @@ mod tests {
         let report = analyze_decision_value_v1(&config(), &observations(3)).unwrap();
         assert_eq!(report.independent_task_clusters, 3);
         assert_eq!(report.seed_count, 3);
+        assert!(!report.confirmatory_design_floors_met);
         assert!(report.arm_reports.iter().all(|row| row.independent_task_clusters == 3));
     }
 
