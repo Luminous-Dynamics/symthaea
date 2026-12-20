@@ -118,8 +118,7 @@ mod tests {
         run.profile_sha256 = expected.clone();
         validate_run_v1(&profile, &expected, &run).unwrap();
 
-        profile.dataset.rights.permitted_purposes =
-            vec![UsagePurposeV1::InternalFixtureValidation];
+        profile.dataset.rights.permitted_purposes = vec![UsagePurposeV1::InternalFixtureValidation];
         let changed_profile_sha = serialized_profile_sha(&profile);
         run.profile_sha256 = changed_profile_sha.clone();
         assert_eq!(
@@ -158,10 +157,12 @@ mod tests {
     fn product_capabilities_are_not_numeric_benchmark_scores() {
         let catalog = catalog();
         validate_catalog_v1(&catalog).unwrap();
-        assert!(catalog
-            .product_capability_comparators
-            .iter()
-            .all(|product| product.score_comparability == "not_a_benchmark_score"));
+        assert!(
+            catalog
+                .product_capability_comparators
+                .iter()
+                .all(|product| product.score_comparability == "not_a_benchmark_score")
+        );
     }
 
     #[test]
