@@ -118,6 +118,16 @@ Run methodology-specific suites:
 - NetSecOPEN methodology 1.1 for version-pinned CVE, malware and evasion tests where supported;
 - DPDK DTS or TRex as pinned traffic-generation/orchestration options, never as the sole source of truth.
 
+### Wire-rate accounting
+
+For every Ethernet frame, record frame bytes from destination MAC through FCS. For on-wire packet-rate calculations add the standard 8-byte preamble/SFD and 12-byte IFG. Formula: theoretical pps = link_rate_bits_per_second / (8 × (frame_bytes + 20)). A single 802.1Q tag adds 4 bytes; QinQ adds 8 bytes over the untagged frame. Use the same convention across all products and report per direction.
+
+| Link | 64 B frame | 1518 B untagged | 1522 B 802.1Q | 1526 B QinQ |
+|---|---:|---:|---:|---:|
+| 10GbE | 14.881 Mpps | 812.744 kpps | 810.636 kpps | 808.538 kpps |
+| 2.5GbE | 3.720 Mpps | 203.186 kpps | 202.659 kpps | 202.135 kpps |
+| 1GbE | 1.488 Mpps | 81.274 kpps | 81.064 kpps | 80.854 kpps |
+
 ### Proposed initial gates (targets, not measured results)
 
 | Metric | Initial target | Required disclosure |
