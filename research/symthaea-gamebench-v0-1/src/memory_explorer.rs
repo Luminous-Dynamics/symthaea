@@ -9,9 +9,7 @@ use std::fmt::{Display, Formatter};
 
 use crate::{
     CandidateDecision, CandidateFeedback, CandidateInput, ExploreAction, ExploreMemory,
-    ExploreMemoryError, ExploreObservation, ExploreState, ExploreStepError, ExploreTransition,
-    ExploreGame, ExploreSpec, FeatureForecast, ForecastMass, ForecastValue, InteractiveCandidate,
-    Position, validate_decision,
+    ExploreMemoryError, ExploreObservation, InteractiveCandidate, Position, validate_decision,
 };
 use crate::Action;
 
