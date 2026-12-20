@@ -431,6 +431,8 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
         value = engine.get(field)
         if not isinstance(value, str) or len(value) != 64 or any(ch not in "0123456789abcdef" for ch in value):
             raise ValueError(f"edit engine has invalid {field}")
+    if engine["configuration_sha256"] != sha256_bytes(canonical_json(op)):
+        raise ValueError("edit engine configuration does not match the declared operation")
 
     start, end = interval
     source = pre_samples[target_role]
@@ -472,6 +474,8 @@ def audit_sidecar(sidecar: dict[str, Any], artifact_root: Path) -> dict[str, Any
         "identified_in_synthetic_fixture" if identifiable
         else "non_identified_in_declared_fixture"
     )
+    if sidecar.get("query_identifiability") != identifiability:
+        raise ValueError("declared query-identifiability state does not match the upstream reference")
 
     outcomes = {
         "target_edit": "PASS" if target_pass else "REJECT",
