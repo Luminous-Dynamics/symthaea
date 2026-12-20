@@ -100,31 +100,44 @@ All numerical targets below are **proposed engineering goals** and must be refin
 
 ### DPW8 first-case candidate and verification ladder
 
-The official DPW8 test-case overview lists verification activities for the Joukowski airfoil, ONERA OAT15a, DPW-III W1/W2 wing-only grid convergence and polar cases, and NASA CRM FEM validation. It separately defines several NASA CRM configurations and working-group cases.
+The official DPW8 overview lists the Joukowski airfoil, ONERA OAT15a, DPW-III W1/W2 wing-only grid-convergence/polar cases, and NASA CRM FEM validation as distinct verification activities. The workshop also defines separate NASA CRM wing/body, wing/body/tail and wing/body/pylon/nacelle configurations and working-group campaigns.
 
-The first applied CRM candidate is DPW8 Test Case 2a (NASA CRM wing/body cruise, steady CFD verification): Mach 0.85, Reynolds number 5.0 million and angle of attack 2.50 degrees. The corresponding working-group material identifies a committee-supplied NASA CRM geometry including a deformed-wing condition and a Scatter / Test_Case_2 grid family. Treat this as a **case definition to ingest**, not a completed dataset or a computed result. Capture the exact geometry, grid level, reference conditions, axes, coefficient definitions, reference values and uncertainty from the source artifacts before the first run.
+**Critical naming distinction:** the Scatter / Wind-Tunnel Environment working-group's steady CRM cruise **Test Case 2a** is not the Static Deformation working-group's coupled CFD/FEM **Test Case 2a(E)**. The parenthetical `(E)` distinguishes the elastic/FSI case. Do not combine their datasets, operating points or grids.
 
-Recommended order: Joukowski code verification → DPW-III W1/W2 grid convergence → ONERA OAT15a → NASA CRM Test Case 2a → static deformation / FEM → buffet and unsteady FSI. The first four are different case families and must not be blended into a single score.
+**AERO-A0 — analytical and implementation verification**
+- Reproduce the Joukowski airfoil verification case before using it as a validation claim.
+- Check unit conversion, axes, signs, reference area/chord, coefficient transformations and mesh determinism.
+- Smoke tests against VSPAERO/SU2 are code/tool checks only, not physical validation.
 
-### DPW8-specific execution sequence
+**AERO-A1 — established numerical verification / historical regression**
+- Reproduce DPW-III wing-only W1/W2 grid-convergence and polar cases.
+- Reproduce ONERA OAT15a as a separate airfoil case family.
+- Pin workshop year, geometry revision, reference conditions, transition/turbulence assumptions, grid family and exact dataset revision.
+- Never mix DPW6/7/8 values into one undifferentiated leaderboard.
 
-1. Freeze a DPW8 file inventory, source URL, licence/access statement, byte digest, geometry identity, and case-definition revision before running a solver.
-2. Reproduce one DPW8 cruise/drag case using the official geometry/grid and a separately generated mesh; pin the SU2 and VSPAERO versions and all numerical settings.
-3. Add independent solver/formulation comparisons only after the first baseline is reproducible.
-4. Add the Static Deformation family as an explicitly coupled aero-structural track; keep the undeformed and deformed configurations as different geometry identities.
-5. Add Buffet and ONERA OAT15A as separate unsteady/transonic or airfoil benchmark families, with their own time-series processing and uncertainty rules.
-6. Keep high-lift workshop cases in their own AIAA high-lift track; do not merge them into DPW8 cruise/drag scores.
+**AERO-A2 — DPW8 Scatter / Wind-Tunnel Environment Test Case 2a: steady CRM wing/body**
+- NASA CRM wing/body cruise, steady CFD verification.
+- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); angle of attack 2.50°; dynamic pressure 1,384 psf; static temperature 120.0 °F (322.04 K).
+- Geometry: committee-supplied NASA CRM configuration with deformed-wing matching condition.
+- Grid family: `DPW8/Scatter/Test_Case_2`; six levels (Tiny, Coarse, Medium, Fine, Extra-fine, Ultra-fine), four required and six desirable.
+- Case-description reference values: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the workshop's exact coordinate and coefficient conventions.
+- Compare force/moment coefficients, sectional pressure coefficients, residuals and grid sensitivity separately. Audit exact files, source rights/access, units, grid identity and configuration before computing.
 
-NASA's DPW8 directory currently lists Buffet, ONERA OAT15A, Scatter, Static Deformation, and Test Environment directories. The existence of a directory does not by itself prove that every reference measurement, uncertainty statement, or case file has been downloaded and audited. Each selected case must have its own source manifest and acceptance protocol.
+**AERO-A3 — DPW8 Static Deformation Test Case 2a(E): coupled CFD/FEM**
+- Separate working-group campaign starting from unloaded (jig / wind-off) geometry and grid.
+- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); dynamic pressure 1,384 psf; target lift coefficient 0.5000 ± 0.0001 (angle of attack approximately 2.75°).
+- Use the distinct `DPW8/Static_Deformation/Test_Case_2` grid family and committee-supplied NASA CRM FEM model.
+- Bind unloaded, rigid pre-deformed and elastic deformed geometry identities, FEM/CFD model revisions, transfer operators, loads, constraints, span stations, displacements, residuals and experimental references in one manifest.
 
-**Targets**
-- Reproduce selected public reference cases within the reference dataset's stated uncertainty where the case and model assumptions support that comparison.
-- Report lift, drag, pitching moment, pressure distribution, convergence history and grid sensitivity separately.
-- 100% of published benchmark runs include mesh and solver manifests.
-- No claim of validated off-grid or off-envelope behavior from sparse reference points.
-- Treat high-lift, separated-flow, transition, buffet, aeroelastic and prop/airframe interaction regimes as separate benchmark families.
+**AERO-A4 — DPW8 Static Deformation Test Case 2b(E): elastic FSI alpha sweep**
 
-**No universal drag-error number is declared in v0.1.** A meaningful threshold must be set per matched geometry, Reynolds/Mach condition, turbulence model, reference uncertainty and workshop protocol.
+Treat the 2b(E) sweep as a third separate task. Freeze its prescribed alpha schedule, solver communication protocol, convergence criteria, structural model and transfer map from the official working-group definition.
+
+**AERO-A5 — buffet and unsteady flow**
+
+Buffet and ONERA OAT15a are distinct cases, not additional cruise points. Preserve time step, sampling, transition/turbulence assumptions, spectral estimator, probe locations and observation windows. Keep AIAA high-lift cases in their own benchmark family.
+
+For all tracks, report iterative convergence, grid convergence, model-form uncertainty and experimental comparison as separate quantities. No universal drag-error threshold is valid across these different case families.
 
 ### AC-STR — structures and materials
 
@@ -330,6 +343,8 @@ Canonical outcome semantics: `PASS`, `FAIL`, `INCOMPLETE`, `NOT_APPLICABLE`, `RE
 
 - Current dated tool and benchmark availability snapshot: [`AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md`](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md)
 - NASA Langley DPW8 (2026) grid directory: https://dpw.larc.nasa.gov/DPW8/
+- DPW8 test-case overview: https://www.aiaa-dpw.org/TestCases/overview.html
+- DPW8 detailed case definitions: https://www.aiaa-dpw.org/TestCases/testcases.html
 - DPW8 test-case overview and verification activity: https://www.aiaa-dpw.org/TestCases/overview.html
 - DPW8 Test Case 2a case-description slide: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - OpenVSP 3.57.0 (2026-11-22): https://openvsp.org/blogs/announcements/2026/11/22/openvsp-3-57-0-released
