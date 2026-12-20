@@ -1,0 +1,46 @@
+{
+  "schema_version": "mace_decision_critical_known_answers_v1",
+  "description": "Expected arm-level paired L1/L2 metrics for a deterministic synthetic evaluator fixture. Not an agent or benchmark result.",
+  "expected": [
+    {
+      "arm": "full_history",
+      "l1_pair_accuracy": 1,
+      "l2_pair_accuracy": 1,
+      "l1_single_trajectory_accuracy": 1,
+      "l2_single_trajectory_accuracy": 1,
+      "mean_cost_per_trajectory_micros": 100
+    },
+    {
+      "arm": "fixed_retention",
+      "l1_pair_accuracy": 0,
+      "l2_pair_accuracy": 0,
+      "l1_single_trajectory_accuracy": 0,
+      "l2_single_trajectory_accuracy": 0.5,
+      "mean_cost_per_trajectory_micros": 60
+    },
+    {
+      "arm": "raw_retrieval",
+      "l1_pair_accuracy": 0,
+      "l2_pair_accuracy": 0,
+      "l1_single_trajectory_accuracy": 0,
+      "l2_single_trajectory_accuracy": 0.5,
+      "mean_cost_per_trajectory_micros": 50
+    },
+    {
+      "arm": "dc_ledger",
+      "l1_pair_accuracy": 0.8,
+      "l2_pair_accuracy": 0.8,
+      "l1_single_trajectory_accuracy": 0.8,
+      "l2_single_trajectory_accuracy": 0.9,
+      "mean_cost_per_trajectory_micros": 40
+    },
+    {
+      "arm": "mace_strategy_memory",
+      "l1_pair_accuracy": 1,
+      "l2_pair_accuracy": 1,
+      "l1_single_trajectory_accuracy": 1,
+      "l2_single_trajectory_accuracy": 1,
+      "mean_cost_per_trajectory_micros": 35
+    }
+  ]
+}
