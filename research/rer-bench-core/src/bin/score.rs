@@ -1,16 +1,25 @@
-use rer_bench_core::run::evaluate_run;
+use rer_bench_core::run::evaluate_run_with_trusted_manifest;
 use std::env;
 use std::fs;
 use std::io::{self, Write};
 use std::process::ExitCode;
 
 fn main() -> ExitCode {
-    let Some(path) = env::args_os().nth(1) else {
-        eprintln!("usage: rer-bench-core score <run-input.json>");
+    let args: Vec<_> = env::args_os().skip(1).collect();
+    if args.len() != 3 || args[0] != "--dataset-manifest-sha256" {
+        eprintln!(
+            "usage: rer-bench-core score --dataset-manifest-sha256 <trusted-64-char-sha256> <run-input.json>"
+        );
+        return ExitCode::from(2);
+    }
+
+    let Some(trusted_digest) = args[1].to_str() else {
+        eprintln!("trusted manifest digest must be UTF-8");
         return ExitCode::from(2);
     };
+    let input_path = &args[2];
 
-    let input = match fs::read(&path) {
+    let input = match fs::read(input_path) {
         Ok(bytes) => bytes,
         Err(error) => {
             eprintln!("failed to read run input: {error}");
@@ -18,7 +27,7 @@ fn main() -> ExitCode {
         }
     };
 
-    let score = match evaluate_run(&input) {
+    let score = match evaluate_run_with_trusted_manifest(&input, trusted_digest) {
         Ok(score) => score,
         Err(error) => {
             eprintln!("run rejected: {error}");
