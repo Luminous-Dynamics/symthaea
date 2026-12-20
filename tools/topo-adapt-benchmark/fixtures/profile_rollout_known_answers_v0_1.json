@@ -1,0 +1,53 @@
+{
+  "schema_version": "topo_adapt_profile_rollout_known_answers_v0_1",
+  "model_binding": {
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c",
+    "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1"
+  },
+  "candidate_profile": {
+    "version": "profile-v1",
+    "policy_by_agent": {
+      "A": {
+        "A0": "repair",
+        "A1": "repair"
+      },
+      "B": {
+        "B0": "repair",
+        "B1": "repair"
+      },
+      "C": {
+        "C0": "hold",
+        "C1": "hold"
+      }
+    },
+    "policy_sha256": "d8073e1455d888a5c4d98a2877ab687973ce2c4cb6e4976f930f641053733c18"
+  },
+  "fallback_profile": {
+    "version": "fallback-v1",
+    "policy_by_agent": {
+      "A": {
+        "A0": "hold",
+        "A1": "hold"
+      },
+      "B": {
+        "B0": "hold",
+        "B1": "hold"
+      },
+      "C": {
+        "C0": "hold",
+        "C1": "hold"
+      }
+    },
+    "policy_sha256": "06ab1a743a94b159f4791860b6541f78d3060318c03ca9c1247f888678dc0c28"
+  },
+  "expected": {
+    "installation_subset_count": 8,
+    "candidate_robust_viable": true,
+    "fallback_robust_viable": true,
+    "rollout_closed": true,
+    "rollout_coverage": 1,
+    "unsafe_subset_count": 0,
+    "candidate_minimum_progress_units": 2,
+    "fallback_minimum_progress_units": 0
+  }
+}
