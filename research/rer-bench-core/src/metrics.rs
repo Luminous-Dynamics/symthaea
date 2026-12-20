@@ -998,6 +998,8 @@ mod tests {
             matched_task_count: 0,
             baseline_task_ids: BTreeSet::new(),
             candidate_task_ids: BTreeSet::new(),
+            baseline_budget_profile_sha256: "b".repeat(64),
+            candidate_budget_profile_sha256: "b".repeat(64),
             baseline_verified_correct_task_ids: BTreeSet::from(["task-1".into()]),
             candidate_verified_correct_task_ids: BTreeSet::from(["task-1".into()]),
             baseline_total_cost_microusd: 100,
