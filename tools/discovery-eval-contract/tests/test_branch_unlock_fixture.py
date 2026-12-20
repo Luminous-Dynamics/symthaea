@@ -140,6 +140,17 @@ class BranchUnlockFixtureTests(unittest.TestCase):
         self.assertEqual(source_manifest["sources"][0]["status"], "synthetic")
         self.assertEqual(load("episode_manifest.json")["repeat_protocol"]["planned_trials"], 5)
 
+    def test_required_policy_output_fields_match_strict_result_schema(self):
+        packet = load("candidate_bundle.json")
+        schema = load("output_schema.json")
+        self.assertEqual(packet["required_output_fields"], schema["required"])
+        self.assertIs(schema["additionalProperties"], False)
+        for name in (
+            "selected_plan", "worst_case_resource_cost", "abstention_reason",
+            "candidate_bundle_sha256", "episode_manifest_sha256", "action_offers_sha256",
+        ):
+            self.assertIn(name, schema["properties"])
+
 
 if __name__ == "__main__":
     unittest.main()
