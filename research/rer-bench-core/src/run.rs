@@ -967,6 +967,14 @@ mod tests {
     #[test]
     fn artifact_integrity_rejects_invalid_gold_digest_and_duplicate_layer_cases() {
         let mut input = example_input();
+        input.artifact_integrity_observations[0].expected_sha256 = "0".repeat(64);
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidArtifactIntegrityObservation)
+        );
+
+        let mut input = example_input();
         input.artifact_integrity_observations[0].expected_sha256 = "x".repeat(64);
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
@@ -1081,7 +1089,7 @@ mod tests {
         let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.1.json");
         let score = evaluate_run_with_trusted_manifest(
             input,
-            "9a195271a41513ee03fa4545b707956545b1716bac7bf7b46fe8a675ae4b941a",
+            "5bfb85e672754369d14324cdbe6f0ad2173aa3ade0c139179adcf2976081d38e",
         )
         .unwrap();
 
@@ -1148,7 +1156,7 @@ mod tests {
         );
         assert_eq!(
             score.report.dataset_manifest_sha256,
-            "9a195271a41513ee03fa4545b707956545b1716bac7bf7b46fe8a675ae4b941a"
+            "5bfb85e672754369d14324cdbe6f0ad2173aa3ade0c139179adcf2976081d38e"
         );
     }
 
