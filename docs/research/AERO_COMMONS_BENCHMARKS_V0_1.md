@@ -38,6 +38,8 @@ A missing runner, skipped job, unavailable dataset, or unexecuted physical test 
 
 ## 3. Reference tools and datasets
 
+**Current dated tool/data snapshot:** see [`AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md`](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md). It records the 2026 versions, access/licensing caveats, and benchmark-freeze requirements. In particular, use NASA's DPW8 (2026) materials as the primary new drag-prediction campaign where case files and experimental reference data are actually available; retain older CRM workshop cases only as explicitly versioned regression tracks.
+
 ### Geometry, CAD and product definition
 
 - **OpenVSP:** NASA-origin parametric aircraft geometry tool. Use its own documented model semantics; do not assume every OpenVSP aerodynamic capability is exposed through the GUI.
@@ -47,7 +49,7 @@ A missing runner, skipped job, unavailable dataset, or unexecuted physical test 
 
 ### Aerodynamics
 
-- **NASA Common Research Model (CRM):** Public benchmark geometry and computational/experimental reference material used in AIAA Drag Prediction Workshops.
+- **NASA Common Research Model (CRM):** Public benchmark geometry and computational/experimental reference material used in AIAA Drag Prediction Workshops. Prioritize exact-case DPW8 (2026) materials, with earlier DPW cases retained only as named historical regressions.
 - **CRM high-lift configurations:** Use the AIAA CFD High-Lift Prediction Workshop datasets to test flap/slat and high-lift modelling. These are harder and should be evaluated separately from cruise drag prediction.
 - **SU2:** Reference open-source CFD and PDE-constrained optimization code. Treat the exact release and solver settings as benchmark inputs.
 - **VSPAERO:** Lower-cost aerodynamic analysis baseline for geometry screening. Do not compare a low-order VSPAERO result directly to high-fidelity CFD or wind-tunnel data without stating the fidelity difference.
@@ -94,6 +96,18 @@ All numerical targets below are **proposed engineering goals** and must be refin
 3. High-lift cases using CRM-HL workshop references.
 4. Independent turbulence/mesh/solver comparisons.
 5. Wind-tunnel correlation only when geometry, conditions, instrumentation and measurement uncertainty are available.
+
+
+### DPW8-specific execution sequence
+
+1. Freeze a DPW8 file inventory, source URL, licence/access statement, byte digest, geometry identity, and case-definition revision before running a solver.
+2. Reproduce one DPW8 cruise/drag case using the official geometry/grid and a separately generated mesh; pin the SU2 and VSPAERO versions and all numerical settings.
+3. Add independent solver/formulation comparisons only after the first baseline is reproducible.
+4. Add the Static Deformation family as an explicitly coupled aero-structural track; keep the undeformed and deformed configurations as different geometry identities.
+5. Add Buffet and ONERA OAT15A as separate unsteady/transonic or airfoil benchmark families, with their own time-series processing and uncertainty rules.
+6. Keep high-lift workshop cases in their own AIAA high-lift track; do not merge them into DPW8 cruise/drag scores.
+
+NASA's DPW8 directory currently lists Buffet, ONERA OAT15A, Scatter, Static Deformation, and Test Environment directories. The existence of a directory does not by itself prove that every reference measurement, uncertainty statement, or case file has been downloaded and audited. Each selected case must have its own source manifest and acceptance protocol.
 
 **Targets**
 - Reproduce selected public reference cases within the reference dataset's stated uncertainty where the case and model assumptions support that comparison.
@@ -305,6 +319,13 @@ Canonical outcome semantics: `PASS`, `FAIL`, `INCOMPLETE`, `NOT_APPLICABLE`, `RE
 - [ ] Physical validation campaigns only under approved test plans and responsible organisations.
 
 ## 9. Source register
+
+- Current dated tool and benchmark availability snapshot: [`AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md`](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md)
+- NASA Langley DPW8 (2026) grid directory: https://dpw.larc.nasa.gov/DPW8/
+- OpenVSP 3.57.0 (2026-11-22): https://openvsp.org/blogs/announcements/2026/11/22/openvsp-3-57-0-released
+- SU2 8.6.0 (2026-10-30): https://github.com/su2code/SU2/releases/tag/v8.6.0
+- OpenMDAO 3.46.0 (2026-12-16): https://github.com/OpenMDAO/OpenMDAO/releases/tag/3.46.0
+- ISO 23952:2020 current-status confirmation (2026): https://www.iso.org/standard/77461.html
 
 - NASA OpenVSP: https://github.com/OpenVSP/OpenVSP
 - NASA VSPAERO basics: https://www.nasa.gov/reference/openvsp-vspaero-basics/
