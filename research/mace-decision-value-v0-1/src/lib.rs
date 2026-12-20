@@ -572,30 +572,6 @@ fn percentile(sorted: &[f64], probability: f64) -> f64 {
     sorted[lower] * (1.0 - fraction) + sorted[upper] * fraction
 }
 
-fn bootstrap_ci(values: &[f64], seed: u64) -> ConfidenceIntervalV1 {
-    let mut rng = SplitMix64::new(seed);
-    let mut samples = Vec::with_capacity(BOOTSTRAP_REPLICATES_V1);
-    for _ in 0..BOOTSTRAP_REPLICATES_V1 {
-        let mut total = 0.0;
-        for _ in 0..values.len() {
-            total += values[rng.index(values.len())];
-        }
-        samples.push(total / values.len() as f64);
-    }
-    samples.sort_by(f64::total_cmp);
-    ConfidenceIntervalV1 {
-        lower: percentile(&samples, 0.025),
-        upper: percentile(&samples, 0.975),
-    }
-}
-
-fn summarize(values: &[f64], seed: u64) -> EffectSummaryV1 {
-    EffectSummaryV1 {
-        mean: values.iter().sum::<f64>() / values.len() as f64,
-        ci95: bootstrap_ci(values, seed),
-    }
-}
-
 fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len() as f64
 }
@@ -749,15 +725,6 @@ fn to_cluster_metrics(rows: &[&DecisionValueObservationV1]) -> ClusterMetrics {
     output.qualified_evidence /= count;
     output.independent_source_families /= count;
     output
-}
-
-fn summarize_clusters(
-    values: &BTreeMap<String, ClusterMetrics>,
-    project: impl Fn(&ClusterMetrics) -> f64,
-    seed: u64,
-) -> EffectSummaryV1 {
-    let rows: Vec<f64> = values.values().map(project).collect();
-    summarize(&rows, seed)
 }
 
 pub fn analyze_decision_value_v1(
