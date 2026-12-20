@@ -1,0 +1,59 @@
+name: Symthaea GameBench F6 Agent Adapter v0.1
+
+on:
+  pull_request:
+    paths:
+      - "research/symthaea-gamebench-agent-adapter-v0-1/**"
+      - "research/symthaea-gamebench-f6-receipts-v0-1/**"
+      - "research/symthaea-gamebench-v0-1/**"
+      - "research/symthaea-gamebench-transition-bridge-v0-1/**"
+      - "src/cognitive_loop/**"
+      - "src/lib.rs"
+      - "Cargo.toml"
+      - ".github/workflows/gamebench-symthaea-f6-adapter-v0-1.yml"
+  push:
+    branches:
+      - research/gamebench-f6-symthaea-adapter-v0-1
+    paths:
+      - "research/symthaea-gamebench-agent-adapter-v0-1/**"
+      - "research/symthaea-gamebench-f6-receipts-v0-1/**"
+      - "research/symthaea-gamebench-v0-1/**"
+      - "research/symthaea-gamebench-transition-bridge-v0-1/**"
+      - "src/cognitive_loop/**"
+      - "src/lib.rs"
+      - "Cargo.toml"
+      - ".github/workflows/gamebench-symthaea-f6-adapter-v0-1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Rust 1.96 format, tests, strict Clippy, and smoke cohort
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Install Rust 1.96.0
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check GameBench crates formatting
+        run: |
+          cargo fmt --manifest-path research/symthaea-gamebench-v0-1/Cargo.toml -- --check
+          cargo fmt --manifest-path research/symthaea-gamebench-f6-receipts-v0-1/Cargo.toml -- --check
+          cargo fmt --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml -- --check
+      - name: Test GameBench environment and receipt runner
+        run: |
+          cargo test --manifest-path research/symthaea-gamebench-v0-1/Cargo.toml --all-targets
+          cargo test --manifest-path research/symthaea-gamebench-f6-receipts-v0-1/Cargo.toml --all-targets
+      - name: Test Symthaea F6 adapter
+        run: cargo test --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --all-targets
+      - name: Strict Clippy
+        run: |
+          cargo clippy --manifest-path research/symthaea-gamebench-v0-1/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path research/symthaea-gamebench-f6-receipts-v0-1/Cargo.toml --all-targets -- -D warnings
+          cargo clippy --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --all-targets -- -D warnings
+      - name: Execute deterministic Symthaea F6 smoke cohort
+        run: cargo run --manifest-path research/symthaea-gamebench-agent-adapter-v0-1/Cargo.toml --example run_f6_symthaea_cohort

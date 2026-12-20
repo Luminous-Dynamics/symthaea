@@ -1,0 +1,18 @@
+[package]
+name = "symthaea-gamebench-agent-adapter"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Observation-only adapter from Symthaea CognitiveLoopService to GameBench F6"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[dependencies]
+symthaea = { path = "../.." }
+symthaea-gamebench = { path = "../symthaea-gamebench-v0-1" }
+symthaea-gamebench-f6-receipts = { path = "../symthaea-gamebench-f6-receipts-v0-1" }
+ed25519-dalek = "=2.1.0"
+blake3 = "1.5"
