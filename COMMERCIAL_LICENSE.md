@@ -71,8 +71,9 @@ the AGPL.
 
 For commercial licensing inquiries:
 
-- Email: tristan.stoltz@evolvingresonantcocreationism.com
-- Web: https://luminousdynamics.org
+- Start a conversation through the Luminous Dynamics GitHub organization: https://github.com/orgs/Luminous-Dynamics/discussions
+- Current organizational website: https://luminousdynamics.io
+- Request a private follow-up before sharing confidential business information.
 
 ---
 
