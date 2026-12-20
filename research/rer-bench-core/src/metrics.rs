@@ -98,7 +98,10 @@ impl RelationConfusionMatrix {
         expected: ClaimRelationState,
         predicted: ClaimRelationState,
     ) -> Result<(), MetricError> {
-        let next_total = self.total.checked_add(1).ok_or(MetricError::CounterOverflow)?;
+        let next_total = self
+            .total
+            .checked_add(1)
+            .ok_or(MetricError::CounterOverflow)?;
         let current = self
             .counts
             .get(&expected)
@@ -106,7 +109,10 @@ impl RelationConfusionMatrix {
             .copied()
             .unwrap_or(0);
         let next_cell = current.checked_add(1).ok_or(MetricError::CounterOverflow)?;
-        self.counts.entry(expected).or_default().insert(predicted, next_cell);
+        self.counts
+            .entry(expected)
+            .or_default()
+            .insert(predicted, next_cell);
         self.total = next_total;
         Ok(())
     }
@@ -249,7 +255,10 @@ impl PerturbationRobustness {
         if self.observed_pair_ids.contains(&pair_id) {
             return Err(MetricError::DuplicatePairId);
         }
-        let next_total = self.total_pairs.checked_add(1).ok_or(MetricError::CounterOverflow)?;
+        let next_total = self
+            .total_pairs
+            .checked_add(1)
+            .ok_or(MetricError::CounterOverflow)?;
         let flipped = baseline != perturbed;
         let next_flipped = self
             .flipped_pairs
@@ -296,16 +305,30 @@ mod tests {
     #[test]
     fn confusion_matrix_exposes_false_support_and_unclassified_promotions() {
         let mut matrix = RelationConfusionMatrix::default();
-        matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
-        matrix.record(ClaimRelationState::Refutes, ClaimRelationState::Supports).unwrap();
-        matrix.record(ClaimRelationState::Unclassified, ClaimRelationState::Irrelevant).unwrap();
-        matrix.record(ClaimRelationState::Qualifies, ClaimRelationState::Qualifies).unwrap();
+        matrix
+            .record(ClaimRelationState::Supports, ClaimRelationState::Supports)
+            .unwrap();
+        matrix
+            .record(ClaimRelationState::Refutes, ClaimRelationState::Supports)
+            .unwrap();
+        matrix
+            .record(ClaimRelationState::Unclassified, ClaimRelationState::Irrelevant)
+            .unwrap();
+        matrix
+            .record(ClaimRelationState::Qualifies, ClaimRelationState::Qualifies)
+            .unwrap();
 
         assert_eq!(matrix.total, 4);
         assert_eq!(matrix.false_support_promotions(), 1);
         assert_eq!(matrix.unsupported_promotions(), 1);
-        assert_eq!(matrix.class_score(ClaimRelationState::Supports).precision, Some(0.5));
-        assert_eq!(matrix.class_score(ClaimRelationState::Supports).recall, Some(1.0));
+        assert_eq!(
+            matrix.class_score(ClaimRelationState::Supports).precision,
+            Some(0.5)
+        );
+        assert_eq!(
+            matrix.class_score(ClaimRelationState::Supports).recall,
+            Some(1.0)
+        );
         assert!(matrix.macro_f1().is_some());
     }
 
@@ -313,8 +336,12 @@ mod tests {
     fn selective_risk_is_reported_with_coverage() {
         let mut matrix = RelationConfusionMatrix::default();
         matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
-        matrix.record(ClaimRelationState::Refutes, ClaimRelationState::Unclassified).unwrap();
-        matrix.record(ClaimRelationState::Qualifies, ClaimRelationState::Irrelevant).unwrap();
+        matrix
+            .record(ClaimRelationState::Refutes, ClaimRelationState::Unclassified)
+            .unwrap();
+        matrix
+            .record(ClaimRelationState::Qualifies, ClaimRelationState::Irrelevant)
+            .unwrap();
 
         assert_eq!(matrix.coverage(), Some(2.0 / 3.0));
         assert_eq!(matrix.selective_risk(), Some(0.5));
@@ -385,9 +412,15 @@ mod tests {
     #[test]
     fn evidence_order_flip_accounting_is_deterministic_and_deduplicated() {
         let mut audit = PerturbationRobustness::default();
-        audit.record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
-        audit.record_pair("pair-2", ClaimRelationState::Refutes, ClaimRelationState::Supports).unwrap();
-        audit.record_pair("pair-3", ClaimRelationState::Unclassified, ClaimRelationState::Refutes).unwrap();
+        audit
+            .record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Supports)
+            .unwrap();
+        audit
+            .record_pair("pair-2", ClaimRelationState::Refutes, ClaimRelationState::Supports)
+            .unwrap();
+        audit
+            .record_pair("pair-3", ClaimRelationState::Unclassified, ClaimRelationState::Refutes)
+            .unwrap();
 
         assert_eq!(audit.total_pairs, 3);
         assert_eq!(audit.flipped_pairs, 2);
@@ -395,11 +428,19 @@ mod tests {
         assert_eq!(audit.flipped_to_refutes, 1);
         assert_eq!(audit.flip_rate(), Some(2.0 / 3.0));
         assert_eq!(
-            audit.record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Refutes),
+            audit.record_pair(
+                "pair-1",
+                ClaimRelationState::Supports,
+                ClaimRelationState::Refutes
+            ),
             Err(MetricError::DuplicatePairId)
         );
         assert_eq!(
-            audit.record_pair("   ", ClaimRelationState::Supports, ClaimRelationState::Supports),
+            audit.record_pair(
+                "   ",
+                ClaimRelationState::Supports,
+                ClaimRelationState::Supports
+            ),
             Err(MetricError::EmptyPairId)
         );
     }
