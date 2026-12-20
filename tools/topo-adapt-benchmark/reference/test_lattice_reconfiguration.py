@@ -359,6 +359,13 @@ class LatticeReconfigurationTests(unittest.TestCase):
                 "ack_loss_recovered": 2248,
                 "restart_trials": 9972,
                 "restart_recovered": 9972,
+                "naive_agent_order_schedule_count": 2052,
+                "naive_agent_order_safe_schedule_count": 1668,
+                "naive_agent_order_unsafe_schedule_count": 384,
+                "naive_pairs_with_unsafe_agent_order": 144,
+                "naive_pairs_safe_under_all_agent_orders": 198,
+                "naive_pairs_unsafe_under_all_agent_orders": 0,
+                "naive_unsafe_order_histogram_by_pair": {"0": 198, "2": 48, "3": 96},
             },
         }
         report = verify_all_pair_migrations(self.model, fixture)
@@ -366,6 +373,10 @@ class LatticeReconfigurationTests(unittest.TestCase):
         self.assertEqual(report["unsafe_prefixes"], 0)
         self.assertEqual(report["ack_loss_recovered"], report["ack_loss_trials"])
         self.assertEqual(report["restart_recovered"], report["restart_trials"])
+        self.assertEqual(report["naive_agent_order_unsafe_schedule_count"], 384)
+        self.assertEqual(report["naive_pairs_with_unsafe_agent_order"], 144)
+        self.assertEqual(report["naive_unsafe_order_histogram_by_pair"],
+                         {"0": 198, "2": 48, "3": 96})
 
 
 if __name__ == "__main__":
