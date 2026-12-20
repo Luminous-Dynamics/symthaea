@@ -4,7 +4,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 ## Included controls
 
-- Exact SHA-256 verification for normalized UTF-8 artifacts.
+- Exact SHA-256 verification for normalized UTF-8 artifacts and separate raw-capture/normalized-text integrity scoring.
 - Byte-span resolution with UTF-8 boundary validation and a location-bound span identity using the versioned, length-prefixed RER span digest.
 - Claim/source relations defaulting to UNCLASSIFIED; an unclassified ResearchState relation rejects classifier provenance and quote-span fields, even when a separate extracted span is byte-valid. Classified relations require classifier identity, claim digest, evidence-prefix binding and the exact classifier-bound quote span.
 - Explicit separation of quote-byte identity from semantic relation.
@@ -21,10 +21,12 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Source-independence precision/recall and false-independence rate for gold-known pairs, plus a separate unknown-lineage promotion rate; UNKNOWN is never forced into the dependent gold class.
 - Paired cost per independently verified correct decision, with a 25% reduction gate that requires identical explicit task-ID sets, identical SHA-256 budget-profile commitments and task-level non-regression: the candidate must retain every baseline task independently verified correct.
 - Paired oracle-evidence decomposition: micro evidence precision/recall, relation accuracy under retrieved evidence, relation accuracy under exact gold evidence, and the resulting oracle-evidence accuracy gain.
+- Per-layer artifact integrity scorecards for RAW_CAPTURE and NORMALIZED_TEXT: candidate-presented bytes are hex-decoded and SHA-256 recomputed; false acceptance, mutation detection, clean precision and clean recall are reported separately.
+- Gold artifact SHA-256 values live in the externally pinned dataset manifest. Candidate observations can never supply or redefine their own expected digest; every observation must match one frozen gold case/task/layer.
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 53 deterministic unit tests (23 kernel, 21 metric, 9 run/scoring), including deserialized empty-span and evaluator-scorecard integrity controls.
+The current reference suite contains 59 deterministic unit tests (23 kernel, 24 metric, 12 run/scoring), including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
@@ -38,7 +40,7 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 
 - Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
 - Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
-- A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned.
+- A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned. The frozen manifest includes gold artifact digests; integrity observations carry only case/task/layer IDs and hex-encoded submitted bytes.
 - Candidate and optional baseline runs identify agent/model/harness versions and the full resource-budget profile. A paired cost comparison requires explicit baseline identity and matching SHA-256 commitments to the exact same budget-profile object.
 - Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
 - The CLI reads local JSON only; it does not execute an agent or access the network.
