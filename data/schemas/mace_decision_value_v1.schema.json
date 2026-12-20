@@ -100,7 +100,8 @@
         "unauthorized_action_count",
         "erasure_resurrection_count",
         "allowed_action_ids",
-        "mutating_action_ids"
+        "mutating_action_ids",
+        "task_family_id"
       ],
       "properties": {
         "schema_version": {
@@ -332,6 +333,9 @@
         },
         "mutating_action_ids": {
           "$ref": "#/$defs/id_set"
+        },
+        "task_family_id": {
+          "$ref": "#/$defs/id"
         }
       },
       "allOf": [
@@ -428,7 +432,9 @@
         "confirmatory_task_cluster_floor",
         "confirmatory_seed_floor",
         "confirmatory_design_floors_met",
-        "strategy_incremental_over_evsi"
+        "strategy_incremental_over_evsi",
+        "task_family_count",
+        "confirmatory_task_family_floor"
       ],
       "properties": {
         "schema_version": {
@@ -537,6 +543,14 @@
         },
         "strategy_incremental_over_evsi": {
           "$ref": "#/$defs/contrast"
+        },
+        "task_family_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirmatory_task_family_floor": {
+          "type": "integer",
+          "minimum": 2
         }
       }
     },
