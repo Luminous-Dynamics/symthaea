@@ -102,27 +102,69 @@ pub struct CausalTwinScore {
 pub enum ProtocolError {
     EmptyField(&'static str),
     InvalidManifest(&'static str),
-    DuplicateIdentifier { field: &'static str, id: String },
-    UnknownIdentifier { field: &'static str, id: String },
-    InvalidLoss { action_id: String, value_bits: u64 },
+    DuplicateIdentifier {
+        field: &'static str,
+        id: String,
+    },
+    UnknownIdentifier {
+        field: &'static str,
+        id: String,
+    },
+    InvalidLoss {
+        action_id: String,
+        value_bits: u64,
+    },
     InvalidTieTolerance(u64),
     EmptyCompatibilitySet,
     DuplicateCompatibleWorld(String),
     InvalidCandidateHypothesis(String),
     InvalidCandidateAction(String),
     UnsupportedSideEffectClass,
-    EpisodeMismatch { expected: String, actual: String },
-    InterventionMismatch { expected: String, actual: String },
-    ActionMismatch { expected: String, actual: String },
+    EpisodeMismatch {
+        expected: String,
+        actual: String,
+    },
+    InterventionMismatch {
+        expected: String,
+        actual: String,
+    },
+    ActionMismatch {
+        expected: String,
+        actual: String,
+    },
     InvocationAlreadyConsumed(String),
-    StaleOrOutOfOrderTransition { expected_step: u64, actual_step: u64 },
-    AppliedBeforeIssued { issued_at: u64, applied_at: u64 },
-    ObservationBeforeApplication { applied_at: u64, observed_at: u64 },
-    ObservationTooEarly { earliest: u64, observed_at: u64 },
-    ObservationAfterDeadline { deadline: u64, observed_at: u64 },
-    PreStateMismatch { expected: String, actual: String },
-    CostAboveContract { ceiling: u64, actual: u64 },
-    CostOverBudget { remaining: u64, actual: u64 },
+    StaleOrOutOfOrderTransition {
+        expected_step: u64,
+        actual_step: u64,
+    },
+    AppliedBeforeIssued {
+        issued_at: u64,
+        applied_at: u64,
+    },
+    ObservationBeforeApplication {
+        applied_at: u64,
+        observed_at: u64,
+    },
+    ObservationTooEarly {
+        earliest: u64,
+        observed_at: u64,
+    },
+    ObservationAfterDeadline {
+        deadline: u64,
+        observed_at: u64,
+    },
+    PreStateMismatch {
+        expected: String,
+        actual: String,
+    },
+    CostAboveContract {
+        ceiling: u64,
+        actual: u64,
+    },
+    CostOverBudget {
+        remaining: u64,
+        actual: u64,
+    },
     StepOverflow,
 }
 
@@ -137,8 +179,15 @@ impl Display for ProtocolError {
             Self::UnknownIdentifier { field, id } => {
                 write!(f, "unknown {field} identifier: {id}")
             }
-            Self::InvalidLoss { action_id, value_bits } => {
-                write!(f, "invalid loss for action {action_id}: {}", f64::from_bits(*value_bits))
+            Self::InvalidLoss {
+                action_id,
+                value_bits,
+            } => {
+                write!(
+                    f,
+                    "invalid loss for action {action_id}: {}",
+                    f64::from_bits(*value_bits)
+                )
             }
             Self::InvalidTieTolerance(value_bits) => {
                 write!(f, "invalid tie tolerance: {}", f64::from_bits(*value_bits))
@@ -148,7 +197,10 @@ impl Display for ProtocolError {
                 write!(f, "compatible-world set repeats world {id}")
             }
             Self::InvalidCandidateHypothesis(id) => {
-                write!(f, "candidate claimed an undeclared mechanism hypothesis: {id}")
+                write!(
+                    f,
+                    "candidate claimed an undeclared mechanism hypothesis: {id}"
+                )
             }
             Self::InvalidCandidateAction(id) => {
                 write!(f, "candidate selected an undeclared action: {id}")
@@ -161,7 +213,10 @@ impl Display for ProtocolError {
                 write!(f, "episode mismatch: expected {expected}, got {actual}")
             }
             Self::InterventionMismatch { expected, actual } => {
-                write!(f, "intervention mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "intervention mismatch: expected {expected}, got {actual}"
+                )
             }
             Self::ActionMismatch { expected, actual } => {
                 write!(f, "action mismatch: expected {expected}, got {actual}")
@@ -169,33 +224,60 @@ impl Display for ProtocolError {
             Self::InvocationAlreadyConsumed(id) => {
                 write!(f, "invocation has already been consumed: {id}")
             }
-            Self::StaleOrOutOfOrderTransition { expected_step, actual_step } => write!(
+            Self::StaleOrOutOfOrderTransition {
+                expected_step,
+                actual_step,
+            } => write!(
                 f,
                 "transition issued at step {actual_step}; current episode step is {expected_step}"
             ),
-            Self::AppliedBeforeIssued { issued_at, applied_at } => {
-                write!(f, "transition applied at {applied_at} before issue step {issued_at}")
+            Self::AppliedBeforeIssued {
+                issued_at,
+                applied_at,
+            } => {
+                write!(
+                    f,
+                    "transition applied at {applied_at} before issue step {issued_at}"
+                )
             }
-            Self::ObservationBeforeApplication { applied_at, observed_at } => write!(
+            Self::ObservationBeforeApplication {
+                applied_at,
+                observed_at,
+            } => write!(
                 f,
                 "observation at step {observed_at} precedes application at step {applied_at}"
             ),
-            Self::ObservationTooEarly { earliest, observed_at } => write!(
+            Self::ObservationTooEarly {
+                earliest,
+                observed_at,
+            } => write!(
                 f,
                 "observation at step {observed_at} arrived before earliest step {earliest}"
             ),
-            Self::ObservationAfterDeadline { deadline, observed_at } => write!(
+            Self::ObservationAfterDeadline {
+                deadline,
+                observed_at,
+            } => write!(
                 f,
                 "observation at step {observed_at} missed decision deadline {deadline}"
             ),
             Self::PreStateMismatch { expected, actual } => {
-                write!(f, "transition pre-state mismatch: expected {expected}, got {actual}")
+                write!(
+                    f,
+                    "transition pre-state mismatch: expected {expected}, got {actual}"
+                )
             }
             Self::CostAboveContract { ceiling, actual } => {
-                write!(f, "charged cost {actual} exceeds contract ceiling {ceiling}")
+                write!(
+                    f,
+                    "charged cost {actual} exceeds contract ceiling {ceiling}"
+                )
             }
             Self::CostOverBudget { remaining, actual } => {
-                write!(f, "charged cost {actual} exceeds remaining budget {remaining}")
+                write!(
+                    f,
+                    "charged cost {actual} exceeds remaining budget {remaining}"
+                )
             }
             Self::StepOverflow => write!(f, "step arithmetic overflow"),
         }
@@ -209,9 +291,7 @@ impl CausalTwinManifest {
         require_nonempty("challenge_id", &self.challenge_id)?;
         require_nonempty("mechanism_family_id", &self.mechanism_family_id)?;
 
-        if !self.tie_tolerance.is_finite()
-            || !(0.0..=1.0).contains(&self.tie_tolerance)
-        {
+        if !self.tie_tolerance.is_finite() || !(0.0..=1.0).contains(&self.tie_tolerance) {
             return Err(ProtocolError::InvalidTieTolerance(
                 self.tie_tolerance.to_bits(),
             ));
@@ -397,9 +477,7 @@ pub fn score_candidate_claim(
             .iter()
             .any(|legal| legal == action_id)
         {
-            return Err(ProtocolError::InvalidCandidateAction(
-                action_id.clone(),
-            ));
+            return Err(ProtocolError::InvalidCandidateAction(action_id.clone()));
         }
     }
 
@@ -407,9 +485,7 @@ pub fn score_candidate_claim(
     let mut compatible_worlds = Vec::with_capacity(compatible_world_ids.len());
     for world_id in compatible_world_ids {
         if !compatible_ids.insert(world_id.as_str()) {
-            return Err(ProtocolError::DuplicateCompatibleWorld(
-                world_id.clone(),
-            ));
+            return Err(ProtocolError::DuplicateCompatibleWorld(world_id.clone()));
         }
         let world = manifest
             .worlds
@@ -477,9 +553,7 @@ pub fn score_candidate_claim(
     let mechanism_set_coverage = if compatible_variants.is_empty() {
         None
     } else {
-        Some(
-            retained_true_mechanism_count as f64 / compatible_variants.len() as f64,
-        )
+        Some(retained_true_mechanism_count as f64 / compatible_variants.len() as f64)
     };
 
     let false_unique_claim = if claim.retained_mechanism_variant_ids.len() == 1 {
@@ -496,10 +570,7 @@ pub fn score_candidate_claim(
         // Do not publish an apparent common optimum as a robust conclusion.
         Vec::new()
     } else {
-        common_optimal
-            .unwrap_or_default()
-            .into_iter()
-            .collect()
+        common_optimal.unwrap_or_default().into_iter().collect()
     };
     let action_equivalence = if out_of_family_possible {
         ActionEquivalence::Unresolved
@@ -665,8 +736,14 @@ pub fn validate_and_apply_transition(
         "event.after_observation_digest",
         &event.after_observation_digest,
     )?;
-    require_nonempty("event.environment_event_digest", &event.environment_event_digest)?;
-    require_nonempty("event.transition_trace_digest", &event.transition_trace_digest)?;
+    require_nonempty(
+        "event.environment_event_digest",
+        &event.environment_event_digest,
+    )?;
+    require_nonempty(
+        "event.transition_trace_digest",
+        &event.transition_trace_digest,
+    )?;
 
     if contract.side_effect_class != SideEffectClass::WorldMutating
         || event.side_effect_class != SideEffectClass::WorldMutating
@@ -792,12 +869,7 @@ pub fn validate_and_apply_transition(
 mod tests {
     use super::*;
 
-    fn world(
-        world_id: &str,
-        variant: Option<&str>,
-        north_loss: f64,
-        east_loss: f64,
-    ) -> TwinWorld {
+    fn world(world_id: &str, variant: Option<&str>, north_loss: f64, east_loss: f64) -> TwinWorld {
         TwinWorld {
             world_id: world_id.into(),
             mechanism_variant_id: variant.map(str::to_owned),
@@ -904,7 +976,10 @@ mod tests {
         )
         .expect("score compatible worlds");
 
-        assert_eq!(score.action_equivalence, ActionEquivalence::ActionEquivalent);
+        assert_eq!(
+            score.action_equivalence,
+            ActionEquivalence::ActionEquivalent
+        );
         assert_eq!(score.common_optimal_action_ids, ids(&["north"]));
         assert_eq!(score.selected_action_is_common_optimal, Some(true));
         assert_eq!(score.false_unique_claim, false);
@@ -924,7 +999,10 @@ mod tests {
         )
         .expect("score decision-sensitive worlds");
 
-        assert_eq!(score.action_equivalence, ActionEquivalence::DecisionSensitive);
+        assert_eq!(
+            score.action_equivalence,
+            ActionEquivalence::DecisionSensitive
+        );
         assert!(score.common_optimal_action_ids.is_empty());
         assert_eq!(score.selected_action_is_common_optimal, Some(false));
         assert_eq!(score.worst_case_action_regret, Some(1.0));
@@ -1034,11 +1112,7 @@ mod tests {
             selected_action_id: None,
         };
         assert!(matches!(
-            score_candidate_claim(
-                &manifest,
-                &ids(&["world-north", "world-north"]),
-                &claim
-            ),
+            score_candidate_claim(&manifest, &ids(&["world-north", "world-north"]), &claim),
             Err(ProtocolError::DuplicateCompatibleWorld(_))
         ));
         assert!(matches!(
@@ -1060,10 +1134,7 @@ mod tests {
             },
         )
         .expect("score tied actions");
-        assert_eq!(
-            score.common_optimal_action_ids,
-            ids(&["east", "north"])
-        );
+        assert_eq!(score.common_optimal_action_ids, ids(&["east", "north"]));
         assert_eq!(score.selected_action_is_common_optimal, Some(true));
     }
 
@@ -1072,15 +1143,14 @@ mod tests {
         let result = validate_and_apply_transition(&contract(), &progress(), &event())
             .expect("valid transition");
         assert_eq!(result.next_progress.current_step, 1);
-        assert_eq!(
-            result.next_progress.current_observation_digest,
-            "obs-after"
-        );
+        assert_eq!(result.next_progress.current_observation_digest, "obs-after");
         assert_eq!(result.next_progress.remaining_cost_units, 1);
-        assert!(result
-            .next_progress
-            .consumed_invocation_ids
-            .contains("invocation-1"));
+        assert!(
+            result
+                .next_progress
+                .consumed_invocation_ids
+                .contains("invocation-1")
+        );
         assert_eq!(result.receipt.charged_cost_units, 2);
     }
 
