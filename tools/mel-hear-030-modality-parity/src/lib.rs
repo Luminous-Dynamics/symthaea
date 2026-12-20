@@ -653,7 +653,7 @@ mod tests {
         assert!(audit_sidecar(&sidecar).is_err());
 
         let mut sidecar = fixture();
-        sidecar.conditions[1].budget_profile_sha256 = "a".repeat(64);
+        sidecar.conditions[1].budget_profile_sha256 = "9".repeat(64);
         assert!(audit_sidecar(&sidecar).is_err());
     }
 
