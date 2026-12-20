@@ -18,6 +18,8 @@ use sha2::{Digest, Sha256};
 pub const OBSERVATION_SCHEMA_V1: &str = "mace_decision_critical_observation_v1";
 pub const REPORT_SCHEMA_V1: &str = "mace_decision_critical_report_v1";
 pub const BOOTSTRAP_REPLICATES_V1: usize = 2_000;
+pub const MIN_CONFIRMATORY_TASK_ROOTS_V1: usize = 96;
+pub const MIN_CONFIRMATORY_SEEDS_V1: usize = 5;
 pub const MIN_CONFIRMATORY_TASK_FAMILIES_V1: usize = 16;
 pub const MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1: usize = 6;
 
@@ -268,8 +270,8 @@ fn validate_config(config: &DecisionCriticalConfigV1) -> Result<(), DecisionCrit
         || !valid_sha256(&config.assignment_manifest_sha256)
         || config.expected_seed_ids.len() < 2
         || config.minimum_task_cluster_count < 2
-        || config.confirmatory_task_cluster_floor < config.minimum_task_cluster_count
-        || config.confirmatory_seed_floor < 2
+        || config.confirmatory_task_cluster_floor < MIN_CONFIRMATORY_TASK_ROOTS_V1
+        || config.confirmatory_seed_floor < MIN_CONFIRMATORY_SEEDS_V1
         || config.confirmatory_task_family_floor < MIN_CONFIRMATORY_TASK_FAMILIES_V1
     {
         return Err(DecisionCriticalRejectV1::InvalidConfig);
@@ -967,7 +969,7 @@ mod tests {
             expected_seed_ids: vec!["seed-01".into(), "seed-02".into()],
             bootstrap_seed: 17,
             minimum_task_cluster_count: 2,
-            confirmatory_task_cluster_floor: 96,
+            confirmatory_task_cluster_floor: MIN_CONFIRMATORY_TASK_ROOTS_V1,
             confirmatory_seed_floor: 5,
             confirmatory_task_family_floor: MIN_CONFIRMATORY_TASK_FAMILIES_V1,
         }
