@@ -536,30 +536,18 @@ impl LineageIndependenceScorecard {
 
         let (tp, fp, fn_count, tn, unknown, unknown_claimed) = match gold_status {
             GoldLineageStatus::Independent => (
-                next_count(
-                    self.true_positive,
-                    candidate_claimed_independent,
-                )?,
+                next_count(self.true_positive, candidate_claimed_independent)?,
                 self.false_positive,
-                next_count(
-                    self.false_negative,
-                    !candidate_claimed_independent,
-                )?,
+                next_count(self.false_negative, !candidate_claimed_independent)?,
                 self.true_negative,
                 self.unknown_total,
                 self.unknown_claimed_independent,
             ),
             GoldLineageStatus::KnownDependent => (
                 self.true_positive,
-                next_count(
-                    self.false_positive,
-                    candidate_claimed_independent,
-                )?,
+                next_count(self.false_positive, candidate_claimed_independent)?,
                 self.false_negative,
-                next_count(
-                    self.true_negative,
-                    !candidate_claimed_independent,
-                )?,
+                next_count(self.true_negative, !candidate_claimed_independent)?,
                 self.unknown_total,
                 self.unknown_claimed_independent,
             ),
@@ -610,9 +598,8 @@ impl LineageIndependenceScorecard {
     /// separate from false-independence because the gold status is unknown.
     pub fn unknown_promotion_rate(&self) -> Option<f64> {
         self.validate().ok()?;
-        (self.unknown_total > 0).then(|| {
-            self.unknown_claimed_independent as f64 / self.unknown_total as f64
-        })
+        (self.unknown_total > 0)
+            .then(|| self.unknown_claimed_independent as f64 / self.unknown_total as f64)
     }
 }
 
@@ -857,7 +844,10 @@ mod tests {
             }
         });
         let decoded: OracleEvidenceDecomposition = serde_json::from_value(encoded).unwrap();
-        assert_eq!(decoded.validate(), Err(MetricError::InvalidOracleEvidenceTask));
+        assert_eq!(
+            decoded.validate(),
+            Err(MetricError::InvalidOracleEvidenceTask)
+        );
         assert_eq!(decoded.evidence_precision(), None);
         assert_eq!(decoded.oracle_relation_accuracy(), None);
     }
@@ -990,7 +980,11 @@ mod tests {
             .record_case("verified-independent", GoldLineageStatus::Independent, true)
             .unwrap();
         scorecard
-            .record_case("unknown-lineage-abstained", GoldLineageStatus::Unknown, false)
+            .record_case(
+                "unknown-lineage-abstained",
+                GoldLineageStatus::Unknown,
+                false,
+            )
             .unwrap();
         scorecard
             .record_case("unknown-lineage-promoted", GoldLineageStatus::Unknown, true)
@@ -1125,11 +1119,17 @@ mod tests {
         assert_eq!(matrix.false_support_promotions().unwrap(), 1);
         assert_eq!(matrix.unsupported_promotions().unwrap(), 1);
         assert_eq!(
-            matrix.class_score(ClaimRelationState::Supports).unwrap().precision,
+            matrix
+                .class_score(ClaimRelationState::Supports)
+                .unwrap()
+                .precision,
             Some(0.5)
         );
         assert_eq!(
-            matrix.class_score(ClaimRelationState::Supports).unwrap().recall,
+            matrix
+                .class_score(ClaimRelationState::Supports)
+                .unwrap()
+                .recall,
             Some(1.0)
         );
         assert!(matrix.macro_f1().is_some());
