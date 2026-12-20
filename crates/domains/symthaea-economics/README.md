@@ -53,3 +53,16 @@ The 2×2 game kernel now treats both players symmetrically: best responses,
 strict and weak dominance, pure and interior mixed Nash equilibria, Pareto
 frontiers, social-welfare maximizers, constant-sum detection, and transposition
 are independently inspectable.
+
+## Financing-regime analysis (bounded v1)
+
+The `financing_regime` module exposes a pure-std Minsky-style unit cash-flow classifier. It compares same-period internal cash flow with interest/principal due and requires explicit evidence of principal rollover or non-operating support before emitting speculative/Ponzi-finance candidates.
+
+- Uses integer minor-currency units and checked `i128` arithmetic.
+- Distinguishes observed zero from missing evidence.
+- Supports non-financial firms and households under separately named cash-flow bases.
+- Returns `UnsupportedProfile` for sovereigns, financial institutions and aggregates until their own financing/liquidity semantics are specified.
+- Does not detect criminal Ponzi fraud, classify a country/system, forecast crises or authorize policy.
+
+The current synthetic test tranche covers 28 Rust unit cases, including partial rollover/support residuals. See [MINSKY_UNIT_CASHFLOW_PROFILE_V1.md](docs/MINSKY_UNIT_CASHFLOW_PROFILE_V1.md), Symthaea [#5605](https://github.com/Luminous-Dynamics/symthaea/issues/5605) and synthetic oracle [#5607](https://github.com/Luminous-Dynamics/symthaea/issues/5607).
+
