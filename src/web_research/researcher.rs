@@ -2132,6 +2132,7 @@ mod tests {
         <html><body><article>
           <p>Rust is a systems programming language. A neutral separator sentence has sufficient length.</p>
           <p>Rust is a systems programming language.</p>
+          <p>Café is a useful UTF-8 test case.</p>
         </article></body></html>
         "#;
         let extractor = ContentExtractor::new();
@@ -2190,6 +2191,20 @@ mod tests {
         source_a.validate_against_receipt(&receipt_a).unwrap();
         source_b.validate_against_receipt(&receipt_b).unwrap();
 
+        let mut wrong_stage = receipt_a.clone();
+        wrong_stage.stage = AcquisitionStage::SearchQuery;
+        assert_eq!(
+            source_a.validate_against_receipt(&wrong_stage),
+            Err(super::types::SourceExtractionValidationError::NonPageFetchReceipt)
+        );
+
+        let mut truncated_receipt = receipt_a.clone();
+        truncated_receipt.outcome = AcquisitionOutcome::FetchedTruncated;
+        assert_eq!(
+            source_a.validate_against_receipt(&truncated_receipt),
+            Err(super::types::SourceExtractionValidationError::ReceiptNotFetched)
+        );
+
         let mut wrong_receipt = receipt_a.clone();
         wrong_receipt.attempt_id = "different-attempt".to_string();
         assert_eq!(
@@ -2224,6 +2239,22 @@ mod tests {
         changed_span.claim_spans[0].byte_end += 1;
         assert_eq!(
             changed_span.validate_against_receipt(&receipt_a),
+            Err(super::types::SourceExtractionValidationError::InvalidClaimSpan)
+        );
+
+        let mut invalid_utf8_boundary = source_a.clone();
+        let utf8_claim_index = invalid_utf8_boundary
+            .claim_spans
+            .iter()
+            .position(|span| span.text.contains('é'))
+            .expect("the fixture retains a multi-byte claim");
+        let utf8_offset = invalid_utf8_boundary.claim_spans[utf8_claim_index]
+            .text
+            .find('é')
+            .expect("the claim contains the selected character");
+        invalid_utf8_boundary.claim_spans[utf8_claim_index].byte_start += utf8_offset + 1;
+        assert_eq!(
+            invalid_utf8_boundary.validate_against_receipt(&receipt_a),
             Err(super::types::SourceExtractionValidationError::InvalidClaimSpan)
         );
 
