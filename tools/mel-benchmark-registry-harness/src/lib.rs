@@ -134,8 +134,7 @@ mod tests {
         profile.source.canonical_url = Some("https://example.invalid/benchmark".into());
         profile.source.published_on = Some("2026-01-01".into());
         profile.dataset.rights.status = RightsStatusV1::ReviewRequired;
-        profile.dataset.rights.permitted_purposes =
-            vec![UsagePurposeV1::InternalFixtureValidation];
+        profile.dataset.rights.permitted_purposes = vec![UsagePurposeV1::InternalFixtureValidation];
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run()),
             Err(RegistryErrorV1::EvaluationNotPermitted)
