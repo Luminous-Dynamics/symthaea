@@ -78,6 +78,14 @@ def synthetic_fixture(model):
             "disconnected_pair_count": 0,
             "maximum_shortest_path_edges": 3,
             "path_length_histogram": {"1": 138, "2": 180, "3": 24},
+            "total_edges_across_routes": 570,
+            "total_narrowing_installs": 558,
+            "total_expansion_installs": 558,
+            "total_projection_installs": 1116,
+            "maximum_projection_installs_per_route": 7,
+            "route_projection_install_histogram": {
+                "1": 60, "2": 66, "3": 60, "4": 72, "5": 54, "6": 24, "7": 6
+            },
             "all_transition_partials_safe": True,
         },
         "selected_transition": {
