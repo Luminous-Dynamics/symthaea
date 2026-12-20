@@ -312,11 +312,12 @@ Instead of failing, offer to help:
     ╔══════════════════════════════════════════════════════════════╗
     ║  SOVEREIGN INOCULATION — NixOS Installer                   ║
     ║                                                            ║
-    ║  Open in your browser (any device on this network):        ║
-    ║    https://install.nixforhumanity.org                      ║
+    ║  PUBLIC BROWSER PAIRING DISABLED                           ║
+    ║  Former installer domain is no longer controlled.          ║
+    ║  Do not use historical QR or browser instructions.         ║
     ║                                                            ║
-    ║  SSH Relay: ws://<this-ip>:8094                            ║
-    ║  SSH Password: sovereign                                   ║
+    ║  Local relay requires a fresh one-time credential.         ║
+    ║  Never reuse a static password from an old plan.            ║
     ║                                                            ║
     ║  Or install manually:                                      ║
     ║    Login as root / sovereign                               ║
