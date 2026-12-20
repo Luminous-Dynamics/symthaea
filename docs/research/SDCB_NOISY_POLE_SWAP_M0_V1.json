@@ -241,7 +241,8 @@
     "unsupported_continuous_family_claims_target": "0",
     "stale_or_wrong_ancestry_receipt_acceptance_target": "0",
     "action_authorization_from_statistical_evaluator_target": "0",
-    "convex_mixture_overlap_false_resolution_target": "0"
+    "convex_mixture_overlap_false_resolution_target": "0",
+    "minimum_sample_frontier_exactness_target": "100% exact match; n-1 below target and n at/above target for every frozen effect size"
   },
   "claim_boundary": [
     "Finite, exact, iid Bernoulli trajectory laws only.",
@@ -322,5 +323,55 @@
     "maximin_power_upper_bound": "1/20",
     "expected_disposition": "UNRESOLVED_MIXTURE_OVERLAP_NO_ROBUST_DISCRIMINATION",
     "rationale": "The convex hull of the two null laws contains the alternative law. Therefore every test whose size is at most alpha under each null member has power at most alpha under the alternative member."
-  }
+  },
+  "sensor_inlet_minimum_sample_frontier": [
+    {
+      "p0": "7/20",
+      "p1": "11/20",
+      "gap": "1/5",
+      "minimum_n": 38,
+      "power_at_n": "42734989718862676084315205906733364821448373599302534361803368790693273363385189501/53168158543287243996367311880324877242829740441600000000000000000000000000000000000",
+      "power_at_n_minus_1": "649034980956639959342243611878528470676944422796179017437318032270956633786558521/817971669896726830713343259697305803735842160640000000000000000000000000000000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "3/5",
+      "gap": "1/4",
+      "minimum_n": 24,
+      "power_at_n": "616378296909561547558749332024305448217/768841475042354542411997318267822265625",
+      "power_at_n_minus_1": "9226518857741216253628303381985099481/11828330385266992960184574127197265625"
+    },
+    {
+      "p0": "7/20",
+      "p1": "5/8",
+      "gap": "11/40",
+      "minimum_n": 20,
+      "power_at_n": "2446772668600012943205883713037109375/3021887997819425600360736973503070208",
+      "power_at_n_minus_1": "42177384011467376693417465634765625/53962285675346885720727445955411968"
+    },
+    {
+      "p0": "7/20",
+      "p1": "13/20",
+      "gap": "3/10",
+      "minimum_n": 17,
+      "power_at_n": "371092542361073309621/458752000000000000000",
+      "power_at_n_minus_1": "627614061891452595089/802816000000000000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "7/10",
+      "gap": "7/20",
+      "minimum_n": 13,
+      "power_at_n": "2025577030971167519/2413404500000000000",
+      "power_at_n_minus_1": "117226529635357/148517200000000"
+    },
+    {
+      "p0": "7/20",
+      "p1": "3/4",
+      "gap": "2/5",
+      "minimum_n": 9,
+      "power_at_n": "1724661304389/2117425995776",
+      "power_at_n_minus_1": "56111303259/75622356992"
+    }
+  ]
 }
