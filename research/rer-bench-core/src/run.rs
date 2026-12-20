@@ -1179,6 +1179,72 @@ mod tests {
     }
 
     #[test]
+    fn candidate_observations_cannot_smuggle_gold_fields_for_any_track() {
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["relation_observations"][0]["expected"] =
+            serde_json::Value::String("REFUTES".into());
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["lineage_observations"][0]["gold_status"] =
+            serde_json::Value::String("INDEPENDENT".into());
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["evidence_order_observations"][0]["baseline_evidence_ids"] =
+            serde_json::json!(["candidate-chosen-source"]);
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["oracle_evidence_observations"][0]["gold_evidence_ids"] =
+            serde_json::json!(["candidate-chosen-source"]);
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["correction_observations"][0]["must_invalidate"] =
+            serde_json::json!([]);
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+
+        let mut value = serde_json::to_value(example_input()).unwrap();
+        value["artifact_integrity_observations"][0]["expected_sha256"] =
+            serde_json::Value::String("0".repeat(64));
+        assert!(matches!(
+            evaluate_run(&serde_json::to_vec(&value).unwrap()),
+            Err(RunError::InvalidJson(_))
+        ));
+    }
+
+    #[test]
+    fn recomputed_candidate_manifest_hash_cannot_override_external_pin() {
+        let trusted_digest = example_input().dataset_manifest_sha256;
+        let mut input = example_input();
+        input.dataset_manifest["relation_gold"][0]["expected"] =
+            serde_json::Value::String("REFUTES".into());
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
+        let bytes = serde_json::to_vec(&input).unwrap();
+
+        assert_eq!(
+            evaluate_run_with_trusted_manifest(&bytes, &trusted_digest),
+            Err(RunError::TrustedManifestMismatch)
+        );
+    }
+
+    #[test]
     fn manifest_required_metadata_and_unknown_keys_fail_closed() {
         let mut input = example_input();
         input.dataset_manifest["publisher_note"] = serde_json::Value::String("not in schema".into());
