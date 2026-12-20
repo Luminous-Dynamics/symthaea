@@ -108,7 +108,7 @@
       "published_on": "2026-12-16",
       "canonical_url": "https://arxiv.org/abs/2612.27220",
       "task_family": "music_source_separation_12_targets",
-      "protocol_notes": "Separates a stereo music mixture into 12 instrument-group tracks. The reported 6.59 dB mean cSDR is over the paper's 12 targets; the +1.06 dB comparison is against the closest of four baselines retrained at the same target count. The paper also reports expert-listener comparisons for general audio quality and adjacent-source bleed.",
+      "protocol_notes": "Separates a stereo music mixture into 12 instrument-group tracks. The reported 6.59 dB mean cSDR is over the paper's 12 targets; the +1.06 dB comparison is against the closest of four baselines retrained at the same target count. The paper also reports expert-listener comparisons for general audio quality and adjacent-source bleed. Official DeFormer v1.0.0 release README additionally reports checkpoint-specific results: DeFormer paper checkpoint 6.56 dB, adversarially fine-tuned paper checkpoint 6.96 dB, DeFormer-S 7.36 dB and DeFormer-M 7.88 dB on its artist-disjoint internal held-out set. On the MoisesDB test split the values are 4.40 / 4.62 / 4.93 / 5.29 dB, averaged over 11 scoreable targets because MoisesDB does not contain sitar. The release defines cSDR using museval one-second chunks, median per stem, then mean across scoreable stems. Official evaluation environment: H100 80GB, Ubuntu 24.04.3, Python 3.12.16, PyTorch 2.15.0+cu132, CUDA 13.2. These readme values are reported separately from the 6.59 dB paper abstract value.",
       "metrics": [
         {
           "metric_id": "held_out_mean_cSDR_12_targets",
@@ -125,9 +125,73 @@
           "evidence_status": "paper_reported",
           "sample_size": null,
           "note": "Lead over the closest of four baselines retrained at the same 12-target count; not a comparison to every published separator."
+        },
+        {
+          "metric_id": "deformer_paper_checkpoint_internal_artist_disjoint_cSDR",
+          "value": 6.56,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README checkpoint table. Artist-disjoint internal held-out set; not independently reproduced in Melothaea."
+        },
+        {
+          "metric_id": "deformer_adversarial_checkpoint_internal_artist_disjoint_cSDR",
+          "value": 6.96,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README checkpoint table, adversarially fine-tuned paper checkpoint."
+        },
+        {
+          "metric_id": "deformer_s_internal_artist_disjoint_cSDR",
+          "value": 7.36,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README checkpoint table, DeFormer-S."
+        },
+        {
+          "metric_id": "deformer_m_internal_artist_disjoint_cSDR",
+          "value": 7.88,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README checkpoint table, DeFormer-M."
+        },
+        {
+          "metric_id": "deformer_paper_checkpoint_moisesdb_test_cSDR",
+          "value": 4.4,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README; 11 scoreable targets because MoisesDB contains no sitar."
+        },
+        {
+          "metric_id": "deformer_adversarial_checkpoint_moisesdb_test_cSDR",
+          "value": 4.62,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README; 11 scoreable targets because MoisesDB contains no sitar."
+        },
+        {
+          "metric_id": "deformer_s_moisesdb_test_cSDR",
+          "value": 4.93,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README; 11 scoreable targets because MoisesDB contains no sitar."
+        },
+        {
+          "metric_id": "deformer_m_moisesdb_test_cSDR",
+          "value": 5.29,
+          "unit": "dB",
+          "evidence_status": "paper_reported",
+          "sample_size": null,
+          "note": "Official v1.0.0 release README; 11 scoreable targets because MoisesDB contains no sitar."
         }
       ],
-      "comparability_warning": "Compare only with the same 12 target definitions, source split, stem alignment, cSDR implementation and evaluation rules. cSDR does not establish downstream musical property correctness or source identifiability."
+      "comparability_warning": "Compare only with the same 12 target definitions, source split, stem alignment, cSDR implementation and evaluation rules. cSDR does not establish downstream musical property correctness or source identifiability. The arXiv abstract's 6.59 dB and the official v1.0.0 README's 6.56 dB paper-checkpoint value are separately reported in the sources; do not silently substitute one. The README also includes different fine-tuned/model-size checkpoints, an H100-class evaluation environment and a CC-BY-NC 4.0 repository license. These are not evidence of commercial-use permission or of downstream edit/claim correctness."
     },
     {
       "benchmark_id": "AUDIO-COMPASS-2026",
