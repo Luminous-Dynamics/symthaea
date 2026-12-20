@@ -186,9 +186,11 @@ pub struct BundleReport {
     pub record_count: usize,
     pub individually_valid_count: usize,
     pub dependency_issue_count: usize,
+    pub artifact_issue_count: usize,
     pub all_passed: bool,
     pub records: Vec<FixtureReport>,
     pub dependency_issues: Vec<DependencyIssue>,
+    pub artifact_issues: Vec<DependencyIssue>,
 }
 
 #[derive(Debug, Clone)]
@@ -255,7 +257,152 @@ pub fn audit_bundle_directory(
             .map_err(|error| format!("read bundle record {}: {error}", path.display()))?;
         records.push((name.to_owned(), raw_json));
     }
-    Ok(audit_record_bundle(&records, &validator))
+    let root = bundle_directory
+        .canonicalize()
+        .map_err(|error| format!("resolve bundle root {}: {error}", bundle_directory.display()))?;
+    let mut report = audit_record_bundle(&records, &validator);
+    report.artifact_issues = verify_bundle_artifacts(&root, &records);
+    report.artifact_issue_count = report.artifact_issues.len();
+    report.all_passed &= report.artifact_issue_count == 0;
+    Ok(report)
+}
+
+fn verify_bundle_artifacts(
+    bundle_root: &Path,
+    records: &[(String, String)],
+) -> Vec<DependencyIssue> {
+    let mut issues = Vec::new();
+    for (record_name, raw_json) in records {
+        let record: Value = match serde_json::from_str(raw_json) {
+            Ok(value) => value,
+            Err(error) => {
+                issues.push(DependencyIssue {
+                    record_id: record_name.clone(),
+                    dependency_id: String::new(),
+                    reason: format!("cannot parse record while checking artifacts: {error}"),
+                });
+                continue;
+            }
+        };
+        let record_id = record
+            .get("record_id")
+            .and_then(Value::as_str)
+            .unwrap_or(record_name);
+        let Some(artifacts) = record.get("artifacts").and_then(Value::as_array) else {
+            continue;
+        };
+        for artifact in artifacts {
+            let artifact_id = artifact
+                .get("artifact_id")
+                .and_then(Value::as_str)
+                .unwrap_or("<unknown-artifact>");
+            if let Err(reason) = verify_bundle_artifact_reference(bundle_root, artifact) {
+                issues.push(DependencyIssue {
+                    record_id: record_id.to_owned(),
+                    dependency_id: artifact_id.to_owned(),
+                    reason,
+                });
+            }
+        }
+    }
+    issues
+}
+
+/// Validate one offline content-addressed artifact. The only accepted URI form
+/// is artifact://sha256/<lowercase-hex-digest>, stored at
+/// artifacts/sha256/<digest> beneath the bundle root. Symlinks are refused.
+fn verify_bundle_artifact_reference(
+    bundle_root: &Path,
+    artifact: &Value,
+) -> Result<(), String> {
+    let artifact_id = artifact
+        .get("artifact_id")
+        .and_then(Value::as_str)
+        .unwrap_or("<unknown-artifact>");
+    let uri = artifact
+        .get("uri")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{artifact_id}: artifact URI is missing"))?;
+    let digest = artifact
+        .pointer("/content_digest/value")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{artifact_id}: artifact content digest is missing"))?;
+    let algorithm = artifact
+        .pointer("/content_digest/algorithm")
+        .and_then(Value::as_str)
+        .ok_or_else(|| format!("{artifact_id}: artifact digest algorithm is missing"))?;
+    if algorithm != "sha-256" {
+        return Err(format!(
+            "{artifact_id}: unsupported artifact digest algorithm '{algorithm}'"
+        ));
+    }
+    if digest.len() != 64
+        || !digest.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(format!("{artifact_id}: artifact digest is not lowercase SHA-256 hex"));
+    }
+    let expected_uri = format!("artifact://sha256/{digest}");
+    if uri != expected_uri {
+        return Err(format!(
+            "{artifact_id}: offline artifact URI must exactly equal '{expected_uri}'"
+        ));
+    }
+    let expected_size = artifact
+        .get("size_bytes")
+        .and_then(Value::as_u64)
+        .ok_or_else(|| format!("{artifact_id}: artifact size_bytes is missing or invalid"))?;
+
+    let artifacts_dir = bundle_root.join("artifacts");
+    let digest_dir = artifacts_dir.join("sha256");
+    for directory in [&artifacts_dir, &digest_dir] {
+        let metadata = std::fs::symlink_metadata(directory).map_err(|error| {
+            format!(
+                "{artifact_id}: artifact store directory '{}' is unavailable: {error}",
+                directory.display()
+            )
+        })?;
+        if metadata.file_type().is_symlink() || !metadata.is_dir() {
+            return Err(format!(
+                "{artifact_id}: artifact store path '{}' must be a real directory, not a symlink",
+                directory.display()
+            ));
+        }
+    }
+
+    let artifact_path = digest_dir.join(digest);
+    let metadata = std::fs::symlink_metadata(&artifact_path).map_err(|error| {
+        format!(
+            "{artifact_id}: content-addressed artifact '{}' is unavailable: {error}",
+            artifact_path.display()
+        )
+    })?;
+    if metadata.file_type().is_symlink() || !metadata.is_file() {
+        return Err(format!(
+            "{artifact_id}: content-addressed artifact must be a regular file, not a symlink"
+        ));
+    }
+    let canonical_path = artifact_path
+        .canonicalize()
+        .map_err(|error| format!("{artifact_id}: resolve artifact path: {error}"))?;
+    if !canonical_path.starts_with(bundle_root) {
+        return Err(format!("{artifact_id}: artifact path escapes the bundle root"));
+    }
+
+    let bytes = fs::read(&canonical_path)
+        .map_err(|error| format!("{artifact_id}: read artifact bytes: {error}"))?;
+    if bytes.len() as u64 != expected_size {
+        return Err(format!(
+            "{artifact_id}: artifact size mismatch (expected {expected_size}, got {})",
+            bytes.len()
+        ));
+    }
+    let actual_digest = sha256_hex(&bytes);
+    if actual_digest != digest {
+        return Err(format!(
+            "{artifact_id}: artifact bytes SHA-256 mismatch (expected {digest}, got {actual_digest})"
+        ));
+    }
+    Ok(())
 }
 
 pub fn audit_record_bundle(
@@ -465,9 +612,11 @@ pub fn audit_record_bundle(
         record_count: records.len(),
         individually_valid_count,
         dependency_issue_count,
+        artifact_issue_count: 0,
         all_passed,
         records: record_reports,
         dependency_issues,
+        artifact_issues: Vec::new(),
     }
 }
 
@@ -891,6 +1040,59 @@ mod tests {
         let digest = canonical_payload_sha256(&provisional).expect("compute payload digest");
         record["integrity"]["payload_digest"]["value"] = Value::String(digest);
         serde_json::to_string(&record).expect("serialize final record")
+    }
+
+    #[test]
+    fn content_addressed_artifact_store_detects_tampering() {
+        use std::time::{SystemTime, UNIX_EPOCH};
+
+        let nonce = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .expect("system clock after epoch")
+            .as_nanos();
+        let root = std::env::temp_dir().join(format!(
+            "aero-commons-artifact-test-{}-{nonce}",
+            std::process::id()
+        ));
+        let artifact_dir = root.join("artifacts/sha256");
+        fs::create_dir_all(&artifact_dir).expect("create artifact directories");
+
+        let bytes = b"synthetic calibrated-measurement artifact\n";
+        let digest = sha256_hex(bytes);
+        let artifact_path = artifact_dir.join(&digest);
+        fs::write(&artifact_path, bytes).expect("write content-addressed artifact");
+        let artifact = serde_json::json!({
+            "artifact_id": "synthetic-measurement-artifact",
+            "media_type": "application/octet-stream",
+            "uri": format!("artifact://sha256/{digest}"),
+            "content_digest": { "algorithm": "sha-256", "value": digest },
+            "size_bytes": bytes.len()
+        });
+        assert!(verify_bundle_artifact_reference(&root, &artifact).is_ok());
+
+        fs::write(&artifact_path, b"tampered bytes").expect("mutate artifact");
+        let error = verify_bundle_artifact_reference(&root, &artifact)
+            .expect_err("tampering must not pass");
+        assert!(error.contains("size mismatch") || error.contains("SHA-256 mismatch"));
+
+        let _ = fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn content_addressed_artifact_store_rejects_uri_escape() {
+        let artifact = serde_json::json!({
+            "artifact_id": "unsafe-artifact",
+            "uri": "artifact://sha256/../../outside",
+            "content_digest": {
+                "algorithm": "sha-256",
+                "value": "a".repeat(64)
+            },
+            "size_bytes": 0
+        });
+        let root = std::env::temp_dir();
+        let error = verify_bundle_artifact_reference(&root, &artifact)
+            .expect_err("non-content-addressed URI must not pass");
+        assert!(error.contains("offline artifact URI must exactly equal"));
     }
 
     #[test]
