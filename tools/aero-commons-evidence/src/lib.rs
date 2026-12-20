@@ -30,7 +30,7 @@ pub struct FixtureReport {
 #[derive(Debug, Clone, Serialize)]
 pub struct AuditReport {
     pub schema_dialect: String,
-    pub schema_input_canonical_sha256: String,
+    pub schema_canonical_sha256: String,
     pub fixture_count: usize,
     pub passed_count: usize,
     pub all_passed: bool,
@@ -642,7 +642,7 @@ pub fn audit_fixture_directory(
     let schema_text = fs::read_to_string(schema_path)
         .map_err(|error| format!("read schema {}: {error}", schema_path.display()))?;
     let validator = compile_schema(&schema_text)?;
-    let schema_input_canonical_sha256 = canonical_json_sha256(&schema_text)?;
+    let schema_canonical_sha256 = canonical_json_sha256(&schema_text)?;
 
     let mut paths = Vec::<PathBuf>::new();
     for entry in fs::read_dir(fixture_directory).map_err(|error| {
@@ -684,7 +684,7 @@ pub fn audit_fixture_directory(
     let passed_count = fixtures.iter().filter(|fixture| fixture.passed).count();
     Ok(AuditReport {
         schema_dialect: DIALECT.to_owned(),
-        schema_input_canonical_sha256,
+        schema_canonical_sha256,
         fixture_count: fixtures.len(),
         passed_count,
         all_passed: passed_count == fixtures.len(),
