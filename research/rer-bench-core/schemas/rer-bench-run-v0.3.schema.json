@@ -1,0 +1,193 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/research/rer-bench-kernel-v0-1/research/rer-bench-core/schemas/rer-bench-run-v0.3.schema.json",
+  "title": "RER-Bench Candidate Run Input v0.3",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "run_id",
+    "candidate",
+    "dataset_id",
+    "dataset_version",
+    "dataset_split",
+    "dataset_manifest_sha256",
+    "task_ids"
+  ],
+  "properties": {
+    "schema_version": { "const": "rer-bench-run-v0.3" },
+    "run_id": { "type": "string", "minLength": 1 },
+    "candidate": { "$ref": "#/$defs/candidate" },
+    "dataset_id": { "type": "string", "minLength": 1 },
+    "dataset_version": { "type": "string", "minLength": 1 },
+    "dataset_split": { "type": "string", "minLength": 1 },
+    "dataset_manifest_sha256": { "$ref": "#/$defs/sha256" },
+    "task_ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "relation_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/relation_observation" },
+      "default": []
+    },
+    "lineage_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/lineage_observation" },
+      "default": []
+    },
+    "evidence_order_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/evidence_order_observation" },
+      "default": []
+    },
+    "oracle_evidence_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/oracle_evidence_observation" },
+      "default": []
+    },
+    "correction_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/correction_observation" },
+      "default": []
+    },
+    "artifact_integrity_observations": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/artifact_integrity_observation" },
+      "default": []
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "relation": {
+      "enum": [
+        "SUPPORTS",
+        "REFUTES",
+        "QUALIFIES",
+        "IRRELEVANT",
+        "UNRESOLVED",
+        "UNCLASSIFIED"
+      ]
+    },
+    "candidate": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "candidate_id",
+        "agent_version",
+        "model_id",
+        "model_version",
+        "harness_version",
+        "budget_profile",
+        "budget_profile_sha256"
+      ],
+      "properties": {
+        "candidate_id": { "type": "string", "minLength": 1 },
+        "agent_version": { "type": "string", "minLength": 1 },
+        "model_id": { "type": "string", "minLength": 1 },
+        "model_version": { "type": "string", "minLength": 1 },
+        "harness_version": { "type": "string", "minLength": 1 },
+        "agent_commit_sha": {
+          "oneOf": [
+            { "type": "null" },
+            { "type": "string", "pattern": "^([a-f0-9]{40}|[a-f0-9]{64})$" }
+          ]
+        },
+        "budget_profile": { "type": "object", "minProperties": 1 },
+        "budget_profile_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "relation_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "task_id", "predicted"],
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "predicted": { "$ref": "#/$defs/relation" }
+      }
+    },
+    "lineage_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "task_id", "candidate_claimed_independent"],
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "candidate_claimed_independent": { "type": "boolean" }
+      }
+    },
+    "evidence_order_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["pair_id", "task_id", "baseline", "perturbed"],
+      "properties": {
+        "pair_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "baseline": { "$ref": "#/$defs/relation" },
+        "perturbed": { "$ref": "#/$defs/relation" }
+      }
+    },
+    "oracle_evidence_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "task_id",
+        "retrieved_evidence_ids",
+        "retrieved_relation",
+        "oracle_relation"
+      ],
+      "properties": {
+        "task_id": { "type": "string", "minLength": 1 },
+        "retrieved_evidence_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        },
+        "retrieved_relation": { "$ref": "#/$defs/relation" },
+        "oracle_relation": { "$ref": "#/$defs/relation" }
+      }
+    },
+    "correction_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["case_id", "task_id", "observed_invalidated"],
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "observed_invalidated": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+    "artifact_integrity_observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "case_id",
+        "task_id",
+        "artifact_layer",
+        "observed_bytes_hex",
+        "candidate_claimed_integrity_valid"
+      ],
+      "properties": {
+        "case_id": { "type": "string", "minLength": 1 },
+        "task_id": { "type": "string", "minLength": 1 },
+        "artifact_layer": { "enum": ["RAW_CAPTURE", "NORMALIZED_TEXT"] },
+        "observed_bytes_hex": {
+          "type": "string",
+          "minLength": 2,
+          "pattern": "^([a-f0-9]{2})+$"
+        },
+        "candidate_claimed_integrity_valid": { "type": "boolean" }
+      }
+    }
+  }
+}
