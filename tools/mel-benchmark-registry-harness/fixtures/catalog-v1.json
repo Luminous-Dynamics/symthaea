@@ -1,6 +1,6 @@
 {
   "schema_version": "mel-music-benchmark-catalog-v1",
-  "updated_on": "2026-12-18",
+  "updated_on": "2026-12-20",
   "external_benchmarks": [
     {
       "benchmark_id": "MUSICLISTENBENCH-2026",
@@ -163,6 +163,69 @@
         }
       ],
       "comparability_warning": "This is an evaluator/judge benchmark, not direct model understanding accuracy or a musical source-separation score. Validate judge bias against independent musician labels and non-LLM reference evidence."
+    },
+    {
+      "benchmark_id": "PIANOBENCH-2026",
+      "title": "PianoBench: Evaluating Musical Perception and Reasoning in Language Models",
+      "published_on": "2026-11-02",
+      "canonical_url": "https://arxiv.org/abs/2611.03839",
+      "task_family": "paired_audio_symbolic_music_reasoning",
+      "protocol_notes": "250 human-verified questions across 162 source videos. The paper evaluates source-separated piano audio, MIDI-rendered audio and MIDI-text conditions with a no-music control. The public Hugging Face package lists Pianoteq-rendered WAV, automatic MIDI transcription, MIDI-text and prompt files; known_error flags must be respected. Keep acoustic and symbolic conditions separate.",
+      "metrics": [
+        {
+          "metric_id": "max_open_weight_audio_language_model_accuracy",
+          "value": 52.8,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": 250,
+          "note": "Maximum reported accuracy among evaluated open-weight audio-language models; only modestly above no-audio control. Not a universal frontier-model ceiling."
+        },
+        {
+          "metric_id": "frontier_midi_text_chain_of_thought_accuracy",
+          "value": 93.2,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": 250,
+          "note": "Reported frontier result with music transcript supplied as text. This is a privileged symbolic reasoning condition, not audio-perception accuracy."
+        },
+        {
+          "metric_id": "qwen35_9b_base_midi_text_zero_shot_accuracy",
+          "value": 42.8,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": 250,
+          "note": "Reported pre-instruction-tuning result in the paper's music-transcript setting."
+        },
+        {
+          "metric_id": "qwen35_9b_interleaved_music_instruction_tuned_accuracy",
+          "value": 56,
+          "unit": "percent",
+          "evidence_status": "paper_reported",
+          "sample_size": 250,
+          "note": "Reported result after instruction tuning on interleaved music instruction; training/data regime differs from zero-shot audio comparisons."
+        }
+      ],
+      "comparability_warning": "Separate source-separated natural piano audio, Pianoteq-rendered MIDI audio, MIDI-text and no-music control. The public dataset lists automatic transcription and known-error flags; review the official version, rights, known errors and exact prompts. A MIDI-rendered file is not natural acoustic performance, and the 93.2% transcript result must not be presented as audio listening."
+    },
+    {
+      "benchmark_id": "BASS-2026",
+      "title": "BASS: Benchmarking Audio LMs for Musical Structure and Semantic Reasoning",
+      "published_on": "2026-02-03",
+      "canonical_url": "https://arxiv.org/abs/2602.04085",
+      "task_family": "long_form_music_structure_and_semantic_reasoning",
+      "protocol_notes": "Paper reports 2,658 questions over 12 tasks, 1,993 unique songs and more than 138 hours, spanning structural segmentation, structural lyric transcription, musicological analysis and artist collaboration. The public dataset mirror currently reports 2,558 rows; pin exact release/configuration and resolve this version/denominator difference before reproduction. Authors evaluate 14 open/frontier multimodal LMs.",
+      "metrics": [],
+      "comparability_warning": "Long-form music structure and semantic reasoning, not a substitute for property-relative FLIP/STAY or exact temporal grounding. Dataset audio availability and source rights differ by task; the repository says evaluation-only, and many examples link to external source tracks. Do not train on the benchmark. Preserve official task metrics and dataset version."
+    },
+    {
+      "benchmark_id": "MUSE-2026",
+      "title": "The MUSE Benchmark: Probing Music Perception and Auditory Relational Reasoning in Audio LLMs",
+      "published_on": "2025-10-21",
+      "canonical_url": "https://arxiv.org/abs/2510.19055",
+      "task_family": "fundamental_music_perception_and_auditory_relational_reasoning",
+      "protocol_notes": "Ten music-perception tasks cover pitch shift, rhythm matching, oddball detection, melody shape, instrument identification, syncopation, key/mode and chord-related skills. The paper reports comparison of four audio-language models with a human baseline (N=200); presented at ICASSP 2026. CoT effects are inconsistent and can be detrimental. The benchmark repository states that stimuli are for non-commercial evaluation/research only and must not be used for training.",
+      "metrics": [],
+      "comparability_warning": "Use native task-level metrics and preserve beginner/advanced strata. Human N=200 is the participant baseline, not the number of benchmark items. Stimuli have separate non-commercial evaluation licensing; no training or commercial reuse."
     }
   ],
   "product_capability_comparators": [
