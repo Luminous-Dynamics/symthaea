@@ -22,7 +22,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let config = F6FreshChallengeConfig {
         batch_id: "symthaea-f6-cohort-v0-1".to_owned(),
         generator_source_revision: F6_ENVIRONMENT_REVISION.to_owned(),
-        task_count: 12,
+        task_count: 6,
         minimum_action_budget: 3,
         maximum_action_budget: 5,
     };
