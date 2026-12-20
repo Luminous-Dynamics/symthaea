@@ -1,0 +1,19 @@
+{
+  "schema_version":"mel-music-benchmark-run-v1",
+  "run_id":"internal-synthetic-run-001",
+  "profile_sha256":"dbe2508b7af8e30171db43b3af099ecaa080bfe5ccdfd7491fd777ebf17b3ae2",
+  "benchmark_id":"MEL-REGISTRY-SYNTHETIC-REFERENCE",
+  "benchmark_version":"1.0.0",
+  "split_id":"development",
+  "split_sha256":"1111111111111111111111111111111111111111111111111111111111111111",
+  "scorer_sha256":"3333333333333333333333333333333333333333333333333333333333333333",
+  "preprocessing_sha256":"5555555555555555555555555555555555555555555555555555555555555555",
+  "prompt_policy_sha256":"6666666666666666666666666666666666666666666666666666666666666666",
+  "retry_policy_sha256":"7777777777777777777777777777777777777777777777777777777777777777",
+  "model":{"provider_class":"local_fixture","model_id":"synthetic-known-answer","model_version":"1.0.0","adapter_sha256":"8888888888888888888888888888888888888888888888888888888888888888","configuration_sha256":"9999999999999999999999999999999999999999999999999999999999999999"},
+  "actual_resources":{"model_calls":1,"tool_calls":0,"retry_calls":0,"input_audio_ms":12000,"output_tokens":128,"wall_time_ms":4200},
+  "status":"completed",
+  "output_artifact_sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "score_artifact_sha256":"bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "failure_code":null
+}
