@@ -492,7 +492,6 @@ mod tests {
         );
     }
 
-
     #[test]
     fn consumed_key_cannot_be_recollected_by_revisiting_its_tile() {
         let mut game = PrerequisiteGame::new(fixture());
@@ -547,7 +546,10 @@ mod tests {
             Position::new(3, 0),
             8,
         );
-        assert_eq!(duplicate_key_ids, Err(PrerequisiteSpecError::DuplicateKeyId));
+        assert_eq!(
+            duplicate_key_ids,
+            Err(PrerequisiteSpecError::DuplicateKeyId)
+        );
 
         let unknown_key = PrerequisiteSpec::new(
             3,
