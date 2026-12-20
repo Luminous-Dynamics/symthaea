@@ -1,6 +1,6 @@
 # GameBench F6 Paired Intervention Pilot v0.1
 
-**Status:** executable deterministic pilot harness; exact-head qualification pending.  
+**Status:** executable deterministic pilot harness; exact-head Rust 1.96 formatting, 11 tests, strict Clippy and 192-episode execution passed on source commit `5dcd4462dacd3ad52930b1d2d362a2f662b48bbe`.  
 **Date:** 2026-12-20  
 **Owner:** #14655  
 **Dependency stack:** #14138 → #14259 → #14647
@@ -30,10 +30,11 @@ Candidate policy selection receives no SwitchEffect, hidden world label, evaluat
 - Each accepted switch event uses the shared F6 adapter and actual runner invocation ID.
 - No-probe and random failures remain in all denominators.
 - The CSV example prints evaluator-side hidden-rule labels separately from candidate policy output.
+- Exact execution artifacts are committed under `results/`: 192 episode rows, six aggregate rows, and a JSON run manifest containing the source commit, run/job IDs, toolchain, seeds, arms and claim limitations.
 
 ## Metrics
 
-The harness reports terminal success, intervention rate, accepted-receipt rate conditional on intervention, actual intervention cost, actions used, and forecast multiclass Brier score. Brier scores average over intervention episodes only; missing forecasts are not imputed as zero. A calibrated uniform forecast over the two equally represented outcomes scores 0.5. The overconfident negative control is expected to succeed while scoring approximately 0.9802 mean Brier, illustrating that task success is not forecast calibration.
+The harness reports terminal success, intervention rate, accepted-receipt rate conditional on intervention, actual intervention cost, actions used, and forecast multiclass Brier score. Brier scores average over intervention episodes only; missing forecasts are not imputed as zero. A calibrated uniform forecast over the two equally represented outcomes scored 0.5. The overconfident negative control succeeded on all 32 episodes while scoring 0.9802 mean Brier, illustrating that task success is not forecast calibration.
 
 ## Run
 
@@ -47,6 +48,27 @@ cargo run --manifest-path research/symthaea-gamebench-f6-paired-pilot-v0-1/Cargo
 ```
 
 The exact-head workflow runs all four commands. The CSV stream goes to stdout; aggregate rows go to stderr.
+
+## Exact-head execution receipt
+
+Run [50657272193](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50657272193), job `156311900967`, on source commit `5dcd4462dacd3ad52930b1d2d362a2f662b48bbe` passed:
+- Rust 1.96.0 formatting;
+- **11 tests passed, 0 failed**;
+- strict Clippy with `-D warnings`;
+- the actual `paired_f6_pilot` executable.
+
+Measured aggregates (32 episodes per arm):
+
+| Arm | Successes | Interventions | Accepted receipts | Mean actions | Mean Brier |
+|---|---:|---:|---:|---:|---:|
+| no-probe-north | 0/32 | 0 | 0 | 8.0 | — |
+| no-probe-east | 0/32 | 0 | 0 | 8.0 | — |
+| seeded-random-probe | 16/32 | 16 | 16 | 5.5 | 0.5000 |
+| entropy-greedy | 32/32 | 32 | 32 | 3.0 | 0.5000 |
+| decision-sensitive | 32/32 | 32 | 32 | 3.0 | 0.5000 |
+| overconfident-north | 32/32 | 32 | 32 | 3.0 | 0.9802 |
+
+The output files in `results/` preserve raw per-episode records, aggregates and provenance. This run used fixed candidate seeds 0–15 and both hidden F6 rules, for 192 episodes total.
 
 ## Claim ceiling
 
