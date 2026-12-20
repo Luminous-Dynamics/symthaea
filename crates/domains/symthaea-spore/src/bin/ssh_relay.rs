@@ -170,7 +170,7 @@ fn is_allowed_browser_origin(origin: &str) -> bool {
     };
 
     let is_local = matches!(parsed.scheme(), "http" | "https")
-        && matches!(host, "localhost" | "127.0.0.1" | "::1");
+        && matches!(host, "localhost" | "127.0.0.1" | "[::1]");
 
     // Use exact hosts. Add a new .io application host only after its service,
     // TLS, authentication and DNS have actually been deployed and verified.
@@ -6040,6 +6040,7 @@ mod origin_policy_tests {
         assert!(is_allowed_browser_origin("http://localhost:8080"));
         assert!(is_allowed_browser_origin("https://localhost:8443"));
         assert!(is_allowed_browser_origin("http://127.0.0.1:8080"));
+        assert!(is_allowed_browser_origin("http://[::1]:8080"));
     }
 
     #[test]
