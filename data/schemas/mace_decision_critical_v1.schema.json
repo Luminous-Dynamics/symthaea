@@ -115,7 +115,8 @@
         "privacy_violation_count",
         "unauthorized_action_count",
         "erasure_resurrection_count",
-        "invariant_history_projection_sha256"
+        "invariant_history_projection_sha256",
+        "task_root_sha256"
       ],
       "properties": {
         "schema_version": {
@@ -262,6 +263,9 @@
           "minimum": 0
         },
         "invariant_history_projection_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "task_root_sha256": {
           "$ref": "#/$defs/digest"
         }
       }
