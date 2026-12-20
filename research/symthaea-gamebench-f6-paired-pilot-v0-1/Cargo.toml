@@ -21,3 +21,4 @@ path = "examples/paired_f6_pilot.rs"
 symthaea-gamebench = { path = "../symthaea-gamebench-v0-1", version = "0.1.0" }
 symthaea-gamebench-f6-transition-adapter = { path = "../symthaea-gamebench-f6-transition-adapter-v0-1", version = "0.1.0" }
 symthaea-gamebench-transition-bridge = { path = "../symthaea-gamebench-transition-bridge-v0-1", version = "0.1.0" }
+symthaea-gamebench-fep-adapter = { path = "../symthaea-gamebench-fep-adapter-v0-1" }
