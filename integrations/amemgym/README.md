@@ -65,6 +65,21 @@ The pinned simulator's follow-up generator deliberately forbids disclosure of tr
 
 The pinned `overall.py` substitutes a random choice when candidate JSON parsing fails and logs `json_error` internally, while the top-level metric file omits the error rate. Preserve the official score path for exact reproduction, but separately report malformed output count/rate; never treat a random fallback as a valid candidate answer in MACE-specific validity analysis.
 
+## Local Ollama transcript runtime
+
+The stacked Rust sidecar PR adds an experimental executable named `mace-amemgym-ollama-sidecar`. It uses Symthaea's existing `OllamaBackend` and SQLite-backed `ConversationMemory` APIs. Build it from the repository root with:
+
+```bash
+cargo build --manifest-path integrations/amemgym/sidecar-rs/Cargo.toml --bin mace-amemgym-ollama-sidecar
+export SYMTHAEA_OLLAMA_URL=http://127.0.0.1:11434
+```
+
+The AMemGym agent factory passes its output directory to the Python shim, which exports that directory as `MACE_AMEMGYM_STATE_ROOT`. The Rust runtime then constrains persisted state beneath that root.
+
+**Important trust boundary:** this is a transcript-memory baseline, not the MACE verified-evidence ledger. Retrieved transcript snippets are prominently marked unverified and treated as quoted data. They cannot establish source authority, validity, permission or provenance, and this runtime has no external tool/side-effect interface. The token-usage object explicitly marks token counts unavailable because Symthaea's current `LLMBackend` returns generated text without provider usage telemetry. Do not compare its raw cost figures with providers that expose token accounting unless the missing telemetry is independently measured.
+
+The verified evidence ingress, current-use revalidation and exact-context evidence link remain separate capabilities. This runtime does not convert conversation history into verified evidence and does not claim full MACE integration.
+
 ## Run adapter tests
 
 ```bash
