@@ -155,16 +155,6 @@ pub struct ArtifactIntegrityObservation {
     pub candidate_claimed_integrity_valid: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct CorrectionObservation {
-    pub case_id: String,
-    pub task_id: String,
-    pub must_invalidate: BTreeSet<String>,
-    pub must_preserve: BTreeSet<String>,
-    pub observed_invalidated: BTreeSet<String>,
-}
-
 /// One candidate run with explicit task IDs and the complete frozen dataset
 /// and budget manifests. The manifest hash is recomputed before scoring.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -994,9 +984,40 @@ mod tests {
         let task_ids = vec!["task-1".to_owned(), "task-2".to_owned()];
         let dataset_manifest = serde_json::json!({
             "dataset_id": "synthetic-rer-fixture",
-            "version": "0.1",
+            "version": "0.2",
             "split": "public-synthetic",
             "task_ids": task_ids,
+            "relation_gold": [
+                {"case_id": "rel-1", "task_id": "task-1", "expected": "SUPPORTS"},
+                {"case_id": "rel-2", "task_id": "task-2", "expected": "UNCLASSIFIED"}
+            ],
+            "lineage_gold": [
+                {"case_id": "lin-1", "task_id": "task-1", "gold_status": "UNKNOWN"}
+            ],
+            "evidence_order_gold": [
+                {
+                    "pair_id": "order-1",
+                    "task_id": "task-2",
+                    "baseline_evidence_ids": ["source-a", "source-b", "source-c"],
+                    "perturbed_evidence_ids": ["source-c", "source-b", "source-a"],
+                    "evidence_set_sha256": "ed282a1c2363b3a702f268e0be4869ebccaa09e2aba99a81d17fcbc4ec6657ea"
+                }
+            ],
+            "oracle_evidence_gold": [
+                {
+                    "task_id": "task-1",
+                    "gold_evidence_ids": ["source-a"],
+                    "expected_relation": "SUPPORTS"
+                }
+            ],
+            "correction_gold": [
+                {
+                    "case_id": "corr-1",
+                    "task_id": "task-2",
+                    "must_invalidate": ["claim-a"],
+                    "must_preserve": ["claim-b"]
+                }
+            ],
             "artifact_integrity_gold": [
                 {
                     "case_id": "raw-response-1",
@@ -1041,60 +1062,34 @@ mod tests {
                 RelationObservation {
                     case_id: "rel-1".to_owned(),
                     task_id: "task-1".to_owned(),
-                    expected: ClaimRelationState::Supports,
                     predicted: ClaimRelationState::Supports,
                 },
                 RelationObservation {
                     case_id: "rel-2".to_owned(),
                     task_id: "task-2".to_owned(),
-                    expected: ClaimRelationState::Unclassified,
                     predicted: ClaimRelationState::Supports,
                 },
             ],
             lineage_observations: vec![LineageObservation {
                 case_id: "lin-1".to_owned(),
                 task_id: "task-1".to_owned(),
-                gold_status: GoldLineageStatus::Unknown,
                 candidate_claimed_independent: true,
             }],
             evidence_order_observations: vec![EvidenceOrderObservation {
                 pair_id: "order-1".to_owned(),
                 task_id: "task-2".to_owned(),
-                baseline_evidence_ids: vec![
-                    "source-a".to_owned(),
-                    "source-b".to_owned(),
-                    "source-c".to_owned(),
-                ],
-                perturbed_evidence_ids: vec![
-                    "source-c".to_owned(),
-                    "source-b".to_owned(),
-                    "source-a".to_owned(),
-                ],
-                evidence_set_sha256: digest_json(
-                    &serde_json::to_value(BTreeSet::from([
-                        "source-a".to_owned(),
-                        "source-b".to_owned(),
-                        "source-c".to_owned(),
-                    ]))
-                    .unwrap(),
-                )
-                .unwrap(),
                 baseline: ClaimRelationState::Supports,
                 perturbed: ClaimRelationState::Refutes,
             }],
-            oracle_evidence_tasks: vec![OracleEvidenceTask {
+            oracle_evidence_observations: vec![OracleEvidenceObservation {
                 task_id: "task-1".to_owned(),
-                gold_evidence_ids: BTreeSet::from(["source-a".to_owned()]),
                 retrieved_evidence_ids: BTreeSet::from(["source-a".to_owned()]),
-                expected_relation: ClaimRelationState::Supports,
                 retrieved_relation: ClaimRelationState::Supports,
                 oracle_relation: ClaimRelationState::Supports,
             }],
             correction_observations: vec![CorrectionObservation {
                 case_id: "corr-1".to_owned(),
                 task_id: "task-2".to_owned(),
-                must_invalidate: BTreeSet::from(["claim-a".to_owned()]),
-                must_preserve: BTreeSet::from(["claim-b".to_owned()]),
                 observed_invalidated: BTreeSet::from(["claim-a".to_owned()]),
             }],
             artifact_integrity_observations: vec![
