@@ -1125,6 +1125,7 @@ mod tests {
     fn tied_optima_are_intersected_as_sets() {
         let mut manifest = manifest(false);
         manifest.worlds[0].loss_by_action.insert("east".into(), 0.0);
+        manifest.worlds[1].loss_by_action.insert("east".into(), 0.0);
         let score = score_candidate_claim(
             &manifest,
             &ids(&["world-north", "world-east"]),
