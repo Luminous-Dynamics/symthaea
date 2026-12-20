@@ -18,7 +18,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
 - Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES, duplicate-pair rejection, and post-deserialization counter validation.
 - Correction/retraction invalidation precision, recall, unexpected invalidations, preservation rate, and exact-impact status.
-- Source-independence precision/recall and false-independence rate over sealed lineage cases; unknown/shared-origin negatives remain hard controls.
+- Source-independence precision/recall and false-independence rate for gold-known pairs, plus a separate unknown-lineage promotion rate; UNKNOWN is never forced into the dependent gold class.
 - Paired cost per independently verified correct decision, with a 25% reduction gate that requires identical explicit task-ID sets and task-level non-regression: the candidate must retain every baseline task independently verified correct.
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
