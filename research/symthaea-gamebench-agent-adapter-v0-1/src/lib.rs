@@ -240,10 +240,12 @@ impl SymthaeaF6Candidate {
                     SymthaeaActionReadoutSource::CognitiveExploreHint,
                 );
             }
-            // A conservative no-probe choice sacrifices access to the switch
-            // at this fixed position. It is not silently repaired by the runner.
+            // A blocked North attempt costs an action but keeps the candidate
+            // on the switch tile, allowing a later cognitive cycle to reconsider.
+            // The all-signals-off ablation therefore matches the no-experiment
+            // baseline's action trace rather than silently losing switch access.
             return (
-                HiddenAction::Move(Action::West),
+                HiddenAction::Move(Action::North),
                 SymthaeaActionReadoutSource::CognitiveConservativeNoProbe,
             );
         }
