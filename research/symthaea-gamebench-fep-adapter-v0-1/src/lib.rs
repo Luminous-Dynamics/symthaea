@@ -285,12 +285,14 @@ impl InteractiveCandidate<Observation, Action> for FepNavigationCandidate {
 }
 
 fn build_agent(width: u16, height: u16, seed: u64) -> ActiveInferenceAgent {
-    let mut config = ActiveInferenceAgentConfig::default();
-    config.state_dim = 2;
-    config.obs_dim = 2;
-    config.num_actions = ACTION_COUNT;
-    config.inference_iterations = 5;
-    config.planning_horizon = 1;
+    let config = ActiveInferenceAgentConfig {
+        state_dim: 2,
+        obs_dim: 2,
+        num_actions: ACTION_COUNT,
+        inference_iterations: 5,
+        planning_horizon: 1,
+        ..ActiveInferenceAgentConfig::default()
+    };
 
     let mut agent = ActiveInferenceAgent::new(config);
 
