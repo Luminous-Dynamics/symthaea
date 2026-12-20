@@ -448,7 +448,7 @@ mod tests {
     #[test]
     fn locked_door_without_key_blocks_movement() {
         let spec = PrerequisiteSpec::new(
-            3,
+            4,
             1,
             Vec::new(),
             vec![KeySpec {
