@@ -9,6 +9,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TRANSFER_ROOT = REPO_ROOT / "research" / "mel-hear-025-transfer-bench"
 sys.path.insert(0, str(TRANSFER_ROOT))
+sys.path.insert(0, str(REPO_ROOT / "research" / "mel-hear-032-stem-edit-transfer"))
 
 from generate import generate
 from stem_edit_transfer import (
@@ -23,6 +24,11 @@ from stem_edit_transfer import (
 
 
 def reseal(sidecar: dict) -> dict:
+    if "edit_operation" in sidecar and "protected_roles" in sidecar:
+        sidecar["edit_request_sha256"] = sha256_bytes(canonical_json({
+            "edit_operation": sidecar["edit_operation"],
+            "protected_roles": sidecar["protected_roles"],
+        }))
     sidecar["contract_sha256"] = sha256_bytes(
         canonical_json({key: value for key, value in sidecar.items() if key != "contract_sha256"})
     )
@@ -88,6 +94,7 @@ class MelHear032Tests(unittest.TestCase):
 
     def test_wrong_target_role_rejects_and_marks_actual_target_as_protected(self) -> None:
         self.sidecar["edit_operation"]["target_role"] = "drums"
+        self.sidecar["edit_operation"]["interval_samples"] = [3200, 9600]
         self.sidecar["protected_roles"] = [
             role for role in self.sidecar["expected_target_roles"] if role != "drums"
         ]
@@ -128,7 +135,7 @@ class MelHear032Tests(unittest.TestCase):
         )
 
     def test_wrong_edit_interval_rejects(self) -> None:
-        self.sidecar["edit_operation"]["interval_samples"] = [7000, 8500]
+        self.sidecar["edit_operation"]["interval_samples"] = [9000, 12200]
         reseal(self.sidecar)
         report = audit_sidecar(self.sidecar, self.root)
         self.assertEqual(report["decision"], "REJECT")
