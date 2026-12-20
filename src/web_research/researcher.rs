@@ -2194,9 +2194,7 @@ mod tests {
         wrong_receipt.attempt_id = "different-attempt".to_string();
         assert_eq!(
             source_a.validate_against_receipt(&wrong_receipt),
-            Err(
-                super::types::SourceExtractionValidationError::ReceiptIdentityMismatch
-            )
+            Err(super::types::SourceExtractionValidationError::ReceiptIdentityMismatch)
         );
 
         let mut missing_raw_digest = receipt_a.clone();
@@ -2205,9 +2203,7 @@ mod tests {
         record_without_raw_digest.raw_response_sha256 = None;
         assert_eq!(
             record_without_raw_digest.validate_against_receipt(&missing_raw_digest),
-            Err(
-                super::types::SourceExtractionValidationError::MissingOrMalformedRawResponseDigest
-            )
+            Err(super::types::SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)
         );
 
         let mut changed_body = source_a.clone();
