@@ -431,7 +431,7 @@ accessible from any origin.
 .layer(CorsLayer::permissive())
 // With restricted origins and add auth middleware:
 .layer(CorsLayer::new()
-    .allow_origin("https://luminousdynamics.org".parse::<HeaderValue>().unwrap())
+    .allow_origin("https://luminousdynamics.io".parse::<HeaderValue>().unwrap())
     .allow_methods([Method::GET, Method::POST])
     .allow_headers([CONTENT_TYPE, AUTHORIZATION]))
 .layer(middleware::from_fn(auth_middleware))
