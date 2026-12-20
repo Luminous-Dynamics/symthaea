@@ -75,11 +75,13 @@
   },
   "integrity": {
     "canonicalization": "RFC8785",
-    "envelope_digest": {
+    "signatures": [],
+    "payload_digest": {
       "algorithm": "sha-256",
       "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-    },
-    "signatures": []
+    }
   },
-  "extensions": { "unsafe_integer": 9007199254740992 }
+  "extensions": {
+    "unsafe_integer": 9007199254740992
+  }
 }
