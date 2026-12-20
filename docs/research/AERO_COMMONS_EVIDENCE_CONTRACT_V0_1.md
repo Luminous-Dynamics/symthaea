@@ -82,7 +82,7 @@ The following is the proposed common envelope. Domain-specific payload schemas a
     "claim_id": "urn:uuid:018f...",
     "statement": "The declared analysis completed for the stated model and operating point.",
     "status": "incomplete",
-    "claim_level": "simulation",
+    "claim_level": "software_in_loop",
     "applicability": {
       "geometry_digest": "sha256:...",
       "mass_configuration_digest": "sha256:...",
