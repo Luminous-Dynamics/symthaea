@@ -709,22 +709,32 @@ mod tests {
             height: 1,
             position: Position::new(0, 0),
             visible_cells: vec![
-                ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
-                ObservedCell { position: Position::new(1, 0), cell: Cell::Wall },
+                ObservedCell {
+                    position: Position::new(0, 0),
+                    cell: Cell::Floor,
+                },
+                ObservedCell {
+                    position: Position::new(1, 0),
+                    cell: Cell::Wall,
+                },
             ],
             remaining_actions: 5,
             scan_was_used_for_this_observation: false,
         };
-        memory
-            .remember(&wall_observation)
-            .expect("remember wall");
+        memory.remember(&wall_observation).expect("remember wall");
         let conflicting_observation = ExploreObservation {
             width: 3,
             height: 1,
             position: Position::new(0, 0),
             visible_cells: vec![
-                ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
-                ObservedCell { position: Position::new(1, 0), cell: Cell::Floor },
+                ObservedCell {
+                    position: Position::new(0, 0),
+                    cell: Cell::Floor,
+                },
+                ObservedCell {
+                    position: Position::new(1, 0),
+                    cell: Cell::Floor,
+                },
             ],
             remaining_actions: 4,
             scan_was_used_for_this_observation: false,
