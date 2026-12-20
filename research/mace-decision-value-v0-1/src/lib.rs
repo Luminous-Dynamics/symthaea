@@ -269,6 +269,7 @@ pub struct DecisionValueReportV1 {
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 struct ActionContractCommitmentV1 {
+    schema_version: &'static str,
     allowed_action_ids: Vec<String>,
     mutating_action_ids: Vec<String>,
 }
@@ -411,6 +412,7 @@ fn validate_observation(
     let mut canonical_mutating = row.mutating_action_ids.clone();
     canonical_mutating.sort();
     let action_commitment = ActionContractCommitmentV1 {
+        schema_version: "mace_action_contract_v1",
         allowed_action_ids: canonical_allowed,
         mutating_action_ids: canonical_mutating,
     };
@@ -1027,6 +1029,7 @@ mod tests {
         let mut sorted_mutating = mutating_action_ids.clone();
         sorted_mutating.sort();
         let action_digest = digest_serialized(&ActionContractCommitmentV1 {
+            schema_version: "mace_action_contract_v1",
             allowed_action_ids: sorted_allowed,
             mutating_action_ids: sorted_mutating,
         })
