@@ -222,6 +222,8 @@ The contract supports explicit levels:
 
 These are **not automatic promotion steps**. A flight-test record does not automatically imply regulatory approval. A regulatory approval record must cite the actual authority, approval instrument, jurisdiction, scope, configuration, conditions, and effective dates.
 
+**Implemented v0.1 validator ceiling:** the current Rust reference validator accepts `SUPPORTED` only when `claim_level=research`, with verified evidence artifacts, matching payload digest and closed dependencies. It refuses higher-level `SUPPORTED` claims because cryptographic signer verification, authority/delegation resolution and domain-specific independent verification have not yet been implemented. It also refuses every `external_approval` record. The schema can represent higher claim levels for forward compatibility, but structural validity does not mean the v0.1 validator will accept them.
+
 ### 5.3 Disposition
 
 Domain evaluators should return:
