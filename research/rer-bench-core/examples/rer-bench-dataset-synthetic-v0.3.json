@@ -1,0 +1,51 @@
+{
+  "dataset_id": "synthetic-rer-fixture",
+  "version": "0.3",
+  "split": "public-synthetic",
+  "task_ids": ["task-1", "task-2"],
+  "relation_gold": [
+    {"case_id": "rel-1", "task_id": "task-1", "expected": "SUPPORTS"},
+    {"case_id": "rel-2", "task_id": "task-2", "expected": "UNCLASSIFIED"}
+  ],
+  "lineage_gold": [
+    {"case_id": "lin-1", "task_id": "task-1", "gold_status": "UNKNOWN"}
+  ],
+  "evidence_order_gold": [
+    {
+      "pair_id": "order-1",
+      "task_id": "task-2",
+      "baseline_evidence_ids": ["source-a", "source-b", "source-c"],
+      "perturbed_evidence_ids": ["source-c", "source-b", "source-a"],
+      "evidence_set_sha256": "ed282a1c2363b3a702f268e0be4869ebccaa09e2aba99a81d17fcbc4ec6657ea"
+    }
+  ],
+  "oracle_evidence_gold": [
+    {
+      "task_id": "task-1",
+      "gold_evidence_ids": ["source-a"],
+      "expected_relation": "SUPPORTS"
+    }
+  ],
+  "correction_gold": [
+    {
+      "case_id": "corr-1",
+      "task_id": "task-2",
+      "must_invalidate": ["claim-a"],
+      "must_preserve": ["claim-b"]
+    }
+  ],
+  "artifact_integrity_gold": [
+    {
+      "case_id": "raw-response-1",
+      "task_id": "task-1",
+      "artifact_layer": "RAW_CAPTURE",
+      "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226"
+    },
+    {
+      "case_id": "normalized-text-1",
+      "task_id": "task-1",
+      "artifact_layer": "NORMALIZED_TEXT",
+      "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23"
+    }
+  ]
+}
