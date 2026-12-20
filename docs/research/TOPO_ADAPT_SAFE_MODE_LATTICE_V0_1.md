@@ -28,7 +28,7 @@ If a coordinate intersection is empty, there is no direct bridge. The compiler s
 
 ## Exact finite result
 
-The fixture's 27 candidate rectangles produce 19 robustly safe modes. The bridge graph is connected. Across all 342 ordered source/target pairs between distinct modes, 138 have direct bridges and 204 require at least one intermediate mode. The shortest-path diameter is 3 edges, with path-length distribution: 138 pairs at distance 1, 180 at distance 2, and 24 at distance 3.
+The fixture's 27 candidate rectangles produce 19 robustly safe modes. The bridge graph is connected. Across all 342 ordered source/target pairs between distinct modes, 138 have direct bridges and 204 require at least one intermediate mode. The shortest-path diameter is 3 edges, with path-length distribution: 138 pairs at distance 1, 180 at distance 2, and 24 at distance 3. Across all 342 compiled source/target routes, the compiler emits 570 bridge edges and 1,116 projection updates (558 narrowing, 558 expansion); no route needs more than 7 projection updates. The route update-count histogram is 1:60, 2:66, 3:60, 4:72, 5:54, 6:24, 7:6.
 
 The reference compiler exhaustively checks every partial narrowing and expansion rectangle for every ordered mode pair. An independent evaluation of the actual fixture checked 3,420 partial narrowing/expansion rectangles and found zero unsafe intermediate states. Its known-answer fixture pins the current KCRV model digest and asserts the full mode and path counts above.
 
