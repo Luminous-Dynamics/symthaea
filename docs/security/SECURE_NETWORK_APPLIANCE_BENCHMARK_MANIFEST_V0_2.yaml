@@ -383,7 +383,7 @@ hardware_candidate_profiles:
     component_attestation: host_and_nic_coverage_must_be_reported_separately
     source: selected_board_vendor_documents_and_physical_inspection_required
 
-run_identity:
+run_identity_v0_2_extensions:
   additional_required:
     - product_profile_id
     - benchmark_methodology_id_and_version
@@ -419,7 +419,7 @@ testbed_preflight:
     missing_feature_state: incomparable
     missing_required_raw_counters: not_exercised
 
-suite:
+additional_suite:
   - id: SEC-001
     name: concurrent_tcp_connection_capacity
     class: security_gateway
