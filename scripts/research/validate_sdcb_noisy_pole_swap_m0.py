@@ -219,6 +219,48 @@ def check_convex_mixture_overlap(control: dict[str, Any], alpha: Fraction) -> di
     }
 
 
+
+def check_minimum_sample_frontier(
+    frontier: list[dict[str, Any]], alpha: Fraction, target_power: Fraction
+) -> list[dict[str, Any]]:
+    verified = []
+    for row in frontier:
+        p0 = frac(row["p0"])
+        p1 = frac(row["p1"])
+        minimum_n = int(row["minimum_n"])
+        current = monotone_lrt(minimum_n, p0, p1, alpha)
+        previous = monotone_lrt(minimum_n - 1, p0, p1, alpha)
+        expected_current = frac(row["power_at_n"])
+        expected_previous = frac(row["power_at_n_minus_1"])
+        if current.size != alpha or current.power != expected_current:
+            raise AssertionError(f"frontier p1={p1}: current sample result mismatch")
+        if previous.size != alpha or previous.power != expected_previous:
+            raise AssertionError(f"frontier p1={p1}: n-1 result mismatch")
+        if current.power < target_power or previous.power >= target_power:
+            raise AssertionError(f"frontier p1={p1}: declared minimum n is not minimal")
+        # Verify every smaller positive n, not just n-1, to freeze the
+        # minimality claim independently of the monotonicity argument.
+        all_prior_below = True
+        for n in range(1, minimum_n):
+            _, power = monotone_lrt(n, p0, p1, alpha)
+            if power >= target_power:
+                all_prior_below = False
+                raise AssertionError(f"frontier p1={p1}: n={n} already reaches target")
+        verified.append({
+            "p0": s(p0),
+            "p1": s(p1),
+            "gap": s(p1 - p0),
+            "minimum_n": minimum_n,
+            "power_at_n": s(current.power),
+            "power_at_n_decimal": float(current.power),
+            "power_at_n_minus_1": s(previous.power),
+            "power_at_n_minus_1_decimal": float(previous.power),
+            "all_smaller_n_below_target": all_prior_below,
+            "exact_primal_dual_gap": s(current.gap),
+        })
+    return verified
+
+
 def main() -> int:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else FIXTURE
     fixture = json.loads(path.read_text(encoding="utf-8"))
@@ -249,12 +291,16 @@ def main() -> int:
     assert frac(upstream["best_power_upper_bound"]) == alpha
     assert frac(nuisance["best_power_upper_bound"]) == alpha
     overlap = check_convex_mixture_overlap(fixture["convex_mixture_overlap_control"], alpha)
+    frontier = check_minimum_sample_frontier(
+        fixture["sensor_inlet_minimum_sample_frontier"], alpha, target_power
+    )
 
     output = {
         "status": "PASS_EXACT_SYNTHETIC_M0",
         "fixture": path.name,
         "cases": cases,
         "convex_mixture_overlap": overlap,
+        "sensor_inlet_minimum_sample_frontier": frontier,
         "assertions": {
             "sensor_n16_underpowered": True,
             "sensor_n17_meets_80_percent": True,
@@ -265,6 +311,7 @@ def main() -> int:
             "all_declared_nuisance_members_checked": True,
             "identical_law_controls_bounded_by_alpha": True,
             "convex_mixture_overlap_has_zero_tv_and_power_alpha": True,
+            "all_six_frontier_rows_exact_and_minimal": True,
         },
         "claim_boundary": "finite binomial known-answer fixture only; no physical, traceability, continuous-family, policy-oracle, or SOTA qualification",
     }
