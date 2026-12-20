@@ -69,6 +69,24 @@ This work does not claim to invent decentralized shielding or local safe-action 
 
 The narrower question here is the finite protocol boundary between already-verified local action envelopes: which participant may be relaxed, under which epoch and exact acknowledgement, while a mixed configuration remains safe. The meaningful comparison is against naive rollout, a barrier/synchronous rollout, restrictive-first anchor handoff, and always-LOCKDOWN. This fixture makes no performance or SOTA-superiority claim.
 
+## Generalization: intersection bridges and downward-closed safety
+
+Represent a decentralized mode as a rectangular local-action envelope M = A1 x A2 x ... x An. Robust safety means every joint action in M satisfies every declared invariant for every modeled world and outcome.
+
+This safety predicate is downward-closed: if M is robustly safe and each A'i is a subset of Ai, then M' = product(A'i) is also robustly safe, because M' is a subset of M. This follows directly from universal quantification over the admitted joint actions.
+
+For two robustly safe source and target modes, Ms = product(Ai_source) and Mt = product(Ai_target), define the coordinate-wise intersection bridge B = product(Ai_source intersect Ai_target). If every local intersection is non-empty, B is a non-empty subset of both endpoint rectangles and is therefore safe.
+
+This gives a general two-phase handoff:
+
+1. Narrow source projections to B. Every partial installation is a subset of the safe source envelope.
+2. Confirm all bridge restrictions.
+3. Expand from B toward the target envelope. Every partial installation is a subset of the safe target envelope.
+
+If any coordinate intersection is empty, this direct bridge does not exist. The protocol must find a route through another safe mode, synthesize an explicit recovery envelope, or reject the transition. It must not assume an empty local intersection is harmless.
+
+**Scope distinction:** v0.1 implements and tests the single-HOLD-anchor protocol for this fixture. It does not yet implement generic intersection-bridge synthesis or the two-phase mode-lattice state machine. The argument above motivates the successor research task TOPO-MODE-LATTICE-001 (#14618).
+
 ## Next benchmark gates
 
 1. Exhaustively enumerate event reorderings, duplicate installs, duplicate/lost ACKs, partitions, restarts, and stale epochs for larger agent counts.
