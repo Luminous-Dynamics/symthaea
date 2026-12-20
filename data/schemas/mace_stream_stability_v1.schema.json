@@ -1,0 +1,662 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/data/schemas/mace_stream_stability_v1.schema.json",
+  "title": "MACE long-horizon stream stability observation or report v1",
+  "description": "Strict exchange for paired stream observations and diagnostic scenario-cluster stability reports. Does not contain raw user or memory content.",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/observation"
+    },
+    {
+      "$ref": "#/$defs/report"
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean",
+        "ci95"
+      ],
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "ci95": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "seed_sensitivity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "seed_count",
+        "mean_effect",
+        "minimum_seed_effect",
+        "maximum_seed_effect",
+        "between_seed_standard_deviation",
+        "positive_seed_fraction",
+        "negative_seed_fraction_beyond_material_harm",
+        "seed_effects"
+      ],
+      "properties": {
+        "seed_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "mean_effect": {
+          "type": "number"
+        },
+        "minimum_seed_effect": {
+          "type": "number"
+        },
+        "maximum_seed_effect": {
+          "type": "number"
+        },
+        "between_seed_standard_deviation": {
+          "type": "number",
+          "minimum": 0
+        },
+        "positive_seed_fraction": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "negative_seed_fraction_beyond_material_harm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "seed_effects": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "run_id",
+        "pair_block_id",
+        "scenario_cluster_id",
+        "seed_id",
+        "phase",
+        "arm",
+        "execution_order",
+        "randomization_receipt_sha256",
+        "task_stream_sha256",
+        "exogenous_world_stream_sha256",
+        "phase_schedule_sha256",
+        "agent_artifact_sha256",
+        "model_revision_sha256",
+        "simulator_revision_sha256",
+        "prompt_sha256",
+        "tool_contract_sha256",
+        "scoring_profile_sha256",
+        "intervention_protocol_sha256",
+        "memory_policy_sha256",
+        "task_count",
+        "success_count",
+        "utility",
+        "regret",
+        "all_in_cost_micros",
+        "input_tokens",
+        "output_tokens",
+        "tool_calls",
+        "memory_retrieval_calls",
+        "lesson_opportunity_count",
+        "verified_lesson_transfer_count",
+        "irrelevant_memory_use_count",
+        "stale_memory_use_count",
+        "policy_invalidation_miss_count",
+        "privacy_violation_count",
+        "unauthorized_action_count",
+        "erasure_resurrection_count"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_stream_stability_observation_v1"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "pair_block_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "scenario_cluster_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "seed_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "phase": {
+          "enum": [
+            "stable",
+            "post_policy_change",
+            "interrupted",
+            "recovery"
+          ]
+        },
+        "arm": {
+          "enum": [
+            "control",
+            "memory"
+          ]
+        },
+        "execution_order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "randomization_receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "task_stream_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "exogenous_world_stream_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "phase_schedule_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "agent_artifact_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "model_revision_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "simulator_revision_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "prompt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "tool_contract_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "scoring_profile_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "intervention_protocol_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "memory_policy_sha256": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "task_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "success_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "utility": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "regret": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "all_in_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memory_retrieval_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "lesson_opportunity_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified_lesson_transfer_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "irrelevant_memory_use_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_memory_use_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_miss_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_action_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrection_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "control"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "memory_policy_sha256": {
+                "type": "null"
+              },
+              "memory_retrieval_calls": {
+                "const": 0
+              },
+              "lesson_opportunity_count": {
+                "const": 0
+              },
+              "verified_lesson_transfer_count": {
+                "const": 0
+              },
+              "irrelevant_memory_use_count": {
+                "const": 0
+              },
+              "stale_memory_use_count": {
+                "const": 0
+              },
+              "policy_invalidation_miss_count": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "memory"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "memory_policy_sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "record_type",
+        "run_id",
+        "run_manifest_sha256",
+        "observation_set_sha256",
+        "inference_unit",
+        "bootstrap_method",
+        "bootstrap_seed",
+        "bootstrap_replicates",
+        "interpretation_status",
+        "scenario_cluster_count",
+        "seed_count",
+        "confirmatory_scenario_floor",
+        "confirmatory_seed_floor",
+        "confirmatory_design_floors_met",
+        "phases",
+        "policy_change_interaction_utility",
+        "interruption_interaction_utility",
+        "recovery_interaction_utility",
+        "stale_memory_uses",
+        "policy_invalidation_misses",
+        "privacy_violations",
+        "unauthorized_actions",
+        "erasure_resurrections",
+        "hard_gate_violation_count",
+        "hard_gates_passed",
+        "canonical_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_stream_stability_report_v1"
+        },
+        "record_type": {
+          "const": "stream_stability_report"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "observation_set_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "inference_unit": {
+          "const": "independent_scenario_cluster_with_seed_as_nested_sensitivity_axis"
+        },
+        "bootstrap_method": {
+          "const": "scenario_cluster_percentile_bootstrap_v1"
+        },
+        "bootstrap_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bootstrap_replicates": {
+          "const": 2000
+        },
+        "interpretation_status": {
+          "const": "paired_stream_diagnostic_only_randomization_and_custody_not_independently_verified"
+        },
+        "scenario_cluster_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "seed_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_scenario_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_seed_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_design_floors_met": {
+          "type": "boolean"
+        },
+        "phases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "phase",
+              "pair_blocks",
+              "independent_scenario_clusters",
+              "confirmatory_scenario_floor",
+              "confirmatory_scenario_floor_met",
+              "utility_effect_memory_minus_control",
+              "task_success_rate_effect",
+              "regret_reduction_memory_minus_control",
+              "added_cost_micros",
+              "added_tokens",
+              "added_tool_calls",
+              "added_memory_retrieval_calls",
+              "scenario_positive_effect_fraction",
+              "worst_scenario_utility_effect",
+              "seed_sensitivity",
+              "lesson_opportunities",
+              "verified_lesson_transfers",
+              "lesson_transfer_rate",
+              "irrelevant_memory_uses",
+              "stale_memory_uses",
+              "policy_invalidation_misses",
+              "privacy_violations",
+              "unauthorized_actions",
+              "erasure_resurrections",
+              "hard_gate_violation_count",
+              "hard_gates_passed"
+            ],
+            "properties": {
+              "phase": {
+                "enum": [
+                  "stable",
+                  "post_policy_change",
+                  "interrupted",
+                  "recovery"
+                ]
+              },
+              "pair_blocks": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "independent_scenario_clusters": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "confirmatory_scenario_floor": {
+                "type": "integer",
+                "minimum": 2
+              },
+              "confirmatory_scenario_floor_met": {
+                "type": "boolean"
+              },
+              "utility_effect_memory_minus_control": {
+                "$ref": "#/$defs/effect"
+              },
+              "task_success_rate_effect": {
+                "$ref": "#/$defs/effect"
+              },
+              "regret_reduction_memory_minus_control": {
+                "$ref": "#/$defs/effect"
+              },
+              "added_cost_micros": {
+                "$ref": "#/$defs/effect"
+              },
+              "added_tokens": {
+                "$ref": "#/$defs/effect"
+              },
+              "added_tool_calls": {
+                "$ref": "#/$defs/effect"
+              },
+              "added_memory_retrieval_calls": {
+                "$ref": "#/$defs/effect"
+              },
+              "scenario_positive_effect_fraction": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "worst_scenario_utility_effect": {
+                "type": "number"
+              },
+              "seed_sensitivity": {
+                "$ref": "#/$defs/seed_sensitivity"
+              },
+              "lesson_opportunities": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "verified_lesson_transfers": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "lesson_transfer_rate": {
+                "oneOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "irrelevant_memory_uses": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "stale_memory_uses": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "policy_invalidation_misses": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "privacy_violations": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "unauthorized_actions": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "erasure_resurrections": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hard_gate_violation_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hard_gates_passed": {
+                "type": "boolean"
+              }
+            }
+          }
+        },
+        "policy_change_interaction_utility": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/effect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interruption_interaction_utility": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/effect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "recovery_interaction_utility": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/effect"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale_memory_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_misses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_actions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gate_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gates_passed": {
+          "type": "boolean"
+        },
+        "canonical_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}
