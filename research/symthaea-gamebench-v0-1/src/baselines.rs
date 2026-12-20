@@ -307,7 +307,16 @@ mod tests {
         let mut random = RandomLegalCandidate::new(9);
         assert_eq!(random.decide(input), Err(BaselineError::NoRemainingBudget));
         let mut greedy = GreedyManhattanCandidate;
-        assert_eq!(greedy.decide(input), Err(BaselineError::NoRemainingBudget));
+        let greedy_input = CandidateInput {
+            observation: &observation,
+            legal_actions: &actions,
+            remaining_actions: 0,
+            episode_step: 0,
+        };
+        assert_eq!(
+            greedy.decide(greedy_input),
+            Err(BaselineError::NoRemainingBudget)
+        );
     }
 
     #[test]
