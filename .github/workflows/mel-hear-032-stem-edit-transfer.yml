@@ -1,0 +1,69 @@
+name: MEL HEAR-032 stem edit transfer
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches:
+      - research/mel-hear-029-independent-masters-v0-1-20261218
+    paths:
+      - "research/mel-hear-032-stem-edit-transfer/**"
+      - "benchmarks/mel/schemas/mel-hear-032-stem-edit-contract-v0-1.schema.json"
+      - ".github/workflows/mel-hear-032-stem-edit-transfer.yml"
+  push:
+    branches:
+      - research/mel-hear-032-stem-edit-transfer-v0-1-20261220
+    paths:
+      - "research/mel-hear-032-stem-edit-transfer/**"
+      - "benchmarks/mel/schemas/mel-hear-032-stem-edit-contract-v0-1.schema.json"
+      - ".github/workflows/mel-hear-032-stem-edit-transfer.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    if: github.event_name != 'pull_request' || github.event.action == 'ready_for_review' || github.event.pull_request.draft == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact head
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          expected="${{ github.event.pull_request.head.sha || github.sha }}"
+          test "$actual" = "$expected"
+          echo "tested_head=$actual"
+      - name: Install pinned Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.18"
+          cache: "pip"
+      - name: Run exact-head unit and mutation tests
+        run: python -m unittest discover -s research/mel-hear-032-stem-edit-transfer/tests -v
+      - name: Reproduce the 12-master upstream corpus and audit one-stem edit
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="$RUNNER_TEMP/mel-hear-032"
+          mkdir -p "$base"
+          PYTHONPATH=research/mel-hear-025-transfer-bench python - "$base" <<'PY'
+          import sys
+          from pathlib import Path
+          from generate import generate
+          generate(Path(sys.argv[1]), include_multi_master=True)
+          PY
+          python research/mel-hear-032-stem-edit-transfer/stem_edit_transfer.py --base-root "$base" --create
+          python research/mel-hear-032-stem-edit-transfer/stem_edit_transfer.py --base-root "$base" > "$RUNNER_TEMP/mel-hear-032-report.json"
+          jq -e '
+            .schema_version == "mel-hear-032-stem-edit-report-v0.1"
+            and .decision == "PASS"
+            and .target_edit.exact_expected_transform == true
+            and .protected_stem_preservation.protected_role_count == 11
+            and .protected_stem_preservation.all_exactly_unchanged == true
+            and .remix_consistency.exact_sum_of_post_edit_stems == true
+          ' "$RUNNER_TEMP/mel-hear-032-report.json"

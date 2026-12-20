@@ -1,0 +1,116 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/mel/mel-hear-032-stem-edit-contract-v0-1.schema.json",
+  "title": "MEL-HEAR-032 multi-stage stem edit contract v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "case_id",
+    "base_transfer_manifest_path",
+    "base_transfer_manifest_sha256",
+    "source_group_id",
+    "output_set_id",
+    "source_mixture_sha256",
+    "sample_rate_hz",
+    "duration_samples",
+    "expected_target_roles",
+    "separator_receipts",
+    "pre_edit_stems",
+    "edit_operation",
+    "protected_roles",
+    "edit_request_sha256",
+    "post_edit_stems",
+    "post_edit_remix",
+    "edit_engine",
+    "query_identifiability",
+    "claim_scope",
+    "contract_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "mel-hear-032-stem-edit-contract-v0.1" },
+    "case_id": { "type": "string", "minLength": 1 },
+    "base_transfer_manifest_path": { "type": "string", "minLength": 1 },
+    "base_transfer_manifest_sha256": { "$ref": "#/$defs/sha256" },
+    "source_group_id": { "type": "string", "minLength": 1 },
+    "output_set_id": { "type": "string", "minLength": 1 },
+    "source_mixture_sha256": { "$ref": "#/$defs/sha256" },
+    "sample_rate_hz": { "type": "integer", "minimum": 1 },
+    "duration_samples": { "type": "integer", "minimum": 1 },
+    "expected_target_roles": {
+      "type": "array", "minItems": 12, "maxItems": 12, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "separator_receipts": {
+      "type": "array", "minItems": 12, "maxItems": 12,
+      "items": { "$ref": "#/$defs/separatorReceipt" }
+    },
+    "pre_edit_stems": {
+      "type": "array", "minItems": 12, "maxItems": 12,
+      "items": { "$ref": "#/$defs/stem" }
+    },
+    "edit_operation": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "target_role", "interval_samples", "gain_factor", "preserved_target_property", "minimum_post_edit_rms"],
+      "properties": {
+        "kind": { "const": "gain_scale" },
+        "target_role": { "type": "string", "minLength": 1 },
+        "interval_samples": {
+          "type": "array", "minItems": 2, "maxItems": 2,
+          "items": { "type": "integer", "minimum": 0 }
+        },
+        "gain_factor": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+        "preserved_target_property": { "const": "event_presence" },
+        "minimum_post_edit_rms": { "type": "number", "minimum": 0 }
+      }
+    },
+    "protected_roles": {
+      "type": "array", "minItems": 11, "maxItems": 11, "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "edit_request_sha256": { "$ref": "#/$defs/sha256" },
+    "post_edit_stems": {
+      "type": "array", "minItems": 12, "maxItems": 12,
+      "items": { "$ref": "#/$defs/stem" }
+    },
+    "post_edit_remix": { "$ref": "#/$defs/stem" },
+    "edit_engine": {
+      "type": "object", "additionalProperties": false,
+      "required": ["kind", "engine_sha256", "configuration_sha256", "execution_receipt_sha256"],
+      "properties": {
+        "kind": { "const": "synthetic_known_answer" },
+        "engine_sha256": { "$ref": "#/$defs/sha256" },
+        "configuration_sha256": { "$ref": "#/$defs/sha256" },
+        "execution_receipt_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "query_identifiability": {
+      "enum": ["identified_in_synthetic_fixture", "non_identified_in_declared_fixture"]
+    },
+    "claim_scope": { "const": "synthetic_fixture_only" },
+    "contract_sha256": { "$ref": "#/$defs/sha256" }
+  },
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "stem": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "path", "sha256"],
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "$ref": "#/$defs/sha256" }
+      }
+    },
+    "separatorReceipt": {
+      "type": "object", "additionalProperties": false,
+      "required": ["role", "provenance_kind", "producer_sha256", "configuration_sha256", "prompt_sha256"],
+      "properties": {
+        "role": { "type": "string", "minLength": 1 },
+        "provenance_kind": { "enum": ["synthetic_failure_injection_proxy", "external_separator"] },
+        "producer_sha256": { "$ref": "#/$defs/sha256" },
+        "configuration_sha256": { "$ref": "#/$defs/sha256" },
+        "prompt_sha256": { "$ref": "#/$defs/sha256" }
+      }
+    }
+  }
+}
