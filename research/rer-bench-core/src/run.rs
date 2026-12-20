@@ -927,8 +927,16 @@ mod tests {
     #[test]
     fn checked_in_synthetic_run_example_scores_end_to_end() {
         let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.1.json");
-        let score = evaluate_run(input).unwrap();
+        let score = evaluate_run_with_trusted_manifest(
+            input,
+            "9a195271a41513ee03fa4545b707956545b1716bac7bf7b46fe8a675ae4b941a",
+        )
+        .unwrap();
 
+        assert_eq!(
+            score.report.dataset_manifest_trust,
+            DatasetManifestTrust::ExternallyPinned
+        );
         assert_eq!(score.report.task_count, 2);
         assert_eq!(
             score.report.candidate.candidate_id,
