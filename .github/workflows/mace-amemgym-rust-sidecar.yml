@@ -13,8 +13,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
-      - name: Parse source
+      - name: Parse protocol library
         run: rustfmt --edition 2024 --emit stdout integrations/amemgym/sidecar-rs/src/lib.rs >/dev/null
+      - name: Parse concrete runtime
+        run: rustfmt --edition 2024 --emit stdout integrations/amemgym/sidecar-rs/src/runtime.rs >/dev/null
+      - name: Parse sidecar executable
+        run: rustfmt --edition 2024 --emit stdout integrations/amemgym/sidecar-rs/src/main.rs >/dev/null
+      - name: Build local Ollama sidecar
+        run: cargo build --manifest-path integrations/amemgym/sidecar-rs/Cargo.toml --bin mace-amemgym-ollama-sidecar
       - name: Test sidecar protocol
         run: cargo test --manifest-path integrations/amemgym/sidecar-rs/Cargo.toml
       - name: Strict Clippy
