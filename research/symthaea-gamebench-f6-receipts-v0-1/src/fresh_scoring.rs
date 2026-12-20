@@ -9,8 +9,9 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{
-    Action, CandidateEpistemicClaim, CandidateTaskOntology, HiddenAction, HiddenMechanicsGame,
-    InteractiveCandidate, SwitchEffect, TerminalStatus,
+    Action, CandidateDecision, CandidateEpistemicClaim, CandidateFeedback, CandidateInput,
+    CandidateTaskOntology, HiddenAction, HiddenMechanicsGame, InteractiveCandidate, SwitchEffect,
+    TerminalStatus,
 };
 use symthaea_gamebench_transition_bridge::{
     ActionEquivalence, CandidateClaim, CausalTwinManifest, CausalTwinScore,
@@ -727,30 +728,6 @@ mod tests {
         (audited, task)
     }
 
-    fn out_of_family_task_and_audited_batch() -> (F6AuditedFreshChallengeBatch, F6PublicTask) {
-        let config = F6FreshChallengeConfig {
-            batch_id: "fresh-score-ood-fixture".to_owned(),
-            generator_source_revision: "b".repeat(40),
-            task_count: 3,
-            minimum_action_budget: 3,
-            maximum_action_budget: 3,
-        };
-        let batch = generate_f6_fresh_challenges(&config, seed(0x52))
-            .expect("fresh cohort containing a sealed OOD task");
-        let item_id = batch
-            .sealed_oracle()
-            .task_truth
-            .iter()
-            .find(|truth| truth.selected_hidden_effect == SwitchEffect::OpenNeitherGate)
-            .expect("balanced cohort includes an actual OOD selection")
-            .item_id
-            .clone();
-        let audited = verify_and_audit_f6_fresh_challenge_batch(&config, &batch)
-            .expect("regeneration-audited OOD challenge batch");
-        let task = audited.task(&item_id).expect("audited OOD task").clone();
-        (audited, task)
-    }
-
     fn executor(effect: SwitchEffect, episode_id: &str, maximum_actions: u32) -> F6ReceiptExecutor {
         let game = HiddenMechanicsGame::new(effect, maximum_actions).expect("valid game");
         F6ReceiptExecutor::new(
@@ -832,9 +809,9 @@ mod tests {
 
             fn decide(
                 &mut self,
-                input: crate::CandidateInput<'_, (), u8>,
-            ) -> Result<crate::CandidateDecision<u8>, Self::Error> {
-                Ok(crate::CandidateDecision {
+                input: CandidateInput<'_, (), u8>,
+            ) -> Result<CandidateDecision<u8>, Self::Error> {
+                Ok(CandidateDecision {
                     action: *input.legal_actions.first().unwrap_or(&0),
                     confidence: None,
                     forecasts: Vec::new(),
@@ -843,7 +820,7 @@ mod tests {
 
             fn observe_transition(
                 &mut self,
-                _feedback: crate::CandidateFeedback<'_, (), u8>,
+                _feedback: CandidateFeedback<'_, (), u8>,
             ) -> Result<(), Self::Error> {
                 Ok(())
             }
@@ -901,9 +878,9 @@ mod tests {
 
             fn decide(
                 &mut self,
-                input: crate::CandidateInput<'_, (), u8>,
-            ) -> Result<crate::CandidateDecision<u8>, Self::Error> {
-                Ok(crate::CandidateDecision {
+                input: CandidateInput<'_, (), u8>,
+            ) -> Result<CandidateDecision<u8>, Self::Error> {
+                Ok(CandidateDecision {
                     action: *input.legal_actions.first().unwrap_or(&0),
                     confidence: None,
                     forecasts: Vec::new(),
@@ -912,7 +889,7 @@ mod tests {
 
             fn observe_transition(
                 &mut self,
-                _feedback: crate::CandidateFeedback<'_, (), u8>,
+                _feedback: CandidateFeedback<'_, (), u8>,
             ) -> Result<(), Self::Error> {
                 Ok(())
             }
