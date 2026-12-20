@@ -137,7 +137,6 @@
         git_identity: (deepScan && deepScan.git && deepScan.git.name) ? true : false,
       },
       constellation: constellation ? constellation.getSignature() : null,
-      portal: 'install.nixforhumanity.org',
     };
 
     return card;
