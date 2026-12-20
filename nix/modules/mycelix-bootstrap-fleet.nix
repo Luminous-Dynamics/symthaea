@@ -6,10 +6,13 @@
 # Example configurations for the 3 bootstrap nodes referenced in
 # symthaea/src/swarm/config.rs MYCELIX_BOOTSTRAP_NODES.
 #
-# Deploy to 3 geographically distributed VPS instances:
-#   1. bootstrap-1.mycelix.luminousdynamics.org (US-East)
-#   2. bootstrap-2.mycelix.luminousdynamics.org (EU-West)
-#   3. bootstrap.mycelix.community             (AP-South)
+# Candidate DNS names for a future 3-region deployment (NOT live/verified):
+#   1. bootstrap-1.mycelix.luminousdynamics.io (US-East)
+#   2. bootstrap-2.mycelix.luminousdynamics.io (EU-West)
+#   3. bootstrap-3.mycelix.luminousdynamics.io (AP-South)
+#
+# Do not publish these names or compile them into defaults until each node is
+# deployed, the Cloudflare DNS record is verified, and an Iroh ticket is captured.
 #
 # Each node gets a unique identity key in /var/lib/mycelix-bootstrap/keys/
 # that persists across reboots. The Iroh ticket for each node (containing
@@ -65,25 +68,23 @@
   #     - job_name: 'mycelix-bootstrap'
   #       static_configs:
   #         - targets:
-  #           - 'bootstrap-1.mycelix.luminousdynamics.org:9091'
-  #           - 'bootstrap-2.mycelix.luminousdynamics.org:9091'
-  #           - 'bootstrap.mycelix.community:9091'
+  #           - 'bootstrap-1.mycelix.luminousdynamics.io:9091'
+  #           - 'bootstrap-2.mycelix.luminousdynamics.io:9091'
+  #           - 'bootstrap-3.mycelix.luminousdynamics.io:9091'
 
   # ── DNS Records ───────────────────────────────────────────────────
   #
-  # Required DNS records (add to mycelix.luminousdynamics.org zone):
+  # Candidate DNS records (add to the luminousdynamics.io Cloudflare zone only after deployment):
   #
   #   bootstrap-1.mycelix  A      <us-east-ip>
   #   bootstrap-1.mycelix  AAAA   <us-east-ipv6>
   #   bootstrap-2.mycelix  A      <eu-west-ip>
   #   bootstrap-2.mycelix  AAAA   <eu-west-ipv6>
+  #   bootstrap-3.mycelix  A      <ap-south-ip>
+  #   bootstrap-3.mycelix  AAAA   <ap-south-ipv6>
   #
-  # Required DNS records (add to mycelix.community zone):
-  #
-  #   bootstrap  A      <ap-south-ip>
-  #   bootstrap  AAAA   <ap-south-ipv6>
-  #
-  # Enable DNSSEC on both zones for tamper resistance.
+  # All records are under the one controlled luminousdynamics.io zone.
+  # Enable DNSSEC on that zone only after records have been created and verified.
 
   # ── First Boot Procedure ──────────────────────────────────────────
   #

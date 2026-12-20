@@ -11,7 +11,8 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta property="og:title" content="Install NixOS from your browser" />
   <meta property="og:description" content="Browser-based NixOS installer with AI configuration, app migration, and disk encryption." />
-  <meta property="og:url" content="https://install.nixforhumanity.org" />
+  <meta name="robots" content="noindex,nofollow" />
+  <meta property="og:url" content="https://luminousdynamics.io/projects/" />
   <meta property="og:type" content="website" />
   <style>
 /* ═══════════════════════════════════════════════════════
@@ -387,6 +388,7 @@ input:focus, select:focus {
   </style>
 </head>
 <body>
+  <div role="alert" style="background:#7b2929;color:#fff;padding:1rem;text-align:center;font:600 14px/1.5 system-ui,sans-serif;">LOCAL / ARCHIVED TEMPLATE — the former installer domain is no longer controlled by Luminous Dynamics. Do not publish this page or enter a relay token into a page hosted on a former domain. Public browser pairing is disabled pending a verified .io deployment.</div>
 
   <!-- ═══════════════════════════════════════════
        HERO
@@ -572,7 +574,7 @@ input:focus, select:focus {
   <footer class="footer">
     <p>
       <a href="https://github.com/Luminous-Dynamics/symthaea">Source Code</a> ·
-      <a href="https://luminousdynamics.org">Luminous Dynamics</a> ·
+      <a href="https://luminousdynamics.io">Luminous Dynamics</a> ·
       No tracking · No data collection
     </p>
   </footer>
@@ -2892,7 +2894,7 @@ input:focus, select:focus {
         git_identity: (deepScan && deepScan.git && deepScan.git.name) ? true : false,
       },
       constellation: constellation ? constellation.getSignature() : null,
-      portal: 'install.nixforhumanity.org',
+      portal: null,
     };
 
     return card;

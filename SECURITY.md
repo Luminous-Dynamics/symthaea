@@ -12,7 +12,9 @@
 
 **Do NOT open public issues for security vulnerabilities.**
 
-Email: tristan.stoltz@evolvingresonantcocreationism.com
+GitHub Private Vulnerability Reporting: https://github.com/Luminous-Dynamics/symthaea/security/advisories/new
+
+Do not send vulnerability details to former-domain email addresses or public issues.
 
 - **Acknowledgment**: within 48 hours
 - **Initial assessment**: within 7 days

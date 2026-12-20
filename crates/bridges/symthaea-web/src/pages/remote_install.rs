@@ -724,61 +724,10 @@ pub fn RemoteInstallPanel(
     let (ssh_host, set_ssh_host) = signal("127.0.0.1".to_string());
     let (ssh_port, set_ssh_port) = signal("22".to_string());
     let (ssh_user, set_ssh_user) = signal("root".to_string());
-    let auto_connect_from_pairing = RwSignal::new(false);
-
-    // Auto-fill from URL params (QR code pairing from ISO's show-relay-url.service).
-    // URL format: install.nixforhumanity.org/?target=192.168.1.5&token=abc123
-    if let Some(window) = web_sys::window() {
-        if let Ok(search) = window.location().search() {
-            let params = web_sys::UrlSearchParams::new_with_str(&search).ok();
-            if let Some(params) = params {
-                let pairing_target = params.get("target").filter(|value| !value.is_empty());
-                let pairing_token = params.get("token").filter(|value| !value.is_empty());
-
-                if let Some(target) = pairing_target.as_ref() {
-                    if !target.is_empty() {
-                        set_target_addr.set(target.clone());
-                        save_to_storage("si_target_addr", target);
-                    }
-                }
-                if let Some(token) = pairing_token.as_ref() {
-                    if !token.is_empty() {
-                        set_relay_token.set(token.clone());
-                        save_to_session("si_relay_token", token);
-                    }
-                }
-                // Auto-connect if both target and token provided via QR
-                if pairing_target.is_some() && pairing_token.is_some() {
-                    auto_connect_from_pairing.set(true);
-                    relay_state.set(RelayState::Connecting);
-                }
-
-                // Credentials in a query string otherwise persist in browser
-                // history and can be copied or sent as a referrer. Preserve any
-                // unrelated parameters while removing the pairing material.
-                if pairing_target.is_some() || pairing_token.is_some() {
-                    params.delete("target");
-                    params.delete("token");
-                    let mut clean_url = window.location().pathname().unwrap_or_default();
-                    let remaining = String::from(params.to_string());
-                    if !remaining.is_empty() {
-                        clean_url.push('?');
-                        clean_url.push_str(&remaining);
-                    }
-                    if let Ok(fragment) = window.location().hash() {
-                        clean_url.push_str(&fragment);
-                    }
-                    if let Ok(history) = window.history() {
-                        let _ = history.replace_state_with_url(
-                            &wasm_bindgen::JsValue::NULL,
-                            "",
-                            Some(&clean_url),
-                        );
-                    }
-                }
-            }
-        }
-    }
+    // Public URL/QR token pairing is disabled. The former installer host is
+    // no longer controlled by Luminous Dynamics, and placing relay tokens in
+    // query strings leaks them through browser history, logs and referrers.
+    // Operators must enter the local relay address and one-time token manually.
 
     // Store WebSocket in JS global to avoid Send/Sync issues
     fn store_ws(ws: &web_sys::WebSocket) {
@@ -1286,23 +1235,6 @@ pub fn RemoteInstallPanel(
         connect_inner(is_resume);
     };
 
-    // ── Auto-connect from URL params (QR code flow) ──
-    Effect::new(move |_| {
-        if auto_connect_from_pairing.get() {
-            auto_connect_from_pairing.set(false);
-            if let Some(window) = web_sys::window() {
-                let cb = wasm_bindgen::closure::Closure::<dyn Fn()>::new(move || {
-                    connect();
-                });
-                let _ = window.set_timeout_with_callback_and_timeout_and_arguments_0(
-                    cb.as_ref().unchecked_ref(),
-                    500,
-                );
-                cb.forget();
-            }
-        }
-    });
-
     // ── Start install ──
     let start_install = move || {
         let disk = selected_disk.get();
@@ -1429,7 +1361,7 @@ pub fn RemoteInstallPanel(
                     <div class="remote-connect">
                         <p class="section-desc">
                             "Boot the target machine from the "
-                            <a href="https://github.com/Luminous-Dynamics/nixforhumanity/releases" target="_blank">"NixForHumanity USB"</a>
+                            "locally built installation USB"
                             ", then enter the address, one-time password, and per-run relay token shown on its console."
                         </p>
                         <div class="connect-form">

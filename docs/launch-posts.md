@@ -1,5 +1,8 @@
 # Sovereign Inoculation Launch Posts (v1.4)
 
+
+> **ARCHIVE / DEPLOYMENT NOTICE (2026-12-20):** These notes describe a former browser installer hosted at a domain no longer controlled by Luminous Dynamics. The former public endpoint and any associated QR, download or token-bearing URLs must not be used. Public browser pairing is disabled in the current source until a verified `.io` host, secure token handoff, DNS/TLS and end-to-end tests are available. Treat prior deployment claims below as historical, not current operational instructions.
+
 ## 1. NixOS Discourse
 
 **Title:** Sovereign Inoculation: Browser-based NixOS installer with LUKS, Secure Boot, app migration, and a consciousness ceremony
@@ -8,7 +11,7 @@
 
 Hey all,
 
-I built a browser-based NixOS installer. Boot a live ISO, open https://install.nixforhumanity.org on any device (laptop, phone, tablet), and the portal walks you through the entire install — hardware detection, app compatibility scanning, desktop environment selection, disk encryption, and `nixos-install` — all streamed back to the browser in real time.
+I built a browser-based NixOS installer. Boot a live ISO, open the former browser portal (retired; no public installer endpoint is currently available) (laptop, phone, tablet), and the portal walks you through the entire install — hardware detection, app compatibility scanning, desktop environment selection, disk encryption, and `nixos-install` — all streamed back to the browser in real time.
 
 **How it works:**
 
@@ -52,7 +55,7 @@ I built a browser-based NixOS installer. Boot a live ISO, open https://install.n
 - Win11 dual-boot verified (both OSes boot, ESP shared)
 
 **Links:**
-- Portal: https://install.nixforhumanity.org
+- Former portal: retired; the domain is no longer controlled by Luminous Dynamics. Do not use it.
 - Source: https://github.com/Luminous-Dynamics/symthaea
 - Relay code: `crates/symthaea-spore/src/bin/ssh_relay.rs`
 - Guides: `docs/guides/` (Day 1, Week 1, Troubleshooting, Mastering Nix, Secrets, Contributing)
@@ -72,9 +75,9 @@ I built a browser-based NixOS installer. Boot a live ISO, open https://install.n
 
 ---
 
-Sovereign Inoculation is a browser-based NixOS installer. Boot a live ISO, open the portal on any device (including your phone), and it handles hardware detection, app migration scanning, LUKS encryption, and nixos-install — all via a Rust WebSocket SSH relay. It detects your existing apps and shows what has NixOS equivalents before you commit. 9 disk layouts, 13 persona-tested, 4 QEMU-verified installs including Windows dual-boot.
+Sovereign Inoculation was developed as a browser-based NixOS installer prototype. The public browser pairing endpoint is now disabled pending a verified deployment on an owned .io hostname. The historical design booted a live ISO and opened a portal on another device. That public flow is currently unavailable; it previously aimed to handle hardware detection, app migration scanning, LUKS encryption, and nixos-install — all via a Rust WebSocket SSH relay. It detects your existing apps and shows what has NixOS equivalents before you commit. 9 disk layouts, 13 persona-tested, 4 QEMU-verified installs including Windows dual-boot.
 
-https://install.nixforhumanity.org
+former installer portal (retired; do not visit or use)
 
 https://github.com/Luminous-Dynamics/symthaea
 
@@ -86,7 +89,7 @@ https://github.com/Luminous-Dynamics/symthaea
 
 ---
 
-**What it does:** Boot any NixOS ISO, open https://install.nixforhumanity.org on your phone/laptop/tablet, and it installs NixOS for you — including hardware detection, desktop environment selection (GNOME/KDE/Hyprland/Sway/XFCE), LUKS encryption, GPU driver auto-configuration, and app migration scanning.
+**What it does:** The earlier design booted a NixOS ISO and opened a browser portal on another device. The public browser flow is retired and must not be used — including hardware detection, desktop environment selection (GNOME/KDE/Hyprland/Sway/XFCE), LUKS encryption, GPU driver auto-configuration, and app migration scanning.
 
 **The app scanner** mounts your existing Windows/macOS/Linux partition read-only and maps your installed apps to nixpkgs equivalents. So you know before you install what you're keeping and what's changing.
 
@@ -100,5 +103,5 @@ https://github.com/Luminous-Dynamics/symthaea
 
 **Not yet tested on real hardware.** Would love volunteers, especially with NVIDIA GPUs, WiFi-only setups, or existing dual-boot machines.
 
-Portal: https://install.nixforhumanity.org
+Former portal: retired; no public endpoint is currently configured
 Source: https://github.com/Luminous-Dynamics/symthaea

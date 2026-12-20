@@ -7,8 +7,8 @@
 # Usage:
 #   ./deploy-spore-subdir.sh
 #
-# Result:
-#   Spore available at https://install.nixforhumanity.org/spore/
+# Result (only when the existing symthaea.luminousdynamics.io Pages host is healthy):
+#   https://symthaea.luminousdynamics.io/spore/
 
 set -euo pipefail
 
@@ -57,5 +57,5 @@ git commit -m "deploy: Spore consciousness demo at /spore/" --allow-empty
 git push origin "$BRANCH"
 
 echo ""
-echo "[deploy] Spore deployed to: https://install.nixforhumanity.org/spore/"
+echo "[deploy] Spore deployed to: https://symthaea.luminousdynamics.io/spore/"
 echo "[deploy] Root installer unchanged."

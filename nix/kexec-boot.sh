@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Boot into NixForHumanity installer without a USB drive.
-# Run this on any Linux machine:
-#   curl -sL https://install.nixforhumanity.org/boot | sudo bash
+# Boot into NixOS installer media without relying on a public installer host.
+# Run only from a locally reviewed checkout:
+#   sudo bash nix/kexec-boot.sh
+# The former install.nixforhumanity.org host is unowned and must not be used.
 set -euo pipefail
 
 echo "╔══════════════════════════════════════════╗"
