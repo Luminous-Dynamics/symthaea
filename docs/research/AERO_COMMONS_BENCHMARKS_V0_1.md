@@ -98,6 +98,14 @@ All numerical targets below are **proposed engineering goals** and must be refin
 5. Wind-tunnel correlation only when geometry, conditions, instrumentation and measurement uncertainty are available.
 
 
+### DPW8 first-case candidate and verification ladder
+
+The official DPW8 test-case overview lists verification activities for the Joukowski airfoil, ONERA OAT15a, DPW-III W1/W2 wing-only grid convergence and polar cases, and NASA CRM FEM validation. It separately defines several NASA CRM configurations and working-group cases.
+
+The first applied CRM candidate is DPW8 Test Case 2a (NASA CRM wing/body cruise, steady CFD verification): Mach 0.85, Reynolds number 5.0 million and angle of attack 2.50 degrees. The corresponding working-group material identifies a committee-supplied NASA CRM geometry including a deformed-wing condition and a Scatter / Test_Case_2 grid family. Treat this as a **case definition to ingest**, not a completed dataset or a computed result. Capture the exact geometry, grid level, reference conditions, axes, coefficient definitions, reference values and uncertainty from the source artifacts before the first run.
+
+Recommended order: Joukowski code verification → DPW-III W1/W2 grid convergence → ONERA OAT15a → NASA CRM Test Case 2a → static deformation / FEM → buffet and unsteady FSI. The first four are different case families and must not be blended into a single score.
+
 ### DPW8-specific execution sequence
 
 1. Freeze a DPW8 file inventory, source URL, licence/access statement, byte digest, geometry identity, and case-definition revision before running a solver.
@@ -322,6 +330,8 @@ Canonical outcome semantics: `PASS`, `FAIL`, `INCOMPLETE`, `NOT_APPLICABLE`, `RE
 
 - Current dated tool and benchmark availability snapshot: [`AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md`](AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md)
 - NASA Langley DPW8 (2026) grid directory: https://dpw.larc.nasa.gov/DPW8/
+- DPW8 test-case overview and verification activity: https://www.aiaa-dpw.org/TestCases/overview.html
+- DPW8 Test Case 2a case-description slide: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - OpenVSP 3.57.0 (2026-11-22): https://openvsp.org/blogs/announcements/2026/11/22/openvsp-3-57-0-released
 - SU2 8.6.0 (2026-10-30): https://github.com/su2code/SU2/releases/tag/v8.6.0
 - OpenMDAO 3.46.0 (2026-12-16): https://github.com/OpenMDAO/OpenMDAO/releases/tag/3.46.0
