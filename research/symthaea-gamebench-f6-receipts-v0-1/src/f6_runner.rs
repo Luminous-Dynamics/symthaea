@@ -139,7 +139,9 @@ where
                 stop_reason = F6CandidateStopReason::ActionBudgetExhausted;
                 break;
             }
-            let episode_step = task.maximum_actions.saturating_sub(before.remaining_actions);
+            let episode_step = task
+                .maximum_actions
+                .saturating_sub(before.remaining_actions);
             let input = CandidateInput {
                 observation: &before,
                 legal_actions: &F6_LEGAL_ACTIONS,
@@ -278,7 +280,11 @@ where
         });
     }
 
-    let final_event_hash = run.events.last().map(|event| event.event_hash).unwrap_or([0; 32]);
+    let final_event_hash = run
+        .events
+        .last()
+        .map(|event| event.event_hash)
+        .unwrap_or([0; 32]);
     let context = F6VerificationContext {
         expected_run_id: run_id.to_owned(),
         expected_episode_id: task.item_id.clone(),
@@ -401,10 +407,11 @@ impl F6InterventionRouteCandidate {
             .ontology
             .as_ref()
             .map(|ontology| ontology.mechanism_hypothesis_ids.clone())
-            .unwrap_or_else(|| {
-                vec!["f6.opens_north".to_owned(), "f6.opens_east".to_owned()]
-            });
-        let routes = self.ontology.as_ref().map(|ontology| &ontology.terminal_action_ids);
+            .unwrap_or_else(|| vec!["f6.opens_north".to_owned(), "f6.opens_east".to_owned()]);
+        let routes = self
+            .ontology
+            .as_ref()
+            .map(|ontology| &ontology.terminal_action_ids);
         match self.last_observation {
             Some(observation) if observation.north_gate_open => CandidateEpistemicClaim {
                 retained_mechanism_variant_ids: vec![hypotheses[0].clone()],
@@ -508,8 +515,15 @@ pub struct F6RandomLegalCandidate {
 
 impl F6RandomLegalCandidate {
     pub fn new(seed: u64) -> Self {
-        let nonzero = if seed == 0 { 0x9E37_79B9_7F4A_7C15 } else { seed };
-        Self { base_seed: nonzero, state: nonzero }
+        let nonzero = if seed == 0 {
+            0x9E37_79B9_7F4A_7C15
+        } else {
+            seed
+        };
+        Self {
+            base_seed: nonzero,
+            state: nonzero,
+        }
     }
 
     fn next_u64(&mut self) -> u64 {
@@ -620,7 +634,13 @@ mod tests {
         let audited = audited_fixture(1, [0x31; 32], "runner-no-experiment");
         let item_id = audited.public_packet().tasks[0].item_id.clone();
         let mut candidate = F6NoExperimentCandidate;
-        let result = run_one(&audited, &item_id, &mut candidate, "run-no-experiment", 0x72);
+        let result = run_one(
+            &audited,
+            &item_id,
+            &mut candidate,
+            "run-no-experiment",
+            0x72,
+        );
         let score = result.task_score.expect("non-empty run is scored");
         assert!(!score.terminal_success);
         assert_eq!(score.terminal_loss, 1.0);
@@ -633,7 +653,9 @@ mod tests {
         struct InvalidCandidate;
         impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for InvalidCandidate {
             type Error = Infallible;
-            fn reset(&mut self) -> Result<(), Self::Error> { Ok(()) }
+            fn reset(&mut self) -> Result<(), Self::Error> {
+                Ok(())
+            }
             fn decide(
                 &mut self,
                 _input: CandidateInput<'_, HiddenMechanicsObservation, HiddenAction>,
@@ -647,12 +669,23 @@ mod tests {
             fn observe_transition(
                 &mut self,
                 _feedback: CandidateFeedback<'_, HiddenMechanicsObservation, HiddenAction>,
-            ) -> Result<(), Self::Error> { Ok(()) }
+            ) -> Result<(), Self::Error> {
+                Ok(())
+            }
         }
         let audited = audited_fixture(1, [0x41; 32], "runner-invalid");
         let item_id = audited.public_packet().tasks[0].item_id.clone();
-        let result = run_one(&audited, &item_id, &mut InvalidCandidate, "run-invalid", 0x73);
-        assert_eq!(result.run.stop_reason, F6CandidateStopReason::InvalidDecision);
+        let result = run_one(
+            &audited,
+            &item_id,
+            &mut InvalidCandidate,
+            "run-invalid",
+            0x73,
+        );
+        assert_eq!(
+            result.run.stop_reason,
+            F6CandidateStopReason::InvalidDecision
+        );
         assert!(!result.run.candidate_protocol_valid);
         assert!(result.run.events.is_empty());
         assert!(result.task_score.is_none());
