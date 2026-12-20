@@ -544,12 +544,12 @@ pub fn verify_linear_uncertainty_report_v1(
     Ok(())
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub const MEUB_MULTI_OUTPUT_INPUT_SCHEMA_V1: &str =
     "luminous.semi-bench.meub-multi-output-input.v1";
 pub const MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1: &str =
     "luminous.semi-bench.meub-multi-output-report.v1";
 
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct LinearMultiOutputUncertaintyInputV1 {
     pub schema: String,
     pub input_id: String,
