@@ -10,7 +10,10 @@ from __future__ import annotations
 
 import json
 import os
-import queue
+import os
+import selectors
+import time
+import weakref
 import shlex
 import subprocess
 import sys
@@ -32,6 +35,27 @@ DEFAULT_MAX_MESSAGE_BYTES = 16 * 1024 * 1024
 
 class MaceBridgeError(RuntimeError):
     """Raised when the local Rust sidecar fails the versioned bridge contract."""
+
+
+
+
+def _terminate_process(process: subprocess.Popen[bytes]) -> None:
+    """Best-effort cleanup used both explicitly and by weakref.finalize."""
+    if process.poll() is not None:
+        return
+    try:
+        if process.stdin is not None:
+            process.stdin.close()
+    except OSError:
+        pass
+    try:
+        process.terminate()
+        process.wait(timeout=1.0)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=1.0)
+    except OSError:
+        pass
 
 
 class MaceAmemGymBridgeAgent(BaseAgent):
@@ -79,7 +103,7 @@ class MaceAmemGymBridgeAgent(BaseAgent):
             raise MaceBridgeError("max_message_bytes must be at least 1024.")
         self._max_message_bytes = max_message_bytes
         self._lock = threading.Lock()
-        self._responses: queue.Queue[bytes | None] = queue.Queue()
+        self._stdout_buffer = bytearray()
         self._request_number = 0
         self._closed = False
 
@@ -95,12 +119,10 @@ class MaceAmemGymBridgeAgent(BaseAgent):
         except OSError as exc:
             raise MaceBridgeError(f"Could not start MACE sidecar: {exc}") from exc
 
-        self._reader = threading.Thread(
-            target=self._read_responses,
-            name="mace-amemgym-jsonl-reader",
-            daemon=True,
-        )
-        self._reader.start()
+        # If AMemGym drops the agent without an explicit close(), terminate
+        # the per-profile sidecar when this adapter is collected. This finalizer
+        # captures only Popen, not self, so it does not form a retention cycle.
+        self._finalizer = weakref.finalize(self, _terminate_process, self._process)
 
         # Deliberately send only an allow-listed, non-secret configuration subset.
         llm_config = self._agent_config.get("llm_config", {})
@@ -127,19 +149,35 @@ class MaceAmemGymBridgeAgent(BaseAgent):
             self.close()
             raise
 
-    def _read_responses(self) -> None:
-        assert self._process.stdout is not None
+    def _read_response_line(self) -> bytes | None:
+        """Read one protocol line with a deadline; no background thread is used."""
+        stream = self._process.stdout
+        if stream is None:
+            raise MaceBridgeError("MACE sidecar stdout is unavailable.")
+        selector = selectors.DefaultSelector()
+        selector.register(stream, selectors.EVENT_READ)
+        deadline = time.monotonic() + self._timeout
         try:
             while True:
-                line = self._process.stdout.readline()
-                if not line:
-                    break
-                if len(line) > self._max_message_bytes:
-                    self._responses.put(b"__MACE_BRIDGE_OVERSIZE__")
-                    break
-                self._responses.put(line)
+                newline = self._stdout_buffer.find(b"\n")
+                if newline >= 0:
+                    line = bytes(self._stdout_buffer[:newline])
+                    del self._stdout_buffer[: newline + 1]
+                    return line
+                remaining = deadline - time.monotonic()
+                if remaining <= 0 or not selector.select(remaining):
+                    self._terminate()
+                    raise MaceBridgeError("MACE sidecar response timed out.")
+                capacity = self._max_message_bytes + 1 - len(self._stdout_buffer)
+                chunk = os.read(stream.fileno(), min(65536, capacity))
+                if not chunk:
+                    return None
+                self._stdout_buffer.extend(chunk)
+                if len(self._stdout_buffer) > self._max_message_bytes:
+                    self._terminate()
+                    raise MaceBridgeError("Sidecar response exceeded max_message_bytes.")
         finally:
-            self._responses.put(None)
+            selector.close()
 
     def _request(self, operation: str, payload: Mapping[str, Any]) -> dict[str, Any]:
         with self._lock:
@@ -168,18 +206,9 @@ class MaceAmemGymBridgeAgent(BaseAgent):
             except (BrokenPipeError, OSError) as exc:
                 raise MaceBridgeError(f"Could not write to MACE sidecar: {exc}") from exc
 
-            try:
-                line = self._responses.get(timeout=self._timeout)
-            except queue.Empty as exc:
-                self._terminate()
-                raise MaceBridgeError(
-                    f"MACE sidecar timed out during operation {operation!r}."
-                ) from exc
+            line = self._read_response_line()
             if line is None:
                 raise MaceBridgeError("MACE sidecar closed stdout before replying.")
-            if line == b"__MACE_BRIDGE_OVERSIZE__":
-                self._terminate()
-                raise MaceBridgeError("Sidecar response exceeded max_message_bytes.")
             try:
                 response = json.loads(line.decode("utf-8"))
             except (UnicodeDecodeError, json.JSONDecodeError) as exc:
@@ -278,22 +307,11 @@ class MaceAmemGymBridgeAgent(BaseAgent):
 
     def _terminate(self) -> None:
         process = getattr(self, "_process", None)
-        if process is None or process.poll() is not None:
-            return
-        try:
-            if process.stdin is not None:
-                process.stdin.close()
-        except OSError:
-            pass
-        try:
-            process.wait(timeout=1.0)
-        except subprocess.TimeoutExpired:
-            process.terminate()
-            try:
-                process.wait(timeout=1.0)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=1.0)
+        if process is not None:
+            _terminate_process(process)
+        finalizer = getattr(self, "_finalizer", None)
+        if finalizer is not None and finalizer.alive:
+            finalizer.detach()
 
     def __enter__(self) -> "MaceAmemGymBridgeAgent":
         return self
