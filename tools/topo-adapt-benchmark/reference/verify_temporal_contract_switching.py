@@ -154,3 +154,153 @@ def mask_product_is_safe(
     return True
 
 
+        _, safe = transition(order, state, joint)
+        if not safe:
+            return False
+    return True
+
+
+class ProtocolTransaction:
+    """Small deterministic transaction model with epoch/generation fencing."""
+
+    def __init__(self, agents: list[str], source_order: list[str],
+                 target_order: list[str], source_state: dict[str, Any],
+                 target_state: dict[str, Any], model_sha: str,
+                 route_sha: str, epoch: int, max_events: int):
+        self.agents = list(agents)
+        self.source_order = list(source_order)
+        self.target_order = list(target_order)
+        self.source_state = dict(source_state)
+        self.target_state = dict(target_state)
+        self.source_masks = masks_for_state(agents, source_state)
+        self.bridge = bridge_masks(agents, source_state)
+        self.target_masks = masks_for_state(agents, target_state)
+        require(masks_are_subset(self.bridge, self.source_masks, agents),
+                "bridge_not_subset_of_source")
+        require(masks_are_subset(self.bridge, self.target_masks, agents),
+                "bridge_not_subset_of_target")
+        self.current = copy.deepcopy(self.source_masks)
+        self.model_sha = model_sha
+        self.route_sha = route_sha
+        self.epoch = epoch
+        self.max_events = max_events
+        self.events = 0
+        self.generation = 0
+        self.phase = "NARROW"
+        self.installed: set[str] = set()
+        self.acks: set[str] = set()
+        self.status = "IN_PROGRESS"
+        self.unsafe_checks = 0
+
+    def _count(self) -> bool:
+        self.events += 1
+        if self.events > self.max_events:
+            self.status = "UNKNOWN_EVENT_CAP"
+            return False
+        return True
+
+    def _expected_mask(self, phase: str) -> dict[str, set[str]]:
+        return self.bridge if phase == "NARROW" else self.target_masks
+
+    def _check_safe(self) -> bool:
+        if self.phase == "NARROW":
+            order, state = self.source_order, self.source_state
+        else:
+            order, state = self.target_order, self.target_state
+        # During NARROW the source contract contains every mixed projection;
+        # during EXPAND the target contract contains every mixed projection.
+        if not mask_product_is_safe(order, state, self.current, self.agents):
+            self.unsafe_checks += 1
+            return False
+        return True
+
+    def install(self, agent: str, phase: str, generation: int,
+                model_sha: str, route_sha: str, message_epoch: int) -> str:
+        if self.status != "IN_PROGRESS":
+            return self.status
+        if not self._count():
+            return self.status
+        if model_sha != self.model_sha or route_sha != self.route_sha:
+            self.status = "REJECTED_DIGEST"
+            return self.status
+        if message_epoch < self.epoch:
+            return "IGNORED_STALE"
+        if message_epoch > self.epoch:
+            self.status = "REJECTED_FUTURE_EPOCH"
+            return self.status
+        if generation < self.generation or phase != self.phase:
+            return "IGNORED_STALE"
+        if generation > self.generation or agent not in self.agents:
+            self.status = "REJECTED_EPOCH_OR_AGENT"
+            return self.status
+        self.current[agent] = set(self._expected_mask(phase)[agent])
+        self.installed.add(agent)
+        if not self._check_safe():
+            self.status = "REJECTED_UNSAFE_INSTALL"
+        return self.status
+
+    def ack(self, agent: str, phase: str, generation: int,
+            model_sha: str, route_sha: str, message_epoch: int) -> str:
+        if self.status != "IN_PROGRESS":
+            return self.status
+        if not self._count():
+            return self.status
+        if model_sha != self.model_sha or route_sha != self.route_sha:
+            self.status = "REJECTED_DIGEST"
+            return self.status
+        if message_epoch < self.epoch:
+            return "IGNORED_STALE"
+        if message_epoch > self.epoch:
+            self.status = "REJECTED_FUTURE_EPOCH"
+            return self.status
+        if generation < self.generation or phase != self.phase:
+            return "IGNORED_STALE"
+        if generation > self.generation or agent not in self.installed:
+            self.status = "REJECTED_ACK_WITHOUT_INSTALL"
+            return self.status
+        self.acks.add(agent)
+        if self.acks == set(self.agents):
+            if self.phase == "NARROW":
+                self.phase = "EXPAND"
+                self.installed.clear()
+                self.acks.clear()
+            else:
+                self.phase = "COMPLETE"
+                self.status = "COMPLETE"
+        return self.status
+
+    def lose_ack(self, agent: str, phase: str, generation: int,
+                 model_sha: str, route_sha: str, message_epoch: int) -> str:
+        """Record a transmitted ACK that is lost before coordinator receipt."""
+        if self.status != "IN_PROGRESS":
+            return self.status
+        if not self._count():
+            return self.status
+        if model_sha != self.model_sha or route_sha != self.route_sha:
+            self.status = "REJECTED_DIGEST"
+            return self.status
+        if message_epoch < self.epoch:
+            return "IGNORED_STALE"
+        if message_epoch > self.epoch:
+            self.status = "REJECTED_FUTURE_EPOCH"
+            return self.status
+        if generation < self.generation or phase != self.phase:
+            return "IGNORED_STALE"
+        if generation > self.generation or agent not in self.installed:
+            self.status = "REJECTED_ACK_WITHOUT_INSTALL"
+            return self.status
+        return "ACK_LOST"
+
+    def restart(self, agent: str) -> str:
+        if self.status != "IN_PROGRESS":
+            return self.status
+        if agent not in self.agents:
+            self.status = "REJECTED_UNKNOWN_AGENT"
+            return self.status
+        if not self._count():
+            return self.status
+        self.generation += 1
+        baseline = self.source_masks if self.phase == "NARROW" else self.bridge
+        self.current[agent] = set(baseline[agent])
+        self.installed.clear()
+        self.acks.clear()
