@@ -39,10 +39,9 @@ impl RelationClassScore {
     ) -> Self {
         let precision = (predicted > 0).then(|| true_positive as f64 / predicted as f64);
         let recall = (support > 0).then(|| true_positive as f64 / support as f64);
-        let denominator =
-            2u128 * u128::from(true_positive)
-                + u128::from(false_positive)
-                + u128::from(false_negative);
+        let denominator = 2u128 * u128::from(true_positive)
+            + u128::from(false_positive)
+            + u128::from(false_negative);
         let f1 = (denominator > 0)
             .then(|| (2u128 * u128::from(true_positive)) as f64 / denominator as f64);
         Self {
@@ -130,9 +129,11 @@ impl RelationConfusionMatrix {
             .and_then(|values| values.get(&relation))
             .copied()
             .unwrap_or(0);
-        let predicted = saturating_count_sum(self.counts.values().map(|values| {
-            values.get(&relation).copied().unwrap_or(0)
-        }));
+        let predicted = saturating_count_sum(
+            self.counts
+                .values()
+                .map(|values| values.get(&relation).copied().unwrap_or(0)),
+        );
         let false_positive = predicted.saturating_sub(true_positive);
         let false_negative = support.saturating_sub(true_positive);
         RelationClassScore::from_counts(
@@ -175,9 +176,7 @@ impl RelationConfusionMatrix {
             .map(|row| {
                 saturating_count_sum(
                     row.iter()
-                        .filter(|(predicted, _)| {
-                            **predicted != ClaimRelationState::Unclassified
-                        })
+                        .filter(|(predicted, _)| **predicted != ClaimRelationState::Unclassified)
                         .map(|(_, count)| *count),
                 )
             })
@@ -192,7 +191,9 @@ impl RelationConfusionMatrix {
             return None;
         }
         let abstentions = saturating_count_sum(self.counts.values().map(|row| {
-            row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0)
+            row.get(&ClaimRelationState::Unclassified)
+                .copied()
+                .unwrap_or(0)
         }));
         Some(self.total.saturating_sub(abstentions) as f64 / self.total as f64)
     }
@@ -246,7 +247,10 @@ impl CostEfficiencyComparison {
             || self.candidate_task_ids.len() as u64 != self.matched_task_count
             || self.baseline_task_ids != self.candidate_task_ids
             || self.baseline_task_ids.iter().any(|id| id.trim().is_empty())
-            || self.candidate_task_ids.iter().any(|id| id.trim().is_empty())
+            || self
+                .candidate_task_ids
+                .iter()
+                .any(|id| id.trim().is_empty())
             || self.baseline_total_cost_microusd == 0
             || self.candidate_total_cost_microusd == 0
             || self.baseline_verified_correct == 0
@@ -259,16 +263,12 @@ impl CostEfficiencyComparison {
     }
 
     pub fn candidate_quality_noninferior(&self) -> bool {
-        self.validate().is_ok()
-            && self.candidate_verified_correct >= self.baseline_verified_correct
+        self.validate().is_ok() && self.candidate_verified_correct >= self.baseline_verified_correct
     }
 
     pub fn baseline_cost_per_verified_correct(&self) -> Option<f64> {
         self.validate().ok()?;
-        Some(
-            self.baseline_total_cost_microusd as f64
-                / self.baseline_verified_correct as f64,
-        )
+        Some(self.baseline_total_cost_microusd as f64 / self.baseline_verified_correct as f64)
     }
 
     pub fn candidate_cost_per_verified_correct(&self) -> Option<f64> {
@@ -276,10 +276,7 @@ impl CostEfficiencyComparison {
         if self.candidate_verified_correct == 0 {
             return None;
         }
-        Some(
-            self.candidate_total_cost_microusd as f64
-                / self.candidate_verified_correct as f64,
-        )
+        Some(self.candidate_total_cost_microusd as f64 / self.candidate_verified_correct as f64)
     }
 
     /// Relative reduction in cost per independently verified correct result.
@@ -320,7 +317,10 @@ impl LineageIndependenceScorecard {
             .ok_or(MetricError::CounterOverflow)?;
         if observed_total != self.total
             || self.total != self.observed_case_ids.len() as u64
-            || self.observed_case_ids.iter().any(|case_id| case_id.trim().is_empty())
+            || self
+                .observed_case_ids
+                .iter()
+                .any(|case_id| case_id.trim().is_empty())
         {
             return Err(MetricError::LineageCountMismatch);
         }
@@ -379,8 +379,7 @@ impl LineageIndependenceScorecard {
     pub fn precision(&self) -> Option<f64> {
         self.validate().ok()?;
         let predicted_positive = self.true_positive + self.false_positive;
-        (predicted_positive > 0)
-            .then(|| self.true_positive as f64 / predicted_positive as f64)
+        (predicted_positive > 0).then(|| self.true_positive as f64 / predicted_positive as f64)
     }
 
     pub fn recall(&self) -> Option<f64> {
@@ -394,8 +393,7 @@ impl LineageIndependenceScorecard {
     pub fn false_independence_rate(&self) -> Option<f64> {
         self.validate().ok()?;
         let gold_negative = self.false_positive + self.true_negative;
-        (gold_negative > 0)
-            .then(|| self.false_positive as f64 / gold_negative as f64)
+        (gold_negative > 0).then(|| self.false_positive as f64 / gold_negative as f64)
     }
 }
 
@@ -422,7 +420,10 @@ pub fn score_correction_impact(
     expected: &ExpectedImpact,
     observed_invalidated: &BTreeSet<String>,
 ) -> Result<CorrectionImpactScore, MetricError> {
-    if !expected.must_invalidate.is_disjoint(&expected.must_preserve) {
+    if !expected
+        .must_invalidate
+        .is_disjoint(&expected.must_preserve)
+    {
         return Err(MetricError::ConflictingImpactContract);
     }
 
@@ -445,20 +446,17 @@ pub fn score_correction_impact(
         .cloned()
         .collect();
     let preserved_objects = expected.must_preserve.len() as u64;
-    let preserved_correctly = preserved_objects
-        .saturating_sub(preservation_violations.len() as u64);
+    let preserved_correctly =
+        preserved_objects.saturating_sub(preservation_violations.len() as u64);
     let actual_invalidations = observed_invalidated.len() as u64;
     let expected_invalidations = expected.must_invalidate.len() as u64;
 
-    let precision = (actual_invalidations > 0).then(|| {
-        true_positive_invalidations as f64 / actual_invalidations as f64
-    });
-    let recall = (expected_invalidations > 0).then(|| {
-        true_positive_invalidations as f64 / expected_invalidations as f64
-    });
-    let preservation_rate = (preserved_objects > 0).then(|| {
-        preserved_correctly as f64 / preserved_objects as f64
-    });
+    let precision = (actual_invalidations > 0)
+        .then(|| true_positive_invalidations as f64 / actual_invalidations as f64);
+    let recall = (expected_invalidations > 0)
+        .then(|| true_positive_invalidations as f64 / expected_invalidations as f64);
+    let preservation_rate =
+        (preserved_objects > 0).then(|| preserved_correctly as f64 / preserved_objects as f64);
     let exact = false_positive_invalidations == 0 && false_negative_invalidations == 0;
 
     Ok(CorrectionImpactScore {
@@ -489,12 +487,17 @@ pub struct PerturbationRobustness {
 impl PerturbationRobustness {
     /// Validate counters after deserializing an externally supplied audit.
     pub fn validate(&self) -> Result<(), MetricError> {
-        if self.observed_pair_ids.iter().any(|pair_id| pair_id.trim().is_empty())
+        if self
+            .observed_pair_ids
+            .iter()
+            .any(|pair_id| pair_id.trim().is_empty())
             || self.total_pairs != self.observed_pair_ids.len() as u64
             || self.flipped_pairs > self.total_pairs
             || self.flipped_to_supports > self.flipped_pairs
             || self.flipped_to_refutes > self.flipped_pairs
-            || self.flipped_to_supports.saturating_add(self.flipped_to_refutes)
+            || self
+                .flipped_to_supports
+                .saturating_add(self.flipped_to_refutes)
                 > self.flipped_pairs
         {
             return Err(MetricError::PerturbationCountMismatch);
@@ -527,23 +530,27 @@ impl PerturbationRobustness {
             .ok_or(MetricError::CounterOverflow)?;
         let next_to_supports = self
             .flipped_to_supports
-            .checked_add(if baseline != ClaimRelationState::Supports
-                && perturbed == ClaimRelationState::Supports
-            {
-                1
-            } else {
-                0
-            })
+            .checked_add(
+                if baseline != ClaimRelationState::Supports
+                    && perturbed == ClaimRelationState::Supports
+                {
+                    1
+                } else {
+                    0
+                },
+            )
             .ok_or(MetricError::CounterOverflow)?;
         let next_to_refutes = self
             .flipped_to_refutes
-            .checked_add(if baseline != ClaimRelationState::Refutes
-                && perturbed == ClaimRelationState::Refutes
-            {
-                1
-            } else {
-                0
-            })
+            .checked_add(
+                if baseline != ClaimRelationState::Refutes
+                    && perturbed == ClaimRelationState::Refutes
+                {
+                    1
+                } else {
+                    0
+                },
+            )
             .ok_or(MetricError::CounterOverflow)?;
 
         self.observed_pair_ids.insert(pair_id);
@@ -566,8 +573,7 @@ mod tests {
 
     #[test]
     fn cost_efficiency_requires_noninferior_quality_and_twenty_five_percent_saving() {
-        let task_ids: BTreeSet<String> =
-            (0..100).map(|index| format!("task-{index:03}")).collect();
+        let task_ids: BTreeSet<String> = (0..100).map(|index| format!("task-{index:03}")).collect();
         let comparison = CostEfficiencyComparison {
             matched_task_count: 100,
             baseline_task_ids: task_ids.clone(),
@@ -649,10 +655,18 @@ mod tests {
     fn lineage_scorecard_separates_false_independence_from_missed_independence() {
         let mut scorecard = LineageIndependenceScorecard::default();
         scorecard.record_case("same-origin", false, false).unwrap();
-        scorecard.record_case("shared-dataset", false, true).unwrap();
-        scorecard.record_case("verified-independent", true, true).unwrap();
-        scorecard.record_case("unknown-lineage", false, false).unwrap();
-        scorecard.record_case("missed-independent", true, false).unwrap();
+        scorecard
+            .record_case("shared-dataset", false, true)
+            .unwrap();
+        scorecard
+            .record_case("verified-independent", true, true)
+            .unwrap();
+        scorecard
+            .record_case("unknown-lineage", false, false)
+            .unwrap();
+        scorecard
+            .record_case("missed-independent", true, false)
+            .unwrap();
 
         assert_eq!(scorecard.total, 5);
         assert_eq!(scorecard.true_positive, 1);
@@ -682,10 +696,7 @@ mod tests {
             "observed_case_ids": ["case-1", "case-2"]
         });
         let decoded: LineageIndependenceScorecard = serde_json::from_value(encoded).unwrap();
-        assert_eq!(
-            decoded.validate(),
-            Err(MetricError::LineageCountMismatch)
-        );
+        assert_eq!(decoded.validate(), Err(MetricError::LineageCountMismatch));
     }
 
     #[test]
@@ -712,11 +723,7 @@ mod tests {
             must_invalidate: BTreeSet::from(["claim-a".into(), "claim-b".into()]),
             must_preserve: BTreeSet::from(["claim-c".into()]),
         };
-        let observed = BTreeSet::from([
-            "claim-a".into(),
-            "claim-c".into(),
-            "unexpected-x".into(),
-        ]);
+        let observed = BTreeSet::from(["claim-a".into(), "claim-c".into(), "unexpected-x".into()]);
         let score = score_correction_impact(&expected, &observed).unwrap();
 
         assert_eq!(score.true_positive_invalidations, 1);
@@ -725,7 +732,10 @@ mod tests {
         assert_eq!(score.precision, Some(1.0 / 3.0));
         assert_eq!(score.recall, Some(0.5));
         assert_eq!(score.preservation_rate, Some(0.0));
-        assert_eq!(score.preservation_violations, BTreeSet::from(["claim-c".into()]));
+        assert_eq!(
+            score.preservation_violations,
+            BTreeSet::from(["claim-c".into()])
+        );
         assert!(!score.exact);
     }
 
@@ -751,7 +761,10 @@ mod tests {
             .record(ClaimRelationState::Refutes, ClaimRelationState::Supports)
             .unwrap();
         matrix
-            .record(ClaimRelationState::Unclassified, ClaimRelationState::Irrelevant)
+            .record(
+                ClaimRelationState::Unclassified,
+                ClaimRelationState::Irrelevant,
+            )
             .unwrap();
         matrix
             .record(ClaimRelationState::Qualifies, ClaimRelationState::Qualifies)
@@ -774,12 +787,20 @@ mod tests {
     #[test]
     fn selective_risk_is_reported_with_coverage() {
         let mut matrix = RelationConfusionMatrix::default();
-        matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
         matrix
-            .record(ClaimRelationState::Refutes, ClaimRelationState::Unclassified)
+            .record(ClaimRelationState::Supports, ClaimRelationState::Supports)
             .unwrap();
         matrix
-            .record(ClaimRelationState::Qualifies, ClaimRelationState::Irrelevant)
+            .record(
+                ClaimRelationState::Refutes,
+                ClaimRelationState::Unclassified,
+            )
+            .unwrap();
+        matrix
+            .record(
+                ClaimRelationState::Qualifies,
+                ClaimRelationState::Irrelevant,
+            )
             .unwrap();
 
         assert_eq!(matrix.coverage(), Some(2.0 / 3.0));
@@ -795,7 +816,10 @@ mod tests {
             .record(ClaimRelationState::Supports, ClaimRelationState::Supports)
             .unwrap();
         matrix
-            .record(ClaimRelationState::Unclassified, ClaimRelationState::Unclassified)
+            .record(
+                ClaimRelationState::Unclassified,
+                ClaimRelationState::Unclassified,
+            )
             .unwrap();
 
         let encoded = serde_json::to_string(&matrix).unwrap();
@@ -852,13 +876,25 @@ mod tests {
     fn evidence_order_flip_accounting_is_deterministic_and_deduplicated() {
         let mut audit = PerturbationRobustness::default();
         audit
-            .record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Supports)
+            .record_pair(
+                "pair-1",
+                ClaimRelationState::Supports,
+                ClaimRelationState::Supports,
+            )
             .unwrap();
         audit
-            .record_pair("pair-2", ClaimRelationState::Refutes, ClaimRelationState::Supports)
+            .record_pair(
+                "pair-2",
+                ClaimRelationState::Refutes,
+                ClaimRelationState::Supports,
+            )
             .unwrap();
         audit
-            .record_pair("pair-3", ClaimRelationState::Unclassified, ClaimRelationState::Refutes)
+            .record_pair(
+                "pair-3",
+                ClaimRelationState::Unclassified,
+                ClaimRelationState::Refutes,
+            )
             .unwrap();
 
         assert_eq!(audit.total_pairs, 3);
