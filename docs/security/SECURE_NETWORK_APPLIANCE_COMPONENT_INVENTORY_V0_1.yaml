@@ -11,6 +11,7 @@ rules:
 coverage_states:
   - measured
   - authenticated_not_measured
+  - source_observed
   - observed_only
   - vendor_documented
   - inferred
@@ -117,7 +118,7 @@ candidate:
       part_number: MT7988 BL2
       firmware_name: "mt7988-bl2 (boot-medium and DRAM-profile specific)"
       firmware_version: unknown
-      coverage_state: observed_only
+      coverage_state: source_observed
       source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
       update_mechanism: bootloader_flash_artifact
       signature_metadata_status: unknown
@@ -134,7 +135,7 @@ candidate:
       part_number: MT7988 BL31 plus U-Boot FIP
       firmware_name: "mt7988-bl31-uboot (eMMC, SD/MMC, or SPI-NAND variant)"
       firmware_version: unknown
-      coverage_state: observed_only
+      coverage_state: source_observed
       source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/package/boot/uboot-mediatek/Makefile"
       update_mechanism: fip_flash_artifact
       signature_metadata_status: unknown
@@ -149,7 +150,7 @@ candidate:
       manufacturer: OpenWrt
       firmware_name: "FIT / sysupgrade.itb and installed root filesystem"
       firmware_version: unknown_until_build
-      coverage_state: observed_only
+      coverage_state: source_observed
       source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
       update_mechanism: OpenWrt_sysupgrade
       signature_metadata_status: image_metadata_path_requires_validation
@@ -167,8 +168,9 @@ candidate:
       hardware_revision: unknown_until_inspection
       firmware_name: "MxL862xx firmware"
       firmware_version: "1.0.85 (publicly reported candidate; deployed version unknown)"
-      firmware_digest: "972ec047263bc0e3e06a9fa929c65923f1cae6ead59e0904d4fe7440c5e6847a"
-      digest_algorithm: "as reported by LVFS/fwupd output; verify algorithm and payload binding from signed metadata"
+      firmware_digest: unknown_until_CAB_payload_verification
+      reported_checksum: "972ec047263bc0e3e06a9fa929c65923f1cae6ead59e0904d4fe7440c5e6847a"
+      digest_algorithm: unknown_until_metadata_verification
       source_or_release_uri: "https://fwupd.org/lvfs/devices/com.maxlinear.mxl862xx.firmware"
       update_mechanism: fwupd_devlink_LVFS
       signature_metadata_status: "LVFS reports Trusted payload and Trusted metadata for a public MxL86282 update; verify on exact target"
@@ -176,7 +178,7 @@ candidate:
       recovery_method: "capture known-good flash image and verify dual-slot/recovery semantics before update"
       measurement_source: unknown
       measurement_binding: unknown
-      coverage_state: authenticated_not_measured
+      coverage_state: vendor_documented
       evidence_receipts: []
       limitations:
         - "Firmware is proprietary; LVFS trust flags are not proof of runtime correctness or source transparency."
@@ -188,7 +190,7 @@ candidate:
       part_number: "AS21xxx package appears in upstream 8X image recipe; exact populated parts require inspection"
       firmware_name: "aeonsemi-as21xxx-firmware and any additional PHY firmware"
       firmware_version: unknown
-      coverage_state: observed_only
+      coverage_state: source_observed
       source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
       update_mechanism: OS_package_or_vendor_specific
       signature_metadata_status: unknown
@@ -204,7 +206,7 @@ candidate:
       part_number: unknown_until_module_inspection
       firmware_name: "MT7996 / WED firmware packages where selected module uses them"
       firmware_version: unknown
-      coverage_state: observed_only
+      coverage_state: source_observed
       source_or_release_uri: "https://github.com/openwrt/openwrt/blob/main/target/linux/mediatek/image/filogic.mk"
       update_mechanism: OS_package_or_vendor_specific
       signature_metadata_status: unknown
