@@ -196,6 +196,13 @@ def _analyze_cover(
     result = {
         "cover_digest": cover["cover_digest"],
         "mode_ids": [item["mode_id"] for item in modes],
+        "modes": [
+            {
+                "mode_id": item["mode_id"],
+                "action_sets": item["action_sets"],
+            }
+            for item in modes
+        ],
         "mode_count": len(modes),
         "component_count": len(components),
         "components": components,
@@ -299,24 +306,22 @@ def verify_mode_library_codesign(
     oracle = SafetyOracle(model)
     safe_joint = safe_constant_joint_relation(model, parsed)
     cover_report = minimum_safe_rectangle_cover(
-        parsed["agents"], parsed["catalogs"], safe_joint, candidate_cap=rectangle_cap
+        parsed["agents"], parsed["catalogs"], safe_joint,
+        candidate_cap=rectangle_cap, optimal_cover_cap=cover_cap
     )
     if not cover_report.get("complete") or cover_report.get("status") != "COMPLETE":
+        unknown_status = (
+            "UNKNOWN_OPTIMAL_COVER_ENUMERATION"
+            if cover_report.get("status") == "UNKNOWN_OPTIMAL_COVER"
+            else "UNKNOWN_MINIMUM_COVER"
+        )
         return {
-            "search_status": "UNKNOWN_MINIMUM_COVER",
-            "candidate_rectangle_count": cover_report.get("rectangle_candidate_upper_bound"),
+            "search_status": unknown_status,
+            "candidate_rectangle_count": cover_report.get("rectangle_candidate_upper_bound",
+                                                          cover_report.get("rectangle_candidate_count")),
             "checked_rectangle_count": cover_report.get("rectangle_candidate_count"),
-            "minimum_cover_size": None,
+            "minimum_cover_size": cover_report.get("minimum_cover_count"),
             "optimal_cover_count": None,
-            "selected_library": None,
-        }
-    if cover_report["optimal_cover_count"] > cover_cap:
-        return {
-            "search_status": "UNKNOWN_OPTIMAL_COVER_ENUMERATION",
-            "candidate_rectangle_count": cover_report["rectangle_candidate_count"],
-            "minimum_cover_size": cover_report["minimum_cover_count"],
-            "optimal_cover_count": cover_report["optimal_cover_count"],
-            "checked_optimal_cover_count": 0,
             "selected_library": None,
         }
 
