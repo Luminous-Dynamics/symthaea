@@ -1406,6 +1406,29 @@ mod tests {
     }
 
     #[test]
+    fn confirmatory_registration_floors_cannot_be_lowered() {
+        let rows = observations(3);
+        let mut cfg = config();
+        cfg.confirmatory_task_cluster_floor = 30;
+        assert_eq!(
+            analyze_decision_value_v1(&cfg, &rows),
+            Err(DecisionValueRejectV1::InvalidConfig)
+        );
+        let mut cfg = config();
+        cfg.confirmatory_seed_floor = 2;
+        assert_eq!(
+            analyze_decision_value_v1(&cfg, &rows),
+            Err(DecisionValueRejectV1::InvalidConfig)
+        );
+        let mut cfg = config();
+        cfg.confirmatory_task_family_floor = 8;
+        assert_eq!(
+            analyze_decision_value_v1(&cfg, &rows),
+            Err(DecisionValueRejectV1::InvalidConfig)
+        );
+    }
+
+    #[test]
     fn seeds_are_nested_and_do_not_inflate_cluster_count() {
         let report = analyze_decision_value_v1(&config(), &observations(3)).unwrap();
         assert_eq!(report.independent_task_clusters, 3);
