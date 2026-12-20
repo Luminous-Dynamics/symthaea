@@ -488,11 +488,11 @@
         },
         "confirmatory_task_cluster_floor": {
           "type": "integer",
-          "minimum": 2
+          "minimum": 96
         },
         "confirmatory_seed_floor": {
           "type": "integer",
-          "minimum": 2
+          "minimum": 5
         },
         "confirmatory_task_family_floor": {
           "type": "integer",
