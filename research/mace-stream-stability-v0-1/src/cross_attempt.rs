@@ -575,7 +575,7 @@ fn task_seed_metrics(
                 output.attempts_to_solution = f64::from(row.attempt_index);
             }
         }
-        output.solve_probability_by_attempt.push(f64::from(solved));
+        output.solve_probability_by_attempt.push(if solved { 1.0 } else { 0.0 });
     }
     if !solved {
         output.attempts_to_solution = f64::from(config.attempts_per_task);
@@ -614,14 +614,6 @@ fn seed_sensitivity(per_seed: &BTreeMap<String, Vec<f64>>) -> SeedSensitivityV1 
         negative_seed_fraction: values.iter().filter(|value| **value < 0.0).count() as f64
             / values.len() as f64,
         seed_effects: effects,
-    }
-}
-
-fn arm_label(arm: AttemptArmV1) -> &'static str {
-    match arm {
-        AttemptArmV1::IndependentSampling => "independent_sampling",
-        AttemptArmV1::MemoryBinaryFeedback => "memory_binary_feedback",
-        AttemptArmV1::MemoryDetailedFeedback => "memory_detailed_feedback",
     }
 }
 
