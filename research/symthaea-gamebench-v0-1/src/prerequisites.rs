@@ -53,7 +53,9 @@ impl Display for PrerequisiteSpecError {
             Self::DuplicateDoorId => write!(f, "door IDs must be unique"),
             Self::DuplicateKeyPosition => write!(f, "key positions must be unique"),
             Self::DuplicateDoorPosition => write!(f, "door positions must be unique"),
-            Self::KeyDoorPositionOverlap => write!(f, "a key and door cannot occupy the same position"),
+            Self::KeyDoorPositionOverlap => {
+                write!(f, "a key and door cannot occupy the same position")
+            }
             Self::KeyIdOutOfRange(id) => write!(f, "key ID {id} must be below 64"),
             Self::DoorIdOutOfRange(id) => write!(f, "door ID {id} must be below 64"),
             Self::DoorReferencesUnknownKey(id) => {
@@ -128,9 +130,7 @@ impl PrerequisiteSpec {
                 return Err(PrerequisiteSpecError::DuplicateDoorId);
             }
             if !key_ids.contains(&door.key_id) {
-                return Err(PrerequisiteSpecError::DoorReferencesUnknownKey(
-                    door.key_id,
-                ));
+                return Err(PrerequisiteSpecError::DoorReferencesUnknownKey(door.key_id));
             }
             if doors_by_position.insert(door.position, door).is_some() {
                 return Err(PrerequisiteSpecError::DuplicateDoorPosition);
@@ -146,8 +146,18 @@ impl PrerequisiteSpec {
 
         for (name, position) in [("player", player_start), ("goal", goal)]
             .into_iter()
-            .chain(keys_by_position.keys().copied().map(|position| ("key", position)))
-            .chain(doors_by_position.keys().copied().map(|position| ("door", position)))
+            .chain(
+                keys_by_position
+                    .keys()
+                    .copied()
+                    .map(|position| ("key", position)),
+            )
+            .chain(
+                doors_by_position
+                    .keys()
+                    .copied()
+                    .map(|position| ("door", position)),
+            )
         {
             if position.x >= width || position.y >= height {
                 return Err(PrerequisiteSpecError::PositionOutOfBounds(name));
@@ -238,7 +248,11 @@ impl PrerequisiteGame {
         } else {
             TerminalStatus::Running
         };
-        Self { spec, state, status }
+        Self {
+            spec,
+            state,
+            status,
+        }
     }
 
     pub const fn state(&self) -> PrerequisiteState {
@@ -335,9 +349,7 @@ fn simulate(
 
 /// Crate-private exact shortest-path reference for evaluator use only.
 #[allow(dead_code)]
-pub(crate) fn optimal_prerequisite_path(
-    spec: &PrerequisiteSpec,
-) -> Option<Vec<Action>> {
+pub(crate) fn optimal_prerequisite_path(spec: &PrerequisiteSpec) -> Option<Vec<Action>> {
     const ACTIONS: [Action; 4] = [Action::North, Action::East, Action::South, Action::West];
 
     let start = PrerequisiteState {
@@ -401,8 +413,15 @@ mod tests {
             4,
             1,
             Vec::new(),
-            vec![KeySpec { id: 0, position: Position::new(1, 0) }],
-            vec![DoorSpec { id: 0, position: Position::new(2, 0), key_id: 0 }],
+            vec![KeySpec {
+                id: 0,
+                position: Position::new(1, 0),
+            }],
+            vec![DoorSpec {
+                id: 0,
+                position: Position::new(2, 0),
+                key_id: 0,
+            }],
             Position::new(0, 0),
             Position::new(3, 0),
             8,
@@ -429,12 +448,24 @@ mod tests {
     #[test]
     fn locked_door_without_key_blocks_movement() {
         let spec = PrerequisiteSpec::new(
-            3, 1, Vec::new(), Vec::new(),
-            vec![DoorSpec { id: 0, position: Position::new(1, 0), key_id: 0 }],
-            Position::new(0, 0), Position::new(2, 0), 5,
-        ).expect("valid locked-door control");
+            3,
+            1,
+            Vec::new(),
+            Vec::new(),
+            vec![DoorSpec {
+                id: 0,
+                position: Position::new(1, 0),
+                key_id: 0,
+            }],
+            Position::new(0, 0),
+            Position::new(2, 0),
+            5,
+        )
+        .expect("valid locked-door control");
         let mut game = PrerequisiteGame::new(spec);
-        let transition = game.step(Action::East).expect("blocked move consumes an action");
+        let transition = game
+            .step(Action::East)
+            .expect("blocked move consumes an action");
         assert!(!transition.moved);
         assert_eq!(transition.state.player, Position::new(0, 0));
         assert_eq!(transition.state.elapsed_actions, 1);
@@ -445,7 +476,8 @@ mod tests {
         let mut game = PrerequisiteGame::new(fixture());
         game.step(Action::East).expect("collect");
         game.step(Action::East).expect("unlock");
-        game.step(Action::West).expect("step back through unlocked door");
+        game.step(Action::West)
+            .expect("step back through unlocked door");
         let result = game.step(Action::East).expect("re-enter unlocked door");
         assert!(result.moved);
         assert_eq!(result.unlocked_door, None);
@@ -478,8 +510,15 @@ mod tests {
             3,
             1,
             Vec::new(),
-            vec![KeySpec { id: 0, position: Position::new(1, 0) }],
-            vec![DoorSpec { id: 0, position: Position::new(1, 0), key_id: 0 }],
+            vec![KeySpec {
+                id: 0,
+                position: Position::new(1, 0),
+            }],
+            vec![DoorSpec {
+                id: 0,
+                position: Position::new(1, 0),
+                key_id: 0,
+            }],
             Position::new(0, 0),
             Position::new(2, 0),
             5,
@@ -490,19 +529,39 @@ mod tests {
     #[test]
     fn rejects_duplicate_ids_and_unknown_key_references() {
         let duplicate_key_ids = PrerequisiteSpec::new(
-            4, 1, Vec::new(),
+            4,
+            1,
+            Vec::new(),
             vec![
-                KeySpec { id: 0, position: Position::new(1, 0) },
-                KeySpec { id: 0, position: Position::new(2, 0) },
+                KeySpec {
+                    id: 0,
+                    position: Position::new(1, 0),
+                },
+                KeySpec {
+                    id: 0,
+                    position: Position::new(2, 0),
+                },
             ],
-            Vec::new(), Position::new(0, 0), Position::new(3, 0), 8,
+            Vec::new(),
+            Position::new(0, 0),
+            Position::new(3, 0),
+            8,
         );
         assert_eq!(duplicate_key_ids, Err(PrerequisiteSpecError::DuplicateKeyId));
 
         let unknown_key = PrerequisiteSpec::new(
-            3, 1, Vec::new(), Vec::new(),
-            vec![DoorSpec { id: 0, position: Position::new(1, 0), key_id: 7 }],
-            Position::new(0, 0), Position::new(2, 0), 8,
+            3,
+            1,
+            Vec::new(),
+            Vec::new(),
+            vec![DoorSpec {
+                id: 0,
+                position: Position::new(1, 0),
+                key_id: 7,
+            }],
+            Position::new(0, 0),
+            Position::new(2, 0),
+            8,
         );
         assert_eq!(
             unknown_key,
