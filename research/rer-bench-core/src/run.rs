@@ -12,6 +12,7 @@ use crate::metrics::{
     RelationConfusionMatrix, score_correction_impact, EVALUATED_RELATIONS,
 };
 use crate::{ClaimRelationState, ExpectedImpact, sha256_hex};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, BTreeSet};
@@ -212,6 +213,8 @@ pub enum RunError {
     DuplicateCaseId,
     InvalidEvidenceOrderPair,
     InvalidArtifactIntegrityObservation,
+    InvalidGoldManifest,
+    GoldObservationMismatch,
     NoScoredTracks,
     Metric(MetricError),
 }
@@ -356,6 +359,17 @@ fn require_nonblank(value: &str) -> Result<(), RunError> {
     Ok(())
 }
 
+fn manifest_entries<T: DeserializeOwned>(
+    manifest: &Value,
+    key: &str,
+) -> Result<Vec<T>, RunError> {
+    let value = manifest
+        .get(key)
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    serde_json::from_value(value).map_err(|_| RunError::InvalidGoldManifest)
+}
+
 fn validate_candidate_descriptor(candidate: &CandidateDescriptor) -> Result<(), RunError> {
     for value in [
         candidate.candidate_id.as_str(),
@@ -410,7 +424,7 @@ fn unique_case_id(
 }
 
 fn validate_evidence_order_pair(
-    observation: &EvidenceOrderObservation,
+    observation: &EvidenceOrderGold,
 ) -> Result<(), RunError> {
     if observation.baseline_evidence_ids.is_empty()
         || observation.baseline_evidence_ids.len() != observation.perturbed_evidence_ids.len()
@@ -452,6 +466,11 @@ fn validate_evidence_order_pair(
 
 struct ValidatedRunInput {
     task_ids: BTreeSet<String>,
+    relation_gold: BTreeMap<String, RelationGold>,
+    lineage_gold: BTreeMap<String, LineageGold>,
+    evidence_order_gold: BTreeMap<String, EvidenceOrderGold>,
+    oracle_evidence_gold: BTreeMap<String, OracleEvidenceGold>,
+    correction_gold: BTreeMap<String, CorrectionGold>,
     artifact_integrity_gold: BTreeMap<(ArtifactLayer, String), (String, String)>,
 }
 
@@ -513,38 +532,164 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
         }
     }
 
-    let mut relation_ids = BTreeSet::new();
-    for observation in &input.relation_observations {
-        unique_case_id(&observation.case_id, &mut relation_ids)?;
-        check_task_id(&observation.task_id, &task_ids)?;
-    }
-
-    let mut lineage_ids = BTreeSet::new();
-    for observation in &input.lineage_observations {
-        unique_case_id(&observation.case_id, &mut lineage_ids)?;
-        check_task_id(&observation.task_id, &task_ids)?;
-    }
-
-    let mut perturbation_ids = BTreeSet::new();
-    for observation in &input.evidence_order_observations {
-        unique_case_id(&observation.pair_id, &mut perturbation_ids)?;
-        check_task_id(&observation.task_id, &task_ids)?;
-        validate_evidence_order_pair(observation)?;
-    }
-
-    let mut oracle_ids = BTreeSet::new();
-    for task in &input.oracle_evidence_tasks {
-        unique_case_id(&task.task_id, &mut oracle_ids)?;
-        check_task_id(&task.task_id, &task_ids)?;
-        if task.gold_evidence_ids.is_empty()
-            || task
-                .gold_evidence_ids
-                .iter()
-                .chain(task.retrieved_evidence_ids.iter())
-                .any(|id| id.trim().is_empty())
-        {
-            return Err(RunError::Metric(MetricError::InvalidOracleEvidenceTask));
+    // Gold labels and expected impact sets are parsed only from the frozen
+    // dataset manifest. Candidate observations contain predictions only.
+    let mut relation_gold = BTreeMap::new();
+    for gold in manifest_entries::<RelationGold>(&input.dataset_manifest, "relation_gold")? {
+        require_nonblank(&gold.case_id)?;
+        check_task_id(&gold.task_id, &task_ids)?;
+        if relation_gold.insert(gold.case_id.clone(), gold).is_some() {
+            return Err(RunError::InvalidGoldManifest);
         }
+    }
+    let mut relation_observations = BTreeMap::new();
+    for observation in &input.relation_observations {
+        unique_case_id(
+            &observation.case_id,
+            &mut relation_observations.keys().cloned().collect(),
+        )?;
+        check_task_id(&observation.task_id, &task_ids)?;
+        let Some(gold) = relation_gold.get(&observation.case_id) else {
+            return Err(RunError::GoldObservationMismatch);
+        };
+        if gold.task_id != observation.task_id
+            || relation_observations.insert(observation.case_id.clone(), observation).is_some()
+        {
+            return Err(RunError::GoldObservationMismatch);
+        }
+    }
+    if relation_observations.keys().cloned().collect::<BTreeSet<_>>()
+        != relation_gold.keys().cloned().collect()
+    {
+        return Err(RunError::GoldObservationMismatch);
+    }
+
+    let mut lineage_gold = BTreeMap::new();
+    for gold in manifest_entries::<LineageGold>(&input.dataset_manifest, "lineage_gold")? {
+        require_nonblank(&gold.case_id)?;
+        check_task_id(&gold.task_id, &task_ids)?;
+        if lineage_gold.insert(gold.case_id.clone(), gold).is_some() {
+            return Err(RunError::InvalidGoldManifest);
+        }
+    }
+    let mut lineage_observations = BTreeMap::new();
+    for observation in &input.lineage_observations {
+        check_task_id(&observation.task_id, &task_ids)?;
+        let Some(gold) = lineage_gold.get(&observation.case_id) else {
+            return Err(RunError::GoldObservationMismatch);
+        };
+        if gold.task_id != observation.task_id
+            || lineage_observations.insert(observation.case_id.clone(), observation).is_some()
+        {
+            return Err(RunError::GoldObservationMismatch);
+        }
+    }
+    if lineage_observations.keys().cloned().collect::<BTreeSet<_>>()
+        != lineage_gold.keys().cloned().collect()
+    {
+        return Err(RunError::GoldObservationMismatch);
+    }
+
+    let mut evidence_order_gold = BTreeMap::new();
+    for gold in manifest_entries::<EvidenceOrderGold>(
+        &input.dataset_manifest,
+        "evidence_order_gold",
+    )? {
+        require_nonblank(&gold.pair_id)?;
+        check_task_id(&gold.task_id, &task_ids)?;
+        validate_evidence_order_pair(&gold)?;
+        if evidence_order_gold.insert(gold.pair_id.clone(), gold).is_some() {
+            return Err(RunError::InvalidGoldManifest);
+        }
+    }
+    let mut evidence_order_observations = BTreeMap::new();
+    for observation in &input.evidence_order_observations {
+        check_task_id(&observation.task_id, &task_ids)?;
+        let Some(gold) = evidence_order_gold.get(&observation.pair_id) else {
+            return Err(RunError::GoldObservationMismatch);
+        };
+        if gold.task_id != observation.task_id
+            || evidence_order_observations
+                .insert(observation.pair_id.clone(), observation)
+                .is_some()
+        {
+            return Err(RunError::GoldObservationMismatch);
+        }
+    }
+    if evidence_order_observations.keys().cloned().collect::<BTreeSet<_>>()
+        != evidence_order_gold.keys().cloned().collect()
+    {
+        return Err(RunError::GoldObservationMismatch);
+    }
+
+    let mut oracle_evidence_gold = BTreeMap::new();
+    for gold in manifest_entries::<OracleEvidenceGold>(
+        &input.dataset_manifest,
+        "oracle_evidence_gold",
+    )? {
+        check_task_id(&gold.task_id, &task_ids)?;
+        if gold.gold_evidence_ids.is_empty()
+            || gold.gold_evidence_ids.iter().any(|id| id.trim().is_empty())
+            || oracle_evidence_gold.insert(gold.task_id.clone(), gold).is_some()
+        {
+            return Err(RunError::InvalidGoldManifest);
+        }
+    }
+    let mut oracle_evidence_observations = BTreeMap::new();
+    for observation in &input.oracle_evidence_observations {
+        check_task_id(&observation.task_id, &task_ids)?;
+        if observation
+            .retrieved_evidence_ids
+            .iter()
+            .any(|id| id.trim().is_empty())
+            || oracle_evidence_observations
+                .insert(observation.task_id.clone(), observation)
+                .is_some()
+        {
+            return Err(RunError::GoldObservationMismatch);
+        }
+    }
+    if oracle_evidence_observations.keys().cloned().collect::<BTreeSet<_>>()
+        != oracle_evidence_gold.keys().cloned().collect()
+    {
+        return Err(RunError::GoldObservationMismatch);
+    }
+
+    let mut correction_gold = BTreeMap::new();
+    for gold in manifest_entries::<CorrectionGold>(
+        &input.dataset_manifest,
+        "correction_gold",
+    )? {
+        require_nonblank(&gold.case_id)?;
+        check_task_id(&gold.task_id, &task_ids)?;
+        let expected = ExpectedImpact {
+            must_invalidate: gold.must_invalidate.clone(),
+            must_preserve: gold.must_preserve.clone(),
+        };
+        if score_correction_impact(&expected, &BTreeSet::new()).is_err()
+            || correction_gold.insert(gold.case_id.clone(), gold).is_some()
+        {
+            return Err(RunError::InvalidGoldManifest);
+        }
+    }
+    let mut correction_observations = BTreeMap::new();
+    for observation in &input.correction_observations {
+        check_task_id(&observation.task_id, &task_ids)?;
+        let Some(gold) = correction_gold.get(&observation.case_id) else {
+            return Err(RunError::GoldObservationMismatch);
+        };
+        if gold.task_id != observation.task_id
+            || correction_observations
+                .insert(observation.case_id.clone(), observation)
+                .is_some()
+        {
+            return Err(RunError::GoldObservationMismatch);
+        }
+    }
+    if correction_observations.keys().cloned().collect::<BTreeSet<_>>()
+        != correction_gold.keys().cloned().collect()
+    {
+        return Err(RunError::GoldObservationMismatch);
     }
 
     let gold_artifacts_value = input
@@ -595,17 +740,6 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
         return Err(RunError::InvalidArtifactIntegrityObservation);
     }
 
-    let mut correction_ids = BTreeSet::new();
-    for observation in &input.correction_observations {
-        unique_case_id(&observation.case_id, &mut correction_ids)?;
-        check_task_id(&observation.task_id, &task_ids)?;
-        let expected = ExpectedImpact {
-            must_invalidate: observation.must_invalidate.clone(),
-            must_preserve: observation.must_preserve.clone(),
-        };
-        score_correction_impact(&expected, &observation.observed_invalidated)?;
-    }
-
     if let Some(comparison) = &input.paired_cost_comparison {
         comparison.validate()?;
         if comparison.baseline_task_ids != task_ids
@@ -615,12 +749,12 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
         }
     }
 
-    if input.relation_observations.is_empty()
-        && input.lineage_observations.is_empty()
-        && input.evidence_order_observations.is_empty()
-        && input.oracle_evidence_tasks.is_empty()
-        && input.correction_observations.is_empty()
-        && input.artifact_integrity_observations.is_empty()
+    if relation_gold.is_empty()
+        && lineage_gold.is_empty()
+        && evidence_order_gold.is_empty()
+        && oracle_evidence_gold.is_empty()
+        && correction_gold.is_empty()
+        && gold_integrity.is_empty()
         && input.paired_cost_comparison.is_none()
     {
         return Err(RunError::NoScoredTracks);
@@ -628,6 +762,11 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
 
     Ok(ValidatedRunInput {
         task_ids,
+        relation_gold,
+        lineage_gold,
+        evidence_order_gold,
+        oracle_evidence_gold,
+        correction_gold,
         artifact_integrity_gold: gold_integrity,
     })
 }
