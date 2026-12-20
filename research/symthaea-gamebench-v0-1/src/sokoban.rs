@@ -220,21 +220,23 @@ fn simulate(spec: &SokobanSpec, state: SokobanState, action: Action) -> SokobanT
     let mut player_moved = false;
     let mut crate_pushed = false;
 
-    if let Some(next_player) = adjacent(state.player, action) {
-        if spec.in_bounds(next_player) && !spec.walls.contains(&next_player) {
-            if next_player == state.crate_position {
-                if let Some(next_crate) = adjacent(state.crate_position, action) {
-                    if spec.in_bounds(next_crate) && !spec.walls.contains(&next_crate) {
-                        next_state.player = state.crate_position;
-                        next_state.crate_position = next_crate;
-                        player_moved = true;
-                        crate_pushed = true;
-                    }
-                }
-            } else {
-                next_state.player = next_player;
+    if let Some(next_player) = adjacent(state.player, action)
+        && spec.in_bounds(next_player)
+        && !spec.walls.contains(&next_player)
+    {
+        if next_player == state.crate_position {
+            if let Some(next_crate) = adjacent(state.crate_position, action)
+                && spec.in_bounds(next_crate)
+                && !spec.walls.contains(&next_crate)
+            {
+                next_state.player = state.crate_position;
+                next_state.crate_position = next_crate;
                 player_moved = true;
+                crate_pushed = true;
             }
+        } else {
+            next_state.player = next_player;
+            player_moved = true;
         }
     }
 
