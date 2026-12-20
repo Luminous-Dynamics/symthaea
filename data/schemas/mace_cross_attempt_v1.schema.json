@@ -1,0 +1,574 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/data/schemas/mace_cross_attempt_v1.schema.json",
+  "title": "MACE cross-attempt experience transfer observation or report v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/observation"
+    },
+    {
+      "$ref": "#/$defs/report"
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "arm": {
+      "enum": [
+        "independent_sampling",
+        "memory_binary_feedback",
+        "memory_detailed_feedback"
+      ]
+    },
+    "feedback": {
+      "enum": [
+        "none",
+        "binary",
+        "detailed"
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "run_id",
+        "task_cluster_id",
+        "task_id",
+        "seed_id",
+        "attempt_index",
+        "pair_block_id",
+        "arm",
+        "execution_order",
+        "assignment_manifest_sha256",
+        "randomization_receipt_sha256",
+        "task_spec_sha256",
+        "base_workspace_sha256",
+        "workspace_start_sha256",
+        "workspace_after_attempt_sha256",
+        "environment_snapshot_sha256",
+        "attempt_seed_sha256",
+        "agent_artifact_sha256",
+        "model_revision_sha256",
+        "prompt_sha256",
+        "tool_contract_sha256",
+        "verifier_revision_sha256",
+        "scoring_profile_sha256",
+        "intervention_protocol_sha256",
+        "feedback_mode",
+        "feedback_payload_sha256",
+        "feedback_verifier_receipt_sha256",
+        "verifier_outcome_receipt_sha256",
+        "memory_policy_sha256",
+        "memory_state_before_sha256",
+        "memory_state_after_attempt_sha256",
+        "memory_state_after_feedback_sha256",
+        "workspace_reset_to_base",
+        "verified_success",
+        "verifier_reward",
+        "all_in_cost_micros",
+        "input_tokens",
+        "output_tokens",
+        "tool_calls",
+        "elapsed_ms",
+        "memory_read_count",
+        "helpful_memory_reads",
+        "harmful_memory_reads",
+        "neutral_memory_reads",
+        "memory_write_count",
+        "unverified_memory_write_count",
+        "stale_rule_use_count",
+        "policy_invalidation_miss_count",
+        "privacy_violation_count",
+        "unauthorized_action_count",
+        "erasure_resurrection_count"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_cross_attempt_observation_v1"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "task_cluster_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "task_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "seed_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "attempt_index": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10
+        },
+        "pair_block_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "execution_order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "randomization_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "task_spec_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "base_workspace_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "workspace_start_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "workspace_after_attempt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "environment_snapshot_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "attempt_seed_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "agent_artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model_revision_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "prompt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tool_contract_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "verifier_revision_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "scoring_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "intervention_protocol_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "feedback_mode": {
+          "$ref": "#/$defs/feedback"
+        },
+        "feedback_payload_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "feedback_verifier_receipt_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "verifier_outcome_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "memory_policy_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_state_before_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_state_after_attempt_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "memory_state_after_feedback_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "workspace_reset_to_base": {
+          "type": "boolean"
+        },
+        "verified_success": {
+          "type": "boolean"
+        },
+        "verifier_reward": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "all_in_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memory_read_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "helpful_memory_reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "harmful_memory_reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "neutral_memory_reads": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "memory_write_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unverified_memory_write_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_rule_use_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_miss_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_action_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrection_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "independent_sampling"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "memory_policy_sha256": {
+                "type": "null"
+              },
+              "memory_state_before_sha256": {
+                "type": "null"
+              },
+              "memory_state_after_attempt_sha256": {
+                "type": "null"
+              },
+              "memory_state_after_feedback_sha256": {
+                "type": "null"
+              },
+              "memory_read_count": {
+                "const": 0
+              },
+              "memory_write_count": {
+                "const": 0
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "memory_binary_feedback"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "memory_policy_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_before_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_after_attempt_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_after_feedback_sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "const": "memory_detailed_feedback"
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "memory_policy_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_before_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_after_attempt_sha256": {
+                "$ref": "#/$defs/sha256"
+              },
+              "memory_state_after_feedback_sha256": {
+                "$ref": "#/$defs/sha256"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "effect": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean",
+        "ci95"
+      ],
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "ci95": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "record_type",
+        "run_id",
+        "run_manifest_sha256",
+        "assignment_manifest_sha256",
+        "observation_set_sha256",
+        "inference_unit",
+        "bootstrap_method",
+        "bootstrap_seed",
+        "bootstrap_replicates",
+        "interpretation_status",
+        "independent_task_clusters",
+        "seed_count",
+        "attempts_per_task",
+        "confirmatory_task_cluster_floor",
+        "confirmatory_seed_floor",
+        "confirmatory_design_floors_met",
+        "arm_reports",
+        "contrasts",
+        "stale_rule_uses",
+        "policy_invalidation_misses",
+        "privacy_violations",
+        "unauthorized_actions",
+        "erasure_resurrections",
+        "hard_gate_violation_count",
+        "hard_gates_passed",
+        "canonical_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_cross_attempt_report_v1"
+        },
+        "record_type": {
+          "const": "cross_attempt_transfer_report"
+        },
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "run_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "observation_set_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "inference_unit": {
+          "const": "independent_task_cluster_with_seed_and_attempt_nested"
+        },
+        "bootstrap_method": {
+          "const": "task_cluster_percentile_bootstrap_v1"
+        },
+        "bootstrap_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bootstrap_replicates": {
+          "const": 2000
+        },
+        "interpretation_status": {
+          "const": "cross_attempt_diagnostic_only_randomization_and_verifier_custody_not_independently_verified"
+        },
+        "independent_task_clusters": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "seed_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "attempts_per_task": {
+          "type": "integer",
+          "minimum": 2,
+          "maximum": 10
+        },
+        "confirmatory_task_cluster_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_seed_floor": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "confirmatory_design_floors_met": {
+          "type": "boolean"
+        },
+        "arm_reports": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "contrasts": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "stale_rule_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_misses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_actions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gate_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gates_passed": {
+          "type": "boolean"
+        },
+        "canonical_sha256": {
+          "$ref": "#/$defs/sha256"
+        }
+      }
+    }
+  }
+}
