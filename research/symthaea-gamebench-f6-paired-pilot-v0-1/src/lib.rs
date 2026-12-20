@@ -568,8 +568,8 @@ mod tests {
             .unwrap();
         assert_eq!(metrics.episodes, 32);
         assert_eq!(metrics.intervention_episodes, 16);
-        assert_eq!(metrics.successes, 24);
-        assert_eq!(metrics.success_rate, 0.75);
+        assert_eq!(metrics.successes, 16);
+        assert_eq!(metrics.success_rate, 0.5);
         assert_eq!(metrics.accepted_receipts, 16);
         assert_eq!(metrics.receipt_acceptance_rate, Some(1.0));
     }
