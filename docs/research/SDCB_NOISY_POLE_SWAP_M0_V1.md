@@ -138,6 +138,11 @@ CEN/TS 17660-2:2024 classifies fixed-site PM sensor systems under prescribed con
 
 - https://knowledge.bsigroup.com/products/air-quality-performance-evaluation-of-air-quality-sensor-systems-particulate-matter-in-ambient-air
 
+**Metrological traceability is a property of the measurement result, not merely a calibrated instrument or calibration report.** NIST defines it as relation to a reference through a documented unbroken chain of calibrations, each contributing to measurement uncertainty. A future SDCB reference channel must therefore bind the measurand, measurement system, value and uncertainty, each calibration/reference link, and the assurance status applicable at the time of the measurement. The M0 string `reference-chain-m0-independent-v1` is only a synthetic identifier and must never be treated as a traceability receipt. See:
+
+- https://www.nist.gov/metrology/metrological-traceability
+- https://csrc.nist.gov/glossary/term/traceability_metrological
+
 ### Current scientific-agent benchmark landscape
 
 SDCB should benchmark against adjacent systems without collapsing their different questions into one score:
