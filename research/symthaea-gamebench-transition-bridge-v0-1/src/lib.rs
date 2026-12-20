@@ -471,14 +471,13 @@ pub fn score_candidate_claim(
             });
         }
     }
-    if let Some(action_id) = &claim.selected_action_id {
-        if !manifest.worlds[0]
+    if let Some(action_id) = &claim.selected_action_id
+        && !manifest.worlds[0]
             .legal_action_ids
             .iter()
             .any(|legal| legal == action_id)
-        {
-            return Err(ProtocolError::InvalidCandidateAction(action_id.clone()));
-        }
+    {
+        return Err(ProtocolError::InvalidCandidateAction(action_id.clone()));
     }
 
     let mut compatible_ids = BTreeSet::new();
@@ -982,7 +981,7 @@ mod tests {
         );
         assert_eq!(score.common_optimal_action_ids, ids(&["north"]));
         assert_eq!(score.selected_action_is_common_optimal, Some(true));
-        assert_eq!(score.false_unique_claim, false);
+        assert!(!score.false_unique_claim);
         assert_eq!(score.worst_case_action_regret, Some(0.0));
     }
 
