@@ -121,7 +121,11 @@ impl RelationConfusionMatrix {
         Ok(())
     }
 
-    pub fn class_score(&self, relation: ClaimRelationState) -> RelationClassScore {
+    pub fn class_score(
+        &self,
+        relation: ClaimRelationState,
+    ) -> Result<RelationClassScore, MetricError> {
+        self.validate()?;
         let row = self.counts.get(&relation);
         let support = row
             .map(|values| saturating_count_sum(values.values().copied()))
@@ -137,42 +141,46 @@ impl RelationConfusionMatrix {
         );
         let false_positive = predicted.saturating_sub(true_positive);
         let false_negative = support.saturating_sub(true_positive);
-        RelationClassScore::from_counts(
+        Ok(RelationClassScore::from_counts(
             true_positive,
             false_positive,
             false_negative,
             support,
             predicted,
-        )
+        ))
     }
 
     /// Macro-F1 over labels that occur in the gold set. A missed gold class
     /// receives F1=0; absent gold classes do not silently dilute the score.
     pub fn macro_f1(&self) -> Option<f64> {
         self.validate().ok()?;
-        let scores: Vec<f64> = EVALUATED_RELATIONS
-            .iter()
-            .map(|label| self.class_score(*label))
-            .filter(|score| score.support > 0)
-            .filter_map(|score| score.f1)
-            .collect();
+        let mut scores = Vec::new();
+        for label in EVALUATED_RELATIONS {
+            let score = self.class_score(label).ok()?;
+            if score.support > 0 {
+                scores.push(score.f1?);
+            }
+        }
         (!scores.is_empty()).then(|| scores.iter().sum::<f64>() / scores.len() as f64)
     }
 
     /// Incorrect SUPPORTS predictions, regardless of the gold class.
-    pub fn false_support_promotions(&self) -> u64 {
-        saturating_count_sum(
+    pub fn false_support_promotions(&self) -> Result<u64, MetricError> {
+        self.validate()?;
+        Ok(saturating_count_sum(
             self.counts
                 .iter()
                 .filter(|(expected, _)| **expected != ClaimRelationState::Supports)
                 .map(|(_, row)| row.get(&ClaimRelationState::Supports).copied().unwrap_or(0)),
-        )
+        ))
     }
 
     /// Gold UNCLASSIFIED pairs that the candidate promoted to any classified
     /// relation. This is stricter and broader than the SUPPORTS-only count.
-    pub fn unsupported_promotions(&self) -> u64 {
-        self.counts
+    pub fn unsupported_promotions(&self) -> Result<u64, MetricError> {
+        self.validate()?;
+        Ok(self
+            .counts
             .get(&ClaimRelationState::Unclassified)
             .map(|row| {
                 saturating_count_sum(
@@ -181,7 +189,7 @@ impl RelationConfusionMatrix {
                         .map(|(_, count)| *count),
                 )
             })
-            .unwrap_or(0)
+            .unwrap_or(0))
     }
 
     /// Fraction of examples for which the candidate emitted a classified
@@ -894,14 +902,14 @@ mod tests {
             .unwrap();
 
         assert_eq!(matrix.total, 4);
-        assert_eq!(matrix.false_support_promotions(), 1);
-        assert_eq!(matrix.unsupported_promotions(), 1);
+        assert_eq!(matrix.false_support_promotions().unwrap(), 1);
+        assert_eq!(matrix.unsupported_promotions().unwrap(), 1);
         assert_eq!(
-            matrix.class_score(ClaimRelationState::Supports).precision,
+            matrix.class_score(ClaimRelationState::Supports).unwrap().precision,
             Some(0.5)
         );
         assert_eq!(
-            matrix.class_score(ClaimRelationState::Supports).recall,
+            matrix.class_score(ClaimRelationState::Supports).unwrap().recall,
             Some(1.0)
         );
         assert!(matrix.macro_f1().is_some());
@@ -977,6 +985,19 @@ mod tests {
         });
         let matrix: RelationConfusionMatrix = serde_json::from_value(encoded).unwrap();
         assert_eq!(matrix.validate(), Err(MetricError::CountTotalMismatch));
+        assert_eq!(
+            matrix.class_score(ClaimRelationState::Supports),
+            Err(MetricError::CountTotalMismatch)
+        );
+        assert_eq!(
+            matrix.false_support_promotions(),
+            Err(MetricError::CountTotalMismatch)
+        );
+        assert_eq!(
+            matrix.unsupported_promotions(),
+            Err(MetricError::CountTotalMismatch)
+        );
+        assert_eq!(matrix.macro_f1(), None);
     }
 
     #[test]
