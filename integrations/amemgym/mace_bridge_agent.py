@@ -41,24 +41,28 @@ class MaceBridgeError(RuntimeError):
 
 def _terminate_process(process: subprocess.Popen[bytes]) -> None:
     """Best-effort cleanup used both explicitly and by weakref.finalize."""
-    if process.poll() is not None:
-        return
     try:
-        if process.stdin is not None:
+        if process.stdin is not None and not process.stdin.closed:
             process.stdin.close()
     except OSError:
         pass
-    try:
-        process.wait(timeout=1.0)
-    except subprocess.TimeoutExpired:
+    if process.poll() is None:
         try:
-            process.terminate()
             process.wait(timeout=1.0)
         except subprocess.TimeoutExpired:
-            process.kill()
-            process.wait(timeout=1.0)
+            try:
+                process.terminate()
+                process.wait(timeout=1.0)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=1.0)
+            except OSError:
+                pass
         except OSError:
             pass
+    try:
+        if process.stdout is not None and not process.stdout.closed:
+            process.stdout.close()
     except OSError:
         pass
 
