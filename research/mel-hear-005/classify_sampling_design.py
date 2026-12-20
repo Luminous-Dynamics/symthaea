@@ -182,38 +182,37 @@ def classify_panel(panel):
             ]
             profile = "descriptive-only pending an explicit multiway work-performer-session design"
         else:
-    else:
-        repeated_nested_sessions = False
-        for session, cells in session_cells.items():
-            if len(cells) > 1:
-                # Multiple performer cells in one work-session are nested at work
-                # only if they do not span works; this is still a shared session.
-                repeated_nested_sessions = True
-        repeated_cell_sessions = {}
-        for record in panel["records"]:
-            for performer in record["performer_ids"]:
-                repeated_cell_sessions.setdefault(
-                    (record["source_work_id"], performer), set()
-                ).add(record["session_id"])
-        repeated_nested_sessions = repeated_nested_sessions or any(
-            len(sessions) > 1 for sessions in repeated_cell_sessions.values()
-        )
-
-        if repeated_nested_sessions:
-            design = "NestedSessionsWithinWork"
-            reasons = [
-                "performer identities are nested within one source work each",
-                "session locators are confined to their source-work cluster",
-                "source-work resampling can retain nested session dependence if works are independently sampled",
-            ]
-            profile = "source-work bootstrap v1 is a candidate only with independent-work sampling evidence"
-        else:
-            design = "WorkDisjointIndependentClusters"
-            reasons = [
-                "no performer locator appears across multiple source works",
-                "no session locator appears across multiple source works",
-            ]
-            profile = "source-work bootstrap v1 is a candidate only with independent-work sampling evidence"
+            repeated_nested_sessions = False
+            for session, cells in session_cells.items():
+                if len(cells) > 1:
+                    # Multiple performer cells in one work-session are nested at work
+                    # only if they do not span works; this is still a shared session.
+                    repeated_nested_sessions = True
+            repeated_cell_sessions = {}
+            for record in panel["records"]:
+                for performer in record["performer_ids"]:
+                    repeated_cell_sessions.setdefault(
+                        (record["source_work_id"], performer), set()
+                    ).add(record["session_id"])
+            repeated_nested_sessions = repeated_nested_sessions or any(
+                len(sessions) > 1 for sessions in repeated_cell_sessions.values()
+            )
+    
+            if repeated_nested_sessions:
+                design = "NestedSessionsWithinWork"
+                reasons = [
+                    "performer identities are nested within one source work each",
+                    "session locators are confined to their source-work cluster",
+                    "source-work resampling can retain nested session dependence if works are independently sampled",
+                ]
+                profile = "source-work bootstrap v1 is a candidate only with independent-work sampling evidence"
+            else:
+                design = "WorkDisjointIndependentClusters"
+                reasons = [
+                    "no performer locator appears across multiple source works",
+                    "no session locator appears across multiple source works",
+                ]
+                profile = "source-work bootstrap v1 is a candidate only with independent-work sampling evidence"
 
     canonical = json.dumps(
         _canonical_panel(panel), sort_keys=True, separators=(",", ":")
