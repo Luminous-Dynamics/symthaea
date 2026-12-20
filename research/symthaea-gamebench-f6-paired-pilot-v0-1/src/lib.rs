@@ -38,9 +38,9 @@ pub fn f6_navigation_observation(
             let position = Position::new(x, y);
             let cell = if position == goal {
                 Cell::Goal
-            } else if position == Position::new(1, 0) && !observation.north_gate_open {
-                Cell::Wall
-            } else if position == Position::new(2, 1) && !observation.east_gate_open {
+            } else if (position == Position::new(1, 0) && !observation.north_gate_open)
+                || (position == Position::new(2, 1) && !observation.east_gate_open)
+            {
                 Cell::Wall
             } else {
                 Cell::Floor
