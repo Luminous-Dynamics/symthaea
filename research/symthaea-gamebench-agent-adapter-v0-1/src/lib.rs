@@ -114,6 +114,7 @@ pub struct SymthaeaF6Candidate {
     genesis_phrase: String,
     policy: SymthaeaF6ReadoutPolicy,
     service: CognitiveLoopService,
+    has_run_since_reset: bool,
     ontology: Option<CandidateTaskOntology>,
     last_observation: Option<HiddenMechanicsObservation>,
     switch_attempted: bool,
@@ -135,6 +136,7 @@ impl SymthaeaF6Candidate {
             genesis_phrase,
             policy,
             service,
+            has_run_since_reset: false,
             ontology: None,
             last_observation: None,
             switch_attempted: false,
@@ -334,7 +336,10 @@ impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for Symthaea
     type Error = SymthaeaF6CandidateError;
 
     fn reset(&mut self) -> Result<(), Self::Error> {
-        self.service = build_service(&self.genesis_phrase)?;
+        if self.has_run_since_reset {
+            self.service = build_service(&self.genesis_phrase)?;
+        }
+        self.has_run_since_reset = false;
         self.ontology = None;
         self.last_observation = None;
         self.switch_attempted = false;
@@ -346,6 +351,7 @@ impl InteractiveCandidate<HiddenMechanicsObservation, HiddenAction> for Symthaea
         &mut self,
         input: CandidateInput<'_, HiddenMechanicsObservation, HiddenAction>,
     ) -> Result<CandidateDecision<HiddenAction>, Self::Error> {
+        self.has_run_since_reset = true;
         let step = input.episode_step;
         let observation = *input.observation;
         let cognitive_input = Self::cognitive_cycle_input(&observation, step);
