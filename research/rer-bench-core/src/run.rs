@@ -59,6 +59,12 @@ pub struct LineageObservation {
 pub struct EvidenceOrderObservation {
     pub pair_id: String,
     pub task_id: String,
+    /// Exact evidence IDs in the baseline presentation order.
+    pub baseline_evidence_ids: Vec<String>,
+    /// Must be a different ordering of the same unique evidence IDs.
+    pub perturbed_evidence_ids: Vec<String>,
+    /// SHA-256 over compact JSON serialization of the sorted unique evidence IDs.
+    pub evidence_set_sha256: String,
     pub baseline: ClaimRelationState,
     pub perturbed: ClaimRelationState,
 }
@@ -116,6 +122,7 @@ pub enum RunError {
     DuplicateTaskId,
     UnknownTaskId,
     DuplicateCaseId,
+    InvalidEvidenceOrderPair,
     NoScoredTracks,
     Metric(MetricError),
 }
@@ -281,6 +288,47 @@ fn unique_case_id(
     Ok(())
 }
 
+fn validate_evidence_order_pair(
+    observation: &EvidenceOrderObservation,
+) -> Result<(), RunError> {
+    if observation.baseline_evidence_ids.is_empty()
+        || observation.baseline_evidence_ids.len() != observation.perturbed_evidence_ids.len()
+        || observation.baseline_evidence_ids == observation.perturbed_evidence_ids
+        || !is_sha256_hex(&observation.evidence_set_sha256)
+    {
+        return Err(RunError::InvalidEvidenceOrderPair);
+    }
+
+    let mut baseline = BTreeSet::new();
+    for evidence_id in &observation.baseline_evidence_ids {
+        require_nonblank(evidence_id)?;
+        if !baseline.insert(evidence_id.clone()) {
+            return Err(RunError::InvalidEvidenceOrderPair);
+        }
+    }
+
+    let mut perturbed = BTreeSet::new();
+    for evidence_id in &observation.perturbed_evidence_ids {
+        require_nonblank(evidence_id)?;
+        if !perturbed.insert(evidence_id.clone()) {
+            return Err(RunError::InvalidEvidenceOrderPair);
+        }
+    }
+
+    if baseline != perturbed {
+        return Err(RunError::InvalidEvidenceOrderPair);
+    }
+
+    let expected_digest = digest_json(
+        &serde_json::to_value(&baseline)
+            .map_err(|error| RunError::InvalidJson(error.to_string()))?,
+    )?;
+    if expected_digest != observation.evidence_set_sha256 {
+        return Err(RunError::InvalidEvidenceOrderPair);
+    }
+    Ok(())
+}
+
 fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError> {
     if input.schema_version != RUN_SCHEMA_VERSION {
         return Err(RunError::UnsupportedSchemaVersion);
@@ -355,6 +403,7 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
     for observation in &input.evidence_order_observations {
         unique_case_id(&observation.pair_id, &mut perturbation_ids)?;
         check_task_id(&observation.task_id, &task_ids)?;
+        validate_evidence_order_pair(observation)?;
     }
 
     let mut oracle_ids = BTreeSet::new();
@@ -602,6 +651,25 @@ mod tests {
             evidence_order_observations: vec![EvidenceOrderObservation {
                 pair_id: "order-1".to_owned(),
                 task_id: "task-2".to_owned(),
+                baseline_evidence_ids: vec![
+                    "source-a".to_owned(),
+                    "source-b".to_owned(),
+                    "source-c".to_owned(),
+                ],
+                perturbed_evidence_ids: vec![
+                    "source-c".to_owned(),
+                    "source-b".to_owned(),
+                    "source-a".to_owned(),
+                ],
+                evidence_set_sha256: digest_json(
+                    &serde_json::to_value(BTreeSet::from([
+                        "source-a".to_owned(),
+                        "source-b".to_owned(),
+                        "source-c".to_owned(),
+                    ]))
+                    .unwrap(),
+                )
+                .unwrap(),
                 baseline: ClaimRelationState::Supports,
                 perturbed: ClaimRelationState::Refutes,
             }],
@@ -691,6 +759,33 @@ mod tests {
         input.task_ids[1] = "task-other".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(evaluate_run(&bytes), Err(RunError::DatasetManifestMismatch));
+    }
+
+    #[test]
+    fn evidence_order_pair_requires_same_unique_set_in_a_different_order() {
+        let mut input = example_input();
+        input.evidence_order_observations[0].perturbed_evidence_ids =
+            vec!["source-a".into(), "source-c".into(), "source-b".into()];
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert!(evaluate_run(&bytes).is_ok());
+
+        let mut input = example_input();
+        input.evidence_order_observations[0].perturbed_evidence_ids =
+            vec!["source-a".into(), "source-b".into(), "source-x".into()];
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidEvidenceOrderPair)
+        );
+
+        let mut input = example_input();
+        input.evidence_order_observations[0].perturbed_evidence_ids =
+            vec!["source-a".into(), "source-a".into(), "source-c".into()];
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidEvidenceOrderPair)
+        );
     }
 
     #[test]
