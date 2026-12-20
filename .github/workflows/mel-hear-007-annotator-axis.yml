@@ -1,0 +1,36 @@
+name: MEL annotator-axis simulation replay
+
+on:
+  pull_request:
+    paths:
+      - "research/mel-hear-007/**"
+      - "docs/research/MEL-HEAR-007-ANNOTATOR-AXIS-SIMULATION-V0.md"
+      - ".github/workflows/mel-hear-007-annotator-axis.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  replay:
+    name: Exact synthetic replay and unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout exact PR head
+        uses: actions/checkout@v4
+      - name: Set up Python 3.13.5
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13.5"
+      - name: Install pinned dependency
+        run: python -m pip install -r research/mel-hear-007/requirements.txt
+      - name: Replay retained Monte Carlo evidence
+        run: |
+          python research/mel-hear-007/simulate_annotator_axis.py \
+            --output /tmp/annotator-axis-simulation-v0.json
+          cmp /tmp/annotator-axis-simulation-v0.json \
+            research/mel-hear-007/annotator-axis-simulation-v0.json
+      - name: Run deterministic and adversarial unit tests
+        run: |
+          python -m unittest discover \
+            -s research/mel-hear-007 -p 'test_*.py' -v
