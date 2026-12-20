@@ -485,7 +485,11 @@ additional_suite:
     name: tagged_vlan_customer_tag_preservation_and_interport_arp
     class: switching
     method: RFC2889_plus_independent_wire_observation
-    scenarios: [same_vlan_host_to_host_arp, multiple_tagged_vlans, tagged_vlan_without_router_l3, untagged_pvid, reboot_persistence]
+    scenarios: [same_vlan_host_to_host_arp, multiple_tagged_vlans, tagged_vlan_without_router_l3, tagged_tagged_egress, tagged_untagged_port_pair, untagged_pvid_ingress_egress, dot1q_single_tag, dot1ad_single_tag, dot1q_outer_dot1ad_inner_qinq, runtime_vlan_protocol_change, lags_member_failover, reboot_persistence]
+    revision_scope:
+      - historical_8x_earlier_patch_variant_test_is_not_a_pass_for_final_merged_commit
+      - merged_pr_26882_management_tag_fix_is_not_a_blanket_qinq_or_mixed_tag_fix
+      - physical_result_must_bind_exact_openwrt_commit_dsa_driver_switch_firmware_and_board_revision
     acceptance:
       all_expected_vlan_tags_preserved: true
       all_authorized_member_pairs_reachable: true
@@ -504,8 +508,8 @@ additional_suite:
   - id: SW-005
     name: switch_firmware_driver_compatibility_regression
     class: switching_resilience
-    scenarios: [cold_boot, warm_reboot, link_flap, sfp_hotplug, combo_port_change, firmware_update, firmware_rollback]
-    record: [board_revision, switch_part_number, switch_firmware_digest, driver_commit, kernel_version, link_state_transitions, dsa_errors, vlan_regression_results, recovery_result]
+    scenarios: [cold_boot, warm_reboot, link_flap, sfp_hotplug, combo_port_change, tagged_tagged, tagged_untagged, untagged_pvid, dot1q_outer_dot1ad_inner_qinq, runtime_vlan_protocol_change, lag_member_loss_rejoin, firmware_update, firmware_rollback]
+    record: [board_revision, switch_part_number, switch_firmware_digest, driver_commit, kernel_version, exact_patch_revision, tag_protocol, ingress_egress_port_roles, lag_config_digest, link_state_transitions, dsa_errors, vlan_regression_results, wire_capture_digest, recovery_result]
 
 comparison_policy:
   compare_only_when:
