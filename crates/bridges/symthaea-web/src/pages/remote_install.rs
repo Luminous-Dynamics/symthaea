@@ -1361,7 +1361,7 @@ pub fn RemoteInstallPanel(
                     <div class="remote-connect">
                         <p class="section-desc">
                             "Boot the target machine from the "
-                            <a href="https://github.com/Luminous-Dynamics/nixforhumanity/releases" target="_blank">"NixForHumanity USB"</a>
+                            "locally built installation USB"
                             ", then enter the address, one-time password, and per-run relay token shown on its console."
                         </p>
                         <div class="connect-form">
