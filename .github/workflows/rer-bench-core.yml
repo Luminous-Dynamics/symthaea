@@ -34,3 +34,70 @@ jobs:
         run: cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets
       - name: Run strict Clippy
         run: cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
+
+  lock-diagnostic:
+    name: Diagnose regenerated standalone lock (non-qualifying)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.96
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          toolchain: "1.96.0"
+          components: clippy, rustfmt
+      - name: Snapshot committed lock and regenerate diagnostic copy
+        id: lock
+        shell: bash
+        run: |
+          set -euo pipefail
+          crate="research/rer-bench-core"
+          cp "$crate/Cargo.lock" "$RUNNER_TEMP/Cargo.lock.committed"
+          cargo generate-lockfile --manifest-path "$crate/Cargo.toml"
+          cp "$crate/Cargo.lock" "$RUNNER_TEMP/Cargo.lock.regenerated"
+          if diff -u "$RUNNER_TEMP/Cargo.lock.committed" "$RUNNER_TEMP/Cargo.lock.regenerated" > "$RUNNER_TEMP/Cargo.lock.diff"; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Test against regenerated lock (diagnostic only)
+        id: test
+        continue-on-error: true
+        run: cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets
+      - name: Run strict Clippy against regenerated lock (diagnostic only)
+        id: clippy
+        if: always() && steps.test.outcome == 'success'
+        continue-on-error: true
+        run: cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
+      - name: Record lock diagnostic outcome
+        if: always()
+        shell: bash
+        run: |
+          {
+            echo "generated_lock_changed=${{ steps.lock.outputs.changed }}"
+            echo "test_outcome=${{ steps.test.outcome }}"
+            echo "clippy_outcome=${{ steps.clippy.outcome }}"
+            rustc --version --verbose
+            cargo --version
+          } > "$RUNNER_TEMP/diagnostic.txt"
+      - name: Upload lock diagnostic
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rer-bench-lock-diagnostic
+          path: |
+            research/rer-bench-core/Cargo.lock
+            ${{ runner.temp }}/Cargo.lock.committed
+            ${{ runner.temp }}/Cargo.lock.regenerated
+            ${{ runner.temp }}/Cargo.lock.diff
+            ${{ runner.temp }}/diagnostic.txt
+      - name: Fail until the reviewed generated lock is committed
+        if: always()
+        shell: bash
+        run: |
+          test "${{ steps.lock.outputs.changed }}" = "false" || {
+            echo "::error::Generated lock differs. Review and commit the lockfile before qualification."
+            exit 1
+          }
+          test "${{ steps.test.outcome }}" = "success"
+          test "${{ steps.clippy.outcome }}" = "success"
