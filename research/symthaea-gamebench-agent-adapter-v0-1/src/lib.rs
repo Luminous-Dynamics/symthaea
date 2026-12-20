@@ -53,6 +53,7 @@ impl SymthaeaActionReadoutSource {
 #[derive(Debug, Clone, PartialEq)]
 pub struct SymthaeaF6ReadoutPolicy {
     pub minimum_exploration_urge: f32,
+    pub explore_hint_triggers_intervention: bool,
     pub seek_input_triggers_intervention: bool,
     pub surprise_triggers_intervention: bool,
     pub untrusted_prediction_triggers_intervention: bool,
@@ -62,6 +63,7 @@ impl Default for SymthaeaF6ReadoutPolicy {
     fn default() -> Self {
         Self {
             minimum_exploration_urge: 0.35,
+            explore_hint_triggers_intervention: true,
             seek_input_triggers_intervention: true,
             surprise_triggers_intervention: true,
             untrusted_prediction_triggers_intervention: true,
@@ -200,7 +202,9 @@ impl SymthaeaF6Candidate {
         surprise_triggered: bool,
     ) -> (HiddenAction, SymthaeaActionReadoutSource) {
         if observation.switch_available {
-            if snapshot.action_hint == ActionHint::Explore {
+            if self.policy.explore_hint_triggers_intervention
+                && snapshot.action_hint == ActionHint::Explore
+            {
                 return (
                     HiddenAction::UseSwitch,
                     SymthaeaActionReadoutSource::CognitiveExploreHint,
