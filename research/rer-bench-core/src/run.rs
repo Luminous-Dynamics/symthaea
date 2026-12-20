@@ -544,10 +544,7 @@ fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunErro
     }
     let mut relation_observations = BTreeMap::new();
     for observation in &input.relation_observations {
-        unique_case_id(
-            &observation.case_id,
-            &mut relation_observations.keys().cloned().collect(),
-        )?;
+        require_nonblank(&observation.case_id)?;
         check_task_id(&observation.task_id, &task_ids)?;
         let Some(gold) = relation_gold.get(&observation.case_id) else {
             return Err(RunError::GoldObservationMismatch);
@@ -798,6 +795,11 @@ fn evaluate_run_inner(
         .map_err(|error| RunError::InvalidJson(error.to_string()))?;
     let validated = validate_input(&input)?;
     let task_ids = validated.task_ids;
+    let relation_gold = validated.relation_gold;
+    let lineage_gold = validated.lineage_gold;
+    let evidence_order_gold = validated.evidence_order_gold;
+    let oracle_evidence_gold = validated.oracle_evidence_gold;
+    let correction_gold = validated.correction_gold;
     let artifact_integrity_gold = validated.artifact_integrity_gold;
     if trusted_manifest_sha256.is_some_and(|trusted| trusted != input.dataset_manifest_sha256) {
         return Err(RunError::TrustedManifestMismatch);
@@ -813,7 +815,10 @@ fn evaluate_run_inner(
     } else {
         let mut matrix = RelationConfusionMatrix::default();
         for observation in &input.relation_observations {
-            matrix.record(observation.expected, observation.predicted)?;
+            let gold = relation_gold
+                .get(&observation.case_id)
+                .ok_or(RunError::GoldObservationMismatch)?;
+            matrix.record(gold.expected, observation.predicted)?;
         }
         let mut per_class = BTreeMap::new();
         for relation in EVALUATED_RELATIONS {
@@ -836,9 +841,12 @@ fn evaluate_run_inner(
     } else {
         let mut scorecard = LineageIndependenceScorecard::default();
         for observation in &input.lineage_observations {
+            let gold = lineage_gold
+                .get(&observation.case_id)
+                .ok_or(RunError::GoldObservationMismatch)?;
             scorecard.record_case(
                 observation.case_id.clone(),
-                observation.gold_status,
+                gold.gold_status,
                 observation.candidate_claimed_independent,
             )?;
         }
@@ -857,6 +865,9 @@ fn evaluate_run_inner(
     } else {
         let mut audit = PerturbationRobustness::default();
         for observation in &input.evidence_order_observations {
+            if !evidence_order_gold.contains_key(&observation.pair_id) {
+                return Err(RunError::GoldObservationMismatch);
+            }
             audit.record_pair(
                 observation.pair_id.clone(),
                 observation.baseline,
@@ -870,12 +881,22 @@ fn evaluate_run_inner(
         })
     };
 
-    let oracle_evidence = if input.oracle_evidence_tasks.is_empty() {
+    let oracle_evidence = if input.oracle_evidence_observations.is_empty() {
         None
     } else {
         let mut decomposition = OracleEvidenceDecomposition::default();
-        for task in &input.oracle_evidence_tasks {
-            decomposition.record_task(task.clone())?;
+        for observation in &input.oracle_evidence_observations {
+            let gold = oracle_evidence_gold
+                .get(&observation.task_id)
+                .ok_or(RunError::GoldObservationMismatch)?;
+            decomposition.record_task(OracleEvidenceTask {
+                task_id: observation.task_id.clone(),
+                gold_evidence_ids: gold.gold_evidence_ids.clone(),
+                retrieved_evidence_ids: observation.retrieved_evidence_ids.clone(),
+                expected_relation: gold.expected_relation,
+                retrieved_relation: observation.retrieved_relation,
+                oracle_relation: observation.oracle_relation,
+            })?;
         }
         decomposition.validate()?;
         Some(OracleEvidenceTrackReport {
@@ -912,9 +933,12 @@ fn evaluate_run_inner(
 
     let mut corrections = BTreeMap::new();
     for observation in &input.correction_observations {
+        let gold = correction_gold
+            .get(&observation.case_id)
+            .ok_or(RunError::GoldObservationMismatch)?;
         let expected = ExpectedImpact {
-            must_invalidate: observation.must_invalidate.clone(),
-            must_preserve: observation.must_preserve.clone(),
+            must_invalidate: gold.must_invalidate.clone(),
+            must_preserve: gold.must_preserve.clone(),
         };
         let score = score_correction_impact(&expected, &observation.observed_invalidated)?;
         corrections.insert(observation.case_id.clone(), score);
