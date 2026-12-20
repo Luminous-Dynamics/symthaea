@@ -125,7 +125,9 @@ impl Display for DecisionValidationError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::ActionNotOffered => write!(f, "candidate selected an action not offered to it"),
-            Self::InvalidConfidence => write!(f, "candidate confidence must be finite and in [0,1]"),
+            Self::InvalidConfidence => {
+                write!(f, "candidate confidence must be finite and in [0,1]")
+            }
             Self::DuplicateFeatureId(id) => write!(f, "duplicate forecast feature ID {id}"),
             Self::EmptyForecast(id) => write!(f, "forecast feature {id} has no outcomes"),
             Self::DuplicateForecastValue(id) => {
@@ -150,7 +152,10 @@ pub fn validate_decision<A: PartialEq>(
     decision: &CandidateDecision<A>,
     legal_actions: &[A],
 ) -> Result<(), DecisionValidationError> {
-    if !legal_actions.iter().any(|action| action == &decision.action) {
+    if !legal_actions
+        .iter()
+        .any(|action| action == &decision.action)
+    {
         return Err(DecisionValidationError::ActionNotOffered);
     }
     if decision
@@ -179,9 +184,7 @@ pub fn validate_decision<A: PartialEq>(
                     forecast.feature_id,
                 ));
             }
-            if !mass.probability.is_finite()
-                || !(0.0..=1.0).contains(&mass.probability)
-            {
+            if !mass.probability.is_finite() || !(0.0..=1.0).contains(&mass.probability) {
                 return Err(DecisionValidationError::InvalidProbability(
                     forecast.feature_id,
                 ));
@@ -294,7 +297,9 @@ mod tests {
         impl InteractiveCandidate<(), u8> for ClaimlessCandidate {
             type Error = std::convert::Infallible;
 
-            fn reset(&mut self) -> Result<(), Self::Error> { Ok(()) }
+            fn reset(&mut self) -> Result<(), Self::Error> {
+                Ok(())
+            }
 
             fn decide(
                 &mut self,
@@ -310,7 +315,9 @@ mod tests {
             fn observe_transition(
                 &mut self,
                 _feedback: CandidateFeedback<'_, (), u8>,
-            ) -> Result<(), Self::Error> { Ok(()) }
+            ) -> Result<(), Self::Error> {
+                Ok(())
+            }
         }
         assert_eq!(ClaimlessCandidate.epistemic_claim(), None);
     }
@@ -352,7 +359,9 @@ mod tests {
     #[test]
     fn rejects_duplicate_features_and_values() {
         let mut duplicate_feature = valid_decision();
-        duplicate_feature.forecasts.push(duplicate_feature.forecasts[0].clone());
+        duplicate_feature
+            .forecasts
+            .push(duplicate_feature.forecasts[0].clone());
         assert_eq!(
             validate_decision(&duplicate_feature, &[0, 1, 2, 3]),
             Err(DecisionValidationError::DuplicateFeatureId(1))
