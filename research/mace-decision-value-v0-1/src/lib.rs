@@ -881,68 +881,74 @@ pub fn analyze_decision_value_v1(
         arm_reports.push(ArmDecisionReportV1 {
             arm,
             independent_task_clusters: clusters.len(),
-            mean_decision_regret_micros: summarize_clusters(
+            mean_decision_regret_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.regret,
                 config.bootstrap_seed ^ (arm as u64 + 1),
             ),
-            mean_decision_value_added_micros: summarize_clusters(
+            mean_decision_value_added_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.decision_value,
                 config.bootstrap_seed ^ (arm as u64 + 11),
             ),
-            mean_retrieval_cost_micros: summarize_clusters(
+            mean_retrieval_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.retrieval_cost,
                 config.bootstrap_seed ^ (arm as u64 + 21),
             ),
-            mean_consolidation_cost_micros: summarize_clusters(
+            mean_consolidation_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.consolidation_cost,
                 config.bootstrap_seed ^ (arm as u64 + 31),
             ),
-            mean_inference_cost_micros: summarize_clusters(
+            mean_inference_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.inference_cost,
                 config.bootstrap_seed ^ (arm as u64 + 41),
             ),
-            mean_verification_cost_micros: summarize_clusters(
+            mean_verification_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.verification_cost,
                 config.bootstrap_seed ^ (arm as u64 + 51),
             ),
-            mean_human_review_cost_micros: summarize_clusters(
+            mean_human_review_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.human_review_cost,
                 config.bootstrap_seed ^ (arm as u64 + 61),
             ),
-            mean_all_in_cost_micros: summarize_clusters(
+            mean_all_in_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.all_in_cost,
                 config.bootstrap_seed ^ (arm as u64 + 71),
             ),
-            mean_unnecessary_acquisition_cost_micros: summarize_clusters(
+            mean_unnecessary_acquisition_cost_micros: summarize_hierarchical(
                 metrics,
+                &family_clusters,
                 |value| value.unnecessary_acquisition_cost,
                 config.bootstrap_seed ^ (arm as u64 + 81),
             ),
-            verified_postcondition_fraction: mean(
-                &metrics
-                    .values()
-                    .map(|value| value.verified_postcondition)
-                    .collect::<Vec<_>>(),
+            verified_postcondition_fraction: family_macro_mean(
+                metrics,
+                &family_clusters,
+                |value| value.verified_postcondition,
             ),
-            qualified_evidence_fraction: mean(
-                &metrics
-                    .values()
-                    .map(|value| value.qualified_evidence)
-                    .collect::<Vec<_>>(),
+            qualified_evidence_fraction: family_macro_mean(
+                metrics,
+                &family_clusters,
+                |value| value.qualified_evidence,
             ),
-            mean_independent_source_family_count: mean(
-                &metrics
-                    .values()
-                    .map(|value| value.independent_source_families)
-                    .collect::<Vec<_>>(),
+            mean_independent_source_family_count: family_macro_mean(
+                metrics,
+                &family_clusters,
+                |value| value.independent_source_families,
             ),
             strategy_note_use_count: metrics
                 .values()
