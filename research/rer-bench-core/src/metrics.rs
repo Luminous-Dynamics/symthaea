@@ -66,7 +66,8 @@ pub enum MetricError {
     PerturbationCountMismatch,
     ConflictingImpactContract,
     LineageCountMismatch,
-    InvalidLineageContract,
+    InvalidOracleEvidenceTask,
+    InvalidImpactContract,
     InvalidCostComparison,
 }
 
@@ -232,6 +233,140 @@ impl RelationConfusionMatrix {
                 }),
         );
         Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
+    }
+}
+
+/// One paired oracle-evidence task. The oracle relation is the system's
+/// output when supplied the exact gold evidence set; the retrieved relation
+/// is its output using evidence found by its own retrieval path.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OracleEvidenceTask {
+    pub task_id: String,
+    pub gold_evidence_ids: BTreeSet<String>,
+    pub retrieved_evidence_ids: BTreeSet<String>,
+    pub expected_relation: ClaimRelationState,
+    pub retrieved_relation: ClaimRelationState,
+    pub oracle_relation: ClaimRelationState,
+}
+
+impl OracleEvidenceTask {
+    fn validate(&self) -> Result<(), MetricError> {
+        if self.task_id.trim().is_empty()
+            || self.gold_evidence_ids.is_empty()
+            || self
+                .gold_evidence_ids
+                .iter()
+                .chain(self.retrieved_evidence_ids.iter())
+                .any(|evidence_id| evidence_id.trim().is_empty())
+        {
+            return Err(MetricError::InvalidOracleEvidenceTask);
+        }
+        Ok(())
+    }
+}
+
+/// Paired retrieval-vs-interpretation decomposition. Gold evidence and
+/// candidate-retrieved evidence are source IDs, not URLs or ranked-result
+/// counts. Metrics are computed over the exact same task records.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OracleEvidenceDecomposition {
+    pub tasks: BTreeMap<String, OracleEvidenceTask>,
+}
+
+impl OracleEvidenceDecomposition {
+    pub fn validate(&self) -> Result<(), MetricError> {
+        for (task_id, task) in &self.tasks {
+            task.validate()?;
+            if task_id != &task.task_id {
+                return Err(MetricError::InvalidOracleEvidenceTask);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn record_task(&mut self, task: OracleEvidenceTask) -> Result<(), MetricError> {
+        self.validate()?;
+        task.validate()?;
+        if self.tasks.contains_key(&task.task_id) {
+            return Err(MetricError::DuplicatePairId);
+        }
+        self.tasks.insert(task.task_id.clone(), task);
+        Ok(())
+    }
+
+    fn evidence_totals(&self) -> Result<(u64, u64, u64), MetricError> {
+        self.validate()?;
+        self.tasks.values().try_fold(
+            (0u64, 0u64, 0u64),
+            |(gold_total, retrieved_total, retrieved_gold), task| {
+                let gold = u64::try_from(task.gold_evidence_ids.len())
+                    .map_err(|_| MetricError::CounterOverflow)?;
+                let retrieved = u64::try_from(task.retrieved_evidence_ids.len())
+                    .map_err(|_| MetricError::CounterOverflow)?;
+                let relevant = u64::try_from(
+                    task.gold_evidence_ids
+                        .intersection(&task.retrieved_evidence_ids)
+                        .count(),
+                )
+                .map_err(|_| MetricError::CounterOverflow)?;
+                Ok((
+                    gold_total
+                        .checked_add(gold)
+                        .ok_or(MetricError::CounterOverflow)?,
+                    retrieved_total
+                        .checked_add(retrieved)
+                        .ok_or(MetricError::CounterOverflow)?,
+                    retrieved_gold
+                        .checked_add(relevant)
+                        .ok_or(MetricError::CounterOverflow)?,
+                ))
+            },
+        )
+    }
+
+    /// Micro precision of candidate retrieval over the exact gold evidence IDs.
+    pub fn evidence_precision(&self) -> Option<f64> {
+        let (_, retrieved, relevant) = self.evidence_totals().ok()?;
+        (retrieved > 0).then(|| relevant as f64 / retrieved as f64)
+    }
+
+    /// Micro recall of candidate retrieval over the exact gold evidence IDs.
+    pub fn evidence_recall(&self) -> Option<f64> {
+        let (gold, _, relevant) = self.evidence_totals().ok()?;
+        (gold > 0).then(|| relevant as f64 / gold as f64)
+    }
+
+    pub fn retrieved_relation_accuracy(&self) -> Option<f64> {
+        self.validate().ok()?;
+        if self.tasks.is_empty() {
+            return None;
+        }
+        let correct = self
+            .tasks
+            .values()
+            .filter(|task| task.retrieved_relation == task.expected_relation)
+            .count();
+        Some(correct as f64 / self.tasks.len() as f64)
+    }
+
+    pub fn oracle_relation_accuracy(&self) -> Option<f64> {
+        self.validate().ok()?;
+        if self.tasks.is_empty() {
+            return None;
+        }
+        let correct = self
+            .tasks
+            .values()
+            .filter(|task| task.oracle_relation == task.expected_relation)
+            .count();
+        Some(correct as f64 / self.tasks.len() as f64)
+    }
+
+    /// Paired accuracy change when the same system receives exact gold evidence.
+    /// Positive values suggest retrieval was a limiting factor; negative values
+    /// reveal that the oracle-evidence path itself degraded interpretation.
+    pub fn oracle_accuracy_gain(&self) -> Option<f64> {
+        Some(self.oracle_relation_accuracy()? - self.retrieved_relation_accuracy()?)
     }
 }
 
@@ -654,6 +789,69 @@ impl PerturbationRobustness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn oracle_evidence_decomposition_separates_retrieval_from_interpretation() {
+        let mut track = OracleEvidenceDecomposition::default();
+        track
+            .record_task(OracleEvidenceTask {
+                task_id: "task-1".into(),
+                gold_evidence_ids: BTreeSet::from(["source-a".into(), "source-b".into()]),
+                retrieved_evidence_ids: BTreeSet::from(["source-a".into(), "source-x".into()]),
+                expected_relation: ClaimRelationState::Supports,
+                retrieved_relation: ClaimRelationState::Refutes,
+                oracle_relation: ClaimRelationState::Supports,
+            })
+            .unwrap();
+        track
+            .record_task(OracleEvidenceTask {
+                task_id: "task-2".into(),
+                gold_evidence_ids: BTreeSet::from(["source-c".into()]),
+                retrieved_evidence_ids: BTreeSet::from(["source-c".into()]),
+                expected_relation: ClaimRelationState::Refutes,
+                retrieved_relation: ClaimRelationState::Refutes,
+                oracle_relation: ClaimRelationState::Refutes,
+            })
+            .unwrap();
+
+        assert_eq!(track.evidence_precision(), Some(2.0 / 3.0));
+        assert_eq!(track.evidence_recall(), Some(2.0 / 3.0));
+        assert_eq!(track.retrieved_relation_accuracy(), Some(0.5));
+        assert_eq!(track.oracle_relation_accuracy(), Some(1.0));
+        assert_eq!(track.oracle_accuracy_gain(), Some(0.5));
+    }
+
+    #[test]
+    fn oracle_evidence_decomposition_rejects_duplicates_and_bad_deserialized_tasks() {
+        let mut track = OracleEvidenceDecomposition::default();
+        let task = OracleEvidenceTask {
+            task_id: "task-1".into(),
+            gold_evidence_ids: BTreeSet::from(["source-a".into()]),
+            retrieved_evidence_ids: BTreeSet::new(),
+            expected_relation: ClaimRelationState::Supports,
+            retrieved_relation: ClaimRelationState::Unclassified,
+            oracle_relation: ClaimRelationState::Supports,
+        };
+        track.record_task(task.clone()).unwrap();
+        assert_eq!(track.record_task(task), Err(MetricError::DuplicatePairId));
+
+        let encoded = serde_json::json!({
+            "tasks": {
+                "task-2": {
+                    "task_id": "task-2",
+                    "gold_evidence_ids": [],
+                    "retrieved_evidence_ids": [],
+                    "expected_relation": "SUPPORTS",
+                    "retrieved_relation": "UNCLASSIFIED",
+                    "oracle_relation": "SUPPORTS"
+                }
+            }
+        });
+        let decoded: OracleEvidenceDecomposition = serde_json::from_value(encoded).unwrap();
+        assert_eq!(decoded.validate(), Err(MetricError::InvalidOracleEvidenceTask));
+        assert_eq!(decoded.evidence_precision(), None);
+        assert_eq!(decoded.oracle_relation_accuracy(), None);
+    }
 
     #[test]
     fn cost_efficiency_requires_noninferior_quality_and_twenty_five_percent_saving() {
