@@ -128,7 +128,9 @@ pub fn audit_fixture(
     raw_json: &str,
     validator: &Validator,
 ) -> FixtureReport {
-    let expected_valid = if fixture_name.starts_with("evidence-record-positive-") {
+    let expected_valid = if fixture_name == "evidence-record-positive.json"
+        || fixture_name.starts_with("evidence-record-positive-")
+    {
         true
     } else if fixture_name.starts_with("evidence-record-negative-") {
         false
@@ -141,7 +143,7 @@ pub fn audit_fixture(
             actual_valid: false,
             passed: false,
             errors: vec![
-                "fixture name must begin with evidence-record-positive- or evidence-record-negative-"
+                "fixture name must begin with evidence-record-positive or evidence-record-negative-"
                     .to_owned(),
             ],
         };
@@ -331,23 +333,12 @@ mod tests {
 
     #[test]
     fn positive_and_negative_fixtures_match_their_expectations() {
-        let schema = schema_text();
-        let validator = compile_schema(&schema).expect("schema compiles");
+        let schema_path =
+            repo_root().join("schemas/aero-commons/evidence-record-0.1.schema.json");
         let fixtures = repo_root().join("schemas/aero-commons/fixtures");
-        let report = audit_fixture_directory(
-            &repo_root().join("schemas/aero-commons/evidence-record-0.1.schema.json"),
-            &fixtures,
-        )
-        .expect("fixtures audit");
+        let report = audit_fixture_directory(&schema_path, &fixtures).expect("fixtures audit");
         assert!(report.all_passed, "{:#?}", report.fixtures);
         assert!(report.fixture_count >= 3);
-        let positive = fs::read_to_string(
-            fixtures.join("evidence-record-positive-v0.1.json"),
-        );
-        if let Ok(raw) = positive {
-            let report = audit_fixture("evidence-record-positive-v0.1.json", &raw, &validator);
-            assert!(report.passed, "{:#?}", report);
-        }
     }
 
     #[test]
