@@ -9,6 +9,7 @@ use jsonschema::Validator;
 use serde::Serialize;
 use serde_json::Value;
 use sha2::{Digest, Sha256};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -171,6 +172,240 @@ pub fn verify_payload_digest(raw_json: &str) -> Result<bool, String> {
         .ok_or_else(|| "payload digest value is missing".to_owned())?;
     let actual = canonical_payload_sha256(raw_json)?;
     Ok(expected == actual)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct DependencyIssue {
+    pub record_id: String,
+    pub dependency_id: String,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct BundleReport {
+    pub record_count: usize,
+    pub individually_valid_count: usize,
+    pub dependency_issue_count: usize,
+    pub all_passed: bool,
+    pub records: Vec<FixtureReport>,
+    pub dependency_issues: Vec<DependencyIssue>,
+}
+
+#[derive(Debug, Clone)]
+struct BundleNode {
+    payload_digest: String,
+    verification_state: String,
+    claim_status: Option<String>,
+    dependencies: Vec<(String, String)>,
+}
+
+/// Validate a set of positive-named records as one evidence bundle.
+///
+/// Supported claims require every declared dependency to be present, to match
+/// the referenced record's domain-separated canonical payload digest, and to
+/// have independently verified evidence. This function does not resolve keys,
+/// approvals, or physical truth.
+pub fn audit_record_bundle(
+    records: &[(String, String)],
+    validator: &Validator,
+) -> BundleReport {
+    let mut record_reports = Vec::with_capacity(records.len());
+    let mut dependency_issues = Vec::new();
+    let mut nodes = BTreeMap::<String, BundleNode>::new();
+
+    for (fixture_name, raw_json) in records {
+        let report = audit_fixture(fixture_name, raw_json, validator);
+        record_reports.push(report);
+
+        let instance: Value = match serde_json::from_str(raw_json) {
+            Ok(value) => value,
+            Err(_) => continue,
+        };
+        let record_id = instance
+            .get("record_id")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        if record_id.is_empty() {
+            dependency_issues.push(DependencyIssue {
+                record_id: fixture_name.clone(),
+                dependency_id: String::new(),
+                reason: "record_id is required for bundle indexing".to_owned(),
+            });
+            continue;
+        }
+        if nodes.contains_key(&record_id) {
+            dependency_issues.push(DependencyIssue {
+                record_id: record_id.clone(),
+                dependency_id: String::new(),
+                reason: "duplicate record_id in bundle".to_owned(),
+            });
+            continue;
+        }
+
+        let payload_digest = match canonical_payload_sha256(raw_json) {
+            Ok(digest) => digest,
+            Err(error) => {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: String::new(),
+                    reason: format!("cannot compute canonical payload digest: {error}"),
+                });
+                continue;
+            }
+        };
+        let verification_state = instance
+            .pointer("/verification/state")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
+        let claim_status = instance
+            .pointer("/assertion/status")
+            .and_then(Value::as_str)
+            .map(str::to_owned);
+        let dependencies = instance
+            .get("dependencies")
+            .and_then(Value::as_array)
+            .map(|items| {
+                items
+                    .iter()
+                    .filter_map(|item| {
+                        let target = item.get("record_id")?.as_str()?.to_owned();
+                        let digest = item.get("required_digest")?.as_str()?.to_owned();
+                        Some((target, digest))
+                    })
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+
+        nodes.insert(
+            record_id,
+            BundleNode {
+                payload_digest,
+                verification_state,
+                claim_status,
+                dependencies,
+            },
+        );
+    }
+
+    // Dependencies of supported claims are mandatory. Missing evidence,
+    // identity mismatch, stale content, or unverified upstream records fail closed.
+    let mut graph = BTreeMap::<String, Vec<String>>::new();
+    for (record_id, node) in &nodes {
+        graph.entry(record_id.clone()).or_default();
+        if node.claim_status.as_deref() != Some("supported") {
+            continue;
+        }
+
+        let mut seen_dependencies = BTreeSet::new();
+        for (dependency_id, required_digest) in &node.dependencies {
+            if !seen_dependencies.insert(dependency_id.clone()) {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: dependency_id.clone(),
+                    reason: "duplicate dependency edge".to_owned(),
+                });
+                continue;
+            }
+            let Some(target) = nodes.get(dependency_id) else {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: dependency_id.clone(),
+                    reason: "required dependency is absent from the supplied bundle".to_owned(),
+                });
+                continue;
+            };
+
+            graph
+                .entry(record_id.clone())
+                .or_default()
+                .push(dependency_id.clone());
+
+            let expected_digest = format!("sha256:{}", target.payload_digest);
+            if required_digest != &expected_digest {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: dependency_id.clone(),
+                    reason: "required_digest does not match the referenced canonical payload digest"
+                        .to_owned(),
+                });
+            }
+            if target.verification_state != "verified" {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: dependency_id.clone(),
+                    reason: format!(
+                        "required dependency verification state is '{}', not 'verified'",
+                        target.verification_state
+                    ),
+                });
+            }
+            if target
+                .claim_status
+                .as_deref()
+                .is_some_and(|status| status != "supported")
+            {
+                dependency_issues.push(DependencyIssue {
+                    record_id: record_id.clone(),
+                    dependency_id: dependency_id.clone(),
+                    reason: "referenced claim is not supported".to_owned(),
+                });
+            }
+        }
+    }
+
+    // Kahn topological pass: cyclic mandatory dependencies are never a valid
+    // proof chain, even if each individual JSON record is well-formed.
+    let mut indegree = nodes
+        .keys()
+        .map(|record_id| (record_id.clone(), 0usize))
+        .collect::<BTreeMap<_, _>>();
+    for targets in graph.values() {
+        for target in targets {
+            if let Some(degree) = indegree.get_mut(target) {
+                *degree = degree.saturating_add(1);
+            }
+        }
+    }
+    let mut queue = indegree
+        .iter()
+        .filter_map(|(record_id, degree)| (*degree == 0).then_some(record_id.clone()))
+        .collect::<VecDeque<_>>();
+    let mut visited = 0usize;
+    while let Some(record_id) = queue.pop_front() {
+        visited += 1;
+        if let Some(targets) = graph.get(&record_id) {
+            for target in targets {
+                if let Some(degree) = indegree.get_mut(target) {
+                    *degree = degree.saturating_sub(1);
+                    if *degree == 0 {
+                        queue.push_back(target.clone());
+                    }
+                }
+            }
+        }
+    }
+    if visited != nodes.len() {
+        dependency_issues.push(DependencyIssue {
+            record_id: "<bundle>".to_owned(),
+            dependency_id: "<cycle>".to_owned(),
+            reason: "dependency graph contains a cycle".to_owned(),
+        });
+    }
+
+    let individually_valid_count = record_reports.iter().filter(|report| report.passed).count();
+    let dependency_issue_count = dependency_issues.len();
+    let all_passed = individually_valid_count == records.len() && dependency_issue_count == 0;
+
+    BundleReport {
+        record_count: records.len(),
+        individually_valid_count,
+        dependency_issue_count,
+        all_passed,
+        records: record_reports,
+        dependency_issues,
+    }
 }
 
 fn semantic_issues(instance: &Value) -> Vec<String> {
@@ -509,6 +744,87 @@ mod tests {
         );
         assert!(report.passed, "{:#?}", report);
         assert!(report.actual_valid);
+    }
+
+    fn supported_bundle_record(
+        record_id: &str,
+        dependencies: Vec<(&str, String)>,
+    ) -> String {
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut record: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        record["record_id"] = Value::String(record_id.to_owned());
+        record["assertion"]["status"] = Value::String("supported".to_owned());
+        record["verification"]["state"] = Value::String("verified".to_owned());
+        record["dependencies"] = Value::Array(
+            dependencies
+                .into_iter()
+                .map(|(dependency_id, required_digest)| {
+                    serde_json::json!({
+                        "record_id": dependency_id,
+                        "required_digest": required_digest,
+                        "relationship": "uses_input"
+                    })
+                })
+                .collect(),
+        );
+
+        let provisional = serde_json::to_string(&record).expect("serialize provisional record");
+        let digest = canonical_payload_sha256(&provisional).expect("compute payload digest");
+        record["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        serde_json::to_string(&record).expect("serialize final record")
+    }
+
+    #[test]
+    fn bundle_accepts_exact_verified_dependency_digest() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let parent = supported_bundle_record("part-evidence-001", vec![]);
+        let parent_digest = canonical_payload_sha256(&parent).expect("parent digest");
+        let child = supported_bundle_record(
+            "design-claim-001",
+            vec![("part-evidence-001", format!("sha256:{parent_digest}"))],
+        );
+        let records = vec![
+            ("evidence-record-positive-parent.json".to_owned(), parent),
+            ("evidence-record-positive-child.json".to_owned(), child),
+        ];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(report.all_passed, "{:#?}", report);
+    }
+
+    #[test]
+    fn bundle_rejects_missing_dependency() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let child = supported_bundle_record(
+            "design-claim-002",
+            vec![("missing-part-evidence", format!("sha256:{}", "a".repeat(64)))],
+        );
+        let records = vec![("evidence-record-positive-child.json".to_owned(), child)];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(!report.all_passed);
+        assert!(report.dependency_issues.iter().any(|issue| {
+            issue.reason.contains("absent from the supplied bundle")
+        }));
+    }
+
+    #[test]
+    fn bundle_rejects_dependency_digest_mismatch() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let parent = supported_bundle_record("part-evidence-003", vec![]);
+        let child = supported_bundle_record(
+            "design-claim-003",
+            vec![("part-evidence-003", format!("sha256:{}", "a".repeat(64)))],
+        );
+        let records = vec![
+            ("evidence-record-positive-parent.json".to_owned(), parent),
+            ("evidence-record-positive-child.json".to_owned(), child),
+        ];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(!report.all_passed);
+        assert!(report.dependency_issues.iter().any(|issue| {
+            issue.reason.contains("does not match the referenced canonical payload digest")
+        }));
     }
 
     #[test]
