@@ -1,0 +1,17 @@
+[package]
+name = "symthaea-gamebench-experiment-design"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-or-later"
+description = "Pre-registered experimental design and model-adequacy validation for GameBench"
+
+[workspace]
+members = ["."]
+resolver = "2"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+symthaea-gamebench-transition-bridge = { path = "../symthaea-gamebench-transition-bridge-v0-1", version = "0.1.0" }
