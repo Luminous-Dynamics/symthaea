@@ -16,7 +16,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
 - Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
-- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES, duplicate-pair rejection, and post-deserialization counter validation.
+- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES. Each flip pair binds both ordered evidence-ID lists and a SHA-256 commitment to the same unique evidence set; changed evidence or duplicate IDs fail closed.
 - Correction/retraction invalidation precision, recall, unexpected invalidations, preservation rate, and exact-impact status; malformed or blank object IDs are rejected.
 - Source-independence precision/recall and false-independence rate for gold-known pairs, plus a separate unknown-lineage promotion rate; UNKNOWN is never forced into the dependent gold class.
 - Paired cost per independently verified correct decision, with a 25% reduction gate that requires identical explicit task-ID sets, identical SHA-256 budget-profile commitments and task-level non-regression: the candidate must retain every baseline task independently verified correct.
@@ -24,7 +24,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 44 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
+The current reference suite contains 52 deterministic unit tests (23 kernel, 21 metric, 8 run/scoring), including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
@@ -38,8 +38,8 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 
 - Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
 - Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
-- Candidate runs identify the agent/model/harness versions and the full resource-budget profile. The profile hash is computed over compact JSON serialization of the profile object.
-- Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present.
+- Candidate and optional baseline runs identify agent/model/harness versions and the full resource-budget profile. A paired cost comparison requires explicit baseline identity and matching SHA-256 commitments to the exact same budget-profile object.
+- Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
 - The CLI reads local JSON only; it does not execute an agent or access the network.
 
 Example:
