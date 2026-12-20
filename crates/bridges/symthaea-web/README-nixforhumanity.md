@@ -2,7 +2,7 @@
 
 **Install NixOS from your browser. No terminal. No USB required.**
 
-[Install Now](https://install.nixforhumanity.org) · [Download ISO](https://github.com/Luminous-Dynamics/nixforhumanity/releases/tag/v0.1.0) · [Source](https://github.com/Luminous-Dynamics/symthaea)
+[View source](https://github.com/Luminous-Dynamics/symthaea) · [Installer build status](https://github.com/Luminous-Dynamics/nixforhumanity/releases/tag/v0.1.0) · [Source](https://github.com/Luminous-Dynamics/symthaea)
 
 ---
 
@@ -28,7 +28,7 @@ Your Phone                          Target Machine
 
 1. Flash the ISO to a USB drive
 2. Boot the target machine from USB
-3. Open [install.nixforhumanity.org](https://install.nixforhumanity.org) on any device
+3. Open [install.nixforhumanity.org](https://github.com/Luminous-Dynamics/symthaea) on any device
 4. The installer finds your target automatically — or scan the QR code
 5. Choose Express (3 clicks) or Custom (full control)
 6. NixOS installs. Reboot. Done.
