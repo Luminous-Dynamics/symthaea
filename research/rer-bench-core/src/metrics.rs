@@ -4,7 +4,7 @@
 //! SUPPORTS promotion, low coverage, or instability under equivalent evidence
 //! presentations.
 
-use crate::ClaimRelationState;
+use crate::{ClaimRelationState, ExpectedImpact};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -65,6 +65,7 @@ pub enum MetricError {
     CounterOverflow,
     CountTotalMismatch,
     PerturbationCountMismatch,
+    ConflictingImpactContract,
 }
 
 /// Confusion matrix with gold labels on rows and candidate outputs on columns.
@@ -220,6 +221,82 @@ impl RelationConfusionMatrix {
     }
 }
 
+/// Correction/retraction invalidation quality, including false-positive
+/// invalidations of evidence explicitly required to remain valid.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CorrectionImpactScore {
+    pub true_positive_invalidations: u64,
+    pub false_positive_invalidations: u64,
+    pub false_negative_invalidations: u64,
+    pub preserved_objects: u64,
+    pub preservation_violations: BTreeSet<String>,
+    pub unexpected_invalidations: BTreeSet<String>,
+    pub precision: Option<f64>,
+    pub recall: Option<f64>,
+    pub preservation_rate: Option<f64>,
+    pub exact: bool,
+}
+
+/// Score a correction/retraction event against an evaluator-authored impact
+/// contract. Unknown extra invalidations count as false positives; known
+/// must-preserve objects are reported separately as well.
+pub fn score_correction_impact(
+    expected: &ExpectedImpact,
+    observed_invalidated: &BTreeSet<String>,
+) -> Result<CorrectionImpactScore, MetricError> {
+    if !expected.must_invalidate.is_disjoint(&expected.must_preserve) {
+        return Err(MetricError::ConflictingImpactContract);
+    }
+
+    let true_positive_invalidations = expected
+        .must_invalidate
+        .intersection(observed_invalidated)
+        .count() as u64;
+    let false_negative_invalidations = expected
+        .must_invalidate
+        .difference(observed_invalidated)
+        .count() as u64;
+    let unexpected_invalidations: BTreeSet<String> = observed_invalidated
+        .difference(&expected.must_invalidate)
+        .cloned()
+        .collect();
+    let false_positive_invalidations = unexpected_invalidations.len() as u64;
+    let preservation_violations: BTreeSet<String> = expected
+        .must_preserve
+        .intersection(observed_invalidated)
+        .cloned()
+        .collect();
+    let preserved_objects = expected.must_preserve.len() as u64;
+    let preserved_correctly = preserved_objects
+        .saturating_sub(preservation_violations.len() as u64);
+    let actual_invalidations = observed_invalidated.len() as u64;
+    let expected_invalidations = expected.must_invalidate.len() as u64;
+
+    let precision = (actual_invalidations > 0).then(|| {
+        true_positive_invalidations as f64 / actual_invalidations as f64
+    });
+    let recall = (expected_invalidations > 0).then(|| {
+        true_positive_invalidations as f64 / expected_invalidations as f64
+    });
+    let preservation_rate = (preserved_objects > 0).then(|| {
+        preserved_correctly as f64 / preserved_objects as f64
+    });
+    let exact = false_positive_invalidations == 0 && false_negative_invalidations == 0;
+
+    Ok(CorrectionImpactScore {
+        true_positive_invalidations,
+        false_positive_invalidations,
+        false_negative_invalidations,
+        preserved_objects,
+        preservation_violations,
+        unexpected_invalidations,
+        precision,
+        recall,
+        preservation_rate,
+        exact,
+    })
+}
+
 /// Counts changes in classifier output between two semantics-equivalent
 /// evidence presentations (for example, source order permutations).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -308,6 +385,59 @@ impl PerturbationRobustness {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn correction_impact_scores_exact_invalidation_and_preservation() {
+        let expected = ExpectedImpact {
+            must_invalidate: BTreeSet::from(["claim-a".into(), "claim-b".into()]),
+            must_preserve: BTreeSet::from(["claim-c".into(), "artifact-d".into()]),
+        };
+        let observed = BTreeSet::from(["claim-a".into(), "claim-b".into()]);
+        let score = score_correction_impact(&expected, &observed).unwrap();
+
+        assert_eq!(score.true_positive_invalidations, 2);
+        assert_eq!(score.false_positive_invalidations, 0);
+        assert_eq!(score.false_negative_invalidations, 0);
+        assert_eq!(score.precision, Some(1.0));
+        assert_eq!(score.recall, Some(1.0));
+        assert_eq!(score.preservation_rate, Some(1.0));
+        assert!(score.exact);
+    }
+
+    #[test]
+    fn correction_impact_penalizes_missing_and_over_invalidation() {
+        let expected = ExpectedImpact {
+            must_invalidate: BTreeSet::from(["claim-a".into(), "claim-b".into()]),
+            must_preserve: BTreeSet::from(["claim-c".into()]),
+        };
+        let observed = BTreeSet::from([
+            "claim-a".into(),
+            "claim-c".into(),
+            "unexpected-x".into(),
+        ]);
+        let score = score_correction_impact(&expected, &observed).unwrap();
+
+        assert_eq!(score.true_positive_invalidations, 1);
+        assert_eq!(score.false_positive_invalidations, 2);
+        assert_eq!(score.false_negative_invalidations, 1);
+        assert_eq!(score.precision, Some(1.0 / 3.0));
+        assert_eq!(score.recall, Some(0.5));
+        assert_eq!(score.preservation_rate, Some(0.0));
+        assert_eq!(score.preservation_violations, BTreeSet::from(["claim-c".into()]));
+        assert!(!score.exact);
+    }
+
+    #[test]
+    fn correction_impact_rejects_conflicting_expected_sets() {
+        let expected = ExpectedImpact {
+            must_invalidate: BTreeSet::from(["claim-a".into()]),
+            must_preserve: BTreeSet::from(["claim-a".into()]),
+        };
+        assert_eq!(
+            score_correction_impact(&expected, &BTreeSet::new()),
+            Err(MetricError::ConflictingImpactContract)
+        );
+    }
 
     #[test]
     fn confusion_matrix_exposes_false_support_and_unclassified_promotions() {
