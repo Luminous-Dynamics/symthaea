@@ -1108,6 +1108,41 @@ mod tests {
     }
 
     #[test]
+    fn independent_known_answers_match_all_five_methods() {
+        #[derive(Deserialize)]
+        struct ExpectedDoc {
+            expected: Vec<ExpectedArm>,
+        }
+        #[derive(Deserialize)]
+        struct ExpectedArm {
+            arm: CriticalMemoryArmV1,
+            l1_pair_accuracy: f64,
+            l2_pair_accuracy: f64,
+            l1_single_trajectory_accuracy: f64,
+            l2_single_trajectory_accuracy: f64,
+            mean_cost_per_trajectory_micros: f64,
+        }
+
+        let expected: ExpectedDoc = serde_json::from_str(include_str!(
+            "../fixtures/expected-decision-critical-v1.json"
+        ))
+        .unwrap();
+        let report = analyze_decision_critical_v1(&config(), &observations(40)).unwrap();
+        assert_eq!(expected.expected.len(), ARMS.len());
+
+        for expected_arm in expected.expected {
+            let actual = report.arm_reports.iter()
+                .find(|row| row.arm == expected_arm.arm)
+                .unwrap();
+            assert_eq!(actual.l1_pair_accuracy.mean, expected_arm.l1_pair_accuracy);
+            assert_eq!(actual.l2_pair_accuracy.mean, expected_arm.l2_pair_accuracy);
+            assert_eq!(actual.l1_single_trajectory_accuracy.mean, expected_arm.l1_single_trajectory_accuracy);
+            assert_eq!(actual.l2_single_trajectory_accuracy.mean, expected_arm.l2_single_trajectory_accuracy);
+            assert_eq!(actual.mean_cost_per_trajectory_micros.mean, expected_arm.mean_cost_per_trajectory_micros);
+        }
+    }
+
+    #[test]
     fn pair_manifest_must_be_complete_for_every_seed() {
         let mut rows = observations(3);
         rows.retain(|row| !(row.task_cluster_id == "cluster-001" && row.seed_id == "seed-02"));
