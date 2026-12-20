@@ -129,7 +129,10 @@ where
             break;
         }
         let action = decision.action;
-        trace.decisions.push(F6CandidateDecisionRecord { episode_step, decision });
+        trace.decisions.push(F6CandidateDecisionRecord {
+            episode_step,
+            decision,
+        });
 
         let invocation_id = format!("{}-candidate-{episode_step:04}", task.item_id);
         let event = match executor.step(invocation_id, action) {
@@ -195,8 +198,11 @@ fn finalize(
     task: &F6PublicTask,
 ) -> F6InteractiveCandidateTrace {
     trace.verification_context =
-        trace.events.first().zip(trace.events.last()).map(|(first, last)| {
-            F6VerificationContext {
+        trace
+            .events
+            .first()
+            .zip(trace.events.last())
+            .map(|(first, last)| F6VerificationContext {
                 expected_run_id: first.run_id.clone(),
                 expected_episode_id: first.episode_id.clone(),
                 expected_environment_source_revision: first.environment_source_revision.clone(),
