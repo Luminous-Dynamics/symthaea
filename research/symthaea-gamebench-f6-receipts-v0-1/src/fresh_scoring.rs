@@ -1169,7 +1169,9 @@ mod tests {
         assert_eq!(causal.supported_open_world_abstention_count, 1);
         assert_eq!(causal.premature_known_world_abstention_count, 0);
         assert_eq!(
-            causal.checkpoints[0].score.selected_action_is_common_optimal,
+            causal.checkpoints[0]
+                .score
+                .selected_action_is_common_optimal,
             None
         );
         assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
