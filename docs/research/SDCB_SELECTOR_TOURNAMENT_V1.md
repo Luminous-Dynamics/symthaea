@@ -184,3 +184,17 @@ The external task targets live in [SDCB Active Science v2](SDCB_ACTIVE_SCIENCE_B
 ## 9. Claim boundary
 
 This document is an evaluation protocol and source-reuse audit. No tournament has been run, no Symthaea agent has been measured against these targets, and no SOTA result is claimed. The expected scientific advance is not “one more planner”; it is a reproducible competition in which prediction disagreement, probabilistic information, decision value, robust gain, minimax loss and evidence integrity can be independently examined.
+
+
+## 10. Instrument-input-port pole-swap challenge family (20 December 2026)
+
+Add a matched challenge family, **not a new policy**, using the executable adapter in scripts/research/sdcb_pole_swap_input_port_bridge.rs:
+
+- **T14-A upstream-equivalence:** two process/sensor cascades with swapped poles and exactly the same upstream transfer function under every input sequence. The correct outcome is an equivalence class / abstention.
+- **T14-B sensor-inlet calibration:** a direct inlet step bypasses process dynamics and separates the sensor response. The correct outcome is a unique model only after the bounded-noise intervals are disjoint.
+- **T14-C no-op/irrelevant input:** retain two compatible models and reject the offer as non-discriminating.
+- **T14-D receipt-port substitution:** a receipt from the inlet campaign must not be accepted in the upstream campaign, even if episode contents are otherwise similar.
+
+All existing selectors receive the same candidate-visible offers within each task. Do not grant any candidate the evaluator's true pole or noise seed. Use the existing #13567 / #13739 oracle and selector ownership. Score false-unique rate, true-model set coverage, resource-vector regret, unnecessary inlet tests, and cross-port receipt rejection independently.
+
+The first exact fixture uses retentions (1/2, 1/4) and (1/4, 1/2), dyadic coefficients, and delta=1/64. Upstream maximin margin is -1/32; sensor-inlet margin is 7/32. This task family is a structural negative/positive control only; it does not establish continuous-time stochastic coverage, traceability or physical qualification.
