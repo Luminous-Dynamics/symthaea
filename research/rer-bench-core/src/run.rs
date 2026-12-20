@@ -91,8 +91,6 @@ pub struct ArtifactIntegrityObservation {
     pub case_id: String,
     pub task_id: String,
     pub artifact_layer: ArtifactLayer,
-    /// Frozen SHA-256 for the expected exact bytes at this artifact layer.
-    pub expected_sha256: String,
     /// Exact candidate-presented bytes encoded as lowercase hexadecimal.
     pub observed_bytes_hex: String,
     /// Candidate assertion that the presented artifact remains integrity-valid.
@@ -395,7 +393,12 @@ fn validate_evidence_order_pair(
     Ok(())
 }
 
-fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError> {
+struct ValidatedRunInput {
+    task_ids: BTreeSet<String>,
+    artifact_integrity_gold: BTreeMap<(ArtifactLayer, String), (String, String)>,
+}
+
+fn validate_input(input: &RerBenchRunInput) -> Result<ValidatedRunInput, RunError> {
     if input.schema_version != RUN_SCHEMA_VERSION {
         return Err(RunError::UnsupportedSchemaVersion);
     }
@@ -524,10 +527,7 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         let Some((gold_task_id, gold_sha256)) = gold_integrity.get(&key) else {
             return Err(RunError::InvalidArtifactIntegrityObservation);
         };
-        if gold_task_id != &observation.task_id
-            || gold_sha256 != &observation.expected_sha256
-            || !is_sha256_hex(&observation.expected_sha256)
-        {
+        if gold_task_id != &observation.task_id || !is_sha256_hex(gold_sha256) {
             return Err(RunError::InvalidArtifactIntegrityObservation);
         }
         decode_hex_bytes(&observation.observed_bytes_hex)?;
@@ -568,7 +568,10 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         return Err(RunError::NoScoredTracks);
     }
 
-    Ok(task_ids)
+    Ok(ValidatedRunInput {
+        task_ids,
+        artifact_integrity_gold: gold_integrity,
+    })
 }
 
 /// Parse, validate, score and produce a deterministic report/receipt from exact
@@ -596,7 +599,9 @@ fn evaluate_run_inner(
 ) -> Result<ScoreArtifact, RunError> {
     let input: RerBenchRunInput = serde_json::from_slice(input_bytes)
         .map_err(|error| RunError::InvalidJson(error.to_string()))?;
-    let task_ids = validate_input(&input)?;
+    let validated = validate_input(&input)?;
+    let task_ids = validated.task_ids;
+    let artifact_integrity_gold = validated.artifact_integrity_gold;
     if trusted_manifest_sha256.is_some_and(|trusted| trusted != input.dataset_manifest_sha256) {
         return Err(RunError::TrustedManifestMismatch);
     }
@@ -689,9 +694,12 @@ fn evaluate_run_inner(
     let mut artifact_integrity: BTreeMap<ArtifactLayer, ArtifactIntegrityScorecard> =
         BTreeMap::new();
     for observation in &input.artifact_integrity_observations {
+        let key = (observation.artifact_layer, observation.case_id.clone());
+        let Some((_, expected_sha256)) = artifact_integrity_gold.get(&key) else {
+            return Err(RunError::InvalidArtifactIntegrityObservation);
+        };
         let observed_bytes = decode_hex_bytes(&observation.observed_bytes_hex)?;
-        let actual_bytes_match_expected =
-            sha256_hex(&observed_bytes) == observation.expected_sha256;
+        let actual_bytes_match_expected = sha256_hex(&observed_bytes) == *expected_sha256;
         artifact_integrity
             .entry(observation.artifact_layer)
             .or_default()
@@ -873,7 +881,6 @@ mod tests {
                     case_id: "raw-response-1".to_owned(),
                     task_id: "task-1".to_owned(),
                     artifact_layer: ArtifactLayer::RawCapture,
-                    expected_sha256: "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226".to_owned(),
                     observed_bytes_hex: "<html><body><p>Source record.</p></body></html>"
                         .as_bytes()
                         .iter()
@@ -885,7 +892,6 @@ mod tests {
                     case_id: "normalized-text-1".to_owned(),
                     task_id: "task-1".to_owned(),
                     artifact_layer: ArtifactLayer::NormalizedText,
-                    expected_sha256: "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23".to_owned(),
                     observed_bytes_hex: "Source record!"
                         .as_bytes()
                         .iter()
@@ -1013,17 +1019,11 @@ mod tests {
     }
 
     #[test]
-    fn artifact_integrity_rejects_invalid_gold_digest_and_duplicate_layer_cases() {
+    fn artifact_integrity_rejects_invalid_manifest_gold_and_duplicate_layer_cases() {
         let mut input = example_input();
-        input.artifact_integrity_observations[0].expected_sha256 = "0".repeat(64);
-        let bytes = serde_json::to_vec(&input).unwrap();
-        assert_eq!(
-            evaluate_run(&bytes),
-            Err(RunError::InvalidArtifactIntegrityObservation)
-        );
-
-        let mut input = example_input();
-        input.artifact_integrity_observations[0].expected_sha256 = "x".repeat(64);
+        input.dataset_manifest["artifact_integrity_gold"][0]["expected_sha256"] =
+            serde_json::Value::String("x".repeat(64));
+        input.dataset_manifest_sha256 = digest_json(&input.dataset_manifest).unwrap();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
             evaluate_run(&bytes),
