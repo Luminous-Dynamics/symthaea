@@ -1979,6 +1979,7 @@ mod tests {
         let raw = fs::read_to_string(path).expect("positive fixture");
         let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
         instance["assertion"]["status"] = Value::String("supported".to_owned());
+        instance["assertion"]["claim_level"] = Value::String("research".to_owned());
         let mutated = serde_json::to_string(&instance).expect("serialize mutated fixture");
         let report = audit_fixture(
             "evidence-record-negative-supported-without-verification.json",
