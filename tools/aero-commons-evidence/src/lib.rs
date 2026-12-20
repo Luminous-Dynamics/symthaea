@@ -943,7 +943,8 @@ mod tests {
         let mut measurement_value: Value =
             serde_json::from_str(&raw).expect("fixture JSON");
         measurement_value["record_id"] = Value::String("verified-measurement".to_owned());
-        measurement_value["assertion"]["status"] = Value::Null;
+        measurement_value["record_kind"] = Value::String("measurement".to_owned());
+        measurement_value.as_object_mut().expect("record object").remove("assertion");
         measurement_value["verification"]["state"] = Value::String("verified".to_owned());
         measurement_value["dependencies"] = serde_json::json!([{
             "record_id": "calibration-record",
