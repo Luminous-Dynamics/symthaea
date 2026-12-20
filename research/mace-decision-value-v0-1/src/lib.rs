@@ -1318,6 +1318,8 @@ mod tests {
                 > fixed.mean_decision_value_added_micros.mean
         );
         assert!(report.hard_gates_passed);
+        assert_eq!(report.observed_min_roots_per_family, 5);
+        assert!(!report.confirmatory_design_floors_met);
         assert!(report.verify_integrity());
     }
 
@@ -1398,6 +1400,8 @@ mod tests {
         assert_eq!(report.independent_task_clusters, 3);
         assert_eq!(report.seed_count, 3);
         assert_eq!(report.task_family_count, 3);
+        assert_eq!(report.confirmatory_min_roots_per_family_floor, 6);
+        assert_eq!(report.observed_min_roots_per_family, 1);
         assert!(!report.confirmatory_design_floors_met);
         assert!(
             report
