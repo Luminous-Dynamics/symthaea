@@ -15,6 +15,8 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Exact expected-impact scoring, including missed invalidations and over-invalidation.
 - Two-sided reference/no-op task inclusion gate.
 - Deterministic byte mutation and fixture receipt digest.
+- Gold-row/candidate-column relation confusion matrix with per-label precision/recall/F1, macro-F1, false SUPPORTS promotions, UNCLASSIFIED promotion counts, coverage and selective risk.
+- Paired evidence-order perturbation flip rate, with separate flips toward SUPPORTS and REFUTES and duplicate-pair rejection.
 
 The current reference suite contains 23 deterministic unit tests, including a deserialized empty-span negative control.
 
