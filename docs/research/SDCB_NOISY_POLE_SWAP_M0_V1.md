@@ -70,6 +70,7 @@ The finite-family minimax test at each sample size is the monotone likelihood-ra
 | Sensor inlet | 17 | 5.00% | 80.8918% | `POWER_TARGET_MET` |
 | Independent reference | 3 | 5.00% | 68.00% | `UNDERPOWERED` |
 | Independent reference | 4 | 5.00% | 84.20% | `POWER_TARGET_MET` |
+| Convex-mixture overlap control | 1 | 5.00% | 5.00% upper bound | `UNRESOLVED_MIXTURE_OVERLAP` |
 
 For the 17-sample sensor-inlet case:
 
@@ -78,6 +79,17 @@ For the 17-sample sensor-inlet case:
 - The least-favourable null is `p0=7/20`; the least-favourable alternative is `p1=13/20`.
 - The dual weight is `13/7` and the exact primal-dual gap is zero.
 - The reverse-direction test is the mirrored count rule; outcomes not supporting either directional test remain unresolved. The benchmark does not require a forced binary classification.
+
+
+### Convex-hull overlap witness
+
+The benchmark also includes a stronger negative control than pairwise identical laws. The null family has two individual Bernoulli laws, p=1/4 and p=3/4. The alternative is Bernoulli(p=1/2). Neither null member equals the alternative, but the equal mixture of the two null laws is exactly the alternative law:
+
+\[\tfrac12\operatorname{Bern}(\tfrac14)+\tfrac12\operatorname{Bern}(\tfrac34)=\operatorname{Bern}(\tfrac12).\]
+
+Therefore the alternative lies in the convex hull of the null family. For any randomized test \(\phi\) with size at most \(\alpha\) under both null members, its power under the alternative is at most the same equal-weight average of the two null sizes, hence at most \(\alpha=1/20\). The constant test \(\phi(x)=1/20\) attains that bound. The equal null mixture is an exact dual witness with weights (1/2, 1/2), dual objective 1/20 and zero primal-dual gap. The exact total-variation distance between the witness mixture and alternative is zero.
+
+This fixture is the correct expected `UNRESOLVED_MIXTURE_OVERLAP` result even though no individual null member is identical to the alternative. It prevents an evaluator from declaring robust identification based only on pairwise comparisons or a finite set of singleton model labels.
 
 The family-expansion control adds a harder alternative `p=3/5`. At 17 samples, the worst-case power falls to **67.1207%**, and the 80% gate must return `UNDERPOWERED`. This is an important anti-overclaim test: expanding a model family cannot silently preserve the original power claim.
 
