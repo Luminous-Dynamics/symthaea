@@ -38,23 +38,31 @@ This is a more relevant current benchmark anchor than treating an older CRM camp
 
 ### Recommended aerodynamic ladder
 
+DPW8's official test-case overview provides a useful internal verification ladder: Joukowski airfoil; ONERA OAT15a; DPW-III wing-only grid convergence/polar cases; and NASA CRM FEM validation. It also defines CRM wing/body, wing/body/tail, and wing/body/pylon/nacelle configurations with separate grid-convergence, polar, wind-tunnel-environment, static-deformation and buffet workstreams.
+
 **AERO-A0 — implementation verification**
 - Analytical lifting-line / thin-airfoil fixtures with carefully stated assumptions.
+- Reproduce the workshop's Joukowski airfoil verification case before using it as a validation claim.
 - Unit, axes, sign, reference-area and coefficient-conversion tests.
 - Mesh generation determinism and mesh-quality reports.
 - Basic VSPAERO / SU2 smoke cases only; no claim that tool agreement is physical validation.
 
-**AERO-A1 — historical regression and solver hygiene**
-- Retain selected earlier CRM/DPW cases as historical regression fixtures where the data and case definitions are fully pinned.
-- Preserve their original workshop year, geometry revision, Reynolds/Mach conditions, transition assumptions, turbulence model, grid families and reference data.
-- Never mix a DPW6, DPW7, and DPW8 reference point into one undifferentiated leaderboard.
+**AERO-A1 — established numerical verification / historical regression**
+- Reproduce the DPW-III wing-only verification cases (W1/W2) for grid convergence and the listed angle-of-attack polar points.
+- Reproduce the ONERA OAT15a verification case as a separate airfoil family.
+- Retain selected earlier CRM/DPW cases as historical regression fixtures where data and case definitions are fully pinned.
+- Preserve original workshop year, geometry revision, Reynolds/Mach conditions, transition assumptions, turbulence model, grid families and reference data.
+- Never mix a DPW6, DPW7 and DPW8 reference point into one undifferentiated leaderboard.
 
-**AERO-A2 — DPW8 cruise/drag prediction**
-- Import the exact public DPW8 geometry and grids used for each selected case.
+**AERO-A2 — first DPW8 NASA CRM wing/body cruise case**
+- Candidate: DPW8 Test Case 2a, NASA CRM wing/body cruise, steady CFD verification.
+- Published case point: Mach 0.85, Reynolds number 5.0 million, angle of attack 2.50 degrees; dynamic pressure and the committee-supplied deformed-wing geometry must be taken from the original case definition, not re-created from rounded prose.
+- The workshop material points to the DPW8 Scatter / Test_Case_2 grid family and identifies a NASA CRM geometry including deformed-wing condition.
+- Import the exact public geometry and grid files; audit each file, source, licence/access terms, units, coordinate system, configuration and digest before running.
 - Run SU2 and at least one independent formulation or code path on matched conditions.
 - Compare forces, moments, spanwise pressure distributions, convergence histories, grid sensitivity and solver/model spread.
 - Distinguish code verification, iterative convergence, grid convergence, model-form uncertainty, and comparison to experiment.
-- Use the workshop’s own case definitions and submitted-data rules rather than inventing a convenient subset after seeing results.
+- Use the workshop's own case definitions and submission rules rather than inventing a convenient subset after seeing results.
 
 **AERO-A3 — static deformation / aeroelastic coupling**
 - Use the DPW8 Static Deformation case family to test geometry/configuration coupling and deformed-shape effects.
@@ -145,7 +153,9 @@ A public URL, a public Git repository, or a downloadable dataset does not itself
 - OpenMDAO v3.46.0 release (2026-12-16): https://github.com/OpenMDAO/OpenMDAO/releases/tag/3.46.0
 - OpenMDAO documentation: https://openmdao.org/docs/
 - NASA Langley DPW8 grids and directory: https://dpw.larc.nasa.gov/DPW8/
-- Main Drag Prediction Workshop site: https://www.aiaa-dpw.org/
+- Main Drag Prediction Workshop site and experimental-data summary: https://www.aiaa-dpw.org/
+- DPW8 test-case overview and verification ladder: https://www.aiaa-dpw.org/TestCases/overview.html
+- DPW8 Test Case 2a static-deformation working-group case description: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - AIAA CFD High-Lift Prediction Workshop: https://www.nasa.gov/reference/aiaa-cfd-high-lift-prediction-workshop/
 - DMSC QIF: https://qifstandards.org/
 - ISO 23952:2020 status: https://www.iso.org/standard/77461.html
