@@ -248,21 +248,21 @@ impl SymthaeaF6Candidate {
             );
         }
 
-        if observation.north_gate_open {
-            if let Some(action) = shortest_first_action(observation) {
-                return (
-                    HiddenAction::Move(action),
-                    SymthaeaActionReadoutSource::VisibleNorthGateRouter,
-                );
-            }
+        if observation.north_gate_open
+            && let Some(action) = shortest_first_action(observation)
+        {
+            return (
+                HiddenAction::Move(action),
+                SymthaeaActionReadoutSource::VisibleNorthGateRouter,
+            );
         }
-        if observation.east_gate_open {
-            if let Some(action) = shortest_first_action(observation) {
-                return (
-                    HiddenAction::Move(action),
-                    SymthaeaActionReadoutSource::VisibleEastGateRouter,
-                );
-            }
+        if observation.east_gate_open
+            && let Some(action) = shortest_first_action(observation)
+        {
+            return (
+                HiddenAction::Move(action),
+                SymthaeaActionReadoutSource::VisibleEastGateRouter,
+            );
         }
         if self.switch_attempted {
             (
