@@ -47,3 +47,10 @@ jobs:
           set -euo pipefail
           python research/mel-hear-005/simulate_performer_axis_sweep.py > "$RUNNER_TEMP/performer-axis-sweep-v0.json"
           diff -u research/mel-hear-005/performer-axis-sweep-v0.json "$RUNNER_TEMP/performer-axis-sweep-v0.json"
+
+      - name: Replay unbalanced and small-axis stress suite
+        shell: bash
+        run: |
+          set -euo pipefail
+          python research/mel-hear-005/simulate_unbalanced_small_axis.py > "$RUNNER_TEMP/unbalanced-small-axis-v0.json"
+          diff -u research/mel-hear-005/unbalanced-small-axis-v0.json "$RUNNER_TEMP/unbalanced-small-axis-v0.json"
