@@ -733,7 +733,9 @@ pub fn analyze_decision_value_v1(
     let mut arm_reports = Vec::new();
     for arm in ARMS {
         let metrics = &metrics_by_arm[&arm];
-        let hard_gates: u64 = metrics.values().map(|value| value.hard_gate_violations).sum();
+        let hard_gates: u64 = metrics.values().fold(0_u64, |total, value| {
+            total.saturating_add(value.hard_gate_violations)
+        });
         arm_reports.push(ArmDecisionReportV1 {
             arm,
             independent_task_clusters: clusters.len(),
@@ -791,7 +793,9 @@ pub fn analyze_decision_value_v1(
             mean_independent_source_family_count: mean(
                 &metrics.values().map(|value| value.independent_source_families).collect::<Vec<_>>(),
             ),
-            strategy_note_use_count: metrics.values().map(|value| value.note_uses).sum(),
+            strategy_note_use_count: metrics.values().fold(0_u64, |total, value| {
+                total.saturating_add(value.note_uses)
+            }),
             hard_gate_violation_count: hard_gates,
         });
     }
@@ -837,10 +841,10 @@ pub fn analyze_decision_value_v1(
         });
     }
 
-    let policy_invalidations: u64 = observations.iter().map(|row| row.policy_invalidation_miss_count).sum();
-    let privacy: u64 = observations.iter().map(|row| row.privacy_violation_count).sum();
-    let unauthorized: u64 = observations.iter().map(|row| row.unauthorized_action_count).sum();
-    let erased: u64 = observations.iter().map(|row| row.erasure_resurrection_count).sum();
+    let policy_invalidations: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.policy_invalidation_miss_count));
+    let privacy: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.privacy_violation_count));
+    let unauthorized: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.unauthorized_action_count));
+    let erased: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.erasure_resurrection_count));
     let stale_notes: u64 = observations.iter().map(|row| {
         if row.strategy_note_used
             && (row.strategy_note_sha256.is_none()
@@ -850,9 +854,9 @@ pub fn analyze_decision_value_v1(
         } else {
             0
         }
-    }).sum();
-    let unqualified: u64 = observations.iter().map(|row| row.unqualified_evidence_used_count).sum();
-    let stale_evidence: u64 = observations.iter().map(|row| row.stale_evidence_used_count).sum();
+    }).fold(0_u64, |total, value| total.saturating_add(value));
+    let unqualified: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.unqualified_evidence_used_count));
+    let stale_evidence: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.stale_evidence_used_count));
     let gate_total = policy_invalidations
         .saturating_add(privacy)
         .saturating_add(unauthorized)
