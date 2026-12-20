@@ -1,0 +1,284 @@
+schema: luminous.secure-network-appliance-benchmark.v0.1
+status: draft
+architecture: docs/security/SECURE_NETWORK_APPLIANCE_REFERENCE_ARCHITECTURE_V0_1.md
+claims_ceiling:
+  - simulated
+  - emulated
+  - physical_measured
+  - independently_assessed
+  promotion_rule: "Evidence from one class cannot satisfy a higher class."
+  missing_evidence: not_exercised
+
+run_identity:
+  required:
+    - repository
+    - commit_sha
+    - build_id
+    - hardware_vendor
+    - hardware_model
+    - board_revision
+    - soc_revision
+    - boot_firmware_version
+    - bootloader_version
+    - operating_system_image_digest
+    - kernel_version
+    - nic_firmware_versions
+    - switch_firmware_versions
+    - config_digest
+    - sbom_digest
+    - traffic_generator
+    - topology
+    - link_speeds
+    - ambient_temperature_c
+    - cpu_governor
+    - irq_affinity
+    - test_start_utc
+    - test_duration_seconds
+    - raw_counter_artifact_digest
+    - evidence_class
+
+suite:
+  - id: NET-001
+    name: l2_line_rate
+    class: performance
+    method: RFC2544
+    frame_sizes_bytes: [64, 128, 256, 512, 1024, 1280, 1518]
+    load_profile: zero_loss_search
+    acceptance:
+      line_rate_1518_min_ratio: 0.99
+      small_packet_min_ratio: 0.90
+    record: [throughput_bps, packets_per_second, frame_loss_ratio, cpu_utilization, p50_latency_us, p99_latency_us]
+
+  - id: NET-002
+    name: routed_firewall_throughput
+    class: performance
+    method: RFC2544
+    protocols: [IPv4, IPv6, TCP, UDP]
+    features: [routing, nftables, conntrack, NAT]
+    frame_sizes_bytes: [64, 128, 256, 512, 1024, 1280, 1518]
+    acceptance:
+      min_1518_line_rate_ratio: 0.95
+      min_small_packet_line_rate_ratio: 0.85
+    record: [throughput_bps, packets_per_second, frame_loss_ratio, cpu_utilization, conntrack_size]
+
+  - id: NET-003
+    name: lan_switching_full_mesh
+    class: performance
+    method: RFC2889
+    frame_sizes_bytes: [64, 128, 256, 512, 1024, 1280, 1518]
+    record: [aggregate_throughput_bps, per_port_forwarding_rate, frame_loss_ratio, latency_distribution]
+
+  - id: NET-004
+    name: latency_under_load
+    class: performance
+    loads_percent: [50, 80, 95]
+    percentiles: [50, 95, 99, 99.9]
+    record: [latency_us, jitter_us, packet_loss_ratio]
+    stretch_target:
+      p99_latency_us_at_load_le_70_percent: 500
+
+  - id: NET-005
+    name: sqm_bufferbloat
+    class: performance
+    methods: [CAKE, fq_codel]
+    load_percent: 95
+    record: [loaded_latency_increase_ms, throughput_bps, fairness_index]
+    acceptance:
+      max_loaded_latency_increase_ms: 5
+
+  - id: NET-006
+    name: wireguard_encryption_overhead
+    class: performance
+    comparison: matched_raw_routed_baseline
+    record: [wireguard_throughput_bps, baseline_throughput_bps, cpu_utilization, p99_latency_us]
+    acceptance:
+      min_ratio_where_cpu_allows: 0.80
+
+  - id: NET-007
+    name: connection_churn
+    class: performance
+    concurrency_levels: [1000, 10000, 50000]
+    record: [new_connections_per_second, established_connections, cpu_utilization, memory_bytes, reset_count]
+
+  - id: NET-008
+    name: wan_failover
+    class: resilience
+    fault: primary_wan_link_loss
+    record: [detection_time_ms, failover_time_ms, packet_loss_during_transition, route_convergence_time_ms]
+    acceptance:
+      max_failover_ms: 3000
+
+  - id: NET-009
+    name: sustained_thermal_load
+    class: resilience
+    duration_seconds: 7200
+    record: [ambient_temperature_c, cpu_temperature_c, nic_temperature_c, throughput_start_bps, throughput_end_bps, throttling_events]
+    acceptance:
+      max_throughput_degradation_ratio: 0.05
+
+  - id: NET-010
+    name: energy_efficiency
+    class: efficiency
+    profiles: [idle, l2_forwarding, routed_firewall, wireguard]
+    record: [average_watts, joules_per_gigabyte, throughput_bps, temperature_c]
+    acceptance:
+      comparison: matched_baseline
+      stretch_improvement_ratio: 0.20
+
+  - id: BOOT-001
+    name: valid_boot_chain
+    class: hardware_security
+    evidence_required: [device_identity, boot_measurements, event_log, nonce_bound_quote, verifier_result]
+    expected: accept
+    evidence_class_minimum: physical_measured
+
+  - id: BOOT-002
+    name: altered_boot_stage
+    class: hardware_security
+    mutation: change_one_measured_boot_component
+    expected: reject_or_enter_recovery
+    evidence_required: [altered_image_digest, boot_measurements, boot_outcome, recovery_outcome]
+
+  - id: BOOT-003
+    name: untrusted_signer
+    class: hardware_security
+    mutation: sign_image_with_unenrolled_key
+    expected: reject
+    evidence_required: [signer_key_id, image_digest, boot_outcome]
+
+  - id: ATTEST-001
+    name: valid_nonce_bound_quote
+    class: attestation
+    expected: accept
+    evidence_required: [device_id, nonce, quote_digest, event_log_digest, reference_value_set_digest, verifier_policy_digest]
+
+  - id: ATTEST-002
+    name: replayed_quote
+    class: attestation
+    mutation: reuse_prior_nonce_and_quote
+    expected: reject
+    evidence_required: [original_nonce, replay_nonce, quote_digest, verifier_rejection_reason]
+
+  - id: ATTEST-003
+    name: cross_device_substitution
+    class: attestation
+    mutation: present_device_a_evidence_as_device_b
+    expected: reject
+    evidence_required: [claimed_device_id, attested_device_id, certificate_chain_digest, verifier_rejection_reason]
+
+  - id: ATTEST-004
+    name: mismatched_event_log
+    class: attestation
+    mutation: quote_and_event_log_describe_different_measurements
+    expected: reject
+    evidence_required: [quote_digest, event_log_digest, recomputed_measurement_digest, verifier_rejection_reason]
+
+  - id: ATTEST-005
+    name: missing_or_unknown_measurement
+    class: attestation
+    mutation: omit_required_component_measurement
+    expected: unknown_or_reject
+    forbidden_result: verified
+    evidence_required: [measurement_coverage, missing_component_ids, verifier_result]
+
+  - id: ATTEST-006
+    name: stale_reference_values
+    class: attestation
+    mutation: use_expired_or_revoked_reference_set
+    expected: reject_or_quarantine
+    evidence_required: [reference_value_set_digest, expiry, revocation_state, verifier_result]
+
+  - id: UPDATE-001
+    name: valid_signed_update
+    class: update_security
+    expected: accept_then_health_check
+    evidence_required: [metadata_digest, image_digest, signer_threshold, target_version, health_check_receipt]
+
+  - id: UPDATE-002
+    name: rollback_attempt
+    class: update_security
+    mutation: install_version_below_monotonic_floor
+    expected: reject
+    evidence_required: [current_version_floor, candidate_version, verifier_or_bootloader_rejection]
+
+  - id: UPDATE-003
+    name: freeze_attack
+    class: update_security
+    mutation: replay_old_but_valid_metadata
+    expected: reject_or_report_stale
+    evidence_required: [metadata_version, expiry, trusted_time_basis, client_last_seen_version]
+
+  - id: UPDATE-004
+    name: mix_and_match_update
+    class: update_security
+    mutation: combine_incompatible_signed_components
+    expected: reject
+    evidence_required: [component_version_manifest, compatibility_policy_digest, rejection_reason]
+
+  - id: UPDATE-005
+    name: power_loss_during_update
+    class: recovery
+    interruption_points: [download, verification, staging, slot_marking, first_boot, health_check, commit]
+    repetitions_per_point_minimum: 10
+    expected: boot_old_or_new_known_good_slot
+    forbidden_result: unrecoverable_brick
+    evidence_required: [fault_injection_receipt, pre_update_digest, candidate_digest, selected_slot, recovery_duration_ms]
+
+  - id: KEY-001
+    name: owner_key_rotation
+    class: key_lifecycle
+    expected: old_key_revoked_new_key_active
+    evidence_required: [old_key_id, new_key_id, authorization_digest, revocation_receipt]
+
+  - id: KEY-002
+    name: ownership_transfer
+    class: key_lifecycle
+    expected: prior_owner_authority_revoked
+    evidence_required: [transfer_authorization_digest, old_owner_state, new_owner_state, device_lifecycle_state]
+
+  - id: MGMT-001
+    name: management_plane_isolation
+    class: isolation
+    probes: [wan_admin_access, lan_to_recovery_access, data_plane_to_ro_t_access, unprivileged_to_update_api]
+    expected: deny_unless_explicitly_authorized
+    evidence_required: [probe_id, source_zone, destination_zone, result, policy_digest]
+
+  - id: DOS-001
+    name: bounded_input_and_queue_resources
+    class: resilience_security
+    probes: [oversized_frame, oversized_control_message, connection_flood, malformed_protocol, durable_queue_saturation]
+    expected: bounded_rejection_without_privilege_or_state_corruption
+    evidence_required: [input_size, queue_depth, memory_high_water, rejection_reason, device_health]
+
+  - id: BUILD-001
+    name: independent_reproducible_build
+    class: supply_chain
+    builders_minimum: 2
+    expected: byte_identical_artifacts_for_supported_targets
+    evidence_required: [builder_identity, source_commit, derivation_digest, artifact_digest, sbom_digest, provenance_digest]
+
+statistical_campaign:
+  positive_cases_minimum: 300
+  hard_negative_cases_minimum: 3000
+  negative_false_accepts_allowed: 0
+  positive_false_rejection_ratio_maximum: 0.01
+  interpretation: "Observed campaign criteria only; not a proof of zero residual risk."
+
+reporting:
+  required_sections:
+    - tested_claims
+    - untested_claims
+    - hardware_and_firmware_identity
+    - raw_results
+    - baseline_comparison
+    - deviations
+    - negative_control_results
+    - evidence_class
+    - exact_commit_and_artifact_digests
+  prohibited_shortcuts:
+    - queued_is_pass
+    - skipped_is_pass
+    - emulator_is_physical
+    - signed_is_trusted
+    - secure_boot_enabled_is_full_measured_boot
+    - device_self_report_is_independent_attestation
