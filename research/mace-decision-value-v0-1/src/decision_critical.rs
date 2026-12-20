@@ -820,8 +820,9 @@ mod tests {
         let action_digest = digest_serialized(&AllowedActionsV1 {
             action_ids: actions.clone(),
         }).unwrap();
-        let correct_recovery = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::DcLedger | CriticalMemoryArmV1::MaceStrategyMemory);
-        let correct_action = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::DcLedger | CriticalMemoryArmV1::MaceStrategyMemory);
+        let dc_ledger_success = arm == CriticalMemoryArmV1::DcLedger && task % 5 != 0;
+        let correct_recovery = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory) || dc_ledger_success;
+        let correct_action = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory) || dc_ledger_success;
         let chosen_action = if correct_action || variant == PairVariantV1::A {
             expected_action
         } else {
@@ -911,8 +912,11 @@ mod tests {
         let report = analyze_decision_critical_v1(&config(), &observations(40)).unwrap();
         let mace = report.arm_reports.iter()
             .find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory).unwrap();
+        let dc = report.arm_reports.iter()
+            .find(|row| row.arm == CriticalMemoryArmV1::DcLedger).unwrap();
         assert_eq!(mace.l1_pair_accuracy.mean, 1.0);
         assert_eq!(mace.l2_pair_accuracy.mean, 1.0);
+        assert!(mace.l2_pair_accuracy.mean > dc.l2_pair_accuracy.mean);
         assert!(report.hard_gates_passed);
         assert!(report.verify_integrity());
     }
@@ -1049,7 +1053,7 @@ mod tests {
         rows.retain(|row| !(row.task_cluster_id == "cluster-001" && row.seed_id == "seed-02"));
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
-            Err(DecisionCriticalRejectV1::InconsistentPairManifestAcrossSeeds)
+            Err(DecisionCriticalRejectV1::IncompleteCell)
         );
     }
 }
