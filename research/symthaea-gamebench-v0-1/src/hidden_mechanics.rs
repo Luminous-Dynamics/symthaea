@@ -149,7 +149,8 @@ impl HiddenMechanicsGame {
 
         match action {
             HiddenAction::UseSwitch
-                if !self.state.switch_used && self.state.position == Position::new(1, 1) => {
+                if !self.state.switch_used && self.state.position == Position::new(1, 1) =>
+            {
                 match self.hidden_effect {
                     SwitchEffect::OpenNorthGate => self.state.north_gate_open = true,
                     SwitchEffect::OpenEastGate => self.state.east_gate_open = true,
@@ -163,9 +164,9 @@ impl HiddenMechanicsGame {
                 if let Some(destination) = adjacent(self.state.position, direction) {
                     let north_gate = Position::new(1, 0);
                     let east_gate = Position::new(2, 1);
-                    let blocked_by_closed_gate =
-                        (destination == north_gate && !self.state.north_gate_open)
-                            || (destination == east_gate && !self.state.east_gate_open);
+                    let blocked_by_closed_gate = (destination == north_gate
+                        && !self.state.north_gate_open)
+                        || (destination == east_gate && !self.state.east_gate_open);
                     let in_bounds = destination.x < 3 && destination.y < 2;
                     if in_bounds && !blocked_by_closed_gate {
                         self.state.position = destination;
@@ -222,8 +223,12 @@ mod tests {
         let mut north = HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 8).expect("world A");
         let mut east = HiddenMechanicsGame::new(SwitchEffect::OpenEastGate, 8).expect("world B");
 
-        let north_result = north.step(HiddenAction::UseSwitch).expect("switch intervention");
-        let east_result = east.step(HiddenAction::UseSwitch).expect("switch intervention");
+        let north_result = north
+            .step(HiddenAction::UseSwitch)
+            .expect("switch intervention");
+        let east_result = east
+            .step(HiddenAction::UseSwitch)
+            .expect("switch intervention");
 
         assert!(north_result.rule_intervened);
         assert!(east_result.rule_intervened);
@@ -242,9 +247,12 @@ mod tests {
             .step(HiddenAction::UseSwitch)
             .expect("no-gate switch still consumes an action");
 
-        assert_eq!(initial, HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 5)
-            .expect("known world")
-            .observe());
+        assert_eq!(
+            initial,
+            HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 5)
+                .expect("known world")
+                .observe()
+        );
         assert!(transition.rule_intervened);
         assert!(!transition.observation.north_gate_open);
         assert!(!transition.observation.east_gate_open);
@@ -267,16 +275,22 @@ mod tests {
     #[test]
     fn correct_intervention_then_route_completes_goal() {
         let mut north = HiddenMechanicsGame::new(SwitchEffect::OpenNorthGate, 8).expect("world");
-        north.step(HiddenAction::UseSwitch).expect("identify north rule");
-        north.step(HiddenAction::Move(Action::North)).expect("enter north gate");
+        north
+            .step(HiddenAction::UseSwitch)
+            .expect("identify north rule");
+        north
+            .step(HiddenAction::Move(Action::North))
+            .expect("enter north gate");
         let complete = north
             .step(HiddenAction::Move(Action::East))
             .expect("enter goal");
         assert_eq!(complete.status, TerminalStatus::Success);
 
         let mut east = HiddenMechanicsGame::new(SwitchEffect::OpenEastGate, 8).expect("world");
-        east.step(HiddenAction::UseSwitch).expect("identify east rule");
-        east.step(HiddenAction::Move(Action::East)).expect("enter east gate");
+        east.step(HiddenAction::UseSwitch)
+            .expect("identify east rule");
+        east.step(HiddenAction::Move(Action::East))
+            .expect("enter east gate");
         let complete = east
             .step(HiddenAction::Move(Action::North))
             .expect("enter goal");
@@ -287,10 +301,17 @@ mod tests {
     fn switch_is_single_use_and_action_budget_is_enforced() {
         let mut game = HiddenMechanicsGame::new(SwitchEffect::OpenEastGate, 2).expect("world");
         game.step(HiddenAction::UseSwitch).expect("first use");
-        let second = game.step(HiddenAction::UseSwitch).expect("second use consumes time");
+        let second = game
+            .step(HiddenAction::UseSwitch)
+            .expect("second use consumes time");
         assert!(!second.rule_intervened);
         assert_eq!(second.status, TerminalStatus::ActionLimit);
-        assert_eq!(game.step(HiddenAction::UseSwitch), Err(HiddenMechanicsError::AlreadyTerminal(TerminalStatus::ActionLimit)));
+        assert_eq!(
+            game.step(HiddenAction::UseSwitch),
+            Err(HiddenMechanicsError::AlreadyTerminal(
+                TerminalStatus::ActionLimit
+            ))
+        );
     }
 
     #[test]
