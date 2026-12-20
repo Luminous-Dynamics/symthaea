@@ -36,6 +36,8 @@ jobs:
           components: rustfmt
       - name: Format Rust files for preview only
         run: rustfmt --edition 2024 research/branch-unlock-robust-lookahead/src/lib.rs research/branch-unlock-robust-lookahead/src/main.rs
+      - name: Generate canonical Cargo lockfile preview
+        run: cargo generate-lockfile --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml
       - name: Upload canonical formatting preview
         uses: actions/upload-artifact@v4
         with:
@@ -43,6 +45,7 @@ jobs:
           path: |
             research/branch-unlock-robust-lookahead/src/lib.rs
             research/branch-unlock-robust-lookahead/src/main.rs
+            research/branch-unlock-robust-lookahead/Cargo.lock
 
   qualify:
     name: Rust 1.96 reference tests, replay and schema
