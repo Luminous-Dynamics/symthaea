@@ -1,0 +1,397 @@
+{
+  "schema": "luminous.semi-meub-attestation-test-vectors.v0.1",
+  "status": "SYNTHETIC_SEMANTIC_PROFILE_ONLY_NOT_CRYPTOGRAPHICALLY_VERIFIED",
+  "predicate_type": "https://luminousdynamics.io/attestations/semi-meub-moment-region/v0.1",
+  "statement_type": "https://in-toto.io/Statement/v1",
+  "envelope_profile": "DSSE-v1-required-for-external-verifier",
+  "transparency_profile": "SCITT-RFC9943-or-explicitly-profiled-Rekor",
+  "canonicalization": "RFC8785-JCS-domain-separated-SHA256",
+  "fixture_predicate": {
+    "profile_version": "0.1.0",
+    "attestation_id": "synthetic-meub-region-attestation-0001",
+    "claim_kind": "joint_moment_region",
+    "measurand": {
+      "measurand_id": "CD_EDGE_TO_EDGE",
+      "unit": "nm",
+      "squared_unit": "nm^2",
+      "specification_revision": "CD-SPEC-REV-17",
+      "physical_context_id": "etch-tool-3/chamber-b/recipe-42"
+    },
+    "support": {
+      "canonical_values": [
+        "-2/1",
+        "-1/1",
+        "0/1",
+        "1/1",
+        "2/1"
+      ],
+      "support_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+      "envelope_method_id": "qualified-process-envelope-v3",
+      "applicability_sha256": "2222222222222222222222222222222222222222222222222222222222222222"
+    },
+    "moment_region": {
+      "mean_lower": "-1/10",
+      "mean_upper": "1/10",
+      "raw_second_moment_lower": "9/10",
+      "raw_second_moment_upper": "11/10",
+      "region_sha256": "3333333333333333333333333333333333333333333333333333333333333333"
+    },
+    "objective": {
+      "objective_id": "ABS_SPEC_LIMIT_2NM",
+      "objective_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+      "specification_event_id": "CD-SPEC-REV-17/abs-error>=2nm"
+    },
+    "population": {
+      "frame_id": "fab-etch-2026w50-tool3",
+      "frame_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+      "cohort_id": "etch-tool-3/chamber-b/recipe-42/2026w50",
+      "window_start_unix_ms": 1796083200000,
+      "window_end_unix_ms": 1796687999000
+    },
+    "observation_process": {
+      "sampling_design_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+      "k1_label_manifest_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+      "nonresponse_manifest_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+      "source_inventory_sha256": "9999999999999999999999999999999999999999999999999999999999999999"
+    },
+    "coverage": {
+      "is_joint_simultaneous": true,
+      "coverage_level": "19/20",
+      "method_id": "design-based-joint-rectangle-bonferroni-v1",
+      "method_revision": "1.0.0",
+      "implementation_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "receipt_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "dependencies": [
+      {
+        "dependency_kind": "physical_measurement",
+        "dependency_id": "measurement-method-cd-009",
+        "revision": "7",
+        "content_sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "event_time_unix_ms": 1796600000000,
+        "recorded_time_unix_ms": 1796600060000,
+        "available_time_unix_ms": 1796600100000
+      },
+      {
+        "dependency_kind": "calibration",
+        "dependency_id": "cd-gauge-3-calibration",
+        "revision": "2026-12-01",
+        "content_sha256": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+        "event_time_unix_ms": 1796083200000,
+        "recorded_time_unix_ms": 1796083260000,
+        "available_time_unix_ms": 1796083300000
+      },
+      {
+        "dependency_kind": "reference_standard",
+        "dependency_id": "cd-reference-standard-r17",
+        "revision": "17",
+        "content_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "event_time_unix_ms": 1796083200000,
+        "recorded_time_unix_ms": 1796083260000,
+        "available_time_unix_ms": 1796083300000
+      },
+      {
+        "dependency_kind": "support_envelope",
+        "dependency_id": "etch-cd-envelope",
+        "revision": "3",
+        "content_sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+        "event_time_unix_ms": 1796083200000,
+        "recorded_time_unix_ms": 1796083260000,
+        "available_time_unix_ms": 1796083300000
+      },
+      {
+        "dependency_kind": "population_frame",
+        "dependency_id": "fab-etch-2026w50-tool3",
+        "revision": "1",
+        "content_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+        "event_time_unix_ms": 1796083200000,
+        "recorded_time_unix_ms": 1796083260000,
+        "available_time_unix_ms": 1796083300000
+      },
+      {
+        "dependency_kind": "sampling_design",
+        "dependency_id": "audit-design-2026w50",
+        "revision": "2",
+        "content_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+        "event_time_unix_ms": 1796083200000,
+        "recorded_time_unix_ms": 1796083260000,
+        "available_time_unix_ms": 1796083300000
+      },
+      {
+        "dependency_kind": "k1_qualification",
+        "dependency_id": "k1-label-manifest-2026w50",
+        "revision": "4",
+        "content_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+        "event_time_unix_ms": 1796600000000,
+        "recorded_time_unix_ms": 1796600100000,
+        "available_time_unix_ms": 1796600120000
+      },
+      {
+        "dependency_kind": "estimator",
+        "dependency_id": "joint-moment-estimator",
+        "revision": "1.2.0",
+        "content_sha256": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+        "event_time_unix_ms": 1796680000000,
+        "recorded_time_unix_ms": 1796680010000,
+        "available_time_unix_ms": 1796680020000
+      },
+      {
+        "dependency_kind": "coverage_method",
+        "dependency_id": "design-based-joint-rectangle-bonferroni-v1",
+        "revision": "1.0.0",
+        "content_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "event_time_unix_ms": 1796680000000,
+        "recorded_time_unix_ms": 1796680010000,
+        "available_time_unix_ms": 1796680020000
+      },
+      {
+        "dependency_kind": "source_manifest",
+        "dependency_id": "meub-source-inventory-2026w50",
+        "revision": "1",
+        "content_sha256": "9999999999999999999999999999999999999999999999999999999999999999",
+        "event_time_unix_ms": 1796680000000,
+        "recorded_time_unix_ms": 1796680010000,
+        "available_time_unix_ms": 1796680020000
+      }
+    ],
+    "producer": {
+      "role": "statistical_authority",
+      "workload_identity": "spiffe://fab.example/statistical-authority/meub",
+      "issuer_uri": "https://attestation.fab.example/issuer/meub",
+      "identity_provider": "enterprise-workload-idp",
+      "authority_policy_sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+    },
+    "validity": {
+      "issued_at_unix_ms": 1796681000000,
+      "valid_from_unix_ms": 1796681000000,
+      "valid_until_unix_ms": 1797285800000,
+      "revocation_frontier_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "challenge_id": "challenge-meub-region-2026w50-0001"
+    }
+  },
+  "expected_policy": {
+    "measurand_id": "CD_EDGE_TO_EDGE",
+    "unit": "nm",
+    "squared_unit": "nm^2",
+    "specification_revision": "CD-SPEC-REV-17",
+    "support_sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+    "moment_region_sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+    "objective_sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+    "population_frame_sha256": "5555555555555555555555555555555555555555555555555555555555555555",
+    "sampling_design_sha256": "6666666666666666666666666666666666666666666666666666666666666666",
+    "k1_label_manifest_sha256": "7777777777777777777777777777777777777777777777777777777777777777",
+    "nonresponse_manifest_sha256": "8888888888888888888888888888888888888888888888888888888888888888",
+    "coverage_method_id": "design-based-joint-rectangle-bonferroni-v1",
+    "coverage_method_revision": "1.0.0",
+    "coverage_implementation_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "required_claim_roles": [
+      "measurement_system",
+      "calibration_authority",
+      "process_authority",
+      "population_steward",
+      "sampling_authority",
+      "statistical_authority",
+      "independent_grader",
+      "policy_authority"
+    ],
+    "required_subject_digests": [
+      "1111111111111111111111111111111111111111111111111111111111111111",
+      "3333333333333333333333333333333333333333333333333333333333333333",
+      "4444444444444444444444444444444444444444444444444444444444444444",
+      "5555555555555555555555555555555555555555555555555555555555555555",
+      "6666666666666666666666666666666666666666666666666666666666666666",
+      "7777777777777777777777777777777777777777777777777777777777777777",
+      "8888888888888888888888888888888888888888888888888888888888888888",
+      "9999999999999999999999999999999999999999999999999999999999999999"
+    ],
+    "authority_policy_sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+    "information_cutoff_unix_ms": 1796682000000,
+    "require_transparency": true,
+    "minimum_coverage_level": "19/20"
+  },
+  "positive_semantic_vectors": [
+    {
+      "id": "SEM-POS-001",
+      "claim": "All support, region, objective, population, sampling and K1 bindings exactly match independent policy.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-002",
+      "claim": "Occurrence precedes recorded and availability times; all fall before information cutoff.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-003",
+      "claim": "Required claim families are supplied by distinct authorized issuer roles.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-004",
+      "claim": "Historical K0 is preserved when a later K1 revalidation is performed.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-005",
+      "claim": "Supplemental document unavailable; core traceability record retains essential pedigree and digest.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-006",
+      "claim": "Equivalent rational inputs are canonicalized to a reduced numerator/denominator form before digesting.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-007",
+      "claim": "All event/recorded/available/qualified times have the required order and cutoff scope.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    },
+    {
+      "id": "SEM-POS-008",
+      "claim": "Statement and transparency receipt references are present; local fixture does not assert their verification.",
+      "expected": "SEMANTIC_SCOPE_VALID"
+    }
+  ],
+  "negative_semantic_vectors": [
+    {
+      "id": "SEM-NEG-001",
+      "mutation": "Support payload differs from support digest",
+      "expected": "SUPPORT_DIGEST_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-002",
+      "mutation": "Moment bounds changed but prior region digest reused",
+      "expected": "MOMENT_REGION_DIGEST_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-003",
+      "mutation": "Population frame digest belongs to another cohort",
+      "expected": "POPULATION_FRAME_SCOPE_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-004",
+      "mutation": "Sampling design differs from inclusion-probability receipt",
+      "expected": "SAMPLING_DESIGN_BINDING_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-005",
+      "mutation": "K1 label payload/revision differs from manifest",
+      "expected": "K1_MANIFEST_BINDING_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-006",
+      "mutation": "Measurand unit or squared unit mismatches",
+      "expected": "MEASURAND_UNIT_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-007",
+      "mutation": "Specification revision differs",
+      "expected": "SPECIFICATION_SCOPE_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-008",
+      "mutation": "Support is unsorted or contains duplicates",
+      "expected": "SUPPORT_CANONICALIZATION_INVALID"
+    },
+    {
+      "id": "SEM-NEG-009",
+      "mutation": "Rational is non-reduced or has non-positive denominator",
+      "expected": "RATIONAL_CANONICALIZATION_INVALID"
+    },
+    {
+      "id": "SEM-NEG-010",
+      "mutation": "Marginal intervals offered without simultaneous joint coverage",
+      "expected": "NON_SIMULTANEOUS_REGION"
+    },
+    {
+      "id": "SEM-NEG-011",
+      "mutation": "Coverage method digest differs from expected policy",
+      "expected": "COVERAGE_METHOD_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-012",
+      "mutation": "Required producer role is missing",
+      "expected": "REQUIRED_CLAIM_ROLE_MISSING"
+    },
+    {
+      "id": "SEM-NEG-013",
+      "mutation": "Same issuer identity used for independent grader and producer against policy",
+      "expected": "ISSUER_ROLE_SEPARATION_FAILURE"
+    },
+    {
+      "id": "SEM-NEG-014",
+      "mutation": "Workload identity or identity provider differs",
+      "expected": "WORKLOAD_IDENTITY_SCOPE_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-015",
+      "mutation": "Authority-policy digest differs",
+      "expected": "AUTHORITY_POLICY_MISMATCH"
+    },
+    {
+      "id": "SEM-NEG-016",
+      "mutation": "Physical event time is after prediction cutoff",
+      "expected": "EVENT_AFTER_CUTOFF"
+    },
+    {
+      "id": "SEM-NEG-017",
+      "mutation": "Recorded, available or qualified time is after historical cutoff",
+      "expected": "NOT_AVAILABLE_AT_CUTOFF"
+    },
+    {
+      "id": "SEM-NEG-018",
+      "mutation": "Recorded time precedes event time without permitted proxy semantics",
+      "expected": "BITEMPORAL_ORDER_INVALID"
+    },
+    {
+      "id": "SEM-NEG-019",
+      "mutation": "Source inventory incomplete or a required source is unknown",
+      "expected": "INCOMPLETE_INVENTORY"
+    },
+    {
+      "id": "SEM-NEG-020",
+      "mutation": "Required measurement/calibration/reference cannot be resolved",
+      "expected": "DEPENDENCY_UNAVAILABLE"
+    },
+    {
+      "id": "SEM-NEG-021",
+      "mutation": "Calibration or reference has been revoked or is out of scope",
+      "expected": "CALIBRATION_REVOKED_OR_STALE"
+    },
+    {
+      "id": "SEM-NEG-022",
+      "mutation": "K1 label is UNKNOWN, BLOCKED, stale or mismatched",
+      "expected": "K1_UNQUALIFIED"
+    },
+    {
+      "id": "SEM-NEG-023",
+      "mutation": "Anti-replay challenge has already been consumed",
+      "expected": "REPLAY_OR_STALE"
+    },
+    {
+      "id": "SEM-NEG-024",
+      "mutation": "Required transparency inclusion/consistency proof missing or invalid",
+      "expected": "TRANSPARENCY_UNVERIFIED"
+    },
+    {
+      "id": "SEM-NEG-025",
+      "mutation": "Observed measurement falls outside qualified support",
+      "expected": "OUT_OF_ENVELOPE"
+    }
+  ],
+  "cryptographic_vectors_required_from_d6_3": [
+    "DSSE signature invalid or absent",
+    "Signer key not trusted for producer role",
+    "Workload identity expired, revoked or bound to another key",
+    "SCITT inclusion proof invalid",
+    "SCITT checkpoint rollback, equivocation or consistency failure",
+    "Anti-replay nonce not atomically consumed",
+    "Authorized issuer signs a false physical assertion: attribution succeeds but physical truth is not inferred"
+  ],
+  "explicit_nonclaims": [
+    "Every positive vector is semantic-only; no signature or transparency proof is verified.",
+    "All fixture digests are synthetic placeholders, not actual hashes of physical records.",
+    "No vector establishes that a support envelope is physically true.",
+    "No vector establishes a simultaneous confidence-region coverage theorem.",
+    "No production numerical admission token can be constructed from these JSON vectors."
+  ]
+}
