@@ -53,7 +53,7 @@
       "type": "array",
       "items": { "$ref": "#/$defs/artifact_integrity_observation" },
       "default": []
-    },
+    }
   },
   "$defs": {
     "sha256": {
