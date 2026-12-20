@@ -995,7 +995,6 @@ mod tests {
 
     fn example_input() -> RerBenchRunInput {
         let task_ids = vec!["task-1".to_owned(), "task-2".to_owned()];
-        let dataset_manifest = example_manifest();
 
         let budget_profile = serde_json::json!({
             "max_wall_time_ms": 10_000,
@@ -1143,13 +1142,13 @@ mod tests {
     }
 
     #[test]
-    fn dataset_manifest_and_budget_profile_hashes_are_recomputed() {
+    fn dataset_identity_and_budget_profile_hashes_are_recomputed() {
         let mut input = example_input();
-        input.dataset_manifest_sha256 = "0".repeat(64);
+        input.dataset_id = "other-dataset".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(
             evaluate_run(&bytes),
-            Err(RunError::TrustedManifestMismatch)
+            Err(RunError::DatasetManifestMismatch)
         );
 
         let mut input = example_input();
