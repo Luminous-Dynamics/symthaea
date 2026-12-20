@@ -80,13 +80,11 @@
   #   bootstrap-1.mycelix  AAAA   <us-east-ipv6>
   #   bootstrap-2.mycelix  A      <eu-west-ip>
   #   bootstrap-2.mycelix  AAAA   <eu-west-ipv6>
+  #   bootstrap-3.mycelix  A      <ap-south-ip>
+  #   bootstrap-3.mycelix  AAAA   <ap-south-ipv6>
   #
-  # No external community-owned DNS zone is assumed.
-  #
-  #   bootstrap  A      <ap-south-ip>
-  #   bootstrap  AAAA   <ap-south-ipv6>
-  #
-  # Enable DNSSEC on both zones for tamper resistance.
+  # All records are under the one controlled luminousdynamics.io zone.
+  # Enable DNSSEC on that zone only after records have been created and verified.
 
   # ── First Boot Procedure ──────────────────────────────────────────
   #
