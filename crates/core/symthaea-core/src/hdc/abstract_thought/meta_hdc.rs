@@ -215,7 +215,7 @@ impl MetaHDC {
 
         // Initialize centroids: pick k evenly spaced concept vectors
         let mut centroids: Vec<BinaryHV> = (0..k)
-            .map(|i| self.concepts[i * n / k].encoding.clone())
+            .map(|i| self.concepts[i * n / k].encoding)
             .collect();
 
         let max_iter = 20;
@@ -253,7 +253,7 @@ impl MetaHDC {
                     .concepts
                     .iter()
                     .filter(|cv| cv.cluster_id == Some(j))
-                    .map(|cv| cv.encoding.clone())
+                    .map(|cv| cv.encoding)
                     .collect();
                 if !members.is_empty() {
                     centroids[j] = BinaryHV::bundle(&members);
@@ -282,7 +282,7 @@ impl MetaHDC {
 
             self.clusters.push(ConceptCluster {
                 id: j,
-                centroid: centroids[j].clone(),
+                centroid: centroids[j],
                 members,
                 domain_diversity: domains.len(),
                 pattern_label: String::new(), // Filled below
@@ -341,10 +341,10 @@ impl MetaHDC {
 
             // Collect patterns appearing in >= 2 conjectures
             for (canonical, conj_ids) in &pattern_occurrences {
-                if conj_ids.len() >= 2 {
-                    if let Some(expr) = pattern_exprs.get(canonical) {
-                        results.push((normalize_expr(expr), conj_ids.clone()));
-                    }
+                if conj_ids.len() >= 2
+                    && let Some(expr) = pattern_exprs.get(canonical)
+                {
+                    results.push((normalize_expr(expr), conj_ids.clone()));
                 }
             }
         }
