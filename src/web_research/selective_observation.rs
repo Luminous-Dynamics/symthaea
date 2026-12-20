@@ -353,11 +353,10 @@ fn support_diagnostics(records: &[SelectiveObservationRecord]) -> PropensitySupp
         }
         match record.adjudication_inclusion_probability {
             None => missing_probability_records += 1,
-            Some(probability) if probability == 0.0 => zero_probability_records += 1,
+            Some(0.0) => zero_probability_records += 1,
             Some(probability)
                 if !probability.is_finite()
-                    || probability < 0.0
-                    || probability > 1.0
+                    || !(0.0..=1.0).contains(&probability)
                     || (probability > 0.0 && !(1.0 / probability).is_finite()) =>
             {
                 invalid_probability_records += 1
@@ -365,7 +364,7 @@ fn support_diagnostics(records: &[SelectiveObservationRecord]) -> PropensitySupp
             Some(probability) if record.prediction.adjudicated_truth.is_some() => {
                 weights.push(1.0 / probability);
             }
-            Some(probability) if probability == 1.0 => {
+            Some(1.0) => {
                 pending_certain_inclusion_records += 1;
             }
             Some(_) => {}
