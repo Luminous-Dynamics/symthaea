@@ -75,6 +75,24 @@
       "observed_invalidated": ["claim-a"]
     }
   ],
+  "artifact_integrity_observations": [
+    {
+      "case_id": "raw-response-integrity-1",
+      "task_id": "task-1",
+      "artifact_layer": "RAW_CAPTURE",
+      "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226",
+      "observed_text": "<html><body><p>Source record.</p></body></html>",
+      "candidate_claimed_integrity_valid": true
+    },
+    {
+      "case_id": "normalized-text-integrity-1",
+      "task_id": "task-1",
+      "artifact_layer": "NORMALIZED_TEXT",
+      "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23",
+      "observed_text": "Source record!",
+      "candidate_claimed_integrity_valid": true
+    }
+  ],
   "paired_baseline": {
     "candidate_id": "synthetic-baseline",
     "agent_version": "0.1-baseline",
