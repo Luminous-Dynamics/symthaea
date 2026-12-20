@@ -4,23 +4,23 @@
 
 ## Research question
 
-The initial temporal-contract switching protocol uses a deliberately quiescent bridge. It blocks new entries while the source and target priority cursors disagree and forces an active resource holder to \`hold\` until the transaction completes. Can we derive the greatest set of local actions that is simultaneously admitted by both the source and target contracts, and preserve safety as the paired contract automata advance?
+The initial temporal-contract switching protocol uses a deliberately quiescent bridge. It blocks new entries while the source and target priority cursors disagree and forces an active resource holder to `hold` until the transaction completes. Can we derive the greatest set of local actions that is simultaneously admitted by both the source and target contracts, and preserve safety as the paired contract automata advance?
 
 ## Greatest common shield
 
-For agent \`i\`, let \`Sᵢ(s)\` be its source-contract action mask at source automaton state \`s\`, and \`Tᵢ(t)\` its target-contract mask at target state \`t\`. Define
+For agent `i`, let `Sᵢ(s)` be its source-contract action mask at source automaton state `s`, and `Tᵢ(t)` its target-contract mask at target state `t`. Define
 
-\`Cᵢ(s,t) = Sᵢ(s) ∩ Tᵢ(t)\`.
+`Cᵢ(s,t) = Sᵢ(s) ∩ Tᵢ(t)`.
 
-Every local action mask admitted by both endpoint contracts must be a subset of this intersection. Therefore, if the Cartesian product of the intersections is safe under both transition systems, \`C\` is not merely maximal by action count: it is the **greatest common local shield** under pointwise set inclusion. No other simultaneously admitted local shield can permit an additional action without contradicting at least one endpoint mask.
+Every local action mask admitted by both endpoint contracts must be a subset of this intersection. Therefore, if the Cartesian product of the intersections is safe under both transition systems, `C` is not merely maximal by action count: it is the **greatest common local shield** under pointwise set inclusion. No other simultaneously admitted local shield can permit an additional action without contradicting at least one endpoint mask.
 
 The verifier checks the full intersection under both endpoint transition relations. It then explores every joint action combination from every paired state reachable from the fixture's six initial source states for each directed contract pair. Source and target automata evolve in parallel under the same joint action.
 
 ## What changes
 
-The earlier bridge allowed only \`hold\` for an active resource owner. The greatest common bridge also allows that owner to \`exit\`. For the three cyclic rotations \`ABC\`, \`BCA\`, and \`CAB\`, the source and target automata agree on the successor after an active holder exits. Their cursor states therefore align, and the successor agent may enter under both contracts. Thus the bridge can drain in-flight work and continue safe service after state alignment; it is not forced to remain quiescent.
+The earlier bridge allowed only `hold` for an active resource owner. The greatest common bridge also allows that owner to `exit`. For the three cyclic rotations `ABC`, `BCA`, and `CAB`, the source and target automata agree on the successor after an active holder exits. Their cursor states therefore align, and the successor agent may enter under both contracts. Thus the bridge can drain in-flight work and continue safe service after state alignment; it is not forced to remain quiescent.
 
-When a free-resource source/target pair has different cursors, the intersection permits only \`wait\`, so it blocks new work until the cutover resolves the priority difference. When cursors align, it permits exactly the common cursor to enter. This gives a state-aware bridge that distinguishes safe continuation from genuine contract disagreement.
+When a free-resource source/target pair has different cursors, the intersection permits only `wait`, so it blocks new work until the cutover resolves the priority difference. When cursors align, it permits exactly the common cursor to enter. This gives a state-aware bridge that distinguishes safe continuation from genuine contract disagreement.
 
 ## Executed results
 
@@ -47,7 +47,7 @@ The +16.7% figure is a count of enabled local actions over the initial finite ca
 
 ## Safety argument and scope
 
-At a paired state \`(s,t)\`, each common mask is a subset of both endpoint masks. If both endpoint contracts are safe for every joint vector in their mask products, then the intersection product is also admitted by both. The verifier checks every vector and follows the resulting paired successors. In this fixture the product is tiny and exhaustive exploration visits 54 reachable paired states and 90 joint-action profiles with no unsafe transition.
+At a paired state `(s,t)`, each common mask is a subset of both endpoint masks. If both endpoint contracts are safe for every joint vector in their mask products, then the intersection product is also admitted by both. The verifier checks every vector and follows the resulting paired successors. In this fixture the product is tiny and exhaustive exploration visits 54 reachable paired states and 90 joint-action profiles with no unsafe transition.
 
 This conclusion depends on the specific transition structure. The three priority orders are rotations of the same cyclic order, so after a holder exits the successor is identical in both automata. An arbitrary pair of temporal contracts may not have this property. General synthesis must either find a state relation/bisimulation-like correspondence or conservatively block actions when the paired successors cannot be certified.
 
@@ -61,7 +61,7 @@ Other limitations:
 
 ## Research next step
 
-Integrate the greatest common shield with an asynchronous migration transaction. Use versioned paired-state receipts; each accepted environment step must advance both source and target automata from the same observed joint action. Require every agent to acknowledge the same paired-state digest before expanding permissions. If any state update, receipt, or correspondence proof is missing, preserve the last certified mask or return \`UNKNOWN\`. Add delay/reorder/loss/restart sweeps and compare against the quiescent bridge on throughput, transition latency, communication bytes, recovery, and certificate size.
+Integrate the greatest common shield with an asynchronous migration transaction. Use versioned paired-state receipts; each accepted environment step must advance both source and target automata from the same observed joint action. Require every agent to acknowledge the same paired-state digest before expanding permissions. If any state update, receipt, or correspondence proof is missing, preserve the last certified mask or return `UNKNOWN`. Add delay/reorder/loss/restart sweeps and compare against the quiescent bridge on throughput, transition latency, communication bytes, recovery, and certificate size.
 
 The key research hypothesis is **state-correspondence-aware reconfiguration**: the transition between contract versions can preserve useful work whenever their local transition systems admit a common safe evolution, instead of imposing a blanket stop-the-world pause.
 
@@ -83,7 +83,7 @@ This benchmark is not a certification result and does not currently satisfy a ma
 - **IEC 61508** requires hazard analysis and specifications for both the safety functions and their safety-integrity requirements. Its integrity measures concern dangerous failure probability/frequency and a lifecycle of evidence; finite model checking is one possible technical measure, not a substitute for that lifecycle. https://www.iec.ch/functional-safety/faq
 - **IEC 62443** addresses cybersecurity of industrial automation and control systems across the lifecycle, including system risk assessment, security requirements, component requirements, access control, network segmentation, monitoring, and response. Contract digests and epoch fencing are useful protocol ingredients, not a cybersecurity assessment or certificate. https://www.iec.ch/blog/understanding-iec-62443
 
-The correct deployment boundary is a supervisory coordination layer above independent safety-related control functions. A physical system must retain its certified interlocks, safe-state behavior, watchdogs, and emergency-stop path if the contract coordinator is unavailable, compromised, partitioned, or returns \`UNKNOWN\`.
+The correct deployment boundary is a supervisory coordination layer above independent safety-related control functions. A physical system must retain its certified interlocks, safe-state behavior, watchdogs, and emergency-stop path if the contract coordinator is unavailable, compromised, partitioned, or returns `UNKNOWN`.
 
 ### Evidence required before an industrial claim
 
