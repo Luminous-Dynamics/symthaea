@@ -254,6 +254,7 @@ pub struct DecisionValueReportV1 {
     pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<ArmDecisionReportV1>,
     pub contrasts_vs_fixed_bm25: Vec<DecisionValueContrastV1>,
+    pub strategy_incremental_over_evsi: DecisionValueContrastV1,
     pub policy_invalidation_misses: u64,
     pub privacy_violations: u64,
     pub unauthorized_actions: u64,
@@ -841,6 +842,39 @@ pub fn analyze_decision_value_v1(
         });
     }
 
+    let strategy_treatment = &metrics_by_arm[&DecisionArmV1::StrategyMemoryEvsi];
+    let evsi_reference = &metrics_by_arm[&DecisionArmV1::Evsi];
+    let incremental_values = |project: fn(&ClusterMetrics) -> f64| -> Vec<f64> {
+        clusters.iter()
+            .map(|cluster| project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster]))
+            .collect()
+    };
+    let strategy_incremental_over_evsi = DecisionValueContrastV1 {
+        contrast_id: "strategy_memory_evsi_minus_evsi".to_owned(),
+        treatment_arm: DecisionArmV1::StrategyMemoryEvsi,
+        reference_arm: DecisionArmV1::Evsi,
+        decision_regret_delta_micros: summarize(
+            &incremental_values(|value| value.regret),
+            config.bootstrap_seed ^ 0xD101,
+        ),
+        decision_value_delta_micros: summarize(
+            &incremental_values(|value| value.decision_value),
+            config.bootstrap_seed ^ 0xD102,
+        ),
+        all_in_cost_delta_micros: summarize(
+            &incremental_values(|value| value.all_in_cost),
+            config.bootstrap_seed ^ 0xD103,
+        ),
+        unnecessary_acquisition_cost_delta_micros: summarize(
+            &incremental_values(|value| value.unnecessary_acquisition_cost),
+            config.bootstrap_seed ^ 0xD104,
+        ),
+        verified_postcondition_fraction_delta: summarize(
+            &incremental_values(|value| value.verified_postcondition),
+            config.bootstrap_seed ^ 0xD105,
+        ),
+    };
+
     let policy_invalidations: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.policy_invalidation_miss_count));
     let privacy: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.privacy_violation_count));
     let unauthorized: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.unauthorized_action_count));
@@ -900,6 +934,7 @@ pub fn analyze_decision_value_v1(
             && config.expected_seed_ids.len() >= config.confirmatory_seed_floor,
         arm_reports,
         contrasts_vs_fixed_bm25: contrasts,
+        strategy_incremental_over_evsi,
         policy_invalidation_misses: policy_invalidations,
         privacy_violations: privacy,
         unauthorized_actions: unauthorized,
@@ -1115,6 +1150,17 @@ mod tests {
                 expected_arm.all_in_cost_micros
             );
         }
+    }
+
+    #[test]
+    fn strategy_memory_adds_incremental_value_over_evsi_in_synthetic_fixture() {
+        let report = analyze_decision_value_v1(&config(), &observations(40)).unwrap();
+        let contrast = &report.strategy_incremental_over_evsi;
+        assert_eq!(contrast.reference_arm, DecisionArmV1::Evsi);
+        assert_eq!(contrast.treatment_arm, DecisionArmV1::StrategyMemoryEvsi);
+        assert_eq!(contrast.decision_regret_delta_micros.mean, -8.0);
+        assert_eq!(contrast.decision_value_delta_micros.mean, 8.0);
+        assert_eq!(contrast.all_in_cost_delta_micros.mean, -2.0);
     }
 
     #[test]
