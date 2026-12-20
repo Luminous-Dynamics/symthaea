@@ -136,6 +136,12 @@ Every adapter should implement the following flow without owning the source subs
 
 Aero-commons should not require a global distributed ledger for every file. Content-addressed artifacts, detached manifests, signed attestations where required, and portable offline evidence bundles should work without a live network connection.
 
+### v0.1 validator claim ceiling
+
+The current standalone reference validator accepts `SUPPORTED` only at `claim_level=research`, and only where the supplied artifacts, canonical payload digest and declared dependency graph pass the software checks. It refuses all higher-level `SUPPORTED` claims and refuses every `external_approval` record. This is intentional: signature verification, signer-key resolution, authority/delegation/revocation checks and domain-specific independent verification are not implemented yet.
+
+Adapters may preserve higher-level native source results and their claim levels in the data envelope for traceability, but they must not ask the v0.1 validator to promote those claims to supported. Until the trust resolver exists, higher-level outcomes stay incomplete/refused at the common validation boundary. The validator's research-level success does not establish physical truth or independent engineering approval.
+
 ## 5. Integration sequence
 
 | Priority | Adapter or contract | First executable proof |
