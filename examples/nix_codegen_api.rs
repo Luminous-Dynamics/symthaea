@@ -12,7 +12,7 @@
 //!
 //! Built with std::net only — no external deps. Single-threaded for
 //! simplicity (the pipeline is ~10-50ms per request, this server is
-//! sufficient for the install.nixforhumanity.org use case).
+//! sufficient for local development and reproducible tests).
 //!
 //! Run:
 //!   cargo run --example nix_codegen_api --features code_generation -- 8128
