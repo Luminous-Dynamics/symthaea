@@ -1,0 +1,81 @@
+{
+  "schema": "aero-commons/evidence/0.1",
+  "record_id": "urn:uuid:018f0000-0000-7000-8000-000000000001",
+  "record_kind": "analysis_result",
+  "created_at": "2026-12-20T00:00:00Z",
+  "issuer": {
+    "actor_id": "did:example:engineering-team",
+    "organisation_id": "org:example",
+    "role": "engineering_author"
+  },
+  "subject": {
+    "entity_kind": "aircraft_instance",
+    "entity_id": "AC-RESEARCH-001",
+    "configuration_digest": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "assertion": {
+    "claim_id": "urn:uuid:018f0000-0000-7000-8000-000000000002",
+    "statement": "Synthetic fixture: analysis completed for the stated model and operating point.",
+    "status": "incomplete",
+    "claim_level": "simulation",
+    "applicability": {
+      "operating_domain": "synthetic-fixture-v0.1",
+      "exclusions": [
+        "No physical validation or airworthiness claim."
+      ]
+    }
+  },
+  "artifacts": [
+    {
+      "artifact_id": "urn:uuid:018f0000-0000-7000-8000-000000000003",
+      "media_type": "application/json",
+      "uri": "artifact://sha256/aaaaaaaa",
+      "size_bytes": 128
+    }
+  ],
+  "dependencies": [],
+  "provenance": {
+    "source_system": "synthetic-fixture",
+    "source_revision": null,
+    "tool_name": null,
+    "tool_version": null,
+    "environment_digest": null,
+    "input_manifest_digest": null
+  },
+  "verification": {
+    "state": "not_verified",
+    "method": null,
+    "verifier_actor_id": null,
+    "independence_record_id": null,
+    "review_artifact_id": null
+  },
+  "authority": {
+    "authority_type": "internal_engineering",
+    "authority_id": "org:example",
+    "scope": "research-only",
+    "delegation_record_id": null
+  },
+  "validity": {
+    "valid_from": "2026-12-20T00:00:00Z",
+    "valid_until": null,
+    "review_due": null,
+    "invalidation_triggers": [
+      "configuration_mismatch"
+    ]
+  },
+  "relationships": {
+    "supersedes": [],
+    "derived_from": [],
+    "contradicts": [],
+    "related_records": []
+  },
+  "integrity": {
+    "canonicalization": "RFC8785",
+    "envelope_digest": {
+      "algorithm": "sha-256",
+      "value": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+    },
+    "signatures": []
+  },
+  "extensions": {}
+}
