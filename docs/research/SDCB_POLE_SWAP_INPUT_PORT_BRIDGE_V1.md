@@ -163,3 +163,29 @@ Use existing owners: #14002/#14003 for response operators, #14359/#14360 for dri
 ## 8. Claim ceiling
 
 The fixture is synthetic and finite. The algebraic transfer identity is exact for the stated discrete-time cascade and zero initial state. Rust tests are authored but have not yet been compiled or executed in the authoring environment because rustc/cargo are unavailable there. No hosted workflow pass, stochastic coverage theorem, traceable calibration, physical sensor experiment, industrial transfer, production integration or SOTA improvement is claimed.
+
+
+## 9. Independent exact verifier and near-equivalence frontier
+
+The repository now includes scripts/research/validate_sdcb_pole_swap_input_port_bridge.py. It uses only Python's standard library and Fraction arithmetic; it does not import the Rust reference.
+
+Run it with:
+
+~~~bash
+python3 scripts/research/validate_sdcb_pole_swap_input_port_bridge.py
+~~~
+
+The verifier checks the transfer-function coefficient identity, rank-two observability, exact traces, 128 deterministic dyadic upstream waveforms, 512 bounded-noise candidate-set cases, and the sensor-inlet pole-gap frontier. Its expected result is stored in the fixture JSON.
+
+For a first-order sensor inlet step, the maximum separation across the step-response sequence equals the absolute pole gap in this frozen family. With delta=1/64, the exact frontier is:
+
+| Pole gap | Pair separation | Margin after 2 delta | Disposition |
+|---:|---:|---:|---|
+| 1/4 | 1/4 | 7/32 | SEPARATED |
+| 1/16 | 1/16 | 1/32 | SEPARATED |
+| 1/32 | 1/32 | 0 | BOUNDARY; do not claim unique |
+| 1/64 | 1/64 | -1/64 | OVERLAP |
+
+This changes the benchmark from a single easy positive control into a small practical-identifiability frontier. It makes the decision boundary explicit: a zero margin is not a successful separation. The frontier is analytic for this declared first-order family; it is not a stochastic confidence interval or a universal sensor-response bound.
+
+The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. The standard-library checker passed locally against the frozen known answers; the Rust toolchain and hosted workflow remain pending.

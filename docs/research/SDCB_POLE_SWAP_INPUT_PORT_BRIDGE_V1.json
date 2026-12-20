@@ -169,5 +169,35 @@
     "No continuous-time stochastic coverage theorem is established.",
     "The structural equality applies to the stated cascade and zero initial state.",
     "Resource units are synthetic and must not be interpreted as engineering cost."
+  ],
+  "pole_gap_frontier": [
+    {
+      "pole_gap": "1/4",
+      "noise_bound": "1/64",
+      "separation": "1/4",
+      "margin": "7/32",
+      "disposition": "SEPARATED"
+    },
+    {
+      "pole_gap": "1/16",
+      "noise_bound": "1/64",
+      "separation": "1/16",
+      "margin": "1/32",
+      "disposition": "SEPARATED"
+    },
+    {
+      "pole_gap": "1/32",
+      "noise_bound": "1/64",
+      "separation": "1/32",
+      "margin": "0",
+      "disposition": "BOUNDARY"
+    },
+    {
+      "pole_gap": "1/64",
+      "noise_bound": "1/64",
+      "separation": "1/64",
+      "margin": "-1/64",
+      "disposition": "OVERLAP"
+    }
   ]
 }

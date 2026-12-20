@@ -6,6 +6,8 @@ on:
     paths:
       - "scripts/research/sdcb_active_science_v2.rs"
       - "scripts/research/sdcb_pole_swap_input_port_bridge.rs"
+      - "scripts/research/validate_sdcb_pole_swap_input_port_bridge.py"
+      - "scripts/research/run_sdcb_pole_swap_input_port_bridge_tests.sh"
       - "docs/research/SDCB_ACTIVE_SCIENCE_BENCHMARK_V2.md"
       - "docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.md"
       - "docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.json"
@@ -16,6 +18,8 @@ on:
     paths:
       - "scripts/research/sdcb_active_science_v2.rs"
       - "scripts/research/sdcb_pole_swap_input_port_bridge.rs"
+      - "scripts/research/validate_sdcb_pole_swap_input_port_bridge.py"
+      - "scripts/research/run_sdcb_pole_swap_input_port_bridge_tests.sh"
       - "docs/research/SDCB_ACTIVE_SCIENCE_BENCHMARK_V2.md"
       - "docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.md"
       - "docs/research/SDCB_POLE_SWAP_INPUT_PORT_BRIDGE_V1.json"
@@ -36,6 +40,8 @@ jobs:
         with:
           toolchain: "1.96.0"
           components: rustfmt
+      - name: Verify exact pole-swap fixture independently
+        run: python3 scripts/research/validate_sdcb_pole_swap_input_port_bridge.py
       - name: Check formatting
         run: rustfmt +1.96.0 --edition 2024 --check scripts/research/sdcb_active_science_v2.rs scripts/research/sdcb_pole_swap_input_port_bridge.rs
       - name: Compile with warnings denied
