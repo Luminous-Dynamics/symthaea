@@ -778,7 +778,7 @@ pub fn evaluate_multi_output_uncertainty_v1(
 
     let mut output_covariance = vec![vec![0.0; output_count]; output_count];
     let mut covariance_scale = 1.0_f64;
-    for (row, row_loading) in input.output_loadings.iter().enumerate() {
+    for (row, _row_loading) in input.output_loadings.iter().enumerate() {
         for (column, column_loading) in input.output_loadings.iter().enumerate().skip(row) {
             let value = column_loading
                 .iter()
@@ -794,7 +794,6 @@ pub fn evaluate_multi_output_uncertainty_v1(
             output_covariance[column][row] = value;
             covariance_scale = covariance_scale.max(value.abs());
         }
-        let _ = row_loading;
     }
 
     let variance_tolerance = MEUB_COVARIANCE_REL_TOLERANCE_V1 * covariance_scale;
