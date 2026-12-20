@@ -49,6 +49,9 @@ impl EvidenceArtifactRef {
         span: &ByteSpan,
     ) -> Result<&'a str, IntegrityError> {
         self.verify(body_text)?;
+        if span.byte_start >= span.byte_end {
+            return Err(IntegrityError::InvalidUtf8OrOutOfRangeSpan);
+        }
         let identity = span_identity_digest(
             &self.artifact_id,
             &self.sha256,
@@ -112,10 +115,18 @@ fn span_identity_digest(
     byte_end: usize,
     quote_sha256: &str,
 ) -> String {
-    let identity = format!(
-        "rer-span-v2\0{artifact_id}\0{artifact_sha256}\0{byte_start}\0{byte_end}\0{quote_sha256}"
-    );
-    sha256_hex(identity.as_bytes())
+    // Use a versioned domain and explicit length-prefixing instead of
+    // delimiter-based interpolation. This remains unambiguous even if an
+    // externally supplied artifact identifier contains separator bytes.
+    let mut identity = Vec::new();
+    identity.extend_from_slice(b"rer-span-v3\0");
+    for field in [artifact_id.as_bytes(), artifact_sha256.as_bytes(), quote_sha256.as_bytes()] {
+        identity.extend_from_slice(&(field.len() as u64).to_be_bytes());
+        identity.extend_from_slice(field);
+    }
+    identity.extend_from_slice(&(byte_start as u64).to_be_bytes());
+    identity.extend_from_slice(&(byte_end as u64).to_be_bytes());
+    sha256_hex(&identity)
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -280,6 +291,7 @@ pub struct IndependentAdjudicationReceipt {
 pub enum AdjudicationError {
     MissingAuthorityOrReceipt,
     AuthorityMatchesClassifier,
+    AdjudicatorMatchesClassifier,
     ClaimDigestMismatch,
     EvidencePrefixMismatch,
 }
@@ -297,6 +309,9 @@ impl IndependentAdjudicationReceipt {
             || self.adjudicated_at.trim().is_empty()
         {
             return Err(AdjudicationError::MissingAuthorityOrReceipt);
+        }
+        if classifier_id.is_some_and(|id| id == self.adjudicator_id) {
+            return Err(AdjudicationError::AdjudicatorMatchesClassifier);
         }
         if classifier_id.is_some_and(|id| id == self.authority_id) {
             return Err(AdjudicationError::AuthorityMatchesClassifier);
@@ -626,6 +641,18 @@ mod tests {
     }
 
     #[test]
+    fn deserialized_empty_span_is_rejected() {
+        let body = "A non-empty evidence passage.";
+        let artifact = EvidenceArtifactRef::capture("a1", body);
+        let mut span = ByteSpan::capture(&artifact, body, 0, body.len()).unwrap();
+        span.byte_end = span.byte_start;
+        assert_eq!(
+            artifact.resolve_span(body, &span),
+            Err(IntegrityError::InvalidUtf8OrOutOfRangeSpan)
+        );
+    }
+
+    #[test]
     fn duplicate_quote_text_has_distinct_span_identity() {
         let body = "The same sentence. The same sentence.";
         let artifact = EvidenceArtifactRef::capture("a1", body);
@@ -835,6 +862,17 @@ mod tests {
         assert_eq!(
             receipt.validate("Claim one", "prefix-1", Some("review-board")),
             Err(AdjudicationError::AuthorityMatchesClassifier)
+        );
+
+        let mut same_adjudicator_as_classifier = receipt.clone();
+        same_adjudicator_as_classifier.adjudicator_id = "semantic-classifier".into();
+        assert_eq!(
+            same_adjudicator_as_classifier.validate(
+                "Claim one",
+                "prefix-1",
+                Some("semantic-classifier")
+            ),
+            Err(AdjudicationError::AdjudicatorMatchesClassifier)
         );
     }
 
