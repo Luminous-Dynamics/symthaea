@@ -31,6 +31,7 @@ cargo clippy --manifest-path research/typed-research-state/Cargo.toml --locked -
 - Exact quote byte spans are represented by offsets plus quote digest; artifact custody remains upstream.
 - `verify_claim_source_quote` recomputes the SHA-256 of the pinned artifact bytes, bounds-checks the span, requires a valid UTF-8 slice, and verifies the quote digest before returning the exact slice. This proves byte identity only, not semantic support or classifier correctness.
 - UNKNOWN source lineage is not inferred to be independent. Unknown lineage can still leave a support/refutation conflict visible.
+- Unknown publication time is represented explicitly as `published_at: null`; adapters must not invent a timestamp or substitute retrieval time. `captured_at` remains mandatory and independently recorded.
 - Truth adjudication requires its own authority ID, evidence reference and time; classifier identity cannot serve as the adjudicator.
 - Decision usability is scoped to the active decision and policy.
 - Conflicts cannot be marked SUFFICIENT.
