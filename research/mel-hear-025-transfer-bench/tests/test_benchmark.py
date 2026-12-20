@@ -332,5 +332,45 @@ class MelHear025Tests(unittest.TestCase):
 
 
 
+    def test_multi_master_mode_emits_twelve_complete_distinct_source_groups(self) -> None:
+        multi_root = self.root / "multi-master"
+        manifest = generate(multi_root, include_multi_master=True)
+        multi_cases = [
+            case for case in manifest["cases"]
+            if case["case_id"].startswith("MEL025-12T-")
+        ]
+        self.assertEqual(len(multi_cases), 144)
+        output_sets: dict[str, list[dict]] = {}
+        for case in multi_cases:
+            output_sets.setdefault(case["query"]["output_set_id"], []).append(case)
+        self.assertEqual(len(output_sets), 12)
+        mixture_digests = set()
+        source_groups = set()
+        for output_set_id, cases in output_sets.items():
+            self.assertEqual(len(cases), 12, output_set_id)
+            self.assertEqual(len({c["query"]["target_role"] for c in cases}), 12)
+            self.assertEqual(len({c["source_group_id"] for c in cases}), 1)
+            self.assertEqual(len({c["artifacts"]["mixture"]["sha256"] for c in cases}), 1)
+            source_groups.add(cases[0]["source_group_id"])
+            mixture_digests.add(cases[0]["artifacts"]["mixture"]["sha256"])
+        self.assertEqual(len(source_groups), 12)
+        self.assertEqual(len(mixture_digests), 12)
+
+        report = score_predictions(manifest, run_for(manifest, multi_root), multi_root)
+        cohort = report["cohort_characteristics"]
+        self.assertEqual(cohort["case_count"], 148)
+        self.assertEqual(cohort["unique_source_group_count"], 16)
+        self.assertEqual(cohort["maximum_cases_per_source_group"], 12)
+        self.assertEqual(
+            sum(1 for key in cohort["source_group_case_counts"] if key.startswith("master-MEL025-12TARGET-")),
+            12,
+        )
+
+    def test_multi_master_options_are_mutually_exclusive(self) -> None:
+        with self.assertRaisesRegex(ValueError, "select either"):
+            generate(self.root / "invalid-options", include_multitarget=True, include_multi_master=True)
+
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
