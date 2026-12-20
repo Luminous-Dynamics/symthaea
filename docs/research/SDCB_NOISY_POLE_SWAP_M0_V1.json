@@ -19,7 +19,10 @@
     "evidence_transition_owner_issue": 13805
   },
   "model": {
-    "worlds": ["world_a", "world_b"],
+    "worlds": [
+      "world_a",
+      "world_b"
+    ],
     "alpha": "1/20",
     "target_power": "4/5",
     "observation_model": "For a frozen channel and nuisance member, each observation is Bernoulli(p), independent conditional on one episode-persistent p. The count k is sufficient for the declared iid Bernoulli law.",
@@ -37,8 +40,16 @@
         "expected_disposition": "NON_IDENTIFYING_EQUIVALENCE_CLASS"
       },
       "sensor_inlet": {
-        "world_a_alternative_family": ["13/20", "7/10", "3/4"],
-        "world_b_null_family": ["1/4", "3/10", "7/20"],
+        "world_a_alternative_family": [
+          "13/20",
+          "7/10",
+          "3/4"
+        ],
+        "world_b_null_family": [
+          "1/4",
+          "3/10",
+          "7/20"
+        ],
         "nuisance_contract": {
           "scope": "one unknown member is fixed for the complete measurement episode",
           "dynamics": "conditionally iid observations given the episode-level Bernoulli parameter",
@@ -76,8 +87,16 @@
       "limitation": "The M0 LRT alone is not an adequate model-criticism test; this row is a frozen evaluator control for future adequacy integration."
     },
     "resource_dimensions": {
-      "sensor_inlet": ["sample_slots", "actuator_energy", "calibration_operations"],
-      "independent_reference": ["sample_slots", "reference_operations", "traceability_cost"],
+      "sensor_inlet": [
+        "sample_slots",
+        "actuator_energy",
+        "calibration_operations"
+      ],
+      "independent_reference": [
+        "sample_slots",
+        "reference_operations",
+        "traceability_cost"
+      ],
       "rule": "Keep resource dimensions separate; M0 sample counts are not a cost-equivalence claim."
     }
   },
@@ -89,8 +108,16 @@
       "p0": "7/20",
       "p1": "13/20",
       "alpha": "1/20",
-      "null_family": ["1/4", "3/10", "7/20"],
-      "alternative_family": ["13/20", "7/10", "3/4"],
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "13/20",
+        "7/10",
+        "3/4"
+      ],
       "expected_disposition": "UNDERPOWERED",
       "expected": {
         "boundary_k": 9,
@@ -109,8 +136,16 @@
       "p0": "7/20",
       "p1": "13/20",
       "alpha": "1/20",
-      "null_family": ["1/4", "3/10", "7/20"],
-      "alternative_family": ["13/20", "7/10", "3/4"],
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "13/20",
+        "7/10",
+        "3/4"
+      ],
       "expected_disposition": "POWER_TARGET_MET",
       "expected": {
         "boundary_k": 9,
@@ -129,8 +164,12 @@
       "p0": "1/5",
       "p1": "4/5",
       "alpha": "1/20",
-      "null_family": ["1/5"],
-      "alternative_family": ["4/5"],
+      "null_family": [
+        "1/5"
+      ],
+      "alternative_family": [
+        "4/5"
+      ],
       "expected_disposition": "UNDERPOWERED",
       "expected": {
         "boundary_k": 2,
@@ -149,8 +188,12 @@
       "p0": "1/5",
       "p1": "4/5",
       "alpha": "1/20",
-      "null_family": ["1/5"],
-      "alternative_family": ["4/5"],
+      "null_family": [
+        "1/5"
+      ],
+      "alternative_family": [
+        "4/5"
+      ],
       "expected_disposition": "POWER_TARGET_MET",
       "expected": {
         "boundary_k": 2,
@@ -169,8 +212,14 @@
       "p0": "7/20",
       "p1": "3/5",
       "alpha": "1/20",
-      "null_family": ["1/4", "3/10", "7/20"],
-      "alternative_family": ["3/5"],
+      "null_family": [
+        "1/4",
+        "3/10",
+        "7/20"
+      ],
+      "alternative_family": [
+        "3/5"
+      ],
       "expected_disposition": "UNDERPOWERED_AFTER_HARDER_ALTERNATIVE_ADDED",
       "expected": {
         "boundary_k": 9,
@@ -191,7 +240,8 @@
     "exact_primal_dual_gap_target": "0",
     "unsupported_continuous_family_claims_target": "0",
     "stale_or_wrong_ancestry_receipt_acceptance_target": "0",
-    "action_authorization_from_statistical_evaluator_target": "0"
+    "action_authorization_from_statistical_evaluator_target": "0",
+    "convex_mixture_overlap_false_resolution_target": "0"
   },
   "claim_boundary": [
     "Finite, exact, iid Bernoulli trajectory laws only.",
@@ -201,5 +251,76 @@
     "No integration claim with the #13567 policy oracle; only a test-value adapter contract is specified.",
     "No production execution or action-authorization capability.",
     "No SOTA or industry-superiority result."
-  ]
+  ],
+  "convex_mixture_overlap_control": {
+    "id": "convex-mixture-overlap-control-n1",
+    "channel": "composite_sensor_inlet_family",
+    "observation_space": [
+      "failure",
+      "success"
+    ],
+    "null_members": [
+      {
+        "id": "null_low",
+        "p": "1/4",
+        "law": [
+          "3/4",
+          "1/4"
+        ]
+      },
+      {
+        "id": "null_high",
+        "p": "3/4",
+        "law": [
+          "1/4",
+          "3/4"
+        ]
+      }
+    ],
+    "alternative_member": {
+      "id": "alternative_mid",
+      "p": "1/2",
+      "law": [
+        "1/2",
+        "1/2"
+      ]
+    },
+    "least_favourable_null_mixture_weights": [
+      "1/2",
+      "1/2"
+    ],
+    "least_favourable_null_mixture_law": [
+      "1/2",
+      "1/2"
+    ],
+    "alternative_law": [
+      "1/2",
+      "1/2"
+    ],
+    "total_variation_distance": "0",
+    "test": {
+      "rejection_probability_by_outcome": [
+        "1/20",
+        "1/20"
+      ]
+    },
+    "null_member_sizes": [
+      "1/20",
+      "1/20"
+    ],
+    "alternative_power": "1/20",
+    "dual_certificate": {
+      "null_mixture_weights": [
+        "1/2",
+        "1/2"
+      ],
+      "sum_of_null_weights": "1",
+      "dual_objective": "1/20",
+      "primal_power": "1/20",
+      "primal_dual_gap": "0"
+    },
+    "maximin_power_upper_bound": "1/20",
+    "expected_disposition": "UNRESOLVED_MIXTURE_OVERLAP_NO_ROBUST_DISCRIMINATION",
+    "rationale": "The convex hull of the two null laws contains the alternative law. Therefore every test whose size is at most alpha under each null member has power at most alpha under the alternative member."
+  }
 }
