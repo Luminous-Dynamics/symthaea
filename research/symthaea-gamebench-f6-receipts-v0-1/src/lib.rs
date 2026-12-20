@@ -9,6 +9,12 @@
 
 pub mod fresh_challenges;
 pub mod fresh_scoring;
+pub mod interactive_runner;
+
+pub use interactive_runner::{
+    F6CandidateDecisionRecord, F6InteractiveCandidateStatus, F6InteractiveCandidateTrace,
+    run_f6_interactive_candidate,
+};
 
 use std::collections::BTreeSet;
 
