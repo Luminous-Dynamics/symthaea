@@ -11,9 +11,9 @@
   },
   "candidate_bundle": {
     "artifact_id": "candidate-bundle-branch-unlock-001",
-    "sha256": "932a61b5183bf77b7f5221583f62ae4a1bc3b4e54c6e954db06bf83353f821d5",
+    "sha256": "0e3e6c35ff525d59b5ffcc277317d1032c2b5f8cff4a5a5038d40ca3c7274591",
     "media_type": "application/json",
-    "byte_length": 2968,
+    "byte_length": 3193,
     "visibility": "candidate_visible"
   },
   "evidence_prefix": {
@@ -46,9 +46,9 @@
     }
   },
   "analysis_contract": {
-    "input_manifest_sha256": "932a61b5183bf77b7f5221583f62ae4a1bc3b4e54c6e954db06bf83353f821d5",
+    "input_manifest_sha256": "0e3e6c35ff525d59b5ffcc277317d1032c2b5f8cff4a5a5038d40ca3c7274591",
     "method_spec_sha256": "7525234e9fda63b9a107a23e4f1b44c969a77a5532c6079f32e79f510ade2421",
-    "output_schema_sha256": "3c1b74ee92de6d52ce67ddb0cfbbcf69cf1243bfe083928f5afc2b9d98e474b0",
+    "output_schema_sha256": "895ff76b749fa19a1db3c15f0606704dea476ef4438583ca9a38ad4682713706",
     "scoring_protocol_sha256": "bbbfd623bf845d4176cd5c89baa957c5e52f2c9237578e896387c667e2ff8117",
     "stopping_rule_sha256": "2b82e0b21c97cc0b9d8b88ed2f8e026322d59904ce5b11ae68abbf9fe034e615"
   },
