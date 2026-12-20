@@ -130,7 +130,8 @@ impl HiddenMechanicsGame {
             north_gate_open: self.state.north_gate_open,
             east_gate_open: self.state.east_gate_open,
             switch_available: !self.state.switch_used
-                && self.state.position == Position::new(1, 1),
+                && self.state.position.x == 1
+                && self.state.position.y == 1,
             remaining_actions: self.max_actions - self.state.elapsed_actions,
         }
     }
