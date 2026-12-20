@@ -428,7 +428,8 @@ mod tests {
             switch_available: false,
             remaining_actions: 4,
         };
-        assert_eq!(shortest_first_action(&north), Some(Action::East));
+        // North wins the equal-length route tie by the declared N/E/S/W BFS order.
+        assert_eq!(shortest_first_action(&north), Some(Action::North));
 
         let east = HiddenMechanicsObservation {
             position: Position::new(0, 1),
