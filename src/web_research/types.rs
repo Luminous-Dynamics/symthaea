@@ -9,6 +9,7 @@
 
 use super::extractor::ExtractedClaim;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 // ============================================================================
@@ -206,6 +207,89 @@ pub struct WebResearchReport {
     /// Report-local extracted records; never presented as durable artifact refs.
     #[serde(default)]
     pub source_extractions: Vec<SourceExtractionRecord>,
+}
+
+/// Failure while checking a report-local source extraction against its exact
+/// page-fetch receipt and normalized parser output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceExtractionValidationError {
+    NonPageFetchReceipt,
+    ReceiptNotFetched,
+    ReceiptIdentityMismatch,
+    MissingOrMalformedRawResponseDigest,
+    NormalizedBodyDigestMismatch,
+    InvalidClaimSpan,
+}
+
+/// Validate the source-local record before using it as an input to any
+/// higher-level evidence projection.
+///
+/// This checks byte identity and acquisition linkage only. It does not prove
+/// publisher authenticity, source independence, semantic entailment, truth,
+/// or downstream decision usability.
+impl SourceExtractionRecord {
+    pub fn validate_against_receipt(
+        &self,
+        receipt: &AcquisitionReceipt,
+    ) -> Result<(), SourceExtractionValidationError> {
+        if receipt.stage != AcquisitionStage::PageFetch {
+            return Err(SourceExtractionValidationError::NonPageFetchReceipt);
+        }
+        if receipt.outcome != AcquisitionOutcome::Fetched {
+            return Err(SourceExtractionValidationError::ReceiptNotFetched);
+        }
+
+        let raw_digest = receipt
+            .content_sha256
+            .as_deref()
+            .filter(|digest| {
+                digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+            .ok_or(SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)?;
+
+        if self.acquisition_attempt_id != receipt.attempt_id
+            || self.query_rank != receipt.query_rank
+            || receipt.source_rank != Some(self.source_rank)
+            || self.query != receipt.query
+            || receipt.requested_url.as_deref() != Some(self.requested_url.as_str())
+            || self.final_url != receipt.final_url
+            || self.raw_response_sha256.as_deref() != Some(raw_digest)
+            || self.raw_response_bytes != receipt.captured_bytes
+            || self.http_content_type != receipt.content_type
+            || self.extractor_version != receipt.extractor_version
+        {
+            return Err(SourceExtractionValidationError::ReceiptIdentityMismatch);
+        }
+
+        if self.normalized_body_text_sha256
+            != source_extraction_sha256(self.normalized_body_text.as_bytes())
+        {
+            return Err(SourceExtractionValidationError::NormalizedBodyDigestMismatch);
+        }
+
+        for span in &self.claim_spans {
+            if span.byte_start >= span.byte_end
+                || self
+                    .normalized_body_text
+                    .get(span.byte_start..span.byte_end)
+                    != Some(span.text.as_str())
+            {
+                return Err(SourceExtractionValidationError::InvalidClaimSpan);
+            }
+        }
+
+        Ok(())
+    }
+}
+
+fn source_extraction_sha256(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut output = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
 }
 
 /// Epistemic status of a verified claim
