@@ -639,6 +639,15 @@ pub fn score_correction_impact(
     expected: &ExpectedImpact,
     observed_invalidated: &BTreeSet<String>,
 ) -> Result<CorrectionImpactScore, MetricError> {
+    if expected
+        .must_invalidate
+        .iter()
+        .chain(expected.must_preserve.iter())
+        .chain(observed_invalidated.iter())
+        .any(|object_id| object_id.trim().is_empty())
+    {
+        return Err(MetricError::InvalidImpactContract);
+    }
     if !expected
         .must_invalidate
         .is_disjoint(&expected.must_preserve)
@@ -1066,6 +1075,19 @@ mod tests {
             BTreeSet::from(["claim-c".into()])
         );
         assert!(!score.exact);
+    }
+
+    #[test]
+    fn correction_impact_rejects_blank_object_ids() {
+        let expected = ExpectedImpact {
+            must_invalidate: BTreeSet::from(["".into()]),
+            must_preserve: BTreeSet::from(["claim-a".into()]),
+        };
+        let observed = BTreeSet::from(["claim-a".into()]);
+        assert_eq!(
+            score_correction_impact(&expected, &observed),
+            Err(MetricError::InvalidImpactContract)
+        );
     }
 
     #[test]
