@@ -194,7 +194,7 @@ function downloadConfig(config) {
     // 3. nixos-install
 
     // Or: generate a nixos-install one-liner they can paste
-    const oneLiner = `curl -sL https://the former installer hostname (retired; no public endpoint is configured)/config/${configId} | tar xz -C /mnt/etc/nixos/ && nixos-install`;
+    const oneLiner = "Public installation command disabled: no controlled installer endpoint is deployed. Use a locally reviewed configuration and verify its source before nixos-install.";
 }
 ```
 
@@ -204,7 +204,7 @@ The ultimate: user's choices → custom ISO built on our server → download →
 
 This requires a build server running `nix build` with the user's config. Could be:
 - A GitHub Action triggered by the portal
-- A build server at build.nixforhumanity.org
+- A future build worker on an owned .io hostname (not configured or deployed)
 - Hydra/Cachix integration
 
 ## What Changes About the Landing Page
