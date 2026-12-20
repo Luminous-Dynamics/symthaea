@@ -1,7 +1,7 @@
 # SDCB pole-permutation orbit family v1
 
 **Date:** 2026-12-20  
-**Status:** analytic finite-family benchmark; exact-rational independent verifier and Rust 1.96 qualification pending  
+**Status:** analytic finite-family benchmark; focused Rust 1.96 qualification passed on exact head `ab3cd10574a9cba52d482bb46c9f91e9e9e73916` in hosted run #50644043400; physical qualification remains pending  
 **Parent:** SDCB active scientific intelligence #13691  
 **Composes with:** process/sensor response #14002/#14003; uncertainty-set overlap #14133; co-designed experiment decisions #14161; noisy complete-trajectory policies #14260; selector tournament #13739  
 **Implementation:** scripts/research/sdcb_pole_permutation_family.rs  
@@ -170,8 +170,8 @@ Never combine structural orbit recovery, finite-sample power, posterior calibrat
 - #13805 owns evidence receipts and belief transitions.
 - #11171 owns the real production researcher adapter.
 
-This finite exact family is the structural quotient layer. The next step is to compose it with #14260's finite-noise joint observation laws and #14161's robust acquisition design. The current family does not claim that structural sensor-pole separability automatically yields adequate finite-sample power or a traceable physical calibration.
+This finite exact family is the structural quotient layer. The next step is to compose it with #14260's finite-noise joint observation laws and #14161's robust acquisition design. The focused exact-head hosted run #50644043400 passed: independent rational verifiers, Rust formatting, warnings-denied compiles, and 30 base / 38 input-port / 36 permutation-family tests. The current family does not claim that structural sensor-pole separability automatically yields adequate finite-sample power or a traceable physical calibration.
 
 ## 9. Claim ceiling
 
-This benchmark uses finite discrete-time LTI cascades, distinct dyadic poles, a deterministic componentwise noise bound and synthetic resource units. It does not establish continuous-time stochastic coverage, industrial transfer, physical traceability, field sensor accuracy, or SOTA superiority. Those require matched external baselines, independently replayed tests, public real-data evaluation and prospective physical measurements.
+This benchmark uses finite discrete-time LTI cascades, distinct dyadic poles, a deterministic componentwise noise bound and synthetic resource units. The exact hosted verifier checked 384 dyadic upstream waveforms and 96 bounded-noise projection cases. It does not establish continuous-time stochastic coverage, industrial transfer, physical traceability, field sensor accuracy, or SOTA superiority. Those require matched external baselines, independently replayed tests, public real-data evaluation and prospective physical measurements.
