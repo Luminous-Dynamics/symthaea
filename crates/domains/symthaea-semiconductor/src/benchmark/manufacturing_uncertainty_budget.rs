@@ -716,16 +716,16 @@ pub fn evaluate_multi_output_uncertainty_v1(
         dependence_kind,
         indeterminate_reason,
     } = covariance_from_dependence(&LinearUncertaintyInputV1 {
-            schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
-            input_id: input.input_id.clone(),
-            output_measurand_id: input.output_measurand_ids[0].clone(),
-            output_unit: input.output_unit.clone(),
-            source_ids: input.source_ids.clone(),
-            source_units: input.source_units.clone(),
-            source_common_cause_ids: input.source_common_cause_ids.clone(),
-            output_loadings: input.output_loadings[0].clone(),
-            dependence: input.dependence.clone(),
-        })?;
+        schema: MEUB_LINEAR_INPUT_SCHEMA_V1.into(),
+        input_id: input.input_id.clone(),
+        output_measurand_id: input.output_measurand_ids[0].clone(),
+        output_unit: input.output_unit.clone(),
+        source_ids: input.source_ids.clone(),
+        source_units: input.source_units.clone(),
+        source_common_cause_ids: input.source_common_cause_ids.clone(),
+        output_loadings: input.output_loadings[0].clone(),
+        dependence: input.dependence.clone(),
+    })?;
 
     let mut report = MultiOutputUncertaintyReportV1 {
         schema: MEUB_MULTI_OUTPUT_REPORT_SCHEMA_V1.into(),
@@ -1163,9 +1163,7 @@ mod tests {
         );
         let correlation = covariance[0][1] / (covariance[0][0] * covariance[1][1]).sqrt();
         assert!((correlation - 0.8).abs() < 1.0e-12);
-        for (output_index, output_measurand_id) in
-            input.output_measurand_ids.iter().enumerate()
-        {
+        for (output_index, output_measurand_id) in input.output_measurand_ids.iter().enumerate() {
             let contribution_sum = report
                 .source_contributions
                 .iter()
