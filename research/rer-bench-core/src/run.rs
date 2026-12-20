@@ -78,6 +78,15 @@ pub enum ArtifactLayer {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
+struct ArtifactIntegrityGold {
+    case_id: String,
+    task_id: String,
+    artifact_layer: ArtifactLayer,
+    expected_sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ArtifactIntegrityObservation {
     pub case_id: String,
     pub task_id: String,
@@ -459,16 +468,53 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         }
     }
 
+    let gold_artifacts_value = input
+        .dataset_manifest
+        .get("artifact_integrity_gold")
+        .cloned()
+        .unwrap_or_else(|| Value::Array(Vec::new()));
+    let gold_artifacts: Vec<ArtifactIntegrityGold> =
+        serde_json::from_value(gold_artifacts_value)
+            .map_err(|_| RunError::InvalidArtifactIntegrityObservation)?;
+    let mut gold_integrity: BTreeMap<(ArtifactLayer, String), (String, String)> =
+        BTreeMap::new();
+    for gold in gold_artifacts {
+        require_nonblank(&gold.case_id)?;
+        check_task_id(&gold.task_id, &task_ids)?;
+        if !is_sha256_hex(&gold.expected_sha256)
+            || gold_integrity
+                .insert(
+                    (gold.artifact_layer, gold.case_id.clone()),
+                    (gold.task_id, gold.expected_sha256),
+                )
+                .is_some()
+        {
+            return Err(RunError::InvalidArtifactIntegrityObservation);
+        }
+    }
+
     let mut integrity_ids: BTreeMap<ArtifactLayer, BTreeSet<String>> = BTreeMap::new();
+    let mut observed_integrity_keys = BTreeSet::new();
     for observation in &input.artifact_integrity_observations {
         unique_case_id(
             &observation.case_id,
             integrity_ids.entry(observation.artifact_layer).or_default(),
         )?;
         check_task_id(&observation.task_id, &task_ids)?;
-        if !is_sha256_hex(&observation.expected_sha256) {
+        let key = (observation.artifact_layer, observation.case_id.clone());
+        let Some((gold_task_id, gold_sha256)) = gold_integrity.get(&key) else {
+            return Err(RunError::InvalidArtifactIntegrityObservation);
+        };
+        if gold_task_id != &observation.task_id
+            || gold_sha256 != &observation.expected_sha256
+            || !is_sha256_hex(&observation.expected_sha256)
+        {
             return Err(RunError::InvalidArtifactIntegrityObservation);
         }
+        observed_integrity_keys.insert(key);
+    }
+    if observed_integrity_keys != gold_integrity.keys().cloned().collect() {
+        return Err(RunError::InvalidArtifactIntegrityObservation);
     }
 
     let mut correction_ids = BTreeSet::new();
@@ -700,7 +746,21 @@ mod tests {
             "dataset_id": "synthetic-rer-fixture",
             "version": "0.1",
             "split": "public-synthetic",
-            "task_ids": task_ids
+            "task_ids": task_ids,
+            "artifact_integrity_gold": [
+                {
+                    "case_id": "raw-response-1",
+                    "task_id": "task-1",
+                    "artifact_layer": "RAW_CAPTURE",
+                    "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226"
+                },
+                {
+                    "case_id": "normalized-text-1",
+                    "task_id": "task-1",
+                    "artifact_layer": "NORMALIZED_TEXT",
+                    "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23"
+                }
+            ]
         });
         let budget_profile = serde_json::json!({
             "max_wall_time_ms": 10_000,
