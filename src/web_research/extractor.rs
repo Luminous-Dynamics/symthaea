@@ -167,7 +167,7 @@ impl ContentExtractor {
         // Extract individual claims and preserve their exact byte positions
         // within the normalized body-text artifact.
         let claim_spans = self.extract_claim_spans(&body_text);
-        let claims = claim_spans.iter().map(|claim| claim.text.clone()).collect();
+        let claims: Vec<String> = claim_spans.iter().map(|claim| claim.text.clone()).collect();
 
         // Calculate quality score
         let quality = self.calculate_quality(&title, &body_text, &claims);
