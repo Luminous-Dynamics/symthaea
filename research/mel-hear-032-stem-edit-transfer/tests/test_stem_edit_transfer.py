@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+import json
 import sys
 import tempfile
 import unittest
@@ -17,6 +18,7 @@ from stem_edit_transfer import (
     build_synthetic_fixture,
     canonical_json,
     sha256_bytes,
+    _find_output_set,
     _read_pcm16,
     _write_pcm16,
     _quantize_pcm16,
@@ -33,6 +35,14 @@ def reseal(sidecar: dict) -> dict:
         canonical_json({key: value for key, value in sidecar.items() if key != "contract_sha256"})
     )
     return sidecar
+
+
+def intervals_for_role(sidecar: dict, root: Path, role: str) -> list[list[int]]:
+    manifest = json.loads(
+        (root / sidecar["base_transfer_manifest_path"]).read_text(encoding="utf-8")
+    )
+    role_map, _, _, _ = _find_output_set(manifest, sidecar["output_set_id"])
+    return role_map[role]["reference"]["oracle_stem"]["intervals_samples"]
 
 
 def rewrite_remix(sidecar: dict, root: Path) -> None:
@@ -94,7 +104,9 @@ class MelHear032Tests(unittest.TestCase):
 
     def test_wrong_target_role_rejects_and_marks_actual_target_as_protected(self) -> None:
         self.sidecar["edit_operation"]["target_role"] = "drums"
-        self.sidecar["edit_operation"]["interval_samples"] = [3200, 9600]
+        self.sidecar["edit_operation"]["interval_samples"] = intervals_for_role(
+            self.sidecar, self.root, "drums"
+        )[0]
         self.sidecar["protected_roles"] = [
             role for role in self.sidecar["expected_target_roles"] if role != "drums"
         ]
@@ -135,7 +147,19 @@ class MelHear032Tests(unittest.TestCase):
         )
 
     def test_wrong_edit_interval_rejects(self) -> None:
-        self.sidecar["edit_operation"]["interval_samples"] = [9000, 12200]
+        original = self.sidecar["edit_operation"]["interval_samples"]
+        alternatives = [
+            interval for interval in intervals_for_role(self.sidecar, self.root, "piano")
+            if interval != original
+        ]
+        if alternatives:
+            self.sidecar["edit_operation"]["interval_samples"] = alternatives[0]
+        else:
+            start, end = original
+            self.sidecar["edit_operation"]["interval_samples"] = (
+                [start + 1, end + 1] if end < self.sidecar["duration_samples"]
+                else [start - 1, end - 1]
+            )
         reseal(self.sidecar)
         report = audit_sidecar(self.sidecar, self.root)
         self.assertEqual(report["decision"], "REJECT")
