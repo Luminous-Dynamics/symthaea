@@ -24,7 +24,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 52 deterministic unit tests (23 kernel, 21 metric, 8 run/scoring), including deserialized empty-span and evaluator-scorecard integrity controls.
+The current reference suite contains 53 deterministic unit tests (23 kernel, 21 metric, 9 run/scoring), including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
@@ -41,6 +41,7 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 - Candidate and optional baseline runs identify agent/model/harness versions and the full resource-budget profile. A paired cost comparison requires explicit baseline identity and matching SHA-256 commitments to the exact same budget-profile object.
 - Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
 - The CLI reads local JSON only; it does not execute an agent or access the network.
+- A complete synthetic input covering the scorer tracks is provided at `examples/rer-bench-run-synthetic-v0.1.json`; its data and budget commitments are verified by the Rust test suite.
 
 Example:
 
