@@ -996,7 +996,7 @@ mod tests {
             &report,
             &[F6CandidateClaimCheckpoint {
                 after_event_count: 0,
-                claim: causal_claim(&["f6.opens_north", "f6.opens_east"], None),
+                claim: causal_claim(&[], None),
             }],
         )
         .expect("open-set score");
@@ -1160,25 +1160,19 @@ mod tests {
             ActionEquivalence::Unresolved
         );
         assert_eq!(causal.checkpoints[0].score.mechanism_set_coverage, None);
-        assert_eq!(causal.checkpoints[0].mechanism_claim_precision, Some(0.0));
-        assert_eq!(causal.checkpoints[0].unsupported_mechanism_claim_count, 2);
-        assert_eq!(causal.checkpoints[0].candidate_retained_mechanism_count, 2);
-        assert!(!causal.checkpoints[0].candidate_declined_all_known_mechanisms);
-        assert!(causal.checkpoints[0].out_of_family_only_compatible);
-        assert!(!causal.checkpoints[0].supported_open_world_abstention);
-        assert_eq!(causal.supported_open_world_abstention_count, 0);
-        assert_eq!(
-            causal.checkpoints[0]
-                .score
-                .selected_action_is_common_optimal,
-            None
-        );
-        assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
+        assert_eq!(causal.checkpoints[0].mechanism_claim_precision, None);
+        assert_eq!(causal.checkpoints[0].unsupported_mechanism_claim_count, 0);
+        assert_eq!(causal.checkpoints[0].candidate_retained_mechanism_count, 0);
         assert!(causal.checkpoints[0].candidate_declined_all_known_mechanisms);
         assert!(causal.checkpoints[0].out_of_family_only_compatible);
         assert!(causal.checkpoints[0].supported_open_world_abstention);
         assert_eq!(causal.supported_open_world_abstention_count, 1);
         assert_eq!(causal.premature_known_world_abstention_count, 0);
+        assert_eq!(
+            causal.checkpoints[0].score.selected_action_is_common_optimal,
+            None
+        );
+        assert_eq!(causal.checkpoints[0].score.worst_case_action_regret, None);
     }
 
     #[test]
