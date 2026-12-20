@@ -1,6 +1,6 @@
 # RER-Bench deterministic reference kernel
 
-This standalone Rust crate is the first executable slice of RER-Bench v0.1, specified in the companion research protocol.
+This standalone Rust crate is the first executable slice of RER-Bench v0.2, specified in the companion research protocol.
 
 ## Included controls
 
@@ -26,7 +26,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 60 deterministic unit tests (23 kernel, 24 metric, 13 run/scoring), including deserialized empty-span, arbitrary non-UTF8 raw-byte and evaluator-scorecard integrity controls.
+The current reference suite contains 61 deterministic unit tests (23 kernel, 24 metric, 14 run/scoring), including gold-manifest isolation, deserialized empty-span, arbitrary non-UTF8 raw-byte and evaluator-scorecard integrity controls.
 
 ## Run
 
@@ -38,13 +38,13 @@ cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-t
 
 ## Versioned run input and local scorer
 
-- Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
+- Input contract: `schemas/rer-bench-run-v0.2.schema.json` (v0.1 is deprecated because candidates could supply their own gold labels).
 - Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
 - A self-hash inside the run file proves internal consistency only. The CLI requires the dataset-manifest SHA-256 to be supplied separately from a benchmark-owner-controlled lock/release configuration; the output records whether the manifest was only self-consistent or externally pinned. The frozen manifest includes gold artifact digests; integrity observations carry only case/task/layer IDs and hex-encoded submitted bytes.
 - Candidate runs identify the agent/model/harness and its resource-budget profile. Paired baseline/cost totals and verified-correct task IDs are not accepted from candidate JSON; they require a separately trusted evaluator-side receipt.
 - Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present. Evidence-order observations must contain identical unique evidence sets in different presentation orders.
 - The CLI reads local JSON only; it does not execute an agent, access the network, or certify cost/performance claims.
-- A complete synthetic input covering the scorer tracks is provided at `examples/rer-bench-run-synthetic-v0.1.json`; its data and budget commitments are verified by the Rust test suite.
+- A complete synthetic input covering the scorer tracks is provided at `examples/rer-bench-run-synthetic-v0.2.json`; its data and budget commitments are verified by the Rust test suite.
 
 Example:
 
