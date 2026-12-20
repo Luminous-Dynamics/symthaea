@@ -846,7 +846,6 @@ pub fn analyze_decision_critical_v1(
                 &family_clusters,
                 config.bootstrap_seed ^ (treatment as u64 + 901),
             ),
-            ),
         });
     }
 
