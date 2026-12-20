@@ -282,7 +282,7 @@ The evaluator must identify affected records and why they were invalidated. Do n
 
 ### 7.1 Bundle closure semantics in the first validator
 
-The initial Rust bundle evaluator applies dependency closure to every record with `verification.state=verified`, every `supported` assertion, and every `external_approval` record. Each referenced record must:
+The initial Rust validator requires every `verification.state=verified` record to carry at least one evidence artifact and a matching payload digest. The bundle evaluator applies dependency closure to every record with `verification.state=verified`, every `supported` assertion, and every `external_approval` record. Each referenced record must:
 - exist in the supplied bundle;
 - have a canonical payload digest equal to the edge's `required_digest`;
 - have `verification.state=verified`;
