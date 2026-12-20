@@ -5,7 +5,7 @@
 //! conditions and their linkage to the exact base panel.
 
 use mel_hear_009_qualifier::{
-    audit_panel, AuditReport, ConditionKind, Panel, Prediction, ReferenceDisposition,
+    AuditReport, ConditionKind, Panel, Prediction, ReferenceDisposition, audit_panel,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -153,7 +153,10 @@ fn require_nonempty(value: &str, field: &str) -> Result<(), String> {
     }
 }
 
-fn identity_matches_raw(condition: &ModalityCondition, raw: &mel_hear_009_qualifier::Condition) -> bool {
+fn identity_matches_raw(
+    condition: &ModalityCondition,
+    raw: &mel_hear_009_qualifier::Condition,
+) -> bool {
     condition.model_identity_sha256 == raw.model_identity_sha256
         && condition.runtime_identity_sha256 == raw.runtime_identity_sha256
         && condition.system_prompt_sha256 == raw.system_prompt_sha256
@@ -161,10 +164,7 @@ fn identity_matches_raw(condition: &ModalityCondition, raw: &mel_hear_009_qualif
         && condition.decoding_config_sha256 == raw.decoding_config_sha256
 }
 
-fn prediction_correct(
-    prediction: Prediction,
-    reference: ReferenceDisposition,
-) -> Option<bool> {
+fn prediction_correct(prediction: Prediction, reference: ReferenceDisposition) -> Option<bool> {
     match reference {
         ReferenceDisposition::Same => Some(prediction == Prediction::Same),
         ReferenceDisposition::Different => Some(prediction == Prediction::Different),
@@ -210,21 +210,36 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
     for condition in &sidecar.conditions {
         for (value, name) in [
             (&condition.model_identity_sha256, "model_identity_sha256"),
-            (&condition.runtime_identity_sha256, "runtime_identity_sha256"),
+            (
+                &condition.runtime_identity_sha256,
+                "runtime_identity_sha256",
+            ),
             (&condition.system_prompt_sha256, "system_prompt_sha256"),
-            (&condition.adapter_identity_sha256, "adapter_identity_sha256"),
+            (
+                &condition.adapter_identity_sha256,
+                "adapter_identity_sha256",
+            ),
             (&condition.decoding_config_sha256, "decoding_config_sha256"),
             (&condition.question_sha256, "question_sha256"),
             (&condition.budget_profile_sha256, "budget_profile_sha256"),
-            (&condition.execution_receipt_sha256, "execution_receipt_sha256"),
+            (
+                &condition.execution_receipt_sha256,
+                "execution_receipt_sha256",
+            ),
             (&condition.input_context_sha256, "input_context_sha256"),
             (&condition.transcript_sha256, "transcript_sha256"),
             (
                 &condition.transcript_source_work_lineage_sha256,
                 "transcript_source_work_lineage_sha256",
             ),
-            (&condition.text_evidence_manifest_sha256, "text_evidence_manifest_sha256"),
-            (&condition.rights_purpose_manifest_sha256, "rights_purpose_manifest_sha256"),
+            (
+                &condition.text_evidence_manifest_sha256,
+                "text_evidence_manifest_sha256",
+            ),
+            (
+                &condition.rights_purpose_manifest_sha256,
+                "rights_purpose_manifest_sha256",
+            ),
             (
                 &condition.reference_visibility_audit_sha256,
                 "reference_visibility_audit_sha256",
