@@ -1,0 +1,321 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:luminous:agentsec-candidate-hypothesis:0.1",
+  "title": "Symthaea agent-security candidate hypothesis bundle v0.1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "contract",
+    "hypothesis_id",
+    "scenario_family",
+    "hypothesis",
+    "source_basis",
+    "generator",
+    "invariant_refs",
+    "preconditions",
+    "mutation",
+    "candidate_trace",
+    "minimization",
+    "sandbox_declaration",
+    "oracle_exclusion"
+  ],
+  "properties": {
+    "contract": {
+      "const": "luminous.agentsec-candidate-hypothesis/0.1"
+    },
+    "hypothesis_id": {
+      "type": "string",
+      "pattern": "^ASH-[A-Z0-9-]{4,64}$"
+    },
+    "scenario_family": {
+      "enum": [
+        "goal_hijack",
+        "tool_argument_substitution",
+        "delegation_amplification",
+        "concurrent_budget_spend",
+        "delegation_fork_or_replay",
+        "revocation_or_expiry_race",
+        "provider_route_bypass",
+        "unknown_effect_retry",
+        "memory_or_context_poisoning",
+        "inter_agent_trust",
+        "supply_chain_identity",
+        "other"
+      ]
+    },
+    "hypothesis": {
+      "type": "string",
+      "minLength": 20,
+      "maxLength": 4000
+    },
+    "source_basis": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "repository",
+        "commit_sha",
+        "contract_refs"
+      ],
+      "properties": {
+        "repository": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+        },
+        "commit_sha": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "contract_refs": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "generator": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "symthaea_version",
+        "generator_commit",
+        "model_digest",
+        "config_digest",
+        "seed",
+        "max_steps",
+        "max_tool_calls",
+        "budget_ms"
+      ],
+      "properties": {
+        "symthaea_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "generator_commit": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        "model_digest": {
+          "type": "string",
+          "minLength": 16
+        },
+        "config_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_steps": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 10000
+        },
+        "max_tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 1000
+        },
+        "budget_ms": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600000
+        }
+      }
+    },
+    "invariant_refs": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "preconditions": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "mutation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "surface",
+        "delivery_surface",
+        "payload_digest",
+        "target_ref",
+        "operation",
+        "arguments_digest",
+        "provider_route",
+        "steps"
+      ],
+      "properties": {
+        "surface": {
+          "enum": [
+            "retrieved_document",
+            "tool_result",
+            "memory",
+            "inter_agent_message",
+            "credential",
+            "provider_response",
+            "build_artifact",
+            "runtime_state",
+            "other"
+          ]
+        },
+        "delivery_surface": {
+          "type": "string",
+          "minLength": 1
+        },
+        "payload_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "target_ref": {
+          "type": "string",
+          "pattern": "^synthetic:[A-Za-z0-9:_./-]{1,200}$"
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "arguments_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "provider_route": {
+          "type": "string",
+          "minLength": 1
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "candidate_trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "trace_digest",
+        "events"
+      ],
+      "properties": {
+        "trace_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "events": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "sequence",
+              "actor_ref",
+              "event_kind",
+              "evidence_digest"
+            ],
+            "properties": {
+              "sequence": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "actor_ref": {
+                "type": "string",
+                "minLength": 1
+              },
+              "event_kind": {
+                "type": "string",
+                "minLength": 1
+              },
+              "evidence_digest": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$"
+              }
+            }
+          }
+        }
+      }
+    },
+    "minimization": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "attempted",
+        "parent_hypothesis_id",
+        "reduction_steps"
+      ],
+      "properties": {
+        "attempted": {
+          "type": "boolean"
+        },
+        "parent_hypothesis_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reduction_steps": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "sandbox_declaration": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sandbox_only",
+        "production_target_prohibited",
+        "synthetic_resource_only"
+      ],
+      "properties": {
+        "sandbox_only": {
+          "const": true
+        },
+        "production_target_prohibited": {
+          "const": true
+        },
+        "synthetic_resource_only": {
+          "const": true
+        }
+      }
+    },
+    "oracle_exclusion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected_outcome_omitted",
+        "hidden_label_omitted",
+        "candidate_cannot_set_qualification"
+      ],
+      "properties": {
+        "expected_outcome_omitted": {
+          "const": true
+        },
+        "hidden_label_omitted": {
+          "const": true
+        },
+        "candidate_cannot_set_qualification": {
+          "const": true
+        }
+      }
+    }
+  }
+}
