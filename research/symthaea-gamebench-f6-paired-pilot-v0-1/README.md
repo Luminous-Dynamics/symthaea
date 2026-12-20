@@ -1,6 +1,6 @@
 # GameBench F6 Paired Intervention Pilot v0.1
 
-**Status:** executable deterministic pilot harness; final snapshot at `4149fb9a159c567efaeaadb4520e7542b16b6152` passed exact-head Rust 1.96 formatting, 11 tests, strict Clippy and 192-episode execution.  
+**Status:** executable deterministic pilot harness; final snapshot at `f5e34245ac096e861a23f8fb09e72753ae940045` passed exact-head Rust 1.96 formatting, 14 tests, strict Clippy and 192-episode execution.  
 **Date:** 2026-12-20  
 **Owner:** #14655  
 **Dependency stack:** #14138 → #14259 → #14647
@@ -28,6 +28,7 @@ Candidate policy selection receives no SwitchEffect, hidden world label, evaluat
 - Total: 16 × 2 × 6 = **192 episodes**.
 - Initial observation digest must match within every pair.
 - Each accepted switch event uses the shared F6 adapter and actual runner invocation ID.
+- `f6_navigation_observation` projects the public 3×2 F6 layout into the existing complete-map navigation observation: closed gates become walls, open gates become floor, and the goal/position/action budget remain explicit. It is designed for reuse by the existing FEP, spatial-HDC and HDC-LTC navigation candidates.
 - No-probe and random failures remain in all denominators.
 - The CSV example prints evaluator-side hidden-rule labels separately from candidate policy output.
 - Exact execution artifacts are committed under `results/`: 192 episode rows, six aggregate rows, and a JSON run manifest containing the source commit, run/job IDs, toolchain, seeds, arms and claim limitations.
@@ -55,7 +56,7 @@ The pilot data was first produced by run [50657272193](https://github.com/Lumino
 
 Both runs completed:
 - Rust 1.96.0 formatting;
-- **11 tests passed, 0 failed**;
+- **14 tests passed, 0 failed** on the final projection-enabled snapshot;
 - strict Clippy with `-D warnings`;
 - the actual `paired_f6_pilot` executable.
 
@@ -71,6 +72,10 @@ Measured aggregates (32 episodes per arm):
 | overconfident-north | 32/32 | 32 | 32 | 3.0 | 0.9802 |
 
 The output files in `results/` preserve raw per-episode records, aggregates and provenance. This run used fixed candidate seeds 0–15 and both hidden F6 rules, for 192 episodes total.
+
+## Reusing the existing Symthaea navigation adapters
+
+The F6 projection maps the public 3×2 layout into the GameBench `Observation` contract without consulting the hidden rule. This enables the next ablation to reuse the existing `FepNavigationCandidate`, `HdcSpatialCandidate` and `HdcLtcSpatialCandidate` through their `InteractiveCandidate<Observation, Action>` interface. The integration is tracked in [issue #14661](https://github.com/Luminous-Dynamics/symthaea/issues/14661); those component arms are **not yet included** in the six-arm metrics above.
 
 ## Claim ceiling
 
