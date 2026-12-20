@@ -83,7 +83,7 @@ From the benchmark root:
 
 ```bash
 python reference/verify_safe_mode_handoff.py
-python -m unittest discover -s reference -p 'test_safe_mode_handoff.py' -v
+python -m unittest discover -s reference -p 'test_safe_mode_handoff*.py' -v
 ```
 
 The checker imports reference/verify_three_agent_kcrv.py and consumes the pinned KCRV fixture plus fixtures/safe_mode_handoff_v0_1.json.
