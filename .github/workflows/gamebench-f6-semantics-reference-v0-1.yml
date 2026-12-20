@@ -1,0 +1,36 @@
+name: GameBench F6 Independent Semantics Reference v0.1
+
+on:
+  pull_request:
+    paths:
+      - "research/symthaea-gamebench-f6-semantics-reference-v0-1/**"
+      - "research/symthaea-gamebench-v0-1/src/hidden_mechanics.rs"
+      - ".github/workflows/gamebench-f6-semantics-reference-v0-1.yml"
+  push:
+    branches:
+      - research/gamebench-f6-independent-semantics-rust-v0-1
+    paths:
+      - "research/symthaea-gamebench-f6-semantics-reference-v0-1/**"
+      - "research/symthaea-gamebench-v0-1/src/hidden_mechanics.rs"
+      - ".github/workflows/gamebench-f6-semantics-reference-v0-1.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  qualify:
+    name: Rust 1.96 independent differential semantics
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out exact commit
+        uses: actions/checkout@v4
+      - name: Install Rust 1.96.0
+        uses: dtolnay/rust-toolchain@1.96.0
+        with:
+          components: rustfmt, clippy
+      - name: Check reference formatting
+        run: cargo fmt --manifest-path research/symthaea-gamebench-f6-semantics-reference-v0-1/Cargo.toml -- --check
+      - name: Exhaustively compare reference to production F6
+        run: cargo test --manifest-path research/symthaea-gamebench-f6-semantics-reference-v0-1/Cargo.toml --all-targets
+      - name: Run strict reference Clippy
+        run: cargo clippy --manifest-path research/symthaea-gamebench-f6-semantics-reference-v0-1/Cargo.toml --all-targets -- -D warnings
