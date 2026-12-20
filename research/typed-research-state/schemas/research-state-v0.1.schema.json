@@ -419,8 +419,16 @@
           "format": "uri"
         },
         "published_at": {
-          "type": "string",
-          "format": "date-time"
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "RFC3339 publication timestamp when known; null means the source publication time is unavailable or was not established."
         },
         "captured_at": {
           "type": "string",
