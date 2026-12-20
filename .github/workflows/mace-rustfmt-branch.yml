@@ -21,14 +21,17 @@ jobs:
           ref: ${{ github.ref_name }}
           persist-credentials: true
       - uses: dtolnay/rust-toolchain@stable
-      - name: Generate and pin Rust dependency resolution
-        run: cargo generate-lockfile --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+      - name: Generate dependency lockfile only when absent
+        run: |
+          if [ ! -f research/mace-decision-value-v0-1/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+          fi
       - name: Format the standalone evaluator crate
         run: cargo fmt --manifest-path research/mace-decision-value-v0-1/Cargo.toml
       - name: Commit formatting only when required
         run: |
-          if git diff --quiet; then
-            echo "Already rustfmt-clean"
+          if [ -z "$(git status --porcelain -- research/mace-decision-value-v0-1/src research/mace-decision-value-v0-1/Cargo.lock)" ]; then
+            echo "Rust sources and lockfile are already clean"
             exit 0
           fi
           git config user.name "github-actions[bot]"
