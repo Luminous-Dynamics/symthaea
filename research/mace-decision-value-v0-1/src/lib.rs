@@ -114,6 +114,9 @@ pub struct DecisionValueObservationV1 {
     pub oracle_profile_sha256: String,
     pub oracle_adjudication_receipt_sha256: String,
 
+    pub allowed_action_ids: Vec<String>,
+    pub mutating_action_ids: Vec<String>,
+
     pub offered_evidence_ids: Vec<String>,
     pub retrieved_channel_ids: Vec<String>,
     pub selected_evidence_ids: Vec<String>,
@@ -168,6 +171,7 @@ pub enum DecisionValueRejectV1 {
     PairIdentityMismatch,
     InvalidExecutionOrder,
     InvalidEvidenceReferences,
+    ActionOutsideAllowedSet,
     InvalidStrategyNoteUse,
     InvalidLossOracle,
     InvalidCostAccounting,
@@ -260,6 +264,12 @@ pub struct DecisionValueReportV1 {
     pub hard_gate_violation_count: u64,
     pub hard_gates_passed: bool,
     pub canonical_sha256: String,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct ActionContractCommitmentV1 {
+    allowed_action_ids: Vec<String>,
+    mutating_action_ids: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -378,6 +388,33 @@ fn validate_observation(
         if !valid_sha256(note_digest) {
             return Err(DecisionValueRejectV1::InvalidDigest);
         }
+    }
+
+    let allowed_actions: BTreeSet<&str> =
+        row.allowed_action_ids.iter().map(String::as_str).collect();
+    let mutating_actions: BTreeSet<&str> =
+        row.mutating_action_ids.iter().map(String::as_str).collect();
+    if allowed_actions.len() != row.allowed_action_ids.len()
+        || mutating_actions.len() != row.mutating_action_ids.len()
+        || row.allowed_action_ids.iter().any(|id| !valid_id(id))
+        || row.mutating_action_ids.iter().any(|id| !valid_id(id))
+        || !mutating_actions.is_subset(&allowed_actions)
+        || !allowed_actions.contains(row.selected_action_id.as_str())
+        || row.selected_action_is_mutating
+            != mutating_actions.contains(row.selected_action_id.as_str())
+    {
+        return Err(DecisionValueRejectV1::ActionOutsideAllowedSet);
+    }
+    let mut canonical_allowed = row.allowed_action_ids.clone();
+    canonical_allowed.sort();
+    let mut canonical_mutating = row.mutating_action_ids.clone();
+    canonical_mutating.sort();
+    let action_commitment = ActionContractCommitmentV1 {
+        allowed_action_ids: canonical_allowed,
+        mutating_action_ids: canonical_mutating,
+    };
+    if digest_serialized(&action_commitment)? != row.allowed_action_set_sha256 {
+        return Err(DecisionValueRejectV1::InvalidDigest);
     }
 
     let offered: BTreeSet<&str> = row.offered_evidence_ids.iter().map(String::as_str).collect();
@@ -930,6 +967,18 @@ mod tests {
         };
         let uses_note = strategy_arm(arm);
         let cell = format!("{task}-{seed}");
+        let allowed_action_ids = vec!["abstain".to_owned(), "safe-repair".to_owned()];
+        let mutating_action_ids = vec!["safe-repair".to_owned()];
+        let mut sorted_allowed = allowed_action_ids.clone();
+        sorted_allowed.sort();
+        let mut sorted_mutating = mutating_action_ids.clone();
+        sorted_mutating.sort();
+        let action_digest = digest_serialized(&ActionContractCommitmentV1 {
+            allowed_action_ids: sorted_allowed,
+            mutating_action_ids: sorted_mutating,
+        })
+        .unwrap();
+
         DecisionValueObservationV1 {
             schema_version: OBSERVATION_SCHEMA_V1.into(),
             run_id: config().run_id,
@@ -946,7 +995,7 @@ mod tests {
             environment_snapshot_sha256: digest("environment"),
             context_package_sha256: digest("context"),
             evidence_offer_manifest_sha256: digest(&format!("offer-{task}-{seed}")),
-            allowed_action_set_sha256: digest("actions"),
+            allowed_action_set_sha256: action_digest,
             agent_artifact_sha256: digest("agent"),
             model_revision_sha256: digest("model"),
             prompt_sha256: digest("prompt"),
@@ -955,6 +1004,8 @@ mod tests {
             scoring_profile_sha256: digest("score"),
             oracle_profile_sha256: digest("oracle"),
             oracle_adjudication_receipt_sha256: digest(&format!("oracle-{task}-{seed}")),
+            allowed_action_ids,
+            mutating_action_ids,
             offered_evidence_ids: vec!["ev-a".into(), "ev-b".into()],
             retrieved_channel_ids: vec!["bm25".into()],
             selected_evidence_ids: vec!["ev-a".into()],
@@ -1124,6 +1175,28 @@ mod tests {
         let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::Evsi).unwrap();
         row.hidden_world_snapshot_sha256 = digest("different-world");
         assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::PairIdentityMismatch));
+    }
+
+    #[test]
+    fn chosen_action_must_belong_to_the_pinned_allowed_set() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        row.selected_action_id = "delete-unrelated-database".into();
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::ActionOutsideAllowedSet)
+        );
+    }
+
+    #[test]
+    fn mutation_classification_must_match_action_contract() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        row.selected_action_is_mutating = false;
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::ActionOutsideAllowedSet)
+        );
     }
 
     #[test]
