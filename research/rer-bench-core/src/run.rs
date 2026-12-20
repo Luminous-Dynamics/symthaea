@@ -1452,7 +1452,7 @@ mod tests {
     #[test]
     fn run_schema_file_is_valid_json_and_matches_the_runtime_version() {
         let schema: Value = serde_json::from_str(include_str!(
-            "../schemas/rer-bench-run-v0.2.schema.json"
+            "../schemas/rer-bench-run-v0.3.schema.json"
         ))
         .unwrap();
         assert_eq!(
