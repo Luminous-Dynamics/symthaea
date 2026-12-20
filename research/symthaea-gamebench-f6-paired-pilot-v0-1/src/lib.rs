@@ -9,7 +9,9 @@ use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
 use symthaea_gamebench::{
-    Action, HiddenAction, HiddenMechanicsError, HiddenMechanicsGame, SwitchEffect, TerminalStatus,
+    Action, Cell, HiddenAction, HiddenMechanicsError, HiddenMechanicsGame,
+    HiddenMechanicsObservation, Observation as NavigationObservation, Position, SwitchEffect,
+    TerminalStatus, VisibleCell,
 };
 use symthaea_gamebench_f6_transition_adapter::{
     F6_EAST_OUTCOME_ID, F6_INTERVENTION_COST_UNITS, F6_NORTH_OUTCOME_ID, F6_SWITCH_ACTION_ID,
@@ -19,6 +21,44 @@ use symthaea_gamebench_transition_bridge::{
     EpisodeProgress, InterventionContract, InterventionForecast, OutcomeProbability,
     SideEffectClass, initial_trace_head_sha256,
 };
+
+
+/// Convert a candidate-visible F6 observation into the existing GameBench
+/// full-map navigation contract. Closed gates are represented as walls and
+/// opened gates as floor; evaluator-only switch rules are never consulted.
+///
+/// The projection is intended for reusing the existing FEP, spatial-HDC and
+/// HDC-LTC navigation candidates on F6 route selection.
+pub fn f6_navigation_observation(
+    observation: &HiddenMechanicsObservation,
+) -> NavigationObservation {
+    let goal = Position::new(2, 0);
+    let mut visible_cells = Vec::with_capacity(6);
+    for y in 0..2 {
+        for x in 0..3 {
+            let position = Position::new(x, y);
+            let cell = if position == goal {
+                Cell::Goal
+            } else if position == Position::new(1, 0) && !observation.north_gate_open {
+                Cell::Wall
+            } else if position == Position::new(2, 1) && !observation.east_gate_open {
+                Cell::Wall
+            } else {
+                Cell::Floor
+            };
+            visible_cells.push(VisibleCell { position, cell });
+        }
+    }
+
+    NavigationObservation {
+        width: 3,
+        height: 2,
+        position: observation.position,
+        visible_cells,
+        known_goal: Some(goal),
+        remaining_actions: observation.remaining_actions,
+    }
+}
 
 pub const ACTION_LIMIT: u32 = 8;
 pub const DEFAULT_PAIRED_SEEDS: [u64; 16] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15];
@@ -445,6 +485,58 @@ fn opaque_episode_id(arm: CandidateArm, candidate_seed: u64, hidden_rule: &str) 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+
+    fn f6_observation(north_open: bool, east_open: bool) -> HiddenMechanicsObservation {
+        HiddenMechanicsObservation {
+            position: Position::new(1, 1),
+            north_gate_open: north_open,
+            east_gate_open: east_open,
+            switch_available: !north_open && !east_open,
+            remaining_actions: 7,
+        }
+    }
+
+    fn projected_cell(
+        observation: &NavigationObservation,
+        position: Position,
+    ) -> Cell {
+        observation
+            .visible_cells
+            .iter()
+            .find(|cell| cell.position == position)
+            .expect("projected cell")
+            .cell
+    }
+
+    #[test]
+    fn f6_navigation_projection_has_complete_public_geometry_and_goal() {
+        let source = f6_observation(false, false);
+        let projected = f6_navigation_observation(&source);
+        assert_eq!((projected.width, projected.height), (3, 2));
+        assert_eq!(projected.position, source.position);
+        assert_eq!(projected.known_goal, Some(Position::new(2, 0)));
+        assert_eq!(projected.remaining_actions, source.remaining_actions);
+        assert_eq!(projected.visible_cells.len(), 6);
+        assert_eq!(projected_cell(&projected, Position::new(2, 0)), Cell::Goal);
+        assert_eq!(projected_cell(&projected, Position::new(1, 1)), Cell::Floor);
+    }
+
+    #[test]
+    fn f6_navigation_projection_maps_only_the_north_gate_as_open_when_observed() {
+        let projected = f6_navigation_observation(&f6_observation(true, false));
+        assert_eq!(projected_cell(&projected, Position::new(1, 0)), Cell::Floor);
+        assert_eq!(projected_cell(&projected, Position::new(2, 1)), Cell::Wall);
+        assert_eq!(projected_cell(&projected, Position::new(2, 0)), Cell::Goal);
+    }
+
+    #[test]
+    fn f6_navigation_projection_maps_only_the_east_gate_as_open_when_observed() {
+        let projected = f6_navigation_observation(&f6_observation(false, true));
+        assert_eq!(projected_cell(&projected, Position::new(1, 0)), Cell::Wall);
+        assert_eq!(projected_cell(&projected, Position::new(2, 1)), Cell::Floor);
+        assert_eq!(projected_cell(&projected, Position::new(2, 0)), Cell::Goal);
+    }
 
     #[test]
     fn paired_worlds_have_identical_initial_candidate_observations() {
