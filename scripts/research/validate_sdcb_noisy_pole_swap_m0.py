@@ -135,6 +135,67 @@ def check_case(case: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def check_convex_mixture_overlap(control: dict[str, Any], alpha: Fraction) -> dict[str, Any]:
+    null_laws = [
+        [frac(value) for value in member["law"]]
+        for member in control["null_members"]
+    ]
+    alternative_law = [frac(value) for value in control["alternative_law"]]
+    weights = [frac(value) for value in control["least_favourable_null_mixture_weights"]]
+    phi = [frac(value) for value in control["test"]["rejection_probability_by_outcome"]]
+
+    if not null_laws or len(null_laws) != len(weights):
+        raise AssertionError("mixture-overlap null-family/weight mismatch")
+    if any(len(law) != len(alternative_law) for law in null_laws):
+        raise AssertionError("mixture-overlap outcome-space mismatch")
+    if sum(weights, Fraction(0)) != 1:
+        raise AssertionError("least-favourable null weights must sum to one")
+    if any(sum(law, Fraction(0)) != 1 for law in null_laws + [alternative_law]):
+        raise AssertionError("observation laws must be normalized")
+    if len(phi) != len(alternative_law) or any(not (0 <= value <= 1) for value in phi):
+        raise AssertionError("invalid overlap-control test")
+
+    mixture_law = [
+        sum((weight * law[outcome] for weight, law in zip(weights, null_laws)), Fraction(0))
+        for outcome in range(len(alternative_law))
+    ]
+    if mixture_law != alternative_law:
+        raise AssertionError("declared convex-hull overlap witness does not match")
+    tv = sum((abs(left - right) for left, right in zip(mixture_law, alternative_law)), Fraction(0)) / 2
+    member_sizes = [
+        sum((phi[o] * law[o] for o in range(len(phi))), Fraction(0))
+        for law in null_laws
+    ]
+    alternative_power = sum(
+        (phi[o] * alternative_law[o] for o in range(len(phi))), Fraction(0)
+    )
+    dual_weight_sum = sum(weights, Fraction(0))
+    dual_objective = alpha * dual_weight_sum + sum(
+        (max(Fraction(0), alternative_law[o] - mixture_law[o]) for o in range(len(phi))),
+        Fraction(0),
+    )
+    if tv != 0 or max(member_sizes) > alpha:
+        raise AssertionError("mixture-overlap witness or null feasibility failed")
+    if alternative_power != alpha or dual_objective != alpha:
+        raise AssertionError("overlap primal/dual certificate did not close at alpha")
+    if dual_objective - alternative_power != 0:
+        raise AssertionError("overlap primal-dual gap is nonzero")
+
+    return {
+        "id": control["id"],
+        "null_mixture_law": [s(value) for value in mixture_law],
+        "alternative_law": [s(value) for value in alternative_law],
+        "total_variation_distance": s(tv),
+        "null_member_sizes": [s(value) for value in member_sizes],
+        "alternative_power": s(alternative_power),
+        "dual_objective": s(dual_objective),
+        "primal_dual_gap": s(dual_objective - alternative_power),
+        "maximin_power_upper_bound": s(alpha),
+        "status": control["expected_disposition"],
+    }
+
+
 def main() -> int:
     path = Path(sys.argv[1]) if len(sys.argv) > 1 else FIXTURE
     fixture = json.loads(path.read_text(encoding="utf-8"))
@@ -164,11 +225,13 @@ def main() -> int:
     assert nuisance["world_a_probability"] == nuisance["world_b_probability"]
     assert frac(upstream["best_power_upper_bound"]) == alpha
     assert frac(nuisance["best_power_upper_bound"]) == alpha
+    overlap = check_convex_mixture_overlap(fixture["convex_mixture_overlap_control"], alpha)
 
     output = {
         "status": "PASS_EXACT_SYNTHETIC_M0",
         "fixture": path.name,
         "cases": cases,
+        "convex_mixture_overlap": overlap,
         "assertions": {
             "sensor_n16_underpowered": True,
             "sensor_n17_meets_80_percent": True,
@@ -178,6 +241,7 @@ def main() -> int:
             "all_primal_dual_gaps_zero": True,
             "all_declared_nuisance_members_checked": True,
             "identical_law_controls_bounded_by_alpha": True,
+            "convex_mixture_overlap_has_zero_tv_and_power_alpha": True,
         },
         "claim_boundary": "finite binomial known-answer fixture only; no physical, traceability, continuous-family, policy-oracle, or SOTA qualification",
     }
