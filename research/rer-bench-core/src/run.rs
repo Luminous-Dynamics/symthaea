@@ -841,6 +841,59 @@ mod tests {
     }
 
     #[test]
+    fn checked_in_synthetic_run_example_scores_end_to_end() {
+        let input = include_bytes!("../examples/rer-bench-run-synthetic-v0.1.json");
+        let score = evaluate_run(input).unwrap();
+
+        assert_eq!(score.report.task_count, 2);
+        assert_eq!(
+            score.report.candidate.candidate_id,
+            "synthetic-candidate"
+        );
+        assert_eq!(
+            score
+                .report
+                .paired_baseline
+                .as_ref()
+                .unwrap()
+                .candidate_id,
+            "synthetic-baseline"
+        );
+        assert_eq!(
+            score.report.relation.as_ref().unwrap().false_support_promotions,
+            1
+        );
+        assert_eq!(
+            score
+                .report
+                .lineage
+                .as_ref()
+                .unwrap()
+                .unknown_promotion_rate,
+            Some(1.0)
+        );
+        assert_eq!(
+            score.report.evidence_order.as_ref().unwrap().flip_rate,
+            Some(1.0)
+        );
+        assert!(
+            score.report.corrections.get("correction-1").unwrap().exact
+        );
+        assert!(
+            score
+                .report
+                .cost_efficiency
+                .as_ref()
+                .unwrap()
+                .qualifies_for_25pct_saving
+        );
+        assert_eq!(
+            score.report.dataset_manifest_sha256,
+            "9a195271a41513ee03fa4545b707956545b1716bac7bf7b46fe8a675ae4b941a"
+        );
+    }
+
+    #[test]
     fn run_schema_file_is_valid_json_and_matches_the_runtime_version() {
         let schema: Value = serde_json::from_str(include_str!(
             "../schemas/rer-bench-run-v0.1.schema.json"
