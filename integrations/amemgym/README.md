@@ -18,17 +18,17 @@ Reference files at the pinned commit:
 
 `mace_bridge_agent.py` is a thin Python compatibility shim. It launches one local Rust sidecar process with `shell=False`, exchanges versioned newline-delimited JSON, validates request IDs and response envelopes, applies a per-request timeout, and rejects malformed responses. The sidecar owns MACE memory state and policy execution; this shim does not add another memory backend.
 
-Only public `BaseAgent` observations, messages, questions, state paths and an allow-listed non-secret policy/model configuration are sent. No `user_profile`, latent state, future observations, expected answer, gold state, judge labels or evaluator receipts are forwarded. API credentials are not serialized; the sidecar obtains credentials from its own process environment.
+Only public `BaseAgent` observations, messages, questions, state paths and an allow-listed non-secret policy/model configuration are sent. State paths are constrained to the current AMemGym item output directory. No `user_profile`, latent state, future observations, expected answer, gold state, judge labels or evaluator receipts are forwarded. API credentials are not serialized; the sidecar obtains credentials from its own process environment. The adapter has no background reader thread; it polls the pipe with a deadline and uses a process finalizer so AMemGym's lack of a `close()` hook does not leave one sidecar running per completed profile.
 
 ### Operations
 
 | Operation | Request payload | Required result |
 |---|---|---|
 | `initialize` | agent name, policy digest, allow-listed model/memory settings | `ready: true` |
-| `reset` | `scope: episode_only`, `preserve_long_term_memory: true` | `status: ok` |
+| `reset` | `scope: episode_only`, `preserve_long_term_memory: true` | `status: ok`, `preserved_long_term_memory: true` |
 | `act` | exact observation string, `mutation_allowed: true` | `output: string` |
 | `add_msgs` | exact role/content messages, `mutation_allowed: true` | `ingested_count` equal to input length |
-| `answer_question` | question, `mutation_allowed: false` | `output` and `usage_statistics` object |
+| `answer_question` | question, `mutation_allowed: false` | `output`, usage object, `mutation_performed: false`, matching valid `state_before_sha256` and `state_after_sha256` |
 | `save_state` / `load_state` | harness-provided `local_dir` | `status: ok`; save also returns state SHA-256 |
 | `shutdown` | empty object | acknowledged close |
 
@@ -65,4 +65,4 @@ python -m unittest discover -s integrations/amemgym/tests -v
 python -m py_compile integrations/amemgym/mace_bridge_agent.py
 ```
 
-Current tests cover process startup/initialization, reset semantics, exact observation forwarding, message ingestion, read-only answer calls, usage return, state save/load and invalid command rejection. They use a synthetic local sidecar and do not prove that a production MACE sidecar exists or is correct.
+Current tests cover process startup/initialization, credential stripping, reset semantics, exact observation forwarding, message ingestion, read-only answer calls with unchanged state commitments, state save/load and path confinement, process cleanup and invalid command rejection. They use a synthetic local sidecar and do not prove that a production MACE sidecar exists or is correct.
