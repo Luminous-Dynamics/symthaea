@@ -510,6 +510,63 @@ mod tests {
     }
 
     #[test]
+    fn report_preserves_exact_modality_input_identities() {
+        let sidecar = fixture();
+        let target_input = sidecar
+            .conditions
+            .iter()
+            .find(|condition| condition.kind == ModalityArmKind::MusicTextOnly)
+            .unwrap();
+        let fusion_input = sidecar
+            .conditions
+            .iter()
+            .find(|condition| condition.kind == ModalityArmKind::AudioPlusMusicText)
+            .unwrap();
+        let report = audit_sidecar(&sidecar).unwrap();
+        let target_output = report
+            .modality_arms
+            .iter()
+            .find(|arm| arm.kind == ModalityArmKind::MusicTextOnly)
+            .unwrap();
+        let fusion_output = report
+            .modality_arms
+            .iter()
+            .find(|arm| arm.kind == ModalityArmKind::AudioPlusMusicText)
+            .unwrap();
+
+        assert_eq!(target_output.transcript_sha256, target_input.transcript_sha256);
+        assert_eq!(
+            target_output.transcript_source_work_lineage_sha256,
+            target_input.transcript_source_work_lineage_sha256
+        );
+        assert_eq!(
+            target_output.input_context_sha256,
+            target_input.input_context_sha256
+        );
+        assert_eq!(
+            target_output.rights_purpose_manifest_sha256,
+            target_input.rights_purpose_manifest_sha256
+        );
+        assert!(target_output.audio_evidence_manifest_sha256.is_none());
+        assert_eq!(
+            fusion_output.audio_evidence_manifest_sha256.as_deref(),
+            fusion_input.audio_evidence_manifest_sha256.as_deref()
+        );
+    }
+
+    #[test]
+    fn transcript_provenance_and_format_mismatch_reject() {
+        let mut sidecar = fixture();
+        sidecar.conditions[1].transcript_provenance_class =
+            TranscriptProvenanceClass::AutomaticTranscription;
+        assert!(audit_sidecar(&sidecar).is_err());
+
+        let mut sidecar = fixture();
+        sidecar.conditions[1].transcript_format = TranscriptFormat::MidiText;
+        assert!(audit_sidecar(&sidecar).is_err());
+    }
+
+    #[test]
     fn base_panel_digest_mutation_rejects() {
         let mut sidecar = fixture();
         sidecar.base_panel_sha256 = "a".repeat(64);
