@@ -617,7 +617,8 @@ mod tests {
 
         game.step(ExploreAction::Move(Action::East))
             .expect("move to x=1");
-        let moved = game.step(ExploreAction::Move(Action::East))
+        let moved = game
+            .step(ExploreAction::Move(Action::East))
             .expect("move to x=2");
         assert_eq!(moved.state.position, Position::new(2, 0));
         assert!(
@@ -670,8 +671,10 @@ mod tests {
         memory
             .remember(&after_scan.observation)
             .expect("remember scan view");
-        game.step(ExploreAction::Move(Action::East)).expect("move to x=1");
-        game.step(ExploreAction::Move(Action::East)).expect("move to x=2");
+        game.step(ExploreAction::Move(Action::East))
+            .expect("move to x=1");
+        game.step(ExploreAction::Move(Action::East))
+            .expect("move to x=2");
         let later = game.observe();
         memory.remember(&later).expect("remember later view");
 
