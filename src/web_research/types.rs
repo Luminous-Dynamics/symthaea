@@ -7,7 +7,9 @@
 //! the epistemic consciousness system. The actual implementations
 //! are in their respective modules (researcher, verifier, integrator, etc.).
 
+use super::extractor::ExtractedClaim;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 
 // ============================================================================
@@ -147,11 +149,203 @@ pub struct AcquisitionReceipt {
     pub extractor_version: Option<String>,
 }
 
-/// Detailed research output, including every recorded acquisition disposition.
+/// Metadata retained from one successfully parsed source page.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SourceExtractionMetadata {
+    pub author: Option<String>,
+    pub published_date: Option<String>,
+    pub site_name: Option<String>,
+    /// Extractor classification label; does not authenticate a source.
+    pub extracted_content_type: String,
+}
+
+/// Disposition for a source-local extraction record. Failed or empty
+/// parser attempts remain represented by AcquisitionReceipt outcomes and do
+/// not produce a SourceExtractionRecord.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum SourceParseDisposition {
+    Extracted,
+}
+
+/// Report-local source extraction record. Raw response and parsed normalized
+/// text digests are distinct. Neither digest is asserted to be a durable
+/// custody reference or publisher-authentication proof.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SourceExtractionRecord {
+    /// Stable within this research report; includes query/source rank and body digest.
+    pub source_record_id: String,
+    /// Joins this record to the matching PageFetch acquisition receipt.
+    pub acquisition_attempt_id: String,
+    pub query_rank: usize,
+    pub source_rank: usize,
+    pub query: String,
+    pub requested_url: String,
+    pub final_url: Option<String>,
+    /// Digest of fetched raw response bytes, as recorded by acquisition.
+    pub raw_response_sha256: Option<String>,
+    pub raw_response_bytes: usize,
+    pub http_content_type: Option<String>,
+    /// Exact parser-derived normalized text used by ExtractedClaim byte offsets.
+    pub normalized_body_text: String,
+    pub normalized_body_text_sha256: String,
+    pub extractor_version: Option<String>,
+    pub parse_disposition: SourceParseDisposition,
+    pub title: String,
+    pub summary: String,
+    pub metadata: SourceExtractionMetadata,
+    pub claim_spans: Vec<ExtractedClaim>,
+    pub extraction_quality: f32,
+}
+
+/// Detailed research output, including acquisition dispositions and
+/// source-local parser output. Legacy result and receipt fields remain intact.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WebResearchReport {
     pub result: WebResearchResult,
     pub acquisition_receipts: Vec<AcquisitionReceipt>,
+    /// Report-local extracted records; never presented as durable artifact refs.
+    #[serde(default)]
+    pub source_extractions: Vec<SourceExtractionRecord>,
+}
+
+/// Failure while checking a report-local source extraction against its exact
+/// page-fetch receipt and normalized parser output.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SourceExtractionValidationError {
+    NonPageFetchReceipt,
+    ReceiptNotFetched,
+    ReceiptIdentityMismatch,
+    MissingOrMalformedRawResponseDigest,
+    SourceRecordIdentityMismatch,
+    NormalizedBodyDigestMismatch,
+    InvalidClaimSpan,
+}
+
+/// A read-only capability proving that a source-local extraction record passed
+/// its exact PageFetch receipt, digest, identity, and UTF-8 span checks.
+///
+/// The fields are private so callers cannot construct this value without running
+/// the validator. This capability proves byte integrity and acquisition linkage
+/// only; it does not establish durable custody, source identity, entailment,
+/// truth, source independence, or decision usability.
+#[derive(Debug, Clone, Copy)]
+pub struct ValidatedSourceExtraction<'a> {
+    record: &'a SourceExtractionRecord,
+    receipt: &'a AcquisitionReceipt,
+}
+
+impl<'a> ValidatedSourceExtraction<'a> {
+    /// The source-local record whose integrity and receipt linkage were checked.
+    pub fn record(&self) -> &'a SourceExtractionRecord {
+        self.record
+    }
+
+    /// The exact acquisition receipt used to validate the record.
+    pub fn receipt(&self) -> &'a AcquisitionReceipt {
+        self.receipt
+    }
+}
+
+/// Validate the source-local record before using it as an input to any
+/// higher-level evidence projection.
+///
+/// This checks byte identity and acquisition linkage only. It does not prove
+/// publisher authenticity, source independence, semantic entailment, truth,
+/// or downstream decision usability.
+impl SourceExtractionRecord {
+    /// Backwards-compatible validation API. New projection code should prefer
+    /// `validated_against_receipt` so the successful check is represented in
+    /// the type system and cannot be accidentally omitted downstream.
+    pub fn validate_against_receipt(
+        &self,
+        receipt: &AcquisitionReceipt,
+    ) -> Result<(), SourceExtractionValidationError> {
+        self.validated_against_receipt(receipt).map(|_| ())
+    }
+
+    /// Validate this record and return a read-only capability bound to the
+    /// exact source record and PageFetch receipt that were checked.
+    ///
+    /// Consumers that project source extraction into another evidence model
+    /// should accept `ValidatedSourceExtraction`, not an arbitrary record.
+    /// This does not establish durable artifact custody or qualify any
+    /// semantic claim/source relation.
+    pub fn validated_against_receipt<'a>(
+        &'a self,
+        receipt: &'a AcquisitionReceipt,
+    ) -> Result<ValidatedSourceExtraction<'a>, SourceExtractionValidationError> {
+        if receipt.stage != AcquisitionStage::PageFetch {
+            return Err(SourceExtractionValidationError::NonPageFetchReceipt);
+        }
+        if receipt.outcome != AcquisitionOutcome::Fetched {
+            return Err(SourceExtractionValidationError::ReceiptNotFetched);
+        }
+
+        let raw_digest = receipt
+            .content_sha256
+            .as_deref()
+            .filter(|digest| {
+                digest.len() == 64 && digest.bytes().all(|byte| byte.is_ascii_hexdigit())
+            })
+            .ok_or(SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)?;
+
+        if self.acquisition_attempt_id != receipt.attempt_id
+            || self.query_rank != receipt.query_rank
+            || receipt.source_rank != Some(self.source_rank)
+            || self.query != receipt.query
+            || receipt.requested_url.as_deref() != Some(self.requested_url.as_str())
+            || self.final_url != receipt.final_url
+            || self.raw_response_sha256.as_deref() != Some(raw_digest)
+            || self.raw_response_bytes != receipt.captured_bytes
+            || self.http_content_type != receipt.content_type
+            || self.extractor_version != receipt.extractor_version
+        {
+            return Err(SourceExtractionValidationError::ReceiptIdentityMismatch);
+        }
+
+        if self.normalized_body_text_sha256
+            != source_extraction_sha256(self.normalized_body_text.as_bytes())
+        {
+            return Err(SourceExtractionValidationError::NormalizedBodyDigestMismatch);
+        }
+
+        let expected_source_record_id = format!(
+            "q{}-s{}-{}",
+            self.query_rank,
+            self.source_rank,
+            &self.normalized_body_text_sha256[..16]
+        );
+        if self.source_record_id != expected_source_record_id {
+            return Err(SourceExtractionValidationError::SourceRecordIdentityMismatch);
+        }
+
+        for span in &self.claim_spans {
+            if span.byte_start >= span.byte_end
+                || self
+                    .normalized_body_text
+                    .get(span.byte_start..span.byte_end)
+                    != Some(span.text.as_str())
+            {
+                return Err(SourceExtractionValidationError::InvalidClaimSpan);
+            }
+        }
+
+        Ok(ValidatedSourceExtraction {
+            record: self,
+            receipt,
+        })
+    }
+}
+
+fn source_extraction_sha256(bytes: &[u8]) -> String {
+    let digest = Sha256::digest(bytes);
+    let mut output = String::with_capacity(digest.len() * 2);
+    for byte in digest {
+        use std::fmt::Write as _;
+        let _ = write!(&mut output, "{byte:02x}");
+    }
+    output
 }
 
 /// Epistemic status of a verified claim
@@ -591,6 +785,86 @@ impl VerificationOutcome {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn source_extraction_fixture() -> (SourceExtractionRecord, AcquisitionReceipt) {
+        let body = "Rust is safe.";
+        let body_sha256 = source_extraction_sha256(body.as_bytes());
+        let raw_sha256 = "a".repeat(64);
+        let receipt = AcquisitionReceipt {
+            attempt_id: "attempt-1".to_owned(),
+            query_rank: 0,
+            source_rank: Some(0),
+            stage: AcquisitionStage::PageFetch,
+            provider: Some("test-provider".to_owned()),
+            query: "Rust safety".to_owned(),
+            requested_url: Some("https://example.test/".to_owned()),
+            final_url: Some("https://example.test/article".to_owned()),
+            http_status: Some(200),
+            content_type: Some("text/html".to_owned()),
+            captured_bytes: 7,
+            content_sha256: Some(raw_sha256.clone()),
+            outcome: AcquisitionOutcome::Fetched,
+            reason_code: None,
+            reason: None,
+            elapsed_ms: 1,
+            captured_at_unix_ms: 1_000,
+            extractor_version: Some("test-extractor-v1".to_owned()),
+        };
+        let record = SourceExtractionRecord {
+            source_record_id: format!("q0-s0-{}", &body_sha256[..16]),
+            acquisition_attempt_id: receipt.attempt_id.clone(),
+            query_rank: 0,
+            source_rank: 0,
+            query: receipt.query.clone(),
+            requested_url: receipt.requested_url.clone().unwrap(),
+            final_url: receipt.final_url.clone(),
+            raw_response_sha256: Some(raw_sha256),
+            raw_response_bytes: receipt.captured_bytes,
+            http_content_type: receipt.content_type.clone(),
+            normalized_body_text: body.to_owned(),
+            normalized_body_text_sha256: body_sha256,
+            extractor_version: receipt.extractor_version.clone(),
+            parse_disposition: SourceParseDisposition::Extracted,
+            title: "Example".to_owned(),
+            summary: "A test source".to_owned(),
+            metadata: SourceExtractionMetadata {
+                author: None,
+                published_date: None,
+                site_name: Some("Example".to_owned()),
+                extracted_content_type: "article".to_owned(),
+            },
+            claim_spans: vec![ExtractedClaim {
+                text: body.to_owned(),
+                byte_start: 0,
+                byte_end: body.len(),
+            }],
+            extraction_quality: 0.8,
+        };
+        (record, receipt)
+    }
+
+    #[test]
+    fn validated_source_extraction_is_bound_to_the_checked_receipt() {
+        let (record, receipt) = source_extraction_fixture();
+        let validated = record
+            .validated_against_receipt(&receipt)
+            .expect("matching source record and receipt should validate");
+
+        assert_eq!(validated.record().source_record_id, record.source_record_id);
+        assert_eq!(validated.receipt().attempt_id, receipt.attempt_id);
+        assert_eq!(validated.receipt().stage, AcquisitionStage::PageFetch);
+    }
+
+    #[test]
+    fn validated_source_extraction_rejects_a_mismatched_receipt() {
+        let (record, mut receipt) = source_extraction_fixture();
+        receipt.attempt_id = "different-attempt".to_owned();
+
+        assert_eq!(
+            record.validated_against_receipt(&receipt).unwrap_err(),
+            SourceExtractionValidationError::ReceiptIdentityMismatch
+        );
+    }
 
     #[test]
     fn test_epistemic_status() {

@@ -36,8 +36,8 @@ impl HarmonyChannel {
     }
 
     fn observe(&mut self, activations: &[f32; 8], quality: f32, confidence: f32) {
-        for index in 0..8 {
-            let activation = finite_unit(activations[index]);
+        for (index, activation) in activations.iter().enumerate() {
+            let activation = finite_unit(*activation);
             let active_weight = confidence * activation;
             let inactive_weight = confidence * (1.0 - activation);
             self.active_quality_sum[index] += active_weight * quality;
