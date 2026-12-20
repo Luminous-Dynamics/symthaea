@@ -76,6 +76,23 @@ class SamplingDesignClassifierTests(unittest.TestCase):
         )
         self.assertIn("descriptive-only", result["candidate_inference_profile"])
 
+    def test_same_ensemble_across_works_is_a_crossed_axis(self):
+        result = classify_panel(panel([
+            record("r1", "w1", ["p1"], "s1", "ensemble-a"),
+            record("r2", "w2", ["p2"], "s2", "ensemble-a"),
+        ]))
+        self.assertEqual(result["design_class"], "CrossedEnsembleAxis")
+        self.assertFalse(result["population_interval_eligible"])
+
+    def test_multiple_shared_axes_are_not_collapsed_to_two_way(self):
+        result = classify_panel(panel([
+            record("r1", "w1", ["p1"], "shared-session", "ensemble-a"),
+            record("r2", "w2", ["p1"], "shared-session", "ensemble-a"),
+            record("r3", "w2", ["p2"], "s3", "ensemble-a"),
+        ]))
+        self.assertEqual(result["design_class"], "CrossedAdditionalAxes")
+        self.assertIn("descriptive-only", result["candidate_inference_profile"])
+
     def test_ensemble_membership_is_not_duplicated_into_independent_rows(self):
         result = classify_panel(panel([
             record("r1", "w1", ["p1", "p2"], "s1", "ensemble-1"),
