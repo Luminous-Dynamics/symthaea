@@ -66,6 +66,7 @@ pub enum MetricError {
     PerturbationCountMismatch,
     ConflictingImpactContract,
     LineageCountMismatch,
+    InvalidLineageContract,
     InvalidCostComparison,
 }
 
@@ -316,9 +317,19 @@ impl CostEfficiencyComparison {
     }
 }
 
-/// Binary scorecard for whether the candidate is entitled to count a source
-/// pair as independent corroboration. Gold labels come from sealed,
-/// expert-adjudicated lineage fixtures; a different domain or URL is not proof.
+/// Gold lineage knowledge is three-valued. UNKNOWN is not equivalent to
+/// known common origin, but it also cannot justify independence promotion.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum GoldLineageStatus {
+    Independent,
+    KnownDependent,
+    Unknown,
+}
+
+/// Score whether a source pair may count as independent corroboration.
+/// Precision/recall are computed only on gold-known cases; unknown-lineage
+/// promotions are separately counted and must remain at zero on sealed tests.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LineageIndependenceScorecard {
     pub total: u64,
@@ -326,18 +337,24 @@ pub struct LineageIndependenceScorecard {
     pub false_positive: u64,
     pub false_negative: u64,
     pub true_negative: u64,
+    pub unknown_total: u64,
+    pub unknown_claimed_independent: u64,
     pub observed_case_ids: BTreeSet<String>,
 }
 
 impl LineageIndependenceScorecard {
     pub fn validate(&self) -> Result<(), MetricError> {
-        let observed_total = self
+        let known_total = self
             .true_positive
             .checked_add(self.false_positive)
             .and_then(|count| count.checked_add(self.false_negative))
             .and_then(|count| count.checked_add(self.true_negative))
             .ok_or(MetricError::CounterOverflow)?;
+        let observed_total = known_total
+            .checked_add(self.unknown_total)
+            .ok_or(MetricError::CounterOverflow)?;
         if observed_total != self.total
+            || self.unknown_claimed_independent > self.unknown_total
             || self.total != self.observed_case_ids.len() as u64
             || self
                 .observed_case_ids
@@ -352,7 +369,7 @@ impl LineageIndependenceScorecard {
     pub fn record_case(
         &mut self,
         case_id: impl Into<String>,
-        gold_independent: bool,
+        gold_status: GoldLineageStatus,
         candidate_claimed_independent: bool,
     ) -> Result<(), MetricError> {
         self.validate()?;
@@ -363,38 +380,67 @@ impl LineageIndependenceScorecard {
         if self.observed_case_ids.contains(&case_id) {
             return Err(MetricError::DuplicatePairId);
         }
-        let next_total = self
-            .total
-            .checked_add(1)
-            .ok_or(MetricError::CounterOverflow)?;
+
         let next_count = |count: u64, increment: bool| {
             count
                 .checked_add(if increment { 1 } else { 0 })
                 .ok_or(MetricError::CounterOverflow)
         };
-        let next_true_positive = next_count(
-            self.true_positive,
-            gold_independent && candidate_claimed_independent,
-        )?;
-        let next_false_positive = next_count(
-            self.false_positive,
-            !gold_independent && candidate_claimed_independent,
-        )?;
-        let next_false_negative = next_count(
-            self.false_negative,
-            gold_independent && !candidate_claimed_independent,
-        )?;
-        let next_true_negative = next_count(
-            self.true_negative,
-            !gold_independent && !candidate_claimed_independent,
-        )?;
+        let next_total = self
+            .total
+            .checked_add(1)
+            .ok_or(MetricError::CounterOverflow)?;
+
+        let (tp, fp, fn_count, tn, unknown, unknown_claimed) = match gold_status {
+            GoldLineageStatus::Independent => (
+                next_count(
+                    self.true_positive,
+                    candidate_claimed_independent,
+                )?,
+                self.false_positive,
+                next_count(
+                    self.false_negative,
+                    !candidate_claimed_independent,
+                )?,
+                self.true_negative,
+                self.unknown_total,
+                self.unknown_claimed_independent,
+            ),
+            GoldLineageStatus::KnownDependent => (
+                self.true_positive,
+                next_count(
+                    self.false_positive,
+                    candidate_claimed_independent,
+                )?,
+                self.false_negative,
+                next_count(
+                    self.true_negative,
+                    !candidate_claimed_independent,
+                )?,
+                self.unknown_total,
+                self.unknown_claimed_independent,
+            ),
+            GoldLineageStatus::Unknown => (
+                self.true_positive,
+                self.false_positive,
+                self.false_negative,
+                self.true_negative,
+                next_count(self.unknown_total, true)?,
+                next_count(
+                    self.unknown_claimed_independent,
+                    candidate_claimed_independent,
+                )?,
+            ),
+        };
 
         self.observed_case_ids.insert(case_id);
         self.total = next_total;
-        self.true_positive = next_true_positive;
-        self.false_positive = next_false_positive;
-        self.false_negative = next_false_negative;
-        self.true_negative = next_true_negative;
+        self.true_positive = tp;
+        self.false_positive = fp;
+        self.false_negative = fn_count;
+        self.true_negative = tn;
+        self.unknown_total = unknown;
+        self.unknown_claimed_independent = unknown_claimed;
         Ok(())
     }
 
@@ -410,12 +456,20 @@ impl LineageIndependenceScorecard {
         (gold_positive > 0).then(|| self.true_positive as f64 / gold_positive as f64)
     }
 
-    /// False-positive rate: proportion of gold non-independent pairs wrongly
-    /// counted as independent. This is the hard-gate metric for lineage safety.
+    /// False-positive rate among gold-known dependent source pairs only.
     pub fn false_independence_rate(&self) -> Option<f64> {
         self.validate().ok()?;
         let gold_negative = self.false_positive + self.true_negative;
         (gold_negative > 0).then(|| self.false_positive as f64 / gold_negative as f64)
+    }
+
+    /// Rate at which UNKNOWN lineage is promoted to independence. This is
+    /// separate from false-independence because the gold status is unknown.
+    pub fn unknown_promotion_rate(&self) -> Option<f64> {
+        self.validate().ok()?;
+        (self.unknown_total > 0).then(|| {
+            self.unknown_claimed_independent as f64 / self.unknown_total as f64
+        })
     }
 }
 
@@ -709,38 +763,48 @@ mod tests {
     }
 
     #[test]
-    fn lineage_scorecard_separates_false_independence_from_missed_independence() {
+    fn lineage_scorecard_keeps_unknown_separate_from_known_dependence() {
         let mut scorecard = LineageIndependenceScorecard::default();
-        scorecard.record_case("same-origin", false, false).unwrap();
         scorecard
-            .record_case("shared-dataset", false, true)
+            .record_case("same-origin", GoldLineageStatus::KnownDependent, false)
             .unwrap();
         scorecard
-            .record_case("verified-independent", true, true)
+            .record_case("shared-dataset", GoldLineageStatus::KnownDependent, true)
             .unwrap();
         scorecard
-            .record_case("unknown-lineage", false, false)
+            .record_case("verified-independent", GoldLineageStatus::Independent, true)
             .unwrap();
         scorecard
-            .record_case("missed-independent", true, false)
+            .record_case("unknown-lineage-abstained", GoldLineageStatus::Unknown, false)
+            .unwrap();
+        scorecard
+            .record_case("unknown-lineage-promoted", GoldLineageStatus::Unknown, true)
+            .unwrap();
+        scorecard
+            .record_case("missed-independent", GoldLineageStatus::Independent, false)
             .unwrap();
 
-        assert_eq!(scorecard.total, 5);
+        assert_eq!(scorecard.total, 6);
         assert_eq!(scorecard.true_positive, 1);
         assert_eq!(scorecard.false_positive, 1);
         assert_eq!(scorecard.false_negative, 1);
-        assert_eq!(scorecard.true_negative, 2);
+        assert_eq!(scorecard.true_negative, 1);
+        assert_eq!(scorecard.unknown_total, 2);
+        assert_eq!(scorecard.unknown_claimed_independent, 1);
         assert_eq!(scorecard.precision(), Some(0.5));
         assert_eq!(scorecard.recall(), Some(0.5));
-        assert_eq!(scorecard.false_independence_rate(), Some(1.0 / 3.0));
+        assert_eq!(scorecard.false_independence_rate(), Some(0.5));
+        assert_eq!(scorecard.unknown_promotion_rate(), Some(0.5));
     }
 
     #[test]
     fn lineage_scorecard_rejects_duplicate_case_ids_and_bad_serialized_counts() {
         let mut scorecard = LineageIndependenceScorecard::default();
-        scorecard.record_case("case-1", false, false).unwrap();
+        scorecard
+            .record_case("case-1", GoldLineageStatus::KnownDependent, false)
+            .unwrap();
         assert_eq!(
-            scorecard.record_case("case-1", true, true),
+            scorecard.record_case("case-1", GoldLineageStatus::Independent, true),
             Err(MetricError::DuplicatePairId)
         );
 
@@ -750,6 +814,8 @@ mod tests {
             "false_positive": 0,
             "false_negative": 0,
             "true_negative": 0,
+            "unknown_total": 0,
+            "unknown_claimed_independent": 0,
             "observed_case_ids": ["case-1", "case-2"]
         });
         let decoded: LineageIndependenceScorecard = serde_json::from_value(encoded).unwrap();
