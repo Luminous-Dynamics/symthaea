@@ -836,8 +836,7 @@ mod tests {
                 context.total_probability += state.probability;
                 let report = evaluate_sowrc(&state.observations, context.config).unwrap();
                 let bound = report.threshold_bounds[0].upper_risk_bound;
-                let true_predictable_risk =
-                    state.accumulated_risk / context.horizon as f64;
+                let true_predictable_risk = state.accumulated_risk / context.horizon as f64;
                 if true_predictable_risk > bound + 1e-12 {
                     context.failure_probability += state.probability;
                 }
