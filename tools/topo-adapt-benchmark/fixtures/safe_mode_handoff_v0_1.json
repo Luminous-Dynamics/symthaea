@@ -3,7 +3,7 @@
   "description": "Finite KCRV-backed acknowledged hold-anchor switching under intermittent connectivity and restart.",
   "model_binding": {
     "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
-    "model_sha256": "4a3fc9ee7f82458a2eca8d4ba3388bbb7d8072c77e8846c6707645a184eb8d73"
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c"
   },
   "initial_epoch": 1,
   "projection_catalog": {
