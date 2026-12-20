@@ -22,7 +22,7 @@ Only physical experiments on an exact board revision can promote the last four c
 
 ## 2. Board identity and dataplane shape
 
-Banana Pi's published 8X specification lists a MediaTek MT7988A quad-core Cortex-A73, 8 GB DDR4, 8 GB eMMC, 256 MB SPI-NAND, two 10G SFP+/RJ45 combo interfaces, and four 2.5G RJ45 LAN ports. The two members of each combo pair cannot be used simultaneously. The vendor states that 8X port selection is automatic based on the connected interface; 4E uses a different U-Boot configuration path. Do not treat 8X and 4E as one benchmark identity.
+Banana Pi's published 8X specification lists a MediaTek MT7988A quad-core Cortex-A73, 8 GB DDR4, 8 GB eMMC, 256 MB SPI-NAND, two 10G SFP+/RJ45 combo pairs, four 2.5G RJ45 LAN ports, one 1G RJ45 LAN port and one 1G FPC LAN connector. Each SFP+/RJ45 pair is mutually exclusive. The vendor states that 8X port selection is automatic based on the connected interface; 4E uses a different U-Boot configuration path. The 1G FPC connector is not a standard external RJ45 interface and requires pinout/electrical qualification before use. Do not treat 8X and 4E as one benchmark identity.
 
 These are vendor-published properties, not measured performance or secure-lifecycle evidence. Freeze the exact board label, PCB revision, SoC stepping, memory/storage configuration, PHYs, transceivers and firmware before comparison.
 
