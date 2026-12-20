@@ -1132,6 +1132,7 @@ mod tests {
         );
     }
 
+    #[test]
     fn rejects_wrong_arm_contract_and_invalid_outcomes() {
         let cfg = config();
         let mut rows = observations(4);
