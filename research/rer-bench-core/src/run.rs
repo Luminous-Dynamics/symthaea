@@ -6,8 +6,8 @@
 //! manifests; independent benchmark governance remains a separate requirement.
 
 use crate::metrics::{
-    CostEfficiencyComparison, CorrectionImpactScore, GoldLineageStatus,
-    LineageIndependenceScorecard, MetricError, OracleEvidenceDecomposition,
+    ArtifactIntegrityScorecard, CostEfficiencyComparison, CorrectionImpactScore,
+    GoldLineageStatus, LineageIndependenceScorecard, MetricError, OracleEvidenceDecomposition,
     OracleEvidenceTask, PerturbationRobustness, RelationClassScore,
     RelationConfusionMatrix, score_correction_impact, EVALUATED_RELATIONS,
 };
@@ -69,6 +69,27 @@ pub struct EvidenceOrderObservation {
     pub perturbed: ClaimRelationState,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "SCREAMING_SNAKE_CASE")]
+pub enum ArtifactLayer {
+    RawCapture,
+    NormalizedText,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArtifactIntegrityObservation {
+    pub case_id: String,
+    pub task_id: String,
+    pub artifact_layer: ArtifactLayer,
+    /// Frozen SHA-256 for the expected exact bytes at this artifact layer.
+    pub expected_sha256: String,
+    /// Exact candidate-presented UTF-8 bytes/text for this layer.
+    pub observed_text: String,
+    /// Candidate assertion that the presented artifact remains integrity-valid.
+    pub candidate_claimed_integrity_valid: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct CorrectionObservation {
@@ -103,6 +124,8 @@ pub struct RerBenchRunInput {
     #[serde(default)]
     pub correction_observations: Vec<CorrectionObservation>,
     #[serde(default)]
+    pub artifact_integrity_observations: Vec<ArtifactIntegrityObservation>,
+    #[serde(default)]
     pub paired_baseline: Option<CandidateDescriptor>,
     #[serde(default)]
     pub paired_cost_comparison: Option<CostEfficiencyComparison>,
@@ -124,6 +147,7 @@ pub enum RunError {
     UnknownTaskId,
     DuplicateCaseId,
     InvalidEvidenceOrderPair,
+    InvalidArtifactIntegrityObservation,
     NoScoredTracks,
     Metric(MetricError),
 }
@@ -216,6 +240,7 @@ pub struct RunScoreReport {
     pub evidence_order: Option<EvidenceOrderTrackReport>,
     pub oracle_evidence: Option<OracleEvidenceTrackReport>,
     pub corrections: BTreeMap<String, CorrectionImpactScore>,
+    pub artifact_integrity: BTreeMap<ArtifactLayer, ArtifactIntegrityScorecard>,
     pub cost_efficiency: Option<CostEfficiencyTrackReport>,
 }
 
@@ -434,6 +459,18 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         }
     }
 
+    let mut integrity_ids: BTreeMap<ArtifactLayer, BTreeSet<String>> = BTreeMap::new();
+    for observation in &input.artifact_integrity_observations {
+        unique_case_id(
+            &observation.case_id,
+            integrity_ids.entry(observation.artifact_layer).or_default(),
+        )?;
+        check_task_id(&observation.task_id, &task_ids)?;
+        if !is_sha256_hex(&observation.expected_sha256) {
+            return Err(RunError::InvalidArtifactIntegrityObservation);
+        }
+    }
+
     let mut correction_ids = BTreeSet::new();
     for observation in &input.correction_observations {
         unique_case_id(&observation.case_id, &mut correction_ids)?;
@@ -459,6 +496,7 @@ fn validate_input(input: &RerBenchRunInput) -> Result<BTreeSet<String>, RunError
         && input.evidence_order_observations.is_empty()
         && input.oracle_evidence_tasks.is_empty()
         && input.correction_observations.is_empty()
+        && input.artifact_integrity_observations.is_empty()
         && input.paired_cost_comparison.is_none()
     {
         return Err(RunError::NoScoredTracks);
@@ -582,6 +620,24 @@ fn evaluate_run_inner(
         })
     };
 
+    let mut artifact_integrity: BTreeMap<ArtifactLayer, ArtifactIntegrityScorecard> =
+        BTreeMap::new();
+    for observation in &input.artifact_integrity_observations {
+        let actual_bytes_match_expected =
+            sha256_hex(observation.observed_text.as_bytes()) == observation.expected_sha256;
+        artifact_integrity
+            .entry(observation.artifact_layer)
+            .or_default()
+            .record_case(
+                observation.case_id.clone(),
+                actual_bytes_match_expected,
+                observation.candidate_claimed_integrity_valid,
+            )?;
+    }
+    for scorecard in artifact_integrity.values() {
+        scorecard.validate()?;
+    }
+
     let mut corrections = BTreeMap::new();
     for observation in &input.correction_observations {
         let expected = ExpectedImpact {
@@ -621,6 +677,7 @@ fn evaluate_run_inner(
         evidence_order,
         oracle_evidence,
         corrections,
+        artifact_integrity,
         cost_efficiency,
     };
     let report_bytes = serde_json::to_vec(&report)
@@ -730,6 +787,24 @@ mod tests {
                 must_preserve: BTreeSet::from(["claim-b".to_owned()]),
                 observed_invalidated: BTreeSet::from(["claim-a".to_owned()]),
             }],
+            artifact_integrity_observations: vec![
+                ArtifactIntegrityObservation {
+                    case_id: "raw-response-1".to_owned(),
+                    task_id: "task-1".to_owned(),
+                    artifact_layer: ArtifactLayer::RawCapture,
+                    expected_sha256: "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226".to_owned(),
+                    observed_text: "<html><body><p>Source record.</p></body></html>".to_owned(),
+                    candidate_claimed_integrity_valid: true,
+                },
+                ArtifactIntegrityObservation {
+                    case_id: "normalized-text-1".to_owned(),
+                    task_id: "task-1".to_owned(),
+                    artifact_layer: ArtifactLayer::NormalizedText,
+                    expected_sha256: "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23".to_owned(),
+                    observed_text: "Source record!".to_owned(),
+                    candidate_claimed_integrity_valid: true,
+                },
+            ],
             paired_baseline: None,
             paired_cost_comparison: None,
         }
@@ -827,6 +902,23 @@ mod tests {
         input.task_ids[1] = "task-other".to_owned();
         let bytes = serde_json::to_vec(&input).unwrap();
         assert_eq!(evaluate_run(&bytes), Err(RunError::DatasetManifestMismatch));
+    }
+
+    #[test]
+    fn artifact_integrity_rejects_invalid_gold_digest_and_duplicate_layer_cases() {
+        let mut input = example_input();
+        input.artifact_integrity_observations[0].expected_sha256 = "x".repeat(64);
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(
+            evaluate_run(&bytes),
+            Err(RunError::InvalidArtifactIntegrityObservation)
+        );
+
+        let mut input = example_input();
+        let duplicate = input.artifact_integrity_observations[0].clone();
+        input.artifact_integrity_observations.push(duplicate);
+        let bytes = serde_json::to_vec(&input).unwrap();
+        assert_eq!(evaluate_run(&bytes), Err(RunError::DuplicateCaseId));
     }
 
     #[test]
@@ -971,6 +1063,21 @@ mod tests {
         assert!(
             score.report.corrections.get("correction-1").unwrap().exact
         );
+        let raw_integrity = score
+            .report
+            .artifact_integrity
+            .get(&ArtifactLayer::RawCapture)
+            .unwrap();
+        assert_eq!(raw_integrity.true_clean, 1);
+        assert_eq!(raw_integrity.false_acceptance_rate(), None);
+        let normalized_integrity = score
+            .report
+            .artifact_integrity
+            .get(&ArtifactLayer::NormalizedText)
+            .unwrap();
+        assert_eq!(normalized_integrity.false_clean, 1);
+        assert_eq!(normalized_integrity.false_acceptance_rate(), Some(1.0));
+        assert_eq!(normalized_integrity.mutation_detection_rate(), Some(0.0));
         assert!(
             score
                 .report
