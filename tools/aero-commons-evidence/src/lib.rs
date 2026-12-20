@@ -1190,6 +1190,18 @@ fn semantic_issues(instance: &Value) -> Vec<String> {
         issues.push("verified record requires at least one evidence artifact".to_owned());
     }
 
+    if claim_status == "supported" && claim_level != "research" {
+        issues.push(
+            "v0.1 refuses SUPPORTED claims above research level until cryptographic signer, authority, and domain-specific independent-verification resolution is implemented".to_owned(),
+        );
+    }
+
+    if record_kind == "external_approval" {
+        issues.push(
+            "v0.1 refuses external_approval records because cryptographic signature and regulatory-authority trust resolution is not implemented".to_owned(),
+        );
+    }
+
     if claim_status == "supported" {
         if verification_state != "verified" {
             issues.push(
@@ -1530,6 +1542,7 @@ mod tests {
         let raw = fs::read_to_string(path).expect("positive fixture");
         let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
         instance["assertion"]["status"] = Value::String("supported".to_owned());
+        instance["assertion"]["claim_level"] = Value::String("research".to_owned());
         instance["verification"]["state"] = Value::String("verified".to_owned());
 
         let before_digest = serde_json::to_string(&instance).expect("serialize without new digest");
@@ -1555,6 +1568,7 @@ mod tests {
         let mut record: Value = serde_json::from_str(&raw).expect("fixture JSON");
         record["record_id"] = Value::String(record_id.to_owned());
         record["assertion"]["status"] = Value::String("supported".to_owned());
+        record["assertion"]["claim_level"] = Value::String("research".to_owned());
         record["verification"]["state"] = Value::String("verified".to_owned());
         record["dependencies"] = Value::Array(
             dependencies
@@ -1880,6 +1894,60 @@ mod tests {
         assert!(report.passed, "{:#?}", report);
         assert!(!report.actual_valid);
         assert!(report.errors.iter().any(|error| error.contains("requires an external_approval")));
+    }
+
+    #[test]
+    fn supported_claim_above_research_ceiling_is_refused() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        instance["assertion"]["status"] = Value::String("supported".to_owned());
+        instance["assertion"]["claim_level"] = Value::String("software_in_loop".to_owned());
+        instance["verification"]["state"] = Value::String("verified".to_owned());
+        let provisional = serde_json::to_string(&instance).expect("serialize provisional record");
+        let digest = canonical_payload_sha256(&provisional).expect("payload digest");
+        instance["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        let complete = serde_json::to_string(&instance).expect("serialize complete record");
+        let report = audit_fixture(
+            "evidence-record-negative-supported-above-research-ceiling.json",
+            &complete,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| {
+            error.contains("refuses SUPPORTED claims above research level")
+        }));
+    }
+
+    #[test]
+    fn external_approval_is_refused_without_authority_trust_resolver() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut instance: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        instance["record_kind"] = Value::String("external_approval".to_owned());
+        instance["assertion"]["status"] = Value::String("supported".to_owned());
+        instance["assertion"]["claim_level"] = Value::String("regulatory_approval".to_owned());
+        instance["verification"]["state"] = Value::String("verified".to_owned());
+        instance["authority"]["authority_type"] = Value::String("regulatory_authority".to_owned());
+        let provisional = serde_json::to_string(&instance).expect("serialize provisional record");
+        let digest = canonical_payload_sha256(&provisional).expect("payload digest");
+        instance["integrity"]["payload_digest"]["value"] = Value::String(digest);
+        let complete = serde_json::to_string(&instance).expect("serialize complete record");
+        let report = audit_fixture(
+            "evidence-record-negative-external-approval-without-trust.json",
+            &complete,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| {
+            error.contains("refuses external_approval records")
+        }));
     }
 
     #[test]
