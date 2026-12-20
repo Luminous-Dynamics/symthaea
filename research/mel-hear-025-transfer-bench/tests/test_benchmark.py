@@ -356,7 +356,7 @@ class MelHear025Tests(unittest.TestCase):
         self.assertEqual(len(source_groups), 12)
         self.assertEqual(len(mixture_digests), 12)
 
-        report = score_predictions(manifest, run_for(manifest), multi_root)
+        report = score_predictions(manifest, run_for(manifest, multi_root), multi_root)
         cohort = report["cohort_characteristics"]
         self.assertEqual(cohort["case_count"], 148)
         self.assertEqual(cohort["unique_source_group_count"], 16)
