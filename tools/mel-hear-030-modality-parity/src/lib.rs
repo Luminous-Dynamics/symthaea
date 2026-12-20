@@ -450,9 +450,7 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
             transcript_length_band_id: condition.transcript_length_band_id.clone(),
             text_evidence_manifest_sha256: condition.text_evidence_manifest_sha256.clone(),
             rights_purpose_manifest_sha256: condition.rights_purpose_manifest_sha256.clone(),
-            reference_visibility_audit_sha256: condition
-                .reference_visibility_audit_sha256
-                .clone(),
+            reference_visibility_audit_sha256: condition.reference_visibility_audit_sha256.clone(),
             prediction: condition.prediction,
             prediction_correct: prediction_correct(
                 condition.prediction,
@@ -534,7 +532,10 @@ mod tests {
             .find(|arm| arm.kind == ModalityArmKind::AudioPlusMusicText)
             .unwrap();
 
-        assert_eq!(target_output.transcript_sha256, target_input.transcript_sha256);
+        assert_eq!(
+            target_output.transcript_sha256,
+            target_input.transcript_sha256
+        );
         assert_eq!(
             target_output.transcript_source_work_lineage_sha256,
             target_input.transcript_source_work_lineage_sha256
