@@ -785,7 +785,6 @@ pub fn analyze_decision_critical_v1(
                 &family_clusters,
                 config.bootstrap_seed ^ (arm as u64 + 501),
             ),
-            ),
             mean_cost_per_l2_pair_success_micros: if successful_pair_total == 0 {
                 None
             } else {
