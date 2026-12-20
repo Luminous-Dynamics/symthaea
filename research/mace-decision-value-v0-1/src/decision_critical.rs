@@ -756,8 +756,8 @@ pub fn analyze_decision_critical_v1(
             .then_with(|| a.arm.cmp(&b.arm))
     });
     let observation_set_sha256 = digest_serialized(&ordered)?;
-    let pair_ids: BTreeSet<&str> = observations.iter()
-        .map(|row| row.counterfactual_pair_id.as_str())
+    let pair_ids: BTreeSet<(String, String)> = observations.iter()
+        .map(|row| (row.task_cluster_id.clone(), row.counterfactual_pair_id.clone()))
         .collect();
 
     let mut report = DecisionCriticalReportV1 {
@@ -852,13 +852,10 @@ mod tests {
         } else {
             "payment"
         };
-        let mut memory = match arm {
+        let memory = match arm {
             CriticalMemoryArmV1::FullHistory => None,
             _ => Some(digest(&format!("memory-{arm:?}-{task}-{seed}"))),
         };
-        if arm == CriticalMemoryArmV1::FullHistory {
-            memory = None;
-        }
         DecisionCriticalObservationV1 {
             schema_version: OBSERVATION_SCHEMA_V1.into(),
             run_id: config().run_id,
