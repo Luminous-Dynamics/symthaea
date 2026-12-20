@@ -91,6 +91,7 @@ pub struct DecisionValueObservationV1 {
     pub schema_version: String,
     pub run_id: String,
     pub task_cluster_id: String,
+    pub task_root_sha256: String,
     pub task_id: String,
     pub task_family_id: String,
     pub seed_id: String,
@@ -379,6 +380,7 @@ fn validate_observation(
 
     for digest in [
         row.randomization_receipt_sha256.as_str(),
+        row.task_root_sha256.as_str(),
         row.task_spec_sha256.as_str(),
         row.hidden_world_snapshot_sha256.as_str(),
         row.environment_snapshot_sha256.as_str(),
@@ -507,6 +509,7 @@ fn pair_identity_matches(
 ) -> bool {
     left.run_id == right.run_id
         && left.task_cluster_id == right.task_cluster_id
+        && left.task_root_sha256 == right.task_root_sha256
         && left.task_id == right.task_id
         && left.task_family_id == right.task_family_id
         && left.seed_id == right.seed_id
@@ -709,16 +712,28 @@ pub fn analyze_decision_value_v1(
         (String, String),
         BTreeMap<DecisionArmV1, &DecisionValueObservationV1>,
     > = BTreeMap::new();
-    let mut task_ids: BTreeMap<String, (String, String)> = BTreeMap::new();
+    let mut task_ids: BTreeMap<String, (String, String, String)> = BTreeMap::new();
+    let mut root_owners: BTreeMap<String, String> = BTreeMap::new();
     let mut clusters = BTreeSet::new();
     for row in observations {
-        let task_identity = (row.task_id.clone(), row.task_family_id.clone());
+        let task_identity = (
+            row.task_root_sha256.clone(),
+            row.task_id.clone(),
+            row.task_family_id.clone(),
+        );
         if let Some(existing) = task_ids.get(&row.task_cluster_id) {
             if existing != &task_identity {
                 return Err(DecisionValueRejectV1::PairIdentityMismatch);
             }
         } else {
             task_ids.insert(row.task_cluster_id.clone(), task_identity);
+        }
+        if let Some(owner) = root_owners.get(&row.task_root_sha256) {
+            if owner != &row.task_cluster_id {
+                return Err(DecisionValueRejectV1::PairIdentityMismatch);
+            }
+        } else {
+            root_owners.insert(row.task_root_sha256.clone(), row.task_cluster_id.clone());
         }
         clusters.insert(row.task_cluster_id.clone());
         let key = (row.task_cluster_id.clone(), row.seed_id.clone());
@@ -1133,6 +1148,7 @@ mod tests {
             schema_version: OBSERVATION_SCHEMA_V1.into(),
             run_id: config().run_id,
             task_cluster_id: format!("cluster-{task:03}"),
+            task_root_sha256: digest(&format!("independent-task-root-{task}")),
             task_id: format!("task-{task:03}"),
             task_family_id: format!("family-{}", task % 8),
             seed_id: format!("seed-{:02}", seed + 1),
@@ -1297,6 +1313,21 @@ mod tests {
                 .arm_reports
                 .iter()
                 .all(|row| row.independent_task_clusters == 3)
+        );
+    }
+
+    #[test]
+    fn task_root_cannot_be_reused_under_a_second_cluster_id() {
+        let mut rows = observations(3);
+        let root = rows.iter().find(|row| row.task_cluster_id == "cluster-000").unwrap()
+            .task_root_sha256.clone();
+        let row = rows.iter_mut().find(|row| row.task_cluster_id == "cluster-001"
+            && row.seed_id == "seed-01"
+            && row.arm == DecisionArmV1::FixedBm25).unwrap();
+        row.task_root_sha256 = root;
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::PairIdentityMismatch)
         );
     }
 
