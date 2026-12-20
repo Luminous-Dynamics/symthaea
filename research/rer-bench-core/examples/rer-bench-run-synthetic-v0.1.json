@@ -94,16 +94,14 @@
       "case_id": "raw-response-integrity-1",
       "task_id": "task-1",
       "artifact_layer": "RAW_CAPTURE",
-      "expected_sha256": "e1a539f512d3a8020159eb96e4eb54eaa2d26aa62814a338c05c3f5b5d649226",
-      "observed_text": "<html><body><p>Source record.</p></body></html>",
+      "observed_bytes_hex": "3c68746d6c3e3c626f64793e3c703e536f75726365207265636f72642e3c2f703e3c2f626f64793e3c2f68746d6c3e",
       "candidate_claimed_integrity_valid": true
     },
     {
       "case_id": "normalized-text-integrity-1",
       "task_id": "task-1",
       "artifact_layer": "NORMALIZED_TEXT",
-      "expected_sha256": "ea293a3aae29c154adee6f97bd66c25dbfdeedef98566ed92b76862388f09b23",
-      "observed_text": "Source record!",
+      "observed_bytes_hex": "536f75726365207265636f726421",
       "candidate_claimed_integrity_valid": true
     }
   ],
