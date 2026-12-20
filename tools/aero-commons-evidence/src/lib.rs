@@ -354,6 +354,7 @@ pub fn audit_record_bundle(
     for (record_id, node) in &nodes {
         graph.entry(record_id.clone()).or_default();
         let requires_dependencies = node.claim_status.as_deref() == Some("supported")
+            || node.verification_state == "verified"
             || node.record_kind == "external_approval";
         if !requires_dependencies {
             continue;
@@ -919,6 +920,68 @@ mod tests {
         assert!(!report.all_passed);
         assert!(report.dependency_issues.iter().any(|issue| {
             issue.reason.contains("not 'verified'")
+        }));
+    }
+
+    #[test]
+    fn bundle_rejects_unverified_transitive_dependency() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+
+        let mut calibration_value: Value =
+            serde_json::from_str(&raw).expect("fixture JSON");
+        calibration_value["record_id"] = Value::String("calibration-record".to_owned());
+        calibration_value["assertion"]["status"] = Value::String("incomplete".to_owned());
+        calibration_value["verification"]["state"] =
+            Value::String("not_verified".to_owned());
+        let calibration =
+            serde_json::to_string(&calibration_value).expect("serialize calibration");
+
+        let mut measurement_value: Value =
+            serde_json::from_str(&raw).expect("fixture JSON");
+        measurement_value["record_id"] = Value::String("verified-measurement".to_owned());
+        measurement_value["assertion"]["status"] = Value::Null;
+        measurement_value["verification"]["state"] = Value::String("verified".to_owned());
+        measurement_value["dependencies"] = serde_json::json!([{
+            "record_id": "calibration-record",
+            "required_digest": format!(
+                "sha256:{}",
+                canonical_payload_sha256(&calibration).expect("calibration digest")
+            ),
+            "relationship": "uses_input"
+        }]);
+        let provisional =
+            serde_json::to_string(&measurement_value).expect("serialize provisional measurement");
+        let measurement_digest =
+            canonical_payload_sha256(&provisional).expect("measurement payload digest");
+        measurement_value["integrity"]["payload_digest"]["value"] =
+            Value::String(measurement_digest);
+        let measurement =
+            serde_json::to_string(&measurement_value).expect("serialize measurement");
+
+        let child = supported_bundle_record(
+            "supported-design-claim",
+            vec![(
+                "verified-measurement",
+                format!(
+                    "sha256:{}",
+                    canonical_payload_sha256(&measurement).expect("measurement digest")
+                ),
+            )],
+        );
+        let records = vec![
+            ("evidence-record-positive-calibration.json".to_owned(), calibration),
+            ("evidence-record-positive-measurement.json".to_owned(), measurement),
+            ("evidence-record-positive-design.json".to_owned(), child),
+        ];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(!report.all_passed);
+        assert!(report.dependency_issues.iter().any(|issue| {
+            issue.record_id == "verified-measurement"
+                && issue.reason.contains("not 'verified'")
         }));
     }
 
