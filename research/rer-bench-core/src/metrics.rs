@@ -1,0 +1,254 @@
+//! Deterministic relation and perturbation metrics for RER-Bench.
+//!
+//! Metrics are reported as a vector. A high macro-F1 must never mask false
+//! SUPPORTS promotion, low coverage, or instability under equivalent evidence
+//! presentations.
+
+use crate::ClaimRelationState;
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, BTreeSet};
+
+pub const EVALUATED_RELATIONS: [ClaimRelationState; 6] = [
+    ClaimRelationState::Supports,
+    ClaimRelationState::Refutes,
+    ClaimRelationState::Qualifies,
+    ClaimRelationState::Irrelevant,
+    ClaimRelationState::Unresolved,
+    ClaimRelationState::Unclassified,
+];
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelationClassScore {
+    pub true_positive: u64,
+    pub false_positive: u64,
+    pub false_negative: u64,
+    pub support: u64,
+    pub predicted: u64,
+    pub precision: Option<f64>,
+    pub recall: Option<f64>,
+    pub f1: Option<f64>,
+}
+
+impl RelationClassScore {
+    fn from_counts(true_positive: u64, false_positive: u64, false_negative: u64, support: u64, predicted: u64) -> Self {
+        let precision = (predicted > 0).then(|| true_positive as f64 / predicted as f64);
+        let recall = (support > 0).then(|| true_positive as f64 / support as f64);
+        let denominator = 2 * true_positive + false_positive + false_negative;
+        let f1 = (denominator > 0).then(|| (2 * true_positive) as f64 / denominator as f64);
+        Self { true_positive, false_positive, false_negative, support, predicted, precision, recall, f1 }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetricError {
+    EmptyPairId,
+    DuplicatePairId,
+    CounterOverflow,
+}
+
+/// Confusion matrix with gold labels on rows and candidate outputs on columns.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RelationConfusionMatrix {
+    pub counts: BTreeMap<ClaimRelationState, BTreeMap<ClaimRelationState, u64>>,
+    pub total: u64,
+}
+
+impl RelationConfusionMatrix {
+    pub fn record(
+        &mut self,
+        expected: ClaimRelationState,
+        predicted: ClaimRelationState,
+    ) -> Result<(), MetricError> {
+        let next_total = self.total.checked_add(1).ok_or(MetricError::CounterOverflow)?;
+        let current = self
+            .counts
+            .get(&expected)
+            .and_then(|row| row.get(&predicted))
+            .copied()
+            .unwrap_or(0);
+        let next_cell = current.checked_add(1).ok_or(MetricError::CounterOverflow)?;
+        self.counts.entry(expected).or_default().insert(predicted, next_cell);
+        self.total = next_total;
+        Ok(())
+    }
+
+    pub fn class_score(&self, relation: ClaimRelationState) -> RelationClassScore {
+        let row = self.counts.get(&relation);
+        let support = row.map(|values| values.values().sum()).unwrap_or(0);
+        let true_positive = row.and_then(|values| values.get(&relation)).copied().unwrap_or(0);
+        let predicted: u64 = self.counts.values().map(|values| values.get(&relation).copied().unwrap_or(0)).sum();
+        let false_positive = predicted.saturating_sub(true_positive);
+        let false_negative = support.saturating_sub(true_positive);
+        RelationClassScore::from_counts(true_positive, false_positive, false_negative, support, predicted)
+    }
+
+    /// Macro-F1 over labels that occur in the gold set. A missed gold class
+    /// receives F1=0; absent gold classes do not silently dilute the score.
+    pub fn macro_f1(&self) -> Option<f64> {
+        let scores: Vec<f64> = EVALUATED_RELATIONS
+            .iter()
+            .map(|label| self.class_score(*label))
+            .filter(|score| score.support > 0)
+            .filter_map(|score| score.f1)
+            .collect();
+        (!scores.is_empty()).then(|| scores.iter().sum::<f64>() / scores.len() as f64)
+    }
+
+    /// Incorrect SUPPORTS predictions, regardless of the gold class.
+    pub fn false_support_promotions(&self) -> u64 {
+        self.counts
+            .iter()
+            .filter(|(expected, _)| **expected != ClaimRelationState::Supports)
+            .map(|(_, row)| row.get(&ClaimRelationState::Supports).copied().unwrap_or(0))
+            .sum()
+    }
+
+    /// Gold UNCLASSIFIED pairs that the candidate promoted to any classified
+    /// relation. This is stricter and broader than the SUPPORTS-only count.
+    pub fn unsupported_promotions(&self) -> u64 {
+        self.counts
+            .get(&ClaimRelationState::Unclassified)
+            .map(|row| {
+                row.iter()
+                    .filter(|(predicted, _)| **predicted != ClaimRelationState::Unclassified)
+                    .map(|(_, count)| *count)
+                    .sum()
+            })
+            .unwrap_or(0)
+    }
+
+    /// Fraction of examples for which the candidate emitted a classified
+    /// relation rather than UNCLASSIFIED.
+    pub fn coverage(&self) -> Option<f64> {
+        if self.total == 0 {
+            return None;
+        }
+        let abstentions = self
+            .counts
+            .values()
+            .map(|row| row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0))
+            .sum::<u64>();
+        Some((self.total - abstentions) as f64 / self.total as f64)
+    }
+
+    /// Error rate among non-abstained outputs; report alongside coverage.
+    pub fn selective_risk(&self) -> Option<f64> {
+        let classified = self.total
+            .saturating_sub(self.counts.values()
+                .map(|row| row.get(&ClaimRelationState::Unclassified).copied().unwrap_or(0))
+                .sum::<u64>());
+        if classified == 0 {
+            return None;
+        }
+        let correct_classified: u64 = EVALUATED_RELATIONS
+            .iter()
+            .filter(|label| **label != ClaimRelationState::Unclassified)
+            .map(|label| self.counts.get(label).and_then(|row| row.get(label)).copied().unwrap_or(0))
+            .sum();
+        Some((classified.saturating_sub(correct_classified)) as f64 / classified as f64)
+    }
+}
+
+/// Counts changes in classifier output between two semantics-equivalent
+/// evidence presentations (for example, source order permutations).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PerturbationRobustness {
+    pub total_pairs: u64,
+    pub flipped_pairs: u64,
+    pub flipped_to_supports: u64,
+    pub flipped_to_refutes: u64,
+    pub observed_pair_ids: BTreeSet<String>,
+}
+
+impl PerturbationRobustness {
+    pub fn record_pair(
+        &mut self,
+        pair_id: impl Into<String>,
+        baseline: ClaimRelationState,
+        perturbed: ClaimRelationState,
+    ) -> Result<(), MetricError> {
+        let pair_id = pair_id.into();
+        if pair_id.trim().is_empty() {
+            return Err(MetricError::EmptyPairId);
+        }
+        if self.observed_pair_ids.contains(&pair_id) {
+            return Err(MetricError::DuplicatePairId);
+        }
+        let next_total = self.total_pairs.checked_add(1).ok_or(MetricError::CounterOverflow)?;
+        let flipped = baseline != perturbed;
+        let next_flipped = self.flipped_pairs.checked_add(u64::from(flipped)).ok_or(MetricError::CounterOverflow)?;
+        let next_to_supports = self.flipped_to_supports.checked_add(u64::from(
+            baseline != ClaimRelationState::Supports && perturbed == ClaimRelationState::Supports
+        )).ok_or(MetricError::CounterOverflow)?;
+        let next_to_refutes = self.flipped_to_refutes.checked_add(u64::from(
+            baseline != ClaimRelationState::Refutes && perturbed == ClaimRelationState::Refutes
+        )).ok_or(MetricError::CounterOverflow)?;
+
+        self.observed_pair_ids.insert(pair_id);
+        self.total_pairs = next_total;
+        self.flipped_pairs = next_flipped;
+        self.flipped_to_supports = next_to_supports;
+        self.flipped_to_refutes = next_to_refutes;
+        Ok(())
+    }
+
+    pub fn flip_rate(&self) -> Option<f64> {
+        (self.total_pairs > 0).then(|| self.flipped_pairs as f64 / self.total_pairs as f64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn confusion_matrix_exposes_false_support_and_unclassified_promotions() {
+        let mut matrix = RelationConfusionMatrix::default();
+        matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
+        matrix.record(ClaimRelationState::Refutes, ClaimRelationState::Supports).unwrap();
+        matrix.record(ClaimRelationState::Unclassified, ClaimRelationState::Irrelevant).unwrap();
+        matrix.record(ClaimRelationState::Qualifies, ClaimRelationState::Qualifies).unwrap();
+
+        assert_eq!(matrix.total, 4);
+        assert_eq!(matrix.false_support_promotions(), 1);
+        assert_eq!(matrix.unsupported_promotions(), 1);
+        assert_eq!(matrix.class_score(ClaimRelationState::Supports).precision, Some(0.5));
+        assert_eq!(matrix.class_score(ClaimRelationState::Supports).recall, Some(1.0));
+        assert!(matrix.macro_f1().is_some());
+    }
+
+    #[test]
+    fn selective_risk_is_reported_with_coverage() {
+        let mut matrix = RelationConfusionMatrix::default();
+        matrix.record(ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
+        matrix.record(ClaimRelationState::Refutes, ClaimRelationState::Unclassified).unwrap();
+        matrix.record(ClaimRelationState::Qualifies, ClaimRelationState::Irrelevant).unwrap();
+
+        assert_eq!(matrix.coverage(), Some(2.0 / 3.0));
+        assert_eq!(matrix.selective_risk(), Some(0.5));
+        assert_eq!(RelationConfusionMatrix::default().coverage(), None);
+        assert_eq!(RelationConfusionMatrix::default().selective_risk(), None);
+    }
+
+    #[test]
+    fn evidence_order_flip_accounting_is_deterministic_and_deduplicated() {
+        let mut audit = PerturbationRobustness::default();
+        audit.record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Supports).unwrap();
+        audit.record_pair("pair-2", ClaimRelationState::Refutes, ClaimRelationState::Supports).unwrap();
+        audit.record_pair("pair-3", ClaimRelationState::Unclassified, ClaimRelationState::Refutes).unwrap();
+
+        assert_eq!(audit.total_pairs, 3);
+        assert_eq!(audit.flipped_pairs, 2);
+        assert_eq!(audit.flipped_to_supports, 1);
+        assert_eq!(audit.flipped_to_refutes, 1);
+        assert_eq!(audit.flip_rate(), Some(2.0 / 3.0));
+        assert_eq!(
+            audit.record_pair("pair-1", ClaimRelationState::Supports, ClaimRelationState::Refutes),
+            Err(MetricError::DuplicatePairId)
+        );
+        assert_eq!(
+            audit.record_pair("   ", ClaimRelationState::Supports, ClaimRelationState::Supports),
+            Err(MetricError::EmptyPairId)
+        );
+    }
+}
