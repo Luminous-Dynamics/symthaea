@@ -2217,6 +2217,13 @@ mod tests {
             Err(super::types::SourceExtractionValidationError::NormalizedBodyDigestMismatch)
         );
 
+        let mut changed_record_id = source_a.clone();
+        changed_record_id.source_record_id.push_str("-tampered");
+        assert_eq!(
+            changed_record_id.validate_against_receipt(&receipt_a),
+            Err(super::types::SourceExtractionValidationError::SourceRecordIdentityMismatch)
+        );
+
         let mut changed_span = source_a.clone();
         changed_span.claim_spans[0].byte_end += 1;
         assert_eq!(
