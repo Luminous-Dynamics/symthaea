@@ -194,6 +194,7 @@ pub struct BundleReport {
 #[derive(Debug, Clone)]
 struct BundleNode {
     payload_digest: String,
+    record_kind: String,
     verification_state: String,
     claim_status: Option<String>,
     dependencies: Vec<(String, String)>,
@@ -306,6 +307,11 @@ pub fn audit_record_bundle(
                 continue;
             }
         };
+        let record_kind = instance
+            .get("record_kind")
+            .and_then(Value::as_str)
+            .unwrap_or("")
+            .to_owned();
         let verification_state = instance
             .pointer("/verification/state")
             .and_then(Value::as_str)
@@ -334,6 +340,7 @@ pub fn audit_record_bundle(
             record_id,
             BundleNode {
                 payload_digest,
+                record_kind,
                 verification_state,
                 claim_status,
                 dependencies,
@@ -346,7 +353,9 @@ pub fn audit_record_bundle(
     let mut graph = BTreeMap::<String, Vec<String>>::new();
     for (record_id, node) in &nodes {
         graph.entry(record_id.clone()).or_default();
-        if node.claim_status.as_deref() != Some("supported") {
+        let requires_dependencies = node.claim_status.as_deref() == Some("supported")
+            || node.record_kind == "external_approval";
+        if !requires_dependencies {
             continue;
         }
 
@@ -883,6 +892,55 @@ mod tests {
         assert!(!report.all_passed);
         assert!(report.dependency_issues.iter().any(|issue| {
             issue.reason.contains("absent from the supplied bundle")
+        }));
+    }
+
+    #[test]
+    fn bundle_rejects_unverified_dependency() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-positive.json");
+        let raw = fs::read_to_string(path).expect("positive fixture");
+        let mut parent_value: Value = serde_json::from_str(&raw).expect("fixture JSON");
+        parent_value["record_id"] = Value::String("unverified-part-evidence".to_owned());
+        parent_value["assertion"]["status"] = Value::String("incomplete".to_owned());
+        parent_value["verification"]["state"] = Value::String("not_verified".to_owned());
+        let parent = serde_json::to_string(&parent_value).expect("serialize parent");
+        let parent_digest = canonical_payload_sha256(&parent).expect("parent digest");
+        let child = supported_bundle_record(
+            "design-claim-004",
+            vec![("unverified-part-evidence", format!("sha256:{parent_digest}"))],
+        );
+        let records = vec![
+            ("evidence-record-positive-parent.json".to_owned(), parent),
+            ("evidence-record-positive-child.json".to_owned(), child),
+        ];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(!report.all_passed);
+        assert!(report.dependency_issues.iter().any(|issue| {
+            issue.reason.contains("not 'verified'")
+        }));
+    }
+
+    #[test]
+    fn bundle_rejects_cyclic_dependencies() {
+        let validator = compile_schema(&schema_text()).expect("schema compiles");
+        let a = supported_bundle_record(
+            "cycle-a",
+            vec![("cycle-b", format!("sha256:{}", "a".repeat(64)))],
+        );
+        let b = supported_bundle_record(
+            "cycle-b",
+            vec![("cycle-a", format!("sha256:{}", "b".repeat(64)))],
+        );
+        let records = vec![
+            ("evidence-record-positive-a.json".to_owned(), a),
+            ("evidence-record-positive-b.json".to_owned(), b),
+        ];
+        let report = audit_record_bundle(&records, &validator);
+        assert!(!report.all_passed);
+        assert!(report.dependency_issues.iter().any(|issue| {
+            issue.dependency_id == "<cycle>"
         }));
     }
 
