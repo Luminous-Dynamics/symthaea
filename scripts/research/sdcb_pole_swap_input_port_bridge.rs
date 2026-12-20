@@ -16,9 +16,7 @@
 #[path = "sdcb_active_science_v2.rs"]
 mod active;
 
-use active::{
-    CandidateEpisode, EvaluatorSecret, LinearHypothesis, Matrix, Probe, ResourceVector,
-};
+use active::{CandidateEpisode, EvaluatorSecret, LinearHypothesis, Matrix, Probe, ResourceVector};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InjectionPort {
@@ -51,8 +49,7 @@ pub fn pole_swap_port_episode(port: InjectionPort) -> PortEpisode {
         Matrix::new(vec![vec![0.5, 0.0], vec![0.0, 0.25]]).expect("fixed matrix is valid");
     let a_slow_sensor_inlet =
         Matrix::new(vec![vec![0.25, 0.0], vec![0.0, 0.5]]).expect("fixed matrix is valid");
-    let output_sensor =
-        Matrix::new(vec![vec![0.0, 1.0]]).expect("fixed output sensor is valid");
+    let output_sensor = Matrix::new(vec![vec![0.0, 1.0]]).expect("fixed output sensor is valid");
 
     let (a_fast_process, a_slow_process, b_fast_process, b_slow_process, episode_id, probe_id) =
         match port {
@@ -134,12 +131,9 @@ fn probe<'a>(episode: &'a CandidateEpisode, probe_id: &str) -> &'a Probe {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use active::{candidate_set_disposition, CandidateSetDisposition};
+    use active::{CandidateSetDisposition, candidate_set_disposition};
 
-    const TRUE_WORLDS: [&str; 2] = [
-        "physical-fast-sensor-slow",
-        "physical-slow-sensor-fast",
-    ];
+    const TRUE_WORLDS: [&str; 2] = ["physical-fast-sensor-slow", "physical-slow-sensor-fast"];
 
     #[test]
     fn upstream_response_is_invariant_under_pole_swap_for_128_sequences() {
@@ -148,25 +142,15 @@ mod tests {
 
         for seed in 0..128usize {
             let inputs: Vec<f64> = (0..12)
-                .map(|step| {
-                    (((seed * 37 + step * 19 + step * step) % 17) as i32 - 8) as f64 / 8.0
-                })
+                .map(|step| (((seed * 37 + step * 19 + step * step) % 17) as i32 - 8) as f64 / 8.0)
                 .collect();
 
-            let fast = active::predict_trace(
-                &episode.hypotheses[0],
-                &episode.initial_state,
-                0,
-                &inputs,
-            )
-            .unwrap();
-            let swapped = active::predict_trace(
-                &episode.hypotheses[1],
-                &episode.initial_state,
-                0,
-                &inputs,
-            )
-            .unwrap();
+            let fast =
+                active::predict_trace(&episode.hypotheses[0], &episode.initial_state, 0, &inputs)
+                    .unwrap();
+            let swapped =
+                active::predict_trace(&episode.hypotheses[1], &episode.initial_state, 0, &inputs)
+                    .unwrap();
 
             assert_eq!(fast, swapped, "upstream transfer mismatch at seed {seed}");
         }
@@ -178,8 +162,14 @@ mod tests {
         let episode = &port.episode;
         let upstream_probe = probe(episode, "upstream-test-pulse");
 
-        assert_eq!(active::observability_rank(&episode.hypotheses[0], 0).unwrap(), 2);
-        assert_eq!(active::observability_rank(&episode.hypotheses[1], 0).unwrap(), 2);
+        assert_eq!(
+            active::observability_rank(&episode.hypotheses[0], 0).unwrap(),
+            2
+        );
+        assert_eq!(
+            active::observability_rank(&episode.hypotheses[1], 0).unwrap(),
+            2
+        );
         assert_eq!(
             active::minimum_pairwise_margin(episode, upstream_probe).unwrap(),
             -1.0 / 32.0
@@ -257,8 +247,14 @@ mod tests {
         .unwrap();
         assert_eq!(nonzero_process_fast, fast);
         assert_eq!(nonzero_process_slow, slow);
-        assert_eq!(active::observability_rank(&episode.hypotheses[0], 0).unwrap(), 1);
-        assert_eq!(active::observability_rank(&episode.hypotheses[1], 0).unwrap(), 1);
+        assert_eq!(
+            active::observability_rank(&episode.hypotheses[0], 0).unwrap(),
+            1
+        );
+        assert_eq!(
+            active::observability_rank(&episode.hypotheses[1], 0).unwrap(),
+            1
+        );
         assert_eq!(
             active::minimum_pairwise_margin(episode, inlet_probe).unwrap(),
             7.0 / 32.0
