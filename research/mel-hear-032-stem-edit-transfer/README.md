@@ -45,3 +45,8 @@ This v0 is a deterministic synthetic contract fixture. The parent `estimated_ste
 ## Evidence boundaries
 
 The contract verifies complete role inventory, source/output-set lineage, exact separator producer/configuration/prompt identities, edit intent, target-event support, protected-stem byte preservation and deterministic remix reconstruction. Those are integrity/known-answer properties of the synthetic fixture. They do not authenticate external separator execution, prove the underlying recording/license rights, or establish that a real listener perceives the requested edit. Those require independently verified execution receipts, #12971 calibrated acoustic observations, #12981 evidence-bundle verification and human acceptance.
+
+
+## Current exact-head qualification history
+
+The first ready-for-review run found and exposed a target-case initialization defect in event-support validation. That defect is fixed in the current validator. The dedicated exact-head job must complete again on the fixed head before this slice is considered qualified.
