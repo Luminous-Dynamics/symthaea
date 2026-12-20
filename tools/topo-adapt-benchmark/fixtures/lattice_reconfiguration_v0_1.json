@@ -1,0 +1,48 @@
+{
+  "schema_version": "topo_adapt_lattice_reconfiguration_v0_1",
+  "model_binding": {
+    "schema_version": "topo_adapt_kcrv_three_agent_multi_observation_v0_1",
+    "model_sha256": "b79679540bb760da6c3f5f38a7977285e1e3e8184e6d5d2475f93d269329e45c"
+  },
+  "protocol": {
+    "epoch": 1,
+    "max_events_per_transaction": 10000,
+    "acknowledgement_policy": "all_participants_exact_projection",
+    "restart_fallback": {
+      "NARROW": "edge_source_projection",
+      "EXPAND": "edge_intersection_bridge"
+    }
+  },
+  "expected": {
+    "safe_mode_count": 19,
+    "ordered_mode_pairs": 342,
+    "completed_transactions": 342,
+    "route_edge_histogram": {
+      "1": 138,
+      "2": 180,
+      "3": 24
+    },
+    "max_route_edges": 3,
+    "install_events": 1076,
+    "acknowledgement_events": 2248,
+    "control_messages": 3324,
+    "maximum_events_per_route": 22,
+    "event_prefixes_checked": 4008,
+    "unsafe_prefixes": 0,
+    "ack_loss_trials": 2248,
+    "ack_loss_recovered": 2248,
+    "restart_trials": 9972,
+    "restart_recovered": 9972,
+    "naive_agent_order_schedule_count": 2052,
+    "naive_agent_order_safe_schedule_count": 1668,
+    "naive_agent_order_unsafe_schedule_count": 384,
+    "naive_pairs_with_unsafe_agent_order": 144,
+    "naive_pairs_safe_under_all_agent_orders": 198,
+    "naive_pairs_unsafe_under_all_agent_orders": 0,
+    "naive_unsafe_order_histogram_by_pair": {
+      "0": 198,
+      "2": 48,
+      "3": 96
+    }
+  }
+}
