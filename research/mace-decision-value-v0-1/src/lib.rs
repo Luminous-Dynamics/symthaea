@@ -1063,6 +1063,37 @@ mod tests {
     }
 
     #[test]
+    fn independent_expected_means_match_all_six_arms() {
+        #[derive(Deserialize)]
+        struct ExpectedDoc {
+            expected: Vec<ExpectedArm>,
+        }
+        #[derive(Deserialize)]
+        struct ExpectedArm {
+            arm: DecisionArmV1,
+            decision_regret_micros: f64,
+            decision_value_added_micros: f64,
+            all_in_cost_micros: f64,
+        }
+
+        let expected: ExpectedDoc = serde_json::from_str(include_str!(
+            "../fixtures/expected-arm-outcomes-v1.json"
+        ))
+        .unwrap();
+        let report = analyze_decision_value_v1(&config(), &observations(4)).unwrap();
+        assert_eq!(expected.expected.len(), ARMS.len());
+
+        for expected_arm in expected.expected {
+            let actual = report.arm_reports.iter()
+                .find(|row| row.arm == expected_arm.arm)
+                .unwrap();
+            assert_eq!(actual.mean_decision_regret_micros.mean, expected_arm.decision_regret_micros);
+            assert_eq!(actual.mean_decision_value_added_micros.mean, expected_arm.decision_value_added_micros);
+            assert_eq!(actual.mean_all_in_cost_micros.mean, expected_arm.all_in_cost_micros);
+        }
+    }
+
+    #[test]
     fn seeds_are_nested_and_do_not_inflate_cluster_count() {
         let report = analyze_decision_value_v1(&config(), &observations(3)).unwrap();
         assert_eq!(report.independent_task_clusters, 3);
