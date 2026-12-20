@@ -79,6 +79,7 @@ def classify_panel(panel):
     session_works = {}
     session_cells = {}
     ensemble_members = {}
+    ensemble_works = {}
     work_ids = set()
     performer_ids = set()
     session_ids = set()
@@ -134,6 +135,7 @@ def classify_panel(panel):
 
         if ensemble_id is not None:
             ensemble_members.setdefault((work_id, ensemble_id), set()).update(performers)
+            ensemble_works.setdefault(ensemble_id, set()).add(work_id)
 
     if problems:
         return _insufficient(sorted(set(problems)))
@@ -159,14 +161,26 @@ def classify_panel(panel):
         session_crossed = any(
             len(works) > 1 for works in session_works.values()
         )
-        if performer_crossed and session_crossed:
-            design = "CrossedWorkPerformerAndSession"
+        ensemble_crossed = any(
+            len(works) > 1 for works in ensemble_works.values()
+        )
+        crossed_axes = [
+            axis for axis, present in (
+                ("performer", performer_crossed),
+                ("session", session_crossed),
+                ("ensemble", ensemble_crossed),
+            ) if present
+        ]
+        if len(crossed_axes) > 1:
+            design = "CrossedAdditionalAxes"
             reasons = [
-                "at least one performer locator appears in multiple source works",
-                "at least one session locator spans multiple source works",
-                "the declared panel has more than two shared dependence axes",
+                f"shared dependence axis detected: {axis}"
+                for axis in crossed_axes
             ]
-            profile = "descriptive-only pending an explicit work-performer-session multiway profile"
+            reasons.append(
+                "a two-way work-performer profile does not account for all shared axes"
+            )
+            profile = "descriptive-only pending an explicit multiway dependence profile"
         elif performer_crossed:
             design = "CrossedWorkPerformer"
             reasons = [
@@ -181,6 +195,13 @@ def classify_panel(panel):
                 "a work-performer two-way profile does not account for the additional shared session axis",
             ]
             profile = "descriptive-only pending an explicit multiway work-performer-session design"
+        elif ensemble_crossed:
+            design = "CrossedEnsembleAxis"
+            reasons = [
+                "at least one ensemble locator appears in multiple source works",
+                "a work-performer profile does not account for the shared ensemble axis",
+            ]
+            profile = "descriptive-only pending an explicit work-performer-ensemble estimand"
         else:
             repeated_nested_sessions = False
             for session, cells in session_cells.items():
