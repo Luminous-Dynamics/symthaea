@@ -34,6 +34,21 @@ cargo test --locked --manifest-path research/rer-bench-core/Cargo.toml --all-tar
 cargo clippy --locked --manifest-path research/rer-bench-core/Cargo.toml --all-targets -- -D warnings
 ```
 
+## Versioned run input and local scorer
+
+- Input contract: `schemas/rer-bench-run-v0.1.schema.json`.
+- Rust runtime validation additionally recomputes the dataset-manifest and budget-profile SHA-256 commitments, checks that the manifest task IDs match the run task IDs, rejects duplicate/out-of-dataset observations, and rejects unrecognized JSON fields.
+- Candidate runs identify the agent/model/harness versions and the full resource-budget profile. The profile hash is computed over compact JSON serialization of the profile object.
+- Every scored observation references a task in the frozen dataset manifest. A run may include any subset of tracks, but at least one track must be present.
+- The CLI reads local JSON only; it does not execute an agent or access the network.
+
+Example:
+
+```sh
+cargo run --locked --manifest-path research/rer-bench-core/Cargo.toml --bin score -- run-input.json > score-artifact.json
+```
+
+The score artifact contains the exact input SHA-256, a report SHA-256 over compact serialized report bytes, the declared candidate/model/harness/budget identity and per-track metrics. This is a deterministic scoring receipt, not an external benchmark certification.
 The nested Cargo workspace fence is deliberate: this crate must not inherit the monorepo's large root workspace or its package-discovery rules.
 
 ## Qualification boundary
