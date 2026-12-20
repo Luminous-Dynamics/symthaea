@@ -1,7 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/research/rer-bench-kernel-v0-1/research/rer-bench-core/schemas/rer-bench-run-v0.1.schema.json",
-  "title": "RER-Bench Run Input v0.1",
+  "title": "DEPRECATED — RER-Bench Run Input v0.1 (gold annotations were candidate-controlled)",
+  "description": "Deprecated and rejected by the current Rust runtime. Use rer-bench-run-v0.2.schema.json, which moves all gold labels and expected impact sets into the externally pinned dataset manifest."
   "type": "object",
   "additionalProperties": false,
   "required": [
