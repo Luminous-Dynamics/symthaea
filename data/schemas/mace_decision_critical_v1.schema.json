@@ -453,10 +453,10 @@
           "$ref": "#/$defs/digest"
         },
         "inference_unit": {
-          "const": "independent_task_cluster_with_pair_and_seed_nested"
+          "const": "independent_task_family_then_root_with_pair_seed_nested"
         },
         "bootstrap_method": {
-          "const": "paired_task_cluster_percentile_bootstrap_v1"
+          "const": "paired_task_family_then_root_percentile_bootstrap_v1"
         },
         "bootstrap_seed": {
           "type": "integer",
