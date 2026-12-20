@@ -612,7 +612,7 @@ mod tests {
     fn event_sequence_and_record_identity_are_exact() {
         let bad_sequence = event(1, 1_u128 << 63, 0);
         assert_eq!(
-            build_predictable_audit_receipt(&[bad_sequence.clone()], &design()).unwrap_err(),
+            build_predictable_audit_receipt(std::slice::from_ref(&bad_sequence), &design()).unwrap_err(),
             PredictableAuditError::NonSequentialIndex {
                 expected: 0,
                 actual: 1,
