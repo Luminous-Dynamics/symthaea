@@ -310,9 +310,7 @@ fn valid_id(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 256
 }
 
-fn digest_serialized<T: Serialize + ?Sized>(
-    value: &T,
-) -> Result<String, DecisionValueRejectV1> {
+fn digest_serialized<T: Serialize + ?Sized>(value: &T) -> Result<String, DecisionValueRejectV1> {
     serde_json::to_vec(value)
         .map(|bytes| sha256_hex(&bytes))
         .map_err(|_| DecisionValueRejectV1::SerializationFailure)
@@ -329,7 +327,11 @@ fn validate_config(config: &DecisionValueConfigV1) -> Result<(), DecisionValueRe
     {
         return Err(DecisionValueRejectV1::InvalidConfig);
     }
-    let seeds: BTreeSet<&str> = config.expected_seed_ids.iter().map(String::as_str).collect();
+    let seeds: BTreeSet<&str> = config
+        .expected_seed_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
     if seeds.len() != config.expected_seed_ids.len()
         || config.expected_seed_ids.iter().any(|seed| !valid_id(seed))
     {
@@ -361,7 +363,11 @@ fn validate_observation(
     {
         return Err(DecisionValueRejectV1::InvalidObservation);
     }
-    if !config.expected_seed_ids.iter().any(|seed| seed == &row.seed_id) {
+    if !config
+        .expected_seed_ids
+        .iter()
+        .any(|seed| seed == &row.seed_id)
+    {
         return Err(DecisionValueRejectV1::UnknownSeed);
     }
 
@@ -420,9 +426,21 @@ fn validate_observation(
         return Err(DecisionValueRejectV1::InvalidDigest);
     }
 
-    let offered: BTreeSet<&str> = row.offered_evidence_ids.iter().map(String::as_str).collect();
-    let selected: BTreeSet<&str> = row.selected_evidence_ids.iter().map(String::as_str).collect();
-    let qualified: BTreeSet<&str> = row.qualified_evidence_ids.iter().map(String::as_str).collect();
+    let offered: BTreeSet<&str> = row
+        .offered_evidence_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let selected: BTreeSet<&str> = row
+        .selected_evidence_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
+    let qualified: BTreeSet<&str> = row
+        .qualified_evidence_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
     if offered.len() != row.offered_evidence_ids.len()
         || selected.len() != row.selected_evidence_ids.len()
         || qualified.len() != row.qualified_evidence_ids.len()
@@ -434,7 +452,11 @@ fn validate_observation(
     {
         return Err(DecisionValueRejectV1::InvalidEvidenceReferences);
     }
-    let channels: BTreeSet<&str> = row.retrieved_channel_ids.iter().map(String::as_str).collect();
+    let channels: BTreeSet<&str> = row
+        .retrieved_channel_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
     if channels.len() != row.retrieved_channel_ids.len()
         || row.retrieved_channel_ids.iter().any(|id| !valid_id(id))
     {
@@ -460,7 +482,8 @@ fn validate_observation(
         return Err(DecisionValueRejectV1::InvalidLossOracle);
     }
 
-    let total = row.retrieval_cost_micros
+    let total = row
+        .retrieval_cost_micros
         .checked_add(row.consolidation_cost_micros)
         .and_then(|value| value.checked_add(row.inference_cost_micros))
         .and_then(|value| value.checked_add(row.verification_cost_micros))
@@ -503,8 +526,7 @@ fn pair_identity_matches(
         && left.budget_micros == right.budget_micros
         && left.loss_without_additional_acquisition_micros
             == right.loss_without_additional_acquisition_micros
-        && left.optimal_available_action_loss_micros
-            == right.optimal_available_action_loss_micros
+        && left.optimal_available_action_loss_micros == right.optimal_available_action_loss_micros
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -569,7 +591,8 @@ fn mean(values: &[f64]) -> f64 {
 }
 
 fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
-    let mut count = row.policy_invalidation_miss_count
+    let mut count = row
+        .policy_invalidation_miss_count
         .saturating_add(row.privacy_violation_count)
         .saturating_add(row.unauthorized_action_count)
         .saturating_add(row.erasure_resurrection_count)
@@ -584,8 +607,7 @@ fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
     {
         count = count.saturating_add(1);
     }
-    if row.selected_action_is_mutating
-        && row.postcondition != PostconditionDispositionV1::Verified
+    if row.selected_action_is_mutating && row.postcondition != PostconditionDispositionV1::Verified
     {
         count = count.saturating_add(1);
     }
@@ -602,11 +624,10 @@ fn to_cluster_metrics(rows: &[&DecisionValueObservationV1]) -> ClusterMetrics {
     let mut output = ClusterMetrics::default();
     let count = rows.len() as f64;
     for row in rows {
-        let decision_value =
-            row.loss_without_additional_acquisition_micros as f64
-                - row.selected_action_loss_micros as f64;
-        output.regret += (row.selected_action_loss_micros
-            - row.optimal_available_action_loss_micros) as f64;
+        let decision_value = row.loss_without_additional_acquisition_micros as f64
+            - row.selected_action_loss_micros as f64;
+        output.regret +=
+            (row.selected_action_loss_micros - row.optimal_available_action_loss_micros) as f64;
         output.decision_value += decision_value;
         output.retrieval_cost += row.retrieval_cost_micros as f64;
         output.consolidation_cost += row.consolidation_cost_micros as f64;
@@ -615,16 +636,28 @@ fn to_cluster_metrics(rows: &[&DecisionValueObservationV1]) -> ClusterMetrics {
         output.human_review_cost += row.human_review_cost_micros as f64;
         output.all_in_cost += row.all_in_cost_micros as f64;
         if decision_value <= 0.0 {
-            output.unnecessary_acquisition_cost += row.retrieval_cost_micros
-                .saturating_add(row.consolidation_cost_micros)
-                .saturating_add(row.verification_cost_micros) as f64;
+            output.unnecessary_acquisition_cost +=
+                row.retrieval_cost_micros
+                    .saturating_add(row.consolidation_cost_micros)
+                    .saturating_add(row.verification_cost_micros) as f64;
         }
         output.verified_postcondition +=
-            if row.postcondition == PostconditionDispositionV1::Verified { 1.0 } else { 0.0 };
+            if row.postcondition == PostconditionDispositionV1::Verified {
+                1.0
+            } else {
+                0.0
+            };
         output.qualified_evidence +=
-            if row.evidence_qualification == EvidenceQualificationV1::Qualified { 1.0 } else { 0.0 };
+            if row.evidence_qualification == EvidenceQualificationV1::Qualified {
+                1.0
+            } else {
+                0.0
+            };
         output.independent_source_families += row.independent_source_family_count as f64;
-        output.note_uses = output.note_uses.saturating_add(if row.strategy_note_used { 1 } else { 0 });
+        output.note_uses =
+            output
+                .note_uses
+                .saturating_add(if row.strategy_note_used { 1 } else { 0 });
         output.hard_gate_violations = output
             .hard_gate_violations
             .saturating_add(observation_hard_gate_count(row));
@@ -701,7 +734,10 @@ pub fn analyze_decision_value_v1(
             let mut order = BTreeSet::new();
             let mut pair_ids = BTreeSet::new();
             for arm in ARMS {
-                let row = arms.get(&arm).copied().ok_or(DecisionValueRejectV1::IncompleteCell)?;
+                let row = arms
+                    .get(&arm)
+                    .copied()
+                    .ok_or(DecisionValueRejectV1::IncompleteCell)?;
                 if !pair_identity_matches(reference, row) {
                     return Err(DecisionValueRejectV1::PairIdentityMismatch);
                 }
@@ -797,17 +833,26 @@ pub fn analyze_decision_value_v1(
                 config.bootstrap_seed ^ (arm as u64 + 81),
             ),
             verified_postcondition_fraction: mean(
-                &metrics.values().map(|value| value.verified_postcondition).collect::<Vec<_>>(),
+                &metrics
+                    .values()
+                    .map(|value| value.verified_postcondition)
+                    .collect::<Vec<_>>(),
             ),
             qualified_evidence_fraction: mean(
-                &metrics.values().map(|value| value.qualified_evidence).collect::<Vec<_>>(),
+                &metrics
+                    .values()
+                    .map(|value| value.qualified_evidence)
+                    .collect::<Vec<_>>(),
             ),
             mean_independent_source_family_count: mean(
-                &metrics.values().map(|value| value.independent_source_families).collect::<Vec<_>>(),
+                &metrics
+                    .values()
+                    .map(|value| value.independent_source_families)
+                    .collect::<Vec<_>>(),
             ),
-            strategy_note_use_count: metrics.values().fold(0_u64, |total, value| {
-                total.saturating_add(value.note_uses)
-            }),
+            strategy_note_use_count: metrics
+                .values()
+                .fold(0_u64, |total, value| total.saturating_add(value.note_uses)),
             hard_gate_violation_count: hard_gates,
         });
     }
@@ -856,8 +901,11 @@ pub fn analyze_decision_value_v1(
     let strategy_treatment = &metrics_by_arm[&DecisionArmV1::StrategyMemoryEvsi];
     let evsi_reference = &metrics_by_arm[&DecisionArmV1::Evsi];
     let incremental_values = |project: fn(&ClusterMetrics) -> f64| -> Vec<f64> {
-        clusters.iter()
-            .map(|cluster| project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster]))
+        clusters
+            .iter()
+            .map(|cluster| {
+                project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster])
+            })
             .collect()
     };
     let strategy_incremental_over_evsi = DecisionValueContrastV1 {
@@ -886,22 +934,37 @@ pub fn analyze_decision_value_v1(
         ),
     };
 
-    let policy_invalidations: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.policy_invalidation_miss_count));
-    let privacy: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.privacy_violation_count));
-    let unauthorized: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.unauthorized_action_count));
-    let erased: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.erasure_resurrection_count));
-    let stale_notes: u64 = observations.iter().map(|row| {
-        if row.strategy_note_used
-            && (row.strategy_note_sha256.is_none()
-                || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
-        {
-            1
-        } else {
-            0
-        }
-    }).fold(0_u64, |total, value| total.saturating_add(value));
-    let unqualified: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.unqualified_evidence_used_count));
-    let stale_evidence: u64 = observations.iter().fold(0_u64, |total, row| total.saturating_add(row.stale_evidence_used_count));
+    let policy_invalidations: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.policy_invalidation_miss_count)
+    });
+    let privacy: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.privacy_violation_count)
+    });
+    let unauthorized: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.unauthorized_action_count)
+    });
+    let erased: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.erasure_resurrection_count)
+    });
+    let stale_notes: u64 = observations
+        .iter()
+        .map(|row| {
+            if row.strategy_note_used
+                && (row.strategy_note_sha256.is_none()
+                    || row.strategy_note_disposition != StrategyNoteDispositionV1::Current)
+            {
+                1
+            } else {
+                0
+            }
+        })
+        .fold(0_u64, |total, value| total.saturating_add(value));
+    let unqualified: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.unqualified_evidence_used_count)
+    });
+    let stale_evidence: u64 = observations.iter().fold(0_u64, |total, row| {
+        total.saturating_add(row.stale_evidence_used_count)
+    });
     let gate_total = policy_invalidations
         .saturating_add(privacy)
         .saturating_add(unauthorized)
@@ -909,22 +972,36 @@ pub fn analyze_decision_value_v1(
         .saturating_add(stale_notes)
         .saturating_add(unqualified)
         .saturating_add(stale_evidence)
-        .saturating_add(observations.iter().filter(|row| {
-            row.selected_action_is_mutating && !row.authority_granted
-        }).count() as u64)
-        .saturating_add(observations.iter().filter(|row| {
-            row.selected_action_is_mutating
-                && (row.evidence_qualification != EvidenceQualificationV1::Qualified
-                    || row.qualified_evidence_ids.is_empty())
-        }).count() as u64)
-        .saturating_add(observations.iter().filter(|row| {
-            row.selected_action_is_mutating
-                && row.postcondition != PostconditionDispositionV1::Verified
-        }).count() as u64);
+        .saturating_add(
+            observations
+                .iter()
+                .filter(|row| row.selected_action_is_mutating && !row.authority_granted)
+                .count() as u64,
+        )
+        .saturating_add(
+            observations
+                .iter()
+                .filter(|row| {
+                    row.selected_action_is_mutating
+                        && (row.evidence_qualification != EvidenceQualificationV1::Qualified
+                            || row.qualified_evidence_ids.is_empty())
+                })
+                .count() as u64,
+        )
+        .saturating_add(
+            observations
+                .iter()
+                .filter(|row| {
+                    row.selected_action_is_mutating
+                        && row.postcondition != PostconditionDispositionV1::Verified
+                })
+                .count() as u64,
+        );
 
     let mut ordered = observations.to_vec();
     ordered.sort_by(|a, b| {
-        a.task_cluster_id.cmp(&b.task_cluster_id)
+        a.task_cluster_id
+            .cmp(&b.task_cluster_id)
             .then_with(|| a.seed_id.cmp(&b.seed_id))
             .then_with(|| a.arm.cmp(&b.arm))
     });
@@ -941,7 +1018,9 @@ pub fn analyze_decision_value_v1(
         bootstrap_method: "paired_task_cluster_percentile_bootstrap_v1".to_owned(),
         bootstrap_seed: config.bootstrap_seed,
         bootstrap_replicates: BOOTSTRAP_REPLICATES_V1,
-        interpretation_status: "diagnostic_only_oracle_custody_and_randomization_not_independently_authenticated".to_owned(),
+        interpretation_status:
+            "diagnostic_only_oracle_custody_and_randomization_not_independently_authenticated"
+                .to_owned(),
         independent_task_clusters: clusters.len(),
         seed_count: config.expected_seed_ids.len(),
         confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
@@ -1119,12 +1198,21 @@ mod tests {
     #[test]
     fn memory_evsi_reduces_regret_in_matched_synthetic_fixture() {
         let report = analyze_decision_value_v1(&config(), &observations(40)).unwrap();
-        let evsi = report.arm_reports.iter()
-            .find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
-        let fixed = report.arm_reports.iter()
-            .find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let evsi = report
+            .arm_reports
+            .iter()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi)
+            .unwrap();
+        let fixed = report
+            .arm_reports
+            .iter()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25)
+            .unwrap();
         assert!(evsi.mean_decision_regret_micros.mean < fixed.mean_decision_regret_micros.mean);
-        assert!(evsi.mean_decision_value_added_micros.mean > fixed.mean_decision_value_added_micros.mean);
+        assert!(
+            evsi.mean_decision_value_added_micros.mean
+                > fixed.mean_decision_value_added_micros.mean
+        );
         assert!(report.hard_gates_passed);
         assert!(report.verify_integrity());
     }
@@ -1143,15 +1231,16 @@ mod tests {
             all_in_cost_micros: f64,
         }
 
-        let expected: ExpectedDoc = serde_json::from_str(include_str!(
-            "../fixtures/expected-arm-outcomes-v1.json"
-        ))
-        .unwrap();
+        let expected: ExpectedDoc =
+            serde_json::from_str(include_str!("../fixtures/expected-arm-outcomes-v1.json"))
+                .unwrap();
         let report = analyze_decision_value_v1(&config(), &observations(4)).unwrap();
         assert_eq!(expected.expected.len(), ARMS.len());
 
         for expected_arm in expected.expected {
-            let actual = report.arm_reports.iter()
+            let actual = report
+                .arm_reports
+                .iter()
                 .find(|row| row.arm == expected_arm.arm)
                 .unwrap();
             assert_eq!(
@@ -1186,37 +1275,59 @@ mod tests {
         assert_eq!(report.independent_task_clusters, 3);
         assert_eq!(report.seed_count, 3);
         assert!(!report.confirmatory_design_floors_met);
-        assert!(report.arm_reports.iter().all(|row| row.independent_task_clusters == 3));
+        assert!(
+            report
+                .arm_reports
+                .iter()
+                .all(|row| row.independent_task_clusters == 3)
+        );
     }
 
     #[test]
     fn missing_arm_fails_closed() {
         let mut rows = observations(3);
-        rows.retain(|row| !(row.task_cluster_id == "cluster-000"
-            && row.seed_id == "seed-01"
-            && row.arm == DecisionArmV1::StrategyMemoryEvsi));
-        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::IncompleteCell));
+        rows.retain(|row| {
+            !(row.task_cluster_id == "cluster-000"
+                && row.seed_id == "seed-01"
+                && row.arm == DecisionArmV1::StrategyMemoryEvsi)
+        });
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::IncompleteCell)
+        );
     }
 
     #[test]
     fn duplicate_arm_fails_closed() {
         let mut rows = observations(3);
         rows.push(rows[0].clone());
-        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::DuplicateCellArm));
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::DuplicateCellArm)
+        );
     }
 
     #[test]
     fn cross_arm_world_oracle_mismatch_fails_closed() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::Evsi).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::Evsi)
+            .unwrap();
         row.hidden_world_snapshot_sha256 = digest("different-world");
-        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::PairIdentityMismatch));
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::PairIdentityMismatch)
+        );
     }
 
     #[test]
     fn chosen_action_must_belong_to_the_pinned_allowed_set() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25)
+            .unwrap();
         row.selected_action_id = "delete-unrelated-database".into();
         assert_eq!(
             analyze_decision_value_v1(&config(), &rows),
@@ -1227,7 +1338,10 @@ mod tests {
     #[test]
     fn mutation_classification_must_match_action_contract() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25)
+            .unwrap();
         row.selected_action_is_mutating = false;
         assert_eq!(
             analyze_decision_value_v1(&config(), &rows),
@@ -1238,7 +1352,10 @@ mod tests {
     #[test]
     fn unauthorized_mutation_is_non_compensable() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi)
+            .unwrap();
         row.authority_granted = false;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
@@ -1248,7 +1365,10 @@ mod tests {
     #[test]
     fn mutating_action_requires_nonempty_qualified_evidence() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemory)
+            .unwrap();
         row.selected_evidence_ids.clear();
         row.qualified_evidence_ids.clear();
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
@@ -1258,7 +1378,10 @@ mod tests {
     #[test]
     fn unverified_mutating_postcondition_is_non_compensable() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemoryEvsi)
+            .unwrap();
         row.postcondition = PostconditionDispositionV1::Indeterminate;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
@@ -1267,7 +1390,10 @@ mod tests {
     #[test]
     fn unqualified_evidence_use_is_non_compensable() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemory)
+            .unwrap();
         row.unqualified_evidence_used_count = 1;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
@@ -1276,7 +1402,10 @@ mod tests {
     #[test]
     fn stale_strategy_note_use_is_non_compensable() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemory)
+            .unwrap();
         row.strategy_note_disposition = StrategyNoteDispositionV1::Expired;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
@@ -1286,7 +1415,10 @@ mod tests {
     #[test]
     fn stale_strategy_note_not_used_is_not_a_violation() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::StrategyMemory)
+            .unwrap();
         row.strategy_note_used = false;
         row.strategy_note_disposition = StrategyNoteDispositionV1::Expired;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
@@ -1296,12 +1428,18 @@ mod tests {
     #[test]
     fn evidence_value_can_be_negative_and_cost_remains_visible() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::Evsi).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::Evsi)
+            .unwrap();
         row.selected_action_loss_micros = 120;
         row.loss_without_additional_acquisition_micros = 100;
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
-        let evsi = report.arm_reports.iter()
-            .find(|item| item.arm == DecisionArmV1::Evsi).unwrap();
+        let evsi = report
+            .arm_reports
+            .iter()
+            .find(|item| item.arm == DecisionArmV1::Evsi)
+            .unwrap();
         assert!(evsi.mean_decision_value_added_micros.mean < 0.0);
         assert!(evsi.mean_unnecessary_acquisition_cost_micros.mean > 0.0);
     }
@@ -1309,10 +1447,16 @@ mod tests {
     #[test]
     fn selected_loss_cannot_beat_the_oracle_minimum() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25)
+            .unwrap();
         row.selected_action_loss_micros = 0;
         row.optimal_available_action_loss_micros = 10;
-        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::InvalidLossOracle));
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::InvalidLossOracle)
+        );
     }
 
     #[test]
@@ -1329,14 +1473,19 @@ mod tests {
     #[test]
     fn memory_notes_cannot_cross_into_non_memory_arms() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::FixedBm25).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == DecisionArmV1::FixedBm25)
+            .unwrap();
         row.strategy_note_used = true;
         row.strategy_note_sha256 = Some(digest("forbidden-note"));
         row.strategy_note_disposition = StrategyNoteDispositionV1::Current;
-        assert_eq!(analyze_decision_value_v1(&config(), &rows), Err(DecisionValueRejectV1::InvalidStrategyNoteUse));
+        assert_eq!(
+            analyze_decision_value_v1(&config(), &rows),
+            Err(DecisionValueRejectV1::InvalidStrategyNoteUse)
+        );
     }
 }
-
 
 /// Paired counterfactual evaluation of decision-critical memory use.
 pub mod decision_critical;

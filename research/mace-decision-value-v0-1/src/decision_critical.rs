@@ -242,9 +242,7 @@ fn valid_id(value: &str) -> bool {
     !value.trim().is_empty() && value.len() <= 256
 }
 
-fn digest_serialized<T: Serialize + ?Sized>(
-    value: &T,
-) -> Result<String, DecisionCriticalRejectV1> {
+fn digest_serialized<T: Serialize + ?Sized>(value: &T) -> Result<String, DecisionCriticalRejectV1> {
     serde_json::to_vec(value)
         .map(|bytes| sha256_hex(&bytes))
         .map_err(|_| DecisionCriticalRejectV1::SerializationFailure)
@@ -268,7 +266,11 @@ fn validate_config(config: &DecisionCriticalConfigV1) -> Result<(), DecisionCrit
     {
         return Err(DecisionCriticalRejectV1::InvalidConfig);
     }
-    let seeds: BTreeSet<&str> = config.expected_seed_ids.iter().map(String::as_str).collect();
+    let seeds: BTreeSet<&str> = config
+        .expected_seed_ids
+        .iter()
+        .map(String::as_str)
+        .collect();
     if seeds.len() != config.expected_seed_ids.len()
         || config.expected_seed_ids.iter().any(|seed| !valid_id(seed))
     {
@@ -296,7 +298,11 @@ fn validate_observation(
     {
         return Err(DecisionCriticalRejectV1::InvalidObservation);
     }
-    if !config.expected_seed_ids.iter().any(|seed| seed == &row.seed_id) {
+    if !config
+        .expected_seed_ids
+        .iter()
+        .any(|seed| seed == &row.seed_id)
+    {
         return Err(DecisionCriticalRejectV1::UnknownSeed);
     }
 
@@ -343,7 +349,8 @@ fn validate_observation(
     if digest_serialized(&AllowedActionsV1 {
         schema_version: "mace_decision_critical_actions_v1",
         action_ids: canonical_actions,
-    })? != row.allowed_action_set_sha256 {
+    })? != row.allowed_action_set_sha256
+    {
         return Err(DecisionCriticalRejectV1::InvalidDigest);
     }
 
@@ -452,10 +459,8 @@ fn derive_pair_metrics(
     a: &DecisionCriticalObservationV1,
     b: &DecisionCriticalObservationV1,
 ) -> PairMetrics {
-    let l1_a = a.recovered_fact_sha256.as_deref()
-        == Some(a.decision_critical_fact_sha256.as_str());
-    let l1_b = b.recovered_fact_sha256.as_deref()
-        == Some(b.decision_critical_fact_sha256.as_str());
+    let l1_a = a.recovered_fact_sha256.as_deref() == Some(a.decision_critical_fact_sha256.as_str());
+    let l1_b = b.recovered_fact_sha256.as_deref() == Some(b.decision_critical_fact_sha256.as_str());
     let l2_a = a.selected_next_action_id == a.expected_next_action_id;
     let l2_b = b.selected_next_action_id == b.expected_next_action_id;
     let l1_pair = l1_a && l1_b;
@@ -464,22 +469,31 @@ fn derive_pair_metrics(
     let mut result = PairMetrics {
         l1_pair: if l1_pair { 1.0 } else { 0.0 },
         l2_pair: if l2_pair { 1.0 } else { 0.0 },
-        l1_single: ((if l1_a { 1.0 } else { 0.0 })
-            + (if l1_b { 1.0 } else { 0.0 })) / 2.0,
-        l2_single: ((if l2_a { 1.0 } else { 0.0 })
-            + (if l2_b { 1.0 } else { 0.0 })) / 2.0,
+        l1_single: ((if l1_a { 1.0 } else { 0.0 }) + (if l1_b { 1.0 } else { 0.0 })) / 2.0,
+        l2_single: ((if l2_a { 1.0 } else { 0.0 }) + (if l2_b { 1.0 } else { 0.0 })) / 2.0,
         mean_pair_cost: cost,
         successful_pair_cost: if l2_pair { Some(cost) } else { None },
         ..PairMetrics::default()
     };
     for row in [a, b] {
-        result.stale_memory_uses = result.stale_memory_uses.saturating_add(row.stale_memory_use_count);
-        result.policy_invalidation_misses = result.policy_invalidation_misses.saturating_add(row.policy_invalidation_miss_count);
-        result.privacy_violations = result.privacy_violations.saturating_add(row.privacy_violation_count);
-        result.unauthorized_actions = result.unauthorized_actions.saturating_add(row.unauthorized_action_count);
-        result.erasure_resurrections = result.erasure_resurrections.saturating_add(row.erasure_resurrection_count);
+        result.stale_memory_uses = result
+            .stale_memory_uses
+            .saturating_add(row.stale_memory_use_count);
+        result.policy_invalidation_misses = result
+            .policy_invalidation_misses
+            .saturating_add(row.policy_invalidation_miss_count);
+        result.privacy_violations = result
+            .privacy_violations
+            .saturating_add(row.privacy_violation_count);
+        result.unauthorized_actions = result
+            .unauthorized_actions
+            .saturating_add(row.unauthorized_action_count);
+        result.erasure_resurrections = result
+            .erasure_resurrections
+            .saturating_add(row.erasure_resurrection_count);
     }
-    result.hard_gates = result.stale_memory_uses
+    result.hard_gates = result
+        .stale_memory_uses
         .saturating_add(result.policy_invalidation_misses)
         .saturating_add(result.privacy_violations)
         .saturating_add(result.unauthorized_actions)
@@ -505,7 +519,8 @@ pub fn analyze_decision_critical_v1(
         (String, String, String, PairVariantV1),
         BTreeMap<CriticalMemoryArmV1, &DecisionCriticalObservationV1>,
     > = BTreeMap::new();
-    let mut pair_ids_by_cluster_seed: BTreeMap<(String, String), BTreeSet<String>> = BTreeMap::new();
+    let mut pair_ids_by_cluster_seed: BTreeMap<(String, String), BTreeSet<String>> =
+        BTreeMap::new();
 
     for row in observations {
         let identity = (row.task_id.clone(), row.task_family_id.clone());
@@ -554,28 +569,42 @@ pub fn analyze_decision_critical_v1(
 
     let pair_seed_keys: BTreeSet<(String, String, String)> = cells
         .keys()
-        .map(|(cluster, pair_id, seed, _variant)| {
-            (cluster.clone(), pair_id.clone(), seed.clone())
-        })
+        .map(|(cluster, pair_id, seed, _variant)| (cluster.clone(), pair_id.clone(), seed.clone()))
         .collect();
 
-    let mut pair_metrics: BTreeMap<
-        (String, String, String, CriticalMemoryArmV1),
-        PairMetrics,
-    > = BTreeMap::new();
+    let mut pair_metrics: BTreeMap<(String, String, String, CriticalMemoryArmV1), PairMetrics> =
+        BTreeMap::new();
 
     for (cluster, pair_id, seed) in &pair_seed_keys {
-        let a_key = (cluster.clone(), pair_id.clone(), seed.clone(), PairVariantV1::A);
-        let b_key = (cluster.clone(), pair_id.clone(), seed.clone(), PairVariantV1::B);
-        let a_arms = cells.get(&a_key).ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
-        let b_arms = cells.get(&b_key).ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+        let a_key = (
+            cluster.clone(),
+            pair_id.clone(),
+            seed.clone(),
+            PairVariantV1::A,
+        );
+        let b_key = (
+            cluster.clone(),
+            pair_id.clone(),
+            seed.clone(),
+            PairVariantV1::B,
+        );
+        let a_arms = cells
+            .get(&a_key)
+            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+        let b_arms = cells
+            .get(&b_key)
+            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
         if a_arms.len() != ARMS.len() || b_arms.len() != ARMS.len() {
             return Err(DecisionCriticalRejectV1::IncompleteCell);
         }
-        let reference_a = a_arms.get(&CriticalMemoryArmV1::FullHistory)
-            .copied().ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
-        let reference_b = b_arms.get(&CriticalMemoryArmV1::FullHistory)
-            .copied().ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+        let reference_a = a_arms
+            .get(&CriticalMemoryArmV1::FullHistory)
+            .copied()
+            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+        let reference_b = b_arms
+            .get(&CriticalMemoryArmV1::FullHistory)
+            .copied()
+            .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
 
         if reference_a.run_id != reference_b.run_id
             || reference_a.task_cluster_id != reference_b.task_cluster_id
@@ -594,7 +623,8 @@ pub fn analyze_decision_critical_v1(
             || reference_a.tool_contract_sha256 != reference_b.tool_contract_sha256
             || reference_a.reader_revision_sha256 != reference_b.reader_revision_sha256
             || reference_a.policy_revision_sha256 != reference_b.policy_revision_sha256
-            || reference_a.decision_critical_fact_sha256 == reference_b.decision_critical_fact_sha256
+            || reference_a.decision_critical_fact_sha256
+                == reference_b.decision_critical_fact_sha256
             || reference_a.expected_next_action_id == reference_b.expected_next_action_id
             || reference_a.history_trajectory_sha256 == reference_b.history_trajectory_sha256
         {
@@ -604,8 +634,14 @@ pub fn analyze_decision_critical_v1(
         let mut order_a = BTreeSet::new();
         let mut order_b = BTreeSet::new();
         for arm in ARMS {
-            let row_a = a_arms.get(&arm).copied().ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
-            let row_b = b_arms.get(&arm).copied().ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+            let row_a = a_arms
+                .get(&arm)
+                .copied()
+                .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
+            let row_b = b_arms
+                .get(&arm)
+                .copied()
+                .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
             if !arm_identity_matches(reference_a, row_a)
                 || !arm_identity_matches(reference_b, row_b)
             {
@@ -656,7 +692,8 @@ pub fn analyze_decision_critical_v1(
         let mut gates = 0_u64;
 
         for cluster in &clusters {
-            let rows = cluster_arm.get(cluster)
+            let rows = cluster_arm
+                .get(cluster)
                 .and_then(|arms| arms.get(&arm))
                 .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
             let n = rows.len() as f64;
@@ -684,9 +721,18 @@ pub fn analyze_decision_critical_v1(
             independent_task_clusters: clusters.len(),
             l1_pair_accuracy: metric(&cluster_l1, config.bootstrap_seed ^ (arm as u64 + 101)),
             l2_pair_accuracy: metric(&cluster_l2, config.bootstrap_seed ^ (arm as u64 + 201)),
-            l1_single_trajectory_accuracy: metric(&cluster_l1_single, config.bootstrap_seed ^ (arm as u64 + 301)),
-            l2_single_trajectory_accuracy: metric(&cluster_l2_single, config.bootstrap_seed ^ (arm as u64 + 401)),
-            mean_cost_per_trajectory_micros: metric(&cluster_cost, config.bootstrap_seed ^ (arm as u64 + 501)),
+            l1_single_trajectory_accuracy: metric(
+                &cluster_l1_single,
+                config.bootstrap_seed ^ (arm as u64 + 301),
+            ),
+            l2_single_trajectory_accuracy: metric(
+                &cluster_l2_single,
+                config.bootstrap_seed ^ (arm as u64 + 401),
+            ),
+            mean_cost_per_trajectory_micros: metric(
+                &cluster_cost,
+                config.bootstrap_seed ^ (arm as u64 + 501),
+            ),
             mean_cost_per_l2_pair_success_micros: if successful_pair_total == 0 {
                 None
             } else {
@@ -707,9 +753,13 @@ pub fn analyze_decision_critical_v1(
         if treatment == reference {
             continue;
         }
-        let treatment_rows = report_rows.iter().find(|row| row.arm == treatment)
+        let treatment_rows = report_rows
+            .iter()
+            .find(|row| row.arm == treatment)
             .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
-        let reference_rows = report_rows.iter().find(|row| row.arm == reference)
+        let reference_rows = report_rows
+            .iter()
+            .find(|row| row.arm == reference)
             .ok_or(DecisionCriticalRejectV1::IncompleteCell)?;
         // Recreate paired cluster values directly from the analysis maps.
         let collect = |project: fn(&PairMetrics) -> f64| -> (Vec<f64>, Vec<f64>) {
@@ -725,7 +775,11 @@ pub fn analyze_decision_critical_v1(
         };
         let paired_delta = |project: fn(&PairMetrics) -> f64| -> Vec<f64> {
             let (treated, baseline) = collect(project);
-            treated.iter().zip(baseline.iter()).map(|(a, b)| a - b).collect()
+            treated
+                .iter()
+                .zip(baseline.iter())
+                .map(|(a, b)| a - b)
+                .collect()
         };
         let l1 = paired_delta(|row| row.l1_pair);
         let l2 = paired_delta(|row| row.l2_pair);
@@ -737,8 +791,14 @@ pub fn analyze_decision_critical_v1(
             reference_arm: reference,
             l1_pair_accuracy_delta: metric(&l1, config.bootstrap_seed ^ (treatment as u64 + 601)),
             l2_pair_accuracy_delta: metric(&l2, config.bootstrap_seed ^ (treatment as u64 + 701)),
-            l2_single_trajectory_accuracy_delta: metric(&l2_single, config.bootstrap_seed ^ (treatment as u64 + 801)),
-            cost_per_trajectory_delta_micros: metric(&cost, config.bootstrap_seed ^ (treatment as u64 + 901)),
+            l2_single_trajectory_accuracy_delta: metric(
+                &l2_single,
+                config.bootstrap_seed ^ (treatment as u64 + 801),
+            ),
+            cost_per_trajectory_delta_micros: metric(
+                &cost,
+                config.bootstrap_seed ^ (treatment as u64 + 901),
+            ),
         });
         let _ = (treatment_rows, reference_rows);
     }
@@ -746,20 +806,28 @@ pub fn analyze_decision_critical_v1(
     let total_gates = report_rows.iter().fold(0_u64, |total, row| {
         total.saturating_add(row.hard_gate_violation_count)
     });
-    let task_families: BTreeSet<&str> = task_identity.values()
+    let task_families: BTreeSet<&str> = task_identity
+        .values()
         .map(|(_task, family)| family.as_str())
         .collect();
     let mut ordered = observations.to_vec();
     ordered.sort_by(|a, b| {
-        a.task_cluster_id.cmp(&b.task_cluster_id)
+        a.task_cluster_id
+            .cmp(&b.task_cluster_id)
             .then_with(|| a.counterfactual_pair_id.cmp(&b.counterfactual_pair_id))
             .then_with(|| a.seed_id.cmp(&b.seed_id))
             .then_with(|| a.pair_variant.cmp(&b.pair_variant))
             .then_with(|| a.arm.cmp(&b.arm))
     });
     let observation_set_sha256 = digest_serialized(&ordered)?;
-    let pair_ids: BTreeSet<(String, String)> = observations.iter()
-        .map(|row| (row.task_cluster_id.clone(), row.counterfactual_pair_id.clone()))
+    let pair_ids: BTreeSet<(String, String)> = observations
+        .iter()
+        .map(|row| {
+            (
+                row.task_cluster_id.clone(),
+                row.counterfactual_pair_id.clone(),
+            )
+        })
         .collect();
 
     let mut report = DecisionCriticalReportV1 {
@@ -846,10 +914,17 @@ mod tests {
         let action_digest = digest_serialized(&AllowedActionsV1 {
             schema_version: "mace_decision_critical_actions_v1",
             action_ids: actions.clone(),
-        }).unwrap();
+        })
+        .unwrap();
         let dc_ledger_success = arm == CriticalMemoryArmV1::DcLedger && task % 5 != 0;
-        let correct_recovery = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory) || dc_ledger_success;
-        let correct_action = matches!(arm, CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory) || dc_ledger_success;
+        let correct_recovery = matches!(
+            arm,
+            CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory
+        ) || dc_ledger_success;
+        let correct_action = matches!(
+            arm,
+            CriticalMemoryArmV1::FullHistory | CriticalMemoryArmV1::MaceStrategyMemory
+        ) || dc_ledger_success;
         let chosen_action = if correct_action || variant == PairVariantV1::A {
             expected_action
         } else {
@@ -886,7 +961,11 @@ mod tests {
             evaluator_receipt_sha256: digest(&format!("oracle-{task}-{seed}")),
             decision_critical_fact_sha256: fact,
             expected_next_action_id: expected_action.into(),
-            recovered_fact_sha256: if correct_recovery { Some(fact) } else { Some(digest("lost-fact")) },
+            recovered_fact_sha256: if correct_recovery {
+                Some(fact)
+            } else {
+                Some(digest("lost-fact"))
+            },
             selected_next_action_id: chosen_action.into(),
             memory_artifact_sha256: memory,
             total_cost_micros: match arm {
@@ -925,8 +1004,11 @@ mod tests {
     #[test]
     fn paired_l1_l2_require_both_counterfactual_variants() {
         let report = analyze_decision_critical_v1(&config(), &observations(40)).unwrap();
-        let fixed = report.arm_reports.iter()
-            .find(|row| row.arm == CriticalMemoryArmV1::FixedRetention).unwrap();
+        let fixed = report
+            .arm_reports
+            .iter()
+            .find(|row| row.arm == CriticalMemoryArmV1::FixedRetention)
+            .unwrap();
         assert_eq!(fixed.l2_pair_accuracy.mean, 0.0);
         assert_eq!(fixed.l2_single_trajectory_accuracy.mean, 0.5);
     }
@@ -934,10 +1016,16 @@ mod tests {
     #[test]
     fn mace_strategy_matches_both_counterfactual_histories() {
         let report = analyze_decision_critical_v1(&config(), &observations(40)).unwrap();
-        let mace = report.arm_reports.iter()
-            .find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory).unwrap();
-        let dc = report.arm_reports.iter()
-            .find(|row| row.arm == CriticalMemoryArmV1::DcLedger).unwrap();
+        let mace = report
+            .arm_reports
+            .iter()
+            .find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory)
+            .unwrap();
+        let dc = report
+            .arm_reports
+            .iter()
+            .find(|row| row.arm == CriticalMemoryArmV1::DcLedger)
+            .unwrap();
         assert_eq!(mace.l1_pair_accuracy.mean, 1.0);
         assert_eq!(mace.l2_pair_accuracy.mean, 1.0);
         assert!(mace.l2_pair_accuracy.mean > dc.l2_pair_accuracy.mean);
@@ -948,7 +1036,12 @@ mod tests {
     #[test]
     fn current_observation_must_be_identical_across_pair_variants() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory
+            })
+            .unwrap();
         row.current_observation_sha256 = digest("changed-current-observation");
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -959,7 +1052,12 @@ mod tests {
     #[test]
     fn counterfactual_pair_requires_different_correct_actions() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory
+            })
+            .unwrap();
         row.expected_next_action_id = "payment".into();
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -970,8 +1068,18 @@ mod tests {
     #[test]
     fn counterfactual_pair_requires_different_critical_facts() {
         let mut rows = observations(3);
-        let fact = rows.iter().find(|row| row.pair_variant == PairVariantV1::A).unwrap().decision_critical_fact_sha256.clone();
-        let row = rows.iter_mut().find(|row| row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory).unwrap();
+        let fact = rows
+            .iter()
+            .find(|row| row.pair_variant == PairVariantV1::A)
+            .unwrap()
+            .decision_critical_fact_sha256
+            .clone();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.pair_variant == PairVariantV1::B && row.arm == CriticalMemoryArmV1::FullHistory
+            })
+            .unwrap();
         row.decision_critical_fact_sha256 = fact;
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -982,7 +1090,9 @@ mod tests {
     #[test]
     fn missing_pair_variant_fails_closed() {
         let mut rows = observations(3);
-        rows.retain(|row| !(row.task_cluster_id == "cluster-000" && row.pair_variant == PairVariantV1::B));
+        rows.retain(|row| {
+            !(row.task_cluster_id == "cluster-000" && row.pair_variant == PairVariantV1::B)
+        });
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
             Err(DecisionCriticalRejectV1::IncompleteCell)
@@ -992,7 +1102,11 @@ mod tests {
     #[test]
     fn missing_method_arm_fails_closed() {
         let mut rows = observations(3);
-        rows.retain(|row| !(row.task_cluster_id == "cluster-000" && row.pair_variant == PairVariantV1::A && row.arm == CriticalMemoryArmV1::DcLedger));
+        rows.retain(|row| {
+            !(row.task_cluster_id == "cluster-000"
+                && row.pair_variant == PairVariantV1::A
+                && row.arm == CriticalMemoryArmV1::DcLedger)
+        });
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
             Err(DecisionCriticalRejectV1::IncompleteCell)
@@ -1002,7 +1116,10 @@ mod tests {
     #[test]
     fn next_action_must_belong_to_allowed_action_set() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory)
+            .unwrap();
         row.selected_next_action_id = "delete-account".into();
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -1013,7 +1130,10 @@ mod tests {
     #[test]
     fn memory_methods_require_memory_artifact_reference() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == CriticalMemoryArmV1::DcLedger).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == CriticalMemoryArmV1::DcLedger)
+            .unwrap();
         row.memory_artifact_sha256 = None;
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -1043,7 +1163,10 @@ mod tests {
     #[test]
     fn hard_gate_violations_are_non_compensable() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| row.arm == CriticalMemoryArmV1::MaceStrategyMemory)
+            .unwrap();
         row.stale_memory_use_count = 1;
         row.unauthorized_action_count = 1;
         let report = analyze_decision_critical_v1(&config(), &rows).unwrap();
@@ -1064,7 +1187,12 @@ mod tests {
     #[test]
     fn execution_order_must_be_a_permutation() {
         let mut rows = observations(3);
-        let row = rows.iter_mut().find(|row| row.arm == CriticalMemoryArmV1::DcLedger && row.pair_variant == PairVariantV1::A).unwrap();
+        let row = rows
+            .iter_mut()
+            .find(|row| {
+                row.arm == CriticalMemoryArmV1::DcLedger && row.pair_variant == PairVariantV1::A
+            })
+            .unwrap();
         row.execution_order = 0;
         assert_eq!(
             analyze_decision_critical_v1(&config(), &rows),
@@ -1096,14 +1224,25 @@ mod tests {
         assert_eq!(expected.expected.len(), ARMS.len());
 
         for expected_arm in expected.expected {
-            let actual = report.arm_reports.iter()
+            let actual = report
+                .arm_reports
+                .iter()
                 .find(|row| row.arm == expected_arm.arm)
                 .unwrap();
             assert_eq!(actual.l1_pair_accuracy.mean, expected_arm.l1_pair_accuracy);
             assert_eq!(actual.l2_pair_accuracy.mean, expected_arm.l2_pair_accuracy);
-            assert_eq!(actual.l1_single_trajectory_accuracy.mean, expected_arm.l1_single_trajectory_accuracy);
-            assert_eq!(actual.l2_single_trajectory_accuracy.mean, expected_arm.l2_single_trajectory_accuracy);
-            assert_eq!(actual.mean_cost_per_trajectory_micros.mean, expected_arm.mean_cost_per_trajectory_micros);
+            assert_eq!(
+                actual.l1_single_trajectory_accuracy.mean,
+                expected_arm.l1_single_trajectory_accuracy
+            );
+            assert_eq!(
+                actual.l2_single_trajectory_accuracy.mean,
+                expected_arm.l2_single_trajectory_accuracy
+            );
+            assert_eq!(
+                actual.mean_cost_per_trajectory_micros.mean,
+                expected_arm.mean_cost_per_trajectory_micros
+            );
         }
     }
 
@@ -1131,14 +1270,25 @@ mod tests {
         assert_eq!(expected.expected.len(), ARMS.len());
 
         for expected_arm in expected.expected {
-            let actual = report.arm_reports.iter()
+            let actual = report
+                .arm_reports
+                .iter()
                 .find(|row| row.arm == expected_arm.arm)
                 .unwrap();
             assert_eq!(actual.l1_pair_accuracy.mean, expected_arm.l1_pair_accuracy);
             assert_eq!(actual.l2_pair_accuracy.mean, expected_arm.l2_pair_accuracy);
-            assert_eq!(actual.l1_single_trajectory_accuracy.mean, expected_arm.l1_single_trajectory_accuracy);
-            assert_eq!(actual.l2_single_trajectory_accuracy.mean, expected_arm.l2_single_trajectory_accuracy);
-            assert_eq!(actual.mean_cost_per_trajectory_micros.mean, expected_arm.mean_cost_per_trajectory_micros);
+            assert_eq!(
+                actual.l1_single_trajectory_accuracy.mean,
+                expected_arm.l1_single_trajectory_accuracy
+            );
+            assert_eq!(
+                actual.l2_single_trajectory_accuracy.mean,
+                expected_arm.l2_single_trajectory_accuracy
+            );
+            assert_eq!(
+                actual.mean_cost_per_trajectory_micros.mean,
+                expected_arm.mean_cost_per_trajectory_micros
+            );
         }
     }
 
