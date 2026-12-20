@@ -13,20 +13,17 @@ pub mod fresh_scoring;
 use std::collections::BTreeSet;
 
 use symthaea_gamebench_transition_bridge::{
-    EpisodeProgress as BridgeEpisodeProgress,
     EnvironmentTransitionEvent as BridgeEnvironmentTransitionEvent,
-    InterventionContract as BridgeInterventionContract,
-    ProtocolError as BridgeProtocolError,
-    SideEffectClass as BridgeSideEffectClass,
-    TransitionReceipt as BridgeTransitionReceipt,
-    validate_and_apply_transition,
+    EpisodeProgress as BridgeEpisodeProgress, InterventionContract as BridgeInterventionContract,
+    ProtocolError as BridgeProtocolError, SideEffectClass as BridgeSideEffectClass,
+    TransitionReceipt as BridgeTransitionReceipt, validate_and_apply_transition,
 };
 
 use blake3::Hasher;
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
 use symthaea_gamebench::{
-    HiddenAction, HiddenMechanicsGame, HiddenMechanicsObservation,
-    HiddenMechanicsTransition, SwitchEffect, TerminalStatus,
+    HiddenAction, HiddenMechanicsGame, HiddenMechanicsObservation, HiddenMechanicsTransition,
+    SwitchEffect, TerminalStatus,
 };
 
 pub const F6_EVENT_SCHEMA_VERSION: u16 = 1;
@@ -671,7 +668,10 @@ fn verify_event(
         return Err(F6ReceiptError::UnsupportedSchema(event.schema_version));
     }
     for (field, value) in [
-        ("environment_source_revision", event.environment_source_revision.as_str()),
+        (
+            "environment_source_revision",
+            event.environment_source_revision.as_str(),
+        ),
         ("run_id", event.run_id.as_str()),
         ("episode_id", event.episode_id.as_str()),
         ("invocation_id", event.invocation_id.as_str()),
@@ -716,8 +716,7 @@ fn verify_event(
     }
     if event.resource_unit != "action"
         || event.actual_cost_units != 1
-        || event.remaining_resource_before.checked_sub(1)
-            != Some(event.remaining_resource_after)
+        || event.remaining_resource_before.checked_sub(1) != Some(event.remaining_resource_after)
     {
         return Err(F6ReceiptError::EventInvariantViolation {
             sequence: event.sequence,
@@ -1032,7 +1031,10 @@ mod tests {
             8,
         )
         .expect("valid out-of-family event is bridge-applied");
-        assert_eq!(report.transition_receipts()[0].outcome_id, "switch.no-gate-opened");
+        assert_eq!(
+            report.transition_receipts()[0].outcome_id,
+            "switch.no-gate-opened"
+        );
         assert!(!report.replay_report().final_observation.north_gate_open);
         assert!(!report.replay_report().final_observation.east_gate_open);
     }
@@ -1063,11 +1065,7 @@ mod tests {
         );
         assert_eq!(
             report.final_progress().consumed_invocation_ids,
-            BTreeSet::from([
-                "switch".to_owned(),
-                "north".to_owned(),
-                "east".to_owned(),
-            ])
+            BTreeSet::from(["switch".to_owned(), "north".to_owned(), "east".to_owned(),])
         );
         assert_eq!(
             report.transition_receipts()[0].environment_event_digest,
@@ -1133,7 +1131,10 @@ mod tests {
             .step("invocation-1", HiddenAction::UseSwitch)
             .expect("east switch");
 
-        assert_ne!(north_event.after_observation_digest, east_event.after_observation_digest);
+        assert_ne!(
+            north_event.after_observation_digest,
+            east_event.after_observation_digest
+        );
         assert_eq!(north_event.outcome_id, "switch.north-gate-open");
         assert_eq!(east_event.outcome_id, "switch.east-gate-open");
         assert!(!format!("{north_event:?}").contains("OpenNorthGate"));
@@ -1274,9 +1275,12 @@ mod tests {
             event.event_digest_hex(),
             event.transition_trace_digest_hex()
         );
-        assert!(event.event_digest_hex().bytes().all(|byte| {
-            byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)
-        }));
+        assert!(
+            event
+                .event_digest_hex()
+                .bytes()
+                .all(|byte| { byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte) })
+        );
 
         // Even a holder of the signing key cannot silently rewrite transition
         // semantics while leaving the transition-specific commitment unchanged.
