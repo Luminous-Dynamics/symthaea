@@ -56,17 +56,21 @@ DPW8's official test-case overview provides a useful internal verification ladde
 
 **AERO-A2 — DPW8 Scatter / Wind-Tunnel Environment Test Case 2a: steady CRM wing/body**
 
-Do not conflate this with Static Deformation Working Group Test Case 2a(E). The DPW8 material uses overlapping case numbers across working groups; the parenthetical `(E)` is material, not decoration.
+Do not conflate this with Static Deformation Test Case 2a(E) below. The working groups use overlapping case numbers; the parenthetical `(E)` identifies a separate elastic/FSI exercise.
 
 - Case: NASA CRM wing/body cruise, steady CFD verification.
-- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); angle of attack 2.50°; dynamic pressure 1,384 psf; static temperature 120.0 °F (322.04 K).
-- Geometry: committee-supplied NASA CRM configuration with the deformed-wing matching condition.
-- Grid family: `DPW8/Scatter/Test_Case_2`.
-- Grid ladder: six levels — L1 Tiny, L2 Coarse, L3 Medium, L4 Fine, L5 Extra-fine, L6 Ultra-fine. Four are required and six are desirable according to the working-group material.
-- Reference geometry values shown in the case description: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the original coordinate and coefficient conventions; do not silently convert or reinterpret reference axes.
-- Freeze exact geometry/grid file identities, checksums, file rights/access terms, units, coordinate system, mesh metadata, and solver input before running.
-- Compare force and moment coefficients, sectional pressure coefficients, residual histories, grid sensitivity and solver/model spread separately.
-- Separate iterative convergence, grid convergence, model-form uncertainty and experimental comparison. Do not turn solver-to-solver agreement into physical validation.
+- Published point (current Scatter WG v3 case sheet): Mach 0.85; chord Reynolds number (5\times10^6); angle of attack 2.50°; static temperature 100°F (559.67°R / 310.928 K).
+- Working-group steady-RANS prescription: French Vanilla Spalart–Allmaras negative (`SA-neg`), all terms; adiabatic wall; residual convergence to approximately (10^{-10}) as described by the case sheet. Exact solver options and stopping criteria must be transcribed from the selected case revision.
+- Other stated reference constants: (gamma=1.4), (Pr=0.72), (Pr_t=0.90), farfield (	ilde{
+u}/
+u=3). Record units, Sutherland-law constants and the reference viscosity calculation exactly as specified by the case package.
+- Geometry: NASA CRM wing/body configuration with the Low-Quality (LoQ) aero-elastic deflections measured in the European Transonic Windtunnel (ETW); use the appropriate committee geometry for the declared operating point.
+- Grid family: `DPW8/Scatter/Test_Case_2`; L1 Tiny, L2 Coarse, L3 Medium, L4 Fine, L5 Extra-fine, L6 Ultra-fine. Four are required and six are desirable.
+- Case-description reference values: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the workshop coordinate and coefficient conventions.
+- Comparison data listed by the Scatter WG include NTF197, NTF215, NTF229 and Ames216 records. Audit the exact run IDs/data files and their uncertainty before making experiment comparisons.
+- Freeze the case-sheet revision, geometry, grid level, exact solver settings, wall/transition/turbulence assumptions, residual histories and output sampling. Do not replace residual convergence with a single generic threshold disconnected from the workshop prescription.
+
+The Scatter WG case-sheet revision history explicitly changed static temperature from 120°F to 100°F. Do not carry the 120°F value into this steady 2a case.
 
 **AERO-A3 — DPW8 Static Deformation Working Group Test Case 2a(E): coupled CFD/FEM**
 
@@ -160,6 +164,8 @@ A public URL, a public Git repository, or a downloadable dataset does not itself
 - Main Drag Prediction Workshop site and experimental-data summary: https://www.aiaa-dpw.org/
 - DPW8 test-case overview and verification ladder: https://www.aiaa-dpw.org/TestCases/overview.html
 - DPW8 detailed test cases and working-group case definitions: https://www.aiaa-dpw.org/TestCases/testcases.html
+- DPW8 Scatter WG Test Case 2a current case sheet (v3; static temperature corrected to 100°F): https://www.aiaa-dpw.org/WorkingGroups/Group1/TestCases/scatter-case2a-v1.pdf
+- DPW8 Static Deformation 2a(E)/2b(E) case sheet (separate FSI operating point): https://www.aiaa-dpw.org/WorkingGroups/Group2/TestCases/staticdeformation-case2aE-2bE-v1.pdf
 - DPW8 Test Case 2a static-deformation working-group case description: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - AIAA CFD High-Lift Prediction Workshop: https://www.nasa.gov/reference/aiaa-cfd-high-lift-prediction-workshop/
 - DMSC QIF: https://qifstandards.org/
