@@ -471,17 +471,23 @@ pub fn analyze_stream_stability_v1(
 
     let mut pairs: BTreeMap<(String, String, StreamPhaseV1), Vec<&StreamStabilityObservationV1>> =
         BTreeMap::new();
+    let mut pair_block_cells: BTreeMap<String, (String, String, StreamPhaseV1)> = BTreeMap::new();
     let mut scenarios = BTreeSet::new();
     for value in observations {
+        let cell = (
+            value.scenario_cluster_id.clone(),
+            value.seed_id.clone(),
+            value.phase,
+        );
+        if let Some(previous) = pair_block_cells.get(&value.pair_block_id) {
+            if previous != &cell {
+                return Err(StreamStabilityRejectV1::DuplicatePair);
+            }
+        } else {
+            pair_block_cells.insert(value.pair_block_id.clone(), cell.clone());
+        }
         scenarios.insert(value.scenario_cluster_id.clone());
-        pairs
-            .entry((
-                value.scenario_cluster_id.clone(),
-                value.seed_id.clone(),
-                value.phase,
-            ))
-            .or_default()
-            .push(value);
+        pairs.entry(cell).or_default().push(value);
     }
 
     let mut pair_deltas: BTreeMap<
@@ -565,7 +571,6 @@ pub fn analyze_stream_stability_v1(
             .saturating_add(memory.erasure_resurrection_count);
     }
 
-    let expected_cells = config.expected_seed_ids.len() * config.expected_phases.len();
     for scenario in &scenarios {
         for phase in &config.expected_phases {
             let phase_scenarios = pair_deltas
@@ -665,9 +670,6 @@ pub fn analyze_stream_stability_v1(
         }
 
         // Evaluator-only diagnostics are totals across the memory arm for this phase.
-        for observations_for_pair in pairs.values() {
-            let _ = observations_for_pair;
-        }
         for observation in observations.iter().filter(|value| value.phase == *phase) {
             if observation.arm == StreamArmV1::Memory {
                 phase_lesson_opportunities =
@@ -1119,6 +1121,18 @@ mod tests {
     }
 
     #[test]
+    #[test]
+    fn pair_block_identifiers_cannot_be_reused_across_cells() {
+        let cfg = config();
+        let mut rows = observations(4);
+        let duplicate = rows[0].pair_block_id.clone();
+        rows[2].pair_block_id = duplicate;
+        assert_eq!(
+            analyze_stream_stability_v1(&cfg, &rows),
+            Err(StreamStabilityRejectV1::DuplicatePair)
+        );
+    }
+
     fn rejects_wrong_arm_contract_and_invalid_outcomes() {
         let cfg = config();
         let mut rows = observations(4);
