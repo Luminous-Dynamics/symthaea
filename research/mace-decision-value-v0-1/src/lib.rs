@@ -964,10 +964,13 @@ pub fn analyze_decision_value_v1(
         }
         let treated = &metrics_by_arm[&treatment];
         let reference = &metrics_by_arm[&DecisionArmV1::FixedBm25];
-        let contrast_values = |project: fn(&ClusterMetrics) -> f64| -> Vec<f64> {
+        let contrast_values = |project: fn(&ClusterMetrics) -> f64| -> BTreeMap<String, f64> {
             clusters
                 .iter()
-                .map(|cluster| project(&treated[cluster]) - project(&reference[cluster]))
+                .map(|cluster| (
+                    cluster.clone(),
+                    project(&treated[cluster]) - project(&reference[cluster]),
+                ))
                 .collect()
         };
         let suffix = treatment as u64 + 1;
@@ -975,24 +978,34 @@ pub fn analyze_decision_value_v1(
             contrast_id: format!("{treatment:?}_minus_fixed_bm25").to_lowercase(),
             treatment_arm: treatment,
             reference_arm: DecisionArmV1::FixedBm25,
-            decision_regret_delta_micros: summarize(
+            decision_regret_delta_micros: summarize_hierarchical(
                 &contrast_values(|x| x.regret),
+                &family_clusters,
+                |value| *value,
                 config.bootstrap_seed ^ (suffix + 101),
             ),
-            decision_value_delta_micros: summarize(
+            decision_value_delta_micros: summarize_hierarchical(
                 &contrast_values(|x| x.decision_value),
+                &family_clusters,
+                |value| *value,
                 config.bootstrap_seed ^ (suffix + 201),
             ),
-            all_in_cost_delta_micros: summarize(
+            all_in_cost_delta_micros: summarize_hierarchical(
                 &contrast_values(|x| x.all_in_cost),
+                &family_clusters,
+                |value| *value,
                 config.bootstrap_seed ^ (suffix + 301),
             ),
-            unnecessary_acquisition_cost_delta_micros: summarize(
+            unnecessary_acquisition_cost_delta_micros: summarize_hierarchical(
                 &contrast_values(|x| x.unnecessary_acquisition_cost),
+                &family_clusters,
+                |value| *value,
                 config.bootstrap_seed ^ (suffix + 401),
             ),
-            verified_postcondition_fraction_delta: summarize(
+            verified_postcondition_fraction_delta: summarize_hierarchical(
                 &contrast_values(|x| x.verified_postcondition),
+                &family_clusters,
+                |value| *value,
                 config.bootstrap_seed ^ (suffix + 501),
             ),
         });
@@ -1000,36 +1013,47 @@ pub fn analyze_decision_value_v1(
 
     let strategy_treatment = &metrics_by_arm[&DecisionArmV1::StrategyMemoryEvsi];
     let evsi_reference = &metrics_by_arm[&DecisionArmV1::Evsi];
-    let incremental_values = |project: fn(&ClusterMetrics) -> f64| -> Vec<f64> {
+    let incremental_values = |project: fn(&ClusterMetrics) -> f64| -> BTreeMap<String, f64> {
         clusters
             .iter()
-            .map(|cluster| {
-                project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster])
-            })
+            .map(|cluster| (
+                cluster.clone(),
+                project(&strategy_treatment[cluster]) - project(&evsi_reference[cluster]),
+            ))
             .collect()
     };
     let strategy_incremental_over_evsi = DecisionValueContrastV1 {
         contrast_id: "strategy_memory_evsi_minus_evsi".to_owned(),
         treatment_arm: DecisionArmV1::StrategyMemoryEvsi,
         reference_arm: DecisionArmV1::Evsi,
-        decision_regret_delta_micros: summarize(
+        decision_regret_delta_micros: summarize_hierarchical(
             &incremental_values(|value| value.regret),
+            &family_clusters,
+            |value| *value,
             config.bootstrap_seed ^ 0xD101,
         ),
-        decision_value_delta_micros: summarize(
+        decision_value_delta_micros: summarize_hierarchical(
             &incremental_values(|value| value.decision_value),
+            &family_clusters,
+            |value| *value,
             config.bootstrap_seed ^ 0xD102,
         ),
-        all_in_cost_delta_micros: summarize(
+        all_in_cost_delta_micros: summarize_hierarchical(
             &incremental_values(|value| value.all_in_cost),
+            &family_clusters,
+            |value| *value,
             config.bootstrap_seed ^ 0xD103,
         ),
-        unnecessary_acquisition_cost_delta_micros: summarize(
+        unnecessary_acquisition_cost_delta_micros: summarize_hierarchical(
             &incremental_values(|value| value.unnecessary_acquisition_cost),
+            &family_clusters,
+            |value| *value,
             config.bootstrap_seed ^ 0xD104,
         ),
-        verified_postcondition_fraction_delta: summarize(
+        verified_postcondition_fraction_delta: summarize_hierarchical(
             &incremental_values(|value| value.verified_postcondition),
+            &family_clusters,
+            |value| *value,
             config.bootstrap_seed ^ 0xD105,
         ),
     };
