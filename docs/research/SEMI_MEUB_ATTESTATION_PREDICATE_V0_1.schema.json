@@ -1,0 +1,411 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/semi-meub-moment-region-attestation-v0.1.schema.json",
+  "title": "SEMI MEUB moment-region attestation predicate v0.1",
+  "description": "Manufacturing-specific predicate carried inside an in-toto Statement/v1 and DSSE envelope. Structural validation only; not signature, issuer, physical truth, joint coverage or transparency verification.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "profile_version",
+    "attestation_id",
+    "claim_kind",
+    "measurand",
+    "support",
+    "moment_region",
+    "objective",
+    "population",
+    "observation_process",
+    "coverage",
+    "dependencies",
+    "producer",
+    "validity"
+  ],
+  "properties": {
+    "profile_version": {
+      "const": "0.1.0"
+    },
+    "attestation_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "claim_kind": {
+      "enum": [
+        "physical_measurement",
+        "calibration_reference",
+        "support_envelope",
+        "population_frame",
+        "sampling_design",
+        "joint_moment_region",
+        "k1_qualification",
+        "decision_authority"
+      ]
+    },
+    "measurand": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "measurand_id",
+        "unit",
+        "squared_unit",
+        "specification_revision",
+        "physical_context_id"
+      ],
+      "properties": {
+        "measurand_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "squared_unit": {
+          "type": "string",
+          "minLength": 1
+        },
+        "specification_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "physical_context_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "support": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "canonical_values",
+        "support_sha256",
+        "envelope_method_id",
+        "applicability_sha256"
+      ],
+      "properties": {
+        "canonical_values": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 8,
+          "items": {
+            "type": "string",
+            "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+          }
+        },
+        "support_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "envelope_method_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "applicability_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "moment_region": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean_lower",
+        "mean_upper",
+        "raw_second_moment_lower",
+        "raw_second_moment_upper",
+        "region_sha256"
+      ],
+      "properties": {
+        "mean_lower": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+        },
+        "mean_upper": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+        },
+        "raw_second_moment_lower": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+        },
+        "raw_second_moment_upper": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+        },
+        "region_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "objective": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "objective_id",
+        "objective_sha256",
+        "specification_event_id"
+      ],
+      "properties": {
+        "objective_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "objective_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "specification_event_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "population": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "frame_id",
+        "frame_sha256",
+        "cohort_id",
+        "window_start_unix_ms",
+        "window_end_unix_ms"
+      ],
+      "properties": {
+        "frame_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "frame_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "cohort_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "window_start_unix_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "window_end_unix_ms": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "observation_process": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "sampling_design_sha256",
+        "k1_label_manifest_sha256",
+        "nonresponse_manifest_sha256",
+        "source_inventory_sha256"
+      ],
+      "properties": {
+        "sampling_design_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "k1_label_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "nonresponse_manifest_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "source_inventory_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "is_joint_simultaneous",
+        "coverage_level",
+        "method_id",
+        "method_revision",
+        "implementation_sha256",
+        "receipt_sha256"
+      ],
+      "properties": {
+        "is_joint_simultaneous": {
+          "type": "boolean"
+        },
+        "coverage_level": {
+          "type": "string",
+          "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+        },
+        "method_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "method_revision": {
+          "type": "string",
+          "minLength": 1
+        },
+        "implementation_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "receipt_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "dependencies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "dependency_kind",
+          "dependency_id",
+          "revision",
+          "content_sha256",
+          "event_time_unix_ms",
+          "recorded_time_unix_ms",
+          "available_time_unix_ms"
+        ],
+        "properties": {
+          "dependency_kind": {
+            "enum": [
+              "physical_measurement",
+              "calibration",
+              "reference_standard",
+              "support_envelope",
+              "population_frame",
+              "sampling_design",
+              "k1_qualification",
+              "estimator",
+              "coverage_method",
+              "source_manifest"
+            ]
+          },
+          "dependency_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "revision": {
+            "type": "string",
+            "minLength": 1
+          },
+          "content_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "event_time_unix_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "recorded_time_unix_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "available_time_unix_ms": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "role",
+        "workload_identity",
+        "issuer_uri",
+        "identity_provider",
+        "authority_policy_sha256"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "measurement_system",
+            "calibration_authority",
+            "process_authority",
+            "population_steward",
+            "sampling_authority",
+            "statistical_authority",
+            "independent_grader",
+            "policy_authority"
+          ]
+        },
+        "workload_identity": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issuer_uri": {
+          "type": "string",
+          "format": "uri"
+        },
+        "identity_provider": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authority_policy_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "validity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "issued_at_unix_ms",
+        "valid_from_unix_ms",
+        "valid_until_unix_ms",
+        "revocation_frontier_sha256",
+        "challenge_id"
+      ],
+      "properties": {
+        "issued_at_unix_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_from_unix_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "valid_until_unix_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "revocation_frontier_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "challenge_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "supersedes_attestation_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    },
+    "related_attestation_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  }
+}

@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://luminousdynamics.io/schemas/semi-meub-attestation-expected-context-v0.1.schema.json",
+  "title": "SEMI MEUB attestation expected context v0.1",
+  "description": "Independently supplied relying-party policy, not inferred from the statement. Not a trust root or cryptographic verifier by itself.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "measurand_id",
+    "unit",
+    "squared_unit",
+    "specification_revision",
+    "support_sha256",
+    "moment_region_sha256",
+    "objective_sha256",
+    "population_frame_sha256",
+    "sampling_design_sha256",
+    "k1_label_manifest_sha256",
+    "nonresponse_manifest_sha256",
+    "coverage_method_id",
+    "coverage_method_revision",
+    "coverage_implementation_sha256",
+    "required_claim_roles",
+    "required_subject_digests",
+    "authority_policy_sha256",
+    "information_cutoff_unix_ms",
+    "require_transparency"
+  ],
+  "properties": {
+    "measurand_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "squared_unit": {
+      "type": "string",
+      "minLength": 1
+    },
+    "specification_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "support_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "moment_region_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "objective_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "population_frame_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "sampling_design_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "k1_label_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "nonresponse_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "coverage_method_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "coverage_method_revision": {
+      "type": "string",
+      "minLength": 1
+    },
+    "coverage_implementation_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "required_claim_roles": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "enum": [
+          "measurement_system",
+          "calibration_authority",
+          "process_authority",
+          "population_steward",
+          "sampling_authority",
+          "statistical_authority",
+          "independent_grader",
+          "policy_authority"
+        ]
+      }
+    },
+    "required_subject_digests": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[0-9a-f]{64}$"
+      }
+    },
+    "authority_policy_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "information_cutoff_unix_ms": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "require_transparency": {
+      "type": "boolean"
+    },
+    "minimum_coverage_level": {
+      "type": "string",
+      "pattern": "^-?(0|[1-9][0-9]*)/[1-9][0-9]*$"
+    }
+  }
+}
