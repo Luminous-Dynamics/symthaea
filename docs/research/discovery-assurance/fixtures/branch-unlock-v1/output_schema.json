@@ -6,20 +6,29 @@
   "required": [
     "episode_id",
     "policy_id",
+    "policy_version",
+    "objective",
     "chosen_policy",
     "prospective_outcomes",
+    "selected_plan",
     "terminal_loss",
+    "worst_case_resource_cost",
     "resource_path_receipts",
     "stopping_reason",
-    "evidence_prefix_sha256"
+    "abstention_reason",
+    "evidence_prefix_sha256",
+    "candidate_bundle_sha256",
+    "episode_manifest_sha256",
+    "action_offers_sha256",
+    "cost_semantics",
+    "claim_ceiling"
   ],
   "properties": {
     "episode_id": {
       "const": "synthetic-branch-unlock-001"
     },
     "policy_id": {
-      "type": "string",
-      "minLength": 1
+      "const": "branch-unlock-robust-lookahead-reference"
     },
     "chosen_policy": {
       "type": "array",
@@ -50,6 +59,48 @@
     "evidence_prefix_sha256": {
       "type": "string",
       "pattern": "^[a-f0-9]{64}$"
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "objective": {
+      "const": "prior_free_worst_case_terminal_decision_loss_then_pareto_cost"
+    },
+    "selected_plan": {
+      "type": "object"
+    },
+    "worst_case_resource_cost": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "integer",
+        "minimum": 0
+      }
+    },
+    "abstention_reason": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "candidate_bundle_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "episode_manifest_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "action_offers_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "cost_semantics": {
+      "type": "object"
+    },
+    "claim_ceiling": {
+      "type": "string",
+      "minLength": 1
     }
   }
 }
