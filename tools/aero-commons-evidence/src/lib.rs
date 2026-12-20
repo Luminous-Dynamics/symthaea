@@ -202,13 +202,10 @@ struct BundleNode {
     dependencies: Vec<(String, String)>,
 }
 
-/// Validate a set of positive-named records as one evidence bundle.
-///
-/// Supported claims require every declared dependency to be present, to match
-/// the referenced record's domain-separated canonical payload digest, and to
-/// have independently verified evidence. This function does not resolve keys,
-/// approvals, or physical truth.
 /// Load a directory of positive-named records and validate the bundle graph.
+///
+/// The bundle must contain its referenced artifacts under a content-addressed
+/// offline store rooted at `artifacts/sha256/`.
 pub fn audit_bundle_directory(
     schema_path: &Path,
     bundle_directory: &Path,
@@ -405,6 +402,12 @@ fn verify_bundle_artifact_reference(
     Ok(())
 }
 
+/// Validate a set of positive-named records as one evidence bundle.
+///
+/// Supported claims require every declared dependency to be present, to match
+/// the referenced record's domain-separated canonical payload digest, and to
+/// have verified evidence. v0.1 only accepts SUPPORTED at research claim level;
+/// it does not authenticate signer keys or external regulatory authority.
 pub fn audit_record_bundle(
     records: &[(String, String)],
     validator: &Validator,
@@ -1865,6 +1868,24 @@ mod tests {
 
         let external = r#"{"$schema":"https://json-schema.org/draft/2020-12/schema","$ref":"https://example.invalid/schema.json"}"#;
         assert!(compile_schema(external).is_err());
+    }
+
+    #[test]
+    fn missing_artifact_digest_fixture_has_an_isolated_schema_failure() {
+        let schema = schema_text();
+        let validator = compile_schema(&schema).expect("schema compiles");
+        let path = repo_root()
+            .join("schemas/aero-commons/fixtures/evidence-record-negative-missing-digest.json");
+        let raw = fs::read_to_string(path).expect("negative fixture");
+        let report = audit_fixture(
+            "evidence-record-negative-missing-digest.json",
+            &raw,
+            &validator,
+        );
+        assert!(report.passed, "{:#?}", report);
+        assert!(!report.actual_valid);
+        assert!(report.errors.iter().any(|error| error.contains("content_digest")));
+        assert!(!report.errors.iter().any(|error| error.contains("claim_level")));
     }
 
     #[test]
