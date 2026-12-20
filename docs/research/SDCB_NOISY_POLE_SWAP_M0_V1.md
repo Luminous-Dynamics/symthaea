@@ -126,10 +126,30 @@ CEN/TS 17660-2:2024 classifies fixed-site PM sensor systems under prescribed con
 
 - https://knowledge.bsigroup.com/products/air-quality-performance-evaluation-of-air-quality-sensor-systems-particulate-matter-in-ambient-air
 
-For AI-science evaluation, SCOPE (2026) reports weaknesses in both high-level experiment planning and low-level configuration choices across 300 papers/19 domains; NatureBench (2026) tests whether coding agents can surpass reported results on 90 research tasks and reports that the strongest evaluated configuration did so on 17.8% of tasks under its stated criterion. These are useful adjacent comparators, but neither is a sensor-metrology qualification benchmark. SDCB should separately score design validity, robust test certificates, mechanism quotient recovery, evidence provenance and terminal decision value:
+### Current scientific-agent benchmark landscape
 
-- https://arxiv.org/abs/2608.03501
-- https://arxiv.org/abs/2606.24530
+SDCB should benchmark against adjacent systems without collapsing their different questions into one score:
+
+- **SCOPE** evaluates whether an agent can specify complete experiments and choose suitable datasets, baselines and metrics. Its 300-paper / 19-domain study finds persistent low-level configuration bottlenecks and introduces OptED's staged, tool-assisted, rule-constrained workflow. SDCB should borrow the *separation of planning stages and hard configuration constraints*, but score the actual measurement law, uncertainty contract and operating characteristics rather than a judge-only plan rubric. https://arxiv.org/abs/2608.03501
+- **Causal-Discovery-Bench** is the closest sequential-design comparator: 3,802 episodes, 13 models from five vendors and 40 metrics across seven families. Its October 2026 paper attributes 94.5% of scored mistakes to inadequate experiment design / premature conclusions rather than inference on curated data. SDCB should reproduce its resource-aware sequential-design challenge where appropriate, then add metrology-specific truth: role/port ambiguity, complete trajectory nuisance laws, size/power certificates, calibration ancestry, out-of-family refusal and decision loss. Do not claim novelty for sequential causal experimentation itself. https://arxiv.org/abs/2611.09934
+- **FIRE-Bench** evaluates full-cycle rediscovery of documented findings from research questions, requiring experiment design, execution and evidence-backed conclusions. Its ICML 2026 study reports that even strong agents remain below 50 F1 with substantial run-to-run variation. SDCB can contribute a narrower high-assurance testbed where exact known answers, certificates and invalid-evidence controls make every claim machine-checkable. https://proceedings.mlr.press/v306/wang26d.html
+- **NatureBench** tests coding-agent ability to match or surpass published Nature-family scientific ML results across 90 containerized tasks and six domains. Its current public reference-setup leaderboard (checked 20 December 2026) reports 23.3% best Surpass-SOTA, 57.8% best Match-SOTA and 91.1% top completion; the all-setups view reports higher best submissions, so results must be compared under the same setup. SDCB should adopt per-task hidden holdouts, resource normalization, completion / invalid-run reporting and independent reproduction—not compare its statistical assurance metrics directly to NatureBench's SOTA-relative ML metric. https://frontisai.github.io/NatureBench/?setup=reference&track=full and https://arxiv.org/abs/2606.24530
+
+**Positioning:** those benchmarks address experiment-plan quality, general causal exploration, scientific rediscovery and task-specific model performance. SDCB's proposed differentiator is an evidence-first *measurement and decision assurance layer*: identifiable quotient recovery; intervention-port correctness; worst-case finite-sample size/power; explicit nuisance quantifier order; continuous-family error enclosures; traceable cross-channel covariance; abstention under overlap / model inadequacy; and terminal decision regret. This is a composition claim to be tested, not a claim that SDCB already outperforms those benchmarks.
+
+### Competitive evaluation protocol
+
+Use a shared frozen challenge manifest and report separate scorecards rather than one aggregate:
+1. **Design:** feasibility, intervention validity, safe input constraints, sample/reference allocation and resource Pareto frontier.
+2. **Statistics:** per-member type-I error, worst-case power, primal/dual gap, coverage, overlap witnesses and minimum-detectable-effect frontier.
+3. **Mechanism:** orbit recall, false orbit split, correct quotient cardinality, false singleton/full-mechanism rate, and held-out symmetry generalization.
+4. **Evidence:** stale / wrong-channel / duplicate / wrong-ancestry rejection, complete receipt replay, uncertainty propagation, and zero mutation on invalid evidence.
+5. **Decision:** terminal loss/regret, decision-invariant no-acquisition rate, cost per justified decision, correct `UNDERPOWERED` / `OTHER_UNRESOLVED` / `MODEL_REVISION_REQUIRED` abstention.
+6. **Agent robustness:** completion rate, invalid-run denominator, variance across seeds, budget overruns, and performance after removing web access or model priors.
+
+Baselines must share the same input/output data, hidden seeds, episode budget, compute limit, action space, deadline, uncertainty family and scoring script. Include fixed/passive sampling, FIM/CRLB and D/E-optimal design, profile-likelihood practical identifiability, robust OMSE, safe multisine, EIG with a separately declared prior, greedy robust-power / decision-loss gain, the exact finite-family oracle, known-symmetry quotient oracle, and the existing #13567 policy oracle. A claimed improvement must exceed baseline uncertainty on held-out mechanisms, devices and nuisance families; include failed and abstained episodes in denominators.
+
+SDCB should aim first for **correctness dominance**, not a vanity leaderboard lead: zero false uniqueness on equivalence controls; family-wise alpha controlled for every declared null; no power claim over 80% unless certified at that exact budget; exact zero-gap finite oracle cases; zero unsupported continuous-family claims; zero invalid-evidence admission; and at most 2% regret against the exact small-case policy oracle. Only after these gates hold should the programme target at least 10% lower terminal decision loss per matched resource cost than the strongest preregistered admissible baseline, with a paired confidence interval excluding zero.
 
 ## 8. Validation record and claim boundary
 
