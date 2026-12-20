@@ -48,6 +48,8 @@ pub enum MetricError {
     EmptyPairId,
     DuplicatePairId,
     CounterOverflow,
+    CountTotalMismatch,
+    PerturbationCountMismatch,
 }
 
 /// Confusion matrix with gold labels on rows and candidate outputs on columns.
@@ -58,6 +60,20 @@ pub struct RelationConfusionMatrix {
 }
 
 impl RelationConfusionMatrix {
+    /// Validate counters after deserializing an externally supplied scorecard.
+    pub fn validate(&self) -> Result<(), MetricError> {
+        let observed_total = self
+            .counts
+            .values()
+            .flat_map(|row| row.values())
+            .try_fold(0u64, |total, count| total.checked_add(*count))
+            .ok_or(MetricError::CounterOverflow)?;
+        if observed_total != self.total {
+            return Err(MetricError::CountTotalMismatch);
+        }
+        Ok(())
+    }
+
     pub fn record(
         &mut self,
         expected: ClaimRelationState,
@@ -165,6 +181,20 @@ pub struct PerturbationRobustness {
 }
 
 impl PerturbationRobustness {
+    /// Validate counters after deserializing an externally supplied audit.
+    pub fn validate(&self) -> Result<(), MetricError> {
+        if self.total_pairs != self.observed_pair_ids.len() as u64
+            || self.flipped_pairs > self.total_pairs
+            || self.flipped_to_supports > self.flipped_pairs
+            || self.flipped_to_refutes > self.flipped_pairs
+            || self.flipped_to_supports.saturating_add(self.flipped_to_refutes)
+                > self.flipped_pairs
+        {
+            return Err(MetricError::PerturbationCountMismatch);
+        }
+        Ok(())
+    }
+
     pub fn record_pair(
         &mut self,
         pair_id: impl Into<String>,
@@ -283,6 +313,33 @@ mod tests {
             Err(MetricError::CounterOverflow)
         );
         assert_eq!(matrix, before);
+    }
+
+    #[test]
+    fn deserialized_confusion_matrix_rejects_inconsistent_totals() {
+        let matrix = RelationConfusionMatrix {
+            counts: BTreeMap::from([(
+                ClaimRelationState::Supports,
+                BTreeMap::from([(ClaimRelationState::Supports, 2)]),
+            )]),
+            total: 1,
+        };
+        assert_eq!(matrix.validate(), Err(MetricError::CountTotalMismatch));
+    }
+
+    #[test]
+    fn deserialized_perturbation_audit_rejects_inconsistent_counters() {
+        let audit = PerturbationRobustness {
+            total_pairs: 2,
+            flipped_pairs: 3,
+            flipped_to_supports: 2,
+            flipped_to_refutes: 1,
+            observed_pair_ids: BTreeSet::from(["pair-1".into(), "pair-2".into()]),
+        };
+        assert_eq!(
+            audit.validate(),
+            Err(MetricError::PerturbationCountMismatch)
+        );
     }
 
     #[test]
