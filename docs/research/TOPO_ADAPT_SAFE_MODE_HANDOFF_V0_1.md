@@ -85,7 +85,7 @@ This gives a general two-phase handoff:
 
 If any coordinate intersection is empty, this direct bridge does not exist. The protocol must find a route through another safe mode, synthesize an explicit recovery envelope, or reject the transition. It must not assume an empty local intersection is harmless.
 
-**Scope distinction:** v0.1 implements and tests the single-HOLD-anchor protocol for this fixture. It does not yet implement generic intersection-bridge synthesis or the two-phase mode-lattice state machine. The argument above motivates the successor research task TOPO-MODE-LATTICE-001 (#14618).
+**Scope distinction:** v0.1 implements and tests the single-HOLD-anchor protocol for this fixture. It does not yet implement generic intersection-bridge synthesis or the two-phase mode-lattice state machine. The argument above motivates the successor research task TOPO-MODE-LATTICE-001 (#14621).
 
 ## Next benchmark gates
 
