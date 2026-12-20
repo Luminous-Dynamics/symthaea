@@ -131,6 +131,7 @@ class SafeModeLibraryCodesignTests(unittest.TestCase):
         self.assertEqual(selected["total_directed_pair_projection_installs"], 12)
         self.assertEqual(selected["maximum_pair_projection_installs"], 2)
         self.assertTrue(selected["all_partial_states_safe"])
+        self.assertEqual(self.report["best_cover_anchor_agents"], ["A", "B", "C"])
 
         anchor_agents = set()
         for mode in selected["modes"]:
@@ -164,7 +165,8 @@ class SafeModeLibraryCodesignTests(unittest.TestCase):
             self.model, self.fixture, optimal_cover_cap=10
         )
         self.assertEqual(report["search_status"], "UNKNOWN_OPTIMAL_COVER_ENUMERATION")
-        self.assertEqual(report["optimal_cover_count"], 25)
+        self.assertIsNone(report["optimal_cover_count"])
+        self.assertEqual(report["minimum_cover_size"], 3)
         self.assertIsNone(report["selected_library"])
 
     def test_stale_model_digest_fails_closed(self):
