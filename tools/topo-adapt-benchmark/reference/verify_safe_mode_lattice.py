@@ -11,7 +11,7 @@ from collections import deque
 from pathlib import Path
 from typing import Any
 
-from verify_three_agent_kcrv import ModelError, canonical_digest, validate_model, verify_policy
+from verify_three_agent_kcrv import canonical_digest, validate_model, verify_policy
 
 
 class ModeLatticeError(ValueError):
@@ -169,9 +169,6 @@ def shortest_mode_path(
     if source_id == target_id:
         return [source_id]
 
-    source_sets = {
-        a: tuple(modes_by_id[source_id]["action_sets"][a]) for a in agents
-    }
     queue = deque([source_id])
     parent: dict[str, str | None] = {source_id: None}
 
