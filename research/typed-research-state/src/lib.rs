@@ -1295,8 +1295,7 @@ mod tests {
     #[test]
     fn malformed_known_publication_time_is_rejected() {
         let mut state = first_state();
-        state["evidence"][0]["published_at"] =
-            Value::String("2026-02-31T00:00:00Z".to_owned());
+        state["evidence"][0]["published_at"] = Value::String("2026-02-31T00:00:00Z".to_owned());
         let evidence = state["evidence"].as_array().unwrap();
         let prefix_sha256 = evidence_prefix_sha256("synthetic-episode", 1, evidence);
         state["evidence_prefix"]["prefix_sha256"] = Value::String(prefix_sha256);
