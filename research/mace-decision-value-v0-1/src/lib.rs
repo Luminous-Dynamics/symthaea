@@ -486,7 +486,10 @@ fn pair_identity_matches(
         && left.environment_snapshot_sha256 == right.environment_snapshot_sha256
         && left.context_package_sha256 == right.context_package_sha256
         && left.evidence_offer_manifest_sha256 == right.evidence_offer_manifest_sha256
+        && left.offered_evidence_ids == right.offered_evidence_ids
         && left.allowed_action_set_sha256 == right.allowed_action_set_sha256
+        && left.allowed_action_ids == right.allowed_action_ids
+        && left.mutating_action_ids == right.mutating_action_ids
         && left.agent_artifact_sha256 == right.agent_artifact_sha256
         && left.model_revision_sha256 == right.model_revision_sha256
         && left.prompt_sha256 == right.prompt_sha256
