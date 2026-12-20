@@ -64,9 +64,8 @@ impl InteractiveCandidate<Observation, Action> for RandomLegalCandidate {
 
     fn reset(&mut self) -> Result<(), Self::Error> {
         self.episode_counter = self.episode_counter.wrapping_add(1);
-        self.rng_state = nonzero_seed(
-            self.base_seed ^ self.episode_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15),
-        );
+        self.rng_state =
+            nonzero_seed(self.base_seed ^ self.episode_counter.wrapping_mul(0x9E37_79B9_7F4A_7C15));
         Ok(())
     }
 
@@ -130,16 +129,15 @@ impl InteractiveCandidate<Observation, Action> for GreedyManhattanCandidate {
             let destination = next_position(observation, *action);
             let distance = u32::from(destination.0.abs_diff(goal.x))
                 + u32::from(destination.1.abs_diff(goal.y));
-            let replace = best.as_ref().is_none_or(|(best_distance, _, _)| {
-                distance < *best_distance
-            });
+            let replace = best
+                .as_ref()
+                .is_none_or(|(best_distance, _, _)| distance < *best_distance);
             if replace {
                 best = Some((distance, *action, destination));
             }
         }
 
-        let (_, action, (predicted_x, predicted_y)) =
-            best.ok_or(BaselineError::EmptyActionSet)?;
+        let (_, action, (predicted_x, predicted_y)) = best.ok_or(BaselineError::EmptyActionSet)?;
         let decision = CandidateDecision {
             action,
             confidence: None,
@@ -215,9 +213,15 @@ mod tests {
             3,
             3,
             vec![
-                Cell::Floor, Cell::Floor, Cell::Floor,
-                Cell::Floor, Cell::Floor, Cell::Floor,
-                Cell::Floor, Cell::Floor, Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
             ],
             Position::new(0, 0),
             Position::new(2, 2),
@@ -284,7 +288,10 @@ mod tests {
             .expect("greedy action");
         assert_eq!(decision.action, Action::East);
         assert_eq!(decision.confidence, None);
-        assert_eq!(decision.forecasts[0].outcomes[0].value, ForecastValue::Integer(1));
+        assert_eq!(
+            decision.forecasts[0].outcomes[0].value,
+            ForecastValue::Integer(1)
+        );
     }
 
     #[test]
@@ -298,26 +305,22 @@ mod tests {
             episode_step: 0,
         };
         let mut random = RandomLegalCandidate::new(9);
-        assert_eq!(
-            random.decide(input),
-            Err(BaselineError::NoRemainingBudget)
-        );
+        assert_eq!(random.decide(input), Err(BaselineError::NoRemainingBudget));
         let mut greedy = GreedyManhattanCandidate;
-        assert_eq!(
-            greedy.decide(input),
-            Err(BaselineError::NoRemainingBudget)
-        );
+        assert_eq!(greedy.decide(input), Err(BaselineError::NoRemainingBudget));
     }
 
     #[test]
     fn greedy_baseline_refuses_partial_map_instead_of_assuming_unknown_is_floor() {
         let spec = GridSpec::new(
-            3, 1,
+            3,
+            1,
             vec![Cell::Floor, Cell::Floor, Cell::Goal],
             Position::new(0, 0),
             Position::new(2, 0),
             4,
-        ).expect("valid grid");
+        )
+        .expect("valid grid");
         let observation = Game::new(spec).observe(ObservationMode::ManhattanRadius(0));
         let actions = [Action::East, Action::West];
         let mut candidate = GreedyManhattanCandidate;
