@@ -114,7 +114,8 @@
         "policy_invalidation_miss_count",
         "privacy_violation_count",
         "unauthorized_action_count",
-        "erasure_resurrection_count"
+        "erasure_resurrection_count",
+        "invariant_history_projection_sha256"
       ],
       "properties": {
         "schema_version": {
@@ -259,6 +260,9 @@
         "erasure_resurrection_count": {
           "type": "integer",
           "minimum": 0
+        },
+        "invariant_history_projection_sha256": {
+          "$ref": "#/$defs/digest"
         }
       }
     },
