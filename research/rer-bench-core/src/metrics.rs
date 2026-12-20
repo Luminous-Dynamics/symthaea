@@ -17,7 +17,7 @@ pub const EVALUATED_RELATIONS: [ClaimRelationState; 6] = [
     ClaimRelationState::Unclassified,
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct RelationClassScore {
     pub true_positive: u64,
     pub false_positive: u64,
@@ -33,8 +33,12 @@ impl RelationClassScore {
     fn from_counts(true_positive: u64, false_positive: u64, false_negative: u64, support: u64, predicted: u64) -> Self {
         let precision = (predicted > 0).then(|| true_positive as f64 / predicted as f64);
         let recall = (support > 0).then(|| true_positive as f64 / support as f64);
-        let denominator = 2 * true_positive + false_positive + false_negative;
-        let f1 = (denominator > 0).then(|| (2 * true_positive) as f64 / denominator as f64);
+        let denominator =
+            2u128 * u128::from(true_positive)
+                + u128::from(false_positive)
+                + u128::from(false_negative);
+        let f1 = (denominator > 0)
+            .then(|| (2u128 * u128::from(true_positive)) as f64 / denominator as f64);
         Self { true_positive, false_positive, false_negative, support, predicted, precision, recall, f1 }
     }
 }
@@ -176,13 +180,30 @@ impl PerturbationRobustness {
         }
         let next_total = self.total_pairs.checked_add(1).ok_or(MetricError::CounterOverflow)?;
         let flipped = baseline != perturbed;
-        let next_flipped = self.flipped_pairs.checked_add(u64::from(flipped)).ok_or(MetricError::CounterOverflow)?;
-        let next_to_supports = self.flipped_to_supports.checked_add(u64::from(
-            baseline != ClaimRelationState::Supports && perturbed == ClaimRelationState::Supports
-        )).ok_or(MetricError::CounterOverflow)?;
-        let next_to_refutes = self.flipped_to_refutes.checked_add(u64::from(
-            baseline != ClaimRelationState::Refutes && perturbed == ClaimRelationState::Refutes
-        )).ok_or(MetricError::CounterOverflow)?;
+        let next_flipped = self
+            .flipped_pairs
+            .checked_add(if flipped { 1 } else { 0 })
+            .ok_or(MetricError::CounterOverflow)?;
+        let next_to_supports = self
+            .flipped_to_supports
+            .checked_add(if baseline != ClaimRelationState::Supports
+                && perturbed == ClaimRelationState::Supports
+            {
+                1
+            } else {
+                0
+            })
+            .ok_or(MetricError::CounterOverflow)?;
+        let next_to_refutes = self
+            .flipped_to_refutes
+            .checked_add(if baseline != ClaimRelationState::Refutes
+                && perturbed == ClaimRelationState::Refutes
+            {
+                1
+            } else {
+                0
+            })
+            .ok_or(MetricError::CounterOverflow)?;
 
         self.observed_pair_ids.insert(pair_id);
         self.total_pairs = next_total;
