@@ -205,6 +205,53 @@ struct BundleNode {
 /// the referenced record's domain-separated canonical payload digest, and to
 /// have independently verified evidence. This function does not resolve keys,
 /// approvals, or physical truth.
+/// Load a directory of positive-named records and validate the bundle graph.
+pub fn audit_bundle_directory(
+    schema_path: &Path,
+    bundle_directory: &Path,
+) -> Result<BundleReport, String> {
+    let schema_text = fs::read_to_string(schema_path)
+        .map_err(|error| format!("read schema {}: {error}", schema_path.display()))?;
+    let validator = compile_schema(&schema_text)?;
+
+    let mut paths = Vec::<PathBuf>::new();
+    for entry in fs::read_dir(bundle_directory).map_err(|error| {
+        format!(
+            "read bundle directory {}: {error}",
+            bundle_directory.display()
+        )
+    })? {
+        let entry = entry.map_err(|error| format!("read bundle entry: {error}"))?;
+        let file_type = entry
+            .file_type()
+            .map_err(|error| format!("inspect bundle entry: {error}"))?;
+        if file_type.is_file()
+            && entry.path().extension().and_then(|extension| extension.to_str()) == Some("json")
+        {
+            paths.push(entry.path());
+        }
+    }
+    paths.sort();
+    if paths.is_empty() {
+        return Err(format!(
+            "no .json records found in bundle directory {}",
+            bundle_directory.display()
+        ));
+    }
+
+    let mut records = Vec::with_capacity(paths.len());
+    for path in paths {
+        let name = path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .ok_or_else(|| format!("bundle file name is not valid UTF-8: {}", path.display()))?;
+        let raw_json = fs::read_to_string(&path)
+            .map_err(|error| format!("read bundle record {}: {error}", path.display()))?;
+        records.push((name.to_owned(), raw_json));
+    }
+    Ok(audit_record_bundle(&records, &validator))
+}
+
 pub fn audit_record_bundle(
     records: &[(String, String)],
     validator: &Validator,
