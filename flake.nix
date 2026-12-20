@@ -1064,7 +1064,7 @@ EOF
 
           meta = with pkgs.lib; {
             description = "Consciousness-first AI system with HDC and integrated information";
-            homepage = "https://luminousdynamics.org";
+            homepage = "https://luminousdynamics.io";
             license = licenses.agpl3Plus;
           };
         };
