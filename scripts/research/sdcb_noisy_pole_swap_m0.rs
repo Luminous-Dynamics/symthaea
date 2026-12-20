@@ -352,6 +352,43 @@ mod tests {
     }
 
     #[test]
+    fn convex_hull_overlap_caps_robust_power_at_alpha() {
+        // The two null members are Bernoulli(1/4) and Bernoulli(3/4).
+        // Their equal mixture is exactly Bernoulli(1/2), the alternative.
+        // Thus the alternative lies in the null convex hull even though
+        // neither individual null member equals the alternative.
+        let low = [Rational::new(3, 4), Rational::new(1, 4)];
+        let high = [Rational::new(1, 4), Rational::new(3, 4)];
+        let alternative = [Rational::new(1, 2), Rational::new(1, 2)];
+        let half = Rational::new(1, 2);
+        let mixture = [
+            low[0].mul(half).add(high[0].mul(half)),
+            low[1].mul(half).add(high[1].mul(half)),
+        ];
+        assert_eq!(mixture, alternative);
+
+        // The constant randomized test phi(x)=alpha is primal-feasible
+        // under both null members and achieves alpha power.
+        let alpha = Rational::new(1, 20);
+        let phi = [alpha, alpha];
+        let low_size = phi[0].mul(low[0]).add(phi[1].mul(low[1]));
+        let high_size = phi[0].mul(high[0]).add(phi[1].mul(high[1]));
+        let alternative_power = phi[0]
+            .mul(alternative[0])
+            .add(phi[1].mul(alternative[1]));
+        assert_eq!(low_size, alpha);
+        assert_eq!(high_size, alpha);
+        assert_eq!(alternative_power, alpha);
+
+        // The equal null mixture is a dual witness with weights (1/2,1/2):
+        // its law equals the alternative, so the positive-part term is zero.
+        let dual_weight_sum = half.add(half);
+        let dual_upper = alpha.mul(dual_weight_sum);
+        assert_eq!(dual_upper, alpha);
+        assert_eq!(dual_upper.sub(alternative_power), Rational::zero());
+    }
+
+    #[test]
     fn identical_law_channels_cannot_exceed_alpha_power() {
         // If H0 and H1 induce the same law, E_H1[phi] = E_H0[phi]. Any
         // size-alpha test therefore has power at most alpha. This is the
