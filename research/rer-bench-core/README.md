@@ -20,7 +20,7 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 23 deterministic unit tests, including a deserialized empty-span negative control.
+The current reference suite contains 30 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
