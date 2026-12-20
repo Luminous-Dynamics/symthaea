@@ -1,7 +1,7 @@
 # SDCB: process/sensor pole-swap input-port bridge v1
 
 **Date:** 2026-12-20  
-**Status:** authored analytic reference + frozen synthetic known answers; Rust compilation and CI qualification pending  
+**Status:** authored analytic reference + frozen synthetic known answers; focused Rust 1.96 workflow passed on implementation head `d93b1e1b4ee2b4acc7021e132a3feec2851de4d7`; physical qualification remains pending  
 **Parent:** SDCB v2 issue #13691  
 **Base reference:** Active Science v2 PR #13780  
 **Composed challenge:** instrument-response work #14002/#14003 and pole-swap decision adapter #14243  
@@ -171,7 +171,7 @@ Use existing owners: #14002/#14003 for response operators, #14359/#14360 for dri
 
 ## 8. Claim ceiling
 
-The fixture is synthetic and finite. The algebraic transfer identity is exact for the stated discrete-time cascade and zero initial state. Rust tests are authored but have not yet been compiled or executed in the authoring environment because rustc/cargo are unavailable there. No hosted workflow pass, stochastic coverage theorem, traceable calibration, physical sensor experiment, industrial transfer, production integration or SOTA improvement is claimed.
+The fixture is synthetic and finite. The algebraic transfer identity is exact for the stated discrete-time cascade and zero initial state. Rust tests compiled and passed in hosted run #50639805702 (30 standalone Active Science tests and 38 tests in the combined bridge binary, including the eight new bridge cases). No stochastic coverage theorem, traceable calibration, physical sensor experiment, industrial transfer, production integration or SOTA improvement is claimed.
 
 
 ## 9. Independent exact verifier and near-equivalence frontier
@@ -197,7 +197,7 @@ For a first-order sensor inlet step, the maximum separation across the step-resp
 
 This changes the benchmark from a single easy positive control into a small practical-identifiability frontier. It makes the decision boundary explicit: a zero margin is not a successful separation. The frontier is analytic for this declared first-order family; it is not a stochastic confidence interval or a universal sensor-response bound.
 
-The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. An independent authoring-runtime Fraction replay of the same exact cases passed. The committed standard-library checker is wired as the first focused CI step; its checked-out execution and the Rust toolchain remain pending.
+The focused Rust workflow runs this independent verifier before Rust formatting, compilation and reference tests. The committed verifier passed in hosted run #50639805702, as did formatting, warnings-denied Rust compilation and the base/bridge test suites. That run's exact implementation head is `d93b1e1b4ee2b4acc7021e132a3feec2851de4d7`; no physical or production qualification follows from it.
 
 
 ## 10. Industry comparison and conformance strategy
