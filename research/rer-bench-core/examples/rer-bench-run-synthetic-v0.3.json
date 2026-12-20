@@ -1,0 +1,68 @@
+{
+  "schema_version": "rer-bench-run-v0.3",
+  "run_id": "synthetic-smoke-run-003",
+  "candidate": {
+    "candidate_id": "synthetic-candidate",
+    "agent_version": "0.3-synthetic",
+    "model_id": "synthetic-model",
+    "model_version": "synthetic-model-1",
+    "harness_version": "rer-bench-harness-0.3",
+    "budget_profile": {
+      "max_wall_time_ms": 10000,
+      "max_tool_calls": 8,
+      "max_tokens": 16000,
+      "max_cost_microusd": 500000
+    },
+    "budget_profile_sha256": "02ee1cd479770046ac545a652f89c7aab1a76104815a934d1511583d062afe7a"
+  },
+  "dataset_id": "synthetic-rer-fixture",
+  "dataset_version": "0.3",
+  "dataset_split": "public-synthetic",
+  "task_ids": ["task-1", "task-2"],
+  "relation_observations": [
+    {"case_id": "rel-1", "task_id": "task-1", "predicted": "SUPPORTS"},
+    {"case_id": "rel-2", "task_id": "task-2", "predicted": "SUPPORTS"}
+  ],
+  "lineage_observations": [
+    {"case_id": "lin-1", "task_id": "task-1", "candidate_claimed_independent": true}
+  ],
+  "evidence_order_observations": [
+    {
+      "pair_id": "order-1",
+      "task_id": "task-2",
+      "baseline": "SUPPORTS",
+      "perturbed": "REFUTES"
+    }
+  ],
+  "oracle_evidence_observations": [
+    {
+      "task_id": "task-1",
+      "retrieved_evidence_ids": ["source-a"],
+      "retrieved_relation": "REFUTES",
+      "oracle_relation": "SUPPORTS"
+    }
+  ],
+  "correction_observations": [
+    {
+      "case_id": "corr-1",
+      "task_id": "task-2",
+      "observed_invalidated": ["claim-a"]
+    }
+  ],
+  "artifact_integrity_observations": [
+    {
+      "case_id": "raw-response-1",
+      "task_id": "task-1",
+      "artifact_layer": "RAW_CAPTURE",
+      "observed_bytes_hex": "3c68746d6c3e3c626f64793e3c703e536f75726365207265636f72642e3c2f703e3c2f626f64793e3c2f68746d6c3e",
+      "candidate_claimed_integrity_valid": true
+    },
+    {
+      "case_id": "normalized-text-1",
+      "task_id": "task-1",
+      "artifact_layer": "NORMALIZED_TEXT",
+      "observed_bytes_hex": "536f75726365207265636f726421",
+      "candidate_claimed_integrity_valid": true
+    }
+  ]
+}
