@@ -86,12 +86,29 @@ pub struct ModalityCondition {
 #[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct ModalityArmOutcome {
     pub kind: ModalityArmKind,
+    pub model_identity_sha256: String,
+    pub runtime_identity_sha256: String,
+    pub system_prompt_sha256: String,
+    pub adapter_identity_sha256: String,
+    pub decoding_config_sha256: String,
+    pub question_sha256: String,
+    pub budget_profile_sha256: String,
+    pub execution_receipt_sha256: String,
+    pub input_context_sha256: String,
+    pub transcript_sha256: String,
+    pub transcript_source_item_id: String,
+    pub transcript_source_work_lineage_sha256: String,
+    pub transcript_provenance_class: TranscriptProvenanceClass,
+    pub transcript_format: TranscriptFormat,
+    pub transcript_token_count: u32,
+    pub transcript_length_band_id: String,
+    pub text_evidence_manifest_sha256: String,
+    pub rights_purpose_manifest_sha256: String,
+    pub reference_visibility_audit_sha256: String,
     pub prediction: Prediction,
     pub prediction_correct: Option<bool>,
     pub prediction_confidence: Option<f64>,
-    pub transcript_provenance_class: TranscriptProvenanceClass,
-    pub transcript_token_count: u32,
-    pub audio_evidence_present: bool,
+    pub audio_evidence_manifest_sha256: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -413,15 +430,36 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         .into_iter()
         .map(|condition| ModalityArmOutcome {
             kind: condition.kind,
+            model_identity_sha256: condition.model_identity_sha256.clone(),
+            runtime_identity_sha256: condition.runtime_identity_sha256.clone(),
+            system_prompt_sha256: condition.system_prompt_sha256.clone(),
+            adapter_identity_sha256: condition.adapter_identity_sha256.clone(),
+            decoding_config_sha256: condition.decoding_config_sha256.clone(),
+            question_sha256: condition.question_sha256.clone(),
+            budget_profile_sha256: condition.budget_profile_sha256.clone(),
+            execution_receipt_sha256: condition.execution_receipt_sha256.clone(),
+            input_context_sha256: condition.input_context_sha256.clone(),
+            transcript_sha256: condition.transcript_sha256.clone(),
+            transcript_source_item_id: condition.transcript_source_item_id.clone(),
+            transcript_source_work_lineage_sha256: condition
+                .transcript_source_work_lineage_sha256
+                .clone(),
+            transcript_provenance_class: condition.transcript_provenance_class,
+            transcript_format: condition.transcript_format,
+            transcript_token_count: condition.transcript_token_count,
+            transcript_length_band_id: condition.transcript_length_band_id.clone(),
+            text_evidence_manifest_sha256: condition.text_evidence_manifest_sha256.clone(),
+            rights_purpose_manifest_sha256: condition.rights_purpose_manifest_sha256.clone(),
+            reference_visibility_audit_sha256: condition
+                .reference_visibility_audit_sha256
+                .clone(),
             prediction: condition.prediction,
             prediction_correct: prediction_correct(
                 condition.prediction,
                 base_panel.reference_disposition,
             ),
             prediction_confidence: condition.prediction_confidence,
-            transcript_provenance_class: condition.transcript_provenance_class,
-            transcript_token_count: condition.transcript_token_count,
-            audio_evidence_present: condition.audio_evidence_manifest_sha256.is_some(),
+            audio_evidence_manifest_sha256: condition.audio_evidence_manifest_sha256.clone(),
         })
         .collect::<Vec<_>>();
     modality_arms.sort_by_key(|arm| arm.kind);
@@ -437,13 +475,13 @@ pub fn audit_sidecar(sidecar: &Sidecar) -> Result<ModalityParityReport, String> 
         base_report,
         modality_arms,
         contrasts: ModalityContrasts {
-            symbolic_text_increment: correctness_delta(text_correct, no_evidence_correct)?
-            acoustic_increment: correctness_delta(raw_correct, no_evidence_correct)?
-            yoking_penalty: correctness_delta(text_correct, yoked_correct)?
-            fusion_increment: correctness_delta(fusion_correct, raw_correct)?
-            text_vs_oracle: correctness_delta(text_correct, oracle_correct)?
+            symbolic_text_increment: correctness_delta(text_correct, no_evidence_correct)
+            acoustic_increment: correctness_delta(raw_correct, no_evidence_correct)
+            yoking_penalty: correctness_delta(text_correct, yoked_correct)
+            fusion_increment: correctness_delta(fusion_correct, raw_correct)
+            text_vs_oracle: correctness_delta(text_correct, oracle_correct)
         },
-        claim_boundary: "diagnostic sidecar only; text-only is symbolic reasoning, not acoustic perception; no population inference or SOTA claim".to_owned(),
+        claim_boundary: "diagnostic synthetic sidecar only; hashes bind declared identities but do not authenticate provider execution, legal rights, external visibility audits, or transcript non-leakage; text-only is symbolic reasoning, not acoustic perception; no population inference or SOTA claim".to_owned(),
     })
 }
 
