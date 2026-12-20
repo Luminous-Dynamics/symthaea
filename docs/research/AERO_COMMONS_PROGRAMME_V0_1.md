@@ -124,6 +124,8 @@ Every AI-generated proposal should carry source context, uncertainty, model vers
 
 ### Existing implementation anchors inspected
 
+The detailed source-informed ownership split and proposed adapter contracts are in [AERO_COMMONS_EXISTING_SYSTEM_INTEGRATION_V0_1.md](AERO_COMMONS_EXISTING_SYSTEM_INTEGRATION_V0_1.md). That document distinguishes implemented source capabilities from future adapters and records known limitations; it is the working integration map, not a certification claim.
+
 - `crates/domains/symthaea-helicopter/docs/ASSURANCE_EXTENSION_86_93.md`: digital-twin divergence, electrical power distribution, link-loss supervision, maintenance trends, fleet anomaly detection, incident reconstruction, assurance deltas, and staged fleet rollout.
 - `crates/domains/symthaea-helicopter/src/return_to_service.rs`: work-order closure, task evidence, independent inspection, component installation traceability, required tests, configuration/calibration digests, release authority and release evidence.
 - `crates/domains/symthaea-helicopter/src/maintenance_trend.rs`: evidence-bounded trend monitoring; sparse, stale, noisy, or unauthenticated observations remain incomplete.
@@ -258,9 +260,12 @@ Map work roles to competency evidence and training paths; create transparent con
 ## 9. Immediate next engineering artifacts
 
 1. `AERO_COMMONS_BENCHMARKS_V0_1.md` — benchmark matrix, target metrics, reference datasets, baselines and pass semantics.
-2. `AERO_COMMONS_EVIDENCE_CONTRACT_V0_1.md` — canonical lifecycle identity/evidence schema and transition rules.
-3. Tool adapters with immutable manifests and no hidden solver defaults.
-4. A cross-project inventory that records file/path, commit, tests, maturity, and claim ceiling rather than repeating marketing-level summaries.
+2. `AERO_COMMONS_EVIDENCE_CONTRACT_V0_1.md` and `schemas/aero-commons/evidence-record-0.1.schema.json` — canonical lifecycle identity/evidence schema and transition rules.
+3. `AERO_COMMONS_REFERENCE_BASELINES_2026Q4.md` — current public toolchain, DPW8 case distinctions, data/licensing caveats and standards applicability references.
+4. `AERO_COMMONS_EXISTING_SYSTEM_INTEGRATION_V0_1.md` — inspected implementation anchors, ownership boundaries and adapter acceptance rules.
+5. `AERO_COMMONS_COMPONENT_LIFECYCLE_DEMO_V0_1.md` — executable, explicitly synthetic component design-to-maintenance evidence demonstration.
+6. Tool adapters with immutable manifests and no hidden solver defaults.
+7. A cross-project inventory that records file/path, commit, tests, maturity, and claim ceiling rather than repeating marketing-level summaries.
 
 ## 10. Initial decision
 
