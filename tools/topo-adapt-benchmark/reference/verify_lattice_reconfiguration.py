@@ -516,11 +516,64 @@ def verify_all_pair_migrations(
     restart_trials = restart_recovered = 0
     maximum_events_per_route = 0
     completed_transactions = 0
+    naive_schedule_count = 0
+    naive_safe_schedule_count = 0
+    naive_unsafe_schedule_count = 0
+    naive_pairs_with_unsafe_order = 0
+    naive_pairs_safe_under_all_orders = 0
+    naive_pairs_unsafe_under_all_orders = 0
+    naive_unsafe_order_histogram: dict[str, int] = {}
+    first_naive_counterexample = None
 
     for source_id in sorted(modes_by_id):
         for target_id in sorted(modes_by_id):
             if source_id == target_id:
                 continue
+
+            # Baseline: update each agent directly to its endpoint projection,
+            # in every possible agent order. Safe endpoints do not imply every
+            # asynchronous intermediate mixture is safe.
+            source_state = {
+                agent: tuple(modes_by_id[source_id]["action_sets"][agent])
+                for agent in parsed["agents"]
+            }
+            target_state = {
+                agent: tuple(modes_by_id[target_id]["action_sets"][agent])
+                for agent in parsed["agents"]
+            }
+            unsafe_orders_for_pair = 0
+            for order in itertools.permutations(parsed["agents"]):
+                naive_schedule_count += 1
+                mixed = dict(source_state)
+                for agent in order:
+                    mixed[agent] = target_state[agent]
+                    naive_report = oracle.check(mixed)
+                    if not naive_report["robust_viable"]:
+                        unsafe_orders_for_pair += 1
+                        naive_unsafe_schedule_count += 1
+                        if first_naive_counterexample is None:
+                            first_naive_counterexample = {
+                                "source_mode_id": source_id,
+                                "target_mode_id": target_id,
+                                "agent_update_order": list(order),
+                                "unsafe_partial_action_sets": {
+                                    a: list(mixed[a]) for a in parsed["agents"]
+                                },
+                                "counterexamples": naive_report["unsafe_counterexamples"],
+                            }
+                        break
+                else:
+                    naive_safe_schedule_count += 1
+            naive_unsafe_order_histogram[str(unsafe_orders_for_pair)] = (
+                naive_unsafe_order_histogram.get(str(unsafe_orders_for_pair), 0) + 1
+            )
+            if unsafe_orders_for_pair:
+                naive_pairs_with_unsafe_order += 1
+            else:
+                naive_pairs_safe_under_all_orders += 1
+            if unsafe_orders_for_pair == 6:
+                naive_pairs_unsafe_under_all_orders += 1
+
             path = shortest_mode_path(modes_by_id, source_id, target_id, parsed["agents"])
             require(path is not None, "disconnected_safe_mode_graph")
             route = Route.build(parsed["agents"], path, modes_by_id, model_sha)
@@ -615,6 +668,15 @@ def verify_all_pair_migrations(
         "ack_loss_recovered": ack_loss_recovered,
         "restart_trials": restart_trials,
         "restart_recovered": restart_recovered,
+        "naive_agent_order_schedule_count": naive_schedule_count,
+        "naive_agent_order_safe_schedule_count": naive_safe_schedule_count,
+        "naive_agent_order_unsafe_schedule_count": naive_unsafe_schedule_count,
+        "naive_pairs_with_unsafe_agent_order": naive_pairs_with_unsafe_order,
+        "naive_pairs_safe_under_all_agent_orders": naive_pairs_safe_under_all_orders,
+        "naive_pairs_unsafe_under_all_agent_orders": naive_pairs_unsafe_under_all_orders,
+        "naive_unsafe_order_histogram_by_pair": dict(sorted(
+            naive_unsafe_order_histogram.items(), key=lambda item: int(item[0]))),
+        "first_naive_counterexample": first_naive_counterexample,
         "oracle_cache_entry_count": len(oracle._cache),
     }
     for key, expected in fixture.get("expected", {}).items():
