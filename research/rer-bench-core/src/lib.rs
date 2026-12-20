@@ -4,6 +4,8 @@
 //! semantic entailment model, truth oracle, source-authentication service,
 //! or policy engine.
 
+pub mod metrics;
+
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
@@ -129,7 +131,7 @@ fn span_identity_digest(
     sha256_hex(&identity)
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "SCREAMING_SNAKE_CASE")]
 pub enum ClaimRelationState {
     Supports,
