@@ -9,7 +9,7 @@
 //! fails closed when support, moment, or source-inventory evidence is missing.
 //! No claim is made outside the supplied finite support.
 
-use serde::{de, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de};
 use sha2::{Digest, Sha256};
 use std::cmp::Ordering;
 use thiserror::Error;
@@ -38,15 +38,19 @@ impl RationalV1 {
         }
         let (numerator, denominator) = if denominator < 0 {
             (
-                numerator.checked_neg().ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
-                denominator.checked_neg().ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
+                numerator
+                    .checked_neg()
+                    .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
+                denominator
+                    .checked_neg()
+                    .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
             )
         } else {
             (numerator, denominator)
         };
         let divisor = gcd_u128(numerator.unsigned_abs(), denominator as u128);
-        let divisor = i128::try_from(divisor)
-            .map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
+        let divisor =
+            i128::try_from(divisor).map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
         Ok(Self {
             numerator: numerator / divisor,
             denominator: denominator / divisor,
@@ -54,7 +58,10 @@ impl RationalV1 {
     }
 
     pub fn from_integer(value: i128) -> Self {
-        Self { numerator: value, denominator: 1 }
+        Self {
+            numerator: value,
+            denominator: 1,
+        }
     }
 
     pub fn numerator(self) -> i128 {
@@ -75,24 +82,33 @@ impl RationalV1 {
 
     pub fn checked_neg(self) -> Result<Self, MeubMomentAmbiguityErrorV1> {
         Self::new(
-            self.numerator.checked_neg().ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
+            self.numerator
+                .checked_neg()
+                .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?,
             self.denominator,
         )
     }
 
     pub fn checked_add(self, other: Self) -> Result<Self, MeubMomentAmbiguityErrorV1> {
         let common = gcd_u128(self.denominator as u128, other.denominator as u128);
-        let common = i128::try_from(common)
-            .map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
+        let common =
+            i128::try_from(common).map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
         let left_scale = other.denominator / common;
         let right_scale = self.denominator / common;
-        let left = self.numerator.checked_mul(left_scale)
+        let left = self
+            .numerator
+            .checked_mul(left_scale)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let right = other.numerator.checked_mul(right_scale)
+        let right = other
+            .numerator
+            .checked_mul(right_scale)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let numerator = left.checked_add(right)
+        let numerator = left
+            .checked_add(right)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let denominator = self.denominator.checked_mul(left_scale)
+        let denominator = self
+            .denominator
+            .checked_mul(left_scale)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
         Self::new(numerator, denominator)
     }
@@ -112,9 +128,11 @@ impl RationalV1 {
         let right_num = other.numerator / cancel_right;
         let left_den = self.denominator / cancel_right;
         let right_den = other.denominator / cancel_left;
-        let numerator = left_num.checked_mul(right_num)
+        let numerator = left_num
+            .checked_mul(right_num)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let denominator = left_den.checked_mul(right_den)
+        let denominator = left_den
+            .checked_mul(right_den)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
         Self::new(numerator, denominator)
     }
@@ -125,16 +143,21 @@ impl RationalV1 {
                 "division by zero rational".into(),
             ));
         }
-        Self::new(other.denominator, other.numerator).and_then(|reciprocal| self.checked_mul(reciprocal))
+        Self::new(other.denominator, other.numerator)
+            .and_then(|reciprocal| self.checked_mul(reciprocal))
     }
 
     pub fn checked_cmp(self, other: Self) -> Result<Ordering, MeubMomentAmbiguityErrorV1> {
         let common = gcd_u128(self.denominator as u128, other.denominator as u128);
-        let common = i128::try_from(common)
-            .map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let left = self.numerator.checked_mul(other.denominator / common)
+        let common =
+            i128::try_from(common).map_err(|_| MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
+        let left = self
+            .numerator
+            .checked_mul(other.denominator / common)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
-        let right = other.numerator.checked_mul(self.denominator / common)
+        let right = other
+            .numerator
+            .checked_mul(self.denominator / common)
             .ok_or(MeubMomentAmbiguityErrorV1::ArithmeticOverflow)?;
         Ok(left.cmp(&right))
     }
@@ -162,9 +185,11 @@ impl<'de> Deserialize<'de> for RationalV1 {
         let (numerator, denominator) = value
             .split_once('/')
             .ok_or_else(|| de::Error::custom("rational must use numerator/denominator form"))?;
-        let numerator = numerator.parse::<i128>()
+        let numerator = numerator
+            .parse::<i128>()
             .map_err(|_| de::Error::custom("invalid signed 128-bit rational numerator"))?;
-        let denominator = denominator.parse::<i128>()
+        let denominator = denominator
+            .parse::<i128>()
             .map_err(|_| de::Error::custom("invalid signed 128-bit rational denominator"))?;
         Self::new(numerator, denominator).map_err(de::Error::custom)
     }
@@ -303,8 +328,7 @@ fn validate_and_canonicalize_v1(
     {
         return Err(MeubMomentAmbiguityErrorV1::InvalidInput(format!(
             "support size must be in {}..={}",
-            MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1,
-            MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1
+            MEUB_MOMENT_AMBIGUITY_MIN_SUPPORT_V1, MEUB_MOMENT_AMBIGUITY_MAX_SUPPORT_V1
         )));
     }
     if !input.raw_second_moment.is_non_negative() {
@@ -459,8 +483,7 @@ fn candidate_closes_moments_v1(
         }
         mass_sum = mass_sum.checked_add(*mass)?;
         first_moment = first_moment.checked_add(mass.checked_mul(point.value)?)?;
-        second_moment =
-            second_moment.checked_add(mass.checked_mul(point.value.squared()?)?)?;
+        second_moment = second_moment.checked_add(mass.checked_mul(point.value.squared()?)?)?;
     }
     Ok(mass_sum == one && first_moment == mean && second_moment == raw_second_moment)
 }
@@ -516,10 +539,8 @@ fn dual_certificate_for_basis_v1(
     is_lower_bound: bool,
 ) -> Result<Option<MeubMomentDualCertificateV1>, MeubMomentAmbiguityErrorV1> {
     let coefficients = dual_polynomial_coefficients_v1(support, indices)?;
-    let mut dual_objective = coefficients[0]
-        .checked_add(coefficients[1].checked_mul(mean)?)?;
-    dual_objective = dual_objective
-        .checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
+    let mut dual_objective = coefficients[0].checked_add(coefficients[1].checked_mul(mean)?)?;
+    dual_objective = dual_objective.checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
     if dual_objective != primal_objective {
         return Ok(None);
     }
@@ -527,10 +548,10 @@ fn dual_certificate_for_basis_v1(
     let zero = RationalV1::from_integer(0);
     let mut slacks = Vec::with_capacity(support.len());
     for point in support {
-        let mut polynomial = coefficients[0]
-            .checked_add(coefficients[1].checked_mul(point.value)?)?;
-        polynomial = polynomial
-            .checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
+        let mut polynomial =
+            coefficients[0].checked_add(coefficients[1].checked_mul(point.value)?)?;
+        polynomial =
+            polynomial.checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
         let slack = if is_lower_bound {
             point.objective_value.checked_sub(polynomial)?
         } else {
@@ -575,26 +596,23 @@ fn verify_dual_certificate_v1(
         return Ok(false);
     }
     let coefficients = certificate.polynomial_coefficients;
-    let mut dual_objective = coefficients[0]
-        .checked_add(coefficients[1].checked_mul(mean)?)?;
-    dual_objective = dual_objective
-        .checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
+    let mut dual_objective = coefficients[0].checked_add(coefficients[1].checked_mul(mean)?)?;
+    dual_objective = dual_objective.checked_add(coefficients[2].checked_mul(raw_second_moment)?)?;
     if dual_objective != expected_bound || certificate.dual_objective != expected_bound {
         return Ok(false);
     }
     let zero = RationalV1::from_integer(0);
     for (point, supplied_slack) in support.iter().zip(certificate.per_support_slacks.iter()) {
-        let mut polynomial = coefficients[0]
-            .checked_add(coefficients[1].checked_mul(point.value)?)?;
-        polynomial = polynomial
-            .checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
+        let mut polynomial =
+            coefficients[0].checked_add(coefficients[1].checked_mul(point.value)?)?;
+        polynomial =
+            polynomial.checked_add(coefficients[2].checked_mul(point.value.squared()?)?)?;
         let expected_slack = if is_lower_bound {
             point.objective_value.checked_sub(polynomial)?
         } else {
             polynomial.checked_sub(point.objective_value)?
         };
-        if expected_slack.checked_cmp(zero)? == Ordering::Less
-            || expected_slack != *supplied_slack
+        if expected_slack.checked_cmp(zero)? == Ordering::Less || expected_slack != *supplied_slack
         {
             return Ok(false);
         }
@@ -629,16 +647,8 @@ pub fn solve_meub_moment_ambiguity_v1(
 
     let zero = RationalV1::from_integer(0);
     let mut feasible_basis_found = false;
-    let mut best_lower: Option<(
-        RationalV1,
-        Vec<RationalV1>,
-        MeubMomentDualCertificateV1,
-    )> = None;
-    let mut best_upper: Option<(
-        RationalV1,
-        Vec<RationalV1>,
-        MeubMomentDualCertificateV1,
-    )> = None;
+    let mut best_lower: Option<(RationalV1, Vec<RationalV1>, MeubMomentDualCertificateV1)> = None;
+    let mut best_upper: Option<(RationalV1, Vec<RationalV1>, MeubMomentDualCertificateV1)> = None;
 
     // Every vertex of this rank-three equality polytope has at most three
     // non-zero masses. With support <= 8, exhaustive basis enumeration is small.
@@ -816,15 +826,22 @@ pub fn verify_optimality_certificates_v1(
     }
     let canonical = validate_and_canonicalize_v1(input)?;
     let support = &canonical.points;
-    let (Some(lower), Some(upper), Some(lower_witness), Some(upper_witness),
-        Some(lower_certificate), Some(upper_certificate)) = (
+    let (
+        Some(lower),
+        Some(upper),
+        Some(lower_witness),
+        Some(upper_witness),
+        Some(lower_certificate),
+        Some(upper_certificate),
+    ) = (
         report.lower_bound,
         report.upper_bound,
         Some(&report.lower_witness_masses),
         Some(&report.upper_witness_masses),
         report.lower_dual_certificate.as_ref(),
         report.upper_dual_certificate.as_ref(),
-    ) else {
+    )
+    else {
         return Ok(false);
     };
     if report.canonical_support != support.iter().map(|point| point.value).collect::<Vec<_>>() {
@@ -881,10 +898,8 @@ pub fn verify_report_digest_v1(
     let mut candidate = report.clone();
     let supplied = candidate.report_sha256.clone();
     candidate.report_sha256.clear();
-    let expected = digest_serializable_v1(
-        "symthaea.semi.meub-moment-ambiguity-report.v1",
-        &candidate,
-    )?;
+    let expected =
+        digest_serializable_v1("symthaea.semi.meub-moment-ambiguity-report.v1", &candidate)?;
     Ok(valid_sha256_v1(&supplied) && supplied == expected)
 }
 
@@ -1014,8 +1029,14 @@ mod tests {
         assert_eq!(candidate.lower_bound, original.lower_bound);
         assert_eq!(candidate.upper_bound, original.upper_bound);
         assert_eq!(candidate.canonical_support, original.canonical_support);
-        assert_eq!(candidate.lower_witness_masses, original.lower_witness_masses);
-        assert_eq!(candidate.upper_witness_masses, original.upper_witness_masses);
+        assert_eq!(
+            candidate.lower_witness_masses,
+            original.lower_witness_masses
+        );
+        assert_eq!(
+            candidate.upper_witness_masses,
+            original.upper_witness_masses
+        );
     }
 
     #[test]
