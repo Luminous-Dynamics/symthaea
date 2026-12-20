@@ -101,7 +101,8 @@
         "erasure_resurrection_count",
         "allowed_action_ids",
         "mutating_action_ids",
-        "task_family_id"
+        "task_family_id",
+        "task_root_sha256"
       ],
       "properties": {
         "schema_version": {
@@ -336,6 +337,9 @@
         },
         "task_family_id": {
           "$ref": "#/$defs/id"
+        },
+        "task_root_sha256": {
+          "$ref": "#/$defs/digest"
         }
       },
       "allOf": [
