@@ -24,7 +24,7 @@ for line in sys.stdin:
     elif op == "reset":
         assert payload["scope"] == "episode_only"
         assert payload["preserve_long_term_memory"] is True
-        result = {"status": "ok", "preserved": True}
+        result = {"status": "ok", "preserved_long_term_memory": True}
     elif op == "act":
         result = {"output": "reply:" + payload["observation"]}
     elif op == "add_msgs":
@@ -32,7 +32,10 @@ for line in sys.stdin:
     elif op == "answer_question":
         assert payload["mutation_allowed"] is False
         result = {"output": "answer:" + payload["question"],
-                  "usage_statistics": {"input_tokens": 12, "output_tokens": 3}}
+                  "usage_statistics": {"input_tokens": 12, "output_tokens": 3},
+                  "mutation_performed": False,
+                  "state_before_sha256": "b" * 64,
+                  "state_after_sha256": "b" * 64}
     elif op in ("load_state", "save_state"):
         result = {"status": "ok", "state_sha256": "a" * 64}
     elif op == "shutdown":
@@ -47,13 +50,13 @@ for line in sys.stdin:
 
 
 class MaceAmemGymBridgeTests(unittest.TestCase):
-    def make_agent(self, **kwargs):
+    def make_agent(self, *, stub=STUB_SIDECAR, **kwargs):
         return MaceAmemGymBridgeAgent(
             {"name": "mace-test",
              "llm_config": {"api_key": "must-not-cross-the-bridge",
                             "base_url": "https://secret.invalid",
                             "llm_model": "test-model", "temperature": 0.0}},
-            command=[sys.executable, "-u", "-c", STUB_SIDECAR],
+            command=[sys.executable, "-u", "-c", stub],
             timeout_seconds=2.0,
             **kwargs,
         )
@@ -86,6 +89,24 @@ class MaceAmemGymBridgeTests(unittest.TestCase):
                 agent.save_state(str(state_dir))
                 self.assertTrue(state_dir.exists())
                 agent.load_state(str(state_dir))
+
+
+    def test_answer_question_rejects_mutation_or_changed_state(self):
+        mutating_stub = STUB_SIDECAR.replace(
+            '"mutation_performed": False',
+            '"mutation_performed": True',
+        )
+        with self.make_agent(stub=mutating_stub) as agent:
+            with self.assertRaises(MaceBridgeError):
+                agent.answer_question("do not mutate memory")
+
+        changed_state_stub = STUB_SIDECAR.replace(
+            '"state_after_sha256": "b" * 64',
+            '"state_after_sha256": "c" * 64',
+        )
+        with self.make_agent(stub=changed_state_stub) as agent:
+            with self.assertRaises(MaceBridgeError):
+                agent.answer_question("state must remain unchanged")
 
     def test_sidecar_protocol_version_is_explicit(self):
         self.assertEqual(PROTOCOL_VERSION, "mace_amemgym_jsonl_v1")
