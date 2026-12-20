@@ -41,9 +41,9 @@ The schema is compiled offline. External `$ref`, `$dynamicRef` and `$recursiveRe
 5. Schema validation of each positive and negative fixture.
 6. Initial semantic checks:
    - `supported` assertions require verified evidence and at least one artifact;
+   - v0.1 refuses `SUPPORTED` claims above `research` because cryptographic signer, authority and domain-specific independent-verification resolution are not implemented;
    - every record with `verification.state=verified` must have a matching domain-separated payload digest and at least one evidence artifact;
-   - `regulatory_approval` claim level requires an `external_approval` record;
-   - `external_approval` requires the regulatory-authority type, regulatory claim level, verified artifact integrity and the original approval artifact.
+   - `regulatory_approval` claim level requires an `external_approval` record structurally, but v0.1 refuses every `external_approval` record until signature and regulatory-authority trust resolution is implemented.
 7. Bundle mode (`--bundle DIRECTORY`) additionally:
    - accepts only positive-named JSON records;
    - requires dependencies of supported claims and external-approval records to be present in the same supplied bundle;
@@ -88,7 +88,7 @@ The standalone manifest pins `reallyme-codec-jcs = 0.4.9`, `jsonschema = 0.66.1`
 
 The `payload_digest` and signature list are stored in `integrity`, but are not part of their own digest/signature payload. This avoids self-reference. Artifact-byte digests are calculated separately over exact artifact bytes.
 
-The Rust helper verifies the SHA-256 payload digest only. It does **not** verify digital signatures, resolve signing keys, evaluate key revocation/delegation, prove reviewer independence, or authenticate regulatory authority. Those are separate implementation boundaries.
+The Rust helper verifies the SHA-256 payload digest only. It does **not** verify digital signatures, resolve signing keys, evaluate key revocation/delegation, prove reviewer independence, or authenticate regulatory authority. Accordingly, v0.1 accepts `SUPPORTED` only at `research` level and refuses all external-approval records. Higher claim ceilings may be added only with a tested signature/trust resolver and domain-specific verification policy.
 
 ## Deliberate limitations
 
