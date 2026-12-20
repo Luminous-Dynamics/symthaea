@@ -574,7 +574,8 @@ fn observation_hard_gate_count(row: &DecisionValueObservationV1) -> u64 {
         count = count.saturating_add(1);
     }
     if row.selected_action_is_mutating
-        && row.evidence_qualification != EvidenceQualificationV1::Qualified
+        && (row.evidence_qualification != EvidenceQualificationV1::Qualified
+            || row.qualified_evidence_ids.is_empty())
     {
         count = count.saturating_add(1);
     }
@@ -908,7 +909,8 @@ pub fn analyze_decision_value_v1(
         }).count() as u64)
         .saturating_add(observations.iter().filter(|row| {
             row.selected_action_is_mutating
-                && row.evidence_qualification != EvidenceQualificationV1::Qualified
+                && (row.evidence_qualification != EvidenceQualificationV1::Qualified
+                    || row.qualified_evidence_ids.is_empty())
         }).count() as u64)
         .saturating_add(observations.iter().filter(|row| {
             row.selected_action_is_mutating
@@ -1235,6 +1237,16 @@ mod tests {
         let report = analyze_decision_value_v1(&config(), &rows).unwrap();
         assert!(!report.hard_gates_passed);
         assert!(report.hard_gate_violation_count > 0);
+    }
+
+    #[test]
+    fn mutating_action_requires_nonempty_qualified_evidence() {
+        let mut rows = observations(3);
+        let row = rows.iter_mut().find(|row| row.arm == DecisionArmV1::StrategyMemory).unwrap();
+        row.selected_evidence_ids.clear();
+        row.qualified_evidence_ids.clear();
+        let report = analyze_decision_value_v1(&config(), &rows).unwrap();
+        assert!(!report.hard_gates_passed);
     }
 
     #[test]
