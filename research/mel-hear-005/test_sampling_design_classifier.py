@@ -65,6 +65,17 @@ class SamplingDesignClassifierTests(unittest.TestCase):
         ]))
         self.assertEqual(result["design_class"], "CrossedAdditionalSessionAxis")
 
+    def test_crossed_performer_and_session_axes_are_not_collapsed(self):
+        result = classify_panel(panel([
+            record("r1", "w1", ["p1"], "shared-session"),
+            record("r2", "w2", ["p1"], "shared-session"),
+            record("r3", "w2", ["p2"], "s3"),
+        ]))
+        self.assertEqual(
+            result["design_class"], "CrossedWorkPerformerAndSession"
+        )
+        self.assertIn("descriptive-only", result["candidate_inference_profile"])
+
     def test_ensemble_membership_is_not_duplicated_into_independent_rows(self):
         result = classify_panel(panel([
             record("r1", "w1", ["p1", "p2"], "s1", "ensemble-1"),
