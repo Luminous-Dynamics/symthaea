@@ -19,9 +19,12 @@ After the intervention, a separately declared visible-state router selects movem
 
 The runnable cohort example compares, on the same generated task IDs:
 - symthaea_cognitive_gated: CognitiveLoopService signals gate the decision to use the switch; visible-state routing handles movement after a gate is observed.
+- symthaea_cognitive_signals_ablated: the same CognitiveLoopService and route readout, but all exploration/seek-input/surprise/untrusted-prediction triggers are disabled and the exploration threshold is set to `f32::MAX`.
 - always_probe_visible_route: same evaluator interface and route readout, but always performs the switch.
 - no_experiment: never probes.
 - random_legal_seeded: reproducible random legal actions.
+
+The within-Symthaea ablation is the cleanest test of whether the cognitive signals change intervention selection. Both Symthaea conditions still share the same public observation text and downstream visible-state router; only the cognitive-to-probe readout gate changes. This is a small deterministic smoke cohort, not a statistical claim.
 
 This isolates the value of the cognitive loop's probe/uncertainty signal from the shared route readout. It is not a pure end-to-end game policy comparison: the movement readout is a declared deterministic adapter component.
 
