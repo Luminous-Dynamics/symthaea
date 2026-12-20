@@ -190,7 +190,10 @@ def build_synthetic_fixture(
         base_manifest, output_set_id
     )
     target_case = role_map[target_role]
-    intervals = target_case["reference"]["estimated_stem"]["intervals_samples"]
+    intervals = (
+        target_case["reference"]["oracle_stem"]["intervals_samples"]
+        or target_case["reference"]["estimated_stem"]["intervals_samples"]
+    )
     if not intervals:
         raise ValueError("target role has no known edit support in the synthetic fixture")
     edit_interval = intervals[0]
