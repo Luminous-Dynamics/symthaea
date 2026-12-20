@@ -67,7 +67,7 @@ jobs:
           cargo run --manifest-path research/branch-unlock-robust-lookahead/Cargo.toml --locked -- docs/research/discovery-assurance/fixtures/branch-unlock-v1 > "$RUNNER_TEMP/branch-unlock-policy.json"
           jq -e '.policy_id == "branch-unlock-robust-lookahead-reference" and .terminal_loss == 0 and (.chosen_policy | index("probe_branch") != null)' "$RUNNER_TEMP/branch-unlock-policy.json"
           jq -e 'any(.prospective_outcomes[]; .action_id == "probe_nuisance" and .information_diagnostic.conditional_outcome_entropy_bits == 2 and .information_diagnostic.mutual_information_bits == 0)' "$RUNNER_TEMP/branch-unlock-policy.json"
-          jq -e '(.resource_path_receipts | length) == 2 and all(.resource_path_receipts[]; .resource_cost.experiments == 2 and .resource_cost.compute == 2 and .resource_cost.tool_calls == 2)' "$RUNNER_TEMP/branch-unlock-policy.json"
+          jq -e '(.resource_path_receipts | length) == 4 and all(.resource_path_receipts[]; .resource_cost.experiments == 2 and .resource_cost.compute == 2 and .resource_cost.tool_calls == 2)' "$RUNNER_TEMP/branch-unlock-policy.json"
       - name: Validate strict policy result schema
         run: |
           python -m pip install -r tools/discovery-eval-contract/requirements.txt
