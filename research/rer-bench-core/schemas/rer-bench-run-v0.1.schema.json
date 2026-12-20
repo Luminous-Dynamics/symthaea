@@ -60,6 +60,13 @@
       "items": { "$ref": "#/$defs/correction_observation" },
       "default": []
     },
+    "paired_baseline": {
+      "oneOf": [
+        { "type": "null" },
+        { "$ref": "#/$defs/candidate" }
+      ],
+      "default": null
+    },
     "paired_cost_comparison": {
       "oneOf": [
         { "type": "null" },
