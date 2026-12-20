@@ -280,6 +280,16 @@ A downstream claim becomes `incomplete` or `superseded` when a mandatory depende
 
 The evaluator must identify affected records and why they were invalidated. Do not silently update a historical claim to point at new inputs.
 
+### 7.1 Bundle closure semantics in the first validator
+
+The initial Rust bundle evaluator applies dependency closure to every record with `verification.state=verified`, every `supported` assertion, and every `external_approval` record. Each referenced record must:
+- exist in the supplied bundle;
+- have a canonical payload digest equal to the edge's `required_digest`;
+- have `verification.state=verified`;
+- have `assertion.status=supported` when the referenced record itself carries a claim assertion.
+
+Duplicate edges, duplicate record IDs, missing records, mismatched digests, unverified upstream records, and dependency cycles are non-pass. Bundle success means only that the supplied records satisfy these declared software checks; it does not establish that the supplied bundle is complete relative to the aircraft's true configuration, full technical baseline, all physical dependencies, or regulatory dossier.
+
 ## 8. Measurement and technical-data requirements
 
 A measurement record should include:
