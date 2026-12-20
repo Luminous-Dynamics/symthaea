@@ -125,6 +125,9 @@ class MaceAmemGymBridgeAgent(BaseAgent):
         self._closed = False
 
         try:
+            child_env = os.environ.copy()
+            if self._output_dir is not None:
+                child_env["MACE_AMEMGYM_STATE_ROOT"] = str(self._output_dir)
             self._process = subprocess.Popen(
                 self._command,
                 stdin=subprocess.PIPE,
@@ -132,6 +135,7 @@ class MaceAmemGymBridgeAgent(BaseAgent):
                 stderr=subprocess.DEVNULL,
                 bufsize=0,
                 shell=False,
+                env=child_env,
             )
         except OSError as exc:
             raise MaceBridgeError(f"Could not start MACE sidecar: {exc}") from exc
