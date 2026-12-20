@@ -156,10 +156,12 @@ class MelHear032Tests(unittest.TestCase):
             self.sidecar["edit_operation"]["interval_samples"] = alternatives[0]
         else:
             start, end = original
-            self.sidecar["edit_operation"]["interval_samples"] = (
-                [start + 1, end + 1] if end < self.sidecar["duration_samples"]
-                else [start - 1, end - 1]
-            )
+            if end < self.sidecar["duration_samples"]:
+                self.sidecar["edit_operation"]["interval_samples"] = [start, end + 1]
+            elif start > 0:
+                self.sidecar["edit_operation"]["interval_samples"] = [start - 1, end]
+            else:
+                self.sidecar["edit_operation"]["interval_samples"] = [start, end - 1]
         reseal(self.sidecar)
         report = audit_sidecar(self.sidecar, self.root)
         self.assertEqual(report["decision"], "REJECT")
