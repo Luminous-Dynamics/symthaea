@@ -19,6 +19,7 @@ pub const OBSERVATION_SCHEMA_V1: &str = "mace_decision_critical_observation_v1";
 pub const REPORT_SCHEMA_V1: &str = "mace_decision_critical_report_v1";
 pub const BOOTSTRAP_REPLICATES_V1: usize = 2_000;
 pub const MIN_CONFIRMATORY_TASK_FAMILIES_V1: usize = 16;
+pub const MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1: usize = 6;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -205,6 +206,8 @@ pub struct DecisionCriticalReportV1 {
     pub confirmatory_task_cluster_floor: usize,
     pub confirmatory_seed_floor: usize,
     pub confirmatory_task_family_floor: usize,
+    pub confirmatory_min_roots_per_family_floor: usize,
+    pub observed_min_roots_per_family: usize,
     pub confirmatory_design_floors_met: bool,
     pub arm_reports: Vec<CriticalArmReportV1>,
     pub contrasts_vs_dc_ledger: Vec<CriticalArmContrastV1>,
@@ -705,6 +708,10 @@ pub fn analyze_decision_critical_v1(
     for (cluster, (_root, _task, family)) in &task_identity {
         family_clusters.entry(family.clone()).or_default().push(cluster.clone());
     }
+    let observed_min_roots_per_family = family_clusters.values()
+        .map(Vec::len)
+        .min()
+        .unwrap_or(0);
 
     let mut cluster_arm: BTreeMap<String, BTreeMap<CriticalMemoryArmV1, Vec<PairMetrics>>> =
         BTreeMap::new();
@@ -896,9 +903,12 @@ pub fn analyze_decision_critical_v1(
         confirmatory_task_cluster_floor: config.confirmatory_task_cluster_floor,
         confirmatory_seed_floor: config.confirmatory_seed_floor,
         confirmatory_task_family_floor: config.confirmatory_task_family_floor,
+        confirmatory_min_roots_per_family_floor: MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1,
+        observed_min_roots_per_family,
         confirmatory_design_floors_met: clusters.len() >= config.confirmatory_task_cluster_floor
             && config.expected_seed_ids.len() >= config.confirmatory_seed_floor
-            && task_families.len() >= config.confirmatory_task_family_floor,
+            && task_families.len() >= config.confirmatory_task_family_floor
+            && observed_min_roots_per_family >= MIN_CONFIRMATORY_ROOTS_PER_FAMILY_V1,
         arm_reports: report_rows,
         contrasts_vs_dc_ledger: contrasts,
         hard_gate_violation_count: total_gates,
