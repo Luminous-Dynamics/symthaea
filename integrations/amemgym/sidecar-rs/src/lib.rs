@@ -10,14 +10,12 @@
 //! It intentionally does not select a model provider, memory backend or policy.
 //! Secrets remain in the runtime process environment and never enter the bridge.
 
-use std::cell::{Cell, RefCell};
 use std::fs;
 use std::io::{self, BufRead, Write};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use serde_json::{Value, json};
-use sha2::{Digest, Sha256};
 
 pub const PROTOCOL_VERSION_V1: &str = "mace_amemgym_jsonl_v1";
 pub const MAX_REQUEST_BYTES_V1: usize = 16 * 1024 * 1024;
@@ -167,10 +165,6 @@ fn parse_payload<T: DeserializeOwned>(payload: Value) -> Result<T, RuntimeError>
 fn is_sha256(value: &str) -> bool {
     value.len() == 64
         && value.bytes().all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-}
-
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes).iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 fn resolve_state_dir(state_root: &Path, requested: &str) -> Result<PathBuf, RuntimeError> {
@@ -415,9 +409,11 @@ pub fn run_jsonl<R: MaceRuntime, I: BufRead, O: Write>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::{Cell, RefCell};
+    use sha2::{Digest, Sha256};
 
     fn digest(value: &str) -> String {
-        sha256_hex(value.as_bytes())
+        Sha256::digest(value.as_bytes()).iter().map(|byte| format!("{byte:02x}")).collect()
     }
 
     struct MockRuntime {
@@ -461,7 +457,7 @@ mod tests {
         }
 
         fn persistent_state_sha256(&self) -> Result<String, RuntimeError> {
-            Ok(digest(self.long_term.borrow().as_bytes()))
+            Ok(self.long_term.borrow().clone())
         }
 
         fn answer_question(&self, question: &str) -> Result<AnswerResultV1, RuntimeError> {
