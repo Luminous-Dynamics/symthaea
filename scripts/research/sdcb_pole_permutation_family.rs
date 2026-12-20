@@ -410,8 +410,9 @@ mod tests {
 
             // A nonzero process-only initial state must not leak through the
             // block-diagonal sensor-inlet calibration port.
-            let process_initial: Vec<f64> =
-                (0..n).map(|index| if index == 0 { 1.0 } else { 0.0 }).collect();
+            let process_initial: Vec<f64> = (0..n)
+                .map(|index| if index == 0 { 1.0 } else { 0.0 })
+                .collect();
             let process_only_trace = active::predict_trace(
                 &challenge.episode.hypotheses[0],
                 &process_initial,
