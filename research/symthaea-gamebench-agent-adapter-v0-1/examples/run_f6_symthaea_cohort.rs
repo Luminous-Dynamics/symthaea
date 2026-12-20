@@ -1,9 +1,7 @@
 use std::error::Error;
 
 use ed25519_dalek::SigningKey;
-use symthaea_gamebench_agent_adapter::{
-    SymthaeaF6Candidate, SymthaeaF6ReadoutPolicy,
-};
+use symthaea_gamebench_agent_adapter::{SymthaeaF6Candidate, SymthaeaF6ReadoutPolicy};
 use symthaea_gamebench_f6_receipts::f6_runner::{
     F6InterventionRouteCandidate, F6NoExperimentCandidate, F6RandomLegalCandidate,
     evaluate_f6_candidate_episode,
