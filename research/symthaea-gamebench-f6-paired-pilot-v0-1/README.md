@@ -1,6 +1,6 @@
 # GameBench F6 Paired Intervention Pilot v0.1
 
-**Status:** executable deterministic pilot harness; exact-head Rust 1.96 formatting, 11 tests, strict Clippy and 192-episode execution passed on source commit `5dcd4462dacd3ad52930b1d2d362a2f662b48bbe`.  
+**Status:** executable deterministic pilot harness; final snapshot at `4149fb9a159c567efaeaadb4520e7542b16b6152` passed exact-head Rust 1.96 formatting, 11 tests, strict Clippy and 192-episode execution.  
 **Date:** 2026-12-20  
 **Owner:** #14655  
 **Dependency stack:** #14138 → #14259 → #14647
@@ -51,7 +51,9 @@ The exact-head workflow runs all four commands. The CSV stream goes to stdout; a
 
 ## Exact-head execution receipt
 
-Run [50657272193](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50657272193), job `156311900967`, on source commit `5dcd4462dacd3ad52930b1d2d362a2f662b48bbe` passed:
+The pilot data was first produced by run [50657272193](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50657272193), job `156311900967`, from code commit `5dcd4462dacd3ad52930b1d2d362a2f662b48bbe`. The final snapshot including the archived CSVs, manifest and README passed again in [run 50657613803](https://github.com/Luminous-Dynamics/symthaea/actions/runs/50657613803), on commit `4149fb9a159c567efaeaadb4520e7542b16b6152`.
+
+Both runs completed:
 - Rust 1.96.0 formatting;
 - **11 tests passed, 0 failed**;
 - strict Clippy with `-D warnings`;
