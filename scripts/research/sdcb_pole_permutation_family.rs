@@ -135,19 +135,13 @@ pub fn pole_permutation_challenge(
     sensor_noise_bound: f64,
 ) -> Result<PolePermutationChallenge, active::ActiveScienceError> {
     let n = poles.len();
-    if !(2..=4).contains(&n)
-        || !sensor_noise_bound.is_finite()
-        || sensor_noise_bound < 0.0
-    {
+    if !(2..=4).contains(&n) || !sensor_noise_bound.is_finite() || sensor_noise_bound < 0.0 {
         return Err(active::ActiveScienceError::InvalidEpisode);
     }
 
     let mut canonical: Vec<DyadicPole> = poles.iter().map(|p| p.canonical()).collect();
     for pole in &canonical {
-        if pole.denominator == 0
-            || pole.numerator == 0
-            || pole.numerator >= pole.denominator
-        {
+        if pole.denominator == 0 || pole.numerator == 0 || pole.numerator >= pole.denominator {
             return Err(active::ActiveScienceError::InvalidEpisode);
         }
     }
@@ -163,11 +157,7 @@ pub fn pole_permutation_challenge(
     let mut assignments = Vec::with_capacity(permutations.len());
 
     for (index, ordering) in permutations.iter().enumerate() {
-        let hypothesis_id = format!(
-            "pole-permutation-n{}-{:02}",
-            n,
-            index + 1
-        );
+        let hypothesis_id = format!("pole-permutation-n{}-{:02}", n, index + 1);
         let retentions: Vec<f64> = ordering.iter().map(|p| p.value()).collect();
         let mut a = vec![vec![0.0; n]; n];
         let mut b = vec![0.0; n];
@@ -275,9 +265,7 @@ pub fn sensor_poles_for_candidates(
 
 /// Worst-case target-projection margin for identifying the sensor pole.
 /// This is a diagnostic for the declared candidate family, not a policy.
-pub fn sensor_pole_margin(
-    challenge: &PolePermutationChallenge,
-) -> Option<f64> {
+pub fn sensor_pole_margin(challenge: &PolePermutationChallenge) -> Option<f64> {
     let mut unique: Vec<DyadicPole> = Vec::new();
     for assignment in &challenge.assignments {
         let pole = assignment.sensor_pole.canonical();
@@ -297,10 +285,7 @@ pub fn sensor_pole_margin(
     Some(minimum_gap - 2.0 * challenge.episode.sensor_noise_bound)
 }
 
-fn challenge_probe<'a>(
-    episode: &'a CandidateEpisode,
-    port: InjectionPort,
-) -> &'a Probe {
+fn challenge_probe<'a>(episode: &'a CandidateEpisode, port: InjectionPort) -> &'a Probe {
     let id = match port {
         InjectionPort::UpstreamMeasurand => "upstream-permutation-pulse",
         InjectionPort::SensorInletCalibration => "sensor-inlet-permutation-step",
@@ -315,24 +300,33 @@ fn challenge_probe<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use active::{candidate_set_disposition, CandidateSetDisposition};
+    use active::{CandidateSetDisposition, candidate_set_disposition};
 
     const NOISE: f64 = 1.0 / 256.0;
     const FOUR_POLES: [DyadicPole; 4] = [
-        DyadicPole { numerator: 1, denominator: 2 },
-        DyadicPole { numerator: 1, denominator: 4 },
-        DyadicPole { numerator: 1, denominator: 8 },
-        DyadicPole { numerator: 1, denominator: 16 },
+        DyadicPole {
+            numerator: 1,
+            denominator: 2,
+        },
+        DyadicPole {
+            numerator: 1,
+            denominator: 4,
+        },
+        DyadicPole {
+            numerator: 1,
+            denominator: 8,
+        },
+        DyadicPole {
+            numerator: 1,
+            denominator: 16,
+        },
     ];
 
     fn expected_factorial(n: usize) -> usize {
         factorial(n)
     }
 
-    fn pole_for_id<'a>(
-        assignments: &'a [PoleAssignment],
-        id: &str,
-    ) -> &'a PoleAssignment {
+    fn pole_for_id<'a>(assignments: &'a [PoleAssignment], id: &str) -> &'a PoleAssignment {
         assignments
             .iter()
             .find(|assignment| assignment.hypothesis_id == id)
@@ -358,8 +352,7 @@ mod tests {
             for seed in 0..128usize {
                 let inputs: Vec<f64> = (0..16)
                     .map(|step| {
-                        (((seed * 37 + step * 19 + step * step) % 17) as i32 - 8) as f64
-                            / 8.0
+                        (((seed * 37 + step * 19 + step * step) % 17) as i32 - 8) as f64 / 8.0
                     })
                     .collect();
                 let reference = active::predict_trace(
@@ -378,9 +371,7 @@ mod tests {
                     )
                     .unwrap();
                     assert_eq!(reference.len(), candidate.len());
-                    for (time, (expected, actual)) in
-                        reference.iter().zip(&candidate).enumerate()
-                    {
+                    for (time, (expected, actual)) in reference.iter().zip(&candidate).enumerate() {
                         assert!(
                             (expected - actual).abs() <= 1.0e-12,
                             "n={n}, seed={seed}, time={time}: {expected} != {actual}"
@@ -390,11 +381,11 @@ mod tests {
             }
 
             let pulse = challenge_probe(&challenge.episode, InjectionPort::UpstreamMeasurand);
-            assert!(
-                active::minimum_pairwise_margin(&challenge.episode, pulse).unwrap()
-                    <= 0.0
+            assert!(active::minimum_pairwise_margin(&challenge.episode, pulse).unwrap() <= 0.0);
+            assert_eq!(
+                active::choose_discriminating_probe(&challenge.episode).unwrap(),
+                None
             );
-            assert_eq!(active::choose_discriminating_probe(&challenge.episode).unwrap(), None);
         }
     }
 
@@ -414,11 +405,29 @@ mod tests {
             );
 
             let expected_remaining = factorial(n - 1);
-            let inlet = challenge_probe(
-                &challenge.episode,
-                InjectionPort::SensorInletCalibration,
-            );
+            let inlet = challenge_probe(&challenge.episode, InjectionPort::SensorInletCalibration);
             assert!(sensor_pole_margin(&challenge).unwrap() > 0.0);
+
+            // A nonzero process-only initial state must not leak through the
+            // block-diagonal sensor-inlet calibration port.
+            let process_initial: Vec<f64> = (0..n)
+                .map(|index| if index == 0 { 1.0 } else { 0.0 })
+                .collect();
+            let process_only_trace = active::predict_trace(
+                &challenge.episode.hypotheses[0],
+                &process_initial,
+                0,
+                &inlet.input_sequence,
+            )
+            .unwrap();
+            let zero_initial_trace = active::predict_trace(
+                &challenge.episode.hypotheses[0],
+                &challenge.episode.initial_state,
+                0,
+                &inlet.input_sequence,
+            )
+            .unwrap();
+            assert_eq!(process_only_trace, zero_initial_trace);
 
             for assignment in &challenge.assignments {
                 for seed in 0..16u64 {
@@ -431,12 +440,8 @@ mod tests {
                         &inlet.probe_id,
                     )
                     .unwrap();
-                    let compatible = active::consistent_hypotheses(
-                        &challenge.episode,
-                        inlet,
-                        &receipt,
-                    )
-                    .unwrap();
+                    let compatible =
+                        active::consistent_hypotheses(&challenge.episode, inlet, &receipt).unwrap();
                     assert_eq!(compatible.len(), expected_remaining);
                     let projected =
                         sensor_poles_for_candidates(&compatible, &challenge.assignments).unwrap();
@@ -445,9 +450,11 @@ mod tests {
             }
 
             if n == 2 {
-                assert!(active::choose_discriminating_probe(&challenge.episode)
-                    .unwrap()
-                    .is_some());
+                assert!(
+                    active::choose_discriminating_probe(&challenge.episode)
+                        .unwrap()
+                        .is_some()
+                );
             } else {
                 // A whole-model selector must still abstain: process-stage
                 // permutations remain observationally equivalent at the inlet.
@@ -461,16 +468,10 @@ mod tests {
 
     #[test]
     fn target_projection_does_not_claim_a_unique_full_mechanism() {
-        let challenge = pole_permutation_challenge(
-            &FOUR_POLES,
-            InjectionPort::SensorInletCalibration,
-            NOISE,
-        )
-        .unwrap();
-        let inlet = challenge_probe(
-            &challenge.episode,
-            InjectionPort::SensorInletCalibration,
-        );
+        let challenge =
+            pole_permutation_challenge(&FOUR_POLES, InjectionPort::SensorInletCalibration, NOISE)
+                .unwrap();
+        let inlet = challenge_probe(&challenge.episode, InjectionPort::SensorInletCalibration);
         let first = &challenge.assignments[0];
         let receipt = active::execute_reference_probe(
             &challenge.episode,
@@ -481,12 +482,8 @@ mod tests {
             &inlet.probe_id,
         )
         .unwrap();
-        let compatible = active::consistent_hypotheses(
-            &challenge.episode,
-            inlet,
-            &receipt,
-        )
-        .unwrap();
+        let compatible =
+            active::consistent_hypotheses(&challenge.episode, inlet, &receipt).unwrap();
         assert_eq!(compatible.len(), 6);
         assert!(matches!(
             candidate_set_disposition(&compatible),
@@ -501,21 +498,21 @@ mod tests {
     #[test]
     fn near_coincident_sensor_poles_remain_unresolved_at_declared_noise() {
         let close_poles = [
-            DyadicPole { numerator: 1, denominator: 2 },
-            DyadicPole { numerator: 255, denominator: 512 },
+            DyadicPole {
+                numerator: 1,
+                denominator: 2,
+            },
+            DyadicPole {
+                numerator: 255,
+                denominator: 512,
+            },
         ];
-        let challenge = pole_permutation_challenge(
-            &close_poles,
-            InjectionPort::SensorInletCalibration,
-            NOISE,
-        )
-        .unwrap();
+        let challenge =
+            pole_permutation_challenge(&close_poles, InjectionPort::SensorInletCalibration, NOISE)
+                .unwrap();
         assert!((sensor_pole_margin(&challenge).unwrap() - (-3.0 / 512.0)).abs() < 1.0e-12);
 
-        let inlet = challenge_probe(
-            &challenge.episode,
-            InjectionPort::SensorInletCalibration,
-        );
+        let inlet = challenge_probe(&challenge.episode, InjectionPort::SensorInletCalibration);
         let first_assignment = &challenge.assignments[0];
         let first_hypothesis = challenge
             .episode
@@ -556,15 +553,13 @@ mod tests {
             observed_trace: midpoint,
             declared_noise_bound: challenge.episode.sensor_noise_bound,
         };
-        let compatible = active::consistent_hypotheses(
-            &challenge.episode,
-            inlet,
-            &receipt,
-        )
-        .unwrap();
+        let compatible =
+            active::consistent_hypotheses(&challenge.episode, inlet, &receipt).unwrap();
         assert_eq!(compatible.len(), 2);
         assert_eq!(
-            sensor_poles_for_candidates(&compatible, &challenge.assignments).unwrap().len(),
+            sensor_poles_for_candidates(&compatible, &challenge.assignments)
+                .unwrap()
+                .len(),
             2
         );
         assert!(matches!(
@@ -576,23 +571,21 @@ mod tests {
     #[test]
     fn rejects_repeated_poles_and_invalid_dimensions() {
         let repeated = [
-            DyadicPole { numerator: 1, denominator: 2 },
-            DyadicPole { numerator: 2, denominator: 4 },
+            DyadicPole {
+                numerator: 1,
+                denominator: 2,
+            },
+            DyadicPole {
+                numerator: 2,
+                denominator: 4,
+            },
         ];
         assert_eq!(
-            pole_permutation_challenge(
-                &repeated,
-                InjectionPort::UpstreamMeasurand,
-                NOISE,
-            ),
+            pole_permutation_challenge(&repeated, InjectionPort::UpstreamMeasurand, NOISE,),
             Err(active::ActiveScienceError::DuplicateIdentifier)
         );
         assert_eq!(
-            pole_permutation_challenge(
-                &[FOUR_POLES[0]],
-                InjectionPort::UpstreamMeasurand,
-                NOISE,
-            ),
+            pole_permutation_challenge(&[FOUR_POLES[0]], InjectionPort::UpstreamMeasurand, NOISE,),
             Err(active::ActiveScienceError::InvalidEpisode)
         );
     }
@@ -600,8 +593,14 @@ mod tests {
     #[test]
     fn zero_margin_boundary_does_not_promote_a_unique_sensor_pole() {
         let boundary_poles = [
-            DyadicPole { numerator: 1, denominator: 2 },
-            DyadicPole { numerator: 63, denominator: 128 },
+            DyadicPole {
+                numerator: 1,
+                denominator: 2,
+            },
+            DyadicPole {
+                numerator: 63,
+                denominator: 128,
+            },
         ];
         let challenge = pole_permutation_challenge(
             &boundary_poles,
@@ -611,10 +610,7 @@ mod tests {
         .unwrap();
         assert!(sensor_pole_margin(&challenge).unwrap().abs() < 1.0e-12);
 
-        let inlet = challenge_probe(
-            &challenge.episode,
-            InjectionPort::SensorInletCalibration,
-        );
+        let inlet = challenge_probe(&challenge.episode, InjectionPort::SensorInletCalibration);
         let first = active::predict_trace(
             &challenge.episode.hypotheses[0],
             &challenge.episode.initial_state,
@@ -641,17 +637,14 @@ mod tests {
             observed_trace: midpoint,
             declared_noise_bound: challenge.episode.sensor_noise_bound,
         };
-        let compatible = active::consistent_hypotheses(
-            &challenge.episode,
-            inlet,
-            &receipt,
-        )
-        .unwrap();
+        let compatible =
+            active::consistent_hypotheses(&challenge.episode, inlet, &receipt).unwrap();
         assert_eq!(compatible.len(), 2);
         assert_eq!(
-            sensor_poles_for_candidates(&compatible, &challenge.assignments).unwrap().len(),
+            sensor_poles_for_candidates(&compatible, &challenge.assignments)
+                .unwrap()
+                .len(),
             2
         );
     }
-
 }
