@@ -540,14 +540,14 @@
       "additionalProperties": false,
       "required": [
         "canonicalization",
-        "envelope_digest",
+        "payload_digest",
         "signatures"
       ],
       "properties": {
         "canonicalization": {
           "const": "RFC8785"
         },
-        "envelope_digest": {
+        "payload_digest": {
           "$ref": "#/$defs/digest"
         },
         "signatures": {
