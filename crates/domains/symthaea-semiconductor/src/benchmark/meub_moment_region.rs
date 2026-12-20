@@ -218,8 +218,7 @@ fn validate_and_canonicalize_v1(
     {
         return Err(MeubMomentRegionErrorV1::InvalidInput(format!(
             "support size must be in {}..={}",
-            MEUB_MOMENT_REGION_MIN_SUPPORT_V1,
-            MEUB_MOMENT_REGION_MAX_SUPPORT_V1
+            MEUB_MOMENT_REGION_MIN_SUPPORT_V1, MEUB_MOMENT_REGION_MAX_SUPPORT_V1
         )));
     }
     if input.mean_lower.checked_cmp(input.mean_upper)? == Ordering::Greater {
@@ -299,10 +298,7 @@ fn make_report_v1(
     feasible_vertex_count: usize,
     reasons: Vec<String>,
 ) -> Result<MeubMomentRegionReportV1, MeubMomentRegionErrorV1> {
-    let input_sha256 = digest_serializable_v1(
-        "symthaea.semi.meub-moment-region-input.v1",
-        input,
-    )?;
+    let input_sha256 = digest_serializable_v1("symthaea.semi.meub-moment-region-input.v1", input)?;
     let mut report = MeubMomentRegionReportV1 {
         schema: MEUB_MOMENT_REGION_REPORT_SCHEMA_V1.into(),
         status,
@@ -326,10 +322,8 @@ fn make_report_v1(
         report_sha256: String::new(),
     };
     report.report_sha256.clear();
-    report.report_sha256 = digest_serializable_v1(
-        "symthaea.semi.meub-moment-region-report.v1",
-        &report,
-    )?;
+    report.report_sha256 =
+        digest_serializable_v1("symthaea.semi.meub-moment-region-report.v1", &report)?;
     Ok(report)
 }
 
@@ -364,8 +358,8 @@ fn solve_square_system_v1(
                 continue;
             }
             for index in column..n {
-                matrix[row][index] = matrix[row][index]
-                    .checked_sub(factor.checked_mul(matrix[column][index])?)?;
+                matrix[row][index] =
+                    matrix[row][index].checked_sub(factor.checked_mul(matrix[column][index])?)?;
             }
             rhs[row] = rhs[row].checked_sub(factor.checked_mul(rhs[column])?)?;
         }
@@ -384,9 +378,8 @@ fn candidate_moments_v1(
     for (point, mass) in support.iter().zip(masses.iter()) {
         total_mass = total_mass.checked_add(*mass)?;
         mean = mean.checked_add(mass.checked_mul(point.value)?)?;
-        raw_second = raw_second.checked_add(
-            mass.checked_mul(point.value.checked_mul(point.value)?)?,
-        )?;
+        raw_second =
+            raw_second.checked_add(mass.checked_mul(point.value.checked_mul(point.value)?)?)?;
         objective = objective.checked_add(mass.checked_mul(point.objective_value)?)?;
     }
     if total_mass != one_v1() {
@@ -424,10 +417,7 @@ fn candidate_is_feasible_v1(
     }))
 }
 
-fn push_unique_vertex_v1(
-    vertices: &mut Vec<PrimalVertexV1>,
-    candidate: Option<PrimalVertexV1>,
-) {
+fn push_unique_vertex_v1(vertices: &mut Vec<PrimalVertexV1>, candidate: Option<PrimalVertexV1>) {
     let Some(candidate) = candidate else {
         return;
     };
@@ -470,14 +460,8 @@ fn enumerate_primal_vertices_v1(
                     input.raw_second_moment_upper,
                 ),
             ] {
-                let matrix = vec![
-                    vec![one_v1(), one_v1()],
-                    vec![row[0], row[1]],
-                ];
-                let Some(solution) = solve_square_system_v1(
-                    matrix,
-                    vec![one_v1(), bound],
-                )? else {
+                let matrix = vec![vec![one_v1(), one_v1()], vec![row[0], row[1]]];
+                let Some(solution) = solve_square_system_v1(matrix, vec![one_v1(), bound])? else {
                     continue;
                 };
                 let mut masses = vec![zero_v1(); n];
@@ -506,10 +490,9 @@ fn enumerate_primal_vertices_v1(
                     x[2].checked_mul(x[2])?,
                 ];
                 for mean_bound in [input.mean_lower, input.mean_upper] {
-                    for second_bound in [
-                        input.raw_second_moment_lower,
-                        input.raw_second_moment_upper,
-                    ] {
+                    for second_bound in
+                        [input.raw_second_moment_lower, input.raw_second_moment_upper]
+                    {
                         let matrix = vec![
                             vec![one_v1(), one_v1(), one_v1()],
                             vec![x[0], x[1], x[2]],
@@ -518,7 +501,8 @@ fn enumerate_primal_vertices_v1(
                         let Some(solution) = solve_square_system_v1(
                             matrix,
                             vec![one_v1(), mean_bound, second_bound],
-                        )? else {
+                        )?
+                        else {
                             continue;
                         };
                         let mut masses = vec![zero_v1(); n];
@@ -572,11 +556,9 @@ fn dual_feasible_v1(
         return Ok(false);
     }
     for point in support {
-        let mut value = coefficients[0]
-            .checked_add(coefficients[1].checked_mul(point.value)?)?;
-        value = value.checked_add(
-            coefficients[2].checked_mul(point.value.checked_mul(point.value)?)?,
-        )?;
+        let mut value = coefficients[0].checked_add(coefficients[1].checked_mul(point.value)?)?;
+        value = value
+            .checked_add(coefficients[2].checked_mul(point.value.checked_mul(point.value)?)?)?;
         if (is_lower && value.checked_cmp(point.objective_value)? == Ordering::Greater)
             || (!is_lower && value.checked_cmp(point.objective_value)? == Ordering::Less)
         {
@@ -595,7 +577,11 @@ fn dual_support_function_v1(
     let b_non_negative = coefficients[1].checked_cmp(zero)? != Ordering::Less;
     let c_non_negative = coefficients[2].checked_cmp(zero)? != Ordering::Less;
     let selected_mean = if is_lower {
-        if b_non_negative { input.mean_lower } else { input.mean_upper }
+        if b_non_negative {
+            input.mean_lower
+        } else {
+            input.mean_upper
+        }
     } else if b_non_negative {
         input.mean_upper
     } else {
@@ -612,8 +598,7 @@ fn dual_support_function_v1(
     } else {
         input.raw_second_moment_lower
     };
-    let mut objective = coefficients[0]
-        .checked_add(coefficients[1].checked_mul(selected_mean)?)?;
+    let mut objective = coefficients[0].checked_add(coefficients[1].checked_mul(selected_mean)?)?;
     objective = objective.checked_add(coefficients[2].checked_mul(selected_second)?)?;
     Ok((selected_mean, selected_second, objective))
 }
@@ -626,11 +611,10 @@ fn dual_certificate_for_coefficients_v1(
 ) -> Result<MeubMomentRegionDualCertificateV1, MeubMomentRegionErrorV1> {
     let mut slacks = Vec::with_capacity(support.len());
     for point in support {
-        let mut polynomial = coefficients[0]
-            .checked_add(coefficients[1].checked_mul(point.value)?)?;
-        polynomial = polynomial.checked_add(
-            coefficients[2].checked_mul(point.value.checked_mul(point.value)?)?,
-        )?;
+        let mut polynomial =
+            coefficients[0].checked_add(coefficients[1].checked_mul(point.value)?)?;
+        polynomial = polynomial
+            .checked_add(coefficients[2].checked_mul(point.value.checked_mul(point.value)?)?)?;
         slacks.push(if is_lower {
             point.objective_value.checked_sub(polynomial)?
         } else {
@@ -700,13 +684,7 @@ fn enumerate_dual_certificate_v1(
                         else {
                             continue;
                         };
-                        if !dual_feasible_v1(
-                            support,
-                            coefficients,
-                            is_lower,
-                            b_sign,
-                            c_sign,
-                        )? {
+                        if !dual_feasible_v1(support, coefficients, is_lower, b_sign, c_sign)? {
                             continue;
                         }
                         let candidate = dual_certificate_for_coefficients_v1(
@@ -785,9 +763,7 @@ fn verify_dual_certificate_v1(
     }
     for (point, supplied_slack) in support.iter().zip(certificate.per_support_slacks.iter()) {
         let mut polynomial = certificate.polynomial_coefficients[0]
-            .checked_add(
-                certificate.polynomial_coefficients[1].checked_mul(point.value)?,
-            )?;
+            .checked_add(certificate.polynomial_coefficients[1].checked_mul(point.value)?)?;
         polynomial = polynomial.checked_add(
             certificate.polynomial_coefficients[2]
                 .checked_mul(point.value.checked_mul(point.value)?)?,
@@ -812,10 +788,8 @@ fn verify_report_digest_v1(
     let mut candidate = report.clone();
     let supplied = candidate.report_sha256.clone();
     candidate.report_sha256.clear();
-    let expected = digest_serializable_v1(
-        "symthaea.semi.meub-moment-region-report.v1",
-        &candidate,
-    )?;
+    let expected =
+        digest_serializable_v1("symthaea.semi.meub-moment-region-report.v1", &candidate)?;
     Ok(valid_sha256_v1(&supplied) && supplied == expected)
 }
 
@@ -977,15 +951,22 @@ pub fn verify_optimality_certificates_v1(
     }
     let canonical = validate_and_canonicalize_v1(input)?;
     let support = &canonical.points;
-    let (Some(lower), Some(upper), Some(lower_witness), Some(upper_witness),
-        Some(lower_dual), Some(upper_dual)) = (
+    let (
+        Some(lower),
+        Some(upper),
+        Some(lower_witness),
+        Some(upper_witness),
+        Some(lower_dual),
+        Some(upper_dual),
+    ) = (
         report.lower_bound,
         report.upper_bound,
         report.lower_witness.as_ref(),
         report.upper_witness.as_ref(),
         report.lower_dual_certificate.as_ref(),
         report.upper_dual_certificate.as_ref(),
-    ) else {
+    )
+    else {
         return Ok(false);
     };
     if report.canonical_support != support.iter().map(|point| point.value).collect::<Vec<_>>() {
@@ -998,10 +979,7 @@ pub fn verify_optimality_certificates_v1(
     {
         return Ok(false);
     }
-    let input_digest = digest_serializable_v1(
-        "symthaea.semi.meub-moment-region-input.v1",
-        input,
-    )?;
+    let input_digest = digest_serializable_v1("symthaea.semi.meub-moment-region-input.v1", input)?;
     Ok(report.input_sha256 == input_digest && verify_report_digest_v1(report)?)
 }
 
@@ -1152,7 +1130,11 @@ mod tests {
         assert_eq!(report.lower_bound, None);
         assert_eq!(report.upper_bound, None);
         assert!(report.reasons.contains(&"SUPPORT_EVIDENCE_MISSING".into()));
-        assert!(report.reasons.contains(&"MOMENT_REGION_EVIDENCE_MISSING".into()));
+        assert!(
+            report
+                .reasons
+                .contains(&"MOMENT_REGION_EVIDENCE_MISSING".into())
+        );
         assert!(report.reasons.contains(&"JOINT_COVERAGE_UNATTESTED".into()));
     }
 
@@ -1176,13 +1158,17 @@ mod tests {
         let narrow_report = solve_meub_moment_region_v1(&narrow).unwrap();
         let wide_report = solve_meub_moment_region_v1(&fixture_input()).unwrap();
         assert!(
-            wide_report.lower_bound.unwrap()
+            wide_report
+                .lower_bound
+                .unwrap()
                 .checked_cmp(narrow_report.lower_bound.unwrap())
                 .unwrap()
                 != Ordering::Greater
         );
         assert!(
-            wide_report.upper_bound.unwrap()
+            wide_report
+                .upper_bound
+                .unwrap()
                 .checked_cmp(narrow_report.upper_bound.unwrap())
                 .unwrap()
                 != Ordering::Less
@@ -1228,7 +1214,11 @@ mod tests {
         let input = qualified_input();
         let mut report = evaluate_meub_moment_region_v1(&input).unwrap();
         assert!(verify_meub_moment_region_report_v1(&input, &report).unwrap());
-        report.upper_dual_certificate.as_mut().unwrap().dual_objective = q(1, 3);
+        report
+            .upper_dual_certificate
+            .as_mut()
+            .unwrap()
+            .dual_objective = q(1, 3);
         assert!(!verify_optimality_certificates_v1(&input, &report).unwrap());
     }
 
@@ -1247,7 +1237,9 @@ mod tests {
     fn rational_overflow_does_not_produce_a_result() {
         assert!(matches!(
             RationalV1::new(i128::MIN, -1),
-            Err(super::super::meub_moment_ambiguity::MeubMomentAmbiguityErrorV1::ArithmeticOverflow)
+            Err(
+                super::super::meub_moment_ambiguity::MeubMomentAmbiguityErrorV1::ArithmeticOverflow
+            )
         ));
     }
 }
