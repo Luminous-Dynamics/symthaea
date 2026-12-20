@@ -9,7 +9,7 @@ Rust sidecar; this Python adapter does not implement a second memory backend.
 from __future__ import annotations
 
 import json
-import os
+import math
 import os
 import selectors
 import time
@@ -49,11 +49,16 @@ def _terminate_process(process: subprocess.Popen[bytes]) -> None:
     except OSError:
         pass
     try:
-        process.terminate()
         process.wait(timeout=1.0)
     except subprocess.TimeoutExpired:
-        process.kill()
-        process.wait(timeout=1.0)
+        try:
+            process.terminate()
+            process.wait(timeout=1.0)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=1.0)
+        except OSError:
+            pass
     except OSError:
         pass
 
@@ -97,8 +102,8 @@ class MaceAmemGymBridgeAgent(BaseAgent):
             if timeout_seconds is not None
             else self._agent_config.get("bridge_timeout_seconds", DEFAULT_TIMEOUT_SECONDS)
         )
-        if self._timeout <= 0:
-            raise MaceBridgeError("bridge_timeout_seconds must be positive.")
+        if not math.isfinite(self._timeout) or self._timeout <= 0:
+            raise MaceBridgeError("bridge_timeout_seconds must be finite and positive.")
         if max_message_bytes < 1024:
             raise MaceBridgeError("max_message_bytes must be at least 1024.")
         self._max_message_bytes = max_message_bytes
@@ -265,14 +270,27 @@ class MaceAmemGymBridgeAgent(BaseAgent):
         if result.get("ingested_count") != len(msgs):
             raise MaceBridgeError("add_msgs ingested_count does not match message count.")
 
-    def load_state(self, local_dir: str) -> None:
+    def _resolve_state_dir(self, local_dir: str) -> Path:
+        if not isinstance(local_dir, (str, os.PathLike)) or not str(local_dir):
+            raise TypeError("local_dir must be a non-empty path.")
         state_dir = Path(local_dir).resolve()
+        if self._output_dir is not None:
+            try:
+                state_dir.relative_to(self._output_dir)
+            except ValueError as exc:
+                raise MaceBridgeError(
+                    "AMemGym state paths must remain inside this agent's output directory."
+                ) from exc
+        return state_dir
+
+    def load_state(self, local_dir: str) -> None:
+        state_dir = self._resolve_state_dir(local_dir)
         result = self._request("load_state", {"local_dir": str(state_dir)})
         if result.get("status") != "ok":
             raise MaceBridgeError("load_state must return status='ok'.")
 
     def save_state(self, local_dir: str) -> None:
-        state_dir = Path(local_dir).resolve()
+        state_dir = self._resolve_state_dir(local_dir)
         state_dir.mkdir(parents=True, exist_ok=True)
         result = self._request("save_state", {"local_dir": str(state_dir)})
         digest = result.get("state_sha256")
