@@ -665,3 +665,27 @@ Before saying "better than SOTA", require all of the following:
 8. No privacy, authorization, scope, lifecycle or erasure violation compensated by accuracy or utility.
 
 The key competitive hypothesis remains: at a matched resource budget, MACE should preserve or improve official task performance while improving the reliability of evidence use, update handling, user burden and lifecycle safety. The architecture is not proof; only matched, reproducible experiments can establish that hypothesis.
+
+
+
+### 13.12 Cross-attempt learning versus independent sampling
+
+A separate DejaVuBench-inspired question is whether memory improves **repeated attempts at the same task** relative to independent fresh sampling, and whether detailed verifier feedback is more useful than binary pass/fail. Do not merge this with #14628's cross-environment stream-stability estimand.
+
+[MACE cross-attempt transfer evaluator #14633](https://github.com/Luminous-Dynamics/symthaea/pull/14633) adds three paired arms:
+- independent sampling: each attempt starts from the same base workspace; no persistent memory or verifier feedback;
+- persistent memory with binary feedback;
+- persistent memory with detailed verifier feedback.
+
+The evaluator requires a task-workspace reset to the exact base snapshot before each attempt. Only the memory arms preserve a memory state chain. The next attempt's memory-state-before digest must equal the previous attempt's post-feedback digest, and the verifier feedback receipt must bind to the preceding attempt's verifier outcome receipt. This isolates memory carryover from file-system/workspace residue and prevents unverified answer leakage.
+
+Its estimands are cumulative verified solve probability by attempt, restricted mean attempts to solution, cost/tokens/tool calls through first success or full budget, paired contrasts among the three arms, plus seed-sensitivity and helpful/harmful/neutral memory-read metrics. Task clusters—not attempts or seeds—are the bootstrap unit.
+
+**Interpretation rules:**
+- A lower exploration/tool-call count without higher solve probability is an efficiency result, not demonstrated learning.
+- A larger solve probability without improved cost-to-solution may still be a capability gain, but it must be reported as a quality/cost tradeoff.
+- Detailed feedback beating binary feedback does not show that all memories should store detailed traces; the result is conditional on the task family, verifier, model and feedback budget.
+- A result that improves only on one seed or task family is not a general experience-transfer result.
+- An experiment that reuses task workspace state across attempts is invalid for this estimand because it confounds memory with environment residue.
+
+The three-arm experiment complements #13390's total on-policy policy effect, #14628's long-horizon stream stability, #13985's exact-span evidence intervention, and #13999's selective-risk calibration. They test different causal questions and should not be combined into a single composite memory score.
