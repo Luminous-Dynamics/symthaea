@@ -214,19 +214,18 @@ fn finalize(
     task: &F6PublicTask,
     run_identity: &F6InteractiveRunIdentity,
 ) -> F6InteractiveCandidateTrace {
-    trace.verification_context =
-        trace
-            .events
-            .first()
-            .zip(trace.events.last())
-            .map(|(_, last)| F6VerificationContext {
-                expected_run_id: run_identity.run_id.clone(),
-                expected_episode_id: task.item_id.clone(),
-                expected_environment_source_revision: run_identity.environment_source_revision.clone(),
-                expected_initial_observation_digest: task.initial_observation_digest_hex(),
-                expected_event_count: Some(trace.events.len()),
-                expected_final_event_hash: Some(last.event_hash),
-            });
+    trace.verification_context = trace
+        .events
+        .first()
+        .zip(trace.events.last())
+        .map(|(_, last)| F6VerificationContext {
+            expected_run_id: run_identity.run_id.clone(),
+            expected_episode_id: task.item_id.clone(),
+            expected_environment_source_revision: run_identity.environment_source_revision.clone(),
+            expected_initial_observation_digest: task.initial_observation_digest_hex(),
+            expected_event_count: Some(trace.events.len()),
+            expected_final_event_hash: Some(last.event_hash),
+        });
     trace
 }
 
