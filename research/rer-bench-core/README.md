@@ -20,10 +20,11 @@ This standalone Rust crate is the first executable slice of RER-Bench v0.1, spec
 - Correction/retraction invalidation precision, recall, unexpected invalidations, preservation rate, and exact-impact status.
 - Source-independence precision/recall and false-independence rate for gold-known pairs, plus a separate unknown-lineage promotion rate; UNKNOWN is never forced into the dependent gold class.
 - Paired cost per independently verified correct decision, with a 25% reduction gate that requires identical explicit task-ID sets and task-level non-regression: the candidate must retain every baseline task independently verified correct.
+- Paired oracle-evidence decomposition: micro evidence precision/recall, relation accuracy under retrieved evidence, relation accuracy under exact gold evidence, and the resulting oracle-evidence accuracy gain.
 
 Call each scorecard's `validate()` method after deserialization and before interpreting its metrics.
 
-The current reference suite contains 40 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
+The current reference suite contains 42 deterministic unit tests, including deserialized empty-span and evaluator-scorecard integrity controls.
 
 ## Run
 
