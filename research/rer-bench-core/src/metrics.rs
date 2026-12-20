@@ -660,7 +660,7 @@ mod tests {
             candidate_verified_correct: 2,
         };
         assert_eq!(comparison.validate(), Ok(()));
-        assert_eq!(comparison.savings_fraction(), Some(2.0 / 3.0));
+        assert!((comparison.savings_fraction().unwrap() - 2.0 / 3.0).abs() < 1e-12);
         assert!(!comparison.candidate_quality_noninferior());
         assert!(!comparison.qualifies_for_25pct_saving());
     }
