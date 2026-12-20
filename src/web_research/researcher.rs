@@ -2195,21 +2195,21 @@ mod tests {
         wrong_stage.stage = AcquisitionStage::SearchQuery;
         assert_eq!(
             source_a.validate_against_receipt(&wrong_stage),
-            Err(super::types::SourceExtractionValidationError::NonPageFetchReceipt)
+            Err(crate::web_research::SourceExtractionValidationError::NonPageFetchReceipt)
         );
 
         let mut truncated_receipt = receipt_a.clone();
         truncated_receipt.outcome = AcquisitionOutcome::FetchedTruncated;
         assert_eq!(
             source_a.validate_against_receipt(&truncated_receipt),
-            Err(super::types::SourceExtractionValidationError::ReceiptNotFetched)
+            Err(crate::web_research::SourceExtractionValidationError::ReceiptNotFetched)
         );
 
         let mut wrong_receipt = receipt_a.clone();
         wrong_receipt.attempt_id = "different-attempt".to_string();
         assert_eq!(
             source_a.validate_against_receipt(&wrong_receipt),
-            Err(super::types::SourceExtractionValidationError::ReceiptIdentityMismatch)
+            Err(crate::web_research::SourceExtractionValidationError::ReceiptIdentityMismatch)
         );
 
         let mut missing_raw_digest = receipt_a.clone();
@@ -2218,28 +2218,28 @@ mod tests {
         record_without_raw_digest.raw_response_sha256 = None;
         assert_eq!(
             record_without_raw_digest.validate_against_receipt(&missing_raw_digest),
-            Err(super::types::SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)
+            Err(crate::web_research::SourceExtractionValidationError::MissingOrMalformedRawResponseDigest)
         );
 
         let mut changed_body = source_a.clone();
         changed_body.normalized_body_text.push('!');
         assert_eq!(
             changed_body.validate_against_receipt(&receipt_a),
-            Err(super::types::SourceExtractionValidationError::NormalizedBodyDigestMismatch)
+            Err(crate::web_research::SourceExtractionValidationError::NormalizedBodyDigestMismatch)
         );
 
         let mut changed_record_id = source_a.clone();
         changed_record_id.source_record_id.push_str("-tampered");
         assert_eq!(
             changed_record_id.validate_against_receipt(&receipt_a),
-            Err(super::types::SourceExtractionValidationError::SourceRecordIdentityMismatch)
+            Err(crate::web_research::SourceExtractionValidationError::SourceRecordIdentityMismatch)
         );
 
         let mut changed_span = source_a.clone();
         changed_span.claim_spans[0].byte_end += 1;
         assert_eq!(
             changed_span.validate_against_receipt(&receipt_a),
-            Err(super::types::SourceExtractionValidationError::InvalidClaimSpan)
+            Err(crate::web_research::SourceExtractionValidationError::InvalidClaimSpan)
         );
 
         let mut invalid_utf8_boundary = source_a.clone();
@@ -2255,7 +2255,7 @@ mod tests {
         invalid_utf8_boundary.claim_spans[utf8_claim_index].byte_start += utf8_offset + 1;
         assert_eq!(
             invalid_utf8_boundary.validate_against_receipt(&receipt_a),
-            Err(super::types::SourceExtractionValidationError::InvalidClaimSpan)
+            Err(crate::web_research::SourceExtractionValidationError::InvalidClaimSpan)
         );
 
         assert_ne!(source_a.source_record_id, source_b.source_record_id);
