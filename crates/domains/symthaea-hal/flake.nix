@@ -54,7 +54,7 @@
 
           meta = with pkgs.lib; {
             description = "Hardware abstraction layer for Symthaea humanoid robot";
-            homepage = "https://luminousdynamics.org";
+            homepage = "https://luminousdynamics.io";
             license = licenses.agpl3Plus;
           };
         };
