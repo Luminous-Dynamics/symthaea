@@ -620,6 +620,539 @@ pub fn audit_record_bundle(
     }
 }
 
+fn write_synthetic_demo_record(
+    bundle_root: &Path,
+    slug: &str,
+    record_kind: &str,
+    entity_kind: &str,
+    entity_id: &str,
+    configuration_digest: Option<&str>,
+    statement: &str,
+    dependencies: Vec<(String, String, String)>,
+    evidence_kind: &str,
+    evidence_data: Value,
+    extensions: Value,
+) -> Result<String, String> {
+    let record_id = format!("urn:aero-commons:demo:component-lifecycle:v0.1:{slug}");
+    let artifact_id = format!("{record_id}:artifact");
+    let artifact_payload = serde_json::json!({
+        "artifact_schema": "aero-commons-synthetic-artifact/0.1",
+        "artifact_id": artifact_id,
+        "record_id": record_id,
+        "evidence_kind": evidence_kind,
+        "synthetic": true,
+        "claim_ceiling": "research_only",
+        "not_physical_measurement_or_approval": true,
+        "data": evidence_data
+    });
+    let mut artifact_bytes = serde_json::to_vec_pretty(&artifact_payload)
+        .map_err(|error| format!("serialize synthetic artifact {slug}: {error}"))?;
+    artifact_bytes.push(b'\n');
+    let artifact_digest = sha256_hex(&artifact_bytes);
+    let artifact_dir = bundle_root.join("artifacts").join("sha256");
+    fs::create_dir_all(&artifact_dir)
+        .map_err(|error| format!("create synthetic artifact store: {error}"))?;
+    fs::write(artifact_dir.join(&artifact_digest), &artifact_bytes)
+        .map_err(|error| format!("write synthetic artifact {slug}: {error}"))?;
+
+    let dependency_values = dependencies
+        .into_iter()
+        .map(|(dependency_id, digest, relationship)| {
+            serde_json::json!({
+                "record_id": dependency_id,
+                "required_digest": format!("sha256:{digest}"),
+                "relationship": relationship
+            })
+        })
+        .collect::<Vec<_>>();
+
+    let mut subject = serde_json::json!({
+        "entity_kind": entity_kind,
+        "entity_id": entity_id
+    });
+    if let Some(configuration_digest) = configuration_digest {
+        subject["configuration_digest"] = Value::String(configuration_digest.to_owned());
+    }
+
+    let mut record = serde_json::json!({
+        "schema": "aero-commons/evidence/0.1",
+        "record_id": record_id,
+        "record_kind": record_kind,
+        "created_at": "2026-12-20T10:00:00Z",
+        "issuer": {
+            "actor_id": "did:example:aero-commons-demo-author",
+            "organisation_id": "org:luminous-dynamics-demo",
+            "role": "synthetic_demo_author"
+        },
+        "subject": subject,
+        "assertion": {
+            "claim_id": format!("{record_id}:claim"),
+            "statement": statement,
+            "status": "supported",
+            "claim_level": "research",
+            "applicability": {
+                "operating_domain": "synthetic_component_lifecycle_v0.1",
+                "exclusions": [
+                    "All records and observations are generated synthetic fixtures.",
+                    "No physical component, aircraft, manufacturing operation, inspection, maintenance action, or release is represented.",
+                    "This record does not establish airworthiness, certification, production qualification, or return-to-service authority."
+                ]
+            }
+        },
+        "artifacts": [{
+            "artifact_id": artifact_id,
+            "media_type": "application/json",
+            "uri": format!("artifact://sha256/{artifact_digest}"),
+            "content_digest": {
+                "algorithm": "sha-256",
+                "value": artifact_digest
+            },
+            "size_bytes": artifact_bytes.len()
+        }],
+        "dependencies": dependency_values,
+        "provenance": {
+            "source_system": "aero-commons-synthetic-demo",
+            "source_revision": "component-lifecycle/v0.1",
+            "tool_name": "aero-commons-evidence-demo-generator",
+            "tool_version": "0.1.0",
+            "environment_digest": null,
+            "input_manifest_digest": null
+        },
+        "verification": {
+            "state": "verified",
+            "method": "synthetic_fixture_integrity_and_graph_contract_checks_only",
+            "verifier_actor_id": "aero-commons-evidence-demo-validator",
+            "independence_record_id": null,
+            "review_artifact_id": artifact_id
+        },
+        "authority": {
+            "authority_type": "internal_engineering",
+            "authority_id": "org:luminous-dynamics-demo",
+            "scope": "synthetic_demo_only_not_physical_engineering_or_regulatory_authority",
+            "delegation_record_id": null
+        },
+        "validity": {
+            "valid_from": "2026-12-20T10:00:00Z",
+            "valid_until": null,
+            "review_due": null,
+            "invalidation_triggers": [
+                "any_dependency_payload_digest_changed",
+                "any_artifact_bytes_changed",
+                "configuration_identity_changed",
+                "synthetic_fixture_schema_changed"
+            ]
+        },
+        "relationships": {
+            "supersedes": [],
+            "derived_from": [],
+            "contradicts": [],
+            "related_records": []
+        },
+        "integrity": {
+            "canonicalization": "RFC8785",
+            "payload_digest": {
+                "algorithm": "sha-256",
+                "value": "0".repeat(64)
+            },
+            "signatures": []
+        },
+        "extensions": extensions
+    });
+
+    let provisional = serde_json::to_string(&record)
+        .map_err(|error| format!("serialize provisional synthetic record {slug}: {error}"))?;
+    let payload_digest = canonical_payload_sha256(&provisional)?;
+    record["integrity"]["payload_digest"]["value"] = Value::String(payload_digest.clone());
+
+    let mut record_bytes = serde_json::to_vec_pretty(&record)
+        .map_err(|error| format!("serialize synthetic record {slug}: {error}"))?;
+    record_bytes.push(b'\n');
+    let record_dir = bundle_root;
+    fs::write(
+        record_dir.join(format!("evidence-record-positive-{slug}.json")),
+        record_bytes,
+    )
+    .map_err(|error| format!("write synthetic record {slug}: {error}"))?;
+
+    Ok(payload_digest)
+}
+
+/// Write and audit a deterministic, wholly synthetic component lifecycle bundle.
+///
+/// The demo covers definition, material lot, manufacturing, calibration,
+/// measurement, independent inspection, acceptance, installation, maintenance
+/// task/work order, functional test, and a research-level return-to-service
+/// evidence completeness claim. No physical or regulatory authority is implied.
+pub fn write_synthetic_component_lifecycle_demo(
+    bundle_directory: &Path,
+    schema_path: &Path,
+) -> Result<BundleReport, String> {
+    if bundle_directory.exists() {
+        return Err(format!(
+            "refusing to overwrite existing synthetic demo directory: {}",
+            bundle_directory.display()
+        ));
+    }
+    fs::create_dir_all(bundle_directory)
+        .map_err(|error| format!("create synthetic demo bundle directory: {error}"))?;
+
+    let aircraft_config_digest = sha256_hex(b"synthetic-airframe-config-v0.1");
+    let part_config_digest = sha256_hex(b"synthetic-bracket-design-rev-a-v0.1");
+
+    let aircraft_config = write_synthetic_demo_record(
+        bundle_directory,
+        "aircraft-config-baseline",
+        "configuration_snapshot",
+        "aircraft_type",
+        "SYNTHETIC-TRAINER-001:CONFIG-A",
+        Some(&aircraft_config_digest),
+        "The declared synthetic aircraft configuration baseline is present for the lifecycle demonstration.",
+        vec![],
+        "aircraft_configuration_baseline",
+        serde_json::json!({
+            "aircraft_type": "SYNTHETIC-TRAINER-001",
+            "configuration_revision": "CONFIG-A",
+            "installed_positions": ["FWD-EQUIPMENT-BRACKET"],
+            "synthetic": true
+        }),
+        serde_json::json!({"configuration_revision":"CONFIG-A"}),
+    )?;
+
+    let part_design = write_synthetic_demo_record(
+        bundle_directory,
+        "part-design-baseline",
+        "configuration_snapshot",
+        "part_definition",
+        "SIM-BRACKET-001:REV-A",
+        Some(&part_config_digest),
+        "The synthetic component design definition and declared revision are present.",
+        vec![],
+        "part_design_baseline",
+        serde_json::json!({
+            "part_number": "SIM-BRACKET-001",
+            "revision": "A",
+            "drawing_id": "SIM-DWG-001",
+            "units": "mm",
+            "design_state": "synthetic_baseline"
+        }),
+        serde_json::json!({"part_number":"SIM-BRACKET-001","revision":"A"}),
+    )?;
+
+    let material_spec = write_synthetic_demo_record(
+        bundle_directory,
+        "material-specification",
+        "requirement",
+        "material_specification",
+        "DEMO-ALLOY-A:SPEC-REV-A",
+        Some(&part_config_digest),
+        "The synthetic material specification required by the component definition is present.",
+        vec![(format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-design-baseline"), part_design.clone(), "derived_from".to_owned())],
+        "material_specification",
+        serde_json::json!({
+            "material_code": "DEMO-ALLOY-A",
+            "specification_revision": "A",
+            "temper": "DEMO-T1",
+            "allowables_status": "synthetic_not_for_design"
+        }),
+        serde_json::json!({"material_code":"DEMO-ALLOY-A"}),
+    )?;
+
+    let material_lot = write_synthetic_demo_record(
+        bundle_directory,
+        "material-lot-receipt",
+        "material_batch",
+        "material_batch",
+        "LOT-DEMO-001",
+        Some(&part_config_digest),
+        "The synthetic material lot is linked to the required material specification.",
+        vec![(format!("urn:aero-commons:demo:component-lifecycle:v0.1:material-specification"), material_spec.clone(), "uses_input".to_owned())],
+        "material_lot_receipt",
+        serde_json::json!({
+            "supplier_id": "SUPPLIER-DEMO-01",
+            "lot_id": "LOT-DEMO-001",
+            "material_code": "DEMO-ALLOY-A",
+            "quantity": 1,
+            "unit": "synthetic_blank",
+            "receipt_disposition": "synthetic_accepted_for_demo_only"
+        }),
+        serde_json::json!({"lot_id":"LOT-DEMO-001"}),
+    )?;
+
+    let process_plan = write_synthetic_demo_record(
+        bundle_directory,
+        "process-plan",
+        "requirement",
+        "process_plan",
+        "PROC-DEMO-001:REV-A",
+        Some(&part_config_digest),
+        "The synthetic manufacturing process plan is explicitly linked to the design and material specification.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-design-baseline"), part_design.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:material-specification"), material_spec.clone(), "uses_input".to_owned())
+        ],
+        "manufacturing_process_plan",
+        serde_json::json!({
+            "process_plan_id": "PROC-DEMO-001",
+            "revision": "A",
+            "operations": ["setup", "machine", "deburr", "inspect"],
+            "special_process": false,
+            "qualification_status": "not_applicable_in_synthetic_demo"
+        }),
+        serde_json::json!({"process_plan_id":"PROC-DEMO-001"}),
+    )?;
+
+    let calibration = write_synthetic_demo_record(
+        bundle_directory,
+        "measurement-device-calibration",
+        "inspection",
+        "calibration",
+        "CAL-DEMO-001",
+        None,
+        "The synthetic measurement-device calibration record is current within the declared demo interval.",
+        vec![],
+        "measurement_device_calibration",
+        serde_json::json!({
+            "instrument_id": "GAUGE-DEMO-001",
+            "calibration_id": "CAL-DEMO-001",
+            "calibrated_at": "2026-12-01T00:00:00Z",
+            "valid_until": "2027-12-01T00:00:00Z",
+            "traceability": "synthetic_reference_only"
+        }),
+        serde_json::json!({"instrument_id":"GAUGE-DEMO-001"}),
+    )?;
+
+    let manufacturing = write_synthetic_demo_record(
+        bundle_directory,
+        "manufacturing-execution",
+        "manufacturing_operation",
+        "part_instance",
+        "SIM-BRACKET-001:SN-DEMO-0001",
+        Some(&part_config_digest),
+        "The synthetic manufacturing execution is linked to the exact design, material lot, and process plan.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-design-baseline"), part_design.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:material-lot-receipt"), material_lot.clone(), "manufactured_from".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:process-plan"), process_plan.clone(), "uses_input".to_owned())
+        ],
+        "manufacturing_execution",
+        serde_json::json!({
+            "execution_id": "RUN-DEMO-001",
+            "part_number": "SIM-BRACKET-001",
+            "part_revision": "A",
+            "serial_number": "SN-DEMO-0001",
+            "material_lot": "LOT-DEMO-001",
+            "process_plan": "PROC-DEMO-001:REV-A",
+            "operator_id": "TECH-DEMO-001",
+            "completion_state": "synthetic_completed"
+        }),
+        serde_json::json!({"serial_number":"SN-DEMO-0001","operator_id":"TECH-DEMO-001"}),
+    )?;
+
+    let measurement = write_synthetic_demo_record(
+        bundle_directory,
+        "dimensional-measurement",
+        "measurement",
+        "part_instance",
+        "SIM-BRACKET-001:SN-DEMO-0001",
+        Some(&part_config_digest),
+        "The synthetic dimensional measurement is bound to the manufacturing execution and the stated calibration record.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:manufacturing-execution"), manufacturing.clone(), "measures".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:measurement-device-calibration"), calibration.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-design-baseline"), part_design.clone(), "verifies".to_owned())
+        ],
+        "dimensional_measurement",
+        serde_json::json!({
+            "characteristic_id": "DIM-DEMO-001",
+            "measurand": "synthetic_overall_length",
+            "value": 100.0,
+            "unit": "mm",
+            "expanded_uncertainty": 0.05,
+            "uncertainty_unit": "mm",
+            "instrument_id": "GAUGE-DEMO-001",
+            "calibration_id": "CAL-DEMO-001",
+            "acceptance_disposition": "synthetic_within_demo_limits"
+        }),
+        serde_json::json!({"instrument_id":"GAUGE-DEMO-001","calibration_id":"CAL-DEMO-001"}),
+    )?;
+
+    let inspection = write_synthetic_demo_record(
+        bundle_directory,
+        "independent-inspection",
+        "inspection",
+        "part_instance",
+        "SIM-BRACKET-001:SN-DEMO-0001",
+        Some(&part_config_digest),
+        "The synthetic independent inspection was performed by an actor distinct from the manufacturing technician.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:manufacturing-execution"), manufacturing.clone(), "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:dimensional-measurement"), measurement.clone(), "verifies".to_owned())
+        ],
+        "independent_inspection",
+        serde_json::json!({
+            "inspection_id": "INS-DEMO-001",
+            "technician_id": "TECH-DEMO-001",
+            "inspector_id": "INSPECTOR-DEMO-002",
+            "independent": true,
+            "disposition": "synthetic_accepted"
+        }),
+        serde_json::json!({"technician_id":"TECH-DEMO-001","inspector_id":"INSPECTOR-DEMO-002"}),
+    )?;
+
+    let acceptance = write_synthetic_demo_record(
+        bundle_directory,
+        "part-acceptance",
+        "claim",
+        "part_instance",
+        "SIM-BRACKET-001:SN-DEMO-0001",
+        Some(&part_config_digest),
+        "Within this synthetic demonstration, the component's declared material, process, measurement, and independent-inspection records form a complete evidence chain.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:material-lot-receipt"), material_lot.clone(), "manufactured_from".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:manufacturing-execution"), manufacturing.clone(), "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:dimensional-measurement"), measurement.clone(), "measures".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:independent-inspection"), inspection.clone(), "verifies".to_owned())
+        ],
+        "component_evidence_acceptance",
+        serde_json::json!({
+            "part_number": "SIM-BRACKET-001",
+            "part_revision": "A",
+            "serial_number": "SN-DEMO-0001",
+            "disposition": "supported_within_synthetic_demo_only"
+        }),
+        serde_json::json!({"part_number":"SIM-BRACKET-001","serial_number":"SN-DEMO-0001"}),
+    )?;
+
+    let installation = write_synthetic_demo_record(
+        bundle_directory,
+        "aircraft-installation",
+        "configuration_snapshot",
+        "aircraft_instance",
+        "SYNTHETIC-AIRCRAFT-001",
+        Some(&aircraft_config_digest),
+        "The synthetic installation event binds the component serial to one declared aircraft configuration and installation position.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:aircraft-config-baseline"), aircraft_config.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-acceptance"), acceptance.clone(), "installed_at".to_owned())
+        ],
+        "component_installation",
+        serde_json::json!({
+            "aircraft_id": "SYNTHETIC-AIRCRAFT-001",
+            "position_id": "FWD-EQUIPMENT-BRACKET",
+            "part_number": "SIM-BRACKET-001",
+            "part_revision": "A",
+            "serial_number": "SN-DEMO-0001",
+            "configuration_revision": "CONFIG-A",
+            "installation_state": "synthetic_installed"
+        }),
+        serde_json::json!({"position_id":"FWD-EQUIPMENT-BRACKET","serial_number":"SN-DEMO-0001"}),
+    )?;
+
+    let maintenance_event = write_synthetic_demo_record(
+        bundle_directory,
+        "maintenance-task-event",
+        "maintenance_event",
+        "aircraft_instance",
+        "SYNTHETIC-AIRCRAFT-001",
+        Some(&aircraft_config_digest),
+        "The synthetic maintenance event records a completed task, a separate inspector, and no deferred critical task.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:aircraft-installation"), installation.clone(), "uses_input".to_owned())
+        ],
+        "maintenance_task_event",
+        serde_json::json!({
+            "work_order_id": "WO-DEMO-001",
+            "task_id": "TASK-DEMO-INSPECT-001",
+            "status": "synthetic_completed",
+            "technician_id": "TECH-DEMO-003",
+            "independent_inspector_id": "INSPECTOR-DEMO-004",
+            "criticality": "safety_critical_demo_label_only",
+            "deferred": false
+        }),
+        serde_json::json!({"work_order_id":"WO-DEMO-001","task_id":"TASK-DEMO-INSPECT-001"}),
+    )?;
+
+    let work_order = write_synthetic_demo_record(
+        bundle_directory,
+        "maintenance-work-order-closeout",
+        "work_order",
+        "aircraft_instance",
+        "SYNTHETIC-AIRCRAFT-001",
+        Some(&aircraft_config_digest),
+        "The synthetic maintenance work order is closed and references its completed task and the installed configuration.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:aircraft-installation"), installation.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:maintenance-task-event"), maintenance_event.clone(), "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:measurement-device-calibration"), calibration.clone(), "uses_input".to_owned())
+        ],
+        "maintenance_work_order_closeout",
+        serde_json::json!({
+            "work_order_id": "WO-DEMO-001",
+            "opened_at": "2026-12-20T09:00:00Z",
+            "closed_at": "2026-12-20T10:00:00Z",
+            "required_tasks": ["TASK-DEMO-INSPECT-001"],
+            "completed_tasks": ["TASK-DEMO-INSPECT-001"],
+            "deferred_critical_tasks": [],
+            "work_order_state": "synthetic_closed"
+        }),
+        serde_json::json!({"work_order_id":"WO-DEMO-001","closed":true}),
+    )?;
+
+    let functional_test = write_synthetic_demo_record(
+        bundle_directory,
+        "post-maintenance-functional-test",
+        "measurement",
+        "aircraft_instance",
+        "SYNTHETIC-AIRCRAFT-001",
+        Some(&aircraft_config_digest),
+        "The synthetic post-maintenance functional-test result is linked to the closed work order, installation, and calibration identity.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:maintenance-work-order-closeout"), work_order.clone(), "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:aircraft-installation"), installation.clone(), "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:measurement-device-calibration"), calibration.clone(), "uses_input".to_owned())
+        ],
+        "post_maintenance_functional_test",
+        serde_json::json!({
+            "test_id": "TEST-DEMO-POST-MAINT-001",
+            "test_kind": "synthetic_ground_functional",
+            "result": "pass_within_synthetic_limits",
+            "instrument_id": "GAUGE-DEMO-001",
+            "calibration_id": "CAL-DEMO-001",
+            "deployment_digest": "sha256:synthetic-not-a-real-deployment-digest",
+            "configuration_identity": "CONFIG-A"
+        }),
+        serde_json::json!({"test_id":"TEST-DEMO-POST-MAINT-001","calibration_id":"CAL-DEMO-001"}),
+    )?;
+
+    let final_review = write_synthetic_demo_record(
+        bundle_directory,
+        "return-to-service-evidence-review",
+        "claim",
+        "return_to_service_evidence_set",
+        "SYNTHETIC-RTS-EVIDENCE-001",
+        Some(&aircraft_config_digest),
+        "The supplied synthetic component lifecycle bundle is internally complete under the declared demo checks. This is not an actual maintenance release, return-to-service approval, or airworthiness finding.",
+        vec![
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:aircraft-installation"), installation, "uses_input".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:part-acceptance"), acceptance, "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:maintenance-task-event"), maintenance_event, "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:maintenance-work-order-closeout"), work_order, "verifies".to_owned()),
+            (format!("urn:aero-commons:demo:component-lifecycle:v0.1:post-maintenance-functional-test"), functional_test, "verifies".to_owned())
+        ],
+        "synthetic_return_to_service_evidence_review",
+        serde_json::json!({
+            "evidence_disposition": "complete_within_synthetic_demo_only",
+            "actual_release_authority": null,
+            "actual_maintenance_release": false,
+            "airworthiness_claim": false
+        }),
+        serde_json::json!({"not_a_maintenance_release":true,"not_airworthiness":true}),
+    )?;
+
+    let _ = final_review;
+    audit_bundle_directory(schema_path, bundle_directory)
+}
+
 fn semantic_issues(instance: &Value) -> Vec<String> {
     let mut issues = Vec::new();
     let record_kind = instance.get("record_kind").and_then(Value::as_str).unwrap_or("");
