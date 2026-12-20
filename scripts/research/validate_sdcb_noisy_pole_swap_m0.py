@@ -182,6 +182,29 @@ def check_convex_mixture_overlap(control: dict[str, Any], alpha: Fraction) -> di
     if dual_objective - alternative_power != 0:
         raise AssertionError("overlap primal-dual gap is nonzero")
 
+    # Cross-check every expected-value field frozen in the JSON manifest.
+    expected_mixture = [frac(value) for value in control["least_favourable_null_mixture_law"]]
+    expected_sizes = [frac(value) for value in control["null_member_sizes"]]
+    dual = control["dual_certificate"]
+    if mixture_law != expected_mixture or member_sizes != expected_sizes:
+        raise AssertionError("mixture witness or per-null sizes differ from manifest")
+    if alternative_power != frac(control["alternative_power"]):
+        raise AssertionError("alternative power differs from manifest")
+    if tv != frac(control["total_variation_distance"]):
+        raise AssertionError("total-variation distance differs from manifest")
+    if weights != [frac(value) for value in dual["null_mixture_weights"]]:
+        raise AssertionError("dual null-mixture weights differ from manifest")
+    if dual_weight_sum != frac(dual["sum_of_null_weights"]):
+        raise AssertionError("dual weight sum differs from manifest")
+    if dual_objective != frac(dual["dual_objective"]):
+        raise AssertionError("dual objective differs from manifest")
+    if alternative_power != frac(dual["primal_power"]):
+        raise AssertionError("primal power differs from manifest")
+    if dual_objective - alternative_power != frac(dual["primal_dual_gap"]):
+        raise AssertionError("primal-dual gap differs from manifest")
+    if alpha != frac(control["maximin_power_upper_bound"]):
+        raise AssertionError("maximin power upper bound differs from manifest")
+
     return {
         "id": control["id"],
         "null_mixture_law": [s(value) for value in mixture_law],
