@@ -16,7 +16,6 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::error::Error;
 use std::fmt::{self, Display, Formatter};
 
-
 #[derive(Clone, Debug, PartialEq)]
 pub struct TwinWorld {
     /// Evaluator-only stable world identifier.
