@@ -81,7 +81,9 @@ impl Display for CraftingSpecError {
             Self::ZeroPileAmount => write!(f, "resource pile amount must be nonzero"),
             Self::WallOverlapsObject(name) => write!(f, "wall overlaps {name}"),
             Self::WorkbenchOverlapsPile => write!(f, "workbench cannot overlap a resource pile"),
-            Self::ResourceAmountOverflow => write!(f, "total resource amount exceeds inventory representation"),
+            Self::ResourceAmountOverflow => {
+                write!(f, "total resource amount exceeds inventory representation")
+            }
             Self::DuplicateRecipeOutput => write!(f, "recipe outputs must be unique"),
             Self::ZeroRecipeOutput => write!(f, "recipe output amount must be nonzero"),
             Self::EmptyRecipe => write!(f, "recipe must have at least one input"),
@@ -137,10 +139,7 @@ impl CraftingSpec {
             return Err(CraftingSpecError::DuplicateWall);
         }
 
-        for (name, position) in [
-            ("start", start),
-            ("workbench", workbench),
-        ] {
+        for (name, position) in [("start", start), ("workbench", workbench)] {
             if position.x >= width || position.y >= height {
                 return Err(CraftingSpecError::PositionOutOfBounds(name));
             }
@@ -289,7 +288,10 @@ impl Display for CraftingStepError {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         match self {
             Self::AlreadyTerminal(status) => {
-                write!(f, "cannot step crafting environment after terminal status {status:?}")
+                write!(
+                    f,
+                    "cannot step crafting environment after terminal status {status:?}"
+                )
             }
         }
     }
@@ -400,8 +402,8 @@ fn simulate(
                     let enough = recipe.inputs.iter().all(|ingredient| {
                         next.inventory[ingredient.kind.index()] >= u64::from(ingredient.amount)
                     });
-                    let next_amount = next.inventory[output.index()]
-                        .checked_add(u64::from(recipe.output_amount));
+                    let next_amount =
+                        next.inventory[output.index()].checked_add(u64::from(recipe.output_amount));
                     if enough {
                         if let Some(next_amount) = next_amount {
                             for ingredient in &recipe.inputs {
@@ -450,10 +452,24 @@ pub(crate) fn optimal_crafting_plan(spec: &CraftingSpec) -> Option<Vec<CraftingA
         return Some(Vec::new());
     }
 
-    let mut queue = VecDeque::from([(start, spec.piles.iter().map(|pile| pile.amount).collect::<Vec<_>>())]);
-    let mut seen = HashSet::from([(start, spec.piles.iter().map(|pile| pile.amount).collect::<Vec<_>>())]);
-    let mut parents: HashMap<(CraftingState, Vec<u32>), ((CraftingState, Vec<u32>), CraftingAction)> =
-        HashMap::new();
+    let mut queue = VecDeque::from([(
+        start,
+        spec.piles
+            .iter()
+            .map(|pile| pile.amount)
+            .collect::<Vec<_>>(),
+    )]);
+    let mut seen = HashSet::from([(
+        start,
+        spec.piles
+            .iter()
+            .map(|pile| pile.amount)
+            .collect::<Vec<_>>(),
+    )]);
+    let mut parents: HashMap<
+        (CraftingState, Vec<u32>),
+        ((CraftingState, Vec<u32>), CraftingAction),
+    > = HashMap::new();
     let mut goal = None;
 
     const MOVES: [Action; 4] = [Action::North, Action::East, Action::South, Action::West];
@@ -469,7 +485,8 @@ pub(crate) fn optimal_crafting_plan(spec: &CraftingSpec) -> Option<Vec<CraftingA
             continue;
         }
 
-        let mut actions: Vec<CraftingAction> = MOVES.into_iter().map(CraftingAction::Move).collect();
+        let mut actions: Vec<CraftingAction> =
+            MOVES.into_iter().map(CraftingAction::Move).collect();
         actions.push(CraftingAction::Gather);
         actions.extend(CRAFTS.into_iter().map(CraftingAction::Craft));
 
@@ -499,7 +516,13 @@ pub(crate) fn optimal_crafting_plan(spec: &CraftingSpec) -> Option<Vec<CraftingA
     }
 
     let mut cursor = goal?;
-    let start_key = (start, spec.piles.iter().map(|pile| pile.amount).collect::<Vec<_>>());
+    let start_key = (
+        start,
+        spec.piles
+            .iter()
+            .map(|pile| pile.amount)
+            .collect::<Vec<_>>(),
+    );
     let mut path = Vec::new();
     while cursor != start_key {
         let (previous, action) = parents.get(&cursor)?.clone();
@@ -590,10 +613,13 @@ mod tests {
     #[test]
     fn depleted_resource_pile_cannot_be_gathered_again() {
         let mut game = CraftingGame::new(fixture(20));
-        game.step(CraftingAction::Move(Action::East)).expect("move to wood");
+        game.step(CraftingAction::Move(Action::East))
+            .expect("move to wood");
         game.step(CraftingAction::Gather).expect("first wood");
         game.step(CraftingAction::Gather).expect("second wood");
-        let empty = game.step(CraftingAction::Gather).expect("empty gather is legal attempt");
+        let empty = game
+            .step(CraftingAction::Gather)
+            .expect("empty gather is legal attempt");
         assert_eq!(empty.gathered, None);
         assert_eq!(empty.state.quantity(ResourceKind::Wood), 2);
     }
@@ -613,7 +639,10 @@ mod tests {
     fn exact_oracle_finds_complete_resource_chain() {
         let plan = optimal_crafting_plan(&fixture(20)).expect("target is reachable");
         assert_eq!(plan.len(), 9);
-        assert_eq!(plan.last(), Some(&CraftingAction::Craft(ResourceKind::Tool)));
+        assert_eq!(
+            plan.last(),
+            Some(&CraftingAction::Craft(ResourceKind::Tool))
+        );
     }
 
     #[test]
