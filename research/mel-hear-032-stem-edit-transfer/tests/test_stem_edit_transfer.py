@@ -215,6 +215,18 @@ class MelHear032Tests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "edit engine configuration"):
             audit_sidecar(self.sidecar, self.root)
 
+    def test_synthetic_engine_and_execution_receipt_must_match_frozen_fixture(self) -> None:
+        self.sidecar["edit_engine"]["engine_sha256"] = "e" * 64
+        reseal(self.sidecar)
+        with self.assertRaisesRegex(ValueError, "synthetic edit engine identity"):
+            audit_sidecar(self.sidecar, self.root)
+
+        self.sidecar = build_synthetic_fixture(self.root, target_role="piano")
+        self.sidecar["edit_engine"]["execution_receipt_sha256"] = "d" * 64
+        reseal(self.sidecar)
+        with self.assertRaisesRegex(ValueError, "synthetic edit execution receipt"):
+            audit_sidecar(self.sidecar, self.root)
+
     def test_query_identifiability_declaration_must_match_parent_reference(self) -> None:
         self.sidecar["query_identifiability"] = "non_identified_in_declared_fixture"
         reseal(self.sidecar)
