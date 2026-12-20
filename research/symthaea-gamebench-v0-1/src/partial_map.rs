@@ -25,7 +25,10 @@ impl Display for ExploreSpecError {
         match self {
             Self::ZeroDimension => write!(f, "exploration map dimensions must be nonzero"),
             Self::CellCountMismatch { expected, actual } => {
-                write!(f, "exploration map needs {expected} cells, received {actual}")
+                write!(
+                    f,
+                    "exploration map needs {expected} cells, received {actual}"
+                )
             }
             Self::PositionOutOfBounds(name) => {
                 write!(f, "exploration {name} position is outside the map")
@@ -187,7 +190,11 @@ impl ExploreGame {
         } else {
             TerminalStatus::Running
         };
-        Self { spec, state, status }
+        Self {
+            spec,
+            state,
+            status,
+        }
     }
 
     pub const fn state(&self) -> ExploreState {
@@ -204,10 +211,7 @@ impl ExploreGame {
         self.observe_with_radius(self.spec.view_radius, false)
     }
 
-    pub fn step(
-        &mut self,
-        action: ExploreAction,
-    ) -> Result<ExploreTransition, ExploreStepError> {
+    pub fn step(&mut self, action: ExploreAction) -> Result<ExploreTransition, ExploreStepError> {
         if self.status != TerminalStatus::Running {
             return Err(ExploreStepError::AlreadyTerminal(self.status));
         }
@@ -222,7 +226,11 @@ impl ExploreGame {
 
         if let ExploreAction::Move(direction) = action {
             if let Some(destination) = adjacent(self.state.position, direction) {
-                if self.spec.cell_at(destination).is_some_and(|cell| cell != Cell::Wall) {
+                if self
+                    .spec
+                    .cell_at(destination)
+                    .is_some_and(|cell| cell != Cell::Wall)
+                {
                     self.state.position = destination;
                     moved = true;
                 }
@@ -249,11 +257,7 @@ impl ExploreGame {
         })
     }
 
-    fn observe_with_radius(
-        &self,
-        radius: u16,
-        scan_was_used: bool,
-    ) -> ExploreObservation {
+    fn observe_with_radius(&self, radius: u16, scan_was_used: bool) -> ExploreObservation {
         let mut visible_cells = Vec::new();
         for y in 0..self.spec.height {
             for x in 0..self.spec.width {
@@ -325,8 +329,14 @@ impl Display for ExploreMemoryError {
             Self::PositionOutOfBounds(name) => {
                 write!(f, "observed {name} position is outside remembered map")
             }
-            Self::AgentPositionNotObserved => write!(f, "current agent position is absent from its observation"),
-            Self::DuplicateObservationCell(position) => write!(f, "observation contains duplicate cell ({}, {})", position.x, position.y),
+            Self::AgentPositionNotObserved => {
+                write!(f, "current agent position is absent from its observation")
+            }
+            Self::DuplicateObservationCell(position) => write!(
+                f,
+                "observation contains duplicate cell ({}, {})",
+                position.x, position.y
+            ),
             Self::ConflictingObservation {
                 position,
                 previous,
@@ -336,7 +346,9 @@ impl Display for ExploreMemoryError {
                 "conflicting cell at ({}, {}): remembered {previous:?}, observed {observed:?}",
                 position.x, position.y
             ),
-            Self::ObservationCountOverflow => write!(f, "map-memory observation counter overflowed"),
+            Self::ObservationCountOverflow => {
+                write!(f, "map-memory observation counter overflowed")
+            }
         }
     }
 }
@@ -376,10 +388,7 @@ impl ExploreMemory {
     /// Merge a candidate-visible observation into episodic map memory.
     /// Contradictory observations fail closed rather than silently replacing
     /// prior knowledge; a future belief-state variant can model uncertainty.
-    pub fn remember(
-        &mut self,
-        observation: &ExploreObservation,
-    ) -> Result<(), ExploreMemoryError> {
+    pub fn remember(&mut self, observation: &ExploreObservation) -> Result<(), ExploreMemoryError> {
         if observation.width != self.width || observation.height != self.height {
             return Err(ExploreMemoryError::GeometryMismatch {
                 expected_width: self.width,
@@ -405,8 +414,13 @@ impl ExploreMemory {
             if visible.position.x >= self.width || visible.position.y >= self.height {
                 return Err(ExploreMemoryError::PositionOutOfBounds("cell"));
             }
-            if current_observation.insert(visible.position, visible.cell).is_some() {
-                return Err(ExploreMemoryError::DuplicateObservationCell(visible.position));
+            if current_observation
+                .insert(visible.position, visible.cell)
+                .is_some()
+            {
+                return Err(ExploreMemoryError::DuplicateObservationCell(
+                    visible.position,
+                ));
             }
             if let Some(previous) = self.known_cells.get(&visible.position) {
                 if *previous != visible.cell {
@@ -471,13 +485,26 @@ impl ExploreMemory {
                 continue;
             }
             let neighbors = [
-                position.y.checked_sub(1).map(|y| Position::new(position.x, y)),
-                position.x.checked_add(1).map(|x| Position::new(x, position.y)),
-                position.y.checked_add(1).map(|y| Position::new(position.x, y)),
-                position.x.checked_sub(1).map(|x| Position::new(x, position.y)),
+                position
+                    .y
+                    .checked_sub(1)
+                    .map(|y| Position::new(position.x, y)),
+                position
+                    .x
+                    .checked_add(1)
+                    .map(|x| Position::new(x, position.y)),
+                position
+                    .y
+                    .checked_add(1)
+                    .map(|y| Position::new(position.x, y)),
+                position
+                    .x
+                    .checked_sub(1)
+                    .map(|x| Position::new(x, position.y)),
             ];
             let touches_unknown = neighbors.into_iter().flatten().any(|neighbor| {
-                neighbor.x < self.width && neighbor.y < self.height
+                neighbor.x < self.width
+                    && neighbor.y < self.height
                     && !self.known_cells.contains_key(&neighbor)
             });
             if touches_unknown {
@@ -509,9 +536,27 @@ mod tests {
             7,
             3,
             vec![
-                Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall, Cell::Wall,
-                Cell::Floor, Cell::Floor, Cell::Floor, Cell::Wall, Cell::Floor, Cell::Floor, Cell::Goal,
-                Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor, Cell::Floor,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Wall,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Wall,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Goal,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
+                Cell::Floor,
             ],
             Position::new(0, 1),
             Position::new(6, 1),
@@ -536,33 +581,52 @@ mod tests {
     #[test]
     fn scan_costs_one_action_and_reveals_only_local_extended_view() {
         let mut game = ExploreGame::new(fixture(12));
-        let transition = game.step(ExploreAction::Scan).expect("scan consumes a turn");
+        let transition = game
+            .step(ExploreAction::Scan)
+            .expect("scan consumes a turn");
         assert!(transition.scanned);
         assert!(!transition.moved);
         assert_eq!(transition.state.elapsed_actions, 1);
         assert_eq!(transition.observation.visible_cells.len(), 13);
-        assert!(transition.observation.visible_cells.iter().any(|cell| {
-            cell.position == Position::new(3, 1) && cell.cell == Cell::Wall
-        }));
-        assert!(!transition.observation.visible_cells.iter().any(|cell| {
-            cell.position == Position::new(6, 1)
-        }));
+        assert!(
+            transition
+                .observation
+                .visible_cells
+                .iter()
+                .any(|cell| { cell.position == Position::new(3, 1) && cell.cell == Cell::Wall })
+        );
+        assert!(
+            !transition
+                .observation
+                .visible_cells
+                .iter()
+                .any(|cell| { cell.position == Position::new(6, 1) })
+        );
     }
 
     #[test]
     fn observations_are_current_views_not_accumulated_memory() {
         let mut game = ExploreGame::new(fixture(12));
         let scan = game.step(ExploreAction::Scan).expect("scan");
-        assert!(scan.observation.visible_cells.iter().any(|cell| {
-            cell.position == Position::new(0, 1)
-        }));
+        assert!(
+            scan.observation
+                .visible_cells
+                .iter()
+                .any(|cell| { cell.position == Position::new(0, 1) })
+        );
 
-        game.step(ExploreAction::Move(Action::East)).expect("move to x=1");
-        let moved = game.step(ExploreAction::Move(Action::East)).expect("move to x=2");
+        game.step(ExploreAction::Move(Action::East))
+            .expect("move to x=1");
+        let moved = game.step(ExploreAction::Move(Action::East))
+            .expect("move to x=2");
         assert_eq!(moved.state.position, Position::new(2, 0));
-        assert!(!moved.observation.visible_cells.iter().any(|cell| {
-            cell.position == Position::new(0, 0)
-        }));
+        assert!(
+            !moved
+                .observation
+                .visible_cells
+                .iter()
+                .any(|cell| { cell.position == Position::new(0, 0) })
+        );
         // The environment never attaches the earlier scan result to this view.
         assert!(!moved.observation.scan_was_used_for_this_observation);
     }
@@ -603,7 +667,9 @@ mod tests {
         let first = game.observe();
         memory.remember(&first).expect("remember first view");
         let after_scan = game.step(ExploreAction::Scan).expect("scan");
-        memory.remember(&after_scan.observation).expect("remember scan view");
+        memory
+            .remember(&after_scan.observation)
+            .expect("remember scan view");
         game.step(ExploreAction::Move(Action::East)).expect("move to x=1");
         game.step(ExploreAction::Move(Action::East)).expect("move to x=2");
         let later = game.observe();
@@ -621,7 +687,12 @@ mod tests {
     fn unknown_cells_remain_unknown_not_implicitly_floor() {
         let mut memory = ExploreMemory::new(7, 1).expect("memory");
         memory
-            .remember(&one_cell_observation(Position::new(0, 0), Cell::Floor, 7, 1))
+            .remember(&one_cell_observation(
+                Position::new(0, 0),
+                Cell::Floor,
+                7,
+                1,
+            ))
             .expect("remember visible cell");
         assert_eq!(memory.known_cell(Position::new(1, 0)), None);
         assert_eq!(memory.known_cell(Position::new(0, 0)), Some(Cell::Floor));
@@ -680,15 +751,23 @@ mod tests {
             height: 1,
             position: Position::new(0, 0),
             visible_cells: vec![
-                ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
-                ObservedCell { position: Position::new(0, 0), cell: Cell::Wall },
+                ObservedCell {
+                    position: Position::new(0, 0),
+                    cell: Cell::Floor,
+                },
+                ObservedCell {
+                    position: Position::new(0, 0),
+                    cell: Cell::Wall,
+                },
             ],
             remaining_actions: 4,
             scan_was_used_for_this_observation: false,
         };
         assert_eq!(
             memory.remember(&duplicate),
-            Err(ExploreMemoryError::DuplicateObservationCell(Position::new(0, 0)))
+            Err(ExploreMemoryError::DuplicateObservationCell(Position::new(
+                0, 0
+            )))
         );
 
         let missing_agent = ExploreObservation {
@@ -718,8 +797,14 @@ mod tests {
                 height: 1,
                 position: Position::new(0, 0),
                 visible_cells: vec![
-                    ObservedCell { position: Position::new(0, 0), cell: Cell::Floor },
-                    ObservedCell { position: Position::new(1, 0), cell: Cell::Wall },
+                    ObservedCell {
+                        position: Position::new(0, 0),
+                        cell: Cell::Floor,
+                    },
+                    ObservedCell {
+                        position: Position::new(1, 0),
+                        cell: Cell::Wall,
+                    },
                 ],
                 remaining_actions: 4,
                 scan_was_used_for_this_observation: false,
@@ -731,12 +816,29 @@ mod tests {
     #[test]
     fn invalid_specifications_fail_closed() {
         let mismatch = ExploreSpec::new(
-            2, 2, vec![Cell::Floor], Position::new(0, 0), Position::new(1, 1), 4, 1, 2,
+            2,
+            2,
+            vec![Cell::Floor],
+            Position::new(0, 0),
+            Position::new(1, 1),
+            4,
+            1,
+            2,
         );
-        assert!(matches!(mismatch, Err(ExploreSpecError::CellCountMismatch { .. })));
+        assert!(matches!(
+            mismatch,
+            Err(ExploreSpecError::CellCountMismatch { .. })
+        ));
 
         let blocked_start = ExploreSpec::new(
-            2, 1, vec![Cell::Wall, Cell::Goal], Position::new(0, 0), Position::new(1, 0), 4, 1, 2,
+            2,
+            1,
+            vec![Cell::Wall, Cell::Goal],
+            Position::new(0, 0),
+            Position::new(1, 0),
+            4,
+            1,
+            2,
         );
         assert_eq!(blocked_start, Err(ExploreSpecError::StartBlocked));
     }
