@@ -127,7 +127,7 @@
 
           meta = with pkgs.lib; {
             description = "Conscious NixOS management tool (${name})";
-            homepage = "https://luminousdynamics.org";
+            homepage = "https://luminousdynamics.io";
             license = licenses.mit;
           };
         };
