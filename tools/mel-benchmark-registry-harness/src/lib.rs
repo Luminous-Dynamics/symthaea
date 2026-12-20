@@ -16,7 +16,7 @@ mod tests {
         serde_json::from_slice(profile_bytes()).unwrap()
     }
 
-    fn run() -> BenchmarkRunV1 {
+    fn run_fixture() -> BenchmarkRunV1 {
         serde_json::from_slice(include_bytes!("../fixtures/internal-synthetic-run-v1.json"))
             .unwrap()
     }
@@ -51,7 +51,7 @@ mod tests {
     #[test]
     fn wrong_profile_digest_rejects() {
         let profile = profile();
-        let mut run = run();
+        let mut run = run_fixture();
         run.profile_sha256 = "a".repeat(64);
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run),
@@ -62,14 +62,14 @@ mod tests {
     #[test]
     fn split_and_scorer_substitution_reject() {
         let profile = profile();
-        let mut run = run();
+        let mut run = run_fixture();
         run.split_sha256 = "a".repeat(64);
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run),
             Err(RegistryErrorV1::ProfileMismatch("split_sha256"))
         );
 
-        let mut run = run();
+        let mut run = run_fixture();
         run.scorer_sha256 = "a".repeat(64);
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run),
@@ -80,14 +80,14 @@ mod tests {
     #[test]
     fn resource_overrun_and_missing_observation_reject() {
         let profile = profile();
-        let mut run = run();
+        let mut run = run_fixture();
         run.actual_resources.output_tokens = Some(513);
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run),
             Err(RegistryErrorV1::ResourceOverrun("output_tokens"))
         );
 
-        let mut run = run();
+        let mut run = run_fixture();
         run.actual_resources.wall_time_ms = None;
         assert_eq!(
             validate_run_v1(&profile, &profile_sha(), &run),
@@ -98,7 +98,7 @@ mod tests {
     #[test]
     fn timeout_is_retained_without_a_score() {
         let profile = profile();
-        let mut run = run();
+        let mut run = run_fixture();
         run.status = RunStatusV1::Timeout;
         run.score_artifact_sha256 = None;
         run.failure_code = Some("deadline_exceeded".into());
@@ -113,7 +113,7 @@ mod tests {
         profile.source.published_on = Some("2026-01-01".into());
         profile.dataset.rights.status = RightsStatusV1::EvaluationOnly;
         profile.dataset.rights.permitted_purposes = vec![UsagePurposeV1::Evaluation];
-        let mut run = run();
+        let mut run = run_fixture();
         let expected = serialized_profile_sha(&profile);
         run.profile_sha256 = expected.clone();
         validate_run_v1(&profile, &expected, &run).unwrap();
@@ -136,7 +136,7 @@ mod tests {
         profile.dataset.rights.status = RightsStatusV1::ReviewRequired;
         profile.dataset.rights.permitted_purposes = vec![UsagePurposeV1::InternalFixtureValidation];
         assert_eq!(
-            validate_run_v1(&profile, &profile_sha(), &run()),
+            validate_run_v1(&profile, &profile_sha(), &run_fixture()),
             Err(RegistryErrorV1::EvaluationNotPermitted)
         );
     }
