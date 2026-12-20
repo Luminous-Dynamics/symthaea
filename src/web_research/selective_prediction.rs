@@ -850,7 +850,9 @@ mod tests {
             record("b", 0.8, true, Some(false)),
             record("c", 0.2, true, Some(true)),
         ];
-        let report = evaluate_risk_coverage(&records, &config()).unwrap();
+        let mut cfg = config();
+        cfg.confidence_thresholds = vec![0.8];
+        let report = evaluate_risk_coverage(&records, &cfg).unwrap();
         let threshold = report
             .report
             .confidence_threshold_baselines
