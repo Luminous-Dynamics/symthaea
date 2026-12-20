@@ -8,7 +8,7 @@ This standalone Rust crate reuses the exact MEL-HEAR-009 validator through a loc
 - `yoked_music_text_only`: wrong-item text with matched provenance, format and token-length band, no audio.
 - `audio_plus_music_text`: exact target audio plus the same target transcript used by `music_text_only`.
 
-The report references #14147's original `raw_audio`, `no_evidence_control` and `oracle_symbolic` results to compute paired diagnostic contrasts. It never treats text-only accuracy as evidence of audio perception.
+The report references #14147's original `raw_audio`, `no_evidence_control` and `oracle_symbolic` results to compute paired diagnostic contrasts. Each emitted modality arm preserves its model/runtime/prompt/adapter/decoding, budget, question, execution, input-context, transcript/source-work, rights-purpose, visibility-audit and audio-manifest digests. It never treats text-only accuracy as evidence of audio perception.
 
 ## Reproducible run
 
@@ -21,4 +21,4 @@ cargo +1.96.0 run --locked --manifest-path tools/mel-hear-030-modality-parity/Ca
 
 ## Claim boundary
 
-The retained fixture is synthetic known-answer data. It tests modality linkage, matched conditions, wrong-item yoking, token-length tolerance, audio leakage and reference-label isolation. It makes no PianoBench reproduction, external model comparison, natural-performance claim, human-validity claim or SOTA claim. The sidecar validates a declared rights-permission reference; it does not authenticate legal rights or provider-internal execution.
+The retained fixture is synthetic known-answer data. It tests modality linkage, matched conditions, wrong-item yoking, token-length tolerance, audio leakage and reference-label isolation. It makes no PianoBench reproduction, external model comparison, natural-performance claim, human-validity claim or SOTA claim. The sidecar validates digest shape, matched declared identities, and caller-declared permission/visibility flags. It does not authenticate legal rights, prove transcript contents match their digests, verify external visibility-audit contents, establish that provider execution consumed the declared input, or prove absence of leakage from hidden provider context.
