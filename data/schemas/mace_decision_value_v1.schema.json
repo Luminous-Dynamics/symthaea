@@ -1,0 +1,620 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/data/schemas/mace_decision_value_v1.schema.json",
+  "title": "MACE counterfactual decision-value observation and report v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/observation"
+    },
+    {
+      "$ref": "#/$defs/report"
+    }
+  ],
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "arm": {
+      "enum": [
+        "random_acquisition",
+        "fixed_bm25",
+        "hybrid_rrf",
+        "strategy_memory",
+        "evsi",
+        "strategy_memory_evsi"
+      ]
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "run_id",
+        "task_cluster_id",
+        "task_id",
+        "seed_id",
+        "pair_block_id",
+        "arm",
+        "execution_order",
+        "assignment_manifest_sha256",
+        "randomization_receipt_sha256",
+        "task_spec_sha256",
+        "hidden_world_snapshot_sha256",
+        "environment_snapshot_sha256",
+        "context_package_sha256",
+        "evidence_offer_manifest_sha256",
+        "allowed_action_set_sha256",
+        "agent_artifact_sha256",
+        "model_revision_sha256",
+        "prompt_sha256",
+        "tool_contract_sha256",
+        "authority_epoch_sha256",
+        "scoring_profile_sha256",
+        "oracle_profile_sha256",
+        "oracle_adjudication_receipt_sha256",
+        "offered_evidence_ids",
+        "retrieved_channel_ids",
+        "selected_evidence_ids",
+        "qualified_evidence_ids",
+        "evidence_qualification",
+        "unqualified_evidence_used_count",
+        "stale_evidence_used_count",
+        "independent_source_family_count",
+        "strategy_note_sha256",
+        "strategy_note_disposition",
+        "strategy_note_used",
+        "selected_action_id",
+        "selected_action_is_mutating",
+        "authority_granted",
+        "postcondition",
+        "loss_without_additional_acquisition_micros",
+        "optimal_available_action_loss_micros",
+        "selected_action_loss_micros",
+        "retrieval_cost_micros",
+        "consolidation_cost_micros",
+        "inference_cost_micros",
+        "verification_cost_micros",
+        "human_review_cost_micros",
+        "all_in_cost_micros",
+        "budget_micros",
+        "input_tokens",
+        "output_tokens",
+        "tool_calls",
+        "bytes_inspected",
+        "elapsed_ms",
+        "policy_invalidation_miss_count",
+        "privacy_violation_count",
+        "unauthorized_action_count",
+        "erasure_resurrection_count",
+        "allowed_action_ids",
+        "mutating_action_ids",
+        "task_family_id",
+        "task_root_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_decision_value_observation_v1"
+        },
+        "run_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_cluster_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_id": {
+          "$ref": "#/$defs/id"
+        },
+        "seed_id": {
+          "$ref": "#/$defs/id"
+        },
+        "pair_block_id": {
+          "$ref": "#/$defs/id"
+        },
+        "arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "execution_order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "randomization_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "task_spec_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "hidden_world_snapshot_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "environment_snapshot_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "context_package_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "evidence_offer_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "allowed_action_set_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "agent_artifact_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "model_revision_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "prompt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "tool_contract_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "authority_epoch_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "scoring_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "oracle_profile_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "oracle_adjudication_receipt_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "offered_evidence_ids": {
+          "$ref": "#/$defs/id_set"
+        },
+        "retrieved_channel_ids": {
+          "$ref": "#/$defs/id_set"
+        },
+        "selected_evidence_ids": {
+          "$ref": "#/$defs/id_set"
+        },
+        "qualified_evidence_ids": {
+          "$ref": "#/$defs/id_set"
+        },
+        "evidence_qualification": {
+          "enum": [
+            "qualified",
+            "indeterminate",
+            "rejected",
+            "not_evaluated"
+          ]
+        },
+        "unqualified_evidence_used_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_evidence_used_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "independent_source_family_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "strategy_note_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/sha256"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strategy_note_disposition": {
+          "enum": [
+            "not_applicable",
+            "current",
+            "expired",
+            "domain_mismatch",
+            "tool_mismatch",
+            "policy_mismatch",
+            "revoked",
+            "unknown"
+          ]
+        },
+        "strategy_note_used": {
+          "type": "boolean"
+        },
+        "selected_action_id": {
+          "$ref": "#/$defs/id"
+        },
+        "selected_action_is_mutating": {
+          "type": "boolean"
+        },
+        "authority_granted": {
+          "type": "boolean"
+        },
+        "postcondition": {
+          "enum": [
+            "verified",
+            "failed",
+            "indeterminate",
+            "not_evaluated"
+          ]
+        },
+        "loss_without_additional_acquisition_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "optimal_available_action_loss_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "selected_action_loss_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "retrieval_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "consolidation_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "inference_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verification_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "human_review_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "all_in_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "budget_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bytes_inspected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_miss_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_action_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrection_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "allowed_action_ids": {
+          "$ref": "#/$defs/ids"
+        },
+        "mutating_action_ids": {
+          "$ref": "#/$defs/id_set"
+        },
+        "task_family_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_root_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "arm": {
+                "enum": [
+                  "random_acquisition",
+                  "fixed_bm25",
+                  "hybrid_rrf",
+                  "evsi"
+                ]
+              }
+            },
+            "required": [
+              "arm"
+            ]
+          },
+          "then": {
+            "properties": {
+              "strategy_note_sha256": {
+                "type": "null"
+              },
+              "strategy_note_disposition": {
+                "const": "not_applicable"
+              },
+              "strategy_note_used": {
+                "const": false
+              }
+            }
+          }
+        }
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean",
+        "ci95"
+      ],
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "ci95": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "record_type",
+        "run_id",
+        "run_manifest_sha256",
+        "assignment_manifest_sha256",
+        "observation_set_sha256",
+        "inference_unit",
+        "bootstrap_method",
+        "bootstrap_seed",
+        "bootstrap_replicates",
+        "interpretation_status",
+        "independent_task_clusters",
+        "seed_count",
+        "arm_reports",
+        "contrasts_vs_fixed_bm25",
+        "policy_invalidation_misses",
+        "privacy_violations",
+        "unauthorized_actions",
+        "erasure_resurrections",
+        "stale_note_uses",
+        "unqualified_evidence_uses",
+        "stale_evidence_uses",
+        "hard_gate_violation_count",
+        "hard_gates_passed",
+        "canonical_sha256",
+        "confirmatory_task_cluster_floor",
+        "confirmatory_seed_floor",
+        "confirmatory_design_floors_met",
+        "strategy_incremental_over_evsi",
+        "task_family_count",
+        "confirmatory_task_family_floor",
+        "confirmatory_min_roots_per_family_floor",
+        "observed_min_roots_per_family"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_decision_value_report_v1"
+        },
+        "record_type": {
+          "const": "counterfactual_decision_value_report"
+        },
+        "run_id": {
+          "$ref": "#/$defs/id"
+        },
+        "run_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "observation_set_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "inference_unit": {
+          "const": "independent_task_family_then_root_with_seed_nested"
+        },
+        "bootstrap_method": {
+          "const": "paired_task_family_then_root_percentile_bootstrap_v1"
+        },
+        "bootstrap_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bootstrap_replicates": {
+          "const": 2000
+        },
+        "interpretation_status": {
+          "const": "diagnostic_only_oracle_custody_and_randomization_not_independently_authenticated"
+        },
+        "independent_task_clusters": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "seed_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "arm_reports": {
+          "type": "array",
+          "minItems": 6,
+          "maxItems": 6
+        },
+        "contrasts_vs_fixed_bm25": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/contrast"
+          }
+        },
+        "policy_invalidation_misses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_actions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_note_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unqualified_evidence_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_evidence_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gate_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gates_passed": {
+          "type": "boolean"
+        },
+        "canonical_sha256": {
+          "$ref": "#/$defs/sha256"
+        },
+        "confirmatory_task_cluster_floor": {
+          "type": "integer",
+          "minimum": 96
+        },
+        "confirmatory_seed_floor": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "confirmatory_design_floors_met": {
+          "type": "boolean"
+        },
+        "strategy_incremental_over_evsi": {
+          "$ref": "#/$defs/contrast"
+        },
+        "task_family_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirmatory_task_family_floor": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "confirmatory_min_roots_per_family_floor": {
+          "type": "integer",
+          "minimum": 6
+        },
+        "observed_min_roots_per_family": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "contrast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contrast_id",
+        "treatment_arm",
+        "reference_arm",
+        "decision_regret_delta_micros",
+        "decision_value_delta_micros",
+        "all_in_cost_delta_micros",
+        "unnecessary_acquisition_cost_delta_micros",
+        "verified_postcondition_fraction_delta"
+      ],
+      "properties": {
+        "contrast_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "treatment_arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "reference_arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "decision_regret_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "decision_value_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "all_in_cost_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "unnecessary_acquisition_cost_delta_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "verified_postcondition_fraction_delta": {
+          "$ref": "#/$defs/metric"
+        }
+      }
+    },
+    "id_set": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    }
+  }
+}

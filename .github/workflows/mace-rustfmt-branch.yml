@@ -1,0 +1,41 @@
+name: Format MACE Counterfactual Evaluator
+on:
+  push:
+    branches:
+      - "research/mace-counterfactual-decision-value-v0-1"
+    paths:
+      - "research/mace-decision-value-v0-1/src/**"
+      - "research/mace-decision-value-v0-1/Cargo.toml"
+      - ".github/workflows/mace-rustfmt-branch.yml"
+permissions:
+  contents: write
+concurrency:
+  group: mace-counterfactual-rustfmt-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+          persist-credentials: true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Generate dependency lockfile only when absent
+        run: |
+          if [ ! -f research/mace-decision-value-v0-1/Cargo.lock ]; then
+            cargo generate-lockfile --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+          fi
+      - name: Format the standalone evaluator crate
+        run: cargo fmt --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+      - name: Commit formatting only when required
+        run: |
+          if [ -z "$(git status --porcelain -- research/mace-decision-value-v0-1/src research/mace-decision-value-v0-1/Cargo.lock)" ]; then
+            echo "Rust sources and lockfile are already clean"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add research/mace-decision-value-v0-1/src research/mace-decision-value-v0-1/Cargo.lock
+          git commit -m "style(mace): rustfmt counterfactual evaluators"
+          git push

@@ -1,0 +1,42 @@
+{
+  "schema_version": "mace_decision_value_known_answers_v1",
+  "description": "Independent expected means for the deterministic six-arm unit-test fixture; not a model benchmark result.",
+  "expected": [
+    {
+      "arm": "random_acquisition",
+      "decision_regret_micros": 70,
+      "decision_value_added_micros": 30,
+      "all_in_cost_micros": 23
+    },
+    {
+      "arm": "fixed_bm25",
+      "decision_regret_micros": 50,
+      "decision_value_added_micros": 50,
+      "all_in_cost_micros": 23
+    },
+    {
+      "arm": "hybrid_rrf",
+      "decision_regret_micros": 35,
+      "decision_value_added_micros": 65,
+      "all_in_cost_micros": 28
+    },
+    {
+      "arm": "strategy_memory",
+      "decision_regret_micros": 28,
+      "decision_value_added_micros": 72,
+      "all_in_cost_micros": 27
+    },
+    {
+      "arm": "evsi",
+      "decision_regret_micros": 18,
+      "decision_value_added_micros": 82,
+      "all_in_cost_micros": 31
+    },
+    {
+      "arm": "strategy_memory_evsi",
+      "decision_regret_micros": 10,
+      "decision_value_added_micros": 90,
+      "all_in_cost_micros": 29
+    }
+  ]
+}

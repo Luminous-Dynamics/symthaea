@@ -1,0 +1,49 @@
+name: MACE Counterfactual Decision Value
+on:
+  pull_request:
+    paths:
+      - "research/mace-decision-value-v0-1/**"
+      - "data/schemas/mace_decision_value_v1.schema.json"
+      - "data/schemas/mace_decision_critical_v1.schema.json"
+      - ".github/workflows/mace-counterfactual-decision-value.yml"
+  push:
+    branches:
+      - "research/mace-counterfactual-decision-value-v0-1"
+concurrency:
+  group: mace-counterfactual-decision-value-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  decision-value:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Format standalone Rust evaluator
+        run: cargo fmt --manifest-path research/mace-decision-value-v0-1/Cargo.toml -- --check
+      - name: Run decision-value and decision-critical tests
+        run: cargo test --locked --manifest-path research/mace-decision-value-v0-1/Cargo.toml
+      - name: Strict Clippy
+        run: cargo clippy --locked --manifest-path research/mace-decision-value-v0-1/Cargo.toml --all-targets -- -D warnings
+      - name: Install pinned schema validator
+        run: python3 -m pip install --disable-pip-version-check jsonschema==4.26.0
+      - name: Validate schemas and independent known answers
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          from jsonschema import Draft202012Validator
+          schemas = [
+              Path('data/schemas/mace_decision_value_v1.schema.json'),
+              Path('data/schemas/mace_decision_critical_v1.schema.json'),
+          ]
+          fixtures = [
+              Path('research/mace-decision-value-v0-1/fixtures/expected-arm-outcomes-v1.json'),
+              Path('research/mace-decision-value-v0-1/fixtures/expected-decision-critical-v1.json'),
+          ]
+          for path in schemas:
+              Draft202012Validator.check_schema(json.loads(path.read_text()))
+              print(f'PASS schema {path}')
+          for path in fixtures:
+              json.loads(path.read_text())
+              print(f'PASS fixture {path}')
+          PY

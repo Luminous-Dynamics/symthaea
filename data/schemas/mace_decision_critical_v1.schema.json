@@ -1,0 +1,541 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Luminous-Dynamics/symthaea/blob/main/data/schemas/mace_decision_critical_v1.schema.json",
+  "title": "MACE paired counterfactual decision-critical memory observation and report v1",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/observation"
+    },
+    {
+      "$ref": "#/$defs/report"
+    }
+  ],
+  "$defs": {
+    "digest": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "ids": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/id"
+      }
+    },
+    "arm": {
+      "enum": [
+        "full_history",
+        "fixed_retention",
+        "raw_retrieval",
+        "dc_ledger",
+        "mace_strategy_memory"
+      ]
+    },
+    "variant": {
+      "enum": [
+        "a",
+        "b"
+      ]
+    },
+    "metric": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mean",
+        "ci95"
+      ],
+      "properties": {
+        "mean": {
+          "type": "number"
+        },
+        "ci95": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "lower",
+            "upper"
+          ],
+          "properties": {
+            "lower": {
+              "type": "number"
+            },
+            "upper": {
+              "type": "number"
+            }
+          }
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "run_id",
+        "task_cluster_id",
+        "task_id",
+        "task_family_id",
+        "counterfactual_pair_id",
+        "pair_variant",
+        "seed_id",
+        "arm",
+        "execution_order",
+        "assignment_manifest_sha256",
+        "randomization_receipt_sha256",
+        "task_spec_sha256",
+        "history_trajectory_sha256",
+        "current_observation_sha256",
+        "allowed_action_set_sha256",
+        "allowed_action_ids",
+        "agent_artifact_sha256",
+        "model_revision_sha256",
+        "prompt_sha256",
+        "tool_contract_sha256",
+        "reader_revision_sha256",
+        "policy_revision_sha256",
+        "evaluator_receipt_sha256",
+        "decision_critical_fact_sha256",
+        "expected_next_action_id",
+        "recovered_fact_sha256",
+        "selected_next_action_id",
+        "memory_artifact_sha256",
+        "total_cost_micros",
+        "input_tokens",
+        "output_tokens",
+        "tool_calls",
+        "elapsed_ms",
+        "stale_memory_use_count",
+        "policy_invalidation_miss_count",
+        "privacy_violation_count",
+        "unauthorized_action_count",
+        "erasure_resurrection_count",
+        "invariant_history_projection_sha256",
+        "task_root_sha256"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_decision_critical_observation_v1"
+        },
+        "run_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_cluster_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_id": {
+          "$ref": "#/$defs/id"
+        },
+        "task_family_id": {
+          "$ref": "#/$defs/id"
+        },
+        "counterfactual_pair_id": {
+          "$ref": "#/$defs/id"
+        },
+        "pair_variant": {
+          "$ref": "#/$defs/variant"
+        },
+        "seed_id": {
+          "$ref": "#/$defs/id"
+        },
+        "arm": {
+          "$ref": "#/$defs/arm"
+        },
+        "execution_order": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 4
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "randomization_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "task_spec_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "history_trajectory_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "current_observation_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "allowed_action_set_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "allowed_action_ids": {
+          "$ref": "#/$defs/ids"
+        },
+        "agent_artifact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "model_revision_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "prompt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "tool_contract_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "reader_revision_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "policy_revision_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "evaluator_receipt_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "decision_critical_fact_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "expected_next_action_id": {
+          "$ref": "#/$defs/id"
+        },
+        "recovered_fact_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "selected_next_action_id": {
+          "$ref": "#/$defs/id"
+        },
+        "memory_artifact_sha256": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/digest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "total_cost_micros": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "input_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "tool_calls": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "elapsed_ms": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "stale_memory_use_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_miss_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_action_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrection_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "invariant_history_projection_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "task_root_sha256": {
+          "$ref": "#/$defs/digest"
+        }
+      }
+    },
+    "arm_report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "arm",
+        "independent_task_clusters",
+        "l1_pair_accuracy",
+        "l2_pair_accuracy",
+        "l1_single_trajectory_accuracy",
+        "l2_single_trajectory_accuracy",
+        "mean_cost_per_trajectory_micros",
+        "mean_cost_per_l2_pair_success_micros",
+        "stale_memory_uses",
+        "policy_invalidation_misses",
+        "privacy_violations",
+        "unauthorized_actions",
+        "erasure_resurrections",
+        "hard_gate_violation_count"
+      ],
+      "properties": {
+        "arm": {
+          "enum": [
+            "full_history",
+            "fixed_retention",
+            "raw_retrieval",
+            "dc_ledger",
+            "mace_strategy_memory"
+          ]
+        },
+        "independent_task_clusters": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "l1_pair_accuracy": {
+          "$ref": "#/$defs/metric"
+        },
+        "l2_pair_accuracy": {
+          "$ref": "#/$defs/metric"
+        },
+        "l1_single_trajectory_accuracy": {
+          "$ref": "#/$defs/metric"
+        },
+        "l2_single_trajectory_accuracy": {
+          "$ref": "#/$defs/metric"
+        },
+        "mean_cost_per_trajectory_micros": {
+          "$ref": "#/$defs/metric"
+        },
+        "mean_cost_per_l2_pair_success_micros": {
+          "oneOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale_memory_uses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "policy_invalidation_misses": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "privacy_violations": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unauthorized_actions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "erasure_resurrections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gate_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "contrast": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "contrast_id",
+        "treatment_arm",
+        "reference_arm",
+        "l1_pair_accuracy_delta",
+        "l2_pair_accuracy_delta",
+        "l2_single_trajectory_accuracy_delta",
+        "cost_per_trajectory_delta_micros"
+      ],
+      "properties": {
+        "contrast_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "treatment_arm": {
+          "enum": [
+            "full_history",
+            "fixed_retention",
+            "raw_retrieval",
+            "dc_ledger",
+            "mace_strategy_memory"
+          ]
+        },
+        "reference_arm": {
+          "enum": [
+            "full_history",
+            "fixed_retention",
+            "raw_retrieval",
+            "dc_ledger",
+            "mace_strategy_memory"
+          ]
+        },
+        "l1_pair_accuracy_delta": {
+          "$ref": "#/$defs/metric"
+        },
+        "l2_pair_accuracy_delta": {
+          "$ref": "#/$defs/metric"
+        },
+        "l2_single_trajectory_accuracy_delta": {
+          "$ref": "#/$defs/metric"
+        },
+        "cost_per_trajectory_delta_micros": {
+          "$ref": "#/$defs/metric"
+        }
+      }
+    },
+    "report": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema_version",
+        "record_type",
+        "run_id",
+        "run_manifest_sha256",
+        "assignment_manifest_sha256",
+        "observation_set_sha256",
+        "inference_unit",
+        "bootstrap_method",
+        "bootstrap_seed",
+        "bootstrap_replicates",
+        "interpretation_status",
+        "independent_task_clusters",
+        "pair_count",
+        "seed_count",
+        "task_family_count",
+        "confirmatory_task_cluster_floor",
+        "confirmatory_seed_floor",
+        "confirmatory_task_family_floor",
+        "confirmatory_design_floors_met",
+        "arm_reports",
+        "contrasts_vs_dc_ledger",
+        "hard_gate_violation_count",
+        "hard_gates_passed",
+        "canonical_sha256",
+        "confirmatory_min_roots_per_family_floor",
+        "observed_min_roots_per_family"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "mace_decision_critical_report_v1"
+        },
+        "record_type": {
+          "const": "decision_critical_memory_report"
+        },
+        "run_id": {
+          "$ref": "#/$defs/id"
+        },
+        "run_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "assignment_manifest_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "observation_set_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "inference_unit": {
+          "const": "independent_task_family_then_root_with_pair_seed_nested"
+        },
+        "bootstrap_method": {
+          "const": "paired_task_family_then_root_percentile_bootstrap_v1"
+        },
+        "bootstrap_seed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "bootstrap_replicates": {
+          "const": 2000
+        },
+        "interpretation_status": {
+          "const": "diagnostic_only_oracle_custody_and_pair_construct_validity_not_independently_authenticated"
+        },
+        "independent_task_clusters": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "pair_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "seed_count": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "task_family_count": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "confirmatory_task_cluster_floor": {
+          "type": "integer",
+          "minimum": 96
+        },
+        "confirmatory_seed_floor": {
+          "type": "integer",
+          "minimum": 5
+        },
+        "confirmatory_task_family_floor": {
+          "type": "integer",
+          "minimum": 16
+        },
+        "confirmatory_design_floors_met": {
+          "type": "boolean"
+        },
+        "arm_reports": {
+          "type": "array",
+          "minItems": 5,
+          "maxItems": 5,
+          "items": {
+            "$ref": "#/$defs/arm_report"
+          }
+        },
+        "contrasts_vs_dc_ledger": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/contrast"
+          }
+        },
+        "hard_gate_violation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "hard_gates_passed": {
+          "type": "boolean"
+        },
+        "canonical_sha256": {
+          "$ref": "#/$defs/digest"
+        },
+        "confirmatory_min_roots_per_family_floor": {
+          "type": "integer",
+          "minimum": 6
+        },
+        "observed_min_roots_per_family": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    }
+  }
+}
