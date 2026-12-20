@@ -19,6 +19,7 @@ pub const REPORT_SCHEMA_V1: &str = "mace_decision_value_report_v1";
 pub const BOOTSTRAP_REPLICATES_V1: usize = 2_000;
 pub const MIN_TASK_CLUSTERS_V1: usize = 2;
 pub const MIN_SEEDS_V1: usize = 2;
+pub const MIN_CONFIRMATORY_TASK_FAMILIES_V1: usize = 16;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -329,7 +330,7 @@ fn validate_config(config: &DecisionValueConfigV1) -> Result<(), DecisionValueRe
         || config.minimum_task_cluster_count < MIN_TASK_CLUSTERS_V1
         || config.confirmatory_task_cluster_floor < config.minimum_task_cluster_count
         || config.confirmatory_seed_floor < MIN_SEEDS_V1
-        || config.confirmatory_task_family_floor < 2
+        || config.confirmatory_task_family_floor < MIN_CONFIRMATORY_TASK_FAMILIES_V1
     {
         return Err(DecisionValueRejectV1::InvalidConfig);
     }
@@ -1164,7 +1165,7 @@ mod tests {
             minimum_task_cluster_count: 2,
             confirmatory_task_cluster_floor: 30,
             confirmatory_seed_floor: 5,
-            confirmatory_task_family_floor: 8,
+            confirmatory_task_family_floor: MIN_CONFIRMATORY_TASK_FAMILIES_V1,
         }
     }
 
