@@ -492,13 +492,14 @@ pub fn evaluate_run(input_bytes: &[u8]) -> Result<ScoreArtifact, RunError> {
         }
     });
 
+    let budget_profile_sha256 = input.candidate.budget_profile_sha256.clone();
     let report = RunScoreReport {
         schema_version: SCORE_SCHEMA_VERSION.to_owned(),
         run_id: input.run_id,
         candidate: input.candidate,
         input_sha256: sha256_hex(input_bytes),
         dataset_manifest_sha256: input.dataset_manifest_sha256,
-        budget_profile_sha256: input.candidate.budget_profile_sha256.clone(),
+        budget_profile_sha256,
         task_count: task_ids.len() as u64,
         relation,
         lineage,
