@@ -6,7 +6,11 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     let args: Vec<_> = env::args_os().skip(1).collect();
-    if args.len() != 3 || args[0] != "--dataset-manifest-sha256" {
+    let has_expected_flag = args
+        .first()
+        .and_then(|value| value.to_str())
+        == Some("--dataset-manifest-sha256");
+    if args.len() != 3 || !has_expected_flag {
         eprintln!(
             "usage: rer-bench-core score --dataset-manifest-sha256 <trusted-64-char-sha256> <run-input.json>"
         );
