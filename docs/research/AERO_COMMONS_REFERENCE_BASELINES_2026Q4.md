@@ -54,42 +54,41 @@ DPW8's official test-case overview provides a useful internal verification ladde
 - Preserve original workshop year, geometry revision, Reynolds/Mach conditions, transition assumptions, turbulence model, grid families and reference data.
 - Never mix a DPW6, DPW7 and DPW8 reference point into one undifferentiated leaderboard.
 
-**AERO-A2 — first DPW8 NASA CRM wing/body cruise case**
-- Candidate: DPW8 Test Case 2a, NASA CRM wing/body cruise, steady CFD verification.
-- Published case point: Mach 0.85, Reynolds number 5.0 million, angle of attack 2.50 degrees; dynamic pressure and the committee-supplied deformed-wing geometry must be taken from the original case definition, not re-created from rounded prose.
-- The workshop material points to the DPW8 Scatter / Test_Case_2 grid family and identifies a NASA CRM geometry including deformed-wing condition.
-- Import the exact public geometry and grid files; audit each file, source, licence/access terms, units, coordinate system, configuration and digest before running.
-- Run SU2 and at least one independent formulation or code path on matched conditions.
-- Compare forces, moments, spanwise pressure distributions, convergence histories, grid sensitivity and solver/model spread.
-- Distinguish code verification, iterative convergence, grid convergence, model-form uncertainty, and comparison to experiment.
-- Use the workshop's own case definitions and submission rules rather than inventing a convenient subset after seeing results.
+**AERO-A2 — DPW8 Scatter / Wind-Tunnel Environment Test Case 2a: steady CRM wing/body**
 
-**AERO-A3 — static deformation / aeroelastic coupling**
-- Use the DPW8 Static Deformation case family to test geometry/configuration coupling and deformed-shape effects.
-- Bind aerodynamic and structural model revisions, transfer operators, loads, constraints and deformed geometry to one campaign manifest.
-- Do not claim aeroelastic validation without the correct reference deformation data, structural model applicability and experimental uncertainty.
+Do not conflate this with Static Deformation Working Group Test Case 2a(E). The DPW8 material uses overlapping case numbers across working groups; the parenthetical `(E)` is material, not decoration.
 
-**AERO-A4 — buffet and ONERA OAT15A**
-- Treat buffet and ONERA OAT15A as distinct validation families, not as another cruise-drag point.
-- Preserve unsteady time step, sampling, transition/turbulence assumptions, spectral estimator, probe locations and observation windows.
-- Compare pressure spectra and relevant unsteady observables only where the official data definitions and uncertainty are available.
+- Case: NASA CRM wing/body cruise, steady CFD verification.
+- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); angle of attack 2.50°; dynamic pressure 1,384 psf; static temperature 120.0 °F (322.04 K).
+- Geometry: committee-supplied NASA CRM configuration with the deformed-wing matching condition.
+- Grid family: `DPW8/Scatter/Test_Case_2`.
+- Grid ladder: six levels — L1 Tiny, L2 Coarse, L3 Medium, L4 Fine, L5 Extra-fine, L6 Ultra-fine. Four are required and six are desirable according to the working-group material.
+- Reference geometry values shown in the case description: semispan reference area 297,360.0 in²; reference chord 275.8 in; semispan 1,156.75 in; moment center (1325.90, 0.00, 177.95) in. Preserve the original coordinate and coefficient conventions; do not silently convert or reinterpret reference axes.
+- Freeze exact geometry/grid file identities, checksums, file rights/access terms, units, coordinate system, mesh metadata, and solver input before running.
+- Compare force and moment coefficients, sectional pressure coefficients, residual histories, grid sensitivity and solver/model spread separately.
+- Separate iterative convergence, grid convergence, model-form uncertainty and experimental comparison. Do not turn solver-to-solver agreement into physical validation.
 
-**AERO-A5 — high-lift**
-- Continue to use the AIAA CFD High-Lift Prediction Workshop reference cases as a separate track.
-- High-lift data are not interchangeable with DPW8 cruise or buffet cases.
+**AERO-A3 — DPW8 Static Deformation Working Group Test Case 2a(E): coupled CFD/FEM**
 
-### What counts as an acceptable comparison?
+This is a distinct aeroelastic exercise, not the steady CFD 2a case above.
 
-For each selected case, freeze:
-- exact geometry and reference configuration;
-- Mach, Reynolds, angle of attack, reference dimensions and atmospheric conditions;
-- transition and turbulence model;
-- mesh topology, refinement strategy, y-plus/near-wall treatment and quality metrics;
-- solver release, discretisation, limiter, CFL schedule, stopping criterion and residual history;
-- experimental reference files, processing method, calibration and uncertainty;
-- all exclusions and non-converged runs.
+- Start from the unloaded (jig / wind-off) configuration and grid.
+- Published point: Mach 0.85; Reynolds number 5.0 million (LoQ); dynamic pressure 1,384 psf; target lift coefficient 0.5000 ± 0.0001 (angle of attack approximately 2.75°).
+- Use the separate `DPW8/Static_Deformation/Test_Case_2` grid family and the committee-supplied NASA CRM FEM model.
+- Bind the unloaded geometry, rigid pre-deformed geometry, elastically deformed geometry, FEM model, CFD model, transfer operators, loads, constraints, span stations, displacements, residuals and reference measurements in one reproducible manifest.
+- Preserve deformed and undeformed geometries as distinct configuration identities.
+- Do not claim aeroelastic validation without the FEM validation data, matching measurement references, uncertainty and demonstrated model applicability.
 
-No universal drag-error threshold is declared. Acceptance thresholds must be pre-registered per case and be consistent with the reference uncertainty and the workshop protocol. A single coefficient error is not a complete CFD validation result.
+**AERO-A4 — DPW8 Static Deformation Working Group Test Case 2b(E): elastic FSI alpha sweep**
+
+Treat 2b(E) as a separate coupled analysis. Freeze the working-group's alpha-sweep conditions, solver iteration/communication protocol, structural model, mesh, transfer mapping and convergence criteria from its official case definition before starting.
+
+**AERO-A5 — DPW8 Buffet and ONERA OAT15a**
+
+- Buffet and ONERA OAT15a are distinct validation families, not extra cruise-drag points.
+- Preserve time step, sampling, transition/turbulence assumptions, spectral estimator, probe locations and observation windows.
+- Compare pressure spectra and unsteady observables only where official data definitions and uncertainty are available.
+- Keep AIAA high-lift workshop cases in their own benchmark family; do not mix them into cruise-drag scoring.
 
 ## 3. Manufacturing quality and metrology
 
@@ -123,14 +122,19 @@ AERO-MRO must report unit/engine-level splits, run-to-failure leakage controls, 
 
 | Reference | Current finding in this snapshot | Intended use |
 |---|---|---|
-| ISO 23952:2020 / QIF | ISO catalogue says reviewed and confirmed in 2026; remains current | Quality, metrology, inspection plans/results |
-| STEP AP242 | Continue using the applicable controlled edition and conformance tools | Product geometry, assemblies and PMI exchange |
-| ATA Spec 2000 / iSpec 2200 | Licensed industry standards; edition and chapter applicability must be checked against the programme's access | Maintenance and engineering information exchange |
+| ISO 10303-242:2025 (STEP AP242, Edition 4) | Published 2025-08; scope includes aerospace parts/assemblies, configuration/product breakdowns, process planning, geometry, GD&T, inspection results, additive-build information and requirements V&V | Managed model-based 3D engineering, long-term product data and PMI exchange |
+| ISO 23952:2020 / QIF | ISO catalogue says reviewed and confirmed in 2026; remains current | Quality, metrology, inspection plans/results and measurement-resource context |
+| ATA Spec 2000 / iSpec 2200 | Licensed industry standards; edition and chapter applicability must be checked against programme access | Maintenance and engineering information exchange |
 | S1000D | Version and business-rule applicability must be checked with the official issue and project CSDB | Structured technical publications |
-| 14 CFR Part 23 / Part 145 | Applicable U.S. regulatory requirements depend on aircraft category, operation, organisation and approved scope | Certification, production/maintenance organisation applicability |
-| EASA CS-23 and AMC/GM | Check the applicable amendment and means-of-compliance status for the aircraft/project | European normal-category aeroplane certification |
+| FAA 14 CFR Part 23 / ASTM F3264-25 | FAA's 2026-11-18 notice accepts the referenced ASTM F3264-25 revisions as means of compliance for Part 23 amendments 23-64 and 23-65, subject to FAA-identified changes and scope limits | Project-specific normal-category airplane certification planning |
+| FAA 14 CFR Parts 43 and 145 | 2026 CFR §§43.9, 43.11 and 145.219 define distinct maintenance/inspection entries and repair-station recordkeeping obligations | Maintenance records, approval/inspection entries and jurisdiction-scoped retention |
+| EASA CS-23 and AMC/GM | CS-23 Amendment 6 and AMC/GM Issue 5 published 2026-05, following ED Decision 2026/003/R | European normal-category aeroplane certification planning |
 
-The newest industry standard is not necessarily an authority-accepted means of compliance. Capture the applicable certification basis, amendment, means of compliance, authority decisions and approved deviations as controlled project-specific records.
+The newest industry standard is not automatically an authority-accepted means of compliance. FAA acceptance of ASTM F3264-25 is scoped to the regulation revisions identified in its notice and includes changes. EASA CS-23 Amendment 6 and AMC/GM Issue 5 apply within their jurisdiction and scope. Novel, powered-lift, unmanned or otherwise out-of-scope designs may require a different certification basis and proposed/accepted means of compliance.
+
+Aero-commons should implement a **standards and authority applicability registry**, not a hard-coded "latest standard" flag. Each applicability record should carry jurisdiction, product category, regulation/standard identifier and revision, authority decision/effective date, accepted scope, modifications/exceptions, project certification basis, source URI/digest, and the organisation/role responsible for applicability determination.
+
+For U.S. maintenance, preserve the distinction between work records (§43.9), inspection records (§43.11), and repair-station recordkeeping (§145.219). The §145.219 two-year minimum is not a universal lifecycle-retention rule. Retention policy must remain jurisdiction-, operation- and organisation-specific.
 
 ## 6. Licensing and public-data ingestion policy
 
@@ -155,10 +159,18 @@ A public URL, a public Git repository, or a downloadable dataset does not itself
 - NASA Langley DPW8 grids and directory: https://dpw.larc.nasa.gov/DPW8/
 - Main Drag Prediction Workshop site and experimental-data summary: https://www.aiaa-dpw.org/
 - DPW8 test-case overview and verification ladder: https://www.aiaa-dpw.org/TestCases/overview.html
+- DPW8 detailed test cases and working-group case definitions: https://www.aiaa-dpw.org/TestCases/testcases.html
 - DPW8 Test Case 2a static-deformation working-group case description: https://www.aiaa-dpw.org/presentations/workshop2026/202-Rider-TestCases-StaticDeformation.pdf
 - AIAA CFD High-Lift Prediction Workshop: https://www.nasa.gov/reference/aiaa-cfd-high-lift-prediction-workshop/
 - DMSC QIF: https://qifstandards.org/
 - ISO 23952:2020 status: https://www.iso.org/standard/77461.html
+- ISO 10303-242:2025 / STEP AP242 Edition 4: https://www.iso.org/standard/84300.html
+- FAA 2026 Accepted Means of Compliance notice for ASTM F3264-25, Federal Register 91 FR 74070 (2026-11-18): https://www.federalregister.gov/documents/2026/11/18/2026-23525/accepted-means-of-compliance-airworthiness-standards-normal-category-airplanes
+- EASA ED Decision 2026/003/R, CS-23 Amendment 6 and AMC/GM Issue 5: https://www.easa.europa.eu/en/document-library/agency-decisions/ed-decision-2026003r
+- EASA Easy Access Rules CS-23 Amendment 6, AMC/GM Issue 5 (2026-05-19): https://www.easa.europa.eu/en/document-library/easy-access-rules/easy-access-rules-normal-category-aeroplanes-cs-23
+- 2026 CFR §43.9 maintenance record entries: https://www.govinfo.gov/content/pkg/CFR-2026-title14-vol1/xhtml/CFR-2026-title14-vol1-sec43-9.html
+- 2026 CFR §43.11 inspection record entries: https://www.govinfo.gov/content/pkg/CFR-2026-title14-vol1/xhtml/CFR-2026-title14-vol1-sec43-11.html
+- 2026 CFR §145.219 repair-station recordkeeping: https://www.govinfo.gov/content/pkg/CFR-2026-title14-vol3/xhtml/CFR-2026-title14-vol3-sec145-219.html
 - NASA C-MAPSS data portal: https://data.nasa.gov/dataset/c-mapss-aircraft-engine-simulator-data
 - NASA PCoE Prognostics Data Repository: https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/
 - RFC 8785 JSON Canonicalization Scheme: https://www.rfc-editor.org/rfc/rfc8785
